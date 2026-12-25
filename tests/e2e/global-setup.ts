@@ -1,14 +1,22 @@
 import { spawn } from "node:child_process";
+import { cp } from "node:fs/promises";
 import { createTestDatabase } from "../integration/database";
 import { APP_URL, SETUP_TOKEN } from "./app";
 
-/** Runs the built app with an empty database of its own. */
+const BUILT_APP = ".next/standalone";
+
+/** Runs the built app the way the image does, with an empty database of its own. */
 export default async function globalSetup() {
+  // `next build` leaves these out of the standalone folder, see the Dockerfile.
+  await cp(".next/static", `${BUILT_APP}/.next/static`, { recursive: true });
+  await cp("public", `${BUILT_APP}/public`, { recursive: true });
   const database = await createTestDatabase();
   // For the tests, which look into the database as well.
   process.env.DATABASE_URL = database.url;
-  const server = spawn("node", ["node_modules/next/dist/bin/next", "start", "--port", new URL(APP_URL).port], {
-    env: { ...process.env, APP_URL, SETUP_TOKEN, AUTH_SECRET: "a".repeat(32) },
+  const { hostname, port } = new URL(APP_URL);
+  const server = spawn("node", ["server.js"], {
+    cwd: BUILT_APP,
+    env: { ...process.env, APP_URL, SETUP_TOKEN, AUTH_SECRET: "a".repeat(32), HOSTNAME: hostname, PORT: port },
     stdio: ["ignore", "ignore", "inherit"],
   });
   const stop = async () => {
