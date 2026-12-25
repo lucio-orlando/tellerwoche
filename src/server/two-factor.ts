@@ -11,8 +11,9 @@ import { newRecoveryCodes } from "./recovery-codes";
 import { seal } from "./secret-box";
 import { recordEvent } from "./security-events";
 import { openTotpSecret } from "./second-factor";
-import { endSessions } from "./session";
+import { endSessions, type Transaction } from "./session";
 import { matchTotpStep, newTotpSecret, totpUri } from "./totp";
+import type { LockedUser } from "./user-lock";
 
 /** An authenticator app has to be set up within this time. */
 const SETUP_MS = 15 * 60 * 1000;
@@ -43,7 +44,7 @@ export async function confirmTwoFactor(ctx: MemberCtx, input: { code: string }):
   const code = codeInput.parse(input.code).replace(/\s/g, "");
   const release = await reserveUserAttempt("code", ctx.userId);
   const { codes, hashes } = newRecoveryCodes();
-  await whenConfirmed(ctx, async (tx, { totpSecret, totpStartedAt, totpEnabledAt }) => {
+  const turnOn = async (tx: Transaction, { totpSecret, totpStartedAt, totpEnabledAt }: LockedUser) => {
     const pending = !totpEnabledAt && totpStartedAt && Date.now() - totpStartedAt.getTime() <= SETUP_MS;
     if (!pending) throw new TwoFactorStateError();
     const secret = openTotpSecret(totpSecret);
@@ -54,7 +55,14 @@ export async function confirmTwoFactor(ctx: MemberCtx, input: { code: string }):
       .set({ totpEnabledAt: new Date(), totpStartedAt: null, totpLastStep: step, recoveryCodes: hashes })
       .where(eq(user.id, ctx.userId));
     await endSessions(tx, ctx.userId, ctx.sessionId);
-  });
+  };
+  try {
+    await whenConfirmed(ctx, turnOn);
+  } catch (error) {
+    // Only wrong codes count.
+    if (!(error instanceof InvalidCodeError)) await release();
+    throw error;
+  }
   await release();
   await recordEvent("two_factor_enabled", { userId: ctx.userId });
   return { recoveryCodes: codes };

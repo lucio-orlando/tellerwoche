@@ -110,6 +110,29 @@ describe("turning it on", () => {
     await expect(confirmTwoFactor(ctx, { code: code() })).rejects.toThrow(TwoFactorStateError);
   });
 
+  test("codes that were not checked do not count as wrong ones", async () => {
+    const ctx = await setupAdmin();
+    uri = (await startTwoFactor(ctx)).uri;
+    pass(5 * MINUTE + 1000);
+    for (let n = 1; n <= 10; n++) {
+      await expect(confirmTwoFactor(ctx, { code: code() })).rejects.toThrow(ConfirmationRequiredError);
+    }
+    await confirmIdentity(ctx, { password: PASSWORD });
+    for (let n = 1; n <= 9; n++) {
+      await expect(confirmTwoFactor(ctx, { code: wrongCode() })).rejects.toThrow(InvalidCodeError);
+    }
+    await confirmTwoFactor(ctx, { code: code() });
+  });
+
+  test("ten wrong codes are the limit there as well", async () => {
+    const ctx = await setupAdmin();
+    uri = (await startTwoFactor(ctx)).uri;
+    for (let n = 1; n <= 10; n++) {
+      await expect(confirmTwoFactor(ctx, { code: wrongCode() })).rejects.toThrow(InvalidCodeError);
+    }
+    await expect(confirmTwoFactor(ctx, { code: code() })).rejects.toThrow(RateLimitedError);
+  });
+
   test("a started setup is void after 15 minutes", async () => {
     const ctx = await setupAdmin();
     uri = (await startTwoFactor(ctx)).uri;
