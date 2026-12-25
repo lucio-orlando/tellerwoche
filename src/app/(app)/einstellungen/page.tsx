@@ -1,5 +1,7 @@
 import { History, KeyRound, MonitorSmartphone, ShieldCheck, Target, User, Users } from "lucide-react";
 import type { ReactNode } from "react";
+import { z } from "zod";
+import { DoneMessage } from "@/forms/done-message";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { getTwoFactor } from "@/server/two-factor";
@@ -10,14 +12,19 @@ import { signOutAction } from "../actions";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.settings.title });
 
-export default async function SettingsPage() {
+/** What was just completed elsewhere, see zwei-faktor/actions.ts. */
+const query = z.object({ done: z.literal("twoFactorOff").optional().catch(undefined) });
+
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<unknown> }) {
   const ctx = await requireMember();
   const { t } = await getI18n();
   const twoFactor = await getTwoFactor(ctx);
+  const { done } = query.parse(await searchParams);
   return (
     <>
       <PageHeader title={t.settings.title} />
       <div className="grid gap-6">
+        {done && <DoneMessage success={done} />}
         <Group title={t.settings.you}>
           <ListRow href="/einstellungen/ziele" icon={Target} title={t.goals.title} />
           <ListRow href="/einstellungen/profil" icon={User} title={t.profile.title} />

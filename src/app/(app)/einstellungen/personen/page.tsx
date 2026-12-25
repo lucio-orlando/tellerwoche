@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { DoneMessage } from "@/forms/done-message";
 import type { I18n } from "@/i18n/client";
 import { fill, formatDate, formatNumber } from "@/i18n/format";
 import { listInvitations } from "@/server/access-tokens";
@@ -15,11 +17,15 @@ import { LinkButton } from "./link-button";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.people.title });
 
-export default async function PeoplePage() {
+/** What was just completed elsewhere, see actions.ts. */
+const query = z.object({ done: z.literal("loginRemoved").optional().catch(undefined) });
+
+export default async function PeoplePage({ searchParams }: { searchParams: Promise<unknown> }) {
   const ctx = await requireMember();
   const i18n = await getI18n();
   const { t } = i18n;
   const isAdmin = ctx.role === "admin";
+  const { done } = query.parse(await searchParams);
   const [people, logins] = await Promise.all([listPeople(ctx), isAdmin ? listLogins(ctx) : []]);
   const admins = new Set(logins.filter(({ role }) => role === "admin").map(({ personId }) => personId));
 
@@ -33,6 +39,7 @@ export default async function PeoplePage() {
     <>
       <SettingsHeader title={t.people.title} text={t.people.text} />
       <div className="grid gap-6">
+        {done && <DoneMessage success={done} />}
         <List>
           {people.map((person) => (
             <ListRow

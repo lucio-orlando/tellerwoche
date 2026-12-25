@@ -39,7 +39,7 @@ export async function disableTwoFactorAction(_previous: FormState, _form: FormDa
     return {};
   });
   if (result.error) return result;
-  redirect("/einstellungen");
+  redirect("/einstellungen?done=twoFactorOff");
 }
 
 export async function dismissTwoFactorNoticeAction(): Promise<void> {

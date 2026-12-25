@@ -72,5 +72,5 @@ export async function removeLoginAction(_previous: FormState, form: FormData): P
     return {};
   });
   if (result.error) return result;
-  redirect("/einstellungen/personen");
+  redirect("/einstellungen/personen?done=loginRemoved");
 }
