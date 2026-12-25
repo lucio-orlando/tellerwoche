@@ -5,7 +5,7 @@ import { db } from "@/db/client";
 import { loginChallenge, user } from "@/db/schema/auth";
 import type { Client } from "./client";
 import { codeInput, emailInput, typedPasswordInput } from "./credentials";
-import { InvalidCodeError } from "./errors";
+import { describeError, InvalidCodeError } from "./errors";
 import { sha256 } from "./hash";
 import { hashPassword, needsRehash, verifyPassword } from "./password";
 import { loginLimits, reserveAttempt, reserveUserAttempt } from "./rate-limit";
@@ -73,13 +73,20 @@ export async function login(
   });
   await release();
   await recordEvent("login", { userId: found.id, address: client.address });
-  if (needsRehash(found.passwordHash)) {
+  if (needsRehash(found.passwordHash)) await rehash(found, password);
+  return { tokens };
+}
+
+/** Moves a password to the current hash settings. The person is signed in already, so it may fail. */
+async function rehash({ id, passwordHash }: Pick<Checked, "id" | "passwordHash">, password: string) {
+  try {
     await db
       .update(user)
       .set({ passwordHash: await hashPassword(password) })
-      .where(and(eq(user.id, found.id), eq(user.passwordHash, found.passwordHash)));
+      .where(and(eq(user.id, id), eq(user.passwordHash, passwordHash)));
+  } catch (error) {
+    console.error("A password keeps its old hash until the next login:", describeError(error));
   }
-  return { tokens };
 }
 
 /** The second step: a code from the authenticator app or a recovery code. */
