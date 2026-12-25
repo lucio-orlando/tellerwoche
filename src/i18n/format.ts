@@ -1,7 +1,5 @@
+import { TIME_ZONE } from "@/domain/dates";
 import type { Locale } from "./locale";
-
-// Days belong to the household's place, wherever the server or the phone is.
-const TIME_ZONE = "Europe/Zurich";
 
 // Plain "en" would write dates the American way.
 const INTL_TAGS: Record<Locale, string> = { "de-CH": "de-CH", en: "en-GB", es: "es" };
