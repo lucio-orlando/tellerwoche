@@ -22,7 +22,7 @@ export function TwoFactorSettings({ recoveryCodesLeft, onCodes }: TwoFactorSetti
           pending={pending}
           onPress={() => renew()}
           label={t.twoFactor.renew}
-          ask={{ title: t.twoFactor.renewTitle, text: t.twoFactor.renewText }}
+          ask={{ title: t.twoFactor.renewTitle, text: t.twoFactor.renewText, tone: "primary" }}
         />
       </Section>
       <Section title={t.twoFactor.turnOff} text={t.twoFactor.turnOffText}>
@@ -30,7 +30,7 @@ export function TwoFactorSettings({ recoveryCodesLeft, onCodes }: TwoFactorSetti
           action={disableTwoFactorAction}
           label={t.twoFactor.turnOff}
           variant="danger"
-          ask={{ title: t.twoFactor.turnOffTitle, text: t.twoFactor.turnOffWarning }}
+          ask={{ title: t.twoFactor.turnOffTitle, text: t.twoFactor.turnOffWarning, tone: "danger" }}
         />
       </Section>
     </div>

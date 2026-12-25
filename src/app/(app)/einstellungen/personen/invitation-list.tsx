@@ -49,6 +49,7 @@ export function InvitationList({ invitations }: { invitations: Invitation[] }) {
         title={t.people.revokeTitle}
         text={t.people.revokeText}
         confirm={t.people.revoke}
+        tone="danger"
         onConfirm={() => chosen && revoke({ id: chosen })}
       />
     </div>

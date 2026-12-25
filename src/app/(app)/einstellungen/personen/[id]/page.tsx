@@ -4,6 +4,7 @@ import { ActionButton } from "@/forms/action-button";
 import { fill } from "@/i18n/format";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
+import { idInput } from "@/server/ids";
 import { type Login, listLogins } from "@/server/logins";
 import { getManagedGoals, listPeople, type PersonView } from "@/server/people";
 import { Card } from "@/ui/card";
@@ -19,7 +20,8 @@ export const generateMetadata = async () => ({ title: (await getI18n()).t.people
 /** Where administrators manage somebody else. */
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireMember();
-  const { id } = await params;
+  const { data: id } = idInput.safeParse((await params).id);
+  if (!id) notFound();
   if (id === ctx.personId) redirect("/einstellungen/profil");
   if (ctx.role !== "admin") notFound();
   const { t } = await getI18n();
@@ -84,7 +86,7 @@ function LoginSections({ login, name, t }: { login: Login; name: string; t: I18n
             fields={{ userId }}
             label={t.person.lostPhoneSubmit}
             once
-            ask={{ title: t.person.lostPhoneTitle, text: say(t.person.lostPhoneWarning) }}
+            ask={{ title: t.person.lostPhoneTitle, text: say(t.person.lostPhoneWarning), tone: "danger" }}
           />
         </Section>
       )}
@@ -95,8 +97,8 @@ function LoginSections({ login, name, t }: { login: Login; name: string; t: I18n
           label={isAdmin ? t.person.endAdmin : t.person.makeAdmin}
           ask={
             isAdmin
-              ? { title: say(t.person.endAdminTitle), text: say(t.person.endAdminText) }
-              : { title: say(t.person.makeAdminTitle), text: say(t.person.makeAdminText) }
+              ? { title: say(t.person.endAdminTitle), text: say(t.person.endAdminText), tone: "danger" }
+              : { title: say(t.person.makeAdminTitle), text: say(t.person.makeAdminText), tone: "primary" }
           }
         />
       </Section>
@@ -106,7 +108,7 @@ function LoginSections({ login, name, t }: { login: Login; name: string; t: I18n
           fields={{ userId }}
           label={t.person.remove}
           variant="danger"
-          ask={{ title: say(t.person.removeTitle), text: say(t.person.removeWarning) }}
+          ask={{ title: say(t.person.removeTitle), text: say(t.person.removeWarning), tone: "danger" }}
         />
       </Section>
     </>

@@ -13,8 +13,8 @@ import { useAction } from "./use-action";
 type Look = {
   label: string;
   variant?: ComponentProps<typeof Button>["variant"];
-  /** Asks first, for what cannot simply be undone. */
-  ask?: { title: string; text: string };
+  /** Asks first, for what cannot simply be undone. `tone` is "danger" where something is lost. */
+  ask?: Pick<ComponentProps<typeof ConfirmDialog>, "title" | "text" | "tone">;
   /** Leaves only the message after a success, where there is nothing left to do. */
   once?: boolean;
 };
