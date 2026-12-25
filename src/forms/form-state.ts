@@ -11,9 +11,15 @@ import { TwoFactorStateError } from "@/server/two-factor";
 
 /**
  * The answer to a form. `values` refills the fields, never with passwords or codes: after an error
- * with what was typed, after a success with what was saved.
+ * with what was typed, after a success with what was saved. `fields` names those with the error, if
+ * the code alone does not.
  */
-export type FormState = { error?: ErrorCode; success?: SuccessCode; values?: Record<string, string> };
+export type FormState = {
+  error?: ErrorCode;
+  success?: SuccessCode;
+  values?: Record<string, string>;
+  fields?: string[];
+};
 
 export type FormAction<S extends FormState = FormState> = (previous: S, form: FormData) => Promise<S>;
 
@@ -24,11 +30,18 @@ export function text(form: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
-/** Null for an empty field, and NaN for anything that is not a whole number. Swiss thousands such as 2’600 are fine. */
+/** Complete groups of thousands with one kind of separator, as in 2’600, 2'600, 2.600, 2,600 and 2 600. */
+const GROUPED = /^\d{1,3}(?=([\s.,'’]))(?:\1\d{3})+$/;
+
+/**
+ * Null for an empty field, and NaN for anything that is not a whole number. "2.6" stays wrong, as
+ * leaving out the point would turn it into 26.
+ */
 export function wholeNumber(typed: string): number | null {
-  const digits = typed.replace(/[\s'’]/g, "");
-  if (digits === "") return null;
-  return /^\d+$/.test(digits) ? Number(digits) : Number.NaN;
+  const text = typed.trim();
+  if (text === "") return null;
+  if (GROUPED.test(text)) return Number(text.replace(/\D/g, ""));
+  return /^\d+$/.test(text) ? Number(text) : Number.NaN;
 }
 
 /**
@@ -42,8 +55,14 @@ export async function answer<S extends FormState>(
   try {
     return await work();
   } catch (error) {
-    return { error: errorCodeOf(error), values };
+    return { ...failureOf(error), values };
   }
+}
+
+function failureOf(error: unknown): Pick<FormState, "error" | "fields"> {
+  const code = errorCodeOf(error);
+  if (code !== "invalidGoals" || !(error instanceof ZodError)) return { error: code };
+  return { error: code, fields: error.issues.map(({ path }) => String(path[0])) };
 }
 
 /** What went wrong, for people. Unexpected errors are logged without their parameters, which can be secret. */

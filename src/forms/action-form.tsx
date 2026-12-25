@@ -48,11 +48,12 @@ export function useFocusOnAnswer<E extends HTMLElement>(state: FormState) {
 export function FormBody({ state, initial, pending, submit, children }: FormBodyProps) {
   const { t } = useI18n();
   const { error, success, values } = state;
+  const wrongFields = state.fields ?? (error ? [FIELD_OF[error]] : []);
   const body = useFocusOnAnswer<HTMLDivElement>(state);
 
   let isShownAtField = false;
   const fields = children((name) => {
-    const isHere = error !== undefined && FIELD_OF[error] === name;
+    const isHere = error !== undefined && wrongFields.includes(name);
     isShownAtField ||= isHere;
     const value = values?.[name] ?? initial?.[name];
     // Without a value, the key must be missing, or it would replace the default of the field.

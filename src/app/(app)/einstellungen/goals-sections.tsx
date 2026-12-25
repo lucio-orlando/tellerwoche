@@ -31,7 +31,7 @@ export function GoalsSections({ personId, goals, isVisible, visibleLabel }: Goal
           {(field) => (
             <>
               <input type="hidden" name="personId" value={personId} />
-              <div className="grid grid-cols-2 items-end gap-x-4 gap-y-5">
+              <div className="grid grid-cols-2 items-start gap-x-4 gap-y-5">
                 {FIELDS.map((name) => (
                   <TextField
                     key={name}
