@@ -8,6 +8,7 @@ node_modules
 dist
 docs
 tests
+playwright.config.ts
 data/source
 test-results
 playwright-report
