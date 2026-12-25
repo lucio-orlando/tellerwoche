@@ -1,4 +1,5 @@
-FROM node:24-slim AS base
+# Debian 13 brings the client tools of PostgreSQL 17, the version of the database.
+FROM node:24-trixie-slim AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -13,16 +14,18 @@ RUN npm run build && npm run build:commands
 
 FROM base AS runner
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client-17 && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
-COPY --from=build /app/dist/migrate.mjs /app/dist/reset-admin.mjs ./
+COPY --from=build /app/dist/*.mjs ./
 COPY --from=build /app/drizzle ./drizzle
+COPY scripts/backup.sh scripts/restore.sh scripts/check-archive.sh ./scripts/
 # The code stays owned by root. Only the cache and the data volume are writable.
 RUN mkdir -p .next/cache /data && chown node:node .next/cache /data
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --start-interval=2s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5m --start-interval=2s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
-# Migrations first; the server only starts if they succeed.
+# Migrations first, after a backup; the server only starts if they succeed.
 CMD ["sh", "-c", "node migrate.mjs && exec node server.js"]

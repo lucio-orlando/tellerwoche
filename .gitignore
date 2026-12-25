@@ -3,6 +3,8 @@ node_modules/
 .env*
 !.env.example
 .superpowers/
+compose.override.yaml
+backups/
 data/source/
 test-results/
 playwright-report/

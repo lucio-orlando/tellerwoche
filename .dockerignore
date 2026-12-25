@@ -9,6 +9,7 @@ dist
 docs
 tests
 playwright.config.ts
+backups
 data/source
 test-results
 playwright-report
