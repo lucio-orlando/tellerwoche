@@ -1,0 +1,58 @@
+import { sql } from "drizzle-orm";
+import { check, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { user } from "./auth";
+
+const time = (name: string) => timestamp(name, { withTimezone: true });
+const createdAt = () => time("created_at").notNull().defaultNow();
+
+export const household = pgTable("household", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  createdAt: createdAt(),
+});
+
+const householdId = () =>
+  uuid("household_id")
+    .notNull()
+    .references(() => household.id, { onDelete: "cascade" });
+
+/** Anyone who eats. Only those with a user can log in. */
+export const person = pgTable(
+  "person",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: householdId(),
+    userId: uuid("user_id")
+      .unique()
+      .references(() => user.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    role: text("role", { enum: ["admin", "member"] }).notNull().default("member"),
+    createdAt: createdAt(),
+  },
+  (table) => [index().on(table.householdId), check("person_role", sql`${table.role} in ('admin', 'member')`)],
+);
+
+/** Single-use links. Only the hash of a token is stored. */
+export const accessToken = pgTable(
+  "access_token",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: householdId(),
+    kind: text("kind", { enum: ["invite", "reset"] }).notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    /** Invitation for this existing person. Without one, a new person is created. */
+    personId: uuid("person_id").references(() => person.id, { onDelete: "cascade" }),
+    /** The user whose password may be reset. */
+    userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }),
+    expiresAt: time("expires_at").notNull(),
+    usedAt: time("used_at"),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    check(
+      "access_token_target",
+      sql`(${table.kind} = 'invite' and ${table.userId} is null)
+        or (${table.kind} = 'reset' and ${table.userId} is not null and ${table.personId} is null)`,
+    ),
+  ],
+);
