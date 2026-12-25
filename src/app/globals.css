@@ -1,44 +1,181 @@
+@import "tailwindcss";
+
+/*
+ * The look of enamel tableware: white, with a blue rim. Yolk yellow marks today and nothing else.
+ * Every text and background pair below has a contrast of at least 4.5:1, and every control border 3:1.
+ */
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+  --ground: #e9f0f5;
+  --surface: #ffffff;
+  --ink: #14213d;
+  --muted: #4a5874;
+  --hairline: #c5d2df;
+  --outline: #6b7a96;
+  --enamel: #1c3f86;
+  --enamel-strong: #142f68;
+  --on-enamel: #ffffff;
+  --enamel-soft: #d5e1f3;
+  --panel: #1c3f86;
+  --plate: #ffffff;
+  --rim: #1c3f86;
+  --yolk: #ffb52e;
+  --danger: #b0261c;
+  --danger-strong: #8c1a12;
+  --on-danger: #ffffff;
+  --danger-soft: #fbe6e3;
+  --success: #17633f;
+  --success-soft: #dcf1e5;
 }
 
-body {
-  margin: 0;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #0d1629;
+    --surface: #17233d;
+    --ink: #e8eef8;
+    --muted: #a9b7d0;
+    --hairline: #2c3b5b;
+    --outline: #7788a8;
+    --enamel: #a3bff5;
+    --enamel-strong: #c4d6fa;
+    --on-enamel: #0d1629;
+    --enamel-soft: #263a63;
+    --panel: #1a3264;
+    --plate: #dfe7f3;
+    --danger: #ff9d92;
+    --danger-strong: #ffbdb5;
+    --on-danger: #0d1629;
+    --danger-soft: #45201f;
+    --success: #8ad8ae;
+    --success-soft: #17392b;
+  }
 }
 
-.narrow {
-  box-sizing: border-box;
-  max-width: 26rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem;
+/* The defaults of Tailwind are switched off, so that only these values can be used. */
+@theme inline {
+  --color-*: initial;
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-hairline: var(--hairline);
+  --color-outline: var(--outline);
+  --color-enamel: var(--enamel);
+  --color-enamel-strong: var(--enamel-strong);
+  --color-on-enamel: var(--on-enamel);
+  --color-enamel-soft: var(--enamel-soft);
+  --color-panel: var(--panel);
+  --color-plate: var(--plate);
+  --color-rim: var(--rim);
+  --color-yolk: var(--yolk);
+  --color-danger: var(--danger);
+  --color-danger-strong: var(--danger-strong);
+  --color-on-danger: var(--on-danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+
+  --font-*: initial;
+  --font-sans: var(--font-asap), system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.375rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 2.125rem;
+  --text-xl--line-height: 2.375rem;
+  --text-display: 4rem;
+  --text-display--line-height: 1;
+
+  --radius-*: initial;
+  --radius-control: 0.625rem;
+  --radius-card: 1.25rem;
+  --radius-full: 999px;
+
+  --breakpoint-*: initial;
+  --breakpoint-wide: 56.25rem;
 }
 
-form,
-.field {
-  display: grid;
-  gap: 0.35rem;
+@theme {
+  --animate-days: days 2.1s steps(7) infinite;
+  --animate-late: late 0s 0.25s backwards;
+  --animate-fade: fade 0.15s ease-out;
+  --animate-rise: rise 0.2s ease-out;
+
+  @keyframes days {
+    to {
+      rotate: 1turn;
+    }
+  }
+  @keyframes late {
+    from {
+      visibility: hidden;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 1rem;
+    }
+  }
 }
 
-form {
-  gap: 1rem;
-  margin-block: 1rem;
+@layer base {
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    /* Names can be long, and must never widen the page. */
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* The narrow width leaves room for long German and Spanish words. */
+  h1,
+  h2 {
+    font-stretch: 80%;
+    font-weight: 700;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--enamel);
+    outline-offset: 2px;
+  }
+
+  button,
+  [role="switch"] {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
-/* From 16px on, iPhones do not zoom into a focused field. */
-input,
-button {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
-  font: inherit;
+/* Side and bottom padding that stays clear of the notch and the home bar. */
+@utility px-safe {
+  padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
 }
 
-.error {
-  margin: 0;
-  padding: 0.75rem;
-  border: 1px solid;
-  color: light-dark(#a11212, #ff9d9d);
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
