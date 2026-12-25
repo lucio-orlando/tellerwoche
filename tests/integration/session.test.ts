@@ -6,7 +6,7 @@ import { person } from "@/db/schema/people";
 import { t } from "@/messages/de-CH";
 import { endDevice, endOtherDevices, listDevices } from "@/server/devices";
 import { keysFor } from "@/server/keys";
-import { refreshSession, verifyAccessToken } from "@/server/session";
+import { endPresentedSession, refreshSession, verifyAccessToken } from "@/server/session";
 import {
   admin,
   countRows,
@@ -141,15 +141,44 @@ describe("renewal", () => {
     expect(await eventTypes()).toEqual(["login", "refresh_reused"]);
   });
 
-  test("a wrong verifier ends the session, malformed tokens do nothing", async () => {
+  test("every older token ends the session, not only the last one", async () => {
+    const browser = new Browser();
+    await setupAdmin(browser);
+    const oldest = refreshToken(browser);
+    for (let n = 0; n < 2; n++) {
+      browser.loseAccessToken();
+      await browser.request();
+    }
+    expect(await refreshSession(oldest)).toBeNull();
+    expect(await countRows("session")).toBe(0);
+    expect(await eventTypes()).toEqual(["login", "refresh_reused"]);
+  });
+
+  test("an invented token is ignored without asking the database", async () => {
     const browser = new Browser();
     const { sessionId } = await setupAdmin(browser);
-    for (const token of ["", "x", `${sessionId}:short`, `${crypto.randomUUID()}:${"x".repeat(43)}`]) {
-      expect(await refreshSession(token)).toBeNull();
+    const [, verifier, mac] = refreshToken(browser).split(":");
+    const invented = [
+      "",
+      "x",
+      sessionId,
+      `${sessionId}:short`,
+      `${sessionId}:${"x".repeat(43)}`,
+      `${sessionId}:${"x".repeat(43)}:${"x".repeat(43)}`,
+      `${sessionId}:${"x".repeat(43)}:${mac}`,
+      `${crypto.randomUUID()}:${verifier}:${mac}`,
+    ];
+    await db.execute(sql`alter table session rename to session_gone`);
+    try {
+      for (const token of invented) {
+        expect(await refreshSession(token)).toBeNull();
+        await endPresentedSession(token);
+      }
+    } finally {
+      await db.execute(sql`alter table session_gone rename to session`);
     }
-    expect(await countRows("session")).toBe(1);
-    expect(await refreshSession(`${sessionId}:${"x".repeat(43)}`)).toBeNull();
-    expect(await countRows("session")).toBe(0);
+    expect((await browser.member()).sessionId).toBe(sessionId);
+    expect(await eventTypes()).toEqual(["login"]);
   });
 
   test("dead cookies are removed", async () => {

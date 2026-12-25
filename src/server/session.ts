@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, lt, ne, or, sql } from "drizzle-orm";
 import { errors, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
@@ -48,13 +48,13 @@ export async function createSession(tx: Transaction, userId: string, client: Cli
     .returning();
   return {
     access: await signAccessToken(userId, created!.id),
-    refresh: { token: `${created!.id}:${verifier}`, expiresAt: created!.expiresAt },
+    refresh: { token: refreshToken(created!.id, verifier), expiresAt: created!.expiresAt },
   };
 }
 
 /**
- * Trades a refresh token (`session:verifier`) for new tokens. Every token is replaced on first use.
- * If a replaced one shows up again later, someone copied it, and the session ends for both holders.
+ * Trades a refresh token for new tokens. Every token is replaced on first use. If a replaced one
+ * shows up again later, someone copied it, and the session ends for both holders.
  */
 export async function refreshSession(token: string): Promise<Tokens | null> {
   const presented = parseRefreshToken(token);
@@ -78,7 +78,7 @@ export async function refreshSession(token: string): Promise<Tokens | null> {
   if (rotated) {
     return {
       access: await signAccessToken(rotated.userId, sessionId),
-      refresh: { token: `${sessionId}:${verifier}`, expiresAt: rotated.expiresAt },
+      refresh: { token: refreshToken(sessionId, verifier), expiresAt: rotated.expiresAt },
     };
   }
 
@@ -90,6 +90,7 @@ export async function refreshSession(token: string): Promise<Tokens | null> {
   if (known.previousVerifierHash === verifierHash && now.getTime() - known.rotatedAt.getTime() <= GRACE_MS) {
     return { access: await signAccessToken(known.userId, sessionId) };
   }
+  // The token is genuine, or `parseRefreshToken` would have refused it. So it is an older one.
   await db.delete(session).where(eq(session.id, sessionId));
   await recordEvent("refresh_reused", { userId: known.userId });
   return null;
@@ -110,7 +111,7 @@ export async function endPresentedSession(token: string): Promise<void> {
     );
 }
 
-/** Ends all sessions of a user, except the given one. */
+/** Ends all sessions of a user, except the given one. The caller has locked the user. */
 export async function endSessions(tx: Transaction, userId: string, exceptId?: string): Promise<void> {
   await tx
     .delete(session)
@@ -152,8 +153,19 @@ function signAccessToken(userId: string, sessionId: string): Promise<string> {
     .sign(keysFor("access-token")[0]);
 }
 
+/** `session:verifier:signature`. Only the hash of the verifier is stored. */
+const refreshToken = (sessionId: string, verifier: string) =>
+  `${sessionId}:${verifier}:${signatureOf(sessionId, verifier, keysFor("refresh-token")[0])}`;
+
+const signatureOf = (sessionId: string, verifier: string, key: Buffer) =>
+  createHmac("sha256", key).update(`${sessionId}:${verifier}`).digest("base64url");
+
+/** Null for tokens this app never issued. Knowing a session's ID is thus not enough to end it. */
 function parseRefreshToken(token: string) {
-  const match = /^([0-9a-f-]{36}):([\w-]{43})$/.exec(token);
-  const sessionId = z.uuid().safeParse(match?.[1]);
-  return sessionId.success ? { sessionId: sessionId.data, verifierHash: sha256(match![2]!) } : null;
+  const [, sessionId, verifier, signature] = /^([0-9a-f-]{36}):([\w-]{43}):([\w-]{43})$/.exec(token) ?? [];
+  if (!sessionId || !verifier || !signature) return null;
+  const genuine = keysFor("refresh-token").some((key) =>
+    timingSafeEqual(Buffer.from(signature), Buffer.from(signatureOf(sessionId, verifier, key))),
+  );
+  return genuine ? { sessionId, verifierHash: sha256(verifier) } : null;
 }
