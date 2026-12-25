@@ -18,12 +18,12 @@ type DialogProps = {
 
 export function Dialog({ open, onOpenChange, title, text, children }: DialogProps) {
   const { t } = useI18n();
-  const returnFocus = useReturnFocus();
+  const returnFocus = useReturnFocus(open);
   return (
     <Radix.Root open={open} onOpenChange={onOpenChange}>
       <Radix.Portal>
         <Radix.Overlay className={overlayClass} />
-        <Radix.Content className={contentClass} {...returnFocus}>
+        <Radix.Content className={contentClass} onCloseAutoFocus={returnFocus}>
           <Radix.Title className="pr-10 text-lg">{title}</Radix.Title>
           <Radix.Description className="text-muted">{text}</Radix.Description>
           {children}

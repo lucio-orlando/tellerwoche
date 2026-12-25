@@ -19,12 +19,12 @@ type ConfirmDialogProps = {
 /** Asks before something that cannot be undone. A tap beside it does not close it. */
 export function ConfirmDialog({ open, onOpenChange, title, text, confirm, onConfirm }: ConfirmDialogProps) {
   const { t } = useI18n();
-  const returnFocus = useReturnFocus();
+  const returnFocus = useReturnFocus(open);
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className={overlayClass} />
-        <AlertDialog.Content className={contentClass} {...returnFocus}>
+        <AlertDialog.Content className={contentClass} onCloseAutoFocus={returnFocus}>
           <AlertDialog.Title className="text-lg">{title}</AlertDialog.Title>
           <AlertDialog.Description className="text-muted">{text}</AlertDialog.Description>
           <div className="mt-2 grid gap-3">
