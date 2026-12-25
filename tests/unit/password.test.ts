@@ -26,7 +26,7 @@ test.each([
   "qwertzuiopas",
   "31.12.1999 1",
   "xx-Anna.Muster-xx",
-  "mein Essensplan 7",
+  "meine Tellerwoche 7",
 ])("%s is refused", (password) => {
   expect(refuses(password)).toBe(true);
 });

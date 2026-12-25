@@ -1,10 +1,10 @@
 import { Secret, TOTP } from "otpauth";
-import { t } from "@/messages/de-CH";
+import { APP_NAME } from "@/app-name";
 
 const STEP_SEC = 30;
 
 const totp = (secret: string, label?: string) =>
-  new TOTP({ issuer: t.appName, label, secret: Secret.fromBase32(secret), period: STEP_SEC, digits: 6 });
+  new TOTP({ issuer: APP_NAME, label, secret: Secret.fromBase32(secret), period: STEP_SEC, digits: 6 });
 
 export const newTotpSecret = () => new Secret({ size: 20 }).base32;
 

@@ -1,6 +1,6 @@
 import { hash, parseOptions, verify } from "@node-rs/argon2";
 import { dictionary } from "@zxcvbn-ts/language-common";
-import { t } from "@/messages/de-CH";
+import { APP_NAME } from "@/app-name";
 
 // Argon2id is the library's default. About 55 ms on an Apple M4, so still quick on a small server.
 const COST = { memoryCost: 64 * 1024, timeCost: 3, parallelism: 1 };
@@ -68,7 +68,7 @@ export function assertStrongPassword(password: string, email: string): void {
   common ??= new Set(dictionary["passwords-common"]);
   const lower = password.toLowerCase();
   const emailName = email.split("@")[0]!.toLowerCase();
-  const personal = [emailName, t.appName.toLowerCase()].filter((word) => word.length >= 4);
+  const personal = [emailName, APP_NAME.toLowerCase()].filter((word) => word.length >= 4);
 
   // A common word stays common when it is repeated, or has digits and signs around it.
   const unit = lower.replace(/^(.+?)\1+$/, "$1");
