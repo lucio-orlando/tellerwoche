@@ -1,0 +1,119 @@
+import { createHash, randomBytes } from "node:crypto";
+import { and, eq, gt, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db/client";
+import { user } from "@/db/schema/auth";
+import { accessToken, person } from "@/db/schema/people";
+import { env } from "@/env";
+import { whenConfirmed } from "./confirmation";
+import { emailInput } from "./credentials";
+import type { MemberCtx } from "./ctx";
+import { ForbiddenError, NotFoundError } from "./errors";
+import { recordEvent } from "./security-events";
+import { endSessions, type Transaction } from "./session";
+import { TWO_FACTOR_OFF } from "./two-factor";
+
+/** The token is unknown, expired, already used or meant for something else. */
+export class InvalidTokenError extends Error {
+  constructor() {
+    super("Invalid token");
+  }
+}
+
+const HOUR = 60 * 60 * 1000;
+const LINKS = {
+  invite: { path: "einladung", lifetime: 7 * 24 * HOUR },
+  reset: { path: "passwort", lifetime: 24 * HOUR },
+};
+
+const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/** Invites a new person, or gives an existing person without a login the chance to create one. */
+export async function createInvitation(ctx: MemberCtx, input: { personId?: string }): Promise<{ url: string }> {
+  if (ctx.role !== "admin") throw new ForbiddenError();
+  const { personId } = z.object({ personId: z.uuid().optional() }).parse(input);
+  const link = await whenConfirmed(ctx, async (tx) => {
+    if (personId) {
+      const [target] = await tx
+        .select({ id: person.id })
+        .from(person)
+        .where(and(eq(person.id, personId), eq(person.householdId, ctx.householdId), isNull(person.userId)));
+      if (!target) throw new NotFoundError();
+    }
+    return issueLink(tx, { kind: "invite", householdId: ctx.householdId, personId });
+  });
+  await recordEvent("invitation_created", { userId: ctx.userId });
+  return link;
+}
+
+export async function createResetLink(ctx: MemberCtx, userId: string): Promise<{ url: string }> {
+  if (ctx.role !== "admin") throw new ForbiddenError();
+  const targetId = z.uuid().parse(userId);
+  const link = await whenConfirmed(ctx, async (tx) => {
+    const [target] = await tx
+      .select({ id: person.id })
+      .from(person)
+      .where(and(eq(person.userId, targetId), eq(person.householdId, ctx.householdId)));
+    if (!target) throw new NotFoundError();
+    return issueLink(tx, { kind: "reset", householdId: ctx.householdId, userId: targetId });
+  });
+  await recordEvent("reset_link_created", { userId: targetId });
+  return link;
+}
+
+/**
+ * For scripts/reset-admin.ts, whose user already controls the server. Not for use in requests.
+ * Two-factor login only goes off if asked for, which is meant for a lost phone.
+ */
+export async function createAdminResetLink(
+  email: string,
+  { disableTwoFactor = false } = {},
+): Promise<{ url: string }> {
+  const [target] = await db
+    .select({ householdId: person.householdId, userId: user.id })
+    .from(user)
+    .innerJoin(person, eq(person.userId, user.id))
+    .where(and(eq(user.email, emailInput.parse(email)), eq(person.role, "admin")));
+  if (!target) throw new NotFoundError();
+  const link = await db.transaction(async (tx) => {
+    if (disableTwoFactor) {
+      await tx.update(user).set(TWO_FACTOR_OFF).where(eq(user.id, target.userId));
+      await endSessions(tx, target.userId);
+    }
+    return issueLink(tx, { kind: "reset", ...target });
+  });
+  if (disableTwoFactor) await recordEvent("two_factor_disabled", { userId: target.userId });
+  await recordEvent("reset_link_created", { userId: target.userId });
+  return link;
+}
+
+type LinkTarget = Pick<typeof accessToken.$inferInsert, "householdId" | "kind" | "personId" | "userId">;
+
+/** The token exists in clear only in the returned address. */
+async function issueLink(tx: Transaction, target: LinkTarget): Promise<{ url: string }> {
+  const token = randomBytes(32).toString("base64url");
+  const { path, lifetime } = LINKS[target.kind];
+  await tx
+    .insert(accessToken)
+    .values({ ...target, tokenHash: tokenHash(token), expiresAt: new Date(Date.now() + lifetime) });
+  return { url: new URL(`/${path}/${token}`, env.APP_URL).href };
+}
+
+/** Marks the token as used. If the transaction fails later, the token stays usable. */
+export async function claimToken(tx: Transaction, kind: "invite" | "reset", token: string) {
+  const now = new Date();
+  const [claimed] = await tx
+    .update(accessToken)
+    .set({ usedAt: now })
+    .where(
+      and(
+        eq(accessToken.tokenHash, tokenHash(token)),
+        eq(accessToken.kind, kind),
+        isNull(accessToken.usedAt),
+        gt(accessToken.expiresAt, now),
+      ),
+    )
+    .returning();
+  if (!claimed) throw new InvalidTokenError();
+  return claimed;
+}
