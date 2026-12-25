@@ -5,7 +5,7 @@ import { PasswordField } from "@/ui/password-field";
 import { TextField } from "@/ui/text-field";
 import type { FieldState } from "./action-form";
 
-export function NameField(field: FieldState) {
+export function NameField(field: FieldState & { hint?: string }) {
   const { t } = useI18n();
   return <TextField label={t.fields.name} autoComplete="name" maxLength={100} {...field} />;
 }

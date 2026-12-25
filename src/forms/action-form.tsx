@@ -3,9 +3,10 @@
 import { type ReactNode, useActionState, useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/client";
 import type { ErrorCode } from "@/messages";
-import { Button } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
-import type { FormState } from "./form-state";
+import { PendingButton } from "@/ui/pending-button";
+import type { FormAction, FormState } from "./form-state";
+import { useConfirmed } from "./use-confirmed";
 
 /** Errors that belong to one field, by the field's name. All others are about the whole form. */
 const FIELD_OF: Partial<Record<ErrorCode, string>> = {
@@ -15,6 +16,9 @@ const FIELD_OF: Partial<Record<ErrorCode, string>> = {
   weakPassword: "password",
   invalidSetupToken: "setupToken",
   invalidCode: "code",
+  wrongPassword: "password",
+  wrongPasswordOrCode: "password",
+  choiceNeeded: "visible",
 };
 
 /** What a field needs from its form: spread the result of `field("email")` into it. */
@@ -30,15 +34,21 @@ type FormBodyProps = {
   children: Fields;
 };
 
-export function FormBody({ state, initial, pending, submit, children }: FormBodyProps) {
-  const { t } = useI18n();
-  const { error, success, values } = state;
-  const body = useRef<HTMLDivElement>(null);
+/** Moves the focus to the message of every new answer, or to the field it is about. */
+export function useFocusOnAnswer<E extends HTMLElement>(state: FormState) {
+  const parent = useRef<E>(null);
   // Every answer is a new `state`, so the same mistake moves the focus again.
   useEffect(() => {
     if (!state.error && !state.success) return;
-    body.current?.querySelector<HTMLElement>("[aria-invalid], [role=alert], [role=status]")?.focus();
+    parent.current?.querySelector<HTMLElement>("[aria-invalid], [role=alert], [role=status]")?.focus();
   }, [state]);
+  return parent;
+}
+
+export function FormBody({ state, initial, pending, submit, children }: FormBodyProps) {
+  const { t } = useI18n();
+  const { error, success, values } = state;
+  const body = useFocusOnAnswer<HTMLDivElement>(state);
 
   let isShownAtField = false;
   const fields = children((name) => {
@@ -53,23 +63,26 @@ export function FormBody({ state, initial, pending, submit, children }: FormBody
       {error && !isShownAtField && <FormMessage tone="error">{t.errors[error]}</FormMessage>}
       {success && <FormMessage tone="success">{t.success[success]}</FormMessage>}
       {fields}
-      <Button type="submit" variant="primary" disabled={pending}>
+      <PendingButton type="submit" pending={pending}>
         {submit}
-      </Button>
+      </PendingButton>
     </div>
   );
 }
 
 type ActionFormProps = {
-  action: (state: FormState, form: FormData) => Promise<FormState>;
+  action: FormAction;
   initial?: Record<string, string>;
   submit: string;
   children: Fields;
 };
 
-/** A form for one server action. It shows the answer and refills the fields. */
+/**
+ * A form for one server action. It shows the answer and refills the fields. In the app, it also asks
+ * for the password if the action needs that, and then goes on.
+ */
 export function ActionForm({ action, initial, submit, children }: ActionFormProps) {
-  const [state, dispatch, pending] = useActionState(action, {});
+  const [state, dispatch, pending] = useActionState(useConfirmed(action), {});
   return (
     <form action={dispatch}>
       <FormBody state={state} initial={initial} pending={pending} submit={submit}>
