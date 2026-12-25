@@ -44,6 +44,31 @@ test("a signed-in person's choice belongs to their login, on every device", asyn
   expect(await localeFor(browser)).toBe("en");
 });
 
+test("a choice on a public page sticks although the access token has expired", async () => {
+  const browser = new Browser();
+  const { userId } = await setupAdmin(browser);
+  await choose(browser, "en");
+  browser.loseAccessToken();
+  await choose(browser, "es");
+  expect(await db.select({ locale: user.locale }).from(user).where(eq(user.id, userId))).toEqual([{ locale: "es" }]);
+  // The session was renewed as usual, so it goes on.
+  expect((await browser.member()).userId).toBe(userId);
+  browser.loseAccessToken();
+  await browser.request();
+  expect((await browser.member()).locale).toBe("es");
+});
+
+test("a refresh token that is not valid changes only the cookie", async () => {
+  const browser = new Browser();
+  const { userId } = await setupAdmin(browser);
+  await db.execute(sql`delete from session`);
+  browser.loseAccessToken();
+  await choose(browser, "es");
+  expect(browser.jar.get("locale")).toBe("es");
+  expect(browser.jar.has("access_token")).toBe(false);
+  expect(await db.select({ locale: user.locale }).from(user).where(eq(user.id, userId))).toEqual([{ locale: null }]);
+});
+
 test("an unknown language changes nothing", async () => {
   const browser = new Browser();
   const { userId } = await setupAdmin(browser);
