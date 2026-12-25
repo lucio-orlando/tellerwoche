@@ -7,6 +7,7 @@ import { Button } from "@/ui/button";
 import { CopyButton } from "@/ui/copy-button";
 import { Section } from "@/ui/section";
 import { FocusedStep } from "./focused-step";
+import { LeaveGuard } from "./leave-guard";
 
 /** Shows new codes until the person says that they are safe. There is no other time to see them. */
 export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
@@ -14,6 +15,7 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () =
   const text = codes.join("\n");
   return (
     <FocusedStep>
+      <LeaveGuard />
       <Section title={t.twoFactor.codes} text={t.twoFactor.codesText}>
         <ul className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-control bg-ground px-4 py-3 font-medium tabular-nums">
           {codes.map((code) => (
@@ -39,5 +41,6 @@ function download(text: string) {
   link.href = url;
   link.download = `${APP_NAME.toLowerCase()}-codes.txt`;
   link.click();
-  URL.revokeObjectURL(url);
+  // Some browsers only read it a moment after the click.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
