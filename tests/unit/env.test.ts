@@ -60,6 +60,20 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...valid, APP_URL: "essen.example.ch" })).toThrow(/APP_URL/);
   });
 
+  test.each(["http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000", "http://essen.localhost"])(
+    "accepts %s, which never leaves this computer",
+    (url) => {
+      expect(parseEnv({ ...valid, APP_URL: url }).APP_URL).toBe(url);
+    },
+  );
+
+  test.each(["http://192.168.1.20:3000", "http://essen.example.ch", "http://localhost.example.ch", "http://127.0.0.2"])(
+    "rejects %s, where others could read the login cookies",
+    (url) => {
+      expect(() => parseEnv({ ...valid, APP_URL: url })).toThrow(/APP_URL: .*https/);
+    },
+  );
+
   test("does not repeat secret values in the error", () => {
     expect(() => parseEnv({ ...valid, AUTH_SECRET: "hunter2" })).toThrow(
       expect.objectContaining({ message: expect.not.stringContaining("hunter2") }),

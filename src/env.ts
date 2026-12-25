@@ -1,8 +1,15 @@
 import { z } from "zod";
 
+const isThisComputer = (host: string) => /^(localhost|.+\.localhost|127\.0\.0\.1|\[::1\])$/.test(host);
+
 const schema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  APP_URL: z.url({ protocol: /^https?$/ }),
+  APP_URL: z
+    .url({ protocol: /^https?$/ })
+    // Over http, everyone on the network could read the login cookies.
+    .refine((url) => !url.startsWith("http:") || isThisComputer(new URL(url).hostname), {
+      message: "http is only allowed for localhost, use https",
+    }),
   AUTH_SECRET: z.string().min(32),
   AUTH_SECRET_PREVIOUS: z.string().min(32).optional(),
   SETUP_TOKEN: z.string().min(32),
