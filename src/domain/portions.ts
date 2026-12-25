@@ -12,8 +12,8 @@ type Portions<Shares> = { shares: Shares; guestShare: number; leftoverShare: num
  * `servingsToCook` has at most two decimals and goals are whole kcal. The arithmetic is then exact up to
  * goals of 20,000, 100 people and 1,000 servings: no product exceeds 2 * 10^15, below Number.MAX_SAFE_INTEGER.
  *
- * Each person at the table gets up to one serving's worth, divided by calorie goals; the rest is left over.
- * With fewer servings than people, they share the whole dish.
+ * The people at the table together get one serving each, divided among them by calorie goals; what is cooked
+ * beyond that is left over. With fewer servings than people, they share the whole dish.
  */
 export function suggestShares({ eaters, guests, servingsToCook }: Meal): Portions<Record<string, number>> {
   const people = eaters.length + guests;
@@ -25,17 +25,16 @@ export function suggestShares({ eaters, guests, servingsToCook }: Meal): Portion
     throw new Error("A person can eat only once per meal");
   }
 
-  const { weights, average } = weigh(sorted);
-  const guestWeight = guests * average;
+  const { weights, averageWeight } = weigh(sorted);
+  const guestWeight = guests * averageWeight;
   // In hundredths of a serving, so that every number stays whole.
   const atTable = people * 100;
   const cooked = Math.max(Math.round(servingsToCook * 100), atTable);
-  // All parts as fractions of one denominator, so that equal remainders compare as equal.
-  // The weights total `average * people`, which keeps the products small.
-  const parts = apportion(
-    [...[...weights, guestWeight].map((weight) => weight * 100), (cooked - atTable) * average],
-    average * cooked,
-  );
+  // The weights total `averageWeight * people`, so a weight stands for `weight / averageWeight` servings.
+  const eaten = [...weights, guestWeight].map((weight) => weight * 100);
+  const leftOver = (cooked - atTable) * averageWeight;
+  // One denominator for all parts, so that equal remainders compare as equal.
+  const parts = apportion([...eaten, leftOver], averageWeight * cooked);
 
   return {
     shares: Object.fromEntries(sorted.map(({ personId }, i) => [personId, parts[i]])),
@@ -44,13 +43,16 @@ export function suggestShares({ eaters, guests, servingsToCook }: Meal): Portion
   };
 }
 
-/** Goals times their number, so that the average, which stands in for a missing goal or 0, stays whole. */
-function weigh(eaters: Eater[]): { weights: number[]; average: number } {
+/**
+ * Goals times the number of known ones, so that their average, which stands in for a missing goal or 0,
+ * stays whole: goals of 2600, 1900 and none weigh 5200, 3800 and 4500.
+ */
+function weigh(eaters: Eater[]): { weights: number[]; averageWeight: number } {
   const goals = eaters.map(({ kcalGoal }) => kcalGoal ?? 0);
   const known = goals.filter((goal) => goal > 0);
   const count = known.length || 1;
-  const average = sum(known) || 1;
-  return { weights: goals.map((goal) => (goal > 0 ? goal * count : average)), average };
+  const averageWeight = sum(known) || 1;
+  return { weights: goals.map((goal) => (goal > 0 ? goal * count : averageWeight)), averageWeight };
 }
 
 /** Largest remainder: points lost by rounding down go to the largest fractions, the earlier part on a tie. */
