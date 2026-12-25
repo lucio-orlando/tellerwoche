@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { getI18n } from "@/server/i18n";
 import { LoginForm } from "./login-form";
 
@@ -6,6 +7,9 @@ export const dynamic = "force-dynamic";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.login.title });
 
-export default function LoginPage() {
-  return <LoginForm />;
+/** What was just completed, see `submit` in ../actions.ts. */
+const query = z.object({ done: z.enum(["setup", "invitation", "reset"]).optional().catch(undefined) });
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<unknown> }) {
+  return <LoginForm done={query.parse(await searchParams).done} />;
 }

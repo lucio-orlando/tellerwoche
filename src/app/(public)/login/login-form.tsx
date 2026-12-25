@@ -4,14 +4,16 @@ import { useActionState } from "react";
 import { FormBody } from "@/forms/action-form";
 import { EmailField } from "@/forms/fields";
 import { useI18n } from "@/i18n/client";
+import type { Messages } from "@/messages";
 import { buttonClass } from "@/ui/button";
+import { FormMessage } from "@/ui/form-message";
 import { PageHeader } from "@/ui/page-header";
 import { PasswordField } from "@/ui/password-field";
 import { TextField } from "@/ui/text-field";
 import { codeAction, loginAction, type LoginState } from "./actions";
 
 /** One form for both steps, so that an error in the second can lead back to the first. */
-export function LoginForm() {
+export function LoginForm({ done }: { done?: keyof Messages["login"]["done"] }) {
   const { t } = useI18n();
   const [state, dispatch, pending] = useActionState(
     (previous: LoginState, form: FormData) => (form.has("code") ? codeAction : loginAction)(previous, form),
@@ -46,6 +48,11 @@ export function LoginForm() {
   return (
     <>
       <PageHeader title={t.login.title} />
+      {done && !state.error && (
+        <div className="mb-5">
+          <FormMessage tone="success">{t.login.done[done]}</FormMessage>
+        </div>
+      )}
       <form action={dispatch} key="password">
         <FormBody state={state} pending={pending} submit={t.login.submit}>
           {(field) => (

@@ -61,18 +61,28 @@ export async function listInvitations(ctx: MemberCtx): Promise<Invitation[]> {
     .select({ id: accessToken.id, personId: person.id, name: person.name, expiresAt: accessToken.expiresAt })
     .from(accessToken)
     .leftJoin(person, eq(person.id, accessToken.personId))
-    .where(
-      and(
-        eq(accessToken.householdId, ctx.householdId),
-        eq(accessToken.kind, "invite"),
-        isNull(accessToken.usedAt),
-        gt(accessToken.expiresAt, new Date()),
-        // Someone with a login cannot use another invitation.
-        isNull(person.userId),
-      ),
-    )
+    .where(and(eq(accessToken.householdId, ctx.householdId), isOpenInvitation()))
     .orderBy(desc(accessToken.createdAt));
 }
+
+/** The name of the existing person whom an invitation is for. Whoever has the link may know it. */
+export async function invitedName(token: string): Promise<string | null> {
+  const [invited] = await db
+    .select({ name: person.name })
+    .from(accessToken)
+    .innerJoin(person, eq(person.id, accessToken.personId))
+    .where(and(eq(accessToken.tokenHash, sha256(token)), isOpenInvitation()));
+  return invited?.name ?? null;
+}
+
+/** For queries that join the person. Someone with a login cannot use another invitation. */
+const isOpenInvitation = () =>
+  and(
+    eq(accessToken.kind, "invite"),
+    isNull(accessToken.usedAt),
+    gt(accessToken.expiresAt, new Date()),
+    isNull(person.userId),
+  );
 
 /** Needs no fresh confirmation, as it lets nobody in. */
 export async function revokeInvitation(ctx: MemberCtx, id: string): Promise<void> {

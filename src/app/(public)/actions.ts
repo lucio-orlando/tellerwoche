@@ -41,5 +41,5 @@ async function submit(
     const wrongSetupToken = action === "setup" && error instanceof InvalidTokenError;
     return { error: wrongSetupToken ? "invalidSetupToken" : errorCodeOf(error), values };
   }
-  redirect("/login");
+  redirect(`/login?done=${action}`);
 }

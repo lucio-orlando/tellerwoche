@@ -1,4 +1,4 @@
-import { glob } from "node:fs/promises";
+import { glob, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { hash } from "@node-rs/argon2";
 import { eq, sql } from "drizzle-orm";
@@ -9,7 +9,13 @@ import { loginAction } from "@/app/(public)/login/actions";
 import { db } from "@/db/client";
 import { session, user } from "@/db/schema/auth";
 import { household, person } from "@/db/schema/people";
-import { createAdminResetLink, createInvitation, createResetLink, InvalidTokenError } from "@/server/access-tokens";
+import {
+  createAdminResetLink,
+  createInvitation,
+  createResetLink,
+  InvalidTokenError,
+  invitedName,
+} from "@/server/access-tokens";
 import {
   acceptInvitation,
   changePassword,
@@ -135,6 +141,13 @@ describe("setup", () => {
   });
 });
 
+/** Every file that a browser can call into. */
+async function* serverActionFiles() {
+  for await (const file of glob("src/**/*.{ts,tsx}")) {
+    if ((await readFile(file, "utf8")).startsWith('"use server"')) yield file;
+  }
+}
+
 describe("public sign-up is closed", () => {
   const newcomer = { name: "Eve", email: "eve@example.ch", password: PASSWORD, householdName: "Eve" };
 
@@ -157,7 +170,7 @@ describe("public sign-up is closed", () => {
 
   test("no server action creates a user for a stranger", async () => {
     let called = 0;
-    for await (const file of glob("src/app/**/actions.ts")) {
+    for await (const file of serverActionFiles()) {
       const actions: Record<string, (...args: unknown[]) => Promise<unknown>> = await import(resolve(file));
       for (const action of Object.values(actions)) {
         const form = formOf({ ...newcomer, token: "x".repeat(43), setupToken: "x".repeat(43) });
@@ -166,8 +179,23 @@ describe("public sign-up is closed", () => {
         called++;
       }
     }
-    expect(called).toBeGreaterThan(5);
+    expect(called).toBeGreaterThan(20);
     expect(await countRows("user")).toBe(0);
+  });
+
+  test("the actions of the app send a stranger to the login, whatever the form holds", async () => {
+    const open = ["signOutAction", "setLocaleAction"];
+    for await (const file of serverActionFiles()) {
+      if (file.includes("(public)")) continue;
+      const actions: Record<string, (...args: unknown[]) => Promise<unknown>> = await import(resolve(file));
+      for (const [name, action] of Object.entries(actions)) {
+        if (open.includes(name)) continue;
+        const args = name === "confirmIdentityAction" ? [formOf(newcomer)] : [{}, formOf(newcomer)];
+        await expect(new Browser().run(() => action(...args)), name).rejects.toMatchObject({
+          digest: expect.stringContaining("/login"),
+        });
+      }
+    }
   });
 
   test.each([
@@ -453,6 +481,26 @@ describe("invitations", () => {
     await expect(acceptInvitation(guest(second, { email: "c@example.ch" }))).rejects.toThrow(InvalidTokenError);
     await expect(createInvitation(ctx, { personId: child!.id })).rejects.toThrow(NotFoundError);
     expect([await countRows("user"), await countRows("person")]).toEqual([2, 2]);
+  });
+
+  test("an invitation knows the name of the person it is for, as long as it works", async () => {
+    const ctx = await setupAdmin();
+    const [child] = await db.insert(person).values({ householdId: ctx.householdId, name: "Mia" }).returning();
+    const [first, second, reset, open] = [
+      await createInvitation(ctx, { personId: child!.id }),
+      await createInvitation(ctx, { personId: child!.id }),
+      await createResetLink(ctx, ctx.userId),
+      await createInvitation(ctx, {}),
+    ].map(({ url }) => tokenOf(url));
+    expect(await invitedName(first!)).toBe("Mia");
+    for (const token of [reset!, open!, "x".repeat(43), ""]) expect(await invitedName(token)).toBeNull();
+
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 7 * DAY + 1000 });
+    expect(await invitedName(first!)).toBeNull();
+    vi.useRealTimers();
+
+    await acceptInvitation(guest(first!, { name: "Mia" }));
+    for (const token of [first!, second!]) expect(await invitedName(token)).toBeNull();
   });
 
   test("an invitation cannot target a person of another household", async () => {

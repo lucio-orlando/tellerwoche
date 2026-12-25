@@ -5,10 +5,11 @@ import { EmailField, NameField, NewPasswordField } from "@/forms/fields";
 import { useI18n } from "@/i18n/client";
 import { acceptInvitationAction } from "../../actions";
 
-export function InvitationForm({ token }: { token: string }) {
+/** `name` is the one of an existing person, who keeps it unless they change it here. */
+export function InvitationForm({ token, name }: { token: string; name: string }) {
   const { t } = useI18n();
   return (
-    <ActionForm action={acceptInvitationAction} submit={t.invitation.submit}>
+    <ActionForm action={acceptInvitationAction} initial={{ name }} submit={t.invitation.submit}>
       {(field) => (
         <>
           <input type="hidden" name="token" value={token} />
