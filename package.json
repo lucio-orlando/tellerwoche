@@ -12,6 +12,8 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "build:commands": "esbuild src/db/migrate.ts scripts/reset-admin.ts --bundle --platform=node --target=node24 --format=esm --external:@node-rs/argon2 --outdir=dist --entry-names=[name] --out-extension:.js=.mjs",
+    "foods:build": "esbuild scripts/build-foods.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/build-foods.mjs && node dist/build-foods.mjs",
+    "foods:sample": "esbuild scripts/sample-foods.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/sample-foods.mjs && node dist/sample-foods.mjs",
     "test:unit": "vitest run --dir tests/unit",
     "test:int": "docker compose -f compose.test.yaml up -d --wait && vitest run --dir tests/integration",
     "test:e2e": "docker compose -f compose.test.yaml up -d --wait && next build && playwright test"
@@ -47,6 +49,8 @@
     "@types/react-dom": "19.3.0",
     "drizzle-kit": "0.31.11",
     "esbuild": "0.28.2",
+    "fflate": "0.8.4",
+    "read-excel-file": "9.3.30",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
     "vitest": "5.1.2"

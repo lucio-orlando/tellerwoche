@@ -1,0 +1,68 @@
+import type { FoodData } from "@/db/seed-foods";
+import { defaultTracking, SECTIONS } from "@/domain/food";
+import { FOOD_SOURCE } from "@/domain/food-source";
+import { type Portion, UNITS } from "@/domain/units";
+import { type Cell, readSource, type Skipped, type SourceFood } from "./read-source";
+import { isFruit, sectionOf } from "./sections";
+import { type Decision, type Decisions, displayNames, groupBy, termsOf } from "./words";
+
+/** What a common piece weighs, without peel and stone. See data/portions.json. */
+export type Piece = { food: number; source: string; unit: string; grams: number };
+
+export function convertFoods(
+  rows: Cell[][],
+  decisions: Decisions,
+  pieces: Piece[],
+): { data: FoodData; skipped: Skipped[] } {
+  const { foods, skipped } = readSource(rows);
+  assertKnown(foods, [
+    ...Object.entries(decisions).map(([id, { source }]) => ({ id: Number(id), source })),
+    ...pieces.map(({ food, source }) => ({ id: food, source })),
+  ]);
+  const names = displayNames(foods, decisions);
+  const terms = termsOf(foods, names, decisions);
+  const piecesOf = groupBy(pieces, ({ food }) => food);
+  const seeds = foods.map((food) => {
+    const section = decidedSection(decisions[food.id]) ?? sectionOf(food.category, food.name);
+    return {
+      id: food.id,
+      name: names.get(food.id)!,
+      sourceName: food.name,
+      section,
+      tracking: isFruit(food.category) ? ("simple" as const) : defaultTracking(section),
+      per100g: food.per100g,
+      portions: portionsOf(food, piecesOf.get(food.id) ?? []),
+      terms: terms.get(food.id)!,
+    };
+  });
+  return { data: { source: FOOD_SOURCE, foods: seeds }, skipped };
+}
+
+/** One line per food, so that a new version of the source can be compared with the old one. */
+export function print({ source, foods }: FoodData): string {
+  const lines = foods.map((food) => `    ${JSON.stringify(food)}`);
+  return `{\n  "source": ${JSON.stringify(source)},\n  "foods": [\n${lines.join(",\n")}\n  ]\n}\n`;
+}
+
+function assertKnown(foods: SourceFood[], used: { id: number; source: string }[]) {
+  const names = new Map(foods.map(({ id, name }) => [id, name]));
+  const unknown = used.filter(({ id, source }) => names.get(id) !== source);
+  if (unknown.length > 0) {
+    throw new Error(`Not in the source: ${unknown.map(({ id, source }) => `${id} "${source}"`).join(", ")}`);
+  }
+}
+
+function portionsOf(food: SourceFood, pieces: Piece[]): Portion[] {
+  const portions = pieces.map(({ unit, grams }) => ({ unit: oneOf(UNITS, unit), grams }));
+  const hasOwnDensity = portions.some(({ unit }) => unit === "ml");
+  return food.density && !hasOwnDensity ? [{ unit: "ml", grams: food.density }, ...portions] : portions;
+}
+
+const decidedSection = (decision?: Decision) =>
+  decision?.section === undefined ? undefined : oneOf(SECTIONS, decision.section);
+
+function oneOf<T extends string>(allowed: readonly T[], value: string): T {
+  const found = allowed.find((one) => one === value);
+  if (!found) throw new Error(`"${value}" is none of ${allowed.join(", ")}`);
+  return found;
+}
