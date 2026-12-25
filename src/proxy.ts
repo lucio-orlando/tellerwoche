@@ -13,6 +13,9 @@ export const config = { matcher: ["/((?!_next/|api/health$).*)"] };
 // These set or need no session. Renewing one here could overwrite the cookies of a new login.
 const PUBLIC = /^\/(login|setup|einladung|passwort)(\/|$)/;
 
+// These say themselves how long the browser may keep them. What the proxy sets would win.
+const PICTURES = /^\/bilder\//;
+
 /**
  * Refuses changes from foreign pages, and renews an expired access token for pages, route handlers
  * and server actions alike. It only saves people from signing in again: whether someone may do
@@ -32,7 +35,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 async function withFreshSession(request: NextRequest): Promise<NextResponse> {
   const accessToken = request.cookies.get(cookieName("access_token"))?.value;
   // The token has to last until the page has checked it.
-  if (accessToken && (await verifyAccessToken(accessToken, { validForSec: 10 }))) return noStore(NextResponse.next());
+  if (accessToken && (await verifyAccessToken(accessToken, { validForSec: 10 }))) {
+    return PICTURES.test(request.nextUrl.pathname) ? NextResponse.next() : noStore(NextResponse.next());
+  }
   const refreshToken = request.cookies.get(cookieName("refresh_token"))?.value;
   if (!accessToken && !refreshToken) return noStore(NextResponse.next());
 

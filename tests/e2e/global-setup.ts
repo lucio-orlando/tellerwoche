@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
-import { cp } from "node:fs/promises";
+import { cp, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createTestDatabase } from "../integration/database";
 import { APP_URL, SETUP_TOKEN } from "./app";
 
@@ -11,8 +13,9 @@ export default async function globalSetup() {
   await cp(".next/static", `${BUILT_APP}/.next/static`, { recursive: true });
   await cp("public", `${BUILT_APP}/public`, { recursive: true });
   const database = await createTestDatabase();
-  // For the tests, which look into the database as well.
+  // For the tests, which look into the database and the files as well.
   process.env.DATABASE_URL = database.url;
+  process.env.DATA_DIR = await mkdtemp(join(tmpdir(), "tellerwoche-"));
   const { hostname, port } = new URL(APP_URL);
   const server = spawn("node", ["server.js"], {
     cwd: BUILT_APP,
@@ -22,6 +25,7 @@ export default async function globalSetup() {
   const stop = async () => {
     server.kill();
     await database.drop();
+    await rm(process.env.DATA_DIR!, { recursive: true });
   };
   try {
     await untilHealthy();
