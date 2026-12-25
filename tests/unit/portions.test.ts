@@ -105,6 +105,16 @@ describe("suggestShares", () => {
         const shares = same.map(({ personId }) => result.shares[personId]);
         if (shares.length) expect(Math.max(...shares) - Math.min(...shares), context).toBeLessThanOrEqual(1);
       }
+      for (const higher of eaters) {
+        for (const lower of eaters) {
+          if (!lower.kcalGoal || (higher.kcalGoal ?? 0) <= lower.kcalGoal) continue;
+          expect(result.shares[higher.personId], context).toBeGreaterThanOrEqual(result.shares[lower.personId]);
+        }
+      }
+      const people = eaters.length + input.guests;
+      const { servingsToCook } = input;
+      const over = people === 0 ? 1 : Math.max(0, servingsToCook - people) / (servingsToCook || 1);
+      expect(Math.abs(result.leftoverShare - over * 10_000), context).toBeLessThanOrEqual(1);
       const shuffled = eaters.map((e) => ({ e, at: random() })).sort((a, b) => a.at - b.at);
       expect(suggestShares({ ...input, eaters: shuffled.map(({ e }) => e) }), context).toEqual(result);
     }
