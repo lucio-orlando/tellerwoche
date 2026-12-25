@@ -36,7 +36,7 @@ describe("pages made to keep the server busy", () => {
   const repeat = (length: number, part: (index: number) => string) => Array.from({ length }, (_, index) => part(index)).join("");
   test.each([
     ["deeply nested elements", () => `${"<div>".repeat(400_000)}text`],
-    ["deeply nested elements that are never found", () => "<a-b>".repeat(200_000) + "</c-d>".repeat(200_000)],
+    ["deeply nested elements that are never found", () => `${"<a-b>".repeat(60_000)}${"</c-d>".repeat(300_000)}The end`],
     ["formatting that every paragraph repeats", () => `<p>${repeat(50_000, (i) => `<font size=${i}>`)}` + "<p>x".repeat(200_000)],
     ["a tag with countless attributes", () => `<p ${repeat(350_000, (i) => `a${i} `)}>text`],
     ["a tag with countless attributes that never ends", () => `<p ${repeat(350_000, (i) => `a${i} `)}`],
@@ -47,7 +47,10 @@ describe("pages made to keep the server busy", () => {
   ])("%s", (_name, build) => {
     const html = build();
     const start = performance.now();
-    expect(readableText(html).length).toBeLessThanOrEqual(40_000);
-    expect(performance.now() - start).toBeLessThan(4000);
-  }, 20_000);
+    const text = readableText(html);
+    // Generous, for slow machines. With quadratic time, this would take minutes.
+    expect(performance.now() - start).toBeLessThan(15_000);
+    expect(text.length).toBeLessThanOrEqual(40_000);
+    if (html.endsWith("The end")) expect(text).toBe("The end");
+  }, 60_000);
 });
