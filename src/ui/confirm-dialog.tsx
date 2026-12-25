@@ -1,0 +1,44 @@
+"use client";
+
+import { AlertDialog } from "radix-ui";
+import { useI18n } from "@/i18n/client";
+import { Button } from "./button";
+import { contentClass, overlayClass } from "./dialog-styles";
+import { useReturnFocus } from "./use-return-focus";
+
+type ConfirmDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  text: string;
+  /** Names the action, such as "Remove person". */
+  confirm: string;
+  onConfirm: () => void;
+};
+
+/** Asks before something that cannot be undone. A tap beside it does not close it. */
+export function ConfirmDialog({ open, onOpenChange, title, text, confirm, onConfirm }: ConfirmDialogProps) {
+  const { t } = useI18n();
+  const returnFocus = useReturnFocus();
+  return (
+    <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className={overlayClass} />
+        <AlertDialog.Content className={contentClass} {...returnFocus}>
+          <AlertDialog.Title className="text-lg">{title}</AlertDialog.Title>
+          <AlertDialog.Description className="text-muted">{text}</AlertDialog.Description>
+          <div className="mt-2 grid gap-3">
+            <AlertDialog.Action asChild>
+              <Button variant="danger" onClick={onConfirm}>
+                {confirm}
+              </Button>
+            </AlertDialog.Action>
+            <AlertDialog.Cancel asChild>
+              <Button variant="secondary">{t.actions.cancel}</Button>
+            </AlertDialog.Cancel>
+          </div>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+  );
+}
