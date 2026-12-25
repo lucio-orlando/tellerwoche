@@ -47,7 +47,8 @@ if [[ ! -d $DATA_DIR/images ]]; then
   mkdir "$unfinished/images"
 fi
 # Status 1 means that an image was changed or deleted meanwhile. tar names it, and the rest is fine.
-tar --create --gzip --file "$unfinished/archive" \
+# Without --hard-dereference, tar takes a new image for a link to a deleted one with the same inode.
+tar --create --gzip --hard-dereference --file "$unfinished/archive" \
   --directory "$unfinished" database.dump --directory "$images_in" images ||
   [[ $? == 1 ]] || fail "the archive could not be written."
 "$scripts/check-archive.sh" "$unfinished/archive" || fail "the archive could not be restored."

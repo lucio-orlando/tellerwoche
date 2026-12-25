@@ -88,9 +88,9 @@ newest=$(node --print 'Math.max(...JSON.parse(fs.readFileSync("drizzle/meta/_jou
 in_restored 'truncate session, login_challenge, access_token' || fail "Old sessions could not be ended."
 
 {
-  mkdir -p "$DATA_DIR/images"
-  mv "$DATA_DIR/images" "$staging/previous-images"
-  mv "$staging/images" "$DATA_DIR/images"
+  mkdir -p "$DATA_DIR/images" &&
+    mv "$DATA_DIR/images" "$staging/previous-images" &&
+    mv "$staging/images" "$DATA_DIR/images"
 } || fail "The images could not be replaced."
 # Both or none.
 server <<'SQL' || fail "The database could not be replaced."

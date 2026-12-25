@@ -99,9 +99,36 @@ in_backups touch /backups/backup-20200101-030000.tar.gz /backups/backup-20200101
 if docker compose run --rm --no-deps -T -e PGPASSWORD=wrong-password backup scripts/backup.sh >/dev/null 2>&1; then
   fail "a backup without the database counted as good"
 fi
+cat >"$work/full-backups.yaml" <<'YAML'
+services: { backup: { volumes: !override ["data:/data:ro", "full:/backups"] } }
+volumes: { full: { driver_opts: { type: tmpfs, device: tmpfs, o: "size=4k,uid=1000" } } }
+YAML
+if output=$(docker compose --file compose.yaml --file "$work/full-backups.yaml" run --rm --no-deps -T backup \
+  sh -c 'scripts/backup.sh || { ls -A /backups; false; }' 2>&1); then
+  fail "a backup on a full disk counted as good"
+fi
+[[ $output == *"Backup failed"* && $output != *.unfinished* && $output != *last-success* ]] || fail "after a full disk: $output"
+docker volume rm "${COMPOSE_PROJECT_NAME}_full" >/dev/null
 [[ -e $BACKUP_DIR/backup-20200101-030000.tar.gz ]] || fail "a failed backup removed an old one"
 [[ -z $(in_backups find /backups -name '.unfinished-*') ]] || fail "an unfinished backup is left over"
-docker compose exec -T backup scripts/backup.sh
+# Images come and go while the backup reads them.
+docker compose exec --detach app node -e '
+  const { rmSync, writeFileSync } = require("node:fs");
+  const path = (n) => `/data/images/busy-${n % 3000}`;
+  for (let n = 0; n < 3000; n++) writeFileSync(path(n), "x".repeat(20000));
+  writeFileSync("/data/images/busy", "");
+  setInterval(() => {
+    for (let i = 0; i < 40; i++, n++) {
+      rmSync(path(n + 1500), { force: true });
+      writeFileSync(path(n), "y".repeat(9000 + (n % 5000)));
+    }
+  }, 5);
+  let n = 0;'
+until docker compose exec -T app test -e /data/images/busy; do sleep 1; done
+docker compose exec -T backup scripts/backup.sh 2>"$work/warnings" || fail "changing images broke the backup: $(tail -2 "$work/warnings")"
+[[ $(cat "$work/warnings") == *"images/busy-"* ]] || fail "no image changed during the backup"
+docker compose restart app
+docker compose up --detach --wait
 [[ ! -e $BACKUP_DIR/backup-20200101-030000.tar.gz ]] || fail "the old backup is still there"
 [[ -e $BACKUP_DIR/backup-20200101-030000.tar.gz.txt && -e $BACKUP_DIR/holiday.tar.gz ]] || fail "a foreign file is gone"
 latest=$(basename "$(find "$BACKUP_DIR" -name 'backup-*.tar.gz' | sort | tail -1)")
@@ -135,6 +162,11 @@ services: { restore: { volumes: ["full:/data"] } }
 volumes: { full: { driver_opts: { type: tmpfs, device: tmpfs, o: "size=4k,uid=1000" } } }
 YAML
 refuses "could not be unpacked" restore_into full "$latest"
+# A mounted folder cannot be moved away.
+cat >"$work/fixed-images.yaml" <<YAML
+services: { restore: { volumes: ["$work/drizzle:/data/images"] } }
+YAML
+refuses "images could not be replaced" restore_into fixed-images "$latest"
 refuses "newer version" restore -v "$work/drizzle:/app/drizzle:ro" restore --yes "$latest"
 
 step "Everything is lost, and comes back from the backup before the migration"
