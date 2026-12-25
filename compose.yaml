@@ -12,6 +12,7 @@ services:
       DATABASE_URL: postgres://meal:${POSTGRES_PASSWORD:?set it in .env}@db:5432/meal
       APP_URL: ${APP_URL:?set it in .env}
       AUTH_SECRET: ${AUTH_SECRET:?set it in .env}
+      AUTH_SECRET_PREVIOUS: ${AUTH_SECRET_PREVIOUS:-}
       SETUP_TOKEN: ${SETUP_TOKEN:?set it in .env}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

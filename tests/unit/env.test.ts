@@ -43,6 +43,11 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...valid, AUTH_SECRET: "short" })).toThrow(/AUTH_SECRET/);
   });
 
+  test("the previous auth secret is optional, but not short", () => {
+    expect(parseEnv({ ...valid, AUTH_SECRET_PREVIOUS: "" }).AUTH_SECRET_PREVIOUS).toBeUndefined();
+    expect(() => parseEnv({ ...valid, AUTH_SECRET_PREVIOUS: "short" })).toThrow(/AUTH_SECRET_PREVIOUS/);
+  });
+
   test("rejects a short setup token", () => {
     expect(() => parseEnv({ ...valid, SETUP_TOKEN: "s".repeat(31) })).toThrow(/SETUP_TOKEN/);
   });

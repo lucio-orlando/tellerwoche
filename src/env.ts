@@ -4,6 +4,7 @@ const schema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   APP_URL: z.url({ protocol: /^https?$/ }),
   AUTH_SECRET: z.string().min(32),
+  AUTH_SECRET_PREVIOUS: z.string().min(32).optional(),
   SETUP_TOKEN: z.string().min(32),
   TRUSTED_PROXIES: z
     .string()
