@@ -1,0 +1,70 @@
+import { inspect } from "node:util";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { signOutAction } from "@/app/(app)/actions";
+import HomePage from "@/app/(app)/page";
+import { db } from "@/db/client";
+import { user } from "@/db/schema/auth";
+import { household } from "@/db/schema/people";
+import { emptyDatabase, setupAdmin, startDatabase } from "./auth-helpers";
+import { Browser } from "./browser";
+
+vi.mock("next/headers", () => import("./next-headers"));
+
+let database: Awaited<ReturnType<typeof startDatabase>>;
+beforeAll(async () => {
+  database = await startDatabase();
+});
+afterAll(() => database.stop());
+beforeEach(emptyDatabase);
+
+/** What Next.js would log if nobody caught the error, including all its fields and causes. */
+async function logged(work: () => Promise<unknown>) {
+  const error = await work().then(
+    () => expect.fail("Expected an error"),
+    (thrown: unknown) => thrown,
+  );
+  return { error, text: inspect(error, { depth: Infinity, showHidden: true }) };
+}
+
+async function without<T>(table: "household" | "session", work: () => Promise<T>) {
+  const [name, gone] = [sql.identifier(table), sql.identifier(`${table}_gone`)];
+  await db.execute(sql`alter table ${name} rename to ${gone}`);
+  try {
+    return await work();
+  } finally {
+    await db.execute(sql`alter table ${gone} rename to ${name}`);
+  }
+}
+
+test("an uncaught error in a page or action names the problem, but no parameters", async () => {
+  const browser = new Browser();
+  const { householdId, sessionId } = await setupAdmin(browser);
+  const page = await without("household", () => logged(() => browser.run(HomePage)));
+  expect(page.text).toContain('relation "household" does not exist');
+  expect(page.text).not.toContain(householdId);
+
+  const action = await without("session", () => logged(() => browser.run(signOutAction)));
+  expect(action.text).toContain('relation "session" does not exist');
+  expect(action.text).not.toContain(sessionId);
+});
+
+test("the driver's code and constraint stay usable, its details do not", async () => {
+  const email = "private@example.ch";
+  const insert = () => db.insert(user).values({ email, passwordHash: "private hash" });
+  await insert();
+  const { error, text } = await logged(insert);
+  expect(error).toMatchObject({ code: "23505", constraint: "user_email_unique" });
+  expect(text).not.toContain("private");
+  // The same inside a transaction.
+  const inside = await logged(() => db.transaction((tx) => tx.insert(user).values({ email, passwordHash: "private hash" })));
+  expect(inside.error).toMatchObject({ code: "23505" });
+  expect(inside.text).not.toContain("private");
+});
+
+test("a value the database cannot read is not repeated", async () => {
+  const { error, text } = await logged(() => db.execute(sql`select ${"private goal"}::uuid`));
+  expect(error).toMatchObject({ code: "22P02" });
+  expect(text).not.toContain("private");
+  await db.insert(household).values({ name: "Still works" });
+});

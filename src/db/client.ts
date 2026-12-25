@@ -1,6 +1,19 @@
-import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { drizzle, type PostgresJsDatabase, PostgresJsPreparedQuery } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { env } from "@/env";
+import { withoutValues } from "./errors";
+
+// Every query passes through these two, inside transactions as well. Drizzle has no setting for it.
+for (const method of ["execute", "all"] as const) {
+  const original = PostgresJsPreparedQuery.prototype[method];
+  PostgresJsPreparedQuery.prototype[method] = async function (...args) {
+    try {
+      return await original.apply(this, args);
+    } catch (error) {
+      throw withoutValues(error);
+    }
+  };
+}
 
 type Database = PostgresJsDatabase & { $client: postgres.Sql };
 

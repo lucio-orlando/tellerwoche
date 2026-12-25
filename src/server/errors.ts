@@ -1,5 +1,3 @@
-import { DrizzleQueryError } from "drizzle-orm";
-
 export class ForbiddenError extends Error {
   constructor() {
     super("Only the administrator may do this");
@@ -20,12 +18,7 @@ export class InvalidCodeError extends Error {
   }
 }
 
-/**
- * Describes an error for the log. Drizzle puts all query parameters into its own message, which can
- * include tokens, password hashes and goals. Only the driver's error underneath is safe to show.
- */
+/** One line for the log. Database errors carry no values, see src/db/errors.ts. */
 export function describeError(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  if (error.cause) return describeError(error.cause);
-  return error instanceof DrizzleQueryError ? "Database query failed" : error.message;
+  return error instanceof Error ? error.message : String(error);
 }

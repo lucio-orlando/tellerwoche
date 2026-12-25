@@ -5,7 +5,7 @@ import { db } from "@/db/client";
 import { session } from "@/db/schema/auth";
 import { person } from "@/db/schema/people";
 import { cookieName } from "./cookies";
-import { describeError, ForbiddenError } from "./errors";
+import { ForbiddenError } from "./errors";
 import { verifyAccessToken } from "./session";
 
 /** The signed-in member. Functions that act for a member take it first and filter by `householdId`. */
@@ -39,10 +39,6 @@ async function findMember(accessToken: string): Promise<MemberCtx | undefined> {
     .innerJoin(person, eq(person.userId, session.userId))
     .where(
       and(eq(session.id, claims.sessionId), eq(session.userId, claims.userId), gt(session.expiresAt, new Date())),
-    )
-    .catch((error: unknown) => {
-      // Next.js logs whatever is thrown, and Drizzle's errors contain all parameters.
-      throw new Error(`Session lookup failed: ${describeError(error)}`);
-    });
+    );
   return member && { ...claims, ...member };
 }

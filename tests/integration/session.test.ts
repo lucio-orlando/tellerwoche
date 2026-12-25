@@ -216,8 +216,7 @@ describe("renewal", () => {
     // Nothing was lost: the next request works again.
     await browser.request();
     expect((await browser.member()).role).toBe("admin");
-    expect(String(failure)).toMatch(/Session lookup failed: relation "session" does not exist/);
-    expect(failure).not.toHaveProperty("cause");
+    expect(String(failure)).toMatch(/relation "session" does not exist/);
     expect(JSON.stringify(log.mock.calls)).not.toContain(verifier);
     log.mockRestore();
   });
