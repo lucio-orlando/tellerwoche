@@ -14,7 +14,7 @@ import { idInput } from "./ids";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
 import { TWO_FACTOR_OFF } from "./two-factor";
-import { lockUser } from "./user-lock";
+import { lockPerson, lockUser } from "./user-lock";
 
 /** The token is unknown, expired, already used or meant for something else. */
 export class InvalidTokenError extends Error {
@@ -34,17 +34,14 @@ export async function createInvitation(ctx: MemberCtx, input: { personId?: strin
   const { personId } = z.object({ personId: idInput.optional() }).parse(input);
   const invite = async (tx: Transaction) => {
     if (personId) {
-      const [target] = await tx
-        .select({ id: person.id })
-        .from(person)
-        .where(and(eq(person.id, personId), eq(person.householdId, ctx.householdId), isNull(person.userId)));
-      if (!target) throw new NotFoundError();
+      const target = await lockPerson(tx, and(eq(person.id, personId), eq(person.householdId, ctx.householdId)));
+      if (!target || target.userId) throw new NotFoundError();
     }
-    return issueLink(tx, { kind: "invite", householdId: ctx.householdId, personId, issuedBy: ctx.userId });
+    const link = await issueLink(tx, { kind: "invite", householdId: ctx.householdId, personId, issuedBy: ctx.userId });
+    await recordEvent(tx, "invitation_created", { userId: ctx.userId });
+    return link;
   };
-  const link = await whenConfirmed(ctx, invite, { adminOnly: true });
-  await recordEvent(db, "invitation_created", { userId: ctx.userId });
-  return link;
+  return whenConfirmed(ctx, invite, { adminOnly: true });
 }
 
 export type Invitation = {
@@ -88,19 +85,23 @@ const isOpenInvitation = () =>
 /** Needs no fresh confirmation, as it lets nobody in. */
 export async function revokeInvitation(ctx: MemberCtx, id: string): Promise<void> {
   if (ctx.role !== "admin") throw new ForbiddenError();
-  const revoked = await db
-    .delete(accessToken)
-    .where(
-      and(
-        eq(accessToken.id, idInput.parse(id)),
-        eq(accessToken.householdId, ctx.householdId),
-        eq(accessToken.kind, "invite"),
-        isNull(accessToken.usedAt),
-      ),
-    )
-    .returning({ id: accessToken.id });
-  if (revoked.length === 0) throw new NotFoundError();
-  await recordEvent(db, "invitation_revoked", { userId: ctx.userId });
+  const linkId = idInput.parse(id);
+  await db.transaction(async (tx) => {
+    await lockUser(tx, ctx.userId);
+    const revoked = await tx
+      .delete(accessToken)
+      .where(
+        and(
+          eq(accessToken.id, linkId),
+          eq(accessToken.householdId, ctx.householdId),
+          eq(accessToken.kind, "invite"),
+          isNull(accessToken.usedAt),
+        ),
+      )
+      .returning({ id: accessToken.id });
+    if (revoked.length === 0) throw new NotFoundError();
+    await recordEvent(tx, "invitation_revoked", { userId: ctx.userId });
+  });
 }
 
 export async function createResetLink(ctx: MemberCtx, userId: string): Promise<{ url: string }> {
@@ -110,15 +111,19 @@ export async function createResetLink(ctx: MemberCtx, userId: string): Promise<{
       .select({ id: user.id })
       .from(user)
       .innerJoin(person, eq(person.userId, user.id))
-      .where(and(eq(user.id, targetId), eq(person.householdId, ctx.householdId)))
-      // If the login is being removed right now, this waits and then finds nothing.
-      .for("key share", { of: user });
+      .where(and(eq(user.id, targetId), eq(person.householdId, ctx.householdId)));
     if (!target) throw new NotFoundError();
-    return issueLink(tx, { kind: "reset", householdId: ctx.householdId, userId: targetId, issuedBy: ctx.userId });
+    const link = await issueLink(tx, {
+      kind: "reset",
+      householdId: ctx.householdId,
+      userId: targetId,
+      issuedBy: ctx.userId,
+    });
+    await recordEvent(tx, "reset_link_created", { userId: targetId, actorId: ctx.personId });
+    return link;
   };
-  const link = await whenConfirmed(ctx, issue, { adminOnly: true });
-  await recordEvent(db, "reset_link_created", { userId: targetId, actorId: ctx.personId });
-  return link;
+  // If the login is being removed right now, this waits and then finds nothing.
+  return whenConfirmed(ctx, issue, { adminOnly: true, alsoLock: targetId });
 }
 
 /**
@@ -136,19 +141,19 @@ export async function createAdminResetLink(
     .innerJoin(person, eq(person.userId, user.id))
     .where(and(eq(user.email, emailInput.parse(email)), eq(person.role, "admin")));
   if (!target) throw new NotFoundError();
-  const link = await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     if (disableTwoFactor) {
       // The phone may be in the wrong hands, so nothing that was created on it stays valid.
       await lockUser(tx, target.userId);
-      await voidLinks(tx, await lockLinks(tx, target.userId));
+      await voidLinks(tx, await lockLinks(tx, { userId: target.userId }));
       await tx.update(user).set(TWO_FACTOR_OFF).where(eq(user.id, target.userId));
       await endSessions(tx, target.userId);
     }
-    return issueLink(tx, { kind: "reset", ...target });
+    const link = await issueLink(tx, { kind: "reset", ...target });
+    if (disableTwoFactor) await recordEvent(tx, "two_factor_disabled", { userId: target.userId });
+    await recordEvent(tx, "reset_link_created", { userId: target.userId });
+    return link;
   });
-  if (disableTwoFactor) await recordEvent(db, "two_factor_disabled", { userId: target.userId });
-  await recordEvent(db, "reset_link_created", { userId: target.userId });
-  return link;
 }
 
 type LinkTarget = Pick<typeof accessToken.$inferInsert, "householdId" | "kind" | "personId" | "userId" | "issuedBy">;
@@ -173,18 +178,36 @@ export async function resetLinkUser(tx: Transaction, token: string): Promise<str
   return link.userId;
 }
 
+/** The existing person whom an invitation is for, or null. It does not say whether it still works. */
+export async function invitedPerson(tx: Transaction, token: string): Promise<string | null> {
+  const [link] = await tx
+    .select({ personId: accessToken.personId })
+    .from(accessToken)
+    .where(and(eq(accessToken.tokenHash, sha256(token)), eq(accessToken.kind, "invite")));
+  if (!link) throw new InvalidTokenError();
+  return link.personId;
+}
+
 /**
- * Locks the open links that a locked user issued or can use, and returns them. Two administrators
- * may reset at once with links from each other, so the order has to be the same for everyone.
+ * Locks the open links that a locked user issued or can use, the open invitations for a locked
+ * person, or both, and returns them. Two administrators may reset at once with links from each
+ * other, so the order has to be the same for everyone.
  *
  * To void links, pass only these to `voidLinks`. Another administrator can create one meanwhile, and
  * waiting for that one out of order would block both.
  */
-export function lockLinks(tx: Transaction, userId: string): Promise<{ id: string; issuedBy: string | null }[]> {
+export function lockLinks(
+  tx: Transaction,
+  { userId, personId }: { userId: string; personId?: string } | { userId?: undefined; personId: string },
+): Promise<{ id: string; issuedBy: string | null }[]> {
+  const concerned = or(
+    userId ? or(eq(accessToken.userId, userId), eq(accessToken.issuedBy, userId)) : undefined,
+    personId ? eq(accessToken.personId, personId) : undefined,
+  );
   return tx
     .select({ id: accessToken.id, issuedBy: accessToken.issuedBy })
     .from(accessToken)
-    .where(and(or(eq(accessToken.userId, userId), eq(accessToken.issuedBy, userId)), isNull(accessToken.usedAt)))
+    .where(and(concerned, isNull(accessToken.usedAt)))
     .orderBy(accessToken.id)
     .for("update");
 }

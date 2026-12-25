@@ -1,11 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { loginChallenge, user } from "@/db/schema/auth";
 import { household, person } from "@/db/schema/people";
 import { env } from "@/env";
-import { claimToken, InvalidTokenError, lockLinks, resetLinkUser, voidLinks } from "./access-tokens";
+import { claimToken, InvalidTokenError, invitedPerson, lockLinks, resetLinkUser, voidLinks } from "./access-tokens";
 import { type Client, UNKNOWN_CLIENT } from "./client";
 import { whenConfirmed } from "./confirmation";
 import { emailInput, nameInput, passwordInput } from "./credentials";
@@ -15,7 +15,7 @@ import { assertStrongPassword, hashPassword } from "./password";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
 import { TWO_FACTOR_OFF } from "./two-factor";
-import { type LockedUser, lockUser } from "./user-lock";
+import { type LockedUser, lockPerson, lockUser } from "./user-lock";
 
 export class SetupClosedError extends Error {
   constructor() {
@@ -44,7 +44,7 @@ export async function completeSetup(input: z.input<typeof setupInput>, client: C
   // Hashing first gives both sides the same length, which the comparison needs.
   if (!timingSafeEqual(Buffer.from(sha256(setupToken)), Buffer.from(sha256(env.SETUP_TOKEN)))) throw new InvalidTokenError();
 
-  const userId = await db.transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     // A simultaneous setup waits here and then finds the household.
     await tx.execute(sql`lock table ${household} in exclusive mode`);
     if ((await tx.select({ id: household.id }).from(household).limit(1)).length > 0) throw new SetupClosedError();
@@ -52,32 +52,33 @@ export async function completeSetup(input: z.input<typeof setupInput>, client: C
     const [created] = await tx.insert(household).values({ name: householdName }).returning({ id: household.id });
     const userId = await createUser(tx, login);
     await tx.insert(person).values({ householdId: created!.id, userId, name: login.name, role: "admin" });
-    return userId;
+    await recordEvent(tx, "household_set_up", { userId, address: client.address });
   });
-  await recordEvent(db, "household_set_up", { userId, address: client.address });
 }
 
+/**
+ * Creates a login, for the person the invitation names or a new one. Other open invitations for the
+ * same person become void, or they would work again once this login is removed.
+ */
 export async function acceptInvitation(input: z.input<typeof acceptInput>, client: Client = UNKNOWN_CLIENT): Promise<void> {
   const { token, ...login } = acceptInput.parse(input);
 
-  const userId = await db.transaction(async (tx) => {
-    const { householdId, personId } = await claimToken(tx, "invite", token);
+  await db.transaction(async (tx) => {
+    const personId = await invitedPerson(tx, token);
+    const invited = personId ? await lockPerson(tx, eq(person.id, personId)) : undefined;
+    const links = personId ? await lockLinks(tx, { personId }) : [];
+    const { id, householdId } = await claimToken(tx, "invite", token);
+    if (invited?.userId) throw new InvalidTokenError();
     const userId = await createUser(tx, login);
-    if (!personId) {
-      await tx.insert(person).values({ householdId, userId, name: login.name });
-      return userId;
-    }
-    const linked = await tx
-      .update(person)
+    if (invited) {
       // From now on, they decide themselves who sees their goals.
-      .set({ userId, name: login.name, goalsVisible: null })
-      .where(and(eq(person.id, personId), eq(person.householdId, householdId), isNull(person.userId)))
-      .returning({ id: person.id });
-    // Someone else got there first with another invitation for the same person.
-    if (linked.length === 0) throw new InvalidTokenError();
-    return userId;
+      await tx.update(person).set({ userId, name: login.name, goalsVisible: null }).where(eq(person.id, invited.id));
+      await voidLinks(tx, links.filter((link) => link.id !== id));
+    } else {
+      await tx.insert(person).values({ householdId, userId, name: login.name });
+    }
+    await recordEvent(tx, "invitation_used", { userId, address: client.address });
   });
-  await recordEvent(db, "invitation_used", { userId, address: client.address });
 }
 
 /**
@@ -86,17 +87,16 @@ export async function acceptInvitation(input: z.input<typeof acceptInput>, clien
  */
 export async function resetPassword(input: z.input<typeof resetInput>, client: Client = UNKNOWN_CLIENT): Promise<void> {
   const { token, password } = resetInput.parse(input);
-  const userId = await db.transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     const locked = await lockUser(tx, await resetLinkUser(tx, token));
     if (!locked) throw new InvalidTokenError();
-    const links = await lockLinks(tx, locked.id);
+    const links = await lockLinks(tx, { userId: locked.id });
     const claimed = await claimToken(tx, "reset", token);
     await setPassword(tx, locked, password);
     await voidLinks(tx, links.filter(({ id }) => id !== claimed.id));
     await endSessions(tx, locked.id);
-    return locked.id;
+    await recordEvent(tx, "password_reset", { userId: locked.id, address: client.address });
   });
-  await recordEvent(db, "password_reset", { userId, address: client.address });
 }
 
 /**
@@ -107,12 +107,12 @@ export async function resetPassword(input: z.input<typeof resetInput>, client: C
 export async function changePassword(ctx: MemberCtx, input: { password: string }): Promise<void> {
   const password = passwordInput.parse(input.password);
   await whenConfirmed(ctx, async (tx, locked) => {
-    const links = await lockLinks(tx, locked.id);
+    const links = await lockLinks(tx, { userId: locked.id });
     await setPassword(tx, locked, password);
     await voidLinks(tx, links.filter(({ issuedBy }) => issuedBy === locked.id));
     await endSessions(tx, ctx.userId, ctx.sessionId);
+    await recordEvent(tx, "password_changed", { userId: ctx.userId });
   });
-  await recordEvent(db, "password_changed", { userId: ctx.userId });
 }
 
 /**
@@ -123,7 +123,10 @@ async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: Locked
   assertStrongPassword(password, email);
   await tx
     .update(user)
-    .set({ passwordHash: await hashPassword(password), ...(!totpEnabledAt && TWO_FACTOR_OFF) })
+    .set({
+      passwordHash: await hashPassword(password),
+      ...(!totpEnabledAt && TWO_FACTOR_OFF),
+    })
     .where(eq(user.id, id));
   await tx.delete(loginChallenge).where(eq(loginChallenge.userId, id));
 }

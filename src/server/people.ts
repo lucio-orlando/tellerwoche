@@ -98,7 +98,11 @@ async function changeGoals(ctx: MemberCtx, personId: string, change: Partial<typ
 
 /** People decide about their own goals, and administrators about those of people without a login. */
 const isManagedBy = (ctx: MemberCtx) =>
-  or(eq(person.id, ctx.personId), ctx.role === "admin" ? isNull(person.userId) : undefined);
+  or(
+    // Without the login, whose removal may be under way, the person is no longer this member.
+    and(eq(person.id, ctx.personId), eq(person.userId, ctx.userId)),
+    ctx.role === "admin" ? isNull(person.userId) : undefined,
+  );
 
 async function refusal(target: SQL | undefined): Promise<Error> {
   const exists = (await db.select({ id: person.id }).from(person).where(target)).length > 0;

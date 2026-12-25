@@ -1,14 +1,18 @@
-import { eq } from "drizzle-orm";
+import { eq, type SQL } from "drizzle-orm";
 import { user } from "@/db/schema/auth";
+import { person } from "@/db/schema/people";
+import { idInput } from "./ids";
 import type { Transaction } from "./session";
 
+// To rule out deadlocks, every transaction locks in this order: users (by ID), a person, links (by
+// ID, with `lockLinks`), then sessions and challenges. Events come last.
+
 export type LockedUser = typeof user.$inferSelect;
+export type LockedPerson = typeof person.$inferSelect;
 
 /**
- * Makes changes to one login wait for each other. To rule out deadlocks, every transaction that
- * touches an existing user takes this lock first, and links, sessions and challenges after it.
- *
- * "No key update" still lets other transactions refer to the user, for example with a new link.
+ * Makes changes to one login wait for each other. "No key update" still lets other transactions
+ * refer to the user, for example with a new link.
  */
 export async function lockUser(tx: Transaction, userId: string): Promise<LockedUser | undefined> {
   const [locked] = await tx.select().from(user).where(eq(user.id, userId)).for("no key update");
@@ -21,9 +25,19 @@ export async function lockUser(tx: Transaction, userId: string): Promise<LockedU
  * that `lockLinks` finds all there are.
  */
 export async function lockUsers(tx: Transaction, actingId: string, otherId: string): Promise<LockedUser | undefined> {
+  const [actingKey, otherKey] = [idInput.parse(actingId), idInput.parse(otherId)];
   const lockOther = () => tx.select({ id: user.id }).from(user).where(eq(user.id, otherId)).for("update");
-  if (otherId < actingId) await lockOther();
+  if (otherKey < actingKey) await lockOther();
   const acting = await lockUser(tx, actingId);
-  if (otherId > actingId) await lockOther();
+  if (otherKey > actingKey) await lockOther();
   return acting;
+}
+
+/**
+ * Makes invitations for a person, their acceptance and the removal of the login wait for each other.
+ * Events may still refer to the person.
+ */
+export async function lockPerson(tx: Transaction, where: SQL | undefined): Promise<LockedPerson | undefined> {
+  const [locked] = await tx.select().from(person).where(where).for("no key update");
+  return locked;
 }
