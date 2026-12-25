@@ -9,6 +9,9 @@ type Meal = { eaters: Eater[]; guests: number; servingsToCook: number };
 type Portions<Shares> = { shares: Shares; guestShare: number; leftoverShare: number };
 
 /**
+ * `servingsToCook` has at most two decimals and goals are whole kcal. The arithmetic is then exact up to
+ * goals of 20,000, 100 people and 1,000 servings: no product exceeds 2 * 10^15, below Number.MAX_SAFE_INTEGER.
+ *
  * Each person at the table gets up to one serving's worth, divided by calorie goals; the rest is left over.
  * With fewer servings than people, they share the whole dish.
  */
@@ -24,12 +27,14 @@ export function suggestShares({ eaters, guests, servingsToCook }: Meal): Portion
 
   const { weights, average } = weigh(sorted);
   const guestWeight = guests * average;
-  const totalWeight = sum(weights) + guestWeight;
-  const cooked = Math.max(servingsToCook, people);
+  // In hundredths of a serving, so that every number stays whole.
+  const atTable = people * 100;
+  const cooked = Math.max(Math.round(servingsToCook * 100), atTable);
   // All parts as fractions of one denominator, so that equal remainders compare as equal.
+  // The weights total `average * people`, which keeps the products small.
   const parts = apportion(
-    [...[...weights, guestWeight].map((weight) => weight * people), (cooked - people) * totalWeight],
-    totalWeight * cooked,
+    [...[...weights, guestWeight].map((weight) => weight * 100), (cooked - atTable) * average],
+    average * cooked,
   );
 
   return {

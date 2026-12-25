@@ -49,6 +49,10 @@ describe("suggestShares", () => {
     expect(meal([eater("a"), eater("b")], 2.5).leftoverShare).toBe(2000);
   });
 
+  test("gives whole shares for servings with decimals", () => {
+    expect(meal([eater("a")], 3.3)).toEqual({ shares: { a: 3030 }, guestShare: 0, leftoverShare: 6970 });
+  });
+
   test.each([1, 0.5, 0])("shares the whole dish when %s servings are cooked for two", (servings) => {
     expect(meal([eater("a"), eater("b")], servings)).toEqual({
       shares: { a: 5000, b: 5000 },
@@ -89,7 +93,9 @@ describe("suggestShares", () => {
       // Few distinct goals, so that equal ones meet often.
       const goals = [null, 0, 1900, 2600, 1200 + upTo(2500)];
       const eaters = Array.from({ length: upTo(12) }, (_, i) => eater(`p${i}`, goals[upTo(goals.length - 1)]));
-      const input = { eaters, guests: upTo(4), servingsToCook: upTo(40) / 2 };
+      // Halves, tenths and hundredths: not all of them have an exact binary form.
+      const step = [2, 10, 100][upTo(2)];
+      const input = { eaters, guests: upTo(4), servingsToCook: upTo(20 * step) / step };
       const result = suggestShares(input);
       const context = JSON.stringify(input);
 
