@@ -12,16 +12,16 @@ export function Plate({ day, className }: { day?: number; className?: string }) 
           key={index}
           cx="16"
           cy="16"
-          r="14"
-          strokeWidth="3.5"
-          // One of seven parts of the circumference: a segment of 10 between two half gaps.
-          strokeDasharray="10 77.965"
-          strokeDashoffset="-1.283"
+          r="14.25"
+          strokeWidth="3"
+          // One of seven parts of the circumference: a segment between two half gaps.
+          strokeDasharray="10.59 78.945"
+          strokeDashoffset="-1.1"
           transform={`rotate(${(index * 360) / 7 - 90} 16 16)`}
           className={index === day ? "stroke-yolk" : undefined}
         />
       ))}
-      <circle cx="16" cy="16" r="8.5" strokeWidth="2" />
+      <circle cx="16" cy="16" r="9.75" strokeWidth="1" />
     </svg>
   );
 }
