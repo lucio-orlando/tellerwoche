@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { session } from "@/db/schema/auth";
 import type { MemberCtx } from "./ctx";
+import { recordEvent } from "./security-events";
 import { endSessions } from "./session";
 import { lockUser } from "./user-lock";
 
@@ -25,7 +26,11 @@ export async function listDevices(ctx: MemberCtx): Promise<Device[]> {
 }
 
 export async function endDevice(ctx: MemberCtx, id: string): Promise<void> {
-  await db.delete(session).where(and(eq(session.id, z.uuid().parse(id)), eq(session.userId, ctx.userId)));
+  const ended = await db
+    .delete(session)
+    .where(and(eq(session.id, z.uuid().parse(id)), eq(session.userId, ctx.userId)))
+    .returning({ id: session.id });
+  if (ended.length > 0) await recordEvent("device_ended", { userId: ctx.userId });
 }
 
 export async function endOtherDevices(ctx: MemberCtx): Promise<void> {
@@ -33,4 +38,5 @@ export async function endOtherDevices(ctx: MemberCtx): Promise<void> {
     await lockUser(tx, ctx.userId);
     await endSessions(tx, ctx.userId, ctx.sessionId);
   });
+  await recordEvent("other_devices_ended", { userId: ctx.userId });
 }

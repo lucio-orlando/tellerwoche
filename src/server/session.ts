@@ -4,7 +4,7 @@ import { errors, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { session } from "@/db/schema/auth";
-import type { Client } from "./client";
+import { type Client, UNKNOWN_CLIENT } from "./client";
 import { sha256 } from "./hash";
 import { keysFor } from "./keys";
 import { recordEvent } from "./security-events";
@@ -56,7 +56,7 @@ export async function createSession(tx: Transaction, userId: string, client: Cli
  * Trades a refresh token for new tokens. Every token is replaced on first use. If a replaced one
  * shows up again later, someone copied it, and the session ends for both holders.
  */
-export async function refreshSession(token: string): Promise<Tokens | null> {
+export async function refreshSession(token: string, client: Client = UNKNOWN_CLIENT): Promise<Tokens | null> {
   const presented = parseRefreshToken(token);
   if (!presented) return null;
   const { sessionId, verifierHash } = presented;
@@ -92,7 +92,7 @@ export async function refreshSession(token: string): Promise<Tokens | null> {
   }
   // The token is genuine, or `parseRefreshToken` would have refused it. So it is an older one.
   await db.delete(session).where(eq(session.id, sessionId));
-  await recordEvent("refresh_reused", { userId: known.userId });
+  await recordEvent("refresh_reused", { userId: known.userId, address: client.address });
   return null;
 }
 

@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { chooseLocale } from "@/i18n/locale";
 import { messages } from "@/messages";
+import { clientOf } from "@/server/client";
 import { cookieName, expiredCookie, sessionCookies } from "@/server/cookies";
 import { describeError } from "@/server/errors";
 import { isForeignChange } from "@/server/request-origin";
@@ -35,7 +36,7 @@ async function withFreshSession(request: NextRequest): Promise<NextResponse> {
   const refreshToken = request.cookies.get(cookieName("refresh_token"))?.value;
   if (!accessToken && !refreshToken) return noStore(NextResponse.next());
 
-  const tokens = refreshToken ? await refreshSession(refreshToken) : null;
+  const tokens = refreshToken ? await refreshSession(refreshToken, clientOf(request.headers)) : null;
   const cookies = tokens ? sessionCookies(tokens) : [expiredCookie("access_token"), expiredCookie("refresh_token")];
   // For the page behind this request, and for the browser's next ones.
   for (const { name, value } of cookies) request.cookies.set(name, value);

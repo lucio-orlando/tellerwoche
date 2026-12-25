@@ -57,7 +57,7 @@ export async function createResetLink(ctx: MemberCtx, userId: string): Promise<{
     return issueLink(tx, { kind: "reset", householdId: ctx.householdId, userId: targetId, issuedBy: ctx.userId });
   };
   const link = await whenConfirmed(ctx, issue, { adminOnly: true });
-  await recordEvent("reset_link_created", { userId: targetId });
+  await recordEvent("reset_link_created", { userId: targetId, actorId: ctx.personId });
   return link;
 }
 

@@ -8,7 +8,7 @@ import { codeInput, emailInput, typedPasswordInput } from "./credentials";
 import { describeError, InvalidCodeError } from "./errors";
 import { sha256 } from "./hash";
 import { hashPassword, needsRehash, verifyPassword } from "./password";
-import { loginLimits, reserveAttempt, reserveUserAttempt } from "./rate-limit";
+import { isWithinLimit, loginLimits, reserveAttempt, reserveUserAttempt } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
 import { CHALLENGE_SEC, createSession, type Tokens, type Transaction } from "./session";
@@ -48,7 +48,7 @@ export async function login(
     .from(user)
     .where(eq(user.email, email));
   if (!(await verifyPassword(found?.passwordHash, password)) || !found) {
-    await recordEvent("login_failed", { userId: found?.id, address: client.address });
+    await recordFailedLogin(found?.id, client);
     throw new LoginFailedError();
   }
 
@@ -75,6 +75,15 @@ export async function login(
   await recordEvent("login", { userId: found.id, address: client.address });
   if (needsRehash(found.passwordHash)) await rehash(found, password);
   return { tokens };
+}
+
+/**
+ * At most 20 an hour from one address, so that strangers cannot fill the table. Each account counts
+ * separately, or noise about invented ones could hide attempts on a real one.
+ */
+async function recordFailedLogin(userId: string | undefined, { address }: Client) {
+  const key = `event:login_failed:${address ?? "unknown"}:${userId ?? "nobody"}`;
+  if (await isWithinLimit({ key, max: 20, windowSec: 60 * 60 })) await recordEvent("login_failed", { userId, address });
 }
 
 /** Moves a password to the current hash settings. The person is signed in already, so it may fail. */

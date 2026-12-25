@@ -800,13 +800,13 @@ describe("secrets", () => {
     await expect(attempt("typed-password-by-mistake@example.ch", "wrong password")).rejects.toThrow();
     await expect(attempt(admin.email, "wrong password")).rejects.toThrow();
     await signIn();
-    expect(await eventTypes()).toEqual(["login_failed", "login_failed", "login"]);
-    const [known] = await db.select().from(user).where(eq(user.email, admin.email));
-    const events = await db.execute(sql`select user_id, household_id is not null as known, address from security_event`);
-    expect([...events]).toEqual([
-      { user_id: null, known: false, address: "203.0.113.200" },
-      { user_id: known!.id, known: true, address: "203.0.113.200" },
-      { user_id: known!.id, known: true, address: "203.0.113.200" },
+    expect(await eventTypes()).toEqual(["household_set_up", "login_failed", "login_failed", "login"]);
+    const [known] = await db.select().from(person);
+    const events = await db.execute(sql`select person_id, household_id is not null as known, address from security_event`);
+    expect([...events].slice(1)).toEqual([
+      { person_id: null, known: false, address: "203.0.113.200" },
+      { person_id: known!.id, known: true, address: "203.0.113.200" },
+      { person_id: known!.id, known: true, address: "203.0.113.200" },
     ]);
     vi.setSystemTime(Date.now() + 91 * DAY);
     await signIn();

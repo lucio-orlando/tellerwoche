@@ -138,7 +138,7 @@ describe("renewal", () => {
     expect(await refreshSession(old)).toBeNull();
     await expect(browser.member()).rejects.toEqual(redirectTo("/login"));
     expect(await refreshSession(refreshToken(browser))).toBeNull();
-    expect(await eventTypes()).toEqual(["login", "refresh_reused"]);
+    expect(await eventTypes()).toEqual(["household_set_up", "login", "refresh_reused"]);
   });
 
   test("every older token ends the session, not only the last one", async () => {
@@ -151,7 +151,7 @@ describe("renewal", () => {
     }
     expect(await refreshSession(oldest)).toBeNull();
     expect(await countRows("session")).toBe(0);
-    expect(await eventTypes()).toEqual(["login", "refresh_reused"]);
+    expect(await eventTypes()).toEqual(["household_set_up", "login", "refresh_reused"]);
   });
 
   test("an invented token is ignored without asking the database", async () => {
@@ -178,7 +178,7 @@ describe("renewal", () => {
       await db.execute(sql`alter table session_gone rename to session`);
     }
     expect((await browser.member()).sessionId).toBe(sessionId);
-    expect(await eventTypes()).toEqual(["login"]);
+    expect(await eventTypes()).toEqual(["household_set_up", "login"]);
   });
 
   test("dead cookies are removed", async () => {

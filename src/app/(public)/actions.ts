@@ -10,9 +10,9 @@ import { limitClient } from "@/server/rate-limit";
 
 export async function setupAction(_previous: FormState, form: FormData): Promise<FormState> {
   const values = { householdName: text(form, "householdName"), name: text(form, "name"), email: text(form, "email") };
-  return submit("setup", values, async () => {
-    await completeSetup({ ...values, setupToken: text(form, "setupToken"), password: text(form, "password") });
-  });
+  return submit("setup", values, (client) =>
+    completeSetup({ ...values, setupToken: text(form, "setupToken"), password: text(form, "password") }, client),
+  );
 }
 
 export async function acceptInvitationAction(_previous: FormState, form: FormData): Promise<FormState> {

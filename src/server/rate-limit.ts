@@ -38,6 +38,9 @@ export async function enforceRateLimit(key: string, max: number, windowSec: numb
   await reserveAttempt([{ key, max, windowSec }]);
 }
 
+/** Counts something that is only skipped, not refused, once the limit is reached. */
+export const isWithinLimit = (limit: Limit): Promise<boolean> => recordAttempt(db, limit, new Date());
+
 /**
  * Counts an attempt against all limits, or against none and throws if one is reached. Call it before
  * the check it protects, so that parallel requests cannot all pass. The returned function takes the
@@ -60,7 +63,7 @@ export async function reserveAttempt(
     if (!(error instanceof ReachedLimit)) throw error;
     // Once per limit and window, or a flood of attempts would become a flood of events.
     const { key, windowSec } = error.limit;
-    if (await recordAttempt(db, { key: `event:${key}`, max: 1, windowSec }, now)) await recordEvent("limit_reached", who);
+    if (await isWithinLimit({ key: `event:${key}`, max: 1, windowSec })) await recordEvent("limit_reached", who);
     throw new RateLimitedError();
   }
 

@@ -39,12 +39,12 @@ export async function isSetupOpen(): Promise<boolean> {
 }
 
 /** Creates the household and its administrator. Possible once per installation. */
-export async function completeSetup(input: z.input<typeof setupInput>): Promise<void> {
+export async function completeSetup(input: z.input<typeof setupInput>, client: Client = UNKNOWN_CLIENT): Promise<void> {
   const { setupToken, householdName, ...login } = setupInput.parse(input);
   // Hashing first gives both sides the same length, which the comparison needs.
   if (!timingSafeEqual(Buffer.from(sha256(setupToken)), Buffer.from(sha256(env.SETUP_TOKEN)))) throw new InvalidTokenError();
 
-  await db.transaction(async (tx) => {
+  const userId = await db.transaction(async (tx) => {
     // A simultaneous setup waits here and then finds the household.
     await tx.execute(sql`lock table ${household} in exclusive mode`);
     if ((await tx.select({ id: household.id }).from(household).limit(1)).length > 0) throw new SetupClosedError();
@@ -52,7 +52,9 @@ export async function completeSetup(input: z.input<typeof setupInput>): Promise<
     const [created] = await tx.insert(household).values({ name: householdName }).returning({ id: household.id });
     const userId = await createUser(tx, login);
     await tx.insert(person).values({ householdId: created!.id, userId, name: login.name, role: "admin" });
+    return userId;
   });
+  await recordEvent("household_set_up", { userId, address: client.address });
 }
 
 export async function acceptInvitation(input: z.input<typeof acceptInput>, client: Client = UNKNOWN_CLIENT): Promise<void> {
