@@ -1,27 +1,43 @@
 import { textLines } from "./html";
 
-const PORTION =
-  /^(person|pers|portion|port|serving|people|stück|stueck|stk|scheibe|piece|slice|persona|raci|porci|comensal|unidad|pieza)/i;
-const MEASURE = /^([×°%"]|(x|mm|cm|m|mg|g|gr|gramm|kg|ml|cl|dl|l|liter|litros?|min|minuten|minutes|std|stunden|h|oz|lbs?|cups?)$)/i;
-/** A number or a range, and what follows it. */
-const AMOUNT =
-  /(?<![\d.,])(\d{1,3}(?:[.,]\d{1,2})?)(?: ?(?:-|–|—|bis|oder|to|or|a|o) ?(\d{1,3}))?(?![\d.,]*\d) ?([\p{L}×°%"]*)/giu;
+/** Numbers and all that can join them, so that no part of "1'000", "1 1/2" or "30 x 40" passes for a whole. */
+const NUMBERS = String.raw`\d+(?:(?: ?(?:[-‐-―−/x×]|bis|oder|to|or|a|à|o) ?|[ .,'’])\d+)*`;
+const PERSONS = "pers|portion|port\\b|serving|people|gäste|raci|porci|comensal";
+const PIECES = "stück|stueck|stk|scheibe|piece|slice|unidad|pieza";
+const COUNTED = new RegExp(String.raw`(?<![\d½¼¾])(${NUMBERS}) ?(?:(${PERSONS})|${PIECES})`, "giu");
+/** Nothing but the number, as in "Für 4", "Serves 6" or "Portionen: 4". */
+const BARE = new RegExp(
+  String.raw`^(?:(?:für|ca|circa|etwa|ergibt|serves|makes|for|about|para|(?:${PERSONS})\p{L}*)[ .:]+)*(${NUMBERS})$`,
+  "iu",
+);
 
 /**
- * For how many a recipe is, from `recipeYield` in any of its forms. The middle of a range, rounded
- * up. A number of portions counts more than any other, as in "1 Kuchen (12 Stücke)".
+ * For how many a recipe is, from `recipeYield` in any of its forms, or null. All amounts are scaled
+ * by it, so a wrong number does more harm than none: "1 Kuchen" or "26er Springform" do not count.
  */
 export function parseServings(value: unknown): number | null {
-  const text = [value].flat().slice(0, 10).map(yieldText).join("; ");
-  const amounts = [...text.matchAll(AMOUNT)]
-    .map(([, from, to, unit]) => ({ count: middle(from!, to), unit: unit! }))
-    .filter(({ count, unit }) => count >= 1 && !MEASURE.test(unit));
-  return (amounts.find(({ unit }) => PORTION.test(unit)) ?? amounts[0])?.count ?? null;
+  const texts = [value].flat().slice(0, 10).map(yieldText).filter(Boolean);
+  for (const text of texts) {
+    for (const [, numbers, persons] of text.matchAll(COUNTED)) {
+      const count = middle(numbers!, true);
+      // One piece is the whole cake.
+      if (count !== null && (persons || count > 1)) return count;
+    }
+  }
+  // Of "1" and "1 Blech", the second says what the first is about.
+  const bare = texts.map((text) => BARE.exec(text)?.[1]);
+  return bare[0] && bare.every(Boolean) ? middle(bare[0], false) : null;
 }
 
-function middle(from: string, to = from): number {
-  const [low, high] = [from, to].map((number) => Number(number.replace(",", ".")));
-  return low! < 1 ? 0 : Math.round((low! + high!) / 2);
+/** The middle of a range, rounded up. A slash means a range in "4/6 personas", but not in "1/2 Portion". */
+function middle(numbers: string, slashIsRange: boolean): number | null {
+  const [, from, joint, to] = /^(\d{1,3}(?:[.,]\d{1,2})?)(?: ?([^\d.,'’ ]+) ?(\d{1,3}))?$/.exec(numbers) ?? [];
+  if (!from) return null;
+  const low = Number(from.replace(",", "."));
+  const high = to ? Number(to) : low;
+  const isFraction = joint === "/" && (!slashIsRange || low < 2);
+  if (low < 1 || high < low || isFraction || /^[x×]$/i.test(joint ?? "")) return null;
+  return Math.round((low + high) / 2);
 }
 
 function yieldText(value: unknown): string {
@@ -30,7 +46,6 @@ function yieldText(value: unknown): string {
   if (typeof value !== "object" || value === null) return "";
   const { value: count, minValue, maxValue, unitText } = value as Record<string, unknown>;
   const written = (part: unknown) => (typeof part === "object" ? "" : yieldText(part));
-  return minValue && maxValue
-    ? `${written(minValue)}-${written(maxValue)} ${written(unitText)}`
-    : `${written(count)} ${written(unitText)}`;
+  const range = minValue && maxValue ? `${written(minValue)}-${written(maxValue)}` : written(count);
+  return `${range} ${written(unitText)}`.trim();
 }
