@@ -23,7 +23,19 @@ test.each([
   ["en;q=0, es", "es"],
   ["en;q=0.2,es;q=0.2", "en"],
   ["fr,*;q=0.5", "de-CH"],
+  ["en ; q=0.4 , es ;q=0.6", "es"],
   ["english, ;;q=, es;q=high", "de-CH"],
 ])("a browser asking for %s gets %s", (acceptLanguage, locale) => {
   expect(chooseLocale({ acceptLanguage })).toBe(locale);
+});
+
+test.each([
+  ["spaces inside an entry", `a${" ".repeat(50_000)}b`],
+  ["spaces before a semicolon", `en${" ".repeat(50_000)};`],
+  ["many entries", "a,".repeat(50_000)],
+  ["many parameters", ";q=".repeat(50_000)],
+])("a hostile header costs no time: %s", (_name, acceptLanguage) => {
+  const start = performance.now();
+  chooseLocale({ acceptLanguage });
+  expect(performance.now() - start).toBeLessThan(20);
 });
