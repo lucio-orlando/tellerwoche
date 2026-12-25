@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
@@ -9,6 +9,7 @@ import { whenConfirmed } from "./confirmation";
 import { emailInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { ForbiddenError, NotFoundError } from "./errors";
+import { sha256 } from "./hash";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
 import { TWO_FACTOR_OFF } from "./two-factor";
@@ -25,8 +26,6 @@ const LINKS = {
   invite: { path: "einladung", lifetime: 7 * 24 * HOUR },
   reset: { path: "passwort", lifetime: 24 * HOUR },
 };
-
-const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /** Invites a new person, or gives an existing person without a login the chance to create one. */
 export async function createInvitation(ctx: MemberCtx, input: { personId?: string }): Promise<{ url: string }> {
@@ -95,7 +94,7 @@ async function issueLink(tx: Transaction, target: LinkTarget): Promise<{ url: st
   const { path, lifetime } = LINKS[target.kind];
   await tx
     .insert(accessToken)
-    .values({ ...target, tokenHash: tokenHash(token), expiresAt: new Date(Date.now() + lifetime) });
+    .values({ ...target, tokenHash: sha256(token), expiresAt: new Date(Date.now() + lifetime) });
   return { url: new URL(`/${path}/${token}`, env.APP_URL).href };
 }
 
@@ -107,7 +106,7 @@ export async function claimToken(tx: Transaction, kind: "invite" | "reset", toke
     .set({ usedAt: now })
     .where(
       and(
-        eq(accessToken.tokenHash, tokenHash(token)),
+        eq(accessToken.tokenHash, sha256(token)),
         eq(accessToken.kind, kind),
         isNull(accessToken.usedAt),
         gt(accessToken.expiresAt, now),

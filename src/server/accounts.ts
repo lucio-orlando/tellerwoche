@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
@@ -10,6 +10,7 @@ import { type Client, UNKNOWN_CLIENT } from "./client";
 import { whenConfirmed } from "./confirmation";
 import { emailInput, nameInput, passwordInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
+import { sha256 } from "./hash";
 import { assertStrongPassword, hashPassword } from "./password";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
@@ -31,8 +32,6 @@ const setupInput = loginInput.extend({ setupToken: z.string(), householdName: na
 const acceptInput = loginInput.extend({ token: z.string() });
 const resetInput = z.object({ token: z.string(), password: passwordInput });
 
-const sha256 = (value: string) => createHash("sha256").update(value).digest();
-
 export async function isSetupOpen(): Promise<boolean> {
   return (await db.select({ id: household.id }).from(household).limit(1)).length === 0;
 }
@@ -41,7 +40,7 @@ export async function isSetupOpen(): Promise<boolean> {
 export async function completeSetup(input: z.input<typeof setupInput>): Promise<void> {
   const { setupToken, householdName, ...login } = setupInput.parse(input);
   // Hashing first gives both sides the same length, which the comparison needs.
-  if (!timingSafeEqual(sha256(setupToken), sha256(env.SETUP_TOKEN))) throw new InvalidTokenError();
+  if (!timingSafeEqual(Buffer.from(sha256(setupToken)), Buffer.from(sha256(env.SETUP_TOKEN)))) throw new InvalidTokenError();
 
   await db.transaction(async (tx) => {
     // A simultaneous setup waits here and then finds the household.

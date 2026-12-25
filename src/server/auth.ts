@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { and, eq, gt, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
@@ -6,6 +6,7 @@ import { loginChallenge, user } from "@/db/schema/auth";
 import type { Client } from "./client";
 import { codeInput, emailInput, typedPasswordInput } from "./credentials";
 import { InvalidCodeError } from "./errors";
+import { sha256 } from "./hash";
 import { hashPassword, needsRehash, verifyPassword } from "./password";
 import { loginLimits, reserveAttempt, reserveUserAttempt } from "./rate-limit";
 import { useSecondFactor } from "./second-factor";
@@ -28,7 +29,6 @@ export class ChallengeEndedError extends Error {
   }
 }
 
-const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const loginInput = z.object({ email: emailInput, password: typedPasswordInput });
 
 /** Checks email and password. With two-factor login on, the result is only a challenge for `completeLogin`. */

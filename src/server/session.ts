@@ -1,10 +1,11 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { and, eq, gt, lt, ne, or, sql } from "drizzle-orm";
 import { errors, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { session } from "@/db/schema/auth";
 import type { Client } from "./client";
+import { sha256 } from "./hash";
 import { keysFor } from "./keys";
 import { recordEvent } from "./security-events";
 
@@ -26,8 +27,6 @@ export type Tokens = { access: string; refresh?: { token: string; expiresAt: Dat
 
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-// A fast hash suffices for 256 random bits.
-const hashVerifier = (verifier: string) => createHash("sha256").update(verifier).digest("hex");
 const newVerifier = () => randomBytes(32).toString("base64url");
 
 /** Starts a new session. The caller has checked the password, and the code if there is one. */
@@ -39,7 +38,7 @@ export async function createSession(tx: Transaction, userId: string, client: Cli
     .insert(session)
     .values({
       userId,
-      verifierHash: hashVerifier(verifier),
+      verifierHash: sha256(verifier),
       rotatedAt: now,
       confirmedAt: now,
       expiresAt: new Date(now.getTime() + IDLE_MS),
@@ -69,7 +68,7 @@ export async function refreshSession(token: string): Promise<Tokens | null> {
   const [rotated] = await db
     .update(session)
     .set({
-      verifierHash: hashVerifier(verifier),
+      verifierHash: sha256(verifier),
       previousVerifierHash: verifierHash,
       rotatedAt: now,
       expiresAt: sql`least(${idleEnd}, ${session.createdAt} + ${`${ABSOLUTE_MS} milliseconds`}::interval)`,
@@ -156,5 +155,5 @@ function signAccessToken(userId: string, sessionId: string): Promise<string> {
 function parseRefreshToken(token: string) {
   const match = /^([0-9a-f-]{36}):([\w-]{43})$/.exec(token);
   const sessionId = z.uuid().safeParse(match?.[1]);
-  return sessionId.success ? { sessionId: sessionId.data, verifierHash: hashVerifier(match![2]!) } : null;
+  return sessionId.success ? { sessionId: sessionId.data, verifierHash: sha256(match![2]!) } : null;
 }
