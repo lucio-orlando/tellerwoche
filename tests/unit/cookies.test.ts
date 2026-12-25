@@ -26,6 +26,21 @@ test("over https, cookies are bound to this host", async () => {
   ]);
 });
 
+test.each(["HTTPS://essen.example.ch", "Https://Essen.Example.ch/", "https://essen.example.ch:443"])(
+  "however https is written: %s",
+  async (url) => {
+    const cookies = await cookiesFor(url);
+    expect(cookies.map(({ name, secure }) => [name, secure])).toEqual([
+      ["__Host-access_token", true],
+      ["__Host-refresh_token", true],
+    ]);
+  },
+);
+
+test.each(["HTTP://192.168.1.20:3000", "Http://essen.example.ch"])("there are no cookies for %s", async (url) => {
+  await expect(cookiesFor(url)).rejects.toThrow(/APP_URL/);
+});
+
 test("on http://localhost they work without Secure", async () => {
   const cookies = await cookiesFor("http://localhost:3000");
   expect(cookies.map(({ name, secure, httpOnly }) => [name, secure, httpOnly])).toEqual([

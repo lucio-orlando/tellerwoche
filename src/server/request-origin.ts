@@ -10,7 +10,7 @@ const READING = new Set(["GET", "HEAD", "OPTIONS"]);
 export function isForeignChange(method: string, headers: Headers): boolean {
   if (READING.has(method)) return false;
   const origin = headers.get("origin");
-  if (origin !== null) return origin !== new URL(env.APP_URL).origin;
+  if (origin !== null) return origin !== env.APP_URL;
   const site = headers.get("sec-fetch-site");
   return site !== null && site !== "same-origin";
 }

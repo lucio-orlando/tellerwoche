@@ -74,6 +74,35 @@ describe("parseEnv", () => {
     },
   );
 
+  test.each([
+    ["HTTPS://Essen.Example.ch", "https://essen.example.ch"],
+    ["https://essen.example.ch/", "https://essen.example.ch"],
+    ["https://essen.example.ch:443", "https://essen.example.ch"],
+    ["https://essen.example.ch:8443", "https://essen.example.ch:8443"],
+    ["HTTP://LOCALHOST:3000/", "http://localhost:3000"],
+    ["http://0x7f.1:3000", "http://127.0.0.1:3000"],
+  ])("reads %s as %s", (written, origin) => {
+    expect(parseEnv({ ...valid, APP_URL: written }).APP_URL).toBe(origin);
+  });
+
+  test.each([
+    "HTTP://192.168.1.20:3000",
+    "Http://essen.example.ch",
+    "hTTp:essen.example.ch",
+    "ftp://essen.example.ch",
+    "javascript:alert(1)",
+    "https://anna:geheim@essen.example.ch",
+    "https://anna@essen.example.ch",
+    "http://localhost@essen.example.ch",
+    "https://essen.example.ch/app",
+    "https://essen.example.ch/?a=1",
+    "https://essen.example.ch/#a",
+  ])("rejects the app address %s without repeating it", (url) => {
+    expect(() => parseEnv({ ...valid, APP_URL: url })).toThrow(
+      expect.objectContaining({ message: expect.stringMatching(/^Invalid settings\. APP_URL: (?!.*(essen|geheim))/) }),
+    );
+  });
+
   test("does not repeat secret values in the error", () => {
     expect(() => parseEnv({ ...valid, AUTH_SECRET: "hunter2" })).toThrow(
       expect.objectContaining({ message: expect.not.stringContaining("hunter2") }),
