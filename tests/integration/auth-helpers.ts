@@ -44,6 +44,13 @@ export async function countRows(table: string) {
   return row!.count;
 }
 
+/** Makes every insert into a table fail until the returned function is called. */
+export async function breakInserts(table: "person" | "user" | "security_event") {
+  const name = sql.identifier(table);
+  await db.execute(sql`alter table ${name} add constraint broken check (false) not valid`);
+  return () => db.execute(sql`alter table ${name} drop constraint broken`);
+}
+
 export async function eventTypes() {
   const events = await db.execute<{ type: string }>(sql`select type from security_event order by created_at`);
   return events.map(({ type }) => type);

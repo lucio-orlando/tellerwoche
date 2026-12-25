@@ -42,7 +42,7 @@ export async function disableTwoFactorAction(_previous: FormState, _form: FormDa
   redirect("/einstellungen");
 }
 
-export async function dismissNoticeAction(): Promise<void> {
+export async function dismissTwoFactorNoticeAction(): Promise<void> {
   await dismissTwoFactorNotice(await requireMember());
   refresh();
 }

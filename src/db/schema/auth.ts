@@ -17,6 +17,12 @@ export const user = pgTable("user", {
   totpEnabledAt: time("totp_enabled_at"),
   /** When an administrator turned it off. Empty again once the person has seen the notice. */
   totpRemovedAt: time("totp_removed_at"),
+  /**
+   * Who created the link that last set the password, and when, if it was somebody else. A name, so
+   * that it outlives the login behind it. Empty again once the person has seen the notice.
+   */
+  resetLinkBy: text("reset_link_by"),
+  resetLinkAt: time("reset_link_at"),
   /** The 30-second step of the last accepted code, so that no code works twice. */
   totpLastStep: integer("totp_last_step"),
   /** Keyed hashes of the unused codes. */

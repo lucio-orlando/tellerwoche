@@ -33,6 +33,7 @@ import { RateLimitedError } from "@/server/rate-limit";
 import {
   admin,
   APP_URL,
+  breakInserts,
   countRows,
   emptyDatabase,
   eventTypes,
@@ -76,13 +77,6 @@ const guest = (token: string, overrides = {}) => ({
   ...overrides,
 });
 const attempt = (email: string, password: string, address = "203.0.113.200") => login({ email, password }, from(address));
-
-/** Makes every insert into a table fail until the returned function is called. */
-async function breakInserts(table: "person" | "user") {
-  const name = sql.identifier(table);
-  await db.execute(sql`alter table ${name} add constraint broken check (false) not valid`);
-  return () => db.execute(sql`alter table ${name} drop constraint broken`);
-}
 
 async function strangerInAnotherHousehold() {
   const [other] = await db.insert(household).values({ name: "Andere" }).returning();
@@ -723,32 +717,27 @@ describe("passwords", () => {
       expect(first === "done" ? second : first).toBeInstanceOf(InvalidTokenError);
     });
 
-    test("a reset leaves alone a link that another administrator creates meanwhile", async () => {
+    test("a link that another administrator creates meanwhile waits for the reset and then works", async () => {
       const anna = await setupAdmin();
       const beat = await secondAdmin(anna);
-      // Anna's reset locks this one, and Beat's password change wants it too.
-      await createResetLink(anna, beat.userId);
       const token = tokenOf((await createAdminResetLink(admin.email)).url);
       const { hashPassword } = passwords;
-      let beatsChange: Promise<unknown> | undefined;
+      let created: Promise<{ url: string }> | undefined;
       vi.spyOn(passwords, "hashPassword").mockImplementationOnce(async (password) => {
-        await createResetLink(beat, anna.userId);
-        // Links are locked in the order of their IDs, so Beat holds the new one while waiting.
-        await db.execute(sql`
-          update access_token set id = '00000000-0000-4000-8000-000000000000' where issued_by = ${beat.userId}`);
-        beatsChange = outcome(changePassword(beat, { password: OWNERS }));
+        created = createResetLink(beat, anna.userId);
         await untilBlocked();
         return hashPassword(password);
       });
-      expect(await outcome(resetPassword({ token, password: OWNERS }))).toBe("done");
-      expect(await beatsChange).toBe("done");
+      await resetPassword({ token, password: OWNERS });
+      await resetPassword({ token: tokenOf((await created!).url), password: PASSWORD });
+      await signIn();
     });
 
     test("two administrators can create reset links for each other", async () => {
       const anna = await setupAdmin();
       const beat = await secondAdmin(anna);
       let results: Promise<unknown>[] = [];
-      // Both have locked their own user when they stop here.
+      // The first has locked both users when it stops here, and the second waits for it.
       await whileLocked(sql`lock table access_token in share mode`, async (waiting) => {
         results = [createResetLink(anna, beat.userId), createResetLink(beat, anna.userId)].map(outcome);
         await waiting(2);

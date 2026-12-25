@@ -93,10 +93,40 @@ export async function resetPassword(input: z.input<typeof resetInput>, client: C
     const links = await lockLinks(tx, { userId: locked.id });
     const claimed = await claimToken(tx, "reset", token);
     await setPassword(tx, locked, password);
+    if (claimed.issuedBy !== locked.id) await noteReset(tx, locked.id, claimed);
     await voidLinks(tx, links.filter(({ id }) => id !== claimed.id));
     await endSessions(tx, locked.id);
     await recordEvent(tx, "password_reset", { userId: locked.id, address: client.address });
   });
+}
+
+type ResetLink = { issuedBy: string | null; createdAt: Date };
+
+/** Whoever creates a link could also use it, so the owner of the login is told, see `getResetNotice`. */
+async function noteReset(tx: Transaction, userId: string, { issuedBy, createdAt }: ResetLink): Promise<void> {
+  const [issuer] = issuedBy
+    ? await tx.select({ name: person.name }).from(person).where(eq(person.userId, issuedBy))
+    : [];
+  await tx
+    .update(user)
+    .set({ resetLinkBy: issuer?.name ?? null, resetLinkAt: createdAt })
+    .where(eq(user.id, userId));
+}
+
+/** `createdBy` is null if the link came from the command on the server. */
+export type ResetNotice = { createdBy: string | null; createdAt: Date };
+
+/** Tells of a password that was set with somebody else's link, until the person has seen that. */
+export async function getResetNotice(ctx: MemberCtx): Promise<ResetNotice | null> {
+  const [found] = await db
+    .select({ createdBy: user.resetLinkBy, createdAt: user.resetLinkAt })
+    .from(user)
+    .where(eq(user.id, ctx.userId));
+  return found?.createdAt ? { createdBy: found.createdBy, createdAt: found.createdAt } : null;
+}
+
+export async function dismissResetNotice(ctx: MemberCtx): Promise<void> {
+  await db.update(user).set({ resetLinkBy: null, resetLinkAt: null }).where(eq(user.id, ctx.userId));
 }
 
 /**
@@ -125,6 +155,8 @@ async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: Locked
     .update(user)
     .set({
       passwordHash: await hashPassword(password),
+      resetLinkBy: null,
+      resetLinkAt: null,
       ...(!totpEnabledAt && TWO_FACTOR_OFF),
     })
     .where(eq(user.id, id));
