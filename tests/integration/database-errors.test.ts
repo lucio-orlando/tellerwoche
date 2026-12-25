@@ -62,6 +62,30 @@ test("the driver's code and constraint stay usable, its details do not", async (
   expect(inside.text).not.toContain("private");
 });
 
+test("an error caught inside a transaction does not come back with its values", async () => {
+  const email = "private@example.ch";
+  await db.insert(user).values({ email, passwordHash: "private hash" });
+  type Executor = Pick<typeof db, "insert">;
+  const insertAgain = (tx: Executor) =>
+    tx
+      .insert(user)
+      .values({ email, passwordHash: "private hash" })
+      .catch(() => {});
+
+  // PostgreSQL has given up the transaction by then, so the driver reports the error once more.
+  const outer = await logged(() => db.transaction(insertAgain));
+  const nested = await logged(() => db.transaction((tx) => tx.transaction(insertAgain)));
+  for (const { error, text } of [outer, nested]) {
+    expect(error).toMatchObject({ name: "DatabaseError", code: "23505", constraint: "user_email_unique" });
+    expect(text).not.toContain("private");
+  }
+});
+
+test("errors of the app itself pass through a transaction unchanged", async () => {
+  const own = new Error("own");
+  await expect(db.transaction(() => Promise.reject(own))).rejects.toBe(own);
+});
+
 test("a value the database cannot read is not repeated", async () => {
   const { error, text } = await logged(() => db.execute(sql`select ${"private goal"}::uuid`));
   expect(error).toMatchObject({ code: "22P02" });

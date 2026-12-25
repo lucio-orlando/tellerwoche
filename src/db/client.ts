@@ -1,19 +1,32 @@
-import { drizzle, type PostgresJsDatabase, PostgresJsPreparedQuery } from "drizzle-orm/postgres-js";
+import {
+  drizzle,
+  type PostgresJsDatabase,
+  PostgresJsPreparedQuery,
+  PostgresJsSession,
+  PostgresJsTransaction,
+} from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { env } from "@/env";
 import { withoutValues } from "./errors";
 
-// Every query passes through these two, inside transactions as well. Drizzle has no setting for it.
-for (const method of ["execute", "all"] as const) {
-  const original = PostgresJsPreparedQuery.prototype[method];
-  PostgresJsPreparedQuery.prototype[method] = async function (...args) {
+/** Makes a method of Drizzle, which has no setting for this, throw errors without values. */
+function guard(prototype: object, method: string) {
+  const original = Reflect.get(prototype, method);
+  Reflect.set(prototype, method, async function (this: unknown, ...args: unknown[]) {
     try {
       return await original.apply(this, args);
     } catch (error) {
       throw withoutValues(error);
     }
-  };
+  });
 }
+
+// Every query passes through one of the first two.
+guard(PostgresJsPreparedQuery.prototype, "execute");
+guard(PostgresJsPreparedQuery.prototype, "all");
+// If the app catches a query's error inside a transaction, the driver throws its own at the end.
+guard(PostgresJsSession.prototype, "transaction");
+guard(PostgresJsTransaction.prototype, "transaction");
 
 let instance: PostgresJsDatabase | undefined;
 
