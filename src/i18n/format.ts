@@ -1,0 +1,29 @@
+import type { Locale } from "./locale";
+
+// Days belong to the household's place, wherever the server or the phone is.
+const TIME_ZONE = "Europe/Zurich";
+
+// Plain "en" would write dates the American way.
+const INTL_TAGS: Record<Locale, string> = { "de-CH": "de-CH", en: "en-GB", es: "es" };
+
+const NUMERIC_DATE = { day: "2-digit", month: "2-digit", year: "numeric" } as const;
+
+export function formatDate(date: Date, locale: Locale, options: Intl.DateTimeFormatOptions = NUMERIC_DATE): string {
+  return new Intl.DateTimeFormat(INTL_TAGS[locale], { ...options, timeZone: TIME_ZONE }).format(date);
+}
+
+export function formatNumber(value: number, locale: Locale, options?: Intl.NumberFormatOptions): string {
+  // Node and browsers group Swiss numbers with different apostrophes, which React would report.
+  return new Intl.NumberFormat(INTL_TAGS[locale], options).format(value).replaceAll("'", "’");
+}
+
+/** Replaces placeholders such as {name} in a message. */
+export function fill(message: string, values: Record<string, string | number>): string {
+  return message.replace(/\{(\w+)\}/g, (placeholder, name: string) => String(values[name] ?? placeholder));
+}
+
+/** Picks the form for a number and fills in {count}. */
+export function plural(forms: { one: string; other: string }, count: number, locale: Locale): string {
+  const isOne = new Intl.PluralRules(INTL_TAGS[locale]).select(count) === "one";
+  return fill(isOne ? forms.one : forms.other, { count: formatNumber(count, locale) });
+}
