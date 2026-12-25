@@ -1,0 +1,125 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db/client";
+import { loginChallenge, user } from "@/db/schema/auth";
+import { accessToken, household, person } from "@/db/schema/people";
+import { env } from "@/env";
+import { claimToken, InvalidTokenError } from "./access-tokens";
+import { type Client, UNKNOWN_CLIENT } from "./client";
+import { whenConfirmed } from "./confirmation";
+import { emailInput, nameInput, passwordInput } from "./credentials";
+import type { MemberCtx } from "./ctx";
+import { assertStrongPassword, hashPassword } from "./password";
+import { recordEvent } from "./security-events";
+import { endSessions, type Transaction } from "./session";
+
+export class SetupClosedError extends Error {
+  constructor() {
+    super("The household is already set up");
+  }
+}
+
+export class EmailTakenError extends Error {
+  constructor() {
+    super("The email address already has a login");
+  }
+}
+
+const loginInput = z.object({ name: nameInput, email: emailInput, password: passwordInput });
+const setupInput = loginInput.extend({ setupToken: z.string(), householdName: nameInput });
+const acceptInput = loginInput.extend({ token: z.string() });
+const resetInput = z.object({ token: z.string(), password: passwordInput });
+
+const sha256 = (value: string) => createHash("sha256").update(value).digest();
+
+export async function isSetupOpen(): Promise<boolean> {
+  return (await db.select({ id: household.id }).from(household).limit(1)).length === 0;
+}
+
+/** Creates the household and its administrator. Possible once per installation. */
+export async function completeSetup(input: z.input<typeof setupInput>): Promise<void> {
+  const { setupToken, householdName, ...login } = setupInput.parse(input);
+  // Hashing first gives both sides the same length, which the comparison needs.
+  if (!timingSafeEqual(sha256(setupToken), sha256(env.SETUP_TOKEN))) throw new InvalidTokenError();
+
+  await db.transaction(async (tx) => {
+    // A simultaneous setup waits here and then finds the household.
+    await tx.execute(sql`lock table ${household} in exclusive mode`);
+    if ((await tx.select({ id: household.id }).from(household).limit(1)).length > 0) throw new SetupClosedError();
+
+    const [created] = await tx.insert(household).values({ name: householdName }).returning({ id: household.id });
+    const userId = await createUser(tx, login);
+    await tx.insert(person).values({ householdId: created!.id, userId, name: login.name, role: "admin" });
+  });
+}
+
+export async function acceptInvitation(input: z.input<typeof acceptInput>, client: Client = UNKNOWN_CLIENT): Promise<void> {
+  const { token, ...login } = acceptInput.parse(input);
+
+  const userId = await db.transaction(async (tx) => {
+    const { householdId, personId } = await claimToken(tx, "invite", token);
+    const userId = await createUser(tx, login);
+    if (!personId) {
+      await tx.insert(person).values({ householdId, userId, name: login.name });
+      return userId;
+    }
+    const linked = await tx
+      .update(person)
+      .set({ userId, name: login.name })
+      .where(and(eq(person.id, personId), eq(person.householdId, householdId), isNull(person.userId)))
+      .returning({ id: person.id });
+    // Someone else got there first with another invitation for the same person.
+    if (linked.length === 0) throw new InvalidTokenError();
+    return userId;
+  });
+  await recordEvent("invitation_used", { userId, address: client.address });
+}
+
+/** Sets a new password and signs the user out everywhere. Two-factor login stays on. */
+export async function resetPassword(input: z.input<typeof resetInput>, client: Client = UNKNOWN_CLIENT): Promise<void> {
+  const { token, password } = resetInput.parse(input);
+  const userId = await db.transaction(async (tx) => {
+    const { userId } = await claimToken(tx, "reset", token);
+    if (!userId) throw new InvalidTokenError();
+    await setPassword(tx, userId, password);
+    await endSessions(tx, userId);
+    return userId;
+  });
+  await recordEvent("password_reset", { userId, address: client.address });
+}
+
+/** Changes the member's own password and signs out their other devices. */
+export async function changePassword(ctx: MemberCtx, input: { password: string }): Promise<void> {
+  const password = passwordInput.parse(input.password);
+  await whenConfirmed(ctx, async (tx) => {
+    await setPassword(tx, ctx.userId, password);
+    await endSessions(tx, ctx.userId, ctx.sessionId);
+  });
+  await recordEvent("password_changed", { userId: ctx.userId });
+}
+
+/**
+ * Also voids what the old password started: logins that wait for a code, other reset links, and a
+ * two-factor setup that was not confirmed yet.
+ */
+async function setPassword(tx: Transaction, userId: string, password: string): Promise<void> {
+  const [found] = await tx.select({ email: user.email }).from(user).where(eq(user.id, userId)).for("update");
+  if (!found) throw new InvalidTokenError();
+  assertStrongPassword(password, found.email);
+  await tx.update(user).set({ passwordHash: await hashPassword(password) }).where(eq(user.id, userId));
+  await tx.delete(loginChallenge).where(eq(loginChallenge.userId, userId));
+  await tx.delete(accessToken).where(and(eq(accessToken.userId, userId), isNull(accessToken.usedAt)));
+  await tx.update(user).set({ totpSecret: null }).where(and(eq(user.id, userId), isNull(user.totpEnabledAt)));
+}
+
+async function createUser(tx: Transaction, { email, password }: { email: string; password: string }): Promise<string> {
+  assertStrongPassword(password, email);
+  const [created] = await tx
+    .insert(user)
+    .values({ email, passwordHash: await hashPassword(password) })
+    .onConflictDoNothing({ target: user.email })
+    .returning({ id: user.id });
+  if (!created) throw new EmailTakenError();
+  return created.id;
+}
