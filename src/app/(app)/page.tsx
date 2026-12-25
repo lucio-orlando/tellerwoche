@@ -1,8 +1,6 @@
-import { eq } from "drizzle-orm";
-import { db } from "@/db/client";
-import { household } from "@/db/schema/people";
 import { formatDate } from "@/i18n/format";
 import { requireMember } from "@/server/ctx";
+import { householdName } from "@/server/household";
 import { getI18n } from "@/server/i18n";
 import { Button } from "@/ui/button";
 import { Card } from "@/ui/card";
@@ -11,13 +9,12 @@ import { PageHeader } from "@/ui/page-header";
 import { signOutAction } from "./actions";
 
 export default async function HomePage() {
-  const { householdId } = await requireMember();
+  const ctx = await requireMember();
   const { t, locale } = await getI18n();
-  const [home] = await db.select({ name: household.name }).from(household).where(eq(household.id, householdId));
   return (
     <>
       <PageHeader
-        title={home!.name}
+        title={await householdName(ctx)}
         text={formatDate(new Date(), locale, { weekday: "long", day: "numeric", month: "long" })}
         action={
           <form action={signOutAction}>
