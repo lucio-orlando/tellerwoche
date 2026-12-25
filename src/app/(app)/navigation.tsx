@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, type LucideIcon } from "lucide-react";
+import { CalendarDays, type LucideIcon, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/client";
@@ -9,7 +9,10 @@ import type { Messages } from "@/messages";
 type Destination = { href: string; name: Exclude<keyof Messages["navigation"], "label">; icon: LucideIcon };
 
 /** The main destinations in order. Each one is added together with its page. */
-const DESTINATIONS: Destination[] = [{ href: "/", name: "week", icon: CalendarDays }];
+const DESTINATIONS: Destination[] = [
+  { href: "/", name: "week", icon: CalendarDays },
+  { href: "/einstellungen", name: "settings", icon: Settings },
+];
 
 /** Along the bottom of a phone, within reach of the thumb. On wide screens it stands at the side. */
 export function Navigation() {
@@ -19,7 +22,7 @@ export function Navigation() {
     <nav aria-label={t.navigation.label}>
       <ul className="flex wide:grid wide:gap-1">
         {DESTINATIONS.map(({ href, name, icon: Icon }) => (
-          <li key={href} className="grow">
+          <li key={href} className="flex-1">
             <Link
               href={href}
               aria-current={path === href || path.startsWith(`${href}/`) ? "page" : undefined}

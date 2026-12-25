@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ConfirmationProvider } from "@/forms/confirmation";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { buttonClass } from "@/ui/button";
@@ -10,7 +11,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   await requireMember();
   const { t } = await getI18n();
   return (
-    <div className="flex min-h-dvh flex-col wide:flex-row">
+    // Isolated, so that dialogs beside it lie above everything in it.
+    <div className="isolate flex min-h-dvh flex-col wide:flex-row">
       {/* For keyboards: it appears with the focus and passes the navigation. */}
       <div className="fixed inset-x-0 top-0 z-20 grid justify-center pt-safe-2 not-focus-within:sr-only">
         <a href="#content" className={buttonClass()}>
@@ -30,7 +32,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         tabIndex={-1}
         className="mx-auto w-full max-w-5xl grow pt-safe-6 pr-safe-4 pb-6 pl-safe-4 outline-none wide:pt-safe-10 wide:pr-safe-10 wide:pb-10 wide:pl-10"
       >
-        {children}
+        <ConfirmationProvider>
+          {children}
+        </ConfirmationProvider>
       </main>
     </div>
   );
