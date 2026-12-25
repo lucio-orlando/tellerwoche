@@ -16,6 +16,7 @@ export const deCH = {
     copied: "Kopiert",
     copy: "Kopieren",
     copyFailed: "Kopieren ging nicht. Markiere den Text und kopiere ihn selbst.",
+    dismiss: "Verstanden",
     download: "Herunterladen",
     save: "Speichern",
     share: "Teilen",
@@ -90,7 +91,7 @@ export const deCH = {
     visible: "Der Haushalt sieht meine Ziele und Tageswerte",
     visibleOf: "Der Haushalt sieht die Ziele und Tageswerte von {name}",
     notSecret:
-      "Verborgen heisst, dass die App sie niemandem zeigt. Geheim sind sie nicht: Aus Portionen und Rezepten lassen sich die Tageswerte trotzdem ausrechnen.",
+      "Verborgene Ziele zeigt die App sonst niemandem. Ganz geheim sind sie nicht: Wer die App betreibt oder das Login zurücksetzt, könnte sie sehen, und aus Portionen und Rezepten lassen sich die Tageswerte ausrechnen.",
   },
   welcome: {
     title: "Willkommen",
@@ -186,6 +187,9 @@ export const deCH = {
     codesText:
       "Ohne Handy kommst du nur mit einem dieser Codes hinein. Jeder funktioniert einmal. Sie werden nur jetzt angezeigt, bewahre sie also gut auf.",
     codesDone: "Ich habe die Codes gesichert",
+    leave: "Ohne die Codes weitergehen",
+    leaveTitle: "Hast du die Codes gesichert?",
+    leaveText: "Wenn du diese Seite verlässt, kannst du sie nicht mehr anzeigen.",
     codesLeft: {
       one: "Du hast noch {count} unbenutzten Code.",
       other: "Du hast noch {count} unbenutzte Codes.",
@@ -201,7 +205,13 @@ export const deCH = {
     removedText:
       "Das hat jemand mit Admin-Rechten getan. Richte sie am besten gleich neu ein. Falls du nicht darum gebeten hast, frag nach und ändere dein Passwort.",
     setUpAgain: "Neu einrichten",
-    dismiss: "Verstanden",
+  },
+  /** For someone whose password was set with a link that they did not create. */
+  resetNotice: {
+    title: "Dein Passwort wurde neu gesetzt",
+    byPerson: "Den Link dafür hat {name} erstellt, am {date}.",
+    byServer: "Der Link dafür wurde am {date} direkt auf dem Server erstellt.",
+    advice: "Falls du nicht darum gebeten hast, frag nach und ändere dein Passwort.",
   },
   devices: {
     title: "Angemeldete Geräte",
@@ -218,7 +228,11 @@ export const deCH = {
     textAdmin: "Was zuletzt rund um die Logins im Haushalt passiert ist.",
     textMember: "Was zuletzt rund um dein Login passiert ist.",
     empty: "In den letzten 90 Tagen ist nichts passiert.",
-    kept: "Einträge werden nach 90 Tagen gelöscht.",
+    kept: "Hier findest du alles aus den letzten 90 Tagen. Ältere Einträge werden gelöscht.",
+    times: "{count}-mal, zuletzt {date}",
+    moreAddresses: { one: "und {count} weiteren Adresse", other: "und {count} weiteren Adressen" },
+    newer: "Neuere Einträge",
+    older: "Ältere Einträge",
     by: "durch {name}",
     from: "von {address}",
   },
@@ -229,7 +243,7 @@ export const deCH = {
     login_failed: "Falsches Passwort beim Anmelden",
     second_factor_failed: "Falscher Code beim Anmelden",
     recovery_code_used: "Wiederherstellungscode verwendet",
-    confirmation_failed: "Falsches Passwort beim Bestätigen",
+    confirmation_failed: "Falsches Passwort oder falscher Code beim Bestätigen",
     limit_reached: "Nach zu vielen Versuchen für 15 Minuten gesperrt",
     refresh_reused: "Gerät abgemeldet, weil jemand seine Anmeldung kopiert haben könnte",
     device_ended: "Ein Gerät abgemeldet",
@@ -254,6 +268,7 @@ export const deCH = {
     deviceEnded: "Das Gerät ist abgemeldet.",
     otherDevicesEnded: "Alle anderen Geräte sind abgemeldet.",
     invitationRevoked: "Die Einladung ist zurückgezogen.",
+    loginRemoved: "Das Login ist entfernt.",
     twoFactorOff: "Die Zwei-Faktor-Anmeldung ist ausgeschaltet.",
   },
   errors: {
@@ -270,14 +285,14 @@ export const deCH = {
     invalidEmail: "Gib eine gültige E-Mail-Adresse ein.",
     invalidPassword: "Das Passwort muss 12 bis 128 Zeichen lang sein.",
     invalidInput: "Fülle alle Felder aus.",
-    confirmPassword: "Es wurde nichts geändert. Bestätige dafür dein Passwort.",
-    confirmWithCode: "Es wurde nichts geändert. Bestätige dafür dein Passwort und einen Code.",
+    confirmPassword: "Es wurde nichts geändert. Bestätige zuerst dein Passwort.",
+    confirmWithCode: "Es wurde nichts geändert. Bestätige zuerst dein Passwort und einen Code.",
     wrongPassword: "Das Passwort ist falsch.",
     wrongPasswordOrCode: "Das Passwort oder der Code ist falsch.",
-    forbidden: "Das darfst du nicht. Lade die Seite neu, vielleicht hat sich etwas geändert.",
+    forbidden: "Dafür fehlen dir die Rechte. Lade die Seite neu, vielleicht hat sich etwas geändert.",
     notFound: "Das gibt es nicht mehr. Lade die Seite neu.",
     twoFactorState: "Die Einrichtung ist abgelaufen oder schon erledigt. Lade die Seite neu.",
-    invalidGoals: "Trag ganze Zahlen von 0 bis 99’999 ein, oder lass das Feld leer.",
+    invalidGoals: "Nur ganze Zahlen von 0 bis 99999.",
     choiceNeeded: "Wähle eine der beiden Antworten.",
   },
 };

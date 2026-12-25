@@ -17,7 +17,7 @@ export async function TwoFactorNotice() {
           </Link>
           <form action={dismissNoticeAction} className="grid">
             <Button type="submit" variant="secondary">
-              {t.twoFactor.dismiss}
+              {t.actions.dismiss}
             </Button>
           </form>
         </div>
