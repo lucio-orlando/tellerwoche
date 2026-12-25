@@ -12,11 +12,25 @@ const SERVER_URL = "postgres://test:test@127.0.0.1:54329/test";
  * Creates a migrated, empty schema for one test file.
  * Point DATABASE_URL at `url` before the app code first uses the database.
  */
-export async function createTestDatabase(migrationsFolder = "drizzle") {
+export async function createTestDatabase(migrationsFolder = "drizzle", { steps = Infinity } = {}) {
   const schema = `test_${randomBytes(8).toString("hex")}`;
   // The name tells the connections of different test files apart.
   const url = `${SERVER_URL}?search_path=${schema}&application_name=${schema}`;
+  await migrateSchema({ schema, url }, migrationsFolder, steps);
+  return {
+    schema,
+    url,
+    /** Runs the migrations that `steps` left out. */
+    migrateFully: () => migrateSchema({ schema, url }, migrationsFolder),
+    async drop() {
+      const client = postgres(SERVER_URL, { max: 1, onnotice: () => {} });
+      await client`drop schema if exists ${client(schema)} cascade`;
+      await client.end();
+    },
+  };
+}
 
+async function migrateSchema({ schema, url }: { schema: string; url: string }, migrationsFolder: string, steps = Infinity) {
   // drizzle-kit writes "public". into references and types, which would escape the schema.
   const folder = await mkdtemp(join(tmpdir(), "migrations-"));
   try {
@@ -26,18 +40,11 @@ export async function createTestDatabase(migrationsFolder = "drizzle") {
       const sql = await readFile(join(folder, name), "utf8");
       await writeFile(join(folder, name), sql.replaceAll('"public".', ""));
     }
+    const journalFile = join(folder, "meta", "_journal.json");
+    const journal = JSON.parse(await readFile(journalFile, "utf8"));
+    await writeFile(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, steps) }));
     await runMigrations(url, { migrationsFolder: folder, migrationsSchema: schema });
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
-
-  return {
-    schema,
-    url,
-    async drop() {
-      const client = postgres(SERVER_URL, { max: 1, onnotice: () => {} });
-      await client`drop schema if exists ${client(schema)} cascade`;
-      await client.end();
-    },
-  };
 }

@@ -43,3 +43,22 @@ test("each test database is migrated into its own schema", async () => {
   expect(await second!`select id from parent`).toHaveLength(0);
   await Promise.all([first!.end(), second!.end()]);
 });
+
+test("security events keep whom they are about when they move from the login to the person", async () => {
+  const database = await createTestDatabase("drizzle", { steps: 2 });
+  databases.push(database);
+  const client = postgres(database.url, { max: 1 });
+  const [home] = await client`insert into household (name) values ('Zuhause') returning id`;
+  const [anna] = await client`insert into "user" (email, password_hash) values ('anna@example.ch', 'none') returning id`;
+  const [person] = await client`
+    insert into person (household_id, user_id, name) values (${home!.id}, ${anna!.id}, 'Anna') returning id`;
+  await client`
+    insert into security_event (type, household_id, user_id, created_at)
+    values ('login', ${home!.id}, ${anna!.id}, now()), ('login_failed', null, null, now())`;
+  await database.migrateFully();
+  expect(await client`select type, person_id from security_event order by type`).toEqual([
+    { type: "login", person_id: person!.id },
+    { type: "login_failed", person_id: null },
+  ]);
+  await client.end();
+});
