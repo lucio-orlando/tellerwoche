@@ -1,7 +1,7 @@
 import type { Messages } from "./de-CH";
 
 export const es: Messages = {
-  appDescription: "Planifica la semana, comparte la compra y ten claro qué hay en casa.",
+  appDescription: "Planifica la semana, organiza la compra en común y ten a la vista lo que hay en casa.",
   language: "Idioma",
   navigation: {
     label: "Navegación principal",
@@ -10,13 +10,15 @@ export const es: Messages = {
   actions: {
     cancel: "Cancelar",
     close: "Cerrar",
+    show: "Mostrar {field}",
     signOut: "Cerrar sesión",
-    toLogin: "Ir a iniciar sesión",
+    skipToContent: "Saltar al contenido",
+    toLogin: "Ir al inicio de sesión",
   },
   loading: "Cargando",
   home: {
-    emptyTitle: "Aún no hay nada planeado",
-    emptyText: "Pronto verás aquí qué hay en el plato cada día.",
+    emptyTitle: "Aún no hay nada planificado",
+    emptyText: "Aquí verás pronto qué se come cada día.",
   },
   notFound: {
     title: "Página no encontrada",
@@ -32,7 +34,6 @@ export const es: Messages = {
     email: "Correo electrónico",
     password: "Contraseña",
     newPassword: "Nueva contraseña",
-    showPassword: "Mostrar contraseña",
     name: "Nombre",
     householdName: "Nombre del hogar",
     setupToken: "Código de configuración",
@@ -51,6 +52,7 @@ export const es: Messages = {
   setup: { title: "Configura tu hogar", submit: "Configurar" },
   invitation: { title: "Acepta la invitación", submit: "Crear cuenta" },
   reset: { title: "Elige una contraseña nueva", submit: "Guardar contraseña" },
+  success: { saved: "Guardado." },
   errors: {
     unavailable: "No ha funcionado. Inténtalo más tarde.",
     tooManyAttempts: "Demasiados intentos. Vuelve a intentarlo en 15 minutos.",

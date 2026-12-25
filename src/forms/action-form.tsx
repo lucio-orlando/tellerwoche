@@ -21,26 +21,37 @@ const FIELD_OF: Partial<Record<ErrorCode, string>> = {
 export type FieldState = { name: string; defaultValue?: string; error?: string };
 type Fields = (field: (name: string) => FieldState) => ReactNode;
 
-type FormBodyProps = { state: FormState; pending: boolean; submit: string; children: Fields };
+type FormBodyProps = {
+  state: FormState;
+  /** What the fields hold before the first answer. */
+  initial?: Record<string, string>;
+  pending: boolean;
+  submit: string;
+  children: Fields;
+};
 
-export function FormBody({ state, pending, submit, children }: FormBodyProps) {
+export function FormBody({ state, initial, pending, submit, children }: FormBodyProps) {
   const { t } = useI18n();
-  const { error, values } = state;
+  const { error, success, values } = state;
   const body = useRef<HTMLDivElement>(null);
   // Every answer is a new `state`, so the same mistake moves the focus again.
   useEffect(() => {
-    if (state.error) body.current?.querySelector<HTMLElement>("[aria-invalid], [role=alert]")?.focus();
+    if (!state.error && !state.success) return;
+    body.current?.querySelector<HTMLElement>("[aria-invalid], [role=alert], [role=status]")?.focus();
   }, [state]);
 
   let isShownAtField = false;
   const fields = children((name) => {
     const isHere = error !== undefined && FIELD_OF[error] === name;
     isShownAtField ||= isHere;
-    return { name, defaultValue: values?.[name], error: isHere ? t.errors[error] : undefined };
+    const value = values?.[name] ?? initial?.[name];
+    // Without a value, the key must be missing, or it would replace the default of the field.
+    return { name, ...(value !== undefined && { defaultValue: value }), ...(isHere && { error: t.errors[error] }) };
   });
   return (
     <div ref={body} className="grid gap-5">
       {error && !isShownAtField && <FormMessage tone="error">{t.errors[error]}</FormMessage>}
+      {success && <FormMessage tone="success">{t.success[success]}</FormMessage>}
       {fields}
       <Button type="submit" variant="primary" disabled={pending}>
         {submit}
@@ -51,16 +62,17 @@ export function FormBody({ state, pending, submit, children }: FormBodyProps) {
 
 type ActionFormProps = {
   action: (state: FormState, form: FormData) => Promise<FormState>;
+  initial?: Record<string, string>;
   submit: string;
   children: Fields;
 };
 
-/** A form for one server action. After an error, it refills the fields and shows what went wrong. */
-export function ActionForm({ action, submit, children }: ActionFormProps) {
+/** A form for one server action. It shows the answer and refills the fields. */
+export function ActionForm({ action, initial, submit, children }: ActionFormProps) {
   const [state, dispatch, pending] = useActionState(action, {});
   return (
     <form action={dispatch}>
-      <FormBody state={state} pending={pending} submit={submit}>
+      <FormBody state={state} initial={initial} pending={pending} submit={submit}>
         {children}
       </FormBody>
     </form>

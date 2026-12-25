@@ -1,5 +1,5 @@
 import { ZodError } from "zod";
-import type { ErrorCode } from "@/messages";
+import type { ErrorCode, SuccessCode } from "@/messages";
 import { InvalidTokenError } from "@/server/access-tokens";
 import { EmailTakenError, SetupClosedError } from "@/server/accounts";
 import { ChallengeEndedError, LoginFailedError } from "@/server/auth";
@@ -7,8 +7,11 @@ import { describeError, InvalidCodeError } from "@/server/errors";
 import { BusyError, WeakPasswordError } from "@/server/password";
 import { RateLimitedError } from "@/server/rate-limit";
 
-/** The answer to a failed attempt. `values` refills the fields, never with passwords or codes. */
-export type FormState = { error?: ErrorCode; values?: Record<string, string> };
+/**
+ * The answer to a form. `values` refills the fields, never with passwords or codes: after an error
+ * with what was typed, after a success with what was saved.
+ */
+export type FormState = { error?: ErrorCode; success?: SuccessCode; values?: Record<string, string> };
 
 export function text(form: FormData, name: string): string {
   const value = form.get(name);
