@@ -1,0 +1,272 @@
+import { and, eq, isNull, or, type SQL, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
+import { z } from "zod";
+import { db } from "@/db/client";
+import { food, foodName, foodPortion, foodPref, foodTerm } from "@/db/schema/foods";
+import { defaultTracking, type Section, SECTIONS, type Tracking, TRACKINGS } from "@/domain/food";
+import {
+  candidatesOf, mainWordsOf, MAX_WORDING_LENGTH, plainWords, searchWordsOf, termOf, wordingOf,
+} from "@/domain/food-words";
+import type { Macros } from "@/domain/nutrition";
+import { MILLILITRES, type Portion, type Unit, UNITS } from "@/domain/units";
+import { nameInput } from "./credentials";
+import type { MemberCtx } from "./ctx";
+import { NotFoundError } from "./errors";
+import { idInput } from "./ids";
+
+/** A food as one household sees it, with its own name and settings. */
+export type FoodView = {
+  id: string;
+  name: string;
+  section: Section;
+  tracking: Tracking;
+  regular: boolean;
+  per100g: Macros;
+  ownedByHousehold: boolean;
+};
+
+/** "confirmed" by the household, "exact" for the very same food, "fuzzy" for a person to check. */
+export type Match = { foodId: string; confidence: "confirmed" | "exact" | "fuzzy" } | null;
+
+/** Below this, two spellings have too little in common. */
+const MIN_SIMILARITY = 0.45;
+/** A misspelling adds or loses a letter or two. More of them are another word: "Rehpfeffer" is no "Pfeffer". */
+const MAX_LENGTH_DIFFERENCE = 2;
+
+const foodNameInput = nameInput.refine((name) => plainWords(name).length > 0);
+// More than 100 g in 100 g, or more energy than pure fat, is a typing error.
+const grams = z.number().min(0).max(100);
+const macrosInput = z.object({ kcal: z.number().min(0).max(900), protein: grams, fat: grams, carbs: grams });
+const foodInput = z.object({ name: foodNameInput, section: z.enum(SECTIONS), per100g: macrosInput });
+const prefsInput = z.object({
+  displayName: foodNameInput.optional(),
+  section: z.enum(SECTIONS).optional(),
+  tracking: z.enum(TRACKINGS).optional(),
+  regular: z.boolean().optional(),
+});
+const portionInput = z.object({
+  unit: z.enum(UNITS).exclude(["g", "kg"]),
+  grams: z.number().positive().max(100_000),
+});
+const limitInput = z.int().min(1).max(50);
+
+/** For typing: finds parts of words and other spellings, and puts the plainest food first. */
+export async function searchFoods(ctx: MemberCtx, query: string, limit = 20): Promise<FoodView[]> {
+  const max = limitInput.parse(limit);
+  const words = searchWordsOf(query);
+  if (words.length === 0) return [];
+  const { term, use } = foodTerm;
+  const text = words.join(" ");
+  const names = textArray(candidatesOf(query).filter(({ whole }) => whole).map((candidate) => candidate.term));
+  const rank = sql<number>`case
+    when ${term} = any(${names}) then 0
+    when starts_with(${term}, ${text}) then 1
+    when ${and(...words.map(startsWord))} then 2
+    when ${and(...words.map(contains))} then 3
+    else 4 end`;
+  const hit = db
+    .selectDistinctOn([foodTerm.foodId], {
+      foodId: foodTerm.foodId,
+      rank: rank.as("rank"),
+      use: sql<number>`array_position(array['same', 'suggest', 'search'], ${use})`.as("use_rank"),
+      length: sql<number>`length(${term})`.as("term_length"),
+    })
+    .from(foodTerm)
+    .where(
+      and(
+        visibleTo(ctx, foodTerm.householdId),
+        or(sql`${term} = any(${names})`, and(...words.map(contains)), isSimilar(text)),
+      ),
+    )
+    .orderBy(foodTerm.foodId, sql`rank`, sql`use_rank`, sql`term_length`)
+    .as("hit");
+  return foodViews(ctx)
+    .innerJoin(hit, eq(hit.foodId, food.id))
+    .orderBy(hit.rank, hit.use, hit.length, food.name, food.id)
+    .limit(max);
+}
+
+/** The food that a name in a recipe means. The name comes from outside and may be anything. */
+export async function matchFood(ctx: MemberCtx, name: string): Promise<Match> {
+  return (await confirmedMatch(ctx, name)) ?? (await knownMatch(ctx, name)) ?? (await similarMatch(ctx, name));
+}
+
+async function confirmedMatch(ctx: MemberCtx, name: string): Promise<Match> {
+  if (name.length > MAX_WORDING_LENGTH) return null;
+  const [found] = await db
+    .select({ foodId: foodName.foodId })
+    .from(foodName)
+    .where(and(eq(foodName.householdId, ctx.householdId), eq(foodName.wording, wordingOf(name))));
+  return found ? { ...found, confidence: "confirmed" } : null;
+}
+
+async function knownMatch(ctx: MemberCtx, name: string): Promise<Match> {
+  const candidates = candidatesOf(name);
+  if (candidates.length === 0) return null;
+  const hits = await db
+    .select()
+    .from(foodTerm)
+    .where(
+      and(
+        sql`${foodTerm.term} = any(${textArray(candidates.map(({ term }) => term))})`,
+        visibleTo(ctx, foodTerm.householdId),
+        isOffered,
+      ),
+    );
+  for (const { term, whole } of candidates) {
+    const all = hits.filter((hit) => hit.term === term);
+    const own = all.filter(({ householdId }) => householdId !== null);
+    const [first, ...others] = own.length > 0 ? own : all;
+    if (first) {
+      const isCertain = whole && first.use === "same" && others.length === 0;
+      return { foodId: first.foodId, confidence: isCertain ? "exact" : "fuzzy" };
+    }
+  }
+  return null;
+}
+
+async function similarMatch(ctx: MemberCtx, name: string): Promise<Match> {
+  const text = mainWordsOf(name);
+  if (text === "") return null;
+  const { term } = foodTerm;
+  const [found] = await db
+    .select({ foodId: foodTerm.foodId })
+    .from(foodTerm)
+    .where(
+      and(
+        isSimilar(text),
+        sql`abs(length(${term}) - ${text.length}::int) <= ${MAX_LENGTH_DIFFERENCE}::int`,
+        visibleTo(ctx, foodTerm.householdId),
+        isOffered,
+      ),
+    )
+    .orderBy(sql`similarity(${term}, ${text}) desc`, term, foodTerm.foodId)
+    .limit(1);
+  return found ? { ...found, confidence: "fuzzy" } : null;
+}
+
+/** Remembers what a wording in recipes means to this household. */
+export async function confirmFoodName(ctx: MemberCtx, wording: string, foodId: string): Promise<void> {
+  const known = z.string().max(MAX_WORDING_LENGTH).transform(wordingOf).pipe(z.string().min(1)).parse(wording);
+  const id = await visibleFood(ctx, foodId);
+  await db
+    .insert(foodName)
+    .values({ householdId: ctx.householdId, wording: known, foodId: id })
+    .onConflictDoUpdate({ target: [foodName.householdId, foodName.wording], set: { foodId: id } });
+}
+
+export async function createFood(
+  ctx: MemberCtx,
+  input: { name: string; section: Section; per100g: Macros },
+): Promise<string> {
+  const { name, section, per100g } = foodInput.parse(input);
+  return db.transaction(async (tx) => {
+    const [added] = await tx
+      .insert(food)
+      .values({ householdId: ctx.householdId, name, section, tracking: defaultTracking(section), ...per100g })
+      .returning({ id: food.id });
+    await tx.insert(foodTerm).values(ownTerm(ctx, added!.id, name));
+    return added!.id;
+  });
+}
+
+/** Changes only what is given, and only for this household. */
+export async function updateFoodPrefs(
+  ctx: MemberCtx,
+  foodId: string,
+  input: { displayName?: string; section?: Section; tracking?: Tracking; regular?: boolean },
+): Promise<void> {
+  const change = prefsInput.parse(input);
+  const id = await visibleFood(ctx, foodId);
+  if (Object.values(change).every((value) => value === undefined)) return;
+  await db.transaction(async (tx) => {
+    // The preferences first: their row makes two changes of one name wait for each other.
+    await tx
+      .insert(foodPref)
+      .values({ householdId: ctx.householdId, foodId: id, ...change })
+      .onConflictDoUpdate({ target: [foodPref.householdId, foodPref.foodId], set: change });
+    if (change.displayName === undefined) return;
+    await tx.delete(foodTerm).where(and(eq(foodTerm.foodId, id), eq(foodTerm.householdId, ctx.householdId)));
+    await tx.insert(foodTerm).values(ownTerm(ctx, id, change.displayName));
+  });
+}
+
+/** What the units of a food weigh. The household's own weights replace the shared ones. */
+export async function getPortions(ctx: MemberCtx, foodId: string): Promise<Portion[]> {
+  const id = await visibleFood(ctx, foodId);
+  const portions = await db
+    .select({ unit: foodPortion.unit, grams: foodPortion.grams })
+    .from(foodPortion)
+    .where(and(eq(foodPortion.foodId, id), visibleTo(ctx, foodPortion.householdId)))
+    .orderBy(sql`${foodPortion.householdId} nulls first`, foodPortion.unit);
+  return [...new Map(portions.map((portion) => [portion.unit, portion])).values()];
+}
+
+export async function savePortion(ctx: MemberCtx, foodId: string, unit: Unit, grams: number): Promise<void> {
+  const portion = perMillilitre(portionInput.parse({ unit, grams }));
+  const id = await visibleFood(ctx, foodId);
+  await db
+    .insert(foodPortion)
+    .values({ householdId: ctx.householdId, foodId: id, ...portion })
+    .onConflictDoUpdate({
+      target: [foodPortion.foodId, foodPortion.householdId, foodPortion.unit],
+      set: { grams: portion.grams },
+    });
+}
+
+/** A decilitre or litre tells the weight of every other volume too. Spoons do not, as they may be heaped. */
+function perMillilitre({ unit, grams }: Portion): Portion {
+  return unit === "dl" || unit === "l" ? { unit: "ml", grams: grams / MILLILITRES[unit]! } : { unit, grams };
+}
+
+/** The ID, if the household can see this food. */
+async function visibleFood(ctx: MemberCtx, foodId: string): Promise<string> {
+  const id = idInput.parse(foodId);
+  const [found] = await db
+    .select({ id: food.id })
+    .from(food)
+    .where(and(eq(food.id, id), visibleTo(ctx, food.householdId)));
+  if (!found) throw new NotFoundError();
+  return id;
+}
+
+const foodViews = (ctx: MemberCtx) =>
+  db
+    .select({
+      id: food.id,
+      name: sql<string>`coalesce(${foodPref.displayName}, ${food.name})`,
+      section: sql<Section>`coalesce(${foodPref.section}, ${food.section})`,
+      tracking: sql<Tracking>`coalesce(${foodPref.tracking}, ${food.tracking})`,
+      regular: sql<boolean>`coalesce(${foodPref.regular}, false)`,
+      per100g: { kcal: food.kcal, protein: food.protein, fat: food.fat, carbs: food.carbs },
+      ownedByHousehold: sql<boolean>`${food.householdId} is not null`,
+    })
+    .from(food)
+    .leftJoin(foodPref, and(eq(foodPref.foodId, food.id), eq(foodPref.householdId, ctx.householdId)));
+
+const ownTerm = (ctx: MemberCtx, foodId: string, name: string): typeof foodTerm.$inferInsert => ({
+  foodId,
+  householdId: ctx.householdId,
+  // A name made only of words such as "roh" has no term, but can still be typed.
+  term: termOf(name) || wordingOf(name),
+  use: "same",
+});
+
+/** Shared rows have no household. */
+const visibleTo = (ctx: MemberCtx, householdId: PgColumn) =>
+  or(isNull(householdId), eq(householdId, ctx.householdId));
+
+const isOffered = sql`${foodTerm.use} <> 'search'`;
+
+/** The operator uses the index, but its limit is a setting of the server, so the second part decides. */
+const isSimilar = (text: string) =>
+  sql`(${foodTerm.term} % ${text} and similarity(${foodTerm.term}, ${text}) >= ${MIN_SIMILARITY}::float8)`;
+
+// The words consist of letters and digits only, so they hold no signs of a pattern.
+const startsWord = (word: string): SQL =>
+  sql`(${foodTerm.term} like ${`${word}%`} or ${foodTerm.term} like ${`% ${word}%`})`;
+/** Fewer than three letters have no use for the index in the middle of a word, and are in every other one. */
+const contains = (word: string): SQL =>
+  word.length < 3 ? startsWord(word) : sql`${foodTerm.term} like ${`%${word}%`}`;
+
+const textArray = (texts: string[]) => sql`${sql.param(texts)}::text[]`;

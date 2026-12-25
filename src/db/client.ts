@@ -30,8 +30,14 @@ guard(PostgresJsTransaction.prototype, "transaction");
 
 let instance: PostgresJsDatabase | undefined;
 
+/**
+ * The data of a household fits into memory, where reading here and there costs no more than reading in a
+ * row. PostgreSQL assumes a hard disk, and would read whole tables instead of using their indexes.
+ */
+const SETTINGS = { random_page_cost: 1.1 };
+
 function connect(): PostgresJsDatabase {
-  return (instance ??= drizzle(postgres(env.DATABASE_URL, { connect_timeout: 5 })));
+  return (instance ??= drizzle(postgres(env.DATABASE_URL, { connect_timeout: 5, connection: SETTINGS })));
 }
 
 /** The Drizzle client. It connects on first use, so importing it needs no settings. */
