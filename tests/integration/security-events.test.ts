@@ -46,6 +46,8 @@ async function adminAndMember() {
   const anna = await setupAdmin();
   const { url } = await createInvitation(anna, {});
   await acceptInvitation({ token: tokenOf(url), name: "Beat", email: "beat@example.ch", password: PASSWORD });
+  // Events of the same moment have no order.
+  pass(1000);
   return { anna, beat: await signIn("beat@example.ch") };
 }
 
