@@ -1,0 +1,33 @@
+# For `docker compose --profile caddy up`. Caddy gets and renews the certificate for APP_URL itself.
+
+# Invitations and password links contain a secret in their address. Neither the access log nor an
+# error message, such as while the app restarts, may show it. Headers can repeat the address.
+(without_secrets) {
+	format filter {
+		fields {
+			request>uri regexp "(?i)^(/(?:einladung|passwort)/)[^/?]+" "${1}..."
+			request>headers delete
+			resp_headers delete
+		}
+	}
+}
+
+{
+	log {
+		import without_secrets
+	}
+}
+
+{$APP_URL} {
+	log {
+		import without_secrets
+	}
+	# Browsers use only https for this address from now on, for a year.
+	header Strict-Transport-Security "max-age=31536000"
+	# The app receives no uploads, only forms.
+	request_body {
+		max_size 2MB
+	}
+	# Caddy replaces X-Forwarded-For with the address of the visitor, whatever they sent.
+	reverse_proxy app:3000
+}
