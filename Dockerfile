@@ -9,14 +9,14 @@ RUN npm ci
 # No settings or secrets are needed to build.
 FROM deps AS build
 COPY . .
-RUN npm run build && npm run build:migrate
+RUN npm run build && npm run build:commands
 
 FROM base AS runner
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
-COPY --from=build /app/dist/migrate.mjs ./migrate.mjs
+COPY --from=build /app/dist/migrate.mjs /app/dist/reset-admin.mjs ./
 COPY --from=build /app/drizzle ./drizzle
 # The code stays owned by root. Only the cache and the data volume are writable.
 RUN mkdir -p .next/cache /data && chown node:node .next/cache /data

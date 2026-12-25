@@ -11,7 +11,7 @@
     "build": "next build",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "build:migrate": "esbuild src/db/migrate.ts --bundle --platform=node --target=node24 --format=esm --outfile=dist/migrate.mjs",
+    "build:commands": "esbuild src/db/migrate.ts scripts/reset-admin.ts --bundle --platform=node --target=node24 --format=esm --external:@node-rs/argon2 --outdir=dist --entry-names=[name] --out-extension:.js=.mjs",
     "test:unit": "vitest run --dir tests/unit",
     "test:int": "docker compose -f compose.test.yaml up -d --wait && vitest run --dir tests/integration",
     "test:e2e": "playwright test --pass-with-no-tests"
