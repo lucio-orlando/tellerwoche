@@ -1,0 +1,76 @@
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { db } from "@/db/client";
+import { user } from "@/db/schema/auth";
+import { setLocaleAction } from "@/i18n/actions";
+import { messages } from "@/messages";
+import { getI18n } from "@/server/i18n";
+import { emptyDatabase, formOf, setupAdmin, startDatabase } from "./auth-helpers";
+import { Browser } from "./browser";
+
+vi.mock("next/headers", () => import("./next-headers"));
+
+let database: Awaited<ReturnType<typeof startDatabase>>;
+beforeAll(async () => {
+  database = await startDatabase();
+});
+afterAll(() => database.stop());
+beforeEach(emptyDatabase);
+
+const localeFor = async (browser: Browser) => (await browser.run(getI18n)).locale;
+const choose = (browser: Browser, locale: string) => browser.run(() => setLocaleAction(formOf({ locale })));
+
+test("visitors see their browser's language until they choose one", async () => {
+  const browser = new Browser();
+  expect(await browser.run(getI18n)).toEqual({ locale: "de-CH", t: messages["de-CH"] });
+  browser.acceptLanguage = "es-ES,es;q=0.9";
+  expect(await browser.run(getI18n)).toEqual({ locale: "es", t: messages.es });
+  await choose(browser, "en");
+  expect(await localeFor(browser)).toBe("en");
+});
+
+test("a signed-in person's choice belongs to their login, on every device", async () => {
+  const browser = new Browser();
+  const { userId } = await setupAdmin(browser);
+  browser.acceptLanguage = "en";
+  expect(await localeFor(browser)).toBe("en");
+
+  await choose(browser, "es");
+  expect(await db.select({ locale: user.locale }).from(user).where(eq(user.id, userId))).toEqual([{ locale: "es" }]);
+  browser.jar.delete("locale");
+  expect(await localeFor(browser)).toBe("es");
+  // Signed out, the browser counts again.
+  browser.loseAccessToken();
+  expect(await localeFor(browser)).toBe("en");
+});
+
+test("an unknown language changes nothing", async () => {
+  const browser = new Browser();
+  const { userId } = await setupAdmin(browser);
+  for (const locale of ["fr", "", "de-ch", "__proto__"]) await choose(browser, locale);
+  await browser.run(() => setLocaleAction(new FormData()));
+  expect(browser.jar.has("locale")).toBe(false);
+
+  browser.jar.set("locale", "fr");
+  await db.execute(sql`update "user" set locale = 'xx' where id = ${userId}`);
+  browser.acceptLanguage = "en";
+  expect(await localeFor(browser)).toBe("en");
+});
+
+test("without the database, errors still appear in the visitor's language", async () => {
+  const browser = new Browser();
+  await setupAdmin(browser);
+  await choose(browser, "es");
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  await db.execute(sql`alter table session rename to session_gone`);
+  try {
+    expect(await localeFor(browser)).toBe("es");
+    browser.loseAccessToken();
+    const { response } = await browser.request();
+    expect(response.status).toBe(503);
+    expect(await response.text()).toBe(messages.es.errors.unavailable);
+  } finally {
+    await db.execute(sql`alter table session_gone rename to session`);
+    log.mockRestore();
+  }
+});

@@ -1,10 +1,11 @@
 "use client";
 
-import { t } from "@/messages/de-CH";
+import { useI18n } from "@/i18n/client";
 import { resetPasswordAction } from "../../actions";
-import { ActionForm, NewPasswordField } from "../../fields";
+import { ActionForm, NewPasswordField } from "@/forms/fields";
 
 export function ResetForm({ token }: { token: string }) {
+  const { t } = useI18n();
   return (
     <ActionForm action={resetPasswordAction} submit={t.reset.submit}>
       {() => (

@@ -1,10 +1,11 @@
 "use client";
 
-import { t } from "@/messages/de-CH";
+import { useI18n } from "@/i18n/client";
 import { acceptInvitationAction } from "../../actions";
-import { ActionForm, EmailField, Field, NewPasswordField } from "../../fields";
+import { ActionForm, EmailField, Field, NewPasswordField } from "@/forms/fields";
 
 export function InvitationForm({ token }: { token: string }) {
+  const { t } = useI18n();
   return (
     <ActionForm action={acceptInvitationAction} submit={t.invitation.submit}>
       {(values) => (

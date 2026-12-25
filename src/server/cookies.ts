@@ -1,11 +1,14 @@
 import { env } from "@/env";
+import type { Locale } from "@/i18n/locale";
 import { ACCESS_TOKEN_SEC, CHALLENGE_SEC, type Tokens } from "./session";
 
 // Over https, the __Host- prefix keeps other subdomains from planting these cookies. Browsers only
 // accept it with Secure, which in turn would not work on http://localhost.
 const secure = () => env.APP_URL.startsWith("https:");
 
-type CookieName = "access_token" | "refresh_token" | "login_challenge";
+const YEAR_SEC = 365 * 24 * 60 * 60;
+
+type CookieName = "access_token" | "refresh_token" | "login_challenge" | "locale";
 
 export const cookieName = (name: CookieName) => `${secure() ? "__Host-" : ""}${name}`;
 
@@ -31,6 +34,8 @@ export function sessionCookies({ access, refresh }: Tokens) {
 }
 
 export const challengeCookie = (challenge: string) => cookie("login_challenge", challenge, CHALLENGE_SEC);
+
+export const localeCookie = (locale: Locale) => cookie("locale", locale, YEAR_SEC);
 
 /**
  * Replaces a cookie with an expired one. Next.js sends cookies of the proxy a second time without

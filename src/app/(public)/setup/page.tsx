@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { t } from "@/messages/de-CH";
+import { getI18n } from "@/server/i18n";
 import { isSetupOpen } from "@/server/accounts";
 import { SetupForm } from "./setup-form";
 
 export const dynamic = "force-dynamic";
 
 export default async function SetupPage() {
+  const { t } = await getI18n();
   return (
     <>
       <h1>{t.setup.title}</h1>
@@ -13,8 +14,8 @@ export default async function SetupPage() {
         <SetupForm />
       ) : (
         <>
-          <p>{t.setup.closed}</p>
-          <Link href="/login">{t.toLogin}</Link>
+          <p>{t.errors.setupClosed}</p>
+          <Link href="/login">{t.actions.toLogin}</Link>
         </>
       )}
     </>

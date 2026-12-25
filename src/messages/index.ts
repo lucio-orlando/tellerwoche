@@ -1,0 +1,8 @@
+import type { Locale } from "@/i18n/locale";
+import { deCH, type Messages } from "./de-CH";
+import { en } from "./en";
+import { es } from "./es";
+
+export type { ErrorCode, Messages } from "./de-CH";
+
+export const messages: Record<Locale, Messages> = { "de-CH": deCH, en, es };

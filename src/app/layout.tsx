@@ -1,22 +1,29 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { t } from "@/messages/de-CH";
+import { APP_NAME } from "@/app-name";
+import { I18nProvider } from "@/i18n/client";
+import { getI18n } from "@/server/i18n";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: t.appName,
-  description: t.appDescription,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: { default: APP_NAME, template: `%s – ${APP_NAME}` }, description: t.appDescription };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Lets the design reach behind the notch. Everything in reach of a thumb keeps the safe distance.
+  viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const i18n = await getI18n();
   return (
-    <html lang="de-CH">
-      <body>{children}</body>
+    <html lang={i18n.locale}>
+      <body>
+        <I18nProvider {...i18n}>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { t } from "@/messages/de-CH";
+import { chooseLocale } from "@/i18n/locale";
+import { messages } from "@/messages";
 import { cookieName, expiredCookie, sessionCookies } from "@/server/cookies";
 import { describeError } from "@/server/errors";
 import { isForeignChange } from "@/server/request-origin";
@@ -23,7 +24,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return await withFreshSession(request);
   } catch (error) {
     console.error("Session renewal failed:", describeError(error));
-    return new NextResponse(t.errors.unavailable, { status: 503, headers: { "Cache-Control": "no-store" } });
+    return noStore(new NextResponse(messages[localeOf(request)].errors.unavailable, { status: 503 }));
   }
 }
 
@@ -41,6 +42,13 @@ async function withFreshSession(request: NextRequest): Promise<NextResponse> {
   const response = NextResponse.next({ request });
   for (const cookie of cookies) response.cookies.set(cookie);
   return noStore(response);
+}
+
+function localeOf({ cookies, headers }: NextRequest) {
+  return chooseLocale({
+    cookie: cookies.get(cookieName("locale"))?.value,
+    acceptLanguage: headers.get("accept-language"),
+  });
 }
 
 function noStore(response: NextResponse): NextResponse {

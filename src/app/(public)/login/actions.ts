@@ -2,11 +2,11 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { errorCodeOf, type FormState, text } from "@/forms/form-state";
 import { ChallengeEndedError, completeLogin, login } from "@/server/auth";
 import { clientOf } from "@/server/client";
 import { challengeCookie, cookieName, expiredCookie, sessionCookies } from "@/server/cookies";
 import { endPresentedSession, type Tokens } from "@/server/session";
-import { type FormState, messageFor, text } from "../form-state";
 
 export type LoginState = FormState & { step?: "code" };
 
@@ -16,7 +16,7 @@ export async function loginAction(_previous: LoginState, form: FormData): Promis
   try {
     result = await login({ email, password: text(form, "password") }, clientOf(await headers()));
   } catch (error) {
-    return { message: messageFor(error), values: { email } };
+    return { error: errorCodeOf(error), values: { email } };
   }
   if ("tokens" in result) return enter(result.tokens);
   (await cookies()).set(challengeCookie(result.challenge));
@@ -29,7 +29,7 @@ export async function codeAction(_previous: LoginState, form: FormData): Promise
   try {
     tokens = await completeLogin({ challenge, code: text(form, "code") }, clientOf(await headers()));
   } catch (error) {
-    return { step: error instanceof ChallengeEndedError ? undefined : "code", message: messageFor(error) };
+    return { step: error instanceof ChallengeEndedError ? undefined : "code", error: errorCodeOf(error) };
   }
   return enter(tokens);
 }

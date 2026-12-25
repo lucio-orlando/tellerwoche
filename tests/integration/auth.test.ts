@@ -9,7 +9,6 @@ import { loginAction } from "@/app/(public)/login/actions";
 import { db } from "@/db/client";
 import { session, user } from "@/db/schema/auth";
 import { household, person } from "@/db/schema/people";
-import { t } from "@/messages/de-CH";
 import { createAdminResetLink, createInvitation, createResetLink, InvalidTokenError } from "@/server/access-tokens";
 import {
   acceptInvitation,
@@ -141,17 +140,17 @@ describe("public sign-up is closed", () => {
   test("the forms need a setup token or an invitation", async () => {
     await setup();
     const browser = new Browser();
-    for (const [action, message] of [
-      [setupAction, t.errors.invalidSetupToken],
-      [acceptInvitationAction, t.errors.invalidLink],
+    for (const [action, error] of [
+      [setupAction, "invalidSetupToken"],
+      [acceptInvitationAction, "invalidLink"],
     ] as const) {
       for (const token of ["", "x".repeat(43)]) {
         const state = await browser.run(() => action({}, formOf({ ...newcomer, token, setupToken: token })));
-        expect(state.message).toBe(message);
+        expect(state.error).toBe(error);
       }
     }
     const state = await browser.run(() => setupAction({}, formOf({ ...newcomer, setupToken: SETUP_TOKEN })));
-    expect(state.message).toBe(t.setup.closed);
+    expect(state.error).toBe("setupClosed");
     expect(await countRows("user")).toBe(1);
   });
 
@@ -238,11 +237,11 @@ describe("login", () => {
   test("errors do not reveal whether an email exists", async () => {
     await setup();
     const browser = new Browser();
-    const messages = [];
+    const errors = [];
     for (const email of [admin.email, "nobody@example.ch", "not an email"]) {
       const state = await browser.run(() => loginAction({}, formOf({ email, password: "wrong password" })));
-      messages.push(state.message);
-      expect(state).toEqual({ message: t.errors.loginFailed, values: { email } });
+      errors.push(state.error);
+      expect(state).toEqual({ error: "loginFailed", values: { email } });
     }
     expect(browser.jar.size).toBe(0);
   });
@@ -375,15 +374,15 @@ describe("login limits", () => {
   });
 
   test.each([
-    [setupAction, t.errors.invalidSetupToken],
-    [acceptInvitationAction, t.errors.invalidLink],
-    [resetPasswordAction, t.errors.invalidLink],
-  ])("setup, invitations and resets are limited by address", async (action, message) => {
+    [setupAction, "invalidSetupToken"],
+    [acceptInvitationAction, "invalidLink"],
+    [resetPasswordAction, "invalidLink"],
+  ])("setup, invitations and resets are limited by address", async (action, error) => {
     const form = formOf({ ...admin, householdName: "Test", token: "wrong", setupToken: "wrong" });
     const browser = new Browser("203.0.113.1");
-    for (let n = 1; n <= 10; n++) expect((await browser.run(() => action({}, form))).message).toBe(message);
-    expect((await browser.run(() => action({}, form))).message).toBe(t.errors.tooManyAttempts);
-    expect((await new Browser("203.0.113.2").run(() => action({}, form))).message).toBe(message);
+    for (let n = 1; n <= 10; n++) expect((await browser.run(() => action({}, form))).error).toBe(error);
+    expect((await browser.run(() => action({}, form))).error).toBe("tooManyAttempts");
+    expect((await new Browser("203.0.113.2").run(() => action({}, form))).error).toBe(error);
   });
 });
 
@@ -756,7 +755,7 @@ describe("secrets", () => {
     const token = tokenOf((await createInvitation(ctx, {})).url);
     const state = await new Browser().run(() => acceptInvitationAction({}, formOf(guest(token))));
     await repair();
-    expect(state).toEqual({ message: t.errors.unavailable, values: { name: "Beat", email: "beat@example.ch" } });
+    expect(state).toEqual({ error: "unavailable", values: { name: "Beat", email: "beat@example.ch" } });
     expect(log).toHaveBeenCalledOnce();
     expect(log.mock.calls[0]).toEqual(["Form failed:", expect.stringContaining("broken")]);
     log.mockRestore();

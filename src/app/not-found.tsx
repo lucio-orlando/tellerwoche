@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { t } from "@/messages/de-CH";
+import { getI18n } from "@/server/i18n";
 
-export default function NotFound() {
+export default async function NotFound() {
+  const { t } = await getI18n();
   return (
     <main className="narrow">
       <h1>{t.notFound.title}</h1>

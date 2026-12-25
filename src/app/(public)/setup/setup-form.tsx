@@ -1,10 +1,11 @@
 "use client";
 
-import { t } from "@/messages/de-CH";
+import { useI18n } from "@/i18n/client";
 import { setupAction } from "../actions";
-import { ActionForm, EmailField, Field, NewPasswordField } from "../fields";
+import { ActionForm, EmailField, Field, NewPasswordField } from "@/forms/fields";
 
 export function SetupForm() {
+  const { t } = useI18n();
   return (
     <ActionForm action={setupAction} submit={t.setup.submit}>
       {(values) => (

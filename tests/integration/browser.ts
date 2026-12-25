@@ -8,6 +8,7 @@ import { type Cookie, setActiveRequest } from "./next-headers";
 /** A device with its own cookies. Test files replace next/headers with ./next-headers. */
 export class Browser {
   jar = new Map<string, string>();
+  acceptLanguage = "";
 
   constructor(
     readonly address = "203.0.113.200",
@@ -15,7 +16,11 @@ export class Browser {
   ) {}
 
   get headers() {
-    return new Headers({ "x-forwarded-for": this.address, "user-agent": this.userAgent });
+    return new Headers({
+      "x-forwarded-for": this.address,
+      "user-agent": this.userAgent,
+      "accept-language": this.acceptLanguage,
+    });
   }
 
   store = (cookies: Cookie[]) => {

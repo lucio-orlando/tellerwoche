@@ -1,7 +1,7 @@
 "use client";
 
 import { type ComponentProps, type ReactNode, useActionState, useId } from "react";
-import { t } from "@/messages/de-CH";
+import { useI18n } from "@/i18n/client";
 import type { FormState } from "./form-state";
 
 type FieldProps = ComponentProps<"input"> & { label: string; hint?: string };
@@ -17,22 +17,28 @@ export function Field({ label, hint, ...input }: FieldProps) {
   );
 }
 
-export const EmailField = ({ value }: { value?: string }) => (
+export function EmailField({ value }: { value?: string }) {
+  const { t } = useI18n();
   // "username" lets password managers save the login completely.
-  <Field label={t.fields.email} name="email" type="email" autoComplete="username" maxLength={254} defaultValue={value} />
-);
+  return (
+    <Field label={t.fields.email} name="email" type="email" autoComplete="username" maxLength={254} defaultValue={value} />
+  );
+}
 
-export const NewPasswordField = ({ label = t.fields.password }: { label?: string }) => (
-  <Field
-    label={label}
-    hint={t.fields.passwordHint}
-    name="password"
-    type="password"
-    autoComplete="new-password"
-    minLength={12}
-    maxLength={128}
-  />
-);
+export function NewPasswordField({ label }: { label?: string }) {
+  const { t } = useI18n();
+  return (
+    <Field
+      label={label ?? t.fields.password}
+      hint={t.fields.passwordHint}
+      name="password"
+      type="password"
+      autoComplete="new-password"
+      minLength={12}
+      maxLength={128}
+    />
+  );
+}
 
 export function FormBody({ state, pending, submit, children }: {
   state: FormState;
@@ -40,11 +46,12 @@ export function FormBody({ state, pending, submit, children }: {
   submit: string;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <>
-      {state.message && (
+      {state.error && (
         <p role="alert" className="error">
-          {state.message}
+          {t.errors[state.error]}
         </p>
       )}
       {children}

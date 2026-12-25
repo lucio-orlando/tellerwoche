@@ -1,7 +1,25 @@
-/** All interface text. German with Swiss spelling: "ss" instead of sharp s. */
-export const t = {
-  appName: "Essensplan",
-  appDescription: "Mahlzeiten planen und einkaufen für den Haushalt",
+/**
+ * All interface text. German defines the keys, so a text that is missing in another language fails
+ * the type check. Swiss spelling, with "ss" instead of the sharp s, and an informal "du".
+ */
+export const deCH = {
+  appDescription: "Die Woche planen, zusammen einkaufen, wissen, was da ist.",
+  language: "Sprache",
+  navigation: {
+    label: "Hauptnavigation",
+    week: "Woche",
+  },
+  actions: {
+    cancel: "Abbrechen",
+    close: "Schliessen",
+    signOut: "Abmelden",
+    toLogin: "Zur Anmeldung",
+  },
+  loading: "Wird geladen",
+  home: {
+    emptyTitle: "Noch nichts geplant",
+    emptyText: "Hier siehst du bald, was an welchem Tag auf den Teller kommt.",
+  },
   notFound: {
     title: "Seite nicht gefunden",
     text: "Diese Seite gibt es nicht oder nicht mehr.",
@@ -9,13 +27,14 @@ export const t = {
   },
   error: {
     title: "Etwas ist schiefgelaufen",
-    text: "Bitte nochmals versuchen. Hilft das nicht, später wiederkommen.",
+    text: "Versuch es nochmals. Wenn das nicht hilft, schau später wieder vorbei.",
     retry: "Nochmals versuchen",
   },
   fields: {
     email: "E-Mail",
     password: "Passwort",
     newPassword: "Neues Passwort",
+    showPassword: "Passwort anzeigen",
     name: "Name",
     householdName: "Name des Haushalts",
     setupToken: "Einrichtungscode",
@@ -31,27 +50,26 @@ export const t = {
     codeSubmit: "Bestätigen",
     startOver: "Neu beginnen",
   },
-  setup: {
-    title: "Haushalt einrichten",
-    submit: "Einrichten",
-    closed: "Der Haushalt ist bereits eingerichtet.",
-  },
+  setup: { title: "Haushalt einrichten", submit: "Einrichten" },
   invitation: { title: "Einladung annehmen", submit: "Login erstellen" },
   reset: { title: "Neues Passwort setzen", submit: "Passwort speichern" },
-  toLogin: "Zur Anmeldung",
-  signOut: "Abmelden",
+  /** What can go wrong on the server. The keys are the codes it answers with. */
   errors: {
-    unavailable: "Der Dienst ist gerade nicht erreichbar. Bitte später nochmals versuchen.",
-    tooManyAttempts: "Zu viele Versuche. Bitte in 15 Minuten nochmals versuchen.",
+    unavailable: "Das hat gerade nicht geklappt. Versuch es später nochmals.",
+    tooManyAttempts: "Zu viele Versuche. Versuch es in 15 Minuten nochmals.",
     loginFailed: "E-Mail oder Passwort ist falsch.",
     invalidCode: "Der Code ist falsch oder wurde bereits verwendet.",
-    challengeEnded: "Die Anmeldung hat zu lange gedauert oder hatte zu viele falsche Codes. Bitte neu beginnen.",
+    challengeEnded: "Die Anmeldung hat zu lange gedauert oder es gab zu viele falsche Codes. Melde dich neu an.",
+    setupClosed: "Der Haushalt ist bereits eingerichtet.",
     invalidSetupToken: "Der Einrichtungscode ist falsch.",
     invalidLink: "Dieser Link ist ungültig, abgelaufen oder bereits verwendet.",
     emailTaken: "Mit dieser E-Mail gibt es bereits ein Login.",
-    weakPassword: "Dieses Passwort ist zu leicht zu erraten. Bitte ein anderes wählen.",
-    invalidEmail: "Bitte eine gültige E-Mail eingeben.",
+    weakPassword: "Dieses Passwort ist zu leicht zu erraten. Wähle ein anderes.",
+    invalidEmail: "Gib eine gültige E-Mail ein.",
     invalidPassword: "Das Passwort muss 12 bis 128 Zeichen lang sein.",
-    invalidInput: "Bitte alle Felder ausfüllen.",
+    invalidInput: "Fülle alle Felder aus.",
   },
 };
+
+export type Messages = typeof deCH;
+export type ErrorCode = keyof Messages["errors"];

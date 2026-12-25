@@ -4,7 +4,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vit
 import { codeAction, loginAction } from "@/app/(public)/login/actions";
 import { db } from "@/db/client";
 import { user } from "@/db/schema/auth";
-import { t } from "@/messages/de-CH";
 import { createAdminResetLink, createInvitation, createResetLink } from "@/server/access-tokens";
 import { changePassword, resetPassword } from "@/server/accounts";
 import { ChallengeEndedError, completeLogin, login, LoginFailedError } from "@/server/auth";
@@ -174,7 +173,7 @@ describe("login with a second factor", () => {
     }
 
     const enter = (typed: string) => browser.run(() => codeAction({ step: "code" }, formOf({ code: typed })));
-    expect(await enter(wrongCode())).toEqual({ step: "code", message: t.errors.invalidCode });
+    expect(await enter(wrongCode())).toEqual({ step: "code", error: "invalidCode" });
     expect(await countRows("session")).toBe(0);
     await expect(enter(code())).rejects.toEqual(redirectTo("/"));
     expect((await browser.member()).role).toBe("admin");

@@ -3,7 +3,7 @@ import { SignJWT, UnsecuredJWT } from "jose";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { db } from "@/db/client";
 import { person } from "@/db/schema/people";
-import { t } from "@/messages/de-CH";
+import { messages } from "@/messages";
 import { endDevice, endOtherDevices, listDevices } from "@/server/devices";
 import { keysFor } from "@/server/keys";
 import { endPresentedSession, refreshSession, verifyAccessToken } from "@/server/session";
@@ -241,7 +241,7 @@ describe("renewal", () => {
     const { response } = await browser.request();
     await db.execute(sql`alter table session_gone rename to session`);
     expect(response.status).toBe(503);
-    expect(await response.text()).toBe(t.errors.unavailable);
+    expect(await response.text()).toBe(messages["de-CH"].errors.unavailable);
     // Nothing was lost: the next request works again.
     await browser.request();
     expect((await browser.member()).role).toBe("admin");

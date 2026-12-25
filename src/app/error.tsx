@@ -1,8 +1,9 @@
 "use client";
 
-import { t } from "@/messages/de-CH";
+import { useI18n } from "@/i18n/client";
 
 export default function ErrorPage() {
+  const { t } = useI18n();
   return (
     <main className="narrow">
       <h1>{t.error.title}</h1>
