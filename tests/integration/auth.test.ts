@@ -1,0 +1,559 @@
+import { readdir, readFile } from "node:fs/promises";
+import { hash } from "@node-rs/argon2";
+import { eq, sql } from "drizzle-orm";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { signOutAction } from "@/app/(app)/actions";
+import { acceptInvitationAction, resetPasswordAction, setupAction } from "@/app/(public)/actions";
+import { loginAction } from "@/app/(public)/login/actions";
+import { db } from "@/db/client";
+import { user } from "@/db/schema/auth";
+import { household, person } from "@/db/schema/people";
+import { t } from "@/messages/de-CH";
+import { createAdminResetLink, createInvitation, createResetLink, InvalidTokenError } from "@/server/access-tokens";
+import {
+  acceptInvitation,
+  changePassword,
+  EmailTakenError,
+  isSetupOpen,
+  resetPassword,
+  SetupClosedError,
+} from "@/server/accounts";
+import { login, LoginFailedError } from "@/server/auth";
+import { requireAdmin } from "@/server/ctx";
+import { ForbiddenError, NotFoundError } from "@/server/errors";
+import * as passwords from "@/server/password";
+import { RateLimitedError } from "@/server/rate-limit";
+import {
+  admin,
+  APP_URL,
+  countRows,
+  emptyDatabase,
+  eventTypes,
+  formOf,
+  from,
+  NEW_PASSWORD,
+  PASSWORD,
+  redirectTo,
+  setup,
+  SETUP_TOKEN,
+  setupAdmin,
+  signIn,
+  startDatabase,
+  tokenOf,
+} from "./auth-helpers";
+import { Browser } from "./browser";
+
+vi.mock("next/headers", () => import("./next-headers"));
+// Real functions, but the tests for overtaken logins can step in between.
+vi.mock("@/server/password", { spy: true });
+
+let database: Awaited<ReturnType<typeof startDatabase>>;
+beforeAll(async () => {
+  database = await startDatabase();
+});
+afterAll(() => database.stop());
+beforeEach(emptyDatabase);
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const DAY = 24 * 60 * 60 * 1000;
+const guest = (token: string, overrides = {}) => ({
+  token,
+  name: "Beat",
+  email: "beat@example.ch",
+  password: PASSWORD,
+  ...overrides,
+});
+const attempt = (email: string, password: string, address = "203.0.113.200") => login({ email, password }, from(address));
+
+/** Makes every insert into a table fail until the returned function is called. */
+async function breakInserts(table: "person" | "user") {
+  const name = sql.identifier(table);
+  await db.execute(sql`alter table ${name} add constraint broken check (false) not valid`);
+  return () => db.execute(sql`alter table ${name} drop constraint broken`);
+}
+
+async function strangerInAnotherHousehold() {
+  const [other] = await db.insert(household).values({ name: "Andere" }).returning();
+  const [stranger] = await db.insert(user).values({ email: "eva@example.ch", passwordHash: "none" }).returning();
+  const [withLogin] = await db
+    .insert(person)
+    .values({ householdId: other!.id, name: "Eva", userId: stranger!.id })
+    .returning();
+  const [withoutLogin] = await db.insert(person).values({ householdId: other!.id, name: "Ida" }).returning();
+  return { userId: withLogin!.userId!, personId: withoutLogin!.id };
+}
+
+describe("setup", () => {
+  test("setup works once", async () => {
+    expect(await isSetupOpen()).toBe(true);
+    await expect(setup({ setupToken: "wrong".padEnd(32, "x") })).rejects.toThrow(InvalidTokenError);
+    expect([await countRows("household"), await countRows("user"), await countRows("person")]).toEqual([0, 0, 0]);
+
+    await setup();
+    expect(await isSetupOpen()).toBe(false);
+    await expect(setup({ email: "second@example.ch" })).rejects.toThrow(SetupClosedError);
+    expect([await countRows("household"), await countRows("user"), await countRows("person")]).toEqual([1, 1, 1]);
+  });
+
+  test("two simultaneous setups create one household", async () => {
+    const results = await Promise.allSettled([setup(), setup({ email: "second@example.ch" })]);
+    expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(results.find((result) => result.status === "rejected")!.reason).toBeInstanceOf(SetupClosedError);
+    expect([await countRows("household"), await countRows("user")]).toEqual([1, 1]);
+  });
+
+  test("a setup that fails part-way leaves nothing behind", async () => {
+    const repair = await breakInserts("person");
+    try {
+      await expect(setup()).rejects.toThrow();
+    } finally {
+      await repair();
+    }
+    expect([await countRows("household"), await countRows("user")]).toEqual([0, 0]);
+    await setup();
+  });
+
+  test("the person who sets up is the administrator", async () => {
+    const browser = new Browser();
+    const ctx = await setupAdmin(browser);
+    const [home] = await db.select().from(household);
+    expect(ctx).toMatchObject({ householdId: home!.id, role: "admin" });
+    expect(await browser.run(requireAdmin)).toEqual(ctx);
+  });
+});
+
+test("public sign-up is closed", async () => {
+  await setup();
+  const browser = new Browser();
+  const newcomer = { name: "Eve", email: "eve@example.ch", password: PASSWORD, householdName: "Eve" };
+  for (const [action, message] of [
+    [setupAction, t.errors.invalidSetupToken],
+    [acceptInvitationAction, t.errors.invalidLink],
+  ] as const) {
+    for (const token of ["", "x".repeat(43)]) {
+      const state = await browser.run(() => action({}, formOf({ ...newcomer, token, setupToken: token })));
+      expect(state.message).toBe(message);
+    }
+  }
+  expect((await browser.run(() => setupAction({}, formOf({ ...newcomer, setupToken: SETUP_TOKEN })))).message).toBe(
+    t.setup.closed,
+  );
+  expect(await countRows("user")).toBe(1);
+
+  // Those two are the only ways: one function creates users, and there is no other public endpoint.
+  const sources = (await readdir("src", { recursive: true })).filter((name) => /\.tsx?$/.test(name));
+  const contents = await Promise.all(sources.map((name) => readFile(`src/${name}`, "utf8")));
+  expect(contents.join("\n").match(/insert\(user\)/g)).toHaveLength(1);
+  expect(contents.join("\n").match(/await createUser\(tx/g)).toHaveLength(2);
+  expect(sources.filter((name) => /route\.tsx?$/.test(name))).toEqual(["app/api/health/route.ts"]);
+});
+
+describe("login", () => {
+  test("a session lasts until sign-out", async () => {
+    await setup();
+    const browser = new Browser();
+    const form = formOf({ email: ` ${admin.email.toUpperCase()} `, password: PASSWORD });
+    await expect(browser.run(() => loginAction({}, form))).rejects.toEqual(redirectTo("/"));
+    expect((await browser.member()).role).toBe("admin");
+
+    const stolen = new Browser();
+    stolen.jar = new Map(browser.jar);
+    await expect(browser.run(signOutAction)).rejects.toEqual(redirectTo("/login"));
+    expect(browser.jar.size).toBe(0);
+    // Copied cookies stop working at once as well.
+    await expect(stolen.member()).rejects.toEqual(redirectTo("/login"));
+    expect(await countRows("session")).toBe(0);
+  });
+
+  test("a new login in the same browser gets a new session and ends the old one", async () => {
+    const browser = new Browser();
+    const first = await setupAdmin(browser);
+    const form = formOf({ email: admin.email, password: PASSWORD });
+    await expect(browser.run(() => loginAction({}, form))).rejects.toEqual(redirectTo("/"));
+    expect((await browser.member()).sessionId).not.toBe(first.sessionId);
+    expect(await countRows("session")).toBe(1);
+  });
+
+  test("errors do not reveal whether an email exists", async () => {
+    await setup();
+    const browser = new Browser();
+    const messages = [];
+    for (const email of [admin.email, "nobody@example.ch", "not an email"]) {
+      const state = await browser.run(() => loginAction({}, formOf({ email, password: "wrong password" })));
+      messages.push(state.message);
+      expect(state).toEqual({ message: t.errors.loginFailed, values: { email } });
+    }
+    expect(browser.jar.size).toBe(0);
+  });
+
+  test("a password stored with weaker settings is hashed again", async () => {
+    await setup();
+    const weaker = await hash(PASSWORD, { memoryCost: 19456, timeCost: 2 });
+    await db.update(user).set({ passwordHash: weaker });
+    await signIn();
+    const [stored] = await db.select().from(user);
+    expect(stored!.passwordHash).toMatch(/^\$argon2id\$v=19\$m=65536,t=3,p=1\$/);
+    await signIn();
+  });
+
+  describe("overtaken by another change", () => {
+    /** Lets `change` finish after the password was found right, but before the login goes on. */
+    function afterPasswordCheck(change: () => Promise<unknown>) {
+      const { verifyPassword } = passwords;
+      vi.spyOn(passwords, "verifyPassword").mockImplementationOnce(async (...args) => {
+        const matches = await verifyPassword(...args);
+        expect(matches).toBe(true);
+        await change();
+        return matches;
+      });
+    }
+
+    test("a session is refused once a reset has finished", async () => {
+      const ctx = await setupAdmin();
+      const token = tokenOf((await createResetLink(ctx, ctx.userId)).url);
+      afterPasswordCheck(() => resetPassword({ token, password: NEW_PASSWORD }));
+      await expect(attempt(admin.email, PASSWORD)).rejects.toThrow(LoginFailedError);
+      expect(await countRows("session")).toBe(0);
+      await signIn(admin.email, NEW_PASSWORD);
+    });
+
+    test("a session is refused once the password was changed", async () => {
+      const ctx = await setupAdmin();
+      afterPasswordCheck(() => changePassword(ctx, { password: NEW_PASSWORD }));
+      await expect(attempt(admin.email, PASSWORD)).rejects.toThrow(LoginFailedError);
+      expect(await countRows("session")).toBe(1);
+    });
+
+    test("a session is refused once the user was removed", async () => {
+      await setup();
+      afterPasswordCheck(() => db.delete(user));
+      await expect(attempt(admin.email, PASSWORD)).rejects.toThrow(LoginFailedError);
+      expect(await countRows("session")).toBe(0);
+    });
+
+    test("a session without a code is refused once two-factor login was turned on", async () => {
+      await setup();
+      afterPasswordCheck(() => db.update(user).set({ totpEnabledAt: new Date() }));
+      await expect(attempt(admin.email, PASSWORD)).rejects.toThrow(LoginFailedError);
+      expect(await countRows("session")).toBe(0);
+    });
+
+    test("hashing again does not overwrite a password changed meanwhile", async () => {
+      const ctx = await setupAdmin();
+      await db.update(user).set({ passwordHash: await hash(PASSWORD, { memoryCost: 19456, timeCost: 2 }) });
+      const { hashPassword } = passwords;
+      vi.spyOn(passwords, "hashPassword").mockImplementationOnce(async (password) => {
+        expect(password).toBe(PASSWORD);
+        const rehashed = await hashPassword(password);
+        await changePassword(ctx, { password: NEW_PASSWORD });
+        return rehashed;
+      });
+      await attempt(admin.email, PASSWORD);
+      await expect(attempt(admin.email, PASSWORD)).rejects.toThrow(LoginFailedError);
+      await signIn(admin.email, NEW_PASSWORD);
+    });
+  });
+});
+
+describe("login limits", () => {
+  const failures = async (count: number, attemptOf: (n: number) => Promise<unknown>) => {
+    for (let n = 1; n <= count; n++) await expect(attemptOf(n)).rejects.toThrow(LoginFailedError);
+  };
+
+  test("eleventh login attempt in 15 minutes is limited", async () => {
+    await setup();
+    await failures(10, () => attempt(admin.email, "wrong password", "203.0.113.1"));
+    await expect(attempt(admin.email, PASSWORD, "203.0.113.1")).rejects.toThrow(RateLimitedError);
+    await expect(attempt(admin.email.toUpperCase(), PASSWORD, "203.0.113.1")).rejects.toThrow(RateLimitedError);
+    // The owner is not locked out by a stranger, and the stranger not of other accounts.
+    expect(await attempt(admin.email, PASSWORD, "203.0.113.2")).toHaveProperty("tokens");
+    await failures(1, () => attempt("other@example.ch", PASSWORD, "203.0.113.1"));
+    expect((await eventTypes()).filter((type) => type === "limit_reached")).toHaveLength(1);
+  });
+
+  test("an address is limited across accounts", async () => {
+    await failures(30, (n) => attempt(`x${n}@example.ch`, PASSWORD, "203.0.113.1"));
+    await expect(attempt("x31@example.ch", PASSWORD, "203.0.113.1")).rejects.toThrow(RateLimitedError);
+    await failures(1, () => attempt("x31@example.ch", PASSWORD, "203.0.113.2"));
+  });
+
+  test("an account is limited across addresses", async () => {
+    await setup();
+    await failures(100, (n) => attempt(admin.email, "wrong password", `203.0.113.${n}`));
+    await expect(attempt(admin.email, PASSWORD, "203.0.113.200")).rejects.toThrow(RateLimitedError);
+  }, 30_000);
+
+  test("successful logins do not count, and the limit ends after 15 minutes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await setup();
+    for (let n = 1; n <= 12; n++) await attempt(admin.email, PASSWORD);
+    await failures(10, () => attempt(admin.email, "wrong password"));
+    await expect(attempt(admin.email, PASSWORD)).rejects.toThrow(RateLimitedError);
+    vi.setSystemTime(Date.now() + 15 * 60 * 1000 + 1000);
+    expect(await attempt(admin.email, PASSWORD)).toHaveProperty("tokens");
+  });
+
+  test("simultaneous attempts cannot exceed the limit", async () => {
+    await setup();
+    const results = await Promise.allSettled(Array.from({ length: 20 }, () => attempt(admin.email, "wrong password")));
+    const reasons = results.map((result) => (result as PromiseRejectedResult).reason);
+    expect(reasons.filter((reason) => reason instanceof LoginFailedError)).toHaveLength(10);
+    expect(reasons.filter((reason) => reason instanceof RateLimitedError)).toHaveLength(10);
+  });
+
+  test.each([
+    [setupAction, t.errors.invalidSetupToken],
+    [acceptInvitationAction, t.errors.invalidLink],
+    [resetPasswordAction, t.errors.invalidLink],
+  ])("setup, invitations and resets are limited by address", async (action, message) => {
+    const form = formOf({ ...admin, householdName: "Test", token: "wrong", setupToken: "wrong" });
+    const browser = new Browser("203.0.113.1");
+    for (let n = 1; n <= 10; n++) expect((await browser.run(() => action({}, form))).message).toBe(message);
+    expect((await browser.run(() => action({}, form))).message).toBe(t.errors.tooManyAttempts);
+    expect((await new Browser("203.0.113.2").run(() => action({}, form))).message).toBe(message);
+  });
+});
+
+describe("invitations", () => {
+  test("invitation works once", async () => {
+    const ctx = await setupAdmin();
+    const { url } = await createInvitation(ctx, {});
+    expect(url).toMatch(new RegExp(`^${APP_URL}/einladung/[\\w-]{43}$`));
+
+    await acceptInvitation(guest(tokenOf(url)));
+    const member = await signIn("beat@example.ch");
+    expect(member).toMatchObject({ householdId: ctx.householdId, role: "member" });
+    expect(member.personId).not.toBe(ctx.personId);
+
+    await expect(acceptInvitation(guest(tokenOf(url), { email: "c@example.ch" }))).rejects.toThrow(InvalidTokenError);
+    expect(await countRows("user")).toBe(2);
+  });
+
+  test("invitation expires after 7 days", async () => {
+    const ctx = await setupAdmin();
+    const token = tokenOf((await createInvitation(ctx, {})).url);
+    const created = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(created + 7 * DAY + 1000);
+    await expect(acceptInvitation(guest(token))).rejects.toThrow(InvalidTokenError);
+    vi.setSystemTime(created + 7 * DAY - 1000);
+    await acceptInvitation(guest(token));
+  });
+
+  test("two simultaneous uses of one invitation create one user", async () => {
+    const ctx = await setupAdmin();
+    const token = tokenOf((await createInvitation(ctx, {})).url);
+    const results = await Promise.allSettled([
+      acceptInvitation(guest(token)),
+      acceptInvitation(guest(token, { email: "c@example.ch" })),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(results.find((result) => result.status === "rejected")!.reason).toBeInstanceOf(InvalidTokenError);
+    expect([await countRows("user"), await countRows("person")]).toEqual([2, 2]);
+  });
+
+  test("an acceptance that fails part-way leaves nothing behind and the token usable", async () => {
+    const ctx = await setupAdmin();
+    const token = tokenOf((await createInvitation(ctx, {})).url);
+    await expect(acceptInvitation(guest(token, { email: admin.email }))).rejects.toThrow(EmailTakenError);
+    for (const table of ["user", "person"] as const) {
+      const repair = await breakInserts(table);
+      try {
+        await expect(acceptInvitation(guest(token))).rejects.toThrow();
+      } finally {
+        await repair();
+      }
+    }
+    expect([await countRows("user"), await countRows("person")]).toEqual([1, 1]);
+    await acceptInvitation(guest(token));
+  });
+
+  test("an invitation can give an existing person their login", async () => {
+    const ctx = await setupAdmin();
+    const [child] = await db.insert(person).values({ householdId: ctx.householdId, name: "Mia" }).returning();
+    const first = tokenOf((await createInvitation(ctx, { personId: child!.id })).url);
+    const second = tokenOf((await createInvitation(ctx, { personId: child!.id })).url);
+
+    await acceptInvitation(guest(first));
+    expect((await signIn("beat@example.ch")).personId).toBe(child!.id);
+    // The person has a login now, so neither another invitation nor a new one applies.
+    await expect(acceptInvitation(guest(second, { email: "c@example.ch" }))).rejects.toThrow(InvalidTokenError);
+    await expect(createInvitation(ctx, { personId: child!.id })).rejects.toThrow(NotFoundError);
+    expect([await countRows("user"), await countRows("person")]).toEqual([2, 2]);
+  });
+
+  test("an invitation cannot target a person of another household", async () => {
+    const ctx = await setupAdmin();
+    const { personId } = await strangerInAnotherHousehold();
+    await expect(createInvitation(ctx, { personId })).rejects.toThrow(NotFoundError);
+    expect(await countRows("access_token")).toBe(0);
+  });
+
+  test("member cannot create invitations", async () => {
+    const ctx = await setupAdmin();
+    await acceptInvitation(guest(tokenOf((await createInvitation(ctx, {})).url)));
+    const browser = new Browser();
+    const member = await signIn("beat@example.ch", PASSWORD, browser);
+    await expect(createInvitation(member, {})).rejects.toThrow(ForbiddenError);
+    await expect(createResetLink(member, ctx.userId)).rejects.toThrow(ForbiddenError);
+    await expect(browser.run(requireAdmin)).rejects.toThrow(ForbiddenError);
+  });
+});
+
+describe("passwords", () => {
+  test("reset ends existing sessions", async () => {
+    const browser = new Browser();
+    const ctx = await setupAdmin(browser);
+    const { url } = await createResetLink(ctx, ctx.userId);
+    expect(url).toMatch(new RegExp(`^${APP_URL}/passwort/[\\w-]{43}$`));
+
+    await resetPassword({ token: tokenOf(url), password: NEW_PASSWORD });
+    await expect(browser.member()).rejects.toEqual(redirectTo("/login"));
+    await expect(attempt(admin.email, PASSWORD)).rejects.toThrow(LoginFailedError);
+    await signIn(admin.email, NEW_PASSWORD);
+  });
+
+  test("a reset link works once, for 24 hours, and voids older ones", async () => {
+    const ctx = await setupAdmin();
+    const older = tokenOf((await createResetLink(ctx, ctx.userId)).url);
+    const token = tokenOf((await createResetLink(ctx, ctx.userId)).url);
+    const created = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(created + DAY + 1000);
+    await expect(resetPassword({ token, password: NEW_PASSWORD })).rejects.toThrow(InvalidTokenError);
+    vi.setSystemTime(created + DAY - 1000);
+    await resetPassword({ token, password: NEW_PASSWORD });
+    await expect(resetPassword({ token, password: PASSWORD })).rejects.toThrow(InvalidTokenError);
+    await expect(resetPassword({ token: older, password: PASSWORD })).rejects.toThrow(InvalidTokenError);
+  });
+
+  test("a reset that fails part-way keeps the token and the old password", async () => {
+    const ctx = await setupAdmin();
+    const token = tokenOf((await createResetLink(ctx, ctx.userId)).url);
+    await db.execute(sql`alter table session rename to session_gone`);
+    try {
+      await expect(resetPassword({ token, password: NEW_PASSWORD })).rejects.toThrow();
+    } finally {
+      await db.execute(sql`alter table session_gone rename to session`);
+    }
+    await signIn();
+    await resetPassword({ token, password: NEW_PASSWORD });
+  });
+
+  test("reset link cannot target another household's user", async () => {
+    const ctx = await setupAdmin();
+    const { userId } = await strangerInAnotherHousehold();
+    await expect(createResetLink(ctx, userId)).rejects.toThrow(NotFoundError);
+    expect(await countRows("access_token")).toBe(0);
+  });
+
+  test("the server command only serves administrators", async () => {
+    const ctx = await setupAdmin();
+    await acceptInvitation(guest(tokenOf((await createInvitation(ctx, {})).url)));
+    await expect(createAdminResetLink("beat@example.ch")).rejects.toThrow(NotFoundError);
+    const { url } = await createAdminResetLink(" Anna@Example.ch ");
+    await resetPassword({ token: tokenOf(url), password: NEW_PASSWORD });
+    await signIn(admin.email, NEW_PASSWORD);
+  });
+
+  test("changing the password ends the other sessions only", async () => {
+    const phone = new Browser();
+    await setupAdmin(phone);
+    const laptop = new Browser();
+    const ctx = await signIn(admin.email, PASSWORD, laptop);
+    await changePassword(ctx, { password: NEW_PASSWORD });
+    expect(await laptop.member()).toEqual(ctx);
+    await expect(phone.member()).rejects.toEqual(redirectTo("/login"));
+    await signIn(admin.email, NEW_PASSWORD);
+  });
+
+  test("invitation and reset tokens are not interchangeable", async () => {
+    const ctx = await setupAdmin();
+    const invitation = tokenOf((await createInvitation(ctx, {})).url);
+    const reset = tokenOf((await createResetLink(ctx, ctx.userId)).url);
+    await expect(resetPassword({ token: invitation, password: PASSWORD })).rejects.toThrow(InvalidTokenError);
+    await expect(acceptInvitation(guest(reset))).rejects.toThrow(InvalidTokenError);
+  });
+
+  test("password needs 12 characters", async () => {
+    const short = { password: "kettle-abla" };
+    const enough = { password: "kettle-ablaz" };
+    await expect(setup(short)).rejects.toThrow(/password/);
+    await setup(enough);
+    const ctx = await signIn(admin.email, enough.password);
+
+    const invitation = tokenOf((await createInvitation(ctx, {})).url);
+    await expect(acceptInvitation(guest(invitation, short))).rejects.toThrow(/password/);
+    await acceptInvitation(guest(invitation, enough));
+
+    const reset = tokenOf((await createResetLink(ctx, ctx.userId)).url);
+    await expect(resetPassword({ token: reset, ...short })).rejects.toThrow(/password/);
+    await expect(changePassword(ctx, short)).rejects.toThrow();
+    await resetPassword({ token: reset, ...enough });
+  });
+
+  test("weak passwords are refused everywhere", async () => {
+    const weak = { password: "Password1234" };
+    await expect(setup(weak)).rejects.toThrow(passwords.WeakPasswordError);
+    const ctx = await setupAdmin();
+    const invitation = tokenOf((await createInvitation(ctx, {})).url);
+    await expect(acceptInvitation(guest(invitation, weak))).rejects.toThrow(passwords.WeakPasswordError);
+    const reset = tokenOf((await createResetLink(ctx, ctx.userId)).url);
+    await expect(resetPassword({ token: reset, password: "anna likes soup" })).rejects.toThrow(passwords.WeakPasswordError);
+    await expect(changePassword(ctx, weak)).rejects.toThrow(passwords.WeakPasswordError);
+  });
+});
+
+describe("secrets", () => {
+  test("the raw token is not stored", async () => {
+    const browser = new Browser();
+    const ctx = await setupAdmin(browser);
+    const links = [await createInvitation(ctx, {}), await createResetLink(ctx, ctx.userId)];
+    const verifier = browser.jar.get("refresh_token")!.split(":")[1]!;
+    const secrets = [...links.map(({ url }) => tokenOf(url)), verifier, PASSWORD, SETUP_TOKEN];
+    const tables = await db.execute<{ name: string }>(
+      sql`select table_name as name from information_schema.tables where table_schema = ${database.schema}`,
+    );
+    expect(tables.map(({ name }) => name)).toEqual(expect.arrayContaining(["access_token", "session"]));
+    for (const { name } of tables) {
+      const rows = await db.execute<{ row: string }>(sql`select t::text as row from ${sql.identifier(name)} t`);
+      const content = rows.map(({ row }) => row).join("\n");
+      for (const secret of secrets) expect(content).not.toContain(secret);
+    }
+  });
+
+  test("a database failure does not log what the form contained", async () => {
+    await setup();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const repair = await breakInserts("person");
+    const ctx = await signIn();
+    const token = tokenOf((await createInvitation(ctx, {})).url);
+    const state = await new Browser().run(() => acceptInvitationAction({}, formOf(guest(token))));
+    await repair();
+    expect(state).toEqual({ message: t.errors.unavailable, values: { name: "Beat", email: "beat@example.ch" } });
+    expect(log).toHaveBeenCalledOnce();
+    expect(log.mock.calls[0]).toEqual(["Form failed:", expect.stringContaining("broken")]);
+    log.mockRestore();
+  });
+
+  test("events are noted without secrets and kept for 90 days", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await setup();
+    await expect(attempt("typed-password-by-mistake@example.ch", "wrong password")).rejects.toThrow();
+    await expect(attempt(admin.email, "wrong password")).rejects.toThrow();
+    await signIn();
+    expect(await eventTypes()).toEqual(["login_failed", "login_failed", "login"]);
+    const [known] = await db.select().from(user).where(eq(user.email, admin.email));
+    const events = await db.execute(sql`select user_id, household_id is not null as known, address from security_event`);
+    expect([...events]).toEqual([
+      { user_id: null, known: false, address: "203.0.113.200" },
+      { user_id: known!.id, known: true, address: "203.0.113.200" },
+      { user_id: known!.id, known: true, address: "203.0.113.200" },
+    ]);
+    vi.setSystemTime(Date.now() + 91 * DAY);
+    await signIn();
+    expect(await eventTypes()).toEqual(["login"]);
+  });
+});
