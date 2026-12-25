@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, type ReactNode, useCallback, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { Dialog } from "@/ui/dialog";
 import { PasswordField } from "@/ui/password-field";
@@ -10,18 +10,26 @@ import { confirmIdentityAction } from "./confirmation-action";
 import type { FormState } from "./form-state";
 import { type Ask, AskContext } from "./use-confirmed";
 
-type Question = { withCode: boolean; answer: (confirmed: boolean) => void };
+type Question = { withCode: boolean };
 
 /** Shows the dialog that `useConfirmed` asks for. */
 export function ConfirmationProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const [question, setQuestion] = useState<Question | null>(null);
+  const answerOpen = useRef<(confirmed: boolean) => void>(null);
   const ask = useCallback<Ask>(
-    (withCode) => new Promise((answer) => setQuestion({ withCode, answer })),
+    (withCode) =>
+      new Promise((answer) => {
+        // Two forms can ask at once. The dialog has room for one, and the other must not wait forever.
+        answerOpen.current?.(false);
+        answerOpen.current = answer;
+        setQuestion({ withCode });
+      }),
     [],
   );
   const close = (confirmed: boolean) => {
-    question?.answer(confirmed);
+    answerOpen.current?.(confirmed);
+    answerOpen.current = null;
     setQuestion(null);
   };
   return (
