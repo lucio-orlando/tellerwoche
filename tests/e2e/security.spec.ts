@@ -101,16 +101,35 @@ test("two-factor login from setup to turning it off", async ({ page }) => {
     page.getByRole("button", { name: t.actions.download }).click(),
   ]);
   expect(download.suggestedFilename()).toBe("tellerwoche-codes.txt");
+  await page.getByRole("link", { name: t.navigation.week }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: t.actions.cancel }).click();
+  await expect(page.getByText(codes[0]!)).toBeVisible();
+  const question = page.waitForEvent("dialog");
+  await page.evaluate(() => void setTimeout(() => location.reload()));
+  const dialogOfBrowser = await question;
+  expect(dialogOfBrowser.type()).toBe("beforeunload");
+  await dialogOfBrowser.dismiss();
+  await expect(page.getByText(codes[0]!)).toBeVisible();
   await page.getByRole("button", { name: t.twoFactor.codesDone }).click();
   await expect(page.getByText("You have 10 unused codes left.")).toBeVisible();
 
+  await page.getByRole("button", { name: t.twoFactor.renew }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: t.twoFactor.renew }).click();
+  await expect(page.getByRole("button", { name: t.twoFactor.codesDone })).toBeVisible();
+  const [newCode] = await page.getByRole("main").getByRole("listitem").allInnerTexts();
+  await page.getByRole("link", { name: t.navigation.week }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: t.twoFactor.leave }).click();
+  await expect(page).toHaveURL("/");
+
+  await page.goto("/einstellungen/zwei-faktor");
   await expireConfirmations();
   await page.getByRole("button", { name: t.twoFactor.turnOff }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: t.twoFactor.turnOff }).click();
   const dialog = confirmation(page);
   await dialog.getByLabel(t.fields.password, { exact: true }).fill(admin.password);
-  await dialog.getByLabel(t.fields.code).fill(codes[0]!);
+  await dialog.getByLabel(t.fields.code).fill(newCode!);
   await dialog.getByRole("button", { name: t.confirmation.submit }).click();
+  await expect(page.getByRole("status").filter({ hasText: t.success.twoFactorOff })).toBeFocused();
   await expect(page).toHaveURL("/einstellungen");
   await expect(page.getByRole("link", { name: `${t.twoFactor.title} ${t.twoFactor.off}` })).toBeVisible();
 });
@@ -151,4 +170,19 @@ test("a slow page says that it is loading", async ({ page }) => {
     await expect(page.getByRole("status").filter({ hasText: t.loading })).toBeVisible();
   });
   await expect(page.getByRole("heading", { name: t.activity.title })).toBeVisible();
+});
+
+test("older activity is on the next page", async ({ page }) => {
+  await arrive(page);
+  await db`
+    insert into security_event (type, household_id, person_id, created_at)
+    select 'invitation_created', household_id, person.id, now() - n * interval '1 minute'
+    from person, generate_series(1, 40) as n where name = 'Anna'`;
+  await page.goto("/einstellungen/aktivitaet?seite=nichts");
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(30);
+  await page.getByRole("link", { name: t.activity.older }).click();
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(11);
+  await expect(page.getByRole("link", { name: t.activity.older })).toHaveCount(0);
+  await page.getByRole("link", { name: t.activity.newer }).click();
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(30);
 });

@@ -39,7 +39,9 @@ test("settings, name and goals look right", async ({ browser }) => {
     await page.getByLabel(t.goals.fields.kcal).fill("viel");
     await page.getByLabel(t.goals.fields.protein).fill("120");
     await page.getByRole("button", { name: t.actions.save }).click();
-    await expect(page.getByRole("alert").filter({ hasText: t.errors.invalidGoals })).toBeFocused();
+    await expect(page.getByLabel(t.goals.fields.kcal)).toBeFocused();
+    await expect(page.getByLabel(t.goals.fields.kcal)).toHaveAccessibleDescription(t.errors.invalidGoals);
+    await expect(page.locator("[aria-invalid]")).toHaveCount(1);
     await expect(page.getByLabel(t.goals.fields.kcal)).toHaveValue("viel");
     await check("goals-error");
     await page.getByLabel(t.goals.fields.kcal).fill("2’100");
@@ -98,7 +100,9 @@ test("password, devices and activity look right", async ({ browser }) => {
       insert into security_event (type, household_id, person_id, actor_id, address, created_at)
       select type, household_id, id, case when type = 'reset_link_created' then ${people.anna}::uuid end, address, at
       from person, (values
-        ('login_failed', '2001:db8:85a3:8d3:1319:8a2e:370:7348', now() - interval '1 hour'),
+        ('login_failed', '2001:db8:85a3:8d3:1319:8a2e:370:7348', now() - interval '1 second'),
+        ('login_failed', '203.0.113.7', now() - interval '2 seconds'),
+        ('login_failed', '203.0.113.8', now() - interval '3 seconds'),
         ('reset_link_created', null, now() - interval '2 hours'),
         ('refresh_reused', '203.0.113.7', now() - interval '3 hours')
       ) as happened (type, address, at)
@@ -130,12 +134,19 @@ test("password, devices and activity look right", async ({ browser }) => {
 test("two-factor login looks right from setup to renewal", async ({ browser }) => {
   await everywhere(browser, async ({ page, t, check }) => {
     await db`
-      update "user" set totp_secret = null, totp_enabled_at = null, totp_last_step = null, totp_removed_at = now()`;
+      update "user" set totp_secret = null, totp_enabled_at = null, totp_last_step = null, totp_removed_at = now(),
+        reset_link_by = 'Beat', reset_link_at = '2026-03-02 19:05+01'`;
     await arrive(page, t);
     await expect(page.getByRole("heading", { name: t.twoFactor.removed })).toBeVisible();
     await check("two-factor-removed");
-    await page.getByRole("button", { name: t.twoFactor.dismiss }).click();
+    await page.getByRole("button", { name: t.actions.dismiss }).first().click();
     await expect(page.getByRole("heading", { name: t.twoFactor.removed })).toHaveCount(0);
+    await expect(page.getByRole("main")).toBeFocused();
+    await expect(page.getByRole("heading", { name: t.resetNotice.title })).toBeVisible();
+    await check("password-reset");
+    await page.getByRole("button", { name: t.actions.dismiss }).click();
+    await expect(page.getByRole("heading", { name: t.resetNotice.title })).toHaveCount(0);
+    await expect(page.getByRole("main")).toBeFocused();
 
     await page.goto("/einstellungen/zwei-faktor");
     await check("two-factor-off");
@@ -146,9 +157,16 @@ test("two-factor login looks right from setup to renewal", async ({ browser }) =
     await page.getByRole("button", { name: t.twoFactor.confirm }).click();
     await expect(page.getByRole("heading", { name: t.twoFactor.codes })).toBeVisible();
     await check("two-factor-codes");
+    await page.getByRole("link", { name: t.navigation.week }).click();
+    await expect(page.getByRole("alertdialog", { name: t.twoFactor.leaveTitle })).toBeVisible();
+    await check("two-factor-leave");
+    await page.getByRole("button", { name: t.actions.cancel }).click();
     await page.getByRole("button", { name: t.twoFactor.codesDone }).click();
     await expect(page.getByRole("button", { name: t.twoFactor.turnOff })).toBeVisible();
     await check("two-factor-on");
+    await page.getByRole("button", { name: t.twoFactor.renew }).click();
+    await expect(page.getByRole("alertdialog", { name: t.twoFactor.renewTitle })).toBeVisible();
+    await check("two-factor-renew");
   });
   await db`update "user" set totp_secret = null, totp_enabled_at = null, totp_last_step = null`;
 });

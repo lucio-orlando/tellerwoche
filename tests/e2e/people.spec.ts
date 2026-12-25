@@ -154,7 +154,45 @@ test("removing a login asks, wants the password and then goes back to the people
   await expect(dialog.getByLabel(t.fields.password, { exact: true })).toBeFocused();
   await dialog.getByLabel(t.fields.password, { exact: true }).fill(admin.password);
   await dialog.getByRole("button", { name: t.confirmation.submit }).click();
+  await expect(page.getByRole("status").filter({ hasText: t.success.loginRemoved })).toBeFocused();
   await expect(page).toHaveURL("/einstellungen/personen");
   await expect(page.getByRole("link", { name: `Beat ${t.people.noLogin}` })).toBeVisible();
   expect(await db`select email from "user"`).toEqual([{ email: admin.email }]);
+});
+
+test("of two forms that ask for the password at once, neither waits forever", async ({ page }) => {
+  await arrive(page);
+  await expireConfirmations();
+  await page.goto(`/einstellungen/personen/${people.beat}`);
+  const createLink = page.getByRole("button", { name: t.person.resetSubmit });
+  const button = await createLink.elementHandle();
+  await page.getByRole("button", { name: t.person.makeAdmin }).click();
+  // Pressed at the same moment, before any dialog can keep people from the other button.
+  const confirm = page.getByRole("alertdialog").getByRole("button", { name: t.person.makeAdmin });
+  await confirm.evaluate((element: HTMLElement, other) => {
+    (other as HTMLElement).click();
+    element.click();
+  }, button);
+  const dialog = page.getByRole("dialog", { name: t.confirmation.title });
+  await dialog.getByLabel(t.fields.password, { exact: true }).fill(admin.password);
+  await dialog.getByRole("button", { name: t.confirmation.submit }).click();
+  await expect(page.getByText(t.success.saved)).toBeVisible();
+  await expect(page.getByText(t.errors.confirmPassword)).toBeVisible();
+  await expect(createLink).toBeEnabled();
+  await expect(page.getByRole("button", { name: t.person.endAdmin })).toBeEnabled();
+});
+
+test("a password set with an administrator's link is announced to its owner", async ({ page, browser }) => {
+  await arrive(page);
+  await page.goto(`/einstellungen/personen/${people.beat}`);
+  await page.getByRole("button", { name: t.person.resetSubmit }).click();
+  const link = await page.getByLabel(t.link.label, { exact: true }).inputValue();
+  const beat = await (await browser.newContext()).newPage();
+  await beat.goto(link);
+  await beat.getByLabel(t.fields.newPassword, { exact: true }).fill("a completely new sentence");
+  await beat.getByRole("button", { name: t.reset.submit }).click();
+  await expect(beat.getByRole("status")).toHaveText(t.login.done.reset);
+  await signIn({ page: beat, t }, { ...member, password: "a completely new sentence" });
+  await expect(beat.getByRole("region", { name: t.resetNotice.title })).toContainText("Anna created the link");
+  await beat.context().close();
 });
