@@ -5,6 +5,7 @@ import { user } from "@/db/schema/auth";
 import { setLocaleAction } from "@/i18n/actions";
 import { messages } from "@/messages";
 import { getI18n } from "@/server/i18n";
+import { saveLocale } from "@/server/profile";
 import { emptyDatabase, formOf, setupAdmin, startDatabase } from "./auth-helpers";
 import { Browser } from "./browser";
 
@@ -67,6 +68,32 @@ test("a refresh token that is not valid changes only the cookie", async () => {
   expect(browser.jar.get("locale")).toBe("es");
   expect(browser.jar.has("access_token")).toBe(false);
   expect(await db.select({ locale: user.locale }).from(user).where(eq(user.id, userId))).toEqual([{ locale: null }]);
+});
+
+test.each(["with", "without"])("a broken database keeps the choice in the cookie, %s an access token", async (access) => {
+  const browser = new Browser();
+  await setupAdmin(browser);
+  if (access === "without") browser.loseAccessToken();
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  await db.execute(sql`alter table session rename to session_gone`);
+  try {
+    await choose(browser, "es");
+  } finally {
+    await db.execute(sql`alter table session_gone rename to session`);
+  }
+  expect(browser.jar.get("locale")).toBe("es");
+  expect(browser.jar.has("refresh_token")).toBe(true);
+  expect(log.mock.calls).toEqual([[expect.any(String), expect.stringContaining('relation "session" does not exist')]]);
+  log.mockRestore();
+});
+
+test("following the browser forgets the stored language", async () => {
+  const browser = new Browser();
+  const ctx = await setupAdmin(browser);
+  await saveLocale(ctx, "es");
+  await saveLocale(ctx, null);
+  browser.acceptLanguage = "en";
+  expect(await localeFor(browser)).toBe("en");
 });
 
 test("an unknown language changes nothing", async () => {
