@@ -9,6 +9,9 @@ export type SecurityEventType = (typeof SECURITY_EVENTS)[number];
 
 const KEEP_MS = 90 * 24 * 60 * 60 * 1000;
 
+/** What anyone can cause again and again without getting in. */
+const FAILURES: SecurityEventType[] = ["login_failed", "second_factor_failed", "confirmation_failed", "limit_reached"];
+
 type Facts = {
   /** Whose login it is about: the user, or the person if the login is gone. */
   userId?: string;
@@ -54,36 +57,57 @@ export async function recordEvent(
 export type SecurityEvent = {
   id: string;
   type: SecurityEventType;
+  /** The last time, if it happened more than once. */
   at: Date;
+  count: number;
+  /** The latest address, and how many others there were. */
   address: string | null;
+  otherAddresses: number;
   /** The names of whose login it is about, and of who did it if that was somebody else. */
   person: string | null;
   actor: string | null;
 };
 
-const SHOWN = 30;
+const PAGE_SIZE = 30;
 
-/** The latest events, newest first: for administrators of the household, for others their own. */
-export async function listSecurityEvents(ctx: MemberCtx): Promise<SecurityEvent[]> {
+/**
+ * One page of events, newest first: for administrators of the household, for others their own.
+ * The same failure of one login counts as one entry per day, or a stranger who keeps trying could
+ * bury everything else. Every address stays stored.
+ */
+export async function listSecurityEvents(
+  ctx: MemberCtx,
+  page = 1,
+): Promise<{ events: SecurityEvent[]; hasMore: boolean }> {
+  const { id, type, createdAt, address, personId, actorId } = securityEvent;
   const actor = alias(person, "actor");
-  return db
+  const day = sql`(${createdAt} at time zone 'Europe/Zurich')::date`;
+  const group = sql`case when ${inArray(type, FAILURES)} then ${day}::text else ${id}::text end`;
+  const latest = sql`max(${createdAt})`;
+  const events = await db
     .select({
-      id: securityEvent.id,
-      type: securityEvent.type,
-      at: securityEvent.createdAt,
-      address: securityEvent.address,
+      id: sql<string>`(array_agg(${id} order by ${createdAt} desc))[1]`,
+      type,
+      at: sql`${latest}`.mapWith(createdAt),
+      count: sql<number>`count(*)::int`,
+      address: sql<string | null>`
+        (array_agg(${address} order by ${createdAt} desc) filter (where ${address} is not null))[1]`,
+      otherAddresses: sql<number>`greatest(count(distinct ${address}) - 1, 0)::int`,
       person: person.name,
       actor: actor.name,
     })
     .from(securityEvent)
-    .leftJoin(person, eq(person.id, securityEvent.personId))
-    .leftJoin(actor, eq(actor.id, securityEvent.actorId))
+    .leftJoin(person, eq(person.id, personId))
+    .leftJoin(actor, eq(actor.id, actorId))
     .where(
       and(
         eq(securityEvent.householdId, ctx.householdId),
-        ctx.role === "admin" ? undefined : eq(securityEvent.personId, ctx.personId),
+        ctx.role === "admin" ? undefined : eq(personId, ctx.personId),
       ),
     )
-    .orderBy(desc(securityEvent.createdAt))
-    .limit(SHOWN);
+    .groupBy(type, person.id, actor.id, group)
+    .orderBy(desc(latest), sql`max(${id}::text)`)
+    .limit(PAGE_SIZE + 1)
+    .offset((page - 1) * PAGE_SIZE);
+  return { events: events.slice(0, PAGE_SIZE), hasMore: events.length > PAGE_SIZE };
 }
