@@ -10,8 +10,9 @@ export type SecurityEventType = (typeof SECURITY_EVENTS)[number];
 const KEEP_MS = 90 * 24 * 60 * 60 * 1000;
 
 type Facts = {
-  /** Whose login it is about. */
+  /** Whose login it is about: the user, or the person if the login is gone. */
   userId?: string;
+  personId?: string;
   /** The person who did it, if it was somebody else. */
   actorId?: string;
   address?: string | null;
@@ -21,19 +22,17 @@ type Facts = {
  * Notes a security event for 90 days. It must never carry secrets. That includes the email of an
  * unknown login, because people sometimes type their password into that field.
  */
-export async function recordEvent(type: SecurityEventType, { userId, actorId, address }: Facts = {}): Promise<void> {
+export async function recordEvent(type: SecurityEventType, { userId, personId, actorId, address }: Facts = {}): Promise<void> {
   const now = new Date();
   await db.delete(securityEvent).where(lt(securityEvent.createdAt, new Date(now.getTime() - KEEP_MS)));
-  const [subject] = userId
-    ? await db
-        .select({ id: person.id, householdId: person.householdId })
-        .from(person)
-        .where(eq(person.userId, userId))
+  const subject = personId ? eq(person.id, personId) : userId && eq(person.userId, userId);
+  const [found] = subject
+    ? await db.select({ id: person.id, householdId: person.householdId }).from(person).where(subject)
     : [];
   await db.insert(securityEvent).values({
     type,
-    personId: subject?.id,
-    householdId: subject?.householdId,
+    personId: found?.id,
+    householdId: found?.householdId,
     actorId,
     address,
     createdAt: now,

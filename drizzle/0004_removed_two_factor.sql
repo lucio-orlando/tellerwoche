@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "totp_removed_at" timestamp with time zone;

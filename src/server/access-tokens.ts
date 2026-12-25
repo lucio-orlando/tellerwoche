@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { user } from "@/db/schema/auth";
@@ -8,7 +8,7 @@ import { env } from "@/env";
 import { whenConfirmed } from "./confirmation";
 import { emailInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
-import { NotFoundError } from "./errors";
+import { ForbiddenError, NotFoundError } from "./errors";
 import { sha256 } from "./hash";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
@@ -46,13 +46,62 @@ export async function createInvitation(ctx: MemberCtx, input: { personId?: strin
   return link;
 }
 
+export type Invitation = {
+  id: string;
+  /** The existing person it is for, or null if it adds a new one. */
+  personId: string | null;
+  name: string | null;
+  expiresAt: Date;
+};
+
+/** The invitations that can still be used, newest first. Their links cannot be shown again. */
+export async function listInvitations(ctx: MemberCtx): Promise<Invitation[]> {
+  if (ctx.role !== "admin") throw new ForbiddenError();
+  return db
+    .select({ id: accessToken.id, personId: person.id, name: person.name, expiresAt: accessToken.expiresAt })
+    .from(accessToken)
+    .leftJoin(person, eq(person.id, accessToken.personId))
+    .where(
+      and(
+        eq(accessToken.householdId, ctx.householdId),
+        eq(accessToken.kind, "invite"),
+        isNull(accessToken.usedAt),
+        gt(accessToken.expiresAt, new Date()),
+        // Someone with a login cannot use another invitation.
+        isNull(person.userId),
+      ),
+    )
+    .orderBy(desc(accessToken.createdAt));
+}
+
+/** Needs no fresh confirmation, as it lets nobody in. */
+export async function revokeInvitation(ctx: MemberCtx, id: string): Promise<void> {
+  if (ctx.role !== "admin") throw new ForbiddenError();
+  const revoked = await db
+    .delete(accessToken)
+    .where(
+      and(
+        eq(accessToken.id, z.uuid().parse(id)),
+        eq(accessToken.householdId, ctx.householdId),
+        eq(accessToken.kind, "invite"),
+        isNull(accessToken.usedAt),
+      ),
+    )
+    .returning({ id: accessToken.id });
+  if (revoked.length === 0) throw new NotFoundError();
+  await recordEvent("invitation_revoked", { userId: ctx.userId });
+}
+
 export async function createResetLink(ctx: MemberCtx, userId: string): Promise<{ url: string }> {
   const targetId = z.uuid().parse(userId);
   const issue = async (tx: Transaction) => {
     const [target] = await tx
-      .select({ id: person.id })
-      .from(person)
-      .where(and(eq(person.userId, targetId), eq(person.householdId, ctx.householdId)));
+      .select({ id: user.id })
+      .from(user)
+      .innerJoin(person, eq(person.userId, user.id))
+      .where(and(eq(user.id, targetId), eq(person.householdId, ctx.householdId)))
+      // If the login is being removed right now, this waits and then finds nothing.
+      .for("key share", { of: user });
     if (!target) throw new NotFoundError();
     return issueLink(tx, { kind: "reset", householdId: ctx.householdId, userId: targetId, issuedBy: ctx.userId });
   };

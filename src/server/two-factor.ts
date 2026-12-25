@@ -25,6 +25,22 @@ export class TwoFactorStateError extends Error {
   }
 }
 
+/** `wasRemoved` tells of an administrator who turned it off, until the person has seen that. */
+export type TwoFactor = { isOn: boolean; wasRemoved: boolean; recoveryCodesLeft: number };
+
+export async function getTwoFactor(ctx: MemberCtx): Promise<TwoFactor> {
+  const [found] = await db
+    .select({ enabledAt: user.totpEnabledAt, removedAt: user.totpRemovedAt, recoveryCodes: user.recoveryCodes })
+    .from(user)
+    .where(eq(user.id, ctx.userId));
+  const { enabledAt, removedAt, recoveryCodes } = found!;
+  return { isOn: enabledAt !== null, wasRemoved: removedAt !== null, recoveryCodesLeft: recoveryCodes.length };
+}
+
+export async function dismissTwoFactorNotice(ctx: MemberCtx): Promise<void> {
+  await db.update(user).set({ totpRemovedAt: null }).where(eq(user.id, ctx.userId));
+}
+
 /** Creates a secret for an authenticator app. It takes effect with `confirmTwoFactor`. */
 export async function startTwoFactor(ctx: MemberCtx): Promise<{ uri: string; secret: string }> {
   const secret = newTotpSecret();
@@ -52,7 +68,13 @@ export async function confirmTwoFactor(ctx: MemberCtx, input: { code: string }):
     if (!step) throw new InvalidCodeError();
     await tx
       .update(user)
-      .set({ totpEnabledAt: new Date(), totpStartedAt: null, totpLastStep: step, recoveryCodes: hashes })
+      .set({
+        totpEnabledAt: new Date(),
+        totpStartedAt: null,
+        totpRemovedAt: null,
+        totpLastStep: step,
+        recoveryCodes: hashes,
+      })
       .where(eq(user.id, ctx.userId));
     await endSessions(tx, ctx.userId, ctx.sessionId);
   };

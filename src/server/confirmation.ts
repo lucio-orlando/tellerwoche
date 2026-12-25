@@ -11,13 +11,13 @@ import { reserveUserAttempt } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
 import type { Transaction } from "./session";
-import { type LockedUser, lockUser } from "./user-lock";
+import { type LockedUser, lockUser, lockUsers } from "./user-lock";
 
 const VALID_MS = 5 * 60 * 1000;
 
-/** The action needs `confirmIdentity` first. */
+/** The action needs `confirmIdentity` first, with a code if two-factor login is on. */
 export class ConfirmationRequiredError extends Error {
-  constructor() {
+  constructor(readonly needsCode = false) {
     super("Confirm your identity first");
   }
 }
@@ -60,15 +60,16 @@ export async function confirmIdentity(ctx: MemberCtx, input: z.input<typeof conf
 /**
  * Runs a protected change, if the identity was confirmed. It first waits for other changes to this
  * login. If one of them was a password reset, or took away the person's access or role, nothing
- * happens any more, however long ago the page checked that.
+ * happens any more, however long ago the page checked that. `alsoLock` names another user whose
+ * login the change is about.
  */
 export async function whenConfirmed<T>(
   ctx: MemberCtx,
   change: (tx: Transaction, user: LockedUser) => Promise<T>,
-  { adminOnly = false } = {},
+  { adminOnly = false, alsoLock }: { adminOnly?: boolean; alsoLock?: string } = {},
 ): Promise<T> {
   return db.transaction(async (tx) => {
-    const locked = await lockUser(tx, ctx.userId);
+    const locked = await (alsoLock ? lockUsers(tx, ctx.userId, alsoLock) : lockUser(tx, ctx.userId));
     const [confirmed] = await tx
       .select({ role: person.role })
       .from(session)
@@ -84,7 +85,7 @@ export async function whenConfirmed<T>(
           gt(session.confirmedAt, new Date(Date.now() - VALID_MS)),
         ),
       );
-    if (!locked || !confirmed) throw new ConfirmationRequiredError();
+    if (!locked || !confirmed) throw new ConfirmationRequiredError(Boolean(locked?.totpEnabledAt));
     if (!confirmed.role || (adminOnly && confirmed.role !== "admin")) throw new ForbiddenError();
     return change(tx, locked);
   });
