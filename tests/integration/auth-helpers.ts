@@ -34,9 +34,10 @@ export async function startDatabase(settings: Record<string, string> = {}) {
   };
 }
 
+/** Empties everything that refers to a household as well, which includes the shared foods. */
 export async function emptyDatabase() {
   await db.execute(sql`
-    truncate household, person, access_token, "user", session, login_challenge, rate_limit, security_event`);
+    truncate household, person, access_token, "user", session, login_challenge, rate_limit, security_event cascade`);
 }
 
 export async function countRows(table: string) {

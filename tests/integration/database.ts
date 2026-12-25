@@ -14,8 +14,9 @@ const SERVER_URL = "postgres://test:test@127.0.0.1:54329/test";
  */
 export async function createTestDatabase(migrationsFolder = "drizzle", { steps = Infinity } = {}) {
   const schema = `test_${randomBytes(8).toString("hex")}`;
-  // The name tells the connections of different test files apart.
-  const url = `${SERVER_URL}?search_path=${schema}&application_name=${schema}`;
+  // Extensions are in "public". The name tells the connections of different test files apart.
+  const url = `${SERVER_URL}?search_path=${schema},public&application_name=${schema}`;
+  await createExtensions();
   await migrateSchema({ schema, url }, migrationsFolder, steps);
   return {
     schema,
@@ -28,6 +29,20 @@ export async function createTestDatabase(migrationsFolder = "drizzle", { steps =
       await client.end();
     },
   };
+}
+
+/**
+ * Extensions belong to the whole database. Created by a migration, they would land in the schema of one
+ * test file and disappear with it, while the others still use them.
+ */
+async function createExtensions() {
+  const client = postgres(SERVER_URL, { max: 1, onnotice: () => {} });
+  // One file at a time, as creating the same extension twice at once fails.
+  await client.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext('extensions'))`;
+    await tx`create extension if not exists pg_trgm with schema public`;
+  });
+  await client.end();
 }
 
 async function migrateSchema({ schema, url }: { schema: string; url: string }, migrationsFolder: string, steps = Infinity) {
