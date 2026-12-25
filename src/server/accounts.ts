@@ -5,7 +5,7 @@ import { db } from "@/db/client";
 import { loginChallenge, user } from "@/db/schema/auth";
 import { accessToken, household, person } from "@/db/schema/people";
 import { env } from "@/env";
-import { claimToken, InvalidTokenError, resetLinkUser } from "./access-tokens";
+import { claimToken, InvalidTokenError, lockLinks, resetLinkUser } from "./access-tokens";
 import { type Client, UNKNOWN_CLIENT } from "./client";
 import { whenConfirmed } from "./confirmation";
 import { emailInput, nameInput, passwordInput } from "./credentials";
@@ -77,12 +77,16 @@ export async function acceptInvitation(input: z.input<typeof acceptInput>, clien
   await recordEvent("invitation_used", { userId, address: client.address });
 }
 
-/** Sets a new password and signs the user out everywhere. Two-factor login stays on. */
+/**
+ * Sets a new password and signs the user out everywhere. Two-factor login stays on. All other reset
+ * links for this account are void.
+ */
 export async function resetPassword(input: z.input<typeof resetInput>, client: Client = UNKNOWN_CLIENT): Promise<void> {
   const { token, password } = resetInput.parse(input);
   const userId = await db.transaction(async (tx) => {
     const locked = await lockUser(tx, await resetLinkUser(tx, token));
     if (!locked) throw new InvalidTokenError();
+    await lockLinks(tx, locked.id);
     await claimToken(tx, "reset", token);
     await setPassword(tx, locked, password);
     await tx.delete(accessToken).where(and(eq(accessToken.userId, locked.id), isNull(accessToken.usedAt)));
@@ -93,12 +97,13 @@ export async function resetPassword(input: z.input<typeof resetInput>, client: C
 }
 
 /**
- * Changes the member's own password and signs out their other devices. Reset links keep working:
- * if someone else made this change on a stolen device, a reset is how the owner gets back in.
+ * Changes the member's own password and signs out their other devices. Reset links from others keep
+ * working: if someone made this change on a stolen device, they are how the owner gets back in.
  */
 export async function changePassword(ctx: MemberCtx, input: { password: string }): Promise<void> {
   const password = passwordInput.parse(input.password);
   await whenConfirmed(ctx, async (tx, locked) => {
+    await lockLinks(tx, locked.id);
     await setPassword(tx, locked, password);
     await endSessions(tx, ctx.userId, ctx.sessionId);
   });
@@ -106,8 +111,8 @@ export async function changePassword(ctx: MemberCtx, input: { password: string }
 }
 
 /**
- * Also voids what the old password started: logins that wait for a code, and a two-factor setup
- * that was not confirmed yet.
+ * Also voids what may come from someone who knew the old password: logins that wait for a code, a
+ * two-factor setup that was not confirmed yet, and all open links this account issued.
  */
 async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: LockedUser, password: string): Promise<void> {
   assertStrongPassword(password, email);
@@ -116,6 +121,7 @@ async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: Locked
     .set({ passwordHash: await hashPassword(password), ...(!totpEnabledAt && TWO_FACTOR_OFF) })
     .where(eq(user.id, id));
   await tx.delete(loginChallenge).where(eq(loginChallenge.userId, id));
+  await tx.delete(accessToken).where(and(eq(accessToken.issuedBy, id), isNull(accessToken.usedAt)));
 }
 
 async function createUser(tx: Transaction, { email, password }: { email: string; password: string }): Promise<string> {

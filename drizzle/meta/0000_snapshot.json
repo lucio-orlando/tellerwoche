@@ -1,5 +1,5 @@
 {
-  "id": "7dbe3c25-c05b-44e3-b5c4-0e75c84566a7",
+  "id": "0119b2e4-b9b2-436e-8fb5-0015741b9ba4",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -199,6 +199,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "totp_started_at": {
+          "name": "totp_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "totp_enabled_at": {
           "name": "totp_enabled_at",
           "type": "timestamp with time zone",
@@ -283,6 +289,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "issued_by": {
+          "name": "issued_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "expires_at": {
           "name": "expires_at",
           "type": "timestamp with time zone",
@@ -337,6 +349,19 @@
           "tableTo": "user",
           "columnsFrom": [
             "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "access_token_issued_by_user_id_fk": {
+          "name": "access_token_issued_by_user_id_fk",
+          "tableFrom": "access_token",
+          "tableTo": "user",
+          "columnsFrom": [
+            "issued_by"
           ],
           "columnsTo": [
             "id"

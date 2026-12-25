@@ -44,6 +44,8 @@ export const accessToken = pgTable(
     personId: uuid("person_id").references(() => person.id, { onDelete: "cascade" }),
     /** The user whose password may be reset. */
     userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }),
+    /** Empty only for links of the server command. Removing the issuer therefore removes the link. */
+    issuedBy: uuid("issued_by").references(() => user.id, { onDelete: "cascade" }),
     expiresAt: time("expires_at").notNull(),
     usedAt: time("used_at"),
     createdAt: createdAt(),

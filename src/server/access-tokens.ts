@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { user } from "@/db/schema/auth";
@@ -38,7 +38,7 @@ export async function createInvitation(ctx: MemberCtx, input: { personId?: strin
         .where(and(eq(person.id, personId), eq(person.householdId, ctx.householdId), isNull(person.userId)));
       if (!target) throw new NotFoundError();
     }
-    return issueLink(tx, { kind: "invite", householdId: ctx.householdId, personId });
+    return issueLink(tx, { kind: "invite", householdId: ctx.householdId, personId, issuedBy: ctx.userId });
   };
   const link = await whenConfirmed(ctx, invite, { adminOnly: true });
   await recordEvent("invitation_created", { userId: ctx.userId });
@@ -53,7 +53,7 @@ export async function createResetLink(ctx: MemberCtx, userId: string): Promise<{
       .from(person)
       .where(and(eq(person.userId, targetId), eq(person.householdId, ctx.householdId)));
     if (!target) throw new NotFoundError();
-    return issueLink(tx, { kind: "reset", householdId: ctx.householdId, userId: targetId });
+    return issueLink(tx, { kind: "reset", householdId: ctx.householdId, userId: targetId, issuedBy: ctx.userId });
   };
   const link = await whenConfirmed(ctx, issue, { adminOnly: true });
   await recordEvent("reset_link_created", { userId: targetId });
@@ -86,7 +86,7 @@ export async function createAdminResetLink(
   return link;
 }
 
-type LinkTarget = Pick<typeof accessToken.$inferInsert, "householdId" | "kind" | "personId" | "userId">;
+type LinkTarget = Pick<typeof accessToken.$inferInsert, "householdId" | "kind" | "personId" | "userId" | "issuedBy">;
 
 /** The token exists in clear only in the returned address. */
 async function issueLink(tx: Transaction, target: LinkTarget): Promise<{ url: string }> {
@@ -106,6 +106,19 @@ export async function resetLinkUser(tx: Transaction, token: string): Promise<str
     .where(and(eq(accessToken.tokenHash, sha256(token)), eq(accessToken.kind, "reset")));
   if (!link?.userId) throw new InvalidTokenError();
   return link.userId;
+}
+
+/**
+ * Locks the open links that a locked user issued or can use. Two administrators may reset at once
+ * with links from each other, so the order has to be the same for everyone.
+ */
+export async function lockLinks(tx: Transaction, userId: string): Promise<void> {
+  await tx
+    .select({ id: accessToken.id })
+    .from(accessToken)
+    .where(and(or(eq(accessToken.userId, userId), eq(accessToken.issuedBy, userId)), isNull(accessToken.usedAt)))
+    .orderBy(accessToken.id)
+    .for("update");
 }
 
 /** Marks the token as used. If the transaction fails later, the token stays usable. */

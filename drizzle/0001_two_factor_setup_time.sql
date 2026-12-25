@@ -1,1 +1,0 @@
-ALTER TABLE "user" ADD COLUMN "totp_started_at" timestamp with time zone;

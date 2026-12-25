@@ -7,7 +7,7 @@ import { signOutAction } from "@/app/(app)/actions";
 import { acceptInvitationAction, resetPasswordAction, setupAction } from "@/app/(public)/actions";
 import { loginAction } from "@/app/(public)/login/actions";
 import { db } from "@/db/client";
-import { user } from "@/db/schema/auth";
+import { session, user } from "@/db/schema/auth";
 import { household, person } from "@/db/schema/people";
 import { t } from "@/messages/de-CH";
 import { createAdminResetLink, createInvitation, createResetLink, InvalidTokenError } from "@/server/access-tokens";
@@ -21,7 +21,7 @@ import {
 } from "@/server/accounts";
 import { login, LoginFailedError } from "@/server/auth";
 import { ConfirmationRequiredError, confirmIdentity } from "@/server/confirmation";
-import { requireAdmin } from "@/server/ctx";
+import { type MemberCtx, requireAdmin } from "@/server/ctx";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import * as passwords from "@/server/password";
 import { RateLimitedError } from "@/server/rate-limit";
@@ -87,6 +87,13 @@ async function strangerInAnotherHousehold() {
     .returning();
   const [withoutLogin] = await db.insert(person).values({ householdId: other!.id, name: "Ida" }).returning();
   return { userId: withLogin!.userId!, personId: withoutLogin!.id };
+}
+
+/** Someone else in the same household who is an administrator too, signed in. */
+async function secondAdmin(ctx: MemberCtx) {
+  await acceptInvitation(guest(tokenOf((await createInvitation(ctx, {})).url)));
+  await db.update(person).set({ role: "admin" });
+  return signIn("beat@example.ch");
 }
 
 describe("setup", () => {
@@ -533,6 +540,59 @@ describe("passwords", () => {
     await signIn(admin.email, NEW_PASSWORD);
   });
 
+  describe("open links of an account", () => {
+    const refused = (work: Promise<unknown>) => expect(work).rejects.toThrow(InvalidTokenError);
+
+    async function linksOfEveryKind() {
+      const anna = await setupAdmin();
+      const beat = await secondAdmin(anna);
+      const token = async (link: Promise<{ url: string }>) => tokenOf((await link).url);
+      return {
+        anna,
+        own: await token(createResetLink(anna, anna.userId)),
+        forBeat: await token(createResetLink(anna, beat.userId)),
+        invitation: await token(createInvitation(anna, {})),
+        fromBeat: await token(createResetLink(beat, anna.userId)),
+        fromServer: await token(createAdminResetLink(admin.email)),
+        beatsInvitation: await token(createInvitation(beat, {})),
+      };
+    }
+
+    test("a password change voids those it issued, and keeps the others", async () => {
+      const links = await linksOfEveryKind();
+      await changePassword(links.anna, { password: NEW_PASSWORD });
+      await refused(resetPassword({ token: links.own, password: PASSWORD }));
+      await refused(resetPassword({ token: links.forBeat, password: PASSWORD }));
+      await refused(acceptInvitation(guest(links.invitation, { email: "c@example.ch" })));
+      await acceptInvitation(guest(links.beatsInvitation, { email: "c@example.ch" }));
+      await resetPassword({ token: links.fromBeat, password: PASSWORD });
+    });
+
+    test("a link from the server command survives a password change", async () => {
+      const links = await linksOfEveryKind();
+      await changePassword(links.anna, { password: NEW_PASSWORD });
+      await resetPassword({ token: links.fromServer, password: PASSWORD });
+    });
+
+    test("a reset voids those it issued and every other reset link for it", async () => {
+      const links = await linksOfEveryKind();
+      await resetPassword({ token: links.fromServer, password: NEW_PASSWORD });
+      for (const token of [links.own, links.fromBeat, links.forBeat]) {
+        await refused(resetPassword({ token, password: PASSWORD }));
+      }
+      await refused(acceptInvitation(guest(links.invitation, { email: "c@example.ch" })));
+      await acceptInvitation(guest(links.beatsInvitation, { email: "c@example.ch" }));
+    });
+
+    test("links are void once their issuer is removed", async () => {
+      const links = await linksOfEveryKind();
+      await db.delete(user).where(eq(user.id, links.anna.userId));
+      await refused(resetPassword({ token: links.forBeat, password: PASSWORD }));
+      await refused(acceptInvitation(guest(links.invitation, { email: "c@example.ch" })));
+      await acceptInvitation(guest(links.beatsInvitation, { email: "c@example.ch" }));
+    });
+  });
+
   describe("simultaneous changes", () => {
     const OWNERS = "violet harbour cactus";
     const outcome = (work: Promise<unknown>) =>
@@ -541,10 +601,8 @@ describe("passwords", () => {
         (error: unknown) => error,
       );
 
-    async function expectOwnersPassword() {
-      expect(await countRows("session")).toBe(0);
-      await expect(attempt(admin.email, NEW_PASSWORD)).rejects.toThrow(LoginFailedError);
-      await signIn(admin.email, OWNERS);
+    async function isSignedIn({ sessionId }: MemberCtx) {
+      return (await db.select().from(session).where(eq(session.id, sessionId))).length > 0;
     }
 
     test("two reset links used at once: one works", async () => {
@@ -558,15 +616,24 @@ describe("passwords", () => {
       const [first, second] = await Promise.all(results);
       expect([first, second].filter((result) => result === "done")).toHaveLength(1);
       expect(first === "done" ? second : first).toBeInstanceOf(InvalidTokenError);
-      await expectOwnersPassword();
+      expect(await countRows("session")).toBe(0);
+      await signIn(admin.email, OWNERS);
     });
 
-    test.each(["reset", "change"])("the owner's reset wins over a stolen session's change, %s first", async (first) => {
+    test.each([
+      ["the server command", "reset"],
+      ["the server command", "change"],
+      ["another administrator", "reset"],
+      ["another administrator", "change"],
+    ])("a reset with a link from %s wins over a stolen session's change, %s first", async (issuer, first) => {
       const stolen = await setupAdmin();
-      const token = tokenOf((await createResetLink(stolen, stolen.userId)).url);
-      const reset = () => outcome(resetPassword({ token, password: OWNERS }));
+      const { url } =
+        issuer === "the server command"
+          ? await createAdminResetLink(admin.email)
+          : await createResetLink(await secondAdmin(stolen), stolen.userId);
+      const reset = () => outcome(resetPassword({ token: tokenOf(url), password: OWNERS }));
       const change = () => outcome(changePassword(stolen, { password: NEW_PASSWORD }));
-      let results: Promise<unknown>[] = [];
+      const results: Promise<unknown>[] = [];
       await whileLocked(LOCK_USERS, async (waiting) => {
         for (const start of first === "reset" ? [reset, change] : [change, reset]) {
           results.push(start());
@@ -576,14 +643,30 @@ describe("passwords", () => {
       const ended = await Promise.all(results);
       if (first === "reset") expect(ended).toEqual(["done", expect.any(ConfirmationRequiredError)]);
       else expect(ended).toEqual(["done", "done"]);
-      await expectOwnersPassword();
+      await expect(attempt(admin.email, NEW_PASSWORD)).rejects.toThrow(LoginFailedError);
+      expect(await isSignedIn(stolen)).toBe(false);
+      await signIn(admin.email, OWNERS);
+    });
+
+    test("two administrators resetting with links from each other do not block each other", async () => {
+      const anna = await setupAdmin();
+      const beat = await secondAdmin(anna);
+      const links = [await createResetLink(beat, anna.userId), await createResetLink(anna, beat.userId)];
+      let results: Promise<unknown>[] = [];
+      // Both have locked their own user when they stop here.
+      await whileLocked(sql`lock table access_token in share mode`, async (waiting) => {
+        results = links.map(({ url }) => outcome(resetPassword({ token: tokenOf(url), password: OWNERS })));
+        await waiting(2);
+      });
+      const [first, second] = await Promise.all(results);
+      // The first reset voids what its account issued, which includes the other link.
+      expect([first, second].filter((result) => result === "done")).toHaveLength(1);
+      expect(first === "done" ? second : first).toBeInstanceOf(InvalidTokenError);
     });
 
     test("two administrators can create reset links for each other", async () => {
       const anna = await setupAdmin();
-      await acceptInvitation(guest(tokenOf((await createInvitation(anna, {})).url)));
-      await db.update(person).set({ role: "admin" });
-      const beat = await signIn("beat@example.ch");
+      const beat = await secondAdmin(anna);
       let results: Promise<unknown>[] = [];
       // Both have locked their own user when they stop here.
       await whileLocked(sql`lock table access_token in share mode`, async (waiting) => {
@@ -604,12 +687,10 @@ describe("passwords", () => {
     await confirmIdentity(ctx, { password: decomposed });
     await changePassword(ctx, { password: `${decomposed}!` });
     await signIn(admin.email, `${composed}!`);
-    const reset = tokenOf((await createResetLink(ctx, ctx.userId)).url);
-    const invitation = tokenOf((await createInvitation(ctx, {})).url);
-    await resetPassword({ token: reset, password: decomposed });
-    await signIn(admin.email, composed);
-    await acceptInvitation(guest(invitation, { password: decomposed }));
+    await acceptInvitation(guest(tokenOf((await createInvitation(ctx, {})).url), { password: decomposed }));
     await signIn("beat@example.ch", composed);
+    await resetPassword({ token: tokenOf((await createResetLink(ctx, ctx.userId)).url), password: decomposed });
+    await signIn(admin.email, composed);
   });
 
   test("invitation and reset tokens are not interchangeable", async () => {
