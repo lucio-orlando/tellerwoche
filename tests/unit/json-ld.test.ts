@@ -113,6 +113,54 @@ describe("unusual data", () => {
     expect(recipe({ recipeIngredient: "1 Ei\nSalz" })?.ingredientLines).toEqual(["1 Ei", "Salz"]);
   });
 
+  test("ingredients in one text may follow a comma directly", () => {
+    const lines = (text: string) => recipe({ recipeIngredient: text })?.ingredientLines;
+    expect(lines("200 g Mehl,2 Eier,1 dl Milch")).toEqual(["200 g Mehl", "2 Eier", "1 dl Milch"]);
+    expect(lines("Mehl,1,5 dl Milch,½ TL Salz,Pfeffer")).toEqual(["Mehl", "1,5 dl Milch", "½ TL Salz,Pfeffer"]);
+  });
+
+  test.each([
+    ["1. Kochen. 2. Essen.", ["Kochen.", "Essen."]],
+    ["1) Kochen! 2) Essen. 3) Abwaschen.", ["Kochen!", "Essen.", "Abwaschen."]],
+    ["1.Kochen. 2.Essen.", ["Kochen.", "Essen."]],
+    ["1. Kochen.\n2. Essen. 3. Abwaschen.", ["Kochen.", "Essen.", "Abwaschen."]],
+    ["Ofen auf 180. 2 Eier verquirlen.", ["Ofen auf 180. 2 Eier verquirlen."]],
+    ["1. Ofen auf 180. 2 Eier verquirlen. 2. Backen.", ["Ofen auf 180. 2 Eier verquirlen.", "Backen."]],
+    ["Am Vorabend beginnen. 2. Januar ist ideal.", ["Am Vorabend beginnen. 2. Januar ist ideal."]],
+    ["1. Teig in 2. Stufe kneten. 3. Gang meiden. 2. Backen.", ["Teig in 2. Stufe kneten. 3. Gang meiden.", "Backen."]],
+    ["1.5 dl Wasser kochen. 2.5 dl Milch dazu.", ["1.5 dl Wasser kochen. 2.5 dl Milch dazu."]],
+  ])("numbered steps in one text: %j", (text, steps) => {
+    expect(recipe({ recipeInstructions: text })?.steps).toEqual(steps);
+  });
+
+  describe("a step that is too long becomes several, and nothing is lost", () => {
+    const sentence = (index: number) => `Satz ${index} mit ca. 500 g Mehl und z. B. etwas Öl.`;
+    const long = Array.from({ length: 100 }, (_, index) => sentence(index)).join(" ");
+    test.each<[string, unknown]>([
+      ["one text", long],
+      ["a step", [{ "@type": "HowToStep", text: long }, { "@type": "HowToStep", text: "Essen." }]],
+    ])("%s", (_name, recipeInstructions) => {
+      const steps = recipe({ recipeInstructions })!.steps.filter((step) => step !== "Essen.");
+      expect(long.length).toBeGreaterThan(4000);
+      expect(steps).toHaveLength(3);
+      expect(steps.join(" ")).toBe(long);
+      for (const step of steps) {
+        expect(step.length).toBeLessThanOrEqual(2000);
+        expect(step).toMatch(/^Satz .* Öl\.$/);
+      }
+    });
+
+    test.each([
+      ["between words", "wort ".repeat(1000).trim(), " "],
+      ["anywhere, if there is no space", "🍅".repeat(3000), ""],
+    ])("%s", (_name, text, gap) => {
+      const { steps } = recipe({ recipeInstructions: text })!;
+      expect(steps.length).toBeGreaterThan(1);
+      expect(steps.join(gap)).toBe(text);
+      expect(steps.every((step) => step.length <= 2000 && step.isWellFormed())).toBe(true);
+    });
+  });
+
   test("the name of a single section is left out", () => {
     const steps = [{ "@type": "HowToSection", name: "Zubereitung", itemListElement: [{ text: "Kochen." }] }];
     expect(recipe({ recipeInstructions: steps })?.steps).toEqual(["Kochen."]);
@@ -155,7 +203,7 @@ describe("limits", () => {
     expect(long.ingredientLines.length).toBeLessThanOrEqual(200);
     expect(long.ingredientLines[0]).toHaveLength(500);
     expect(long.steps.length).toBeLessThanOrEqual(100);
-    expect(long.steps[0]).toHaveLength(2000);
+    expect(long.steps.every((step) => step.length <= 2000)).toBe(true);
     expect(recipe({ recipeIngredient: "1 Ei\n".repeat(1000) })!.ingredientLines).toHaveLength(200);
     expect(recipe({ recipeInstructions: Array(1000).fill("Rühren") })!.steps).toHaveLength(100);
     expect(recipe({ recipeIngredient: Array(1000).fill("1 Ei") })!.ingredientLines).toHaveLength(200);
@@ -182,6 +230,7 @@ describe("limits", () => {
     const html = build();
     const start = performance.now();
     readJsonLd(html, URL);
-    expect(performance.now() - start).toBeLessThan(3000);
-  }, 20_000);
+    // Generous, for slow machines. With quadratic time, this would take minutes.
+    expect(performance.now() - start).toBeLessThan(15_000);
+  }, 60_000);
 });

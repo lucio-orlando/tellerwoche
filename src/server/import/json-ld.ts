@@ -124,20 +124,56 @@ function readIngredients(value: unknown): string[] {
   const parts = textsOf(value);
   let lines = linesFrom(parts);
   // One text without line breaks. A comma only separates if an amount follows: "3 Eier, verquirlt, 1 dl Milch".
-  if (typeof value === "string" && lines.length === 1) lines = lines[0]!.split(/, (?=[\d¼-¾⅐-⅞])/);
-  return limited(lines, INGREDIENTS);
+  // Directly between two digits, it is a decimal comma.
+  if (typeof value === "string" && lines.length === 1) lines = lines[0]!.split(/(?:, |(?<!\d),)(?=[\d¼-¾⅐-⅞])/);
+  return lines.slice(0, INGREDIENTS.lines).map((line) => cut(line, INGREDIENTS.length));
 }
 
-/** The app numbers the steps itself. */
 const readSteps = (value: unknown) =>
-  limited(linesFrom(textsOf(value)).map((step) => step.replace(/^\d{1,2}[.)] /, "")), STEPS);
+  linesFrom(textsOf(value))
+    .flatMap(withoutNumbers)
+    .flatMap((step) => inPieces(step, STEPS.length))
+    .slice(0, STEPS.lines);
+
+/**
+ * The app numbers the steps itself. "1. Kochen. 2. Essen." is two steps. A number only counts as one
+ * at the start of a sentence, and if it is the next, or else "Am 2. Tag" would start a step, too.
+ */
+function withoutNumbers(line: string): string[] {
+  const first = /^(\d{1,2})[.)](?!\d) ?/.exec(line);
+  if (!first) return [line];
+  const steps: string[] = [];
+  let start = first[0].length;
+  let next = Number(first[1]) + 1;
+  for (const { 0: marker, 1: number, index } of line.matchAll(/(?<=[.!?:;)] )(\d{1,2})[.)](?!\d) ?/g)) {
+    if (Number(number) !== next) continue;
+    steps.push(line.slice(start, index).trim());
+    start = index + marker.length;
+    next++;
+  }
+  return [...steps, line.slice(start)].filter(Boolean);
+}
+
+/** Splits a long text, best at the end of a sentence, or else between words. */
+function inPieces(text: string, max: number): string[] {
+  const pieces: string[] = [];
+  let rest = text;
+  while (rest.length > max) {
+    // One more, as the piece may end right before a space.
+    const start = rest.slice(0, max + 1);
+    // After a single letter, the dot belongs to an abbreviation such as "z. B.".
+    const sentenceEnd = [...start.matchAll(/(?<=[\p{L}\d]{2})[.!?]["»”)]? (?=[\p{Lu}"«„“¿¡])/gu)].at(-1);
+    const end = sentenceEnd ? sentenceEnd.index + sentenceEnd[0].length - 1 : start.lastIndexOf(" ");
+    const piece = cut(rest, end > 0 ? end : max);
+    pieces.push(piece);
+    rest = rest.slice(piece.length).trimStart();
+  }
+  return [...pieces, rest];
+}
 
 /** A single text holds everything, one per line. Of several, each is one line, however it is wrapped. */
 const linesFrom = (parts: string[]) =>
   parts.length === 1 ? textLines(parts[0]!) : parts.map((part) => textLines(part).join(" ")).filter(Boolean);
-
-const limited = (lines: string[], { lines: count, length }: typeof STEPS) =>
-  lines.slice(0, count).map((line) => cut(line, length));
 
 const firstText = (value: unknown): string | undefined =>
   textLines(textsOf(value, { strings: 1, characters: 2000 })[0] ?? "").join(" ") || undefined;
