@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { LOCALES } from "../../i18n/locale";
 import { time } from "./columns";
 
 /** A login. Names and roles belong to the person, see people.ts. */
@@ -8,6 +9,8 @@ export const user = pgTable("user", {
   /** In lower case. */
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
+  /** The language of the interface. Without one, it follows the browser. */
+  locale: text("locale", { enum: LOCALES }),
   /** Encrypted. Without `totpEnabledAt`, it still waits for its first code. */
   totpSecret: text("totp_secret"),
   totpStartedAt: time("totp_started_at"),

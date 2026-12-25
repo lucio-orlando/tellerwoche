@@ -1,9 +1,11 @@
 import { and, eq, gt } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { db } from "@/db/client";
-import { session } from "@/db/schema/auth";
+import { session, user } from "@/db/schema/auth";
 import { person } from "@/db/schema/people";
+import type { Locale } from "@/i18n/locale";
 import { cookieName } from "./cookies";
 import { ForbiddenError } from "./errors";
 import { verifyAccessToken } from "./session";
@@ -15,12 +17,18 @@ export type MemberCtx = {
   personId: string;
   role: "admin" | "member";
   sessionId: string;
+  /** The language stored on the login, or null to follow the browser. */
+  locale: Locale | null;
 };
 
-export async function requireMember(): Promise<MemberCtx> {
+/** Looked up once per page, however many parts of it ask. */
+export const currentMember = cache(async (): Promise<MemberCtx | undefined> => {
   const accessToken = (await cookies()).get(cookieName("access_token"))?.value;
-  const member = accessToken && (await findMember(accessToken));
-  return member || redirect("/login");
+  return accessToken ? findMember(accessToken) : undefined;
+});
+
+export async function requireMember(): Promise<MemberCtx> {
+  return (await currentMember()) ?? redirect("/login");
 }
 
 export async function requireAdmin(): Promise<MemberCtx> {
@@ -34,9 +42,10 @@ async function findMember(accessToken: string): Promise<MemberCtx | undefined> {
   const claims = await verifyAccessToken(accessToken);
   if (!claims) return undefined;
   const [member] = await db
-    .select({ householdId: person.householdId, personId: person.id, role: person.role })
+    .select({ householdId: person.householdId, personId: person.id, role: person.role, locale: user.locale })
     .from(session)
-    .innerJoin(person, eq(person.userId, session.userId))
+    .innerJoin(user, eq(user.id, session.userId))
+    .innerJoin(person, eq(person.userId, user.id))
     .where(
       and(eq(session.id, claims.sessionId), eq(session.userId, claims.userId), gt(session.expiresAt, new Date())),
     );
