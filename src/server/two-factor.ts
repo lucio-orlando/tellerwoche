@@ -14,7 +14,10 @@ import { openTotpSecret } from "./second-factor";
 import { endSessions } from "./session";
 import { matchTotpStep, newTotpSecret, totpUri } from "./totp";
 
-/** Two-factor login is already on, or was never started. */
+/** An authenticator app has to be set up within this time. */
+const SETUP_MS = 15 * 60 * 1000;
+
+/** Two-factor login is already on, or was not started within the last 15 minutes. */
 export class TwoFactorStateError extends Error {
   constructor() {
     super("Two-factor login is not in the expected state");
@@ -27,7 +30,7 @@ export async function startTwoFactor(ctx: MemberCtx): Promise<{ uri: string; sec
   const [updated] = await whenConfirmed(ctx, (tx) =>
     tx
       .update(user)
-      .set({ totpSecret: seal(secret, keysFor("totp-secret")[0]), totpLastStep: null })
+      .set({ totpSecret: seal(secret, keysFor("totp-secret")[0]), totpStartedAt: new Date(), totpLastStep: null })
       .where(and(eq(user.id, ctx.userId), isNull(user.totpEnabledAt)))
       .returning({ email: user.email }),
   );
@@ -40,19 +43,15 @@ export async function confirmTwoFactor(ctx: MemberCtx, input: { code: string }):
   const code = codeInput.parse(input.code).replace(/\s/g, "");
   const release = await reserveUserAttempt("code", ctx.userId);
   const { codes, hashes } = newRecoveryCodes();
-  await db.transaction(async (tx) => {
-    const [pending] = await tx
-      .select({ totpSecret: user.totpSecret })
-      .from(user)
-      .where(and(eq(user.id, ctx.userId), isNull(user.totpEnabledAt), isNotNull(user.totpSecret)))
-      .for("update");
+  await whenConfirmed(ctx, async (tx, { totpSecret, totpStartedAt, totpEnabledAt }) => {
+    const pending = !totpEnabledAt && totpStartedAt && Date.now() - totpStartedAt.getTime() <= SETUP_MS;
     if (!pending) throw new TwoFactorStateError();
-    const secret = openTotpSecret(pending.totpSecret);
+    const secret = openTotpSecret(totpSecret);
     const step = secret && matchTotpStep(secret, code);
     if (!step) throw new InvalidCodeError();
     await tx
       .update(user)
-      .set({ totpEnabledAt: new Date(), totpLastStep: step, recoveryCodes: hashes })
+      .set({ totpEnabledAt: new Date(), totpStartedAt: null, totpLastStep: step, recoveryCodes: hashes })
       .where(eq(user.id, ctx.userId));
     await endSessions(tx, ctx.userId, ctx.sessionId);
   });
@@ -70,7 +69,13 @@ export async function disableTwoFactor(ctx: MemberCtx): Promise<void> {
   await recordEvent("two_factor_disabled", { userId: ctx.userId });
 }
 
-export const TWO_FACTOR_OFF = { totpSecret: null, totpEnabledAt: null, totpLastStep: null, recoveryCodes: [] };
+export const TWO_FACTOR_OFF = {
+  totpSecret: null,
+  totpStartedAt: null,
+  totpEnabledAt: null,
+  totpLastStep: null,
+  recoveryCodes: [],
+};
 
 /** Replaces all recovery codes. */
 export async function renewRecoveryCodes(ctx: MemberCtx): Promise<{ recoveryCodes: string[] }> {

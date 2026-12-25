@@ -10,6 +10,7 @@ export const user = pgTable("user", {
   passwordHash: text("password_hash").notNull(),
   /** Encrypted. Without `totpEnabledAt`, it still waits for its first code. */
   totpSecret: text("totp_secret"),
+  totpStartedAt: time("totp_started_at"),
   totpEnabledAt: time("totp_enabled_at"),
   /** The 30-second step of the last accepted code, so that no code works twice. */
   totpLastStep: integer("totp_last_step"),
