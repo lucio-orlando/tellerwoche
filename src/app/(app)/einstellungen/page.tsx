@@ -1,6 +1,7 @@
 import { History, KeyRound, MonitorSmartphone, ShieldCheck, Target, User, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { z } from "zod";
+import { FOOD_SOURCE } from "@/domain/food-source";
 import { DoneMessage } from "@/forms/done-message";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
@@ -43,6 +44,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <ListRow href="/einstellungen/geraete" icon={MonitorSmartphone} title={t.devices.title} />
           <ListRow href="/einstellungen/aktivitaet" icon={History} title={t.activity.title} />
         </Group>
+        <FoodSource {...t.foodSource} />
         <form action={signOutAction} className="grid">
           <Button type="submit" variant="secondary">
             {t.actions.signOut}
@@ -58,6 +60,22 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
     <section>
       <h2 className="mb-2 px-1 text-base">{title}</h2>
       <List>{children}</List>
+    </section>
+  );
+}
+
+/** The credit for the food data, which its terms of use ask for. */
+function FoodSource({ title, text }: { title: string; text: string }) {
+  return (
+    <section className="px-1 text-sm text-muted">
+      <h2 className="mb-1 text-base text-ink">{title}</h2>
+      <p className="text-pretty">{text}</p>
+      <p lang="de-CH" className="mt-1">
+        <a href={FOOD_SOURCE.url} rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-enamel underline">
+          {FOOD_SOURCE.title} {FOOD_SOURCE.version}
+        </a>
+        <span className="block">{FOOD_SOURCE.publisher}</span>
+      </p>
     </section>
   );
 }

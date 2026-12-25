@@ -66,6 +66,10 @@ export const en: Messages = {
   invitation: { title: "Accept your invitation", submit: "Create account", forPerson: "This account is for {name}." },
   reset: { title: "Set a new password", submit: "Save password" },
   settings: { title: "Settings", you: "For you", household: "Household", security: "Security" },
+  foodSource: {
+    title: "Nutrition data",
+    text: "The food data comes from Switzerland, so names are in German. We shortened some of them.",
+  },
   profile: {
     title: "Name and language",
     nameHint: "This is how everyone in the household sees you.",

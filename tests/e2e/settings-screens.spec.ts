@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { FOOD_SOURCE } from "@/domain/food-source";
 import { fill } from "@/i18n/format";
 import type { Messages } from "@/messages";
 import { totpCode } from "./authenticator";
@@ -29,6 +30,11 @@ test("settings, name and goals look right", async ({ browser }) => {
     await heading(page, t.settings.title);
     await expect(page.getByRole("link", { name: t.navigation.settings })).toHaveAttribute("aria-current", "page");
     await check("settings");
+    const source = page.getByRole("link", { name: FOOD_SOURCE.title });
+    await expect(source).toHaveAttribute("href", FOOD_SOURCE.url);
+    await expect(page.getByText(FOOD_SOURCE.publisher)).toBeVisible();
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await check("food-source");
 
     await page.getByRole("link", { name: t.profile.title }).click();
     await heading(page, t.profile.title);

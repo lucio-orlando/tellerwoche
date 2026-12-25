@@ -69,6 +69,10 @@ export const deCH = {
   invitation: { title: "Einladung annehmen", submit: "Login erstellen", forPerson: "Dieses Login ist für {name}." },
   reset: { title: "Neues Passwort setzen", submit: "Passwort speichern" },
   settings: { title: "Einstellungen", you: "Für dich", household: "Haushalt", security: "Sicherheit" },
+  foodSource: {
+    title: "Nährwerte",
+    text: "Die Angaben zu den Lebensmitteln stammen aus der Schweiz. Einige Namen haben wir gekürzt.",
+  },
   profile: {
     title: "Name und Sprache",
     nameHint: "So sehen dich alle im Haushalt.",
