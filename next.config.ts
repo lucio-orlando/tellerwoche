@@ -8,6 +8,16 @@ const config: NextConfig = {
   poweredByHeader: false,
   // A native module, which cannot be bundled.
   serverExternalPackages: ["@node-rs/argon2"],
+  // A program that src/server/import/images.ts starts. No import leads to it or to what it needs.
+  outputFileTracingIncludes: {
+    "/*": [
+      "src/server/import/convert-image.ts",
+      "node_modules/sharp/**",
+      "node_modules/@img/**",
+      "node_modules/detect-libc/**",
+      "node_modules/semver/**",
+    ],
+  },
   // In development, Next.js would print the arguments of server actions, including passwords.
   logging: { serverFunctions: false },
   headers: async () => [

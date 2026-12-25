@@ -1,8 +1,8 @@
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
-import sharp from "sharp";
 import { db } from "@/db/client";
 import { image } from "@/db/schema/images";
 import { env } from "@/env";
@@ -11,10 +11,11 @@ import { NotFoundError } from "../errors";
 import { idInput } from "../ids";
 import { createQueue } from "./queue";
 
-const LONGEST_SIDE = 1600;
-/** More than any phone's usual picture. Unpacked, this many need up to 160 MB. */
-const MAX_PIXELS = 40_000_000;
-const MAX_SECONDS = 15;
+const MAX_MS = 20_000;
+/** Of a picture with 1,600 pixels on each side. */
+const MAX_RESULT_BYTES = 16 * 1024 * 1024;
+/** The exit code by which the program refuses a picture. */
+const REFUSED = 3;
 
 /** Pictures need much memory while they are converted, and those that wait keep their file in memory. */
 const inTurn = createQueue({ atOnce: 1, waiting: 5 });
@@ -57,20 +58,35 @@ export async function loadImage(ctx: MemberCtx, id: string): Promise<Buffer<Arra
   }
 }
 
-/** Draws the picture anew, upright. Nothing else of the file is kept, such as the place where it was taken. */
+/** Draws the picture anew, upright and at most 1,600 pixels long, without anything else the file contains. */
 export function toWebp(input: Buffer): Promise<Buffer> {
   return inTurn(async () => {
     if (!isKnownFormat(input)) throw new InvalidImageError();
-    try {
-      return await sharp(input, { limitInputPixels: MAX_PIXELS, failOn: "error" })
-        .timeout({ seconds: MAX_SECONDS })
-        .autoOrient()
-        .resize({ width: LONGEST_SIDE, height: LONGEST_SIDE, fit: "inside", withoutEnlargement: true })
-        .webp({ quality: 80 })
-        .toBuffer();
-    } catch {
-      throw new InvalidImageError();
-    }
+    return convert(input);
+  });
+}
+
+/** Runs convert-image.ts, without the settings of the app, which contain its secrets. */
+function convert(input: Buffer): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    // The build copies this file and sharp, see next.config.ts.
+    const program = join(process.cwd(), "src/server/import/convert-image.ts");
+    const options = {
+      env: { NODE_ENV: process.env.NODE_ENV },
+      encoding: "buffer",
+      timeout: MAX_MS,
+      killSignal: "SIGKILL",
+      maxBuffer: MAX_RESULT_BYTES,
+    } as const;
+    const child = execFile(process.execPath, [program], options, (error, result) => {
+      if (!error) resolve(result);
+      // Ended from outside: it took too long, or too much memory.
+      else if (error.code === REFUSED || error.signal) reject(new InvalidImageError());
+      else reject(error);
+    });
+    // If it ends early, the rest of the picture finds nobody. The reason arrives above.
+    child.stdin!.on("error", () => {});
+    child.stdin!.end(input);
   });
 }
 

@@ -1,7 +1,10 @@
-import sharp from "sharp";
-import { describe, expect, test } from "vitest";
+import { execFile, type ExecFileOptions } from "node:child_process";
+import sharp, { type Sharp } from "sharp";
+import { describe, expect, test, vi } from "vitest";
 import { InvalidImageError, toWebp } from "@/server/import/images";
 import { animatedPicture, colourAt, hugePicture, phonePicture, picture } from "../pictures";
+
+vi.mock("node:child_process", { spy: true });
 
 const HEIC = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypheic\0\0\0\0mif1heic"), Buffer.alloc(100)]);
 
@@ -51,10 +54,58 @@ describe("refused", () => {
     ["HEIC", () => HEIC],
     ["the start of a JPEG only", async () => (await picture(800, 800).jpeg().toBuffer()).subarray(0, 700)],
     ["a tiny file with enormous dimensions", () => hugePicture(30_000)],
-    ["a complete one just over the limit", () => picture(6_400, 6_400).png().toBuffer()],
   ])("%s", async (_name, build) => {
     await expect(toWebp(await build())).rejects.toThrow(InvalidImageError);
   });
+});
+
+describe("large pictures, by how much memory their kind needs", () => {
+  const large = (width: number, height: number, alpha = false) => {
+    const flat = sharp({ create: { width, height, channels: 3, background: "#a33" } });
+    return alpha ? flat.ensureAlpha(0.5) : flat;
+  };
+  const deep = (width: number, height: number) => large(width, height).toColourspace("rgb16");
+  const quick = { effort: 0 };
+
+  test.each<[string, () => Sharp]>([
+    ["a phone's JPEG with 48 megapixels", () => large(8064, 6048).jpeg()],
+    ["a progressive JPEG with 12", () => large(4000, 3000).jpeg({ progressive: true })],
+    ["a PNG with 24", () => large(6000, 4000).png()],
+    ["an interlaced PNG with 12", () => large(4000, 3000).png({ progressive: true })],
+    ["a WebP with 24", () => large(6000, 4000).webp(quick)],
+    ["an AVIF in 4K", () => large(3840, 2160).avif(quick)],
+    ["a transparent AVIF in Full HD", () => large(1920, 1080, true).avif(quick)],
+    ["an AVIF in Full HD with deep colours", () => deep(1920, 1080).avif({ ...quick, bitdepth: 10 })],
+  ])("%s is fine", async (_name, build) => {
+    const { format, width, height } = await sharp(await toWebp(await build().toBuffer())).metadata();
+    expect([format, Math.max(width, height)]).toEqual(["webp", 1600]);
+  }, 30_000);
+
+  test.each<[string, () => Sharp]>([
+    ["a JPEG over 50 megapixels", () => large(8000, 6300).jpeg()],
+    ["a progressive JPEG over 16", () => large(4100, 4000).jpeg({ progressive: true })],
+    ["a PNG over 25", () => large(6000, 4200).png()],
+    ["an interlaced PNG over 16", () => large(4100, 4000).png({ progressive: true })],
+    ["a PNG with deep colours over 8", () => deep(3000, 2700).png()],
+    ["a WebP over 25", () => large(6000, 4200).webp(quick)],
+    ["an AVIF over 8.5", () => large(3000, 2900).avif(quick)],
+    ["a transparent AVIF over 6", () => large(3000, 2100, true).avif(quick)],
+    ["an AVIF with deep colours over 4", () => deep(2100, 2000).avif({ ...quick, bitdepth: 10 })],
+  ])("%s is refused", async (_name, build) => {
+    await expect(toWebp(await build().toBuffer())).rejects.toThrow(InvalidImageError);
+  }, 30_000);
+});
+
+test("the program that converts gets no settings of the app", async () => {
+  await toWebp(await picture().png().toBuffer());
+  const options = vi.mocked(execFile).mock.lastCall![2] as ExecFileOptions;
+  expect(Object.keys(options.env!)).toEqual(["NODE_ENV"]);
+});
+
+test("a missing program is a fault of ours, not of the picture", async () => {
+  const cwd = vi.spyOn(process, "cwd").mockReturnValue("/nowhere");
+  await expect(toWebp(await picture().png().toBuffer())).rejects.not.toBeInstanceOf(InvalidImageError);
+  cwd.mockRestore();
 });
 
 test("converts one at a time and refuses when too many wait", async () => {
