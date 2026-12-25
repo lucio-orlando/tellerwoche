@@ -9,7 +9,7 @@ import { InvalidCodeError } from "./errors";
 import { sha256 } from "./hash";
 import { hashPassword, needsRehash, verifyPassword } from "./password";
 import { loginLimits, reserveAttempt, reserveUserAttempt } from "./rate-limit";
-import { useSecondFactor } from "./second-factor";
+import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
 import { CHALLENGE_SEC, createSession, type Tokens, type Transaction } from "./session";
 
@@ -106,7 +106,7 @@ export async function completeLogin(input: { challenge: string; code: string }, 
 
   const passed = await db.transaction(async (tx) => {
     // This also locks the user's row, so a password reset comes either before or after this login.
-    const factor = await useSecondFactor(tx, userId, code.data);
+    const factor = await spendSecondFactor(tx, userId, code.data);
     if (!factor) return null;
     const ended = await tx.delete(loginChallenge).where(eq(loginChallenge.tokenHash, tokenHash)).returning();
     if (ended.length === 0) throw new ChallengeEndedError();

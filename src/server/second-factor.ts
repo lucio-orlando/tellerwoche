@@ -10,16 +10,16 @@ import { matchTotpStep } from "./totp";
  * Checks a code from the authenticator app or a recovery code, and uses it up. The writes are
  * conditional, so of two simultaneous uses of one code only one passes.
  */
-export async function useSecondFactor(
+export async function spendSecondFactor(
   tx: Transaction,
   userId: string,
   input: string,
 ): Promise<"totp" | "recovery" | null> {
   const code = input.replace(/\s/g, "");
-  return /^\d{6}$/.test(code) ? useTotp(tx, userId, code) : useRecoveryCode(tx, userId, code);
+  return /^\d{6}$/.test(code) ? spendTotp(tx, userId, code) : spendRecoveryCode(tx, userId, code);
 }
 
-async function useTotp(tx: Transaction, userId: string, code: string): Promise<"totp" | null> {
+async function spendTotp(tx: Transaction, userId: string, code: string): Promise<"totp" | null> {
   const [found] = await tx
     .select({ totpSecret: user.totpSecret })
     .from(user)
@@ -38,7 +38,7 @@ async function useTotp(tx: Transaction, userId: string, code: string): Promise<"
   return used.length > 0 ? "totp" : null;
 }
 
-async function useRecoveryCode(tx: Transaction, userId: string, code: string): Promise<"recovery" | null> {
+async function spendRecoveryCode(tx: Transaction, userId: string, code: string): Promise<"recovery" | null> {
   for (const hash of recoveryCodeHashes(code)) {
     const used = await tx
       .update(user)

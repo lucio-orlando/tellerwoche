@@ -6,7 +6,7 @@ import { codeInput, typedPasswordInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { verifyPassword } from "./password";
 import { reserveUserAttempt } from "./rate-limit";
-import { useSecondFactor } from "./second-factor";
+import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
 import type { Transaction } from "./session";
 
@@ -43,7 +43,7 @@ export async function confirmIdentity(ctx: MemberCtx, input: z.input<typeof conf
   const confirmed =
     (await verifyPassword(found?.passwordHash, password)) &&
     (await db.transaction(async (tx) => {
-      if (found?.totpEnabledAt && !(await useSecondFactor(tx, ctx.userId, code ?? ""))) return false;
+      if (found?.totpEnabledAt && !(await spendSecondFactor(tx, ctx.userId, code ?? ""))) return false;
       await tx.update(session).set({ confirmedAt: new Date() }).where(eq(session.id, ctx.sessionId));
       return true;
     }));
