@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm";
-import { index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-
-const time = (name: string) => timestamp(name, { withTimezone: true });
+import { index, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { time } from "./columns";
 
 /** A login. Names and roles belong to the person, see people.ts. */
 export const user = pgTable("user", {

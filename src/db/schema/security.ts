@@ -1,8 +1,7 @@
-import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import { time } from "./columns";
 import { household } from "./people";
-
-const time = (name: string) => timestamp(name, { withTimezone: true });
 
 /** See src/server/rate-limit.ts. */
 export const rateLimit = pgTable(
