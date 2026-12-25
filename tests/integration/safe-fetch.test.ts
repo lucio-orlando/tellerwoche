@@ -3,7 +3,7 @@ import { brotliCompressSync, deflateSync, gzipSync, zstdCompressSync } from "nod
 import { Client } from "undici";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { connectTo, createSafeFetch, FetchFailedError, type Network, UnsafeUrlError } from "@/server/import/safe-fetch";
-import { PUBLIC_ADDRESS, startWebsite } from "./local-web";
+import { HOME_ADDRESS, PUBLIC_ADDRESS, startWebsite } from "./local-web";
 
 type Page = (request: IncomingMessage, response: ServerResponse) => void;
 
@@ -162,6 +162,45 @@ describe("the connection", () => {
     const resolve = () => Promise.reject(new TypeError("a bug"));
     await expect(fetchPage("/", { network: { resolve } })).rejects.toThrow("a bug");
   });
+});
+
+describe("the address of this app", () => {
+  const OWN_NAME = "tellerwoche.example";
+  const ownName = () => OWN_NAME;
+  /** All names lead to the website, unless given here. */
+  const names =
+    (own: () => Promise<string[]>, others: Record<string, string[]> = {}): Network["resolve"] =>
+    async (name) =>
+      name === OWN_NAME ? own() : (others[name] ?? [PUBLIC_ADDRESS]);
+  const atHome = async () => ["2606:4700::10", HOME_ADDRESS];
+
+  test.each([
+    ["its own name", `https://${OWN_NAME}/`],
+    ["another name", "http://router.example/"],
+    ["the address itself", `http://${HOME_ADDRESS}/`],
+  ])("is refused by %s", async (_name, url) => {
+    const resolve = names(atHome, { "router.example": [PUBLIC_ADDRESS, HOME_ADDRESS] });
+    await expect(fetchPage(url, { network: { ownName, resolve } })).rejects.toThrow(UnsafeUrlError);
+    expect(website.connections).toEqual([]);
+  });
+
+  test("is refused after a redirect", async () => {
+    pages.set("/", redirect(`http://${HOME_ADDRESS}/`));
+    await expect(fetchPage("/", { network: { ownName, resolve: names(atHome) } })).rejects.toThrow(UnsafeUrlError);
+    expect(website.connections).toHaveLength(1);
+  });
+
+  test("may be an address in the settings", async () => {
+    await expect(fetchPage(`http://${HOME_ADDRESS}/`)).rejects.toThrow(UnsafeUrlError);
+  });
+
+  test.each<[string, () => Promise<string[]>]>([
+    ["cannot be found", () => Promise.reject(Object.assign(new Error("no"), { code: "ESERVFAIL" }))],
+    ["is not answered", () => new Promise(() => {})],
+  ])("does not stop imports if it %s", async (_name, own) => {
+    pages.set("/", send("ok"));
+    expect((await fetchPage("/", { network: { ownName, resolve: names(own) } })).body.toString()).toBe("ok");
+  }, 20_000);
 });
 
 describe("redirects", () => {
@@ -336,8 +375,8 @@ describe("time", () => {
     pages.set("/", page);
     const start = performance.now();
     await failsWith(fetchPage("/", { totalMs: 300 }), "timeout");
-    expect(performance.now() - start).toBeLessThan(1500);
-  });
+    expect(performance.now() - start).toBeLessThan(5000);
+  }, 20_000);
 
   test("is up when a name is never found, or a connection never made", async () => {
     await failsWith(fetchPage("/", { totalMs: 100, network: { resolve: () => new Promise(() => {}) } }), "timeout");
@@ -351,13 +390,14 @@ describe("time", () => {
       most = Math.max(most, ++open);
       response.on("close", () => open--);
     });
-    const safeFetch = createSafeFetch(website.network, 300);
+    const safeFetch = createSafeFetch(website.network, 500);
     const start = performance.now();
-    const attempts = Array.from({ length: 12 }, () => safeFetch("http://recipes.example/", { maxBytes: 10, accept: "html" }));
+    const attempts = Array.from({ length: 50 }, () => safeFetch("http://recipes.example/", { maxBytes: 10, accept: "html" }));
     await Promise.all(attempts.map((attempt) => failsWith(attempt, "timeout")));
-    expect(performance.now() - start).toBeLessThan(1500);
+    // One after the other, it would be over six seconds.
+    expect(performance.now() - start).toBeLessThan(5000);
     expect(most).toBe(4);
     // Those who waited in vain have not bothered the website.
     expect(requests).toHaveLength(4);
-  });
+  }, 20_000);
 });

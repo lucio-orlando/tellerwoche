@@ -57,6 +57,7 @@ describe("isPublicAddress", () => {
 });
 
 describe("addresses the server never opens", () => {
+  const ownName = () => "tellerwoche.example";
   test.each([
     "file:///etc/passwd",
     "ftp://example.com/",
@@ -88,7 +89,7 @@ describe("addresses the server never opens", () => {
   ])("%s", async (url) => {
     const connect = vi.fn();
     // The name itself would lead to a public address.
-    const safeFetch = createSafeFetch({ resolve: async () => ["93.184.215.14"], connect });
+    const safeFetch = createSafeFetch({ resolve: async () => ["93.184.215.14"], connect, ownName });
     await expect(safeFetch(url, { maxBytes: 1000, accept: "html" })).rejects.toThrow(UnsafeUrlError);
     expect(connect).not.toHaveBeenCalled();
   });
@@ -100,7 +101,7 @@ describe("addresses the server never opens", () => {
     ["an address inside another", ["::ffff:10.0.0.5"]],
   ])("a public name with %s", async (_name, addresses) => {
     const connect = vi.fn();
-    const safeFetch = createSafeFetch({ resolve: async () => addresses, connect });
+    const safeFetch = createSafeFetch({ resolve: async () => addresses, connect, ownName });
     const attempt = safeFetch("https://recipes.example/", { maxBytes: 1000, accept: "html" });
     await expect(attempt).rejects.toThrow(UnsafeUrlError);
     // The message may reach a screen or a log.

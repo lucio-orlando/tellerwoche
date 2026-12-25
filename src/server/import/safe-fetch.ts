@@ -5,6 +5,7 @@ import { pipeline } from "node:stream/promises";
 import { createBrotliDecompress, createGunzip } from "node:zlib";
 import ipaddr from "ipaddr.js";
 import { buildConnector, Client, errors } from "undici";
+import { env } from "@/env";
 import { createQueue, QueueFullError } from "./queue";
 
 // Members give the server addresses to open, and the server stands inside a home network. Nothing
@@ -13,6 +14,8 @@ import { createQueue, QueueFullError } from "./queue";
 const TOTAL_MS = 10_000;
 /** How long one of several addresses may take to connect before the next one is tried. */
 const ADDRESS_MS = 2_000;
+/** How long the lookup of our own name may hold up a fetch. */
+const OWN_NAME_MS = 2_000;
 const MAX_REDIRECTS = 5;
 const MAX_URL_LENGTH = 2_048;
 const MAX_HEADER_BYTES = 16 * 1024;
@@ -50,8 +53,10 @@ export class FetchFailedError extends Error {
 export type FetchOptions = { maxBytes: number; accept: keyof typeof KINDS };
 export type FetchedPage = { body: Buffer; finalUrl: string; contentType: string };
 
-/** What tests replace. Neither part can turn off a check. */
+/** What tests replace. */
 export type Network = {
+  /** The host under which people reach this app. */
+  ownName(): string;
   /** All addresses of a name, old and new format. */
   resolve(hostname: string): Promise<string[]>;
   /** Opens connections to these addresses only, whatever the name leads to by now. */
@@ -84,7 +89,10 @@ async function resolve(hostname: string): Promise<string[]> {
 }
 
 /** Opens a page or an image on the public internet, for a member. */
-export const safeFetch = createSafeFetch({ resolve, connect: connectTo });
+export const safeFetch = createSafeFetch({ ownName: () => new URL(env.APP_URL).hostname, resolve, connect: connectTo });
+
+/** What stays the same during one fetch, through all redirects. */
+type Visit = { network: Network; options: FetchOptions; signal: AbortSignal; ownAddresses: Promise<string[]> };
 
 export function createSafeFetch(network: Network, totalMs = TOTAL_MS) {
   const inTurn = createQueue({ atOnce: 4, waiting: 50 });
@@ -93,18 +101,20 @@ export function createSafeFetch(network: Network, totalMs = TOTAL_MS) {
     // The time includes waiting, so everybody gets an answer in time, even behind slow websites.
     const signal = AbortSignal.timeout(totalMs);
     try {
-      return await inTurn(() => followRedirects(network, start, options, signal));
+      return await inTurn(async () => {
+        signal.throwIfAborted();
+        return followRedirects(start, { network, options, signal, ownAddresses: ownAddresses(network) });
+      });
     } catch (error) {
       throw asFailure(error, signal);
     }
   };
 }
 
-async function followRedirects(network: Network, start: URL, options: FetchOptions, signal: AbortSignal) {
+async function followRedirects(start: URL, visit: Visit): Promise<FetchedPage> {
   let url = start;
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
-    signal.throwIfAborted();
-    const answer = await request(network, url, options, signal);
+    const answer = await request(url, visit);
     if (!("location" in answer)) return answer;
     const next = parseUrl(answer.location, url);
     if (url.protocol === "https:" && next.protocol === "http:") throw new UnsafeUrlError();
@@ -113,13 +123,10 @@ async function followRedirects(network: Network, start: URL, options: FetchOptio
   throw new FetchFailedError("network");
 }
 
-async function request(
-  network: Network,
-  url: URL,
-  { maxBytes, accept }: FetchOptions,
-  signal: AbortSignal,
-): Promise<FetchedPage | { location: string }> {
-  const addresses = await orAborted(checkedAddresses(network, url), signal);
+async function request(url: URL, visit: Visit): Promise<FetchedPage | { location: string }> {
+  const { network, signal } = visit;
+  const { maxBytes, accept } = visit.options;
+  const addresses = await orAborted(checkedAddresses(url.hostname, visit), signal);
   // A client of its own for every request: a kept connection would skip the check.
   const client = new Client(url.origin, {
     connect: network.connect(addresses),
@@ -167,13 +174,28 @@ function parseUrl(input: string, base?: URL): URL {
  * The addresses to connect to. One bad address is enough to refuse the name. Only IPv4 is used, as
  * devices at home often have public IPv6 addresses, which no list can tell from a website's.
  */
-async function checkedAddresses(network: Network, { hostname }: URL): Promise<string[]> {
-  const host = hostname.replace(/^\[|\]$/g, "");
-  const addresses = isIP(host) ? [host] : await network.resolve(host);
-  if (!addresses.every(isPublicAddress)) throw new UnsafeUrlError();
+async function checkedAddresses(hostname: string, visit: Visit): Promise<string[]> {
+  const [addresses, own] = await Promise.all([addressesOf(hostname, visit.network), visit.ownAddresses]);
+  if (!addresses.every((address) => isPublicAddress(address) && !own.includes(address))) throw new UnsafeUrlError();
   const usable = addresses.filter((address) => isIPv4(address));
   if (usable.length === 0) throw new FetchFailedError("network");
   return usable;
+}
+
+/** A host in a URL is a name, or an address, which has brackets in the new format. */
+async function addressesOf(hostname: string, network: Network): Promise<string[]> {
+  const host = hostname.replace(/^\[|\]$/g, "");
+  return isIP(host) ? [host] : network.resolve(host);
+}
+
+/**
+ * The public addresses of the home, where the router may answer devices inside with pages that
+ * nobody outside gets. Behind a tunnel or a CDN, our name leads there instead, and the address of
+ * the home stays unknown. None if the lookup fails, as that must not stop imports.
+ */
+function ownAddresses(network: Network): Promise<string[]> {
+  const tooLate = new Promise<string[]>((resolve) => setTimeout(resolve, OWN_NAME_MS, []).unref());
+  return Promise.race([addressesOf(network.ownName(), network).catch(() => []), tooLate]);
 }
 
 /** Only what we asked for, and one layer of it. */
