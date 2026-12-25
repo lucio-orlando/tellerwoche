@@ -8,7 +8,9 @@ const schema = z.object({
   TRUSTED_PROXIES: z
     .string()
     .default("")
-    .transform((list) => list.split(",").map((entry) => entry.trim()).filter(Boolean)),
+    .transform((list) => list.split(",").map((entry) => entry.trim()).filter(Boolean))
+    // A mistyped entry must not go unnoticed: the login limits depend on this list.
+    .pipe(z.array(z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]))),
   ANTHROPIC_API_KEY: z.string().optional(),
   AI_MODEL: z.string().default("claude-opus-5-6"),
   DATA_DIR: z.string().default("/data"),

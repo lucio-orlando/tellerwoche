@@ -31,6 +31,14 @@ describe("parseEnv", () => {
     expect(env.TRUSTED_PROXIES).toEqual(["10.0.0.1", "172.16.0.0/12"]);
   });
 
+  test.each(["proxy", "10.0.0.0/33", "10.0.0.1/", "10.0.0"])("rejects the trusted proxy %s", (entry) => {
+    expect(() => parseEnv({ ...valid, TRUSTED_PROXIES: `10.0.0.1,${entry}` })).toThrow(/TRUSTED_PROXIES/);
+  });
+
+  test("accepts IPv6 trusted proxies", () => {
+    expect(parseEnv({ ...valid, TRUSTED_PROXIES: "::1,fd00::/8" }).TRUSTED_PROXIES).toEqual(["::1", "fd00::/8"]);
+  });
+
   test("rejects a short auth secret", () => {
     expect(() => parseEnv({ ...valid, AUTH_SECRET: "short" })).toThrow(/AUTH_SECRET/);
   });
