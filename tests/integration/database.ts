@@ -1,0 +1,42 @@
+import { randomBytes } from "node:crypto";
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import postgres from "postgres";
+import { runMigrations } from "@/db/migrate";
+
+// The server started by compose.test.yaml.
+const SERVER_URL = "postgres://test:test@127.0.0.1:54329/test";
+
+/**
+ * Creates a migrated, empty schema for one test file.
+ * Point DATABASE_URL at `url` before the app code first uses the database.
+ */
+export async function createTestDatabase(migrationsFolder = "drizzle") {
+  const schema = `test_${randomBytes(8).toString("hex")}`;
+  const url = `${SERVER_URL}?search_path=${schema}`;
+
+  // drizzle-kit writes "public". into references and types, which would escape the schema.
+  const folder = await mkdtemp(join(tmpdir(), "migrations-"));
+  try {
+    await cp(migrationsFolder, folder, { recursive: true });
+    for (const name of await readdir(folder)) {
+      if (!name.endsWith(".sql")) continue;
+      const sql = await readFile(join(folder, name), "utf8");
+      await writeFile(join(folder, name), sql.replaceAll('"public".', ""));
+    }
+    await runMigrations(url, { migrationsFolder: folder, migrationsSchema: schema });
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+
+  return {
+    schema,
+    url,
+    async drop() {
+      const client = postgres(SERVER_URL, { max: 1, onnotice: () => {} });
+      await client`drop schema if exists ${client(schema)} cascade`;
+      await client.end();
+    },
+  };
+}

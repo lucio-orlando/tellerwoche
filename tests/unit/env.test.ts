@@ -1,0 +1,63 @@
+import { describe, expect, test, vi } from "vitest";
+import { parseEnv } from "@/env";
+
+const valid = {
+  DATABASE_URL: "postgres://user:password@localhost:5432/meal",
+  APP_URL: "https://essen.example.ch",
+  AUTH_SECRET: "a".repeat(32),
+  SETUP_TOKEN: "s".repeat(32),
+};
+
+describe("parseEnv", () => {
+  test("applies defaults", () => {
+    expect(parseEnv(valid)).toEqual({
+      ...valid,
+      TRUSTED_PROXIES: [],
+      AI_MODEL: "claude-opus-5-6",
+      DATA_DIR: "/data",
+    });
+  });
+
+  test("treats blank values as unset", () => {
+    const env = parseEnv({ ...valid, ANTHROPIC_API_KEY: "", AI_MODEL: "", DATA_DIR: "", TRUSTED_PROXIES: "" });
+    expect(env.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(env.AI_MODEL).toBe("claude-opus-5-6");
+    expect(env.DATA_DIR).toBe("/data");
+    expect(env.TRUSTED_PROXIES).toEqual([]);
+  });
+
+  test("splits trusted proxies at commas", () => {
+    const env = parseEnv({ ...valid, TRUSTED_PROXIES: "10.0.0.1, 172.16.0.0/12," });
+    expect(env.TRUSTED_PROXIES).toEqual(["10.0.0.1", "172.16.0.0/12"]);
+  });
+
+  test("rejects a short auth secret", () => {
+    expect(() => parseEnv({ ...valid, AUTH_SECRET: "short" })).toThrow(/AUTH_SECRET/);
+  });
+
+  test("rejects a short setup token", () => {
+    expect(() => parseEnv({ ...valid, SETUP_TOKEN: "s".repeat(31) })).toThrow(/SETUP_TOKEN/);
+  });
+
+  test.each(["DATABASE_URL", "APP_URL", "AUTH_SECRET", "SETUP_TOKEN"])("requires %s", (key) => {
+    expect(() => parseEnv({ ...valid, [key]: undefined })).toThrow(new RegExp(key));
+  });
+
+  test("rejects an app address that is not http or https", () => {
+    expect(() => parseEnv({ ...valid, APP_URL: "essen.example.ch" })).toThrow(/APP_URL/);
+  });
+
+  test("does not repeat secret values in the error", () => {
+    expect(() => parseEnv({ ...valid, AUTH_SECRET: "hunter2" })).toThrow(
+      expect.objectContaining({ message: expect.not.stringContaining("hunter2") }),
+    );
+  });
+});
+
+test("settings are only read when first used", async () => {
+  vi.resetModules();
+  vi.stubEnv("DATABASE_URL", "");
+  const { env } = await import("@/env");
+  expect(() => env.DATABASE_URL).toThrow(/DATABASE_URL/);
+  vi.unstubAllEnvs();
+});

@@ -1,0 +1,57 @@
+name: meal-planner
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      # Local only by default: the reverse proxy is what faces the internet.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgres://meal:${POSTGRES_PASSWORD:?set it in .env}@db:5432/meal
+      APP_URL: ${APP_URL:?set it in .env}
+      AUTH_SECRET: ${AUTH_SECRET:?set it in .env}
+      SETUP_TOKEN: ${SETUP_TOKEN:?set it in .env}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+    volumes:
+      - data:/data
+    networks:
+      - default
+      - database
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: meal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: meal
+    volumes:
+      - db:/var/lib/postgresql/data
+    # No published port, and no route to or from the outside.
+    networks:
+      - database
+    healthcheck:
+      # Over TCP: the temporary server during initialisation listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "meal", "-d", "meal"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+networks:
+  database:
+    internal: true
+
+volumes:
+  db:
+  data:

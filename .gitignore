@@ -7,3 +7,6 @@ data/source/
 test-results/
 playwright-report/
 .DS_Store
+dist/
+next-env.d.ts
+*.tsbuildinfo

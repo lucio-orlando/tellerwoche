@@ -1,0 +1,15 @@
+.git
+.gitignore
+.superpowers
+.env
+.env.*
+node_modules
+.next
+dist
+docs
+tests
+data/source
+test-results
+playwright-report
+*.tsbuildinfo
+.DS_Store
