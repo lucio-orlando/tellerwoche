@@ -23,13 +23,14 @@ type Fields = (field: (name: string) => FieldState) => ReactNode;
 
 type FormBodyProps = { state: FormState; pending: boolean; submit: string; children: Fields };
 
-export function FormBody({ state: { error, values }, pending, submit, children }: FormBodyProps) {
+export function FormBody({ state, pending, submit, children }: FormBodyProps) {
   const { t } = useI18n();
+  const { error, values } = state;
   const body = useRef<HTMLDivElement>(null);
-  // Every answer brings a new `values`, so the same mistake moves the focus again.
+  // Every answer is a new `state`, so the same mistake moves the focus again.
   useEffect(() => {
-    if (error) body.current?.querySelector<HTMLElement>("[aria-invalid], [role=alert]")?.focus();
-  }, [error, values]);
+    if (state.error) body.current?.querySelector<HTMLElement>("[aria-invalid], [role=alert]")?.focus();
+  }, [state]);
 
   let isShownAtField = false;
   const fields = children((name) => {

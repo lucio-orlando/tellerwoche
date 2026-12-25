@@ -13,7 +13,7 @@ async function setUp(page: Page, t: Messages, setupToken: string) {
   await page.getByRole("button", { name: t.setup.submit }).click();
 }
 
-async function signIn({ page, t }: Visit) {
+async function signIn({ page, t }: Pick<Visit, "page" | "t">) {
   await page.goto("/login");
   await page.getByLabel(t.fields.email).fill(admin.email);
   await page.getByLabel(t.fields.password, { exact: true }).fill(admin.password);
@@ -72,9 +72,13 @@ test("the second step looks right", async ({ browser }) => {
     await signIn(visit);
     await expect(page.getByLabel(t.fields.code)).toBeFocused();
     await check("code");
-    await page.getByLabel(t.fields.code).fill("000000");
-    await page.getByRole("button", { name: t.login.codeSubmit }).click();
-    await expect(page.getByText(t.errors.invalidCode)).toBeVisible();
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      await page.getByLabel(t.fields.code).fill("000000");
+      await page.getByRole("button", { name: t.login.codeSubmit }).click();
+      await expect(page.getByText(t.errors.invalidCode)).toBeVisible();
+      await expect(page.getByLabel(t.fields.code)).toHaveValue("");
+      await expect(page.getByLabel(t.fields.code)).toBeFocused();
+    }
     await check("code-error");
     await page.getByRole("link", { name: t.login.startOver }).click();
     await expect(page.getByLabel(t.fields.email)).toBeVisible();
@@ -102,4 +106,15 @@ test("the start page and its error look right", async ({ browser }) => {
     await page.getByRole("button", { name: t.actions.signOut }).click();
     await expect(page).toHaveURL("/login");
   });
+});
+
+test("the language of the login applies from signing in until signing out", async ({ page }) => {
+  await db`truncate rate_limit`;
+  await db`update "user" set locale = 'es'`;
+  await signIn({ page, t: messages.en });
+  await expect(page.getByRole("link", { name: messages.es.navigation.week })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await page.getByRole("button", { name: messages.es.actions.signOut }).click();
+  await expect(page.getByRole("heading", { name: messages.en.login.title })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
