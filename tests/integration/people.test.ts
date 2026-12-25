@@ -7,7 +7,15 @@ import { createInvitation } from "@/server/access-tokens";
 import { acceptInvitation } from "@/server/accounts";
 import type { MemberCtx } from "@/server/ctx";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
-import { type Goals, listPeople, needsWelcome, saveGoals, savePerson, setGoalVisibility } from "@/server/people";
+import {
+  getManagedGoals,
+  type Goals,
+  listPeople,
+  needsWelcome,
+  saveGoals,
+  savePerson,
+  setGoalVisibility,
+} from "@/server/people";
 import { emptyDatabase, PASSWORD, setupAdmin, signIn, startDatabase, tokenOf } from "./auth-helpers";
 
 vi.mock("next/headers", () => import("./next-headers"));
@@ -96,6 +104,16 @@ describe("goals", () => {
     expect(await seenBy(beat, miaId)).toMatchObject({ goals: null, goalsHidden: true });
     await setGoalVisibility(anna, miaId, true);
     expect(await seenBy(beat, miaId)).toMatchObject({ goals: GOALS, goalsHidden: false });
+  });
+
+  test("can be loaded for editing only by those who may change them", async () => {
+    await saveGoals(beat, beat.personId, GOALS);
+    await setGoalVisibility(beat, beat.personId, true);
+    expect(await getManagedGoals(beat, beat.personId)).toEqual({ goals: GOALS, isVisible: true });
+    expect(await getManagedGoals(anna, miaId)).toEqual({ goals: NO_GOALS, isVisible: null });
+    await expect(getManagedGoals(anna, beat.personId)).rejects.toThrow(ForbiddenError);
+    await expect(getManagedGoals(beat, miaId)).rejects.toThrow(ForbiddenError);
+    await expect(getManagedGoals(anna, await strangerInAnotherHousehold())).rejects.toThrow(NotFoundError);
   });
 
   test("nobody changes the goals or the visibility of someone with a login", async () => {

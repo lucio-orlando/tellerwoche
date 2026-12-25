@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, or } from "drizzle-orm";
+import { and, asc, eq, isNull, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { person } from "@/db/schema/people";
@@ -33,12 +33,12 @@ export async function listPeople(ctx: MemberCtx): Promise<PersonView[]> {
     .from(person)
     .where(eq(person.householdId, ctx.householdId))
     .orderBy(asc(person.createdAt), asc(person.id));
-  return people.map(({ id, name, userId, goalsVisible, goalKcal, goalProtein, goalFat, goalCarbs }) => {
-    const hasLogin = userId !== null;
+  return people.map((row) => {
+    const { id, name } = row;
+    const hasLogin = row.userId !== null;
     const isManaged = id === ctx.personId || (ctx.role === "admin" && !hasLogin);
-    const goalsHidden = !goalsVisible && !isManaged;
-    const goals = { kcal: goalKcal, protein: goalProtein, fat: goalFat, carbs: goalCarbs };
-    return { id, name, hasLogin, goals: goalsHidden ? null : goals, goalsHidden };
+    const goalsHidden = !row.goalsVisible && !isManaged;
+    return { id, name, hasLogin, goals: goalsHidden ? null : goalsOf(row), goalsHidden };
   });
 }
 
@@ -58,6 +58,17 @@ export async function savePerson(ctx: MemberCtx, input: { id?: string; name: str
   return id;
 }
 
+/** The goals of the member, or of a person they manage, for editing. `isVisible` is null until chosen. */
+export async function getManagedGoals(
+  ctx: MemberCtx,
+  personId: string,
+): Promise<{ goals: Goals; isVisible: boolean | null }> {
+  const target = inHousehold(ctx, z.uuid().parse(personId));
+  const [found] = await db.select().from(person).where(and(target, isManagedBy(ctx)));
+  if (!found) throw await refusal(target);
+  return { goals: goalsOf(found), isVisible: found.goalsVisible };
+}
+
 export async function saveGoals(ctx: MemberCtx, personId: string, goals: Goals): Promise<void> {
   const { kcal, protein, fat, carbs } = goalsInput.parse(goals);
   await changeGoals(ctx, personId, { goalKcal: kcal, goalProtein: protein, goalFat: fat, goalCarbs: carbs });
@@ -70,22 +81,35 @@ export async function setGoalVisibility(ctx: MemberCtx, personId: string, visibl
 
 /** Whether the member has not yet chosen who sees their goals. */
 export async function needsWelcome(ctx: MemberCtx): Promise<boolean> {
-  const undecided = and(inHousehold(ctx, ctx.personId), isNull(person.goalsVisible));
-  return (await db.select({ id: person.id }).from(person).where(undecided)).length > 0;
+  return (await getManagedGoals(ctx, ctx.personId)).isVisible === null;
 }
 
-/**
- * People decide about their own goals, and administrators about those of people without a login. The
- * update checks this itself, as someone may get a login at the same moment.
- */
+/** The update checks for itself who may do this, as someone may get a login at the same moment. */
 async function changeGoals(ctx: MemberCtx, personId: string, change: Partial<typeof person.$inferInsert>) {
   const target = inHousehold(ctx, z.uuid().parse(personId));
-  const isManaged = or(eq(person.id, ctx.personId), ctx.role === "admin" ? isNull(person.userId) : undefined);
-  const changed = await db.update(person).set(change).where(and(target, isManaged)).returning({ id: person.id });
-  if (changed.length > 0) return;
-  const exists = (await db.select({ id: person.id }).from(person).where(target)).length > 0;
-  throw exists ? new ForbiddenError() : new NotFoundError();
+  const changed = await db
+    .update(person)
+    .set(change)
+    .where(and(target, isManagedBy(ctx)))
+    .returning({ id: person.id });
+  if (changed.length === 0) throw await refusal(target);
 }
+
+/** People decide about their own goals, and administrators about those of people without a login. */
+const isManagedBy = (ctx: MemberCtx) =>
+  or(eq(person.id, ctx.personId), ctx.role === "admin" ? isNull(person.userId) : undefined);
+
+async function refusal(target: SQL | undefined): Promise<Error> {
+  const exists = (await db.select({ id: person.id }).from(person).where(target)).length > 0;
+  return exists ? new ForbiddenError() : new NotFoundError();
+}
+
+const goalsOf = ({ goalKcal, goalProtein, goalFat, goalCarbs }: typeof person.$inferSelect): Goals => ({
+  kcal: goalKcal,
+  protein: goalProtein,
+  fat: goalFat,
+  carbs: goalCarbs,
+});
 
 const inHousehold = (ctx: MemberCtx, personId: string) =>
   and(eq(person.id, personId), eq(person.householdId, ctx.householdId));
