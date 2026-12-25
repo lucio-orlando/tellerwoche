@@ -1,0 +1,77 @@
+import { scale, type Total } from "./nutrition";
+
+/** Shares of a dish are whole basis points. */
+const WHOLE = 10_000;
+
+type Eater = { personId: string; kcalGoal: number | null };
+type Meal = { eaters: Eater[]; guests: number; servingsToCook: number };
+/** `guestShare` is for all guests together. */
+type Portions<Shares> = { shares: Shares; guestShare: number; leftoverShare: number };
+
+/**
+ * Each person at the table gets up to one serving's worth, divided by calorie goals; the rest is left over.
+ * With fewer servings than people, they share the whole dish.
+ */
+export function suggestShares({ eaters, guests, servingsToCook }: Meal): Portions<Record<string, number>> {
+  const people = eaters.length + guests;
+  if (people === 0) return { shares: {}, guestShare: 0, leftoverShare: WHOLE };
+
+  // Sorted, so that ties never depend on the order of the input.
+  const sorted = [...eaters].sort((a, b) => (a.personId < b.personId ? -1 : 1));
+  if (new Set(sorted.map(({ personId }) => personId)).size < sorted.length) {
+    throw new Error("A person can eat only once per meal");
+  }
+
+  const { weights, average } = weigh(sorted);
+  const guestWeight = guests * average;
+  const totalWeight = sum(weights) + guestWeight;
+  const cooked = Math.max(servingsToCook, people);
+  // All parts as fractions of one denominator, so that equal remainders compare as equal.
+  const parts = apportion(
+    [...[...weights, guestWeight].map((weight) => weight * people), (cooked - people) * totalWeight],
+    totalWeight * cooked,
+  );
+
+  return {
+    shares: Object.fromEntries(sorted.map(({ personId }, i) => [personId, parts[i]])),
+    guestShare: parts[sorted.length],
+    leftoverShare: parts[sorted.length + 1],
+  };
+}
+
+/** Goals times their number, so that the average, which stands in for a missing goal or 0, stays whole. */
+function weigh(eaters: Eater[]): { weights: number[]; average: number } {
+  const goals = eaters.map(({ kcalGoal }) => kcalGoal ?? 0);
+  const known = goals.filter((goal) => goal > 0);
+  const count = known.length || 1;
+  const average = sum(known) || 1;
+  return { weights: goals.map((goal) => (goal > 0 ? goal * count : average)), average };
+}
+
+/** Largest remainder: points lost by rounding down go to the largest fractions, the earlier part on a tie. */
+function apportion(numerators: number[], denominator: number): number[] {
+  const parts = numerators.map((numerator) => {
+    const rest = (numerator * WHOLE) % denominator;
+    return { floor: (numerator * WHOLE - rest) / denominator, rest };
+  });
+  const spare = WHOLE - sum(parts.map(({ floor }) => floor));
+  const favoured = new Set([...parts].sort((a, b) => b.rest - a.rest).slice(0, spare));
+  return parts.map((part) => part.floor + (favoured.has(part) ? 1 : 0));
+}
+
+export function validateShares({ shares, guestShare, leftoverShare }: Portions<number[]>): boolean {
+  const parts = [...shares, guestShare, leftoverShare];
+  return parts.every((part) => Number.isInteger(part) && part >= 0) && sum(parts) === WHOLE;
+}
+
+/** `recipeTotal` is for `recipeServings`; the person eats their share of what is cooked. */
+export function personTotal(recipeTotal: Total, recipeServings: number, servingsToCook: number, share: number): Total {
+  return scale(recipeTotal, (servingsToCook * share) / (recipeServings * WHOLE));
+}
+
+/** In basis points of the cooked dish. */
+export function leftoverAvailable(leftoverShare: number, taken: number[]): number {
+  return Math.max(0, leftoverShare - sum(taken));
+}
+
+const sum = (numbers: number[]): number => numbers.reduce((total, n) => total + n, 0);
