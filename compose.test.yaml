@@ -1,5 +1,5 @@
 # Throwaway Postgres for integration tests. Data lives in memory.
-name: meal-planner-test
+name: tellerwoche-test
 
 services:
   db:

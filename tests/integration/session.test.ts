@@ -58,7 +58,7 @@ describe("access token", () => {
   test("forged tokens are refused", async () => {
     const { userId, sessionId } = await setupAdmin();
     const [key] = keysFor("access-token");
-    const sign = (signingKey: Uint8Array, { alg = "HS256", iss = "meal-planner", aud = "meal-planner-app" } = {}) =>
+    const sign = (signingKey: Uint8Array, { alg = "HS256", iss = "tellerwoche", aud = "tellerwoche-app" } = {}) =>
       new SignJWT({ sid: sessionId })
         .setProtectedHeader({ alg })
         .setSubject(userId)

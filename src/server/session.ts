@@ -20,7 +20,7 @@ const ABSOLUTE_MS = 90 * DAY_MS;
 /** How long the replaced refresh token is still accepted from requests that were already under way. */
 const GRACE_MS = 30 * 1000;
 
-const JWT = { algorithm: "HS256", issuer: "meal-planner", audience: "meal-planner-app" } as const;
+const JWT = { algorithm: "HS256", issuer: "tellerwoche", audience: "tellerwoche-app" } as const;
 
 /** What the browser gets. `refresh` is missing when only the access token was renewed. */
 export type Tokens = { access: string; refresh?: { token: string; expiresAt: Date } };

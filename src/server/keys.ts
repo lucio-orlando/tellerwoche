@@ -9,6 +9,6 @@ type Purpose = "access-token" | "refresh-token" | "totp-secret" | "recovery-code
  */
 export function keysFor(purpose: Purpose): [Buffer, ...Buffer[]] {
   const derive = (secret: string) =>
-    Buffer.from(hkdfSync("sha256", secret, "", `meal-planner/${purpose}`, 32));
+    Buffer.from(hkdfSync("sha256", secret, "", `tellerwoche/${purpose}`, 32));
   return [derive(env.AUTH_SECRET), ...(env.AUTH_SECRET_PREVIOUS ? [derive(env.AUTH_SECRET_PREVIOUS)] : [])];
 }
