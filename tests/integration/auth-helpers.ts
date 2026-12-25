@@ -82,23 +82,24 @@ export function formOf(fields: Record<string, string>) {
  */
 export async function whileLocked(
   lock: SQL,
-  work: (waiting: (count: number) => Promise<void>, tx: Pick<typeof db, "execute">) => Promise<void>,
+  work: (waiting: (count: number) => Promise<unknown>, tx: Pick<typeof db, "execute">) => Promise<void>,
 ) {
   await db.transaction(async (tx) => {
     await tx.execute(lock);
-    const waiting = async (count: number) => {
-      const queue = sql`
-        with recursive queue as (
-          select pid from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))
-          union
-          select a.pid from pg_stat_activity a join queue q on q.pid = any(pg_blocking_pids(a.pid))
-        )
-        select count(*)::int as count from queue`;
-      await vi.waitUntil(async () => (await tx.execute<{ count: number }>(queue))[0]!.count >= count, {
+    const [holder] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+    const queue = sql`
+      with recursive queue as (
+        select pid from pg_stat_activity where ${holder!.pid}::int = any(pg_blocking_pids(pid))
+        union
+        select a.pid from pg_stat_activity a join queue q on q.pid = any(pg_blocking_pids(a.pid))
+      )
+      select count(*)::int as count from queue`;
+    // Asked outside the transaction, in which PostgreSQL would not show connections opened later.
+    const waiting = (count: number) =>
+      vi.waitUntil(async () => (await db.execute<{ count: number }>(queue))[0]!.count >= count, {
         timeout: 4000,
         interval: 20,
       });
-    };
     await work(waiting, tx);
   });
 }
