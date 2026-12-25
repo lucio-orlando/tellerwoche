@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { loginChallenge, user } from "@/db/schema/auth";
@@ -12,6 +12,7 @@ import { loginLimits, reserveAttempt, reserveUserAttempt } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
 import { CHALLENGE_SEC, createSession, type Tokens, type Transaction } from "./session";
+import { lockUser } from "./user-lock";
 
 const MAX_CODES_PER_CHALLENGE = 5;
 
@@ -130,16 +131,7 @@ type Checked = { id: string; passwordHash: string; totpEnabledAt: Date | null };
  * the old password, or the password alone, could still open a session.
  */
 async function lockUnchanged(tx: Transaction, { id, passwordHash, totpEnabledAt }: Checked) {
-  const unchanged = await tx
-    .select({ id: user.id })
-    .from(user)
-    .where(
-      and(
-        eq(user.id, id),
-        eq(user.passwordHash, passwordHash),
-        totpEnabledAt ? isNotNull(user.totpEnabledAt) : isNull(user.totpEnabledAt),
-      ),
-    )
-    .for("share");
-  if (unchanged.length === 0) throw new LoginFailedError();
+  const current = await lockUser(tx, id);
+  const unchanged = current?.passwordHash === passwordHash && !current.totpEnabledAt === !totpEnabledAt;
+  if (!unchanged) throw new LoginFailedError();
 }

@@ -9,6 +9,7 @@ import { reserveUserAttempt } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
 import type { Transaction } from "./session";
+import { type LockedUser, lockUser } from "./user-lock";
 
 const VALID_MS = 5 * 60 * 1000;
 
@@ -55,12 +56,15 @@ export async function confirmIdentity(ctx: MemberCtx, input: z.input<typeof conf
 }
 
 /**
- * Runs a protected change, if the identity was confirmed. Locking the user first makes it wait for a
- * password reset under way, which ends the sessions: a stolen one can then change nothing any more.
+ * Runs a protected change, if the identity was confirmed. It first waits for other changes to this
+ * login. If one of them was a password reset, which ends the sessions, nothing happens any more.
  */
-export async function whenConfirmed<T>(ctx: MemberCtx, change: (tx: Transaction) => Promise<T>): Promise<T> {
+export async function whenConfirmed<T>(
+  ctx: MemberCtx,
+  change: (tx: Transaction, user: LockedUser) => Promise<T>,
+): Promise<T> {
   return db.transaction(async (tx) => {
-    await tx.select({ id: user.id }).from(user).where(eq(user.id, ctx.userId)).for("update");
+    const locked = await lockUser(tx, ctx.userId);
     const [confirmed] = await tx
       .select({ id: session.id })
       .from(session)
@@ -72,7 +76,7 @@ export async function whenConfirmed<T>(ctx: MemberCtx, change: (tx: Transaction)
           gt(session.confirmedAt, new Date(Date.now() - VALID_MS)),
         ),
       );
-    if (!confirmed) throw new ConfirmationRequiredError();
-    return change(tx);
+    if (!locked || !confirmed) throw new ConfirmationRequiredError();
+    return change(tx, locked);
   });
 }

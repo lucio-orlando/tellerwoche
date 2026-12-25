@@ -31,7 +31,7 @@ const LINKS = {
 export async function createInvitation(ctx: MemberCtx, input: { personId?: string }): Promise<{ url: string }> {
   if (ctx.role !== "admin") throw new ForbiddenError();
   const { personId } = z.object({ personId: z.uuid().optional() }).parse(input);
-  const link = await whenConfirmed(ctx, async (tx) => {
+  const invite = async (tx: Transaction) => {
     if (personId) {
       const [target] = await tx
         .select({ id: person.id })
@@ -40,7 +40,8 @@ export async function createInvitation(ctx: MemberCtx, input: { personId?: strin
       if (!target) throw new NotFoundError();
     }
     return issueLink(tx, { kind: "invite", householdId: ctx.householdId, personId });
-  });
+  };
+  const link = await whenConfirmed(ctx, invite);
   await recordEvent("invitation_created", { userId: ctx.userId });
   return link;
 }
@@ -48,14 +49,15 @@ export async function createInvitation(ctx: MemberCtx, input: { personId?: strin
 export async function createResetLink(ctx: MemberCtx, userId: string): Promise<{ url: string }> {
   if (ctx.role !== "admin") throw new ForbiddenError();
   const targetId = z.uuid().parse(userId);
-  const link = await whenConfirmed(ctx, async (tx) => {
+  const issue = async (tx: Transaction) => {
     const [target] = await tx
       .select({ id: person.id })
       .from(person)
       .where(and(eq(person.userId, targetId), eq(person.householdId, ctx.householdId)));
     if (!target) throw new NotFoundError();
     return issueLink(tx, { kind: "reset", householdId: ctx.householdId, userId: targetId });
-  });
+  };
+  const link = await whenConfirmed(ctx, issue);
   await recordEvent("reset_link_created", { userId: targetId });
   return link;
 }
@@ -96,6 +98,16 @@ async function issueLink(tx: Transaction, target: LinkTarget): Promise<{ url: st
     .insert(accessToken)
     .values({ ...target, tokenHash: sha256(token), expiresAt: new Date(Date.now() + lifetime) });
   return { url: new URL(`/${path}/${token}`, env.APP_URL).href };
+}
+
+/** Whose password a reset link is for. It does not say whether the link still works. */
+export async function resetLinkUser(tx: Transaction, token: string): Promise<string> {
+  const [link] = await tx
+    .select({ userId: accessToken.userId })
+    .from(accessToken)
+    .where(and(eq(accessToken.tokenHash, sha256(token)), eq(accessToken.kind, "reset")));
+  if (!link?.userId) throw new InvalidTokenError();
+  return link.userId;
 }
 
 /** Marks the token as used. If the transaction fails later, the token stays usable. */

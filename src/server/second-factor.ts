@@ -5,6 +5,7 @@ import { recoveryCodeHashes } from "./recovery-codes";
 import { open, seal } from "./secret-box";
 import type { Transaction } from "./session";
 import { matchTotpStep } from "./totp";
+import { lockUser } from "./user-lock";
 
 /**
  * Checks a code from the authenticator app or a recovery code, and uses it up. The writes are
@@ -20,13 +21,8 @@ export async function spendSecondFactor(
 }
 
 async function spendTotp(tx: Transaction, userId: string, code: string): Promise<"totp" | null> {
-  const [found] = await tx
-    .select({ totpSecret: user.totpSecret })
-    .from(user)
-    .where(and(eq(user.id, userId), isNotNull(user.totpEnabledAt)))
-    // Two-factor login could otherwise be set up anew before the old secret is written back.
-    .for("update");
-  const secret = openTotpSecret(found?.totpSecret);
+  const locked = await lockUser(tx, userId);
+  const secret = locked?.totpEnabledAt ? openTotpSecret(locked.totpSecret) : null;
   const step = secret && matchTotpStep(secret, code);
   if (!step) return null;
   const used = await tx

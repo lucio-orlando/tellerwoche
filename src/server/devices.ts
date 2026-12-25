@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { session } from "@/db/schema/auth";
 import type { MemberCtx } from "./ctx";
 import { endSessions } from "./session";
+import { lockUser } from "./user-lock";
 
 export type Device = { id: string; userAgent: string | null; signedInAt: Date; lastSeenAt: Date; current: boolean };
 
@@ -28,5 +29,8 @@ export async function endDevice(ctx: MemberCtx, id: string): Promise<void> {
 }
 
 export async function endOtherDevices(ctx: MemberCtx): Promise<void> {
-  await db.transaction((tx) => endSessions(tx, ctx.userId, ctx.sessionId));
+  await db.transaction(async (tx) => {
+    await lockUser(tx, ctx.userId);
+    await endSessions(tx, ctx.userId, ctx.sessionId);
+  });
 }

@@ -5,7 +5,7 @@ import { db } from "@/db/client";
 import { loginChallenge, user } from "@/db/schema/auth";
 import { accessToken, household, person } from "@/db/schema/people";
 import { env } from "@/env";
-import { claimToken, InvalidTokenError } from "./access-tokens";
+import { claimToken, InvalidTokenError, resetLinkUser } from "./access-tokens";
 import { type Client, UNKNOWN_CLIENT } from "./client";
 import { whenConfirmed } from "./confirmation";
 import { emailInput, nameInput, passwordInput } from "./credentials";
@@ -14,6 +14,8 @@ import { sha256 } from "./hash";
 import { assertStrongPassword, hashPassword } from "./password";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
+import { TWO_FACTOR_OFF } from "./two-factor";
+import { type LockedUser, lockUser } from "./user-lock";
 
 export class SetupClosedError extends Error {
   constructor() {
@@ -79,37 +81,41 @@ export async function acceptInvitation(input: z.input<typeof acceptInput>, clien
 export async function resetPassword(input: z.input<typeof resetInput>, client: Client = UNKNOWN_CLIENT): Promise<void> {
   const { token, password } = resetInput.parse(input);
   const userId = await db.transaction(async (tx) => {
-    const { userId } = await claimToken(tx, "reset", token);
-    if (!userId) throw new InvalidTokenError();
-    await setPassword(tx, userId, password);
-    await endSessions(tx, userId);
-    return userId;
+    const locked = await lockUser(tx, await resetLinkUser(tx, token));
+    if (!locked) throw new InvalidTokenError();
+    await claimToken(tx, "reset", token);
+    await setPassword(tx, locked, password);
+    await tx.delete(accessToken).where(and(eq(accessToken.userId, locked.id), isNull(accessToken.usedAt)));
+    await endSessions(tx, locked.id);
+    return locked.id;
   });
   await recordEvent("password_reset", { userId, address: client.address });
 }
 
-/** Changes the member's own password and signs out their other devices. */
+/**
+ * Changes the member's own password and signs out their other devices. Reset links keep working:
+ * if someone else made this change on a stolen device, a reset is how the owner gets back in.
+ */
 export async function changePassword(ctx: MemberCtx, input: { password: string }): Promise<void> {
   const password = passwordInput.parse(input.password);
-  await whenConfirmed(ctx, async (tx) => {
-    await setPassword(tx, ctx.userId, password);
+  await whenConfirmed(ctx, async (tx, locked) => {
+    await setPassword(tx, locked, password);
     await endSessions(tx, ctx.userId, ctx.sessionId);
   });
   await recordEvent("password_changed", { userId: ctx.userId });
 }
 
 /**
- * Also voids what the old password started: logins that wait for a code, other reset links, and a
- * two-factor setup that was not confirmed yet.
+ * Also voids what the old password started: logins that wait for a code, and a two-factor setup
+ * that was not confirmed yet.
  */
-async function setPassword(tx: Transaction, userId: string, password: string): Promise<void> {
-  const [found] = await tx.select({ email: user.email }).from(user).where(eq(user.id, userId)).for("update");
-  if (!found) throw new InvalidTokenError();
-  assertStrongPassword(password, found.email);
-  await tx.update(user).set({ passwordHash: await hashPassword(password) }).where(eq(user.id, userId));
-  await tx.delete(loginChallenge).where(eq(loginChallenge.userId, userId));
-  await tx.delete(accessToken).where(and(eq(accessToken.userId, userId), isNull(accessToken.usedAt)));
-  await tx.update(user).set({ totpSecret: null }).where(and(eq(user.id, userId), isNull(user.totpEnabledAt)));
+async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: LockedUser, password: string): Promise<void> {
+  assertStrongPassword(password, email);
+  await tx
+    .update(user)
+    .set({ passwordHash: await hashPassword(password), ...(!totpEnabledAt && TWO_FACTOR_OFF) })
+    .where(eq(user.id, id));
+  await tx.delete(loginChallenge).where(eq(loginChallenge.userId, id));
 }
 
 async function createUser(tx: Transaction, { email, password }: { email: string; password: string }): Promise<string> {
