@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.env
+.env.local
+.superpowers/
+data/source/
+test-results/
+playwright-report/
+.DS_Store
