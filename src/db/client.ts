@@ -15,16 +15,14 @@ for (const method of ["execute", "all"] as const) {
   };
 }
 
-type Database = PostgresJsDatabase & { $client: postgres.Sql };
+let instance: PostgresJsDatabase | undefined;
 
-let instance: Database | undefined;
-
-function connect(): Database {
+function connect(): PostgresJsDatabase {
   return (instance ??= drizzle(postgres(env.DATABASE_URL, { connect_timeout: 5 })));
 }
 
 /** The Drizzle client. It connects on first use, so importing it needs no settings. */
-export const db = new Proxy({} as Database, {
+export const db = new Proxy({} as PostgresJsDatabase, {
   get(_target, property) {
     const database = connect();
     const value = Reflect.get(database, property, database);
