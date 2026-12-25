@@ -10,7 +10,7 @@ type Variant = keyof typeof VARIANTS;
 
 /** For links that look like a button. */
 export const buttonClass = (variant: Variant = "primary") =>
-  `inline-flex min-h-12 items-center justify-center gap-2 rounded-control px-5 py-2 text-center font-semibold wrap-break-word transition-colors disabled:pointer-events-none disabled:opacity-60 ${VARIANTS[variant]}`;
+  `inline-flex min-h-12 items-center justify-center gap-2 rounded-control px-5 py-2 text-center font-semibold wrap-break-word transition-colors disabled:pointer-events-none disabled:opacity-60 aria-disabled:opacity-60 ${VARIANTS[variant]}`;
 
 export function Button({ variant, ...button }: Omit<ComponentProps<"button">, "className"> & { variant?: Variant }) {
   return <button type="button" className={buttonClass(variant)} {...button} />;

@@ -1,0 +1,22 @@
+import type { LucideIcon } from "lucide-react";
+import { type ReactNode, useId } from "react";
+import { Card } from "./card";
+
+type SectionProps = { title: string; text?: string; icon?: LucideIcon; children?: ReactNode };
+
+/** One topic of a page in a card of its own. */
+export function Section({ title, text, icon: Icon, children }: SectionProps) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id}>
+      <Card>
+        <h2 id={id} className="flex items-center gap-2.5 text-lg">
+          {Icon && <Icon className="size-6 shrink-0 text-enamel" aria-hidden="true" />}
+          {title}
+        </h2>
+        {text && <p className="mt-1 text-muted">{text}</p>}
+        {children && <div className="mt-5 grid gap-5">{children}</div>}
+      </Card>
+    </section>
+  );
+}
