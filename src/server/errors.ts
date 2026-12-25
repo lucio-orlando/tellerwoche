@@ -20,5 +20,7 @@ export class InvalidCodeError extends Error {
 
 /** One line for the log. Database errors carry no values, see src/db/errors.ts. */
 export function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  if (!(error instanceof Error)) return String(error);
+  // Node leaves the message empty when several addresses of a host refuse the connection.
+  return error.message || ("code" in error ? String(error.code) : error.name);
 }
