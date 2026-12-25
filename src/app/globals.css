@@ -1,0 +1,44 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+.narrow {
+  box-sizing: border-box;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+
+form,
+.field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+form {
+  gap: 1rem;
+  margin-block: 1rem;
+}
+
+/* From 16px on, iPhones do not zoom into a focused field. */
+input,
+button {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+}
+
+.error {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid;
+  color: light-dark(#a11212, #ff9d9d);
+}
