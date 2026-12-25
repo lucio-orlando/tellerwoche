@@ -200,7 +200,9 @@ async function readBody(source: Readable, unpack: Transform, maxBytes: number, s
     for await (const chunk of chunks) {
       const newSize = size + chunk.length;
       if (newSize > maxBytes) throw new FetchFailedError("too_large");
-      if (newSize > buffer.length) buffer = Buffer.concat([buffer], Math.min(maxBytes, Math.max(newSize, 2 * buffer.length)));
+      if (newSize > buffer.length) {
+        buffer = Buffer.concat([buffer], Math.min(maxBytes, Math.max(newSize, 2 * buffer.length)));
+      }
       size += chunk.copy(buffer, size);
     }
   };

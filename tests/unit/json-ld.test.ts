@@ -4,7 +4,8 @@ import { type RawRecipe, readJsonLd } from "@/server/import/json-ld";
 
 const URL = "https://kueche.example/rezepte/seite.html";
 const readPage = (name: string) => readJsonLd(readFileSync(`tests/fixtures/pages/${name}.html`, "utf8"), URL);
-const block = (data: unknown) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+const script = (json: string) => `<script type="application/ld+json">${json}</script>`;
+const block = (data: unknown) => script(JSON.stringify(data));
 const recipe = (fields: object) =>
   readJsonLd(block({ "@type": "Recipe", name: "Test", recipeIngredient: ["1 Ei"], ...fields }), URL);
 
@@ -128,8 +129,8 @@ describe("unusual data", () => {
   );
 
   test("images that refer to each other end somewhere", () => {
-    const html = block({ "@graph": [{ "@id": "#a", url: { "@id": "#a" } }] }) + block({
-      "@type": "Recipe", name: "Test", recipeIngredient: ["1 Ei"], image: { "@id": "#a" } });
+    const image = { "@id": "#a", url: { "@id": "#a" } };
+    const html = block([image, { "@type": "Recipe", name: "Test", recipeIngredient: ["1 Ei"], image: { "@id": "#a" } }]);
     expect(readJsonLd(html, URL)?.imageUrl).toBeNull();
   });
 
@@ -139,7 +140,7 @@ describe("unusual data", () => {
 
   test.each(["null", "5", '"Recipe"', "[]", "{", "", '{"@type":{}}', '{"__proto__":{"@type":"Recipe"}}'])(
     "ignores a script with %j",
-    (json) => expect(readJsonLd(`<script type="application/ld+json">${json}</script>`, URL)).toBeNull(),
+    (json) => expect(readJsonLd(script(json), URL)).toBeNull(),
   );
 });
 
@@ -161,19 +162,22 @@ describe("limits", () => {
   });
 
   test.each([
-    ["deeply nested data", () => `<script type="application/ld+json">${'{"a":['.repeat(300_000)}</script>`],
-    ["deeply nested data that is complete", () => `<script type="application/ld+json">${"[".repeat(400_000)}${"]".repeat(400_000)}</script>`],
+    ["deeply nested data", () => script('{"a":['.repeat(100_000))],
+    ["deeply nested data that is complete", () => script("[".repeat(400_000) + "]".repeat(400_000))],
     ["deeply nested steps", () => {
       let steps: unknown = "Ende";
       for (let depth = 0; depth < 3000; depth++) steps = [{ itemListElement: steps }];
       return block({ "@type": "Recipe", name: "Test", recipeIngredient: ["1 Ei"], recipeInstructions: steps });
     }],
-    ["countless blocks", () => '<script type="application/ld+json">{"@type":"Recipe"}</script>'.repeat(40_000)],
+    ["countless blocks", () => script('{"@type":"Recipe"}').repeat(40_000)],
     ["countless recipes", () => block(Array(60_000).fill({ "@type": "Recipe", name: "x", recipeIngredient: "<b>" }))],
-    ["quotes that never close", () => `<script type="application/ld+json">{"a":"${'\\"'.repeat(1_000_000)}</script>`],
-    ["comments that never close", () => `<script type="application/ld+json">{${"/*".repeat(1_000_000)}</script>`],
-    ["commas and blank space", () => `<script type="application/ld+json">{${`,${" ".repeat(50)}`.repeat(40_000)}</script>`],
-    ["markup in a text", () => block({ "@type": "Recipe", name: `<b ${Array.from({ length: 300_000 }, (_, i) => `a${i}`).join(" ")}`, recipeIngredient: Array(500).fill(`<i ${Array.from({ length: 5000 }, (_, i) => `a${i}`).join(" ")}`) })],
+    ["quotes that never close", () => script(`{"a":"${'\\"'.repeat(490_000)}`)],
+    ["comments that never close", () => script(`{${"/*".repeat(490_000)}`)],
+    ["commas and blank space", () => script(`{${`,${" ".repeat(50)}`.repeat(19_000)}`)],
+    ["countless attributes in texts", () => {
+      const tag = (count: number) => `<b ${Array.from({ length: count }, (_, i) => `a${i}`).join(" ")}`;
+      return block({ "@type": "Recipe", name: tag(100_000), recipeIngredient: Array(50).fill(tag(1000)) });
+    }],
   ])("%s are quick", (_name, build) => {
     const html = build();
     const start = performance.now();

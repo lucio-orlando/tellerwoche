@@ -49,7 +49,8 @@ export function* elementsOf(root: Tree.Document): Generator<Tree.Element> {
 
 const words = (names: string) => new Set(names.split(" "));
 const BLOCKS = words(
-  "address article aside blockquote br caption dd details div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hr legend li main nav ol option p pre section summary table title tr ul",
+  "address article aside blockquote br caption dd details div dl dt fieldset figcaption figure footer form " +
+    "h1 h2 h3 h4 h5 h6 header hr legend li main nav ol option p pre section summary table title tr ul",
 );
 const CELLS = words("td th");
 const CODE = words("script style noscript template iframe svg");
@@ -86,7 +87,9 @@ export function linesOf(root: Tree.Document, { without, keepBreaks = false }: Li
  */
 export function textLines(value: string): string[] {
   let lines = [value];
-  for (let round = 0; round < 3; round++) lines = lines.flatMap((line) => (/[<&]/.test(line) ? withoutMarkup(line) : line));
+  for (let round = 0; round < 3; round++) {
+    lines = lines.flatMap((line) => (/[<&]/.test(line) ? withoutMarkup(line) : line));
+  }
   return tidyLines(lines.join("\n"));
 }
 

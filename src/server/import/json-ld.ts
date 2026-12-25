@@ -116,7 +116,9 @@ const isObject = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isRecipe = (value: Json) =>
-  [value["@type"]].flat().some((type) => typeof type === "string" && /^(https?:\/\/schema\.org\/|schema:)?Recipe$/.test(type));
+  [value["@type"]]
+    .flat()
+    .some((type) => typeof type === "string" && /^(https?:\/\/schema\.org\/|schema:)?Recipe$/.test(type));
 
 function readIngredients(value: unknown): string[] {
   const parts = textsOf(value);
