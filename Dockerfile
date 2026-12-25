@@ -25,7 +25,7 @@ COPY scripts/backup.sh scripts/restore.sh scripts/check-archive.sh ./scripts/
 RUN mkdir -p .next/cache /data && chown node:node .next/cache /data
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5m --start-interval=2s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --start-interval=2s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
-# Migrations first, after a backup; the server only starts if they succeed.
-CMD ["sh", "-c", "node migrate.mjs && exec node server.js"]
+# Needs the migrated database and the foods, which the service "prepare" in compose.yaml takes care of.
+CMD ["node", "server.js"]

@@ -1,6 +1,3 @@
-import { existsSync } from "node:fs";
-import { rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -36,20 +33,8 @@ async function lastMigration(client: postgres.Sql, schema: string): Promise<numb
   return last?.written ? Number(last.written) : null;
 }
 
-/** Run as a program at container start, before the server. Invalid settings stop the container here. */
-async function migrateAtStart(): Promise<void> {
-  const { DATABASE_URL, DATA_DIR } = parseEnv(process.env);
-  // Docker starts the container again and again if a migration fails. The server has not run in
-  // between, so the first backup is still up to date, and more of them would only fill the disk.
-  const backedUp = join(DATA_DIR, ".backed-up-before-update");
-  await runMigrations(DATABASE_URL, {
-    beforeUpdate: async () => {
-      if (existsSync(backedUp)) return;
-      await runBackup(databaseVariables(DATABASE_URL));
-      await writeFile(backedUp, "");
-    },
-  });
-  await rm(backedUp, { force: true });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  // Run as a program before the server starts. Invalid settings stop the start here.
+  const { DATABASE_URL } = parseEnv(process.env);
+  await runMigrations(DATABASE_URL, { beforeUpdate: () => runBackup(databaseVariables(DATABASE_URL)) });
 }
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await migrateAtStart();

@@ -11,9 +11,9 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/tellerwoche restore.XXXXXX")
 export BACKUP_DIR="$work/backups"
 export POSTGRES_PASSWORD="database-password-$$" APP_URL="http://localhost:3000" APP_PORT=0
 export AUTH_SECRET="auth-secret-for-this-test-only-$$" SETUP_TOKEN="setup-token-for-this-test-only-$$"
-unset AUTH_SECRET_PREVIOUS TRUSTED_PROXIES ANTHROPIC_API_KEY AI_MODEL
-# Not the owner's .env.
-export COMPOSE_DISABLE_ENV_FILE=1
+unset AUTH_SECRET_PREVIOUS TRUSTED_PROXIES ANTHROPIC_API_KEY AI_MODEL APP_BIND COMPOSE_PROFILES
+# Not the owner's .env or override file.
+export COMPOSE_DISABLE_ENV_FILE=1 COMPOSE_FILE=compose.yaml
 
 step() { printf '\n== %s\n' "$1"; }
 fail() {
@@ -53,6 +53,7 @@ refuses() {
 }
 
 mkdir -m 777 "$BACKUP_DIR"
+mkdir -m 555 "$work/closed"
 docker compose build --quiet
 
 step "An installation that is one migration behind"
@@ -65,7 +66,7 @@ node -e '
   writeFileSync(file, JSON.stringify(journal));
 ' "$work/drizzle/meta/_journal.json"
 total=$(find drizzle -maxdepth 1 -name '*.sql' | wc -l | tr -d ' ')
-docker compose run --rm -T -v "$work/drizzle:/app/drizzle:ro" app node migrate.mjs
+docker compose run --rm -T -v "$work/drizzle:/app/drizzle:ro" prepare node migrate.mjs
 [[ $(migrations) == $((total - 1)) ]] || fail "the old installation is not one migration behind"
 [[ $(backups) == 0 ]] || fail "an empty database was backed up"
 sql "insert into household (id, name) values ('00000000-0000-4000-8000-000000000001', 'Zuhause');
@@ -76,17 +77,23 @@ sql "insert into household (id, name) values ('00000000-0000-4000-8000-000000000
     values ('x', '00000000-0000-4000-8000-000000000002', now() + interval '1 day');
   insert into access_token (household_id, kind, token_hash, expires_at)
     values ('00000000-0000-4000-8000-000000000001', 'invite', 'x', now() + interval '7 days');"
-docker compose run --rm -T app sh -c 'mkdir -p "/data/images/a folder" && echo image > "/data/images/a folder/ä.txt"'
+docker compose run --rm --no-deps -T app sh -c 'mkdir -p "/data/images/a folder" && echo image > "/data/images/a folder/ä.txt"'
 
 step "No migration without its backup"
-if output=$(docker compose run --rm -T -v "$work/backups:/backups:ro" app node migrate.mjs 2>&1); then
+if output=$(docker compose run --rm -T -v "$work/backups:/backups:ro" prepare node migrate.mjs 2>&1); then
   fail "the update went on without a backup"
 fi
+if BACKUP_DIR="$work/closed" docker compose up --detach >/dev/null 2>&1; then
+  fail "the app started without its migrations"
+fi
+[[ -z $(docker compose ps --quiet --status running app) ]] || fail "the app runs without its migrations"
 [[ $output == *"not writable"* ]] || fail "the reason is missing: $output"
 [[ $(migrations) == $((total - 1)) ]] || fail "a migration ran although its backup failed"
 
-step "Backup, then migration, then start"
+step "Backup, then migration, then foods, then start"
 docker compose up --detach --wait
+[[ $(sql 'select count(*) > 1000 from food') == t ]] || fail "the foods are missing"
+if docker compose exec -T app touch /backups/x 2>/dev/null; then fail "the app can write to the backups"; fi
 [[ $(migrations) == "$total" ]] || fail "the migration did not run"
 # The one before the migration, which also counts for this night.
 [[ $(backups) == 1 ]] || fail "expected one backup, found $(backups)"
