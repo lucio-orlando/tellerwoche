@@ -9,6 +9,7 @@ This is the guide for whoever runs the server.
 - A server with Docker Engine 28 or newer and Docker Compose 2.33.1 or newer.
 - A domain or subdomain, for example `essen.example.ch`. The app needs an address of its own, without a path behind it.
 - One way for visitors to reach it: a reverse proxy you already run, the included Caddy, or a tunnel.
+- Outgoing connections for the app: DNS, and ports 80 and 443 to import recipes.
 
 ## First start
 
@@ -111,6 +112,36 @@ The included [Caddyfile](Caddyfile) keeps the secrets of links out of the logs, 
 
 A tunnel needs no open ports, and also works if your provider gives you no public address. With Cloudflare Tunnel, run `cloudflared` on the server, point it to `http://localhost:3000` and set `TRUSTED_PROXIES=127.0.0.1`. HTTPS then ends at the provider of the tunnel, which can read everything, including passwords.
 
+### Optional: keep the app away from the home network
+
+To import a recipe, the app opens an address somebody typed in. It refuses private addresses itself, but it cannot know the public address of your router, and some routers show their login page there to devices at home. A firewall rule on the Docker host closes that gap, and would also hold back an intruder who got into the app.
+
+This is for Linux with Docker's usual iptables rules. Set the first two values; the router is often also the DNS server, which must stay reachable:
+
+```sh
+dns=192.168.1.1        # the DNS server in the home network
+public=203.0.113.7     # the public address of the router
+bridge=br-$(docker network inspect -f '{{slice .Id 0 12}}' tellerwoche_default)
+
+for target in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 "$public"; do
+  sudo iptables -I DOCKER-USER -i "$bridge" ! -o "$bridge" -d "$target" -j REJECT
+done
+for protocol in udp tcp; do
+  sudo iptables -I DOCKER-USER -i "$bridge" -d "$dns" -p "$protocol" --dport 53 -j RETURN
+done
+# Answers to the proxy and to visitors.
+sudo iptables -I DOCKER-USER -i "$bridge" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+```
+
+Then check that the first command fails and the second one prints 200:
+
+```sh
+docker compose exec app node -e "fetch('http://192.168.1.1', { signal: AbortSignal.timeout(5000) }).then((r) => console.log(r.status))"
+docker compose exec app node -e "fetch('https://example.com').then((r) => console.log(r.status))"
+```
+
+The rules are gone after a restart of the server, no longer match after `docker compose down`, and need a new `public` whenever that address changes. They do not cover services on the Docker host itself, nor the way through a proxy's network that the app has joined.
+
 ## Updating
 
 ```sh
@@ -132,7 +163,7 @@ To go back to an older version after its database has been updated, check out th
 
 ## Backups
 
-Every night at 03:00 Zurich time, the `backup` service writes `backup-YYYYMMDD-HHMMSS.tar.gz` with the database and all images to `backups/`. If the server was off, it catches up as soon as it runs again. After a success, backups older than 14 days are deleted. For another folder, set `BACKUP_DIR` in `.env`; it needs the same owner.
+Every night at 03:00 Zurich time, the `backup` service writes `backup-YYYYMMDD-HHMMSS.tar.gz` with the database and all images to `backups/`. If the server was off, it catches up as soon as it runs again. A picture that is saved or deleted during those seconds may be missing or left over. After a success, backups older than 14 days are deleted. For another folder, set `BACKUP_DIR` in `.env`; it needs the same owner.
 
 Every archive is read back completely before it counts. If a backup fails, the service tries again every hour.
 
@@ -179,6 +210,10 @@ On a new server:
 If `AUTH_SECRET` is lost, people with two-factor sign-in cannot get in. Help the first administrator with `--disable-two-factor`, as described next.
 
 `scripts/test-restore.sh` proves on your machine that backup and restore work. It uses an installation of its own, which it removes again, and ends with `restore ok`.
+
+## Development
+
+Outside Docker, set `DATA_DIR` to a writable folder; the default `/data` only exists in the container.
 
 ## An administrator cannot sign in
 
