@@ -1,0 +1,104 @@
+import { sql } from "drizzle-orm";
+import { db } from "@/db/client";
+import { rateLimit } from "@/db/schema/security";
+import type { Client } from "./client";
+import { recordEvent } from "./security-events";
+
+export class RateLimitedError extends Error {
+  constructor() {
+    super("Too many attempts");
+  }
+}
+
+type Executor = Pick<typeof db, "execute">;
+type Limit = { key: string; max: number; windowSec: number };
+
+const timestamp = (at: Date) => sql`${at.toISOString()}::timestamptz`;
+
+/**
+ * Counts one attempt unless `max` were already made within the window, and reports whether it was
+ * allowed. A single statement, so simultaneous attempts cannot slip past. Refused attempts do not
+ * count, so waiting always helps.
+ */
+async function recordAttempt(executor: Executor, { key, max, windowSec }: Limit, now: Date): Promise<boolean> {
+  const windowStart = timestamp(new Date(now.getTime() - windowSec * 1000));
+  const windowEnd = timestamp(new Date(now.getTime() + windowSec * 1000));
+  const recent = sql`array(select a from unnest(${rateLimit.attempts}) a where a > ${windowStart})`;
+  const allowed = await executor.execute(sql`
+    insert into ${rateLimit} (key, attempts, expires_at)
+    values (${key}, array[${timestamp(now)}], ${windowEnd})
+    on conflict (key) do update
+      set attempts = ${recent} || ${timestamp(now)}, expires_at = excluded.expires_at
+      where cardinality(${recent}) < ${max}
+    returning 1`);
+  return allowed.length > 0;
+}
+
+export async function enforceRateLimit(key: string, max: number, windowSec: number): Promise<void> {
+  await reserveAttempt([{ key, max, windowSec }]);
+}
+
+/**
+ * Counts an attempt against all limits, or against none and throws if one is reached. Call it before
+ * the check it protects, so that parallel requests cannot all pass. The returned function takes the
+ * attempt back, for limits that only count failures.
+ */
+export async function reserveAttempt(
+  limits: Limit[],
+  who: { userId?: string; address?: string | null } = {},
+): Promise<() => Promise<void>> {
+  const now = new Date();
+  await db.execute(sql`
+    delete from ${rateLimit} where key in (
+      select key from ${rateLimit} where expires_at < ${timestamp(now)} for update skip locked
+    )`);
+  try {
+    await db.transaction(async (tx) => {
+      for (const limit of limits) if (!(await recordAttempt(tx, limit, now))) throw new ReachedLimit(limit);
+    });
+  } catch (error) {
+    if (!(error instanceof ReachedLimit)) throw error;
+    // Once per limit and window, or a flood of attempts would become a flood of events.
+    const { key, windowSec } = error.limit;
+    if (await recordAttempt(db, { key: `event:${key}`, max: 1, windowSec }, now)) await recordEvent("limit_reached", who);
+    throw new RateLimitedError();
+  }
+
+  return async () => {
+    const position = sql`array_position(attempts, ${timestamp(now)})`;
+    for (const { key } of limits) {
+      await db.execute(sql`
+        update ${rateLimit} set attempts = attempts[:${position} - 1] || attempts[${position} + 1:]
+        where key = ${key} and ${position} is not null`);
+    }
+  };
+}
+
+class ReachedLimit extends Error {
+  constructor(readonly limit: Limit) {
+    super("Limit reached");
+  }
+}
+
+export const WINDOW_SEC = 15 * 60;
+
+/**
+ * Login attempts that do not end in a session. The email alone has a high limit, because a low one
+ * would let a stranger lock its owner out. Clients without a known address share one high count.
+ */
+export function loginLimits(emailKey: string, { address }: Client): Limit[] {
+  const limit = (key: string, max: number) => ({ key: `login:${key}`, max, windowSec: WINDOW_SEC });
+  return address
+    ? [limit(address, 30), limit(`${emailKey}:${address}`, 10), limit(emailKey, 100)]
+    : [limit("unknown", 300), limit(emailKey, 100)];
+}
+
+/** Limits a public form by client address. */
+export async function limitClient(action: string, { address }: Client): Promise<void> {
+  const limit = { key: `${action}:${address ?? "unknown"}`, max: address ? 10 : 100, windowSec: WINDOW_SEC };
+  await reserveAttempt([limit], { address });
+}
+
+/** Limits wrong passwords or codes of one user, wherever they come from. */
+export const reserveUserAttempt = (kind: "code" | "confirmation", userId: string, address?: string | null) =>
+  reserveAttempt([{ key: `${kind}:${userId}`, max: 10, windowSec: WINDOW_SEC }], { userId, address });
