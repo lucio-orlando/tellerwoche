@@ -42,6 +42,7 @@ import {
   signIn,
   startDatabase,
   tokenOf,
+  untilBlocked,
   whileLocked,
 } from "./auth-helpers";
 import { Browser } from "./browser";
@@ -583,6 +584,17 @@ describe("passwords", () => {
       await acceptInvitation(guest(links.beatsInvitation, { email: "c@example.ch" }));
     });
 
+    test("the server command voids all of them if it turns off two-factor login for a lost phone", async () => {
+      const links = await linksOfEveryKind();
+      const { url } = await createAdminResetLink(admin.email, { disableTwoFactor: true });
+      for (const token of [links.own, links.fromBeat, links.forBeat, links.fromServer]) {
+        await refused(resetPassword({ token, password: PASSWORD }));
+      }
+      await refused(acceptInvitation(guest(links.invitation, { email: "c@example.ch" })));
+      await acceptInvitation(guest(links.beatsInvitation, { email: "c@example.ch" }));
+      await resetPassword({ token: tokenOf(url), password: NEW_PASSWORD });
+    });
+
     test("links are void once their issuer is removed", async () => {
       const links = await linksOfEveryKind();
       await db.delete(user).where(eq(user.id, links.anna.userId));
@@ -661,6 +673,27 @@ describe("passwords", () => {
       // The first reset voids what its account issued, which includes the other link.
       expect([first, second].filter((result) => result === "done")).toHaveLength(1);
       expect(first === "done" ? second : first).toBeInstanceOf(InvalidTokenError);
+    });
+
+    test("a reset leaves alone a link that another administrator creates meanwhile", async () => {
+      const anna = await setupAdmin();
+      const beat = await secondAdmin(anna);
+      // Anna's reset locks this one, and Beat's password change wants it too.
+      await createResetLink(anna, beat.userId);
+      const token = tokenOf((await createAdminResetLink(admin.email)).url);
+      const { hashPassword } = passwords;
+      let beatsChange: Promise<unknown> | undefined;
+      vi.spyOn(passwords, "hashPassword").mockImplementationOnce(async (password) => {
+        await createResetLink(beat, anna.userId);
+        // Links are locked in the order of their IDs, so Beat holds the new one while waiting.
+        await db.execute(sql`
+          update access_token set id = '00000000-0000-4000-8000-000000000000' where issued_by = ${beat.userId}`);
+        beatsChange = outcome(changePassword(beat, { password: OWNERS }));
+        await untilBlocked();
+        return hashPassword(password);
+      });
+      expect(await outcome(resetPassword({ token, password: OWNERS }))).toBe("done");
+      expect(await beatsChange).toBe("done");
     });
 
     test("two administrators can create reset links for each other", async () => {

@@ -3,9 +3,9 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { loginChallenge, user } from "@/db/schema/auth";
-import { accessToken, household, person } from "@/db/schema/people";
+import { household, person } from "@/db/schema/people";
 import { env } from "@/env";
-import { claimToken, InvalidTokenError, lockLinks, resetLinkUser } from "./access-tokens";
+import { claimToken, InvalidTokenError, lockLinks, resetLinkUser, voidLinks } from "./access-tokens";
 import { type Client, UNKNOWN_CLIENT } from "./client";
 import { whenConfirmed } from "./confirmation";
 import { emailInput, nameInput, passwordInput } from "./credentials";
@@ -78,18 +78,18 @@ export async function acceptInvitation(input: z.input<typeof acceptInput>, clien
 }
 
 /**
- * Sets a new password and signs the user out everywhere. Two-factor login stays on. All other reset
- * links for this account are void.
+ * Sets a new password and signs the user out everywhere. Two-factor login stays on. All other open
+ * links that this account issued or could use are void.
  */
 export async function resetPassword(input: z.input<typeof resetInput>, client: Client = UNKNOWN_CLIENT): Promise<void> {
   const { token, password } = resetInput.parse(input);
   const userId = await db.transaction(async (tx) => {
     const locked = await lockUser(tx, await resetLinkUser(tx, token));
     if (!locked) throw new InvalidTokenError();
-    await lockLinks(tx, locked.id);
-    await claimToken(tx, "reset", token);
+    const links = await lockLinks(tx, locked.id);
+    const claimed = await claimToken(tx, "reset", token);
     await setPassword(tx, locked, password);
-    await tx.delete(accessToken).where(and(eq(accessToken.userId, locked.id), isNull(accessToken.usedAt)));
+    await voidLinks(tx, links.filter(({ id }) => id !== claimed.id));
     await endSessions(tx, locked.id);
     return locked.id;
   });
@@ -97,22 +97,24 @@ export async function resetPassword(input: z.input<typeof resetInput>, client: C
 }
 
 /**
- * Changes the member's own password and signs out their other devices. Reset links from others keep
- * working: if someone made this change on a stolen device, they are how the owner gets back in.
+ * Changes the member's own password, signs out their other devices and voids the links they issued.
+ * Reset links from others keep working: if someone made this change on a stolen device, they are how
+ * the owner gets back in.
  */
 export async function changePassword(ctx: MemberCtx, input: { password: string }): Promise<void> {
   const password = passwordInput.parse(input.password);
   await whenConfirmed(ctx, async (tx, locked) => {
-    await lockLinks(tx, locked.id);
+    const links = await lockLinks(tx, locked.id);
     await setPassword(tx, locked, password);
+    await voidLinks(tx, links.filter(({ issuedBy }) => issuedBy === locked.id));
     await endSessions(tx, ctx.userId, ctx.sessionId);
   });
   await recordEvent("password_changed", { userId: ctx.userId });
 }
 
 /**
- * Also voids what may come from someone who knew the old password: logins that wait for a code, a
- * two-factor setup that was not confirmed yet, and all open links this account issued.
+ * Also voids what may come from someone who knew the old password: logins that wait for a code, and a
+ * two-factor setup that was not confirmed yet. The callers void open links.
  */
 async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: LockedUser, password: string): Promise<void> {
   assertStrongPassword(password, email);
@@ -121,7 +123,6 @@ async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: Locked
     .set({ passwordHash: await hashPassword(password), ...(!totpEnabledAt && TWO_FACTOR_OFF) })
     .where(eq(user.id, id));
   await tx.delete(loginChallenge).where(eq(loginChallenge.userId, id));
-  await tx.delete(accessToken).where(and(eq(accessToken.issuedBy, id), isNull(accessToken.usedAt)));
 }
 
 async function createUser(tx: Transaction, { email, password }: { email: string; password: string }): Promise<string> {

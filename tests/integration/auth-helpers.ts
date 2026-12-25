@@ -104,4 +104,16 @@ export async function whileLocked(
   });
 }
 
+/** Resolves once a query of this test file waits for a lock. */
+export const untilBlocked = () =>
+  vi.waitUntil(
+    async () =>
+      (
+        await db.execute(sql`
+          select 1 from pg_stat_activity
+          where application_name = current_setting('application_name') and cardinality(pg_blocking_pids(pid)) > 0`)
+      ).length > 0,
+    { timeout: 4000, interval: 20 },
+  );
+
 export const LOCK_USERS = sql`select 1 from "user" for update`;

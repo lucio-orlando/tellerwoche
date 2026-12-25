@@ -14,7 +14,8 @@ const SERVER_URL = "postgres://test:test@127.0.0.1:54329/test";
  */
 export async function createTestDatabase(migrationsFolder = "drizzle") {
   const schema = `test_${randomBytes(8).toString("hex")}`;
-  const url = `${SERVER_URL}?search_path=${schema}`;
+  // The name tells the connections of different test files apart.
+  const url = `${SERVER_URL}?search_path=${schema}&application_name=${schema}`;
 
   // drizzle-kit writes "public". into references and types, which would escape the schema.
   const folder = await mkdtemp(join(tmpdir(), "migrations-"));

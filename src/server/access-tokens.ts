@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, isNull, or } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { user } from "@/db/schema/auth";
@@ -13,6 +13,7 @@ import { sha256 } from "./hash";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
 import { TWO_FACTOR_OFF } from "./two-factor";
+import { lockUser } from "./user-lock";
 
 /** The token is unknown, expired, already used or meant for something else. */
 export class InvalidTokenError extends Error {
@@ -62,7 +63,8 @@ export async function createResetLink(ctx: MemberCtx, userId: string): Promise<{
 
 /**
  * For scripts/reset-admin.ts, whose user already controls the server. Not for use in requests.
- * Two-factor login only goes off if asked for, which is meant for a lost phone.
+ * Two-factor login only goes off if asked for, which is meant for a lost phone. All other open links
+ * of the account are void then as well.
  */
 export async function createAdminResetLink(
   email: string,
@@ -76,6 +78,9 @@ export async function createAdminResetLink(
   if (!target) throw new NotFoundError();
   const link = await db.transaction(async (tx) => {
     if (disableTwoFactor) {
+      // The phone may be in the wrong hands, so nothing that was created on it stays valid.
+      await lockUser(tx, target.userId);
+      await voidLinks(tx, await lockLinks(tx, target.userId));
       await tx.update(user).set(TWO_FACTOR_OFF).where(eq(user.id, target.userId));
       await endSessions(tx, target.userId);
     }
@@ -109,16 +114,24 @@ export async function resetLinkUser(tx: Transaction, token: string): Promise<str
 }
 
 /**
- * Locks the open links that a locked user issued or can use. Two administrators may reset at once
- * with links from each other, so the order has to be the same for everyone.
+ * Locks the open links that a locked user issued or can use, and returns them. Two administrators
+ * may reset at once with links from each other, so the order has to be the same for everyone.
+ *
+ * To void links, pass only these to `voidLinks`. Another administrator can create one meanwhile, and
+ * waiting for that one out of order would block both.
  */
-export async function lockLinks(tx: Transaction, userId: string): Promise<void> {
-  await tx
-    .select({ id: accessToken.id })
+export function lockLinks(tx: Transaction, userId: string): Promise<{ id: string; issuedBy: string | null }[]> {
+  return tx
+    .select({ id: accessToken.id, issuedBy: accessToken.issuedBy })
     .from(accessToken)
     .where(and(or(eq(accessToken.userId, userId), eq(accessToken.issuedBy, userId)), isNull(accessToken.usedAt)))
     .orderBy(accessToken.id)
     .for("update");
+}
+
+export async function voidLinks(tx: Transaction, links: { id: string }[]): Promise<void> {
+  const ids = links.map(({ id }) => id);
+  await tx.delete(accessToken).where(inArray(accessToken.id, ids));
 }
 
 /** Marks the token as used. If the transaction fails later, the token stays usable. */
