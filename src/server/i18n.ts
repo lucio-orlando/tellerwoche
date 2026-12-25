@@ -8,11 +8,9 @@ import { describeError } from "./errors";
 
 /** Language and texts for this request, for server components. Client components use `useI18n`. */
 export async function getI18n(): Promise<I18n> {
-  const locale = chooseLocale({
-    stored: await storedLocale(),
-    cookie: (await cookies()).get(cookieName("locale"))?.value,
-    acceptLanguage: (await headers()).get("accept-language"),
-  });
+  const cookie = (await cookies()).get(cookieName("locale"))?.value;
+  const acceptLanguage = (await headers()).get("accept-language");
+  const locale = chooseLocale({ stored: await storedLocale(), cookie, acceptLanguage });
   return { locale, t: messages[locale] };
 }
 

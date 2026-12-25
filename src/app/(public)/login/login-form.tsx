@@ -1,8 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
+import { FormBody } from "@/forms/action-form";
+import { EmailField } from "@/forms/fields";
 import { useI18n } from "@/i18n/client";
-import { EmailField, Field, FormBody } from "@/forms/fields";
+import { buttonClass } from "@/ui/button";
+import { PageHeader } from "@/ui/page-header";
+import { PasswordField } from "@/ui/password-field";
+import { TextField } from "@/ui/text-field";
 import { codeAction, loginAction, type LoginState } from "./actions";
 
 /** One form for both steps, so that an error in the second can lead back to the first. */
@@ -12,37 +17,50 @@ export function LoginForm() {
     (previous: LoginState, form: FormData) => (form.has("code") ? codeAction : loginAction)(previous, form),
     {},
   );
-  const isCode = state.step === "code";
+  if (state.step === "code") {
+    return (
+      <>
+        <PageHeader title={t.login.codeTitle} />
+        <form action={dispatch} key="code" className="grid gap-3">
+          <FormBody state={state} pending={pending} submit={t.login.codeSubmit}>
+            {(field) => (
+              <TextField
+                label={t.fields.code}
+                hint={t.fields.codeHint}
+                autoComplete="one-time-code"
+                autoCapitalize="none"
+                maxLength={20}
+                autoFocus
+                {...field("code")}
+              />
+            )}
+          </FormBody>
+          {/* A full page load, which forgets the first step. */}
+          <a href="/login" className={buttonClass("secondary")}>
+            {t.login.startOver}
+          </a>
+        </form>
+      </>
+    );
+  }
   return (
     <>
-      <h1>{isCode ? t.login.codeTitle : t.login.title}</h1>
-      <form action={dispatch} key={state.step}>
-        <FormBody state={state} pending={pending} submit={isCode ? t.login.codeSubmit : t.login.submit}>
-          {isCode ? (
-            <Field
-              label={t.fields.code}
-              hint={t.fields.codeHint}
-              name="code"
-              autoComplete="one-time-code"
-              autoCapitalize="none"
-              maxLength={20}
-              autoFocus
-            />
-          ) : (
+      <PageHeader title={t.login.title} />
+      <form action={dispatch} key="password">
+        <FormBody state={state} pending={pending} submit={t.login.submit}>
+          {(field) => (
             <>
-              <EmailField value={state.values?.email} />
-              <Field
+              <EmailField {...field("email")} />
+              <PasswordField
                 label={t.fields.password}
-                name="password"
-                type="password"
                 autoComplete="current-password"
                 maxLength={128}
+                {...field("password")}
               />
             </>
           )}
         </FormBody>
       </form>
-      {isCode && <a href="/login">{t.login.startOver}</a>}
     </>
   );
 }

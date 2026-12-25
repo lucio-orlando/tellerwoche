@@ -1,32 +1,28 @@
 "use client";
 
+import { ActionForm } from "@/forms/action-form";
+import { EmailField, NameField, NewPasswordField } from "@/forms/fields";
 import { useI18n } from "@/i18n/client";
+import { PasswordField } from "@/ui/password-field";
+import { TextField } from "@/ui/text-field";
 import { setupAction } from "../actions";
-import { ActionForm, EmailField, Field, NewPasswordField } from "@/forms/fields";
 
 export function SetupForm() {
   const { t } = useI18n();
   return (
     <ActionForm action={setupAction} submit={t.setup.submit}>
-      {(values) => (
+      {(field) => (
         <>
-          <Field
+          <PasswordField
             label={t.fields.setupToken}
             hint={t.fields.setupTokenHint}
-            name="setupToken"
-            type="password"
             autoComplete="off"
+            {...field("setupToken")}
           />
-          <Field
-            label={t.fields.householdName}
-            name="householdName"
-            autoComplete="off"
-            maxLength={100}
-            defaultValue={values.householdName}
-          />
-          <Field label={t.fields.name} name="name" autoComplete="name" maxLength={100} defaultValue={values.name} />
-          <EmailField value={values.email} />
-          <NewPasswordField />
+          <TextField label={t.fields.householdName} autoComplete="off" maxLength={100} {...field("householdName")} />
+          <NameField {...field("name")} />
+          <EmailField {...field("email")} />
+          <NewPasswordField label={t.fields.password} {...field("password")} />
         </>
       )}
     </ActionForm>
