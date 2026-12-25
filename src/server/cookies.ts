@@ -32,5 +32,8 @@ export function sessionCookies({ access, refresh }: Tokens) {
 
 export const challengeCookie = (challenge: string) => cookie("login_challenge", challenge, CHALLENGE_SEC);
 
-/** Replaces a cookie with an expired one. */
-export const expiredCookie = (name: CookieName) => cookie(name, "", 0);
+/**
+ * Replaces a cookie with an expired one. Next.js sends cookies of the proxy a second time without
+ * `Max-Age=0`, which would keep an empty cookie. It does repeat the date.
+ */
+export const expiredCookie = (name: CookieName) => ({ ...cookie(name, "", 0), expires: new Date(0) });

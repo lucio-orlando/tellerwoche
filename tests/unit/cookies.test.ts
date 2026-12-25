@@ -1,12 +1,16 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-async function cookiesFor(appUrl: string) {
+async function loadFor(appUrl: string) {
   vi.resetModules();
   vi.stubEnv("DATABASE_URL", "postgres://user:password@localhost:5432/meal");
   vi.stubEnv("APP_URL", appUrl);
   vi.stubEnv("AUTH_SECRET", "a".repeat(32));
   vi.stubEnv("SETUP_TOKEN", "s".repeat(32));
-  const { sessionCookies } = await import("@/server/cookies");
+  return import("@/server/cookies");
+}
+
+async function cookiesFor(appUrl: string) {
+  const { sessionCookies } = await loadFor(appUrl);
   return sessionCookies({ access: "a", refresh: { token: "r", expiresAt: new Date(Date.now() + 60_500) } });
 }
 
@@ -28,4 +32,14 @@ test("on http://localhost they work without Secure", async () => {
     ["access_token", false, true],
     ["refresh_token", false, true],
   ]);
+});
+
+test("removed cookies also carry a past date, because Next.js can lose Max-Age=0", async () => {
+  const { expiredCookie } = await loadFor("https://essen.example.ch");
+  expect(expiredCookie("refresh_token")).toMatchObject({
+    name: "__Host-refresh_token",
+    value: "",
+    maxAge: 0,
+    expires: new Date(0),
+  });
 });
