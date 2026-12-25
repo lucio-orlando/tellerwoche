@@ -6,6 +6,7 @@ import { db } from "@/db/client";
 import { session } from "@/db/schema/auth";
 import { type Client, UNKNOWN_CLIENT } from "./client";
 import { sha256 } from "./hash";
+import { idInput } from "./ids";
 import { keysFor } from "./keys";
 import { recordEvent } from "./security-events";
 
@@ -132,7 +133,7 @@ export async function verifyAccessToken(token: string, { validForSec = 0 } = {})
         requiredClaims: ["exp"],
         currentDate: new Date(Date.now() + validForSec * 1000),
       });
-      const claims = z.object({ sub: z.uuid(), sid: z.uuid() }).safeParse(payload);
+      const claims = z.object({ sub: idInput, sid: idInput }).safeParse(payload);
       return claims.success ? { userId: claims.data.sub, sessionId: claims.data.sid } : null;
     } catch (error) {
       if (!(error instanceof errors.JOSEError)) throw error;

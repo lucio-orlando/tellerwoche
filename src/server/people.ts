@@ -6,6 +6,7 @@ import type { Macros } from "@/domain/nutrition";
 import { nameInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { ForbiddenError, NotFoundError } from "./errors";
+import { idInput } from "./ids";
 
 /** What a person aims for each day. Every goal can be left out. */
 export type Goals = { [K in keyof Macros]: number | null };
@@ -44,7 +45,7 @@ export async function listPeople(ctx: MemberCtx): Promise<PersonView[]> {
 
 /** Adds a person without a login, or renames one. Members can only rename themselves. */
 export async function savePerson(ctx: MemberCtx, input: { id?: string; name: string }): Promise<string> {
-  const { id, name } = z.object({ id: z.uuid().optional(), name: nameInput }).parse(input);
+  const { id, name } = z.object({ id: idInput.optional(), name: nameInput }).parse(input);
   if (ctx.role !== "admin" && id !== ctx.personId) throw new ForbiddenError();
   if (!id) {
     const [added] = await db
@@ -63,7 +64,7 @@ export async function getManagedGoals(
   ctx: MemberCtx,
   personId: string,
 ): Promise<{ goals: Goals; isVisible: boolean | null }> {
-  const target = inHousehold(ctx, z.uuid().parse(personId));
+  const target = inHousehold(ctx, idInput.parse(personId));
   const [found] = await db.select().from(person).where(and(target, isManagedBy(ctx)));
   if (!found) throw await refusal(target);
   return { goals: goalsOf(found), isVisible: found.goalsVisible };
@@ -86,7 +87,7 @@ export async function needsWelcome(ctx: MemberCtx): Promise<boolean> {
 
 /** The update checks for itself who may do this, as someone may get a login at the same moment. */
 async function changeGoals(ctx: MemberCtx, personId: string, change: Partial<typeof person.$inferInsert>) {
-  const target = inHousehold(ctx, z.uuid().parse(personId));
+  const target = inHousehold(ctx, idInput.parse(personId));
   const changed = await db
     .update(person)
     .set(change)

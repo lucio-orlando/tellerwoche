@@ -10,6 +10,7 @@ import { emailInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { ForbiddenError, NotFoundError } from "./errors";
 import { sha256 } from "./hash";
+import { idInput } from "./ids";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
 import { TWO_FACTOR_OFF } from "./two-factor";
@@ -30,7 +31,7 @@ const LINKS = {
 
 /** Invites a new person, or gives an existing person without a login the chance to create one. */
 export async function createInvitation(ctx: MemberCtx, input: { personId?: string }): Promise<{ url: string }> {
-  const { personId } = z.object({ personId: z.uuid().optional() }).parse(input);
+  const { personId } = z.object({ personId: idInput.optional() }).parse(input);
   const invite = async (tx: Transaction) => {
     if (personId) {
       const [target] = await tx
@@ -91,7 +92,7 @@ export async function revokeInvitation(ctx: MemberCtx, id: string): Promise<void
     .delete(accessToken)
     .where(
       and(
-        eq(accessToken.id, z.uuid().parse(id)),
+        eq(accessToken.id, idInput.parse(id)),
         eq(accessToken.householdId, ctx.householdId),
         eq(accessToken.kind, "invite"),
         isNull(accessToken.usedAt),
@@ -103,7 +104,7 @@ export async function revokeInvitation(ctx: MemberCtx, id: string): Promise<void
 }
 
 export async function createResetLink(ctx: MemberCtx, userId: string): Promise<{ url: string }> {
-  const targetId = z.uuid().parse(userId);
+  const targetId = idInput.parse(userId);
   const issue = async (tx: Transaction) => {
     const [target] = await tx
       .select({ id: user.id })

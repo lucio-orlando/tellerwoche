@@ -7,6 +7,7 @@ import { lockLinks, voidLinks } from "./access-tokens";
 import { whenConfirmed } from "./confirmation";
 import type { MemberCtx } from "./ctx";
 import { ForbiddenError, NotFoundError } from "./errors";
+import { idInput } from "./ids";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
 import { TWO_FACTOR_OFF, TwoFactorStateError } from "./two-factor";
@@ -88,7 +89,7 @@ async function changeLogin<T>(
   userId: string,
   change: (tx: Transaction, target: Target) => Promise<T>,
 ): Promise<T> {
-  const targetId = z.uuid().parse(userId);
+  const targetId = idInput.parse(userId);
   if (targetId === ctx.userId) throw new ForbiddenError();
   const changeTarget = async (tx: Transaction) => {
     const [target] = await tx

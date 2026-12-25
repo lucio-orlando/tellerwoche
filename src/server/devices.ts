@@ -1,8 +1,8 @@
 import { and, desc, eq, gt } from "drizzle-orm";
-import { z } from "zod";
 import { db } from "@/db/client";
 import { session } from "@/db/schema/auth";
 import type { MemberCtx } from "./ctx";
+import { idInput } from "./ids";
 import { recordEvent } from "./security-events";
 import { endSessions } from "./session";
 import { lockUser } from "./user-lock";
@@ -28,7 +28,7 @@ export async function listDevices(ctx: MemberCtx): Promise<Device[]> {
 export async function endDevice(ctx: MemberCtx, id: string): Promise<void> {
   const ended = await db
     .delete(session)
-    .where(and(eq(session.id, z.uuid().parse(id)), eq(session.userId, ctx.userId)))
+    .where(and(eq(session.id, idInput.parse(id)), eq(session.userId, ctx.userId)))
     .returning({ id: session.id });
   if (ended.length > 0) await recordEvent("device_ended", { userId: ctx.userId });
 }
