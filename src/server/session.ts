@@ -1,0 +1,160 @@
+import { createHash, randomBytes } from "node:crypto";
+import { and, eq, gt, lt, ne, or, sql } from "drizzle-orm";
+import { errors, jwtVerify, SignJWT } from "jose";
+import { z } from "zod";
+import { db } from "@/db/client";
+import { session } from "@/db/schema/auth";
+import type { Client } from "./client";
+import { keysFor } from "./keys";
+import { recordEvent } from "./security-events";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const ACCESS_TOKEN_SEC = 15 * 60;
+/** Between the right password and the code. */
+export const CHALLENGE_SEC = 5 * 60;
+/** Without use, a session ends after this time. */
+const IDLE_MS = 30 * DAY_MS;
+/** Even with use, a session ends after this time. */
+const ABSOLUTE_MS = 90 * DAY_MS;
+/** How long the replaced refresh token is still accepted from requests that were already under way. */
+const GRACE_MS = 30 * 1000;
+
+const JWT = { algorithm: "HS256", issuer: "meal-planner", audience: "meal-planner-app" } as const;
+
+/** What the browser gets. `refresh` is missing when only the access token was renewed. */
+export type Tokens = { access: string; refresh?: { token: string; expiresAt: Date } };
+
+export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+// A fast hash suffices for 256 random bits.
+const hashVerifier = (verifier: string) => createHash("sha256").update(verifier).digest("hex");
+const newVerifier = () => randomBytes(32).toString("base64url");
+
+/** Starts a new session. The caller has checked the password, and the code if there is one. */
+export async function createSession(tx: Transaction, userId: string, client: Client): Promise<Tokens> {
+  const now = new Date();
+  await tx.delete(session).where(and(eq(session.userId, userId), lt(session.expiresAt, now)));
+  const verifier = newVerifier();
+  const [created] = await tx
+    .insert(session)
+    .values({
+      userId,
+      verifierHash: hashVerifier(verifier),
+      rotatedAt: now,
+      confirmedAt: now,
+      expiresAt: new Date(now.getTime() + IDLE_MS),
+      userAgent: client.userAgent,
+      createdAt: now,
+    })
+    .returning();
+  return {
+    access: await signAccessToken(userId, created!.id),
+    refresh: { token: `${created!.id}:${verifier}`, expiresAt: created!.expiresAt },
+  };
+}
+
+/**
+ * Trades a refresh token (`session:verifier`) for new tokens. Every token is replaced on first use.
+ * If a replaced one shows up again later, someone copied it, and the session ends for both holders.
+ */
+export async function refreshSession(token: string): Promise<Tokens | null> {
+  const presented = parseRefreshToken(token);
+  if (!presented) return null;
+  const { sessionId, verifierHash } = presented;
+  const now = new Date();
+  const verifier = newVerifier();
+
+  // Of several simultaneous requests, only one finds the token still current.
+  const idleEnd = sql`${new Date(now.getTime() + IDLE_MS).toISOString()}::timestamptz`;
+  const [rotated] = await db
+    .update(session)
+    .set({
+      verifierHash: hashVerifier(verifier),
+      previousVerifierHash: verifierHash,
+      rotatedAt: now,
+      expiresAt: sql`least(${idleEnd}, ${session.createdAt} + ${`${ABSOLUTE_MS} milliseconds`}::interval)`,
+    })
+    .where(and(eq(session.id, sessionId), eq(session.verifierHash, verifierHash), gt(session.expiresAt, now)))
+    .returning();
+  if (rotated) {
+    return {
+      access: await signAccessToken(rotated.userId, sessionId),
+      refresh: { token: `${sessionId}:${verifier}`, expiresAt: rotated.expiresAt },
+    };
+  }
+
+  const [known] = await db
+    .select()
+    .from(session)
+    .where(and(eq(session.id, sessionId), gt(session.expiresAt, now)));
+  if (!known) return null;
+  if (known.previousVerifierHash === verifierHash && now.getTime() - known.rotatedAt.getTime() <= GRACE_MS) {
+    return { access: await signAccessToken(known.userId, sessionId) };
+  }
+  await db.delete(session).where(eq(session.id, sessionId));
+  await recordEvent("refresh_reused", { userId: known.userId });
+  return null;
+}
+
+/** Ends the session a refresh token belongs to, for signing out. */
+export async function endPresentedSession(token: string): Promise<void> {
+  const presented = parseRefreshToken(token);
+  if (!presented) return;
+  const { sessionId, verifierHash } = presented;
+  await db
+    .delete(session)
+    .where(
+      and(
+        eq(session.id, sessionId),
+        or(eq(session.verifierHash, verifierHash), eq(session.previousVerifierHash, verifierHash)),
+      ),
+    );
+}
+
+/** Ends all sessions of a user, except the given one. */
+export async function endSessions(tx: Transaction, userId: string, exceptId?: string): Promise<void> {
+  await tx
+    .delete(session)
+    .where(and(eq(session.userId, userId), exceptId ? ne(session.id, exceptId) : undefined));
+}
+
+/**
+ * The user and session an access token names, or null. This does not say that the session still
+ * exists: `requireMember` checks that. A token about to expire can be refused with `validForSec`.
+ */
+export async function verifyAccessToken(token: string, { validForSec = 0 } = {}) {
+  for (const key of keysFor("access-token")) {
+    try {
+      const { payload } = await jwtVerify(token, key, {
+        algorithms: [JWT.algorithm],
+        issuer: JWT.issuer,
+        audience: JWT.audience,
+        requiredClaims: ["exp"],
+        currentDate: new Date(Date.now() + validForSec * 1000),
+      });
+      const claims = z.object({ sub: z.uuid(), sid: z.uuid() }).safeParse(payload);
+      return claims.success ? { userId: claims.data.sub, sessionId: claims.data.sid } : null;
+    } catch (error) {
+      if (!(error instanceof errors.JOSEError)) throw error;
+    }
+  }
+  return null;
+}
+
+function signAccessToken(userId: string, sessionId: string): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  return new SignJWT({ sid: sessionId })
+    .setProtectedHeader({ alg: JWT.algorithm })
+    .setSubject(userId)
+    .setIssuer(JWT.issuer)
+    .setAudience(JWT.audience)
+    .setIssuedAt(now)
+    .setExpirationTime(now + ACCESS_TOKEN_SEC)
+    .sign(keysFor("access-token")[0]);
+}
+
+function parseRefreshToken(token: string) {
+  const match = /^([0-9a-f-]{36}):([\w-]{43})$/.exec(token);
+  const sessionId = z.uuid().safeParse(match?.[1]);
+  return sessionId.success ? { sessionId: sessionId.data, verifierHash: hashVerifier(match![2]!) } : null;
+}

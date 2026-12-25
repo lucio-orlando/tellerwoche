@@ -1,0 +1,36 @@
+import { env } from "@/env";
+import { ACCESS_TOKEN_SEC, CHALLENGE_SEC, type Tokens } from "./session";
+
+// Over https, the __Host- prefix keeps other subdomains from planting these cookies. Browsers only
+// accept it with Secure, which in turn would not work on http://localhost.
+const secure = () => env.APP_URL.startsWith("https:");
+
+type CookieName = "access_token" | "refresh_token" | "login_challenge";
+
+export const cookieName = (name: CookieName) => `${secure() ? "__Host-" : ""}${name}`;
+
+function cookie(name: CookieName, value: string, maxAge: number) {
+  return {
+    name: cookieName(name),
+    value,
+    httpOnly: true,
+    secure: secure(),
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge,
+  };
+}
+
+export function sessionCookies({ access, refresh }: Tokens) {
+  const cookies = [cookie("access_token", access, ACCESS_TOKEN_SEC)];
+  if (refresh) {
+    const maxAge = Math.floor((refresh.expiresAt.getTime() - Date.now()) / 1000);
+    cookies.push(cookie("refresh_token", refresh.token, maxAge));
+  }
+  return cookies;
+}
+
+export const challengeCookie = (challenge: string) => cookie("login_challenge", challenge, CHALLENGE_SEC);
+
+/** Replaces a cookie with an expired one. */
+export const expiredCookie = (name: CookieName) => cookie(name, "", 0);

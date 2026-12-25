@@ -1,0 +1,31 @@
+import { afterEach, expect, test, vi } from "vitest";
+
+async function cookiesFor(appUrl: string) {
+  vi.resetModules();
+  vi.stubEnv("DATABASE_URL", "postgres://user:password@localhost:5432/meal");
+  vi.stubEnv("APP_URL", appUrl);
+  vi.stubEnv("AUTH_SECRET", "a".repeat(32));
+  vi.stubEnv("SETUP_TOKEN", "s".repeat(32));
+  const { sessionCookies } = await import("@/server/cookies");
+  return sessionCookies({ access: "a", refresh: { token: "r", expiresAt: new Date(Date.now() + 60_500) } });
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+test("over https, cookies are bound to this host", async () => {
+  const shared = { httpOnly: true, secure: true, sameSite: "lax", path: "/" };
+  expect(await cookiesFor("https://essen.example.ch")).toEqual([
+    { name: "__Host-access_token", value: "a", maxAge: 900, ...shared },
+    { name: "__Host-refresh_token", value: "r", maxAge: 60, ...shared },
+  ]);
+});
+
+test("on http://localhost they work without Secure", async () => {
+  const cookies = await cookiesFor("http://localhost:3000");
+  expect(cookies.map(({ name, secure, httpOnly }) => [name, secure, httpOnly])).toEqual([
+    ["access_token", false, true],
+    ["refresh_token", false, true],
+  ]);
+});
