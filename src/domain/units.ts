@@ -1,0 +1,31 @@
+/** The units of an ingredient line. The names are German, like the recipes, and are stored as they are. */
+export const UNITS = [
+  "g", "kg", "ml", "dl", "l", "el", "tl", "prise", "stueck", "zehe", "bund", "dose", "packung",
+] as const;
+export type Unit = (typeof UNITS)[number];
+
+/** An amount or a range. Null if the recipe gives none. */
+export type Quantity = { min: number; max: number } | null;
+
+/** What one unit of a certain food weighs. */
+export type Portion = { unit: Unit; grams: number };
+
+export const GRAMS: Partial<Record<Unit, number>> = { g: 1, kg: 1000 };
+export const MILLILITRES: Partial<Record<Unit, number>> = { ml: 1, dl: 100, l: 1000, el: 15, tl: 5 };
+const PINCH_GRAMS = 0.5;
+
+/** Null if the food's portions do not tell the weight. A range counts with its middle. */
+export function toGrams(quantity: Quantity, unit: Unit | null, portions: Portion[]): number | null {
+  // "2 Zwiebeln" has no unit and means pieces.
+  const grams = quantity && gramsOf(unit ?? "stueck", portions);
+  return quantity && grams !== null ? ((quantity.min + quantity.max) / 2) * grams : null;
+}
+
+function gramsOf(unit: Unit, portions: Portion[]): number | null {
+  const known = (wanted: Unit) => portions.find((portion) => portion.unit === wanted)?.grams;
+  const own = GRAMS[unit] ?? known(unit);
+  if (own !== undefined) return own;
+  if (unit === "prise") return PINCH_GRAMS;
+  const [millilitres, density] = [MILLILITRES[unit], known("ml")];
+  return millilitres !== undefined && density !== undefined ? millilitres * density : null;
+}
