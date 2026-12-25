@@ -140,6 +140,8 @@
   h2 {
     font-stretch: 80%;
     font-weight: 700;
+    hyphens: auto;
+    hyphenate-limit-chars: 14 5 5;
     text-wrap: balance;
   }
 
@@ -159,20 +161,24 @@
     ::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      transition: none !important;
     }
   }
 }
 
-/* Side and bottom padding that stays clear of the notch and the home bar. */
-@utility px-safe {
-  padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+/* Padding of at least the given step that also clears the notch and the home bar. */
+@utility pt-safe-* {
+  padding-top: max(--spacing(--value(integer)), env(safe-area-inset-top));
 }
 
-@utility pt-safe {
-  padding-top: env(safe-area-inset-top);
+@utility pb-safe-* {
+  padding-bottom: max(--spacing(--value(integer)), env(safe-area-inset-bottom));
 }
 
-@utility pb-safe {
-  padding-bottom: env(safe-area-inset-bottom);
+@utility pl-safe-* {
+  padding-left: max(--spacing(--value(integer)), env(safe-area-inset-left));
+}
+
+@utility pr-safe-* {
+  padding-right: max(--spacing(--value(integer)), env(safe-area-inset-right));
 }

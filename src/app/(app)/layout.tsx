@@ -1,20 +1,37 @@
 import type { ReactNode } from "react";
 import { requireMember } from "@/server/ctx";
+import { getI18n } from "@/server/i18n";
+import { buttonClass } from "@/ui/button";
 import { Logo } from "@/ui/logo";
 import { Navigation } from "./navigation";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   // Sends visitors to the login before any of the app appears. Every page still checks for itself.
   await requireMember();
+  const { t } = await getI18n();
   return (
     <div className="flex min-h-dvh flex-col wide:flex-row">
-      <header className="sticky bottom-0 z-10 order-last border-t-2 border-rim bg-surface pb-safe wide:top-0 wide:order-first wide:h-dvh wide:w-60 wide:border-t-0 wide:border-r-2 wide:p-4">
-        <div className="hidden px-3 pt-2 pb-8 text-enamel wide:block">
-          <Logo />
+      {/* For keyboards: it appears with the focus and passes the navigation. */}
+      <div className="fixed inset-x-0 top-0 z-20 grid justify-center pt-safe-2 not-focus-within:sr-only">
+        <a href="#content" className={buttonClass()}>
+          {t.actions.skipToContent}
+        </a>
+      </div>
+      <header className="sticky bottom-0 z-10 order-last border-t-2 border-rim bg-surface pr-safe-0 pb-safe-0 pl-safe-0 wide:top-0 wide:order-first wide:h-dvh wide:border-t-0 wide:border-r-2 wide:pt-safe-0 wide:pr-0">
+        <div className="wide:w-60 wide:p-4">
+          <div className="hidden px-3 pt-2 pb-8 text-enamel wide:block">
+            <Logo />
+          </div>
+          <Navigation />
         </div>
-        <Navigation />
       </header>
-      <main className="mx-auto w-full max-w-5xl grow px-safe py-6 wide:px-10 wide:py-10">{children}</main>
+      <main
+        id="content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-5xl grow pt-safe-6 pr-safe-4 pb-6 pl-safe-4 outline-none wide:pt-safe-10 wide:pr-safe-10 wide:pb-10 wide:pl-10"
+      >
+        {children}
+      </main>
     </div>
   );
 }
