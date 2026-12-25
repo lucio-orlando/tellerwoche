@@ -260,6 +260,21 @@ describe("size", () => {
     expect((await fetchPage("/page")).body.toString()).toBe("Zürcher Geschnetzeltes");
   });
 
+  test("compressed data that never unpacks to anything is cut off as well", async () => {
+    let closed = false;
+    const nothing = Buffer.concat(Array(1000).fill(gzipSync("")));
+    pages.set("/", (_request, response) => {
+      response.writeHead(200, { ...HTML, "content-encoding": "gzip" });
+      response.on("close", () => (closed = true));
+      const more = () => {
+        while (!closed && response.write(nothing));
+      };
+      response.on("drain", more);
+      more();
+    });
+    await failsWith(fetchPage("/", { maxBytes: 100_000 }), "too_large");
+  });
+
   test.each([
     ["several layers", "gzip, gzip", gzipSync(gzipSync(large))],
     ["deflate", "deflate", deflateSync(large)],
