@@ -24,7 +24,12 @@ type Facts = {
 export async function recordEvent(type: SecurityEventType, { userId, actorId, address }: Facts = {}): Promise<void> {
   const now = new Date();
   await db.delete(securityEvent).where(lt(securityEvent.createdAt, new Date(now.getTime() - KEEP_MS)));
-  const [subject] = userId ? await db.select().from(person).where(eq(person.userId, userId)) : [];
+  const [subject] = userId
+    ? await db
+        .select({ id: person.id, householdId: person.householdId })
+        .from(person)
+        .where(eq(person.userId, userId))
+    : [];
   await db.insert(securityEvent).values({
     type,
     personId: subject?.id,

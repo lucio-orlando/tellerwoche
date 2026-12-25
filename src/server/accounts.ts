@@ -69,7 +69,8 @@ export async function acceptInvitation(input: z.input<typeof acceptInput>, clien
     }
     const linked = await tx
       .update(person)
-      .set({ userId, name: login.name })
+      // From now on, they decide themselves who sees their goals.
+      .set({ userId, name: login.name, goalsVisible: null })
       .where(and(eq(person.id, personId), eq(person.householdId, householdId), isNull(person.userId)))
       .returning({ id: person.id });
     // Someone else got there first with another invitation for the same person.

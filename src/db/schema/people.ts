@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { time } from "./columns";
 
@@ -27,6 +27,13 @@ export const person = pgTable(
       .references(() => user.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     role: text("role", { enum: ["admin", "member"] }).notNull().default("member"),
+    /** Goals per day, in kcal and grams. Only src/server/people.ts reads them, as they may be hidden. */
+    goalKcal: integer("goal_kcal"),
+    goalProtein: integer("goal_protein"),
+    goalFat: integer("goal_fat"),
+    goalCarbs: integer("goal_carbs"),
+    /** Whether the household sees goals and daily totals. Null: not chosen yet, which means hidden. */
+    goalsVisible: boolean("goals_visible"),
     createdAt: createdAt(),
   },
   (table) => [index().on(table.householdId), check("person_role", sql`${table.role} in ('admin', 'member')`)],
