@@ -2,8 +2,10 @@ import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { session, user } from "@/db/schema/auth";
+import { person } from "@/db/schema/people";
 import { codeInput, typedPasswordInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
+import { ForbiddenError } from "./errors";
 import { verifyPassword } from "./password";
 import { reserveUserAttempt } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
@@ -57,17 +59,23 @@ export async function confirmIdentity(ctx: MemberCtx, input: z.input<typeof conf
 
 /**
  * Runs a protected change, if the identity was confirmed. It first waits for other changes to this
- * login. If one of them was a password reset, which ends the sessions, nothing happens any more.
+ * login. If one of them was a password reset, or took away the person's access or role, nothing
+ * happens any more, however long ago the page checked that.
  */
 export async function whenConfirmed<T>(
   ctx: MemberCtx,
   change: (tx: Transaction, user: LockedUser) => Promise<T>,
+  { adminOnly = false } = {},
 ): Promise<T> {
   return db.transaction(async (tx) => {
     const locked = await lockUser(tx, ctx.userId);
     const [confirmed] = await tx
-      .select({ id: session.id })
+      .select({ role: person.role })
       .from(session)
+      .leftJoin(
+        person,
+        and(eq(person.id, ctx.personId), eq(person.householdId, ctx.householdId), eq(person.userId, session.userId)),
+      )
       .where(
         and(
           eq(session.id, ctx.sessionId),
@@ -77,6 +85,7 @@ export async function whenConfirmed<T>(
         ),
       );
     if (!locked || !confirmed) throw new ConfirmationRequiredError();
+    if (!confirmed.role || (adminOnly && confirmed.role !== "admin")) throw new ForbiddenError();
     return change(tx, locked);
   });
 }

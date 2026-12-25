@@ -8,7 +8,7 @@ import { env } from "@/env";
 import { whenConfirmed } from "./confirmation";
 import { emailInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
-import { ForbiddenError, NotFoundError } from "./errors";
+import { NotFoundError } from "./errors";
 import { sha256 } from "./hash";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
@@ -29,7 +29,6 @@ const LINKS = {
 
 /** Invites a new person, or gives an existing person without a login the chance to create one. */
 export async function createInvitation(ctx: MemberCtx, input: { personId?: string }): Promise<{ url: string }> {
-  if (ctx.role !== "admin") throw new ForbiddenError();
   const { personId } = z.object({ personId: z.uuid().optional() }).parse(input);
   const invite = async (tx: Transaction) => {
     if (personId) {
@@ -41,13 +40,12 @@ export async function createInvitation(ctx: MemberCtx, input: { personId?: strin
     }
     return issueLink(tx, { kind: "invite", householdId: ctx.householdId, personId });
   };
-  const link = await whenConfirmed(ctx, invite);
+  const link = await whenConfirmed(ctx, invite, { adminOnly: true });
   await recordEvent("invitation_created", { userId: ctx.userId });
   return link;
 }
 
 export async function createResetLink(ctx: MemberCtx, userId: string): Promise<{ url: string }> {
-  if (ctx.role !== "admin") throw new ForbiddenError();
   const targetId = z.uuid().parse(userId);
   const issue = async (tx: Transaction) => {
     const [target] = await tx
@@ -57,7 +55,7 @@ export async function createResetLink(ctx: MemberCtx, userId: string): Promise<{
     if (!target) throw new NotFoundError();
     return issueLink(tx, { kind: "reset", householdId: ctx.householdId, userId: targetId });
   };
-  const link = await whenConfirmed(ctx, issue);
+  const link = await whenConfirmed(ctx, issue, { adminOnly: true });
   await recordEvent("reset_link_created", { userId: targetId });
   return link;
 }
