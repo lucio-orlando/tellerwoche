@@ -2,14 +2,17 @@ import type { ReactNode } from "react";
 import { ConfirmationProvider } from "@/forms/confirmation";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
+import { getTwoFactor } from "@/server/two-factor";
 import { buttonClass } from "@/ui/button";
 import { Logo } from "@/ui/logo";
 import { Navigation } from "./navigation";
+import { TwoFactorNotice } from "./two-factor-notice";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   // Sends visitors to the login before any of the app appears. Every page still checks for itself.
-  await requireMember();
+  const ctx = await requireMember();
   const { t } = await getI18n();
+  const { wasRemoved } = await getTwoFactor(ctx);
   return (
     // Isolated, so that dialogs beside it lie above everything in it.
     <div className="isolate flex min-h-dvh flex-col wide:flex-row">
@@ -33,6 +36,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         className="mx-auto w-full max-w-5xl grow pt-safe-6 pr-safe-4 pb-6 pl-safe-4 outline-none wide:pt-safe-10 wide:pr-safe-10 wide:pb-10 wide:pl-10"
       >
         <ConfirmationProvider>
+          {wasRemoved && <TwoFactorNotice />}
           {children}
         </ConfirmationProvider>
       </main>

@@ -1,0 +1,43 @@
+"use client";
+
+import { Download } from "lucide-react";
+import { APP_NAME } from "@/app-name";
+import { useI18n } from "@/i18n/client";
+import { Button } from "@/ui/button";
+import { CopyButton } from "@/ui/copy-button";
+import { Section } from "@/ui/section";
+import { FocusedStep } from "./focused-step";
+
+/** Shows new codes until the person says that they are safe. There is no other time to see them. */
+export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+  const { t } = useI18n();
+  const text = codes.join("\n");
+  return (
+    <FocusedStep>
+      <Section title={t.twoFactor.codes} text={t.twoFactor.codesText}>
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-control bg-ground px-4 py-3 font-medium tabular-nums">
+          {codes.map((code) => (
+            <li key={code}>{code}</li>
+          ))}
+        </ul>
+        <div className="grid gap-3">
+          <CopyButton text={text} />
+          <Button variant="secondary" onClick={() => download(text)}>
+            <Download className="size-5 shrink-0" aria-hidden="true" />
+            {t.actions.download}
+          </Button>
+          <Button onClick={onDone}>{t.twoFactor.codesDone}</Button>
+        </div>
+      </Section>
+    </FocusedStep>
+  );
+}
+
+function download(text: string) {
+  const url = URL.createObjectURL(new Blob([`${APP_NAME}\n\n${text}\n`], { type: "text/plain" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${APP_NAME.toLowerCase()}-codes.txt`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
