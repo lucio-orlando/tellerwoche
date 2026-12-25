@@ -5,7 +5,7 @@ import { signOutAction } from "@/app/(app)/actions";
 import HomePage from "@/app/(app)/page";
 import { db } from "@/db/client";
 import { user } from "@/db/schema/auth";
-import { household } from "@/db/schema/people";
+import { household, person } from "@/db/schema/people";
 import { emptyDatabase, setupAdmin, startDatabase } from "./auth-helpers";
 import { Browser } from "./browser";
 
@@ -40,6 +40,8 @@ async function without<T>(table: "household" | "session", work: () => Promise<T>
 test("an uncaught error in a page or action names the problem, but no parameters", async () => {
   const browser = new Browser();
   const { householdId, sessionId } = await setupAdmin(browser);
+  // Otherwise the page leads to the welcome instead.
+  await db.update(person).set({ goalsVisible: false });
   const page = await without("household", () => logged(() => browser.run(HomePage)));
   expect(page.text).toContain('relation "household" does not exist');
   expect(page.text).not.toContain(householdId);
