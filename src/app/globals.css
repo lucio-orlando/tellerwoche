@@ -10,7 +10,6 @@
   --surface: #ffffff;
   --ink: #14213d;
   --muted: #4a5874;
-  --hairline: #c5d2df;
   --outline: #6b7a96;
   --enamel: #1c3f86;
   --enamel-strong: #142f68;
@@ -34,7 +33,6 @@
     --surface: #17233d;
     --ink: #e8eef8;
     --muted: #a9b7d0;
-    --hairline: #2c3b5b;
     --outline: #7788a8;
     --enamel: #a3bff5;
     --enamel-strong: #c4d6fa;
@@ -58,7 +56,6 @@
   --color-surface: var(--surface);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
-  --color-hairline: var(--hairline);
   --color-outline: var(--outline);
   --color-enamel: var(--enamel);
   --color-enamel-strong: var(--enamel-strong);
