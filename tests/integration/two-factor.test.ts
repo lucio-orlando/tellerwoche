@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import { TOTP, URI } from "otpauth";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { codeAction, loginAction } from "@/app/(public)/login/actions";
@@ -10,7 +10,7 @@ import { changePassword, resetPassword } from "@/server/accounts";
 import { ChallengeEndedError, completeLogin, login, LoginFailedError } from "@/server/auth";
 import { ConfirmationFailedError, ConfirmationRequiredError, confirmIdentity } from "@/server/confirmation";
 import type { MemberCtx } from "@/server/ctx";
-import { InvalidCodeError } from "@/server/errors";
+import { ForbiddenError, InvalidCodeError } from "@/server/errors";
 import * as passwords from "@/server/password";
 import { RateLimitedError } from "@/server/rate-limit";
 import {
@@ -27,6 +27,7 @@ import {
   eventTypes,
   formOf,
   from,
+  LOCK_USERS,
   NEW_PASSWORD,
   PASSWORD,
   redirectTo,
@@ -35,6 +36,7 @@ import {
   signIn,
   startDatabase,
   tokenOf,
+  whileLocked,
 } from "./auth-helpers";
 import { Browser } from "./browser";
 
@@ -106,6 +108,19 @@ describe("turning it on", () => {
 
     await expect(startTwoFactor(ctx)).rejects.toThrow(TwoFactorStateError);
     await expect(confirmTwoFactor(ctx, { code: code() })).rejects.toThrow(TwoFactorStateError);
+  });
+
+  test("a started setup is void after 15 minutes", async () => {
+    const ctx = await setupAdmin();
+    uri = (await startTwoFactor(ctx)).uri;
+    pass(15 * MINUTE + 1000);
+    await confirmIdentity(ctx, { password: PASSWORD });
+    await expect(confirmTwoFactor(ctx, { code: code() })).rejects.toThrow(TwoFactorStateError);
+
+    uri = (await startTwoFactor(ctx)).uri;
+    pass(14 * MINUTE);
+    await confirmIdentity(ctx, { password: PASSWORD });
+    await confirmTwoFactor(ctx, { code: code() });
   });
 
   test("neither the secret nor the recovery codes are stored in clear", async () => {
@@ -275,37 +290,48 @@ describe("fresh confirmation", () => {
     ["createResetLink", (ctx) => createResetLink(ctx, ctx.userId)],
     ["changePassword", (ctx) => changePassword(ctx, { password: NEW_PASSWORD })],
     ["startTwoFactor", (ctx) => startTwoFactor(ctx)],
+    ["confirmTwoFactor", (ctx) => confirmTwoFactor(ctx, { code: code() })],
     ["disableTwoFactor", (ctx) => disableTwoFactor(ctx)],
     ["renewRecoveryCodes", (ctx) => renewRecoveryCodes(ctx)],
   ];
 
   test.each(guarded)("%s needs one from the last 5 minutes", async (_name, action) => {
     const ctx = await setupAdmin();
+    uri = (await startTwoFactor(ctx)).uri;
     pass(5 * MINUTE + 1000);
     await expect(action(ctx)).rejects.toThrow(ConfirmationRequiredError);
   });
 
-  test.each(guarded)("%s is refused if a password reset ends the session first", async (_name, action) => {
-    const ctx = await setupAdmin();
-    let running: Promise<unknown> | undefined;
-    let settled = false;
-    await db.transaction(async (tx) => {
-      // A reset holds this lock while it runs, and ends the sessions before it lets go.
-      await tx.execute(sql`select 1 from "user" for update`);
-      running = action(ctx).then(
+  /** Lets `change` finish while the action waits for its user's lock, and returns how the action ended. */
+  async function overtaken(action: () => Promise<unknown>, change: SQL) {
+    let ended: Promise<unknown> | undefined;
+    await whileLocked(LOCK_USERS, async (waiting, tx) => {
+      ended = action().then(
         () => "went through",
         (error: unknown) => error,
       );
-      void running.then(() => (settled = true));
-      await vi.waitUntil(async () => {
-        const [blocked] = await db.execute<{ count: number }>(
-          sql`select count(*)::int as count from pg_locks where not granted`,
-        );
-        return settled || blocked!.count > 0;
-      });
-      await tx.execute(sql`delete from session`);
+      await waiting(1);
+      await tx.execute(change);
     });
-    expect(await running).toBeInstanceOf(ConfirmationRequiredError);
+    return ended;
+  }
+
+  test.each(guarded)("%s is refused if a password reset ends the session first", async (_name, action) => {
+    const ctx = await setupAdmin();
+    uri = (await startTwoFactor(ctx)).uri;
+    // A reset holds this lock while it runs, and ends the sessions before it lets go.
+    expect(await overtaken(() => action(ctx), sql`delete from session`)).toBeInstanceOf(ConfirmationRequiredError);
+  });
+
+  test.each(guarded)("%s is refused if the person is removed first", async (_name, action) => {
+    const ctx = await setupAdmin();
+    uri = (await startTwoFactor(ctx)).uri;
+    expect(await overtaken(() => action(ctx), sql`delete from person`)).toBeInstanceOf(ForbiddenError);
+  });
+
+  test.each(guarded.slice(0, 2))("%s is refused if the administrator is demoted first", async (_name, action) => {
+    const ctx = await setupAdmin();
+    expect(await overtaken(() => action(ctx), sql`update person set role = 'member'`)).toBeInstanceOf(ForbiddenError);
   });
 
   test("needs the password, and lasts 5 minutes in this session only", async () => {
@@ -381,7 +407,10 @@ describe("replacing AUTH_SECRET", () => {
     const { recoveryCodes } = await setupWithTwoFactor(browser);
     const accessToken = browser.jar.get("access_token")!;
 
+    const refreshToken = browser.jar.get("refresh_token")!;
+
     let signInWith = await restart(second, first);
+    const renewed = await (await import("@/server/session")).refreshSession(refreshToken);
     expect(await (await import("@/server/session")).verifyAccessToken(accessToken)).not.toBeNull();
     await signInWith(recoveryCodes[0]!);
     await signInWith(code());
@@ -389,6 +418,8 @@ describe("replacing AUTH_SECRET", () => {
 
     // The app's secret moved to the new key at that login, so the first key is not needed any more.
     signInWith = await restart(third, second);
+    // Neither is it for a refresh token that was renewed since.
+    expect(await (await import("@/server/session")).refreshSession(renewed!.refresh!.token)).not.toBeNull();
     expect(await (await import("@/server/session")).verifyAccessToken(accessToken)).toBeNull();
     await signInWith(code());
     await expect(signInWith(recoveryCodes[1]!)).rejects.toThrow("Invalid code");

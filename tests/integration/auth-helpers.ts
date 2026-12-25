@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import { expect, vi } from "vitest";
 import { db } from "@/db/client";
 import { completeSetup } from "@/server/accounts";
@@ -75,3 +75,32 @@ export function formOf(fields: Record<string, string>) {
   for (const [name, value] of Object.entries(fields)) form.set(name, value);
   return form;
 }
+
+/**
+ * Holds a lock while `work` runs. `waiting` resolves once that many connections queue behind it,
+ * which forces the order in which simultaneous changes meet.
+ */
+export async function whileLocked(
+  lock: SQL,
+  work: (waiting: (count: number) => Promise<void>, tx: Pick<typeof db, "execute">) => Promise<void>,
+) {
+  await db.transaction(async (tx) => {
+    await tx.execute(lock);
+    const waiting = async (count: number) => {
+      const queue = sql`
+        with recursive queue as (
+          select pid from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))
+          union
+          select a.pid from pg_stat_activity a join queue q on q.pid = any(pg_blocking_pids(a.pid))
+        )
+        select count(*)::int as count from queue`;
+      await vi.waitUntil(async () => (await tx.execute<{ count: number }>(queue))[0]!.count >= count, {
+        timeout: 4000,
+        interval: 20,
+      });
+    };
+    await work(waiting, tx);
+  });
+}
+
+export const LOCK_USERS = sql`select 1 from "user" for update`;

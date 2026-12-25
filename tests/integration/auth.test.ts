@@ -1,4 +1,5 @@
-import { readdir, readFile } from "node:fs/promises";
+import { glob } from "node:fs/promises";
+import { resolve } from "node:path";
 import { hash } from "@node-rs/argon2";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
@@ -19,6 +20,7 @@ import {
   SetupClosedError,
 } from "@/server/accounts";
 import { login, LoginFailedError } from "@/server/auth";
+import { ConfirmationRequiredError, confirmIdentity } from "@/server/confirmation";
 import { requireAdmin } from "@/server/ctx";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import * as passwords from "@/server/password";
@@ -31,6 +33,7 @@ import {
   eventTypes,
   formOf,
   from,
+  LOCK_USERS,
   NEW_PASSWORD,
   PASSWORD,
   redirectTo,
@@ -40,6 +43,7 @@ import {
   signIn,
   startDatabase,
   tokenOf,
+  whileLocked,
 } from "./auth-helpers";
 import { Browser } from "./browser";
 
@@ -124,30 +128,78 @@ describe("setup", () => {
   });
 });
 
-test("public sign-up is closed", async () => {
-  await setup();
-  const browser = new Browser();
+describe("public sign-up is closed", () => {
   const newcomer = { name: "Eve", email: "eve@example.ch", password: PASSWORD, householdName: "Eve" };
-  for (const [action, message] of [
-    [setupAction, t.errors.invalidSetupToken],
-    [acceptInvitationAction, t.errors.invalidLink],
-  ] as const) {
-    for (const token of ["", "x".repeat(43)]) {
-      const state = await browser.run(() => action({}, formOf({ ...newcomer, token, setupToken: token })));
-      expect(state.message).toBe(message);
-    }
-  }
-  expect((await browser.run(() => setupAction({}, formOf({ ...newcomer, setupToken: SETUP_TOKEN })))).message).toBe(
-    t.setup.closed,
-  );
-  expect(await countRows("user")).toBe(1);
 
-  // Those two are the only ways: one function creates users, and there is no other public endpoint.
-  const sources = (await readdir("src", { recursive: true })).filter((name) => /\.tsx?$/.test(name));
-  const contents = await Promise.all(sources.map((name) => readFile(`src/${name}`, "utf8")));
-  expect(contents.join("\n").match(/insert\(user\)/g)).toHaveLength(1);
-  expect(contents.join("\n").match(/await createUser\(tx/g)).toHaveLength(2);
-  expect(sources.filter((name) => /route\.tsx?$/.test(name))).toEqual(["app/api/health/route.ts"]);
+  test("the forms need a setup token or an invitation", async () => {
+    await setup();
+    const browser = new Browser();
+    for (const [action, message] of [
+      [setupAction, t.errors.invalidSetupToken],
+      [acceptInvitationAction, t.errors.invalidLink],
+    ] as const) {
+      for (const token of ["", "x".repeat(43)]) {
+        const state = await browser.run(() => action({}, formOf({ ...newcomer, token, setupToken: token })));
+        expect(state.message).toBe(message);
+      }
+    }
+    const state = await browser.run(() => setupAction({}, formOf({ ...newcomer, setupToken: SETUP_TOKEN })));
+    expect(state.message).toBe(t.setup.closed);
+    expect(await countRows("user")).toBe(1);
+  });
+
+  test("no server action creates a user for a stranger", async () => {
+    let called = 0;
+    for await (const file of glob("src/app/**/actions.ts")) {
+      const actions: Record<string, (...args: unknown[]) => Promise<unknown>> = await import(resolve(file));
+      for (const action of Object.values(actions)) {
+        const form = formOf({ ...newcomer, token: "x".repeat(43), setupToken: "x".repeat(43) });
+        // Being refused or sent to the login is fine.
+        for (const args of [[{}, form], [form]]) await new Browser().run(() => action(...args)).catch(() => {});
+        called++;
+      }
+    }
+    expect(called).toBeGreaterThan(5);
+    expect(await countRows("user")).toBe(0);
+  });
+
+  test.each([
+    "/api/auth/sign-up/email",
+    "/api/auth/sign-up",
+    "/api/auth/signup",
+    "/api/auth/register",
+    "/api/auth/callback/credentials",
+    "/api/sign-up",
+    "/api/signup",
+    "/api/register",
+    "/api/users",
+    "/sign-up",
+    "/signup",
+    "/register",
+  ])("a request to %s creates no user", async (path) => {
+    const url = `${APP_URL}${path}`;
+    for await (const file of glob("src/app/**/route.ts")) {
+      if (!answers(file, path)) continue;
+      const { POST, PUT }: Record<string, (request: Request, context: unknown) => Promise<Response>> = await import(
+        resolve(file)
+      );
+      const body = JSON.stringify(newcomer);
+      const context = { params: Promise.resolve({ all: path.split("/").slice(3) }) };
+      await POST?.(new Request(url, { method: "POST", body }), context).catch(() => {});
+      await PUT?.(new Request(url, { method: "PUT", body }), context).catch(() => {});
+    }
+    expect(await countRows("user")).toBe(0);
+  });
+
+  /** Whether Next.js would let the route handler in this file answer the path. */
+  function answers(file: string, path: string) {
+    const pattern = file
+      .replace(/^src\/app|\/route\.ts$|\/\([^/]+\)/g, "")
+      .replace(/\/\[\[\.{3}\w+\]\]/g, "(/.*)?")
+      .replace(/\[\.{3}\w+\]/g, ".+")
+      .replace(/\[\w+\]/g, "[^/]+");
+    return new RegExp(`^${pattern}$`).test(path);
+  }
 });
 
 describe("login", () => {
@@ -196,6 +248,18 @@ describe("login", () => {
     const [stored] = await db.select().from(user);
     expect(stored!.passwordHash).toMatch(/^\$argon2id\$v=19\$m=65536,t=3,p=1\$/);
     await signIn();
+  });
+
+  test("a password that cannot be hashed again right now still signs in", async () => {
+    await setup();
+    const weaker = await hash(PASSWORD, { memoryCost: 19456, timeCost: 2 });
+    await db.update(user).set({ passwordHash: weaker });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(passwords, "hashPassword").mockRejectedValueOnce(new passwords.BusyError());
+    await signIn();
+    expect((await db.select().from(user))[0]!.passwordHash).toBe(weaker);
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 
   describe("overtaken by another change", () => {
@@ -469,6 +533,85 @@ describe("passwords", () => {
     await signIn(admin.email, NEW_PASSWORD);
   });
 
+  describe("simultaneous changes", () => {
+    const OWNERS = "violet harbour cactus";
+    const outcome = (work: Promise<unknown>) =>
+      work.then(
+        () => "done",
+        (error: unknown) => error,
+      );
+
+    async function expectOwnersPassword() {
+      expect(await countRows("session")).toBe(0);
+      await expect(attempt(admin.email, NEW_PASSWORD)).rejects.toThrow(LoginFailedError);
+      await signIn(admin.email, OWNERS);
+    }
+
+    test("two reset links used at once: one works", async () => {
+      const ctx = await setupAdmin();
+      const links = [await createResetLink(ctx, ctx.userId), await createResetLink(ctx, ctx.userId)];
+      let results: Promise<unknown>[] = [];
+      await whileLocked(LOCK_USERS, async (waiting) => {
+        results = links.map(({ url }) => outcome(resetPassword({ token: tokenOf(url), password: OWNERS })));
+        await waiting(2);
+      });
+      const [first, second] = await Promise.all(results);
+      expect([first, second].filter((result) => result === "done")).toHaveLength(1);
+      expect(first === "done" ? second : first).toBeInstanceOf(InvalidTokenError);
+      await expectOwnersPassword();
+    });
+
+    test.each(["reset", "change"])("the owner's reset wins over a stolen session's change, %s first", async (first) => {
+      const stolen = await setupAdmin();
+      const token = tokenOf((await createResetLink(stolen, stolen.userId)).url);
+      const reset = () => outcome(resetPassword({ token, password: OWNERS }));
+      const change = () => outcome(changePassword(stolen, { password: NEW_PASSWORD }));
+      let results: Promise<unknown>[] = [];
+      await whileLocked(LOCK_USERS, async (waiting) => {
+        for (const start of first === "reset" ? [reset, change] : [change, reset]) {
+          results.push(start());
+          await waiting(results.length);
+        }
+      });
+      const ended = await Promise.all(results);
+      if (first === "reset") expect(ended).toEqual(["done", expect.any(ConfirmationRequiredError)]);
+      else expect(ended).toEqual(["done", "done"]);
+      await expectOwnersPassword();
+    });
+
+    test("two administrators can create reset links for each other", async () => {
+      const anna = await setupAdmin();
+      await acceptInvitation(guest(tokenOf((await createInvitation(anna, {})).url)));
+      await db.update(person).set({ role: "admin" });
+      const beat = await signIn("beat@example.ch");
+      let results: Promise<unknown>[] = [];
+      // Both have locked their own user when they stop here.
+      await whileLocked(sql`lock table access_token in share mode`, async (waiting) => {
+        results = [createResetLink(anna, beat.userId), createResetLink(beat, anna.userId)].map(outcome);
+        await waiting(2);
+      });
+      expect(await Promise.all(results)).toEqual(["done", "done"]);
+    });
+  });
+
+  test("a password works however the keyboard writes its umlauts", async () => {
+    const composed = "vier Kühe tanzen für dich".normalize("NFC");
+    const decomposed = composed.normalize("NFD");
+    expect(decomposed).not.toBe(composed);
+
+    await setup({ password: decomposed });
+    const ctx = await signIn(admin.email, composed);
+    await confirmIdentity(ctx, { password: decomposed });
+    await changePassword(ctx, { password: `${decomposed}!` });
+    await signIn(admin.email, `${composed}!`);
+    const reset = tokenOf((await createResetLink(ctx, ctx.userId)).url);
+    const invitation = tokenOf((await createInvitation(ctx, {})).url);
+    await resetPassword({ token: reset, password: decomposed });
+    await signIn(admin.email, composed);
+    await acceptInvitation(guest(invitation, { password: decomposed }));
+    await signIn("beat@example.ch", composed);
+  });
+
   test("invitation and reset tokens are not interchangeable", async () => {
     const ctx = await setupAdmin();
     const invitation = tokenOf((await createInvitation(ctx, {})).url);
@@ -511,8 +654,8 @@ describe("secrets", () => {
     const browser = new Browser();
     const ctx = await setupAdmin(browser);
     const links = [await createInvitation(ctx, {}), await createResetLink(ctx, ctx.userId)];
-    const verifier = browser.jar.get("refresh_token")!.split(":")[1]!;
-    const secrets = [...links.map(({ url }) => tokenOf(url)), verifier, PASSWORD, SETUP_TOKEN];
+    const refreshParts = browser.jar.get("refresh_token")!.split(":").slice(1);
+    const secrets = [...links.map(({ url }) => tokenOf(url)), ...refreshParts, PASSWORD, SETUP_TOKEN];
     const tables = await db.execute<{ name: string }>(
       sql`select table_name as name from information_schema.tables where table_schema = ${database.schema}`,
     );
