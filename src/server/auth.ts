@@ -42,11 +42,12 @@ export async function login(
   if (!parsed.success) throw new LoginFailedError();
   const { email, password } = parsed.data;
 
-  const release = await reserveAttempt(loginLimits(sha256(email), client), client);
   const [found] = await db
     .select({ id: user.id, passwordHash: user.passwordHash, totpEnabledAt: user.totpEnabledAt })
     .from(user)
     .where(eq(user.email, email));
+  const who = { userId: found?.id, address: client.address };
+  const release = await reserveAttempt(loginLimits(sha256(email), client), who);
   if (!(await verifyPassword(found?.passwordHash, password)) || !found) {
     await recordFailedLogin(found?.id, client);
     throw new LoginFailedError();
@@ -69,10 +70,11 @@ export async function login(
 
   const tokens = await db.transaction(async (tx) => {
     await lockUnchanged(tx, found);
-    return createSession(tx, found.id, client);
+    const created = await createSession(tx, found.id, client);
+    await recordEvent(tx, "login", who);
+    return created;
   });
   await release();
-  await recordEvent("login", { userId: found.id, address: client.address });
   if (needsRehash(found.passwordHash)) await rehash(found, password);
   return { tokens };
 }
@@ -83,7 +85,9 @@ export async function login(
  */
 async function recordFailedLogin(userId: string | undefined, { address }: Client) {
   const key = `event:login_failed:${address ?? "unknown"}:${userId ?? "nobody"}`;
-  if (await isWithinLimit({ key, max: 20, windowSec: 60 * 60 })) await recordEvent("login_failed", { userId, address });
+  if (await isWithinLimit({ key, max: 20, windowSec: 60 * 60 })) {
+    await recordEvent(db, "login_failed", { userId, address });
+  }
 }
 
 /** Moves a password to the current hash settings. The person is signed in already, so it may fail. */
@@ -121,23 +125,24 @@ export async function completeLogin(input: { challenge: string; code: string }, 
   // Someone with the password could otherwise go on guessing with new challenges.
   const release = await reserveUserAttempt("code", userId, client.address);
 
-  const passed = await db.transaction(async (tx) => {
+  const event = { userId, address: client.address };
+  const tokens = await db.transaction(async (tx) => {
     // This also locks the user's row, so a password reset comes either before or after this login.
     const factor = await spendSecondFactor(tx, userId, code.data);
     if (!factor) return null;
     const ended = await tx.delete(loginChallenge).where(eq(loginChallenge.tokenHash, tokenHash)).returning();
     if (ended.length === 0) throw new ChallengeEndedError();
-    return { factor, tokens: await createSession(tx, userId, client) };
+    const created = await createSession(tx, userId, client);
+    if (factor === "recovery") await recordEvent(tx, "recovery_code_used", event);
+    await recordEvent(tx, "login", event);
+    return created;
   });
-  const event = { userId, address: client.address };
-  if (!passed) {
-    await recordEvent("second_factor_failed", event);
+  if (!tokens) {
+    await recordEvent(db, "second_factor_failed", event);
     throw new InvalidCodeError();
   }
   await release();
-  if (passed.factor === "recovery") await recordEvent("recovery_code_used", event);
-  await recordEvent("login", event);
-  return passed.tokens;
+  return tokens;
 }
 
 type Checked = { id: string; passwordHash: string; totpEnabledAt: Date | null };

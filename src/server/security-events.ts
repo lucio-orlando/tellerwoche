@@ -1,4 +1,4 @@
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
 import { person } from "@/db/schema/people";
@@ -21,15 +21,27 @@ type Facts = {
 /**
  * Notes a security event for 90 days. It must never carry secrets. That includes the email of an
  * unknown login, because people sometimes type their password into that field.
+ *
+ * Pass the transaction of the change as its last step, so that neither exists without the other.
  */
-export async function recordEvent(type: SecurityEventType, { userId, personId, actorId, address }: Facts = {}): Promise<void> {
+export async function recordEvent(
+  executor: Pick<typeof db, "select" | "insert" | "delete">,
+  type: SecurityEventType,
+  { userId, personId, actorId, address }: Facts = {},
+): Promise<void> {
   const now = new Date();
-  await db.delete(securityEvent).where(lt(securityEvent.createdAt, new Date(now.getTime() - KEEP_MS)));
+  const old = executor
+    .select({ id: securityEvent.id })
+    .from(securityEvent)
+    .where(lt(securityEvent.createdAt, new Date(now.getTime() - KEEP_MS)))
+    // Someone else is deleting those already, and waiting for them could block both.
+    .for("update", { skipLocked: true });
+  await executor.delete(securityEvent).where(inArray(securityEvent.id, old));
   const subject = personId ? eq(person.id, personId) : userId && eq(person.userId, userId);
   const [found] = subject
-    ? await db.select({ id: person.id, householdId: person.householdId }).from(person).where(subject)
+    ? await executor.select({ id: person.id, householdId: person.householdId }).from(person).where(subject)
     : [];
-  await db.insert(securityEvent).values({
+  await executor.insert(securityEvent).values({
     type,
     personId: found?.id,
     householdId: found?.householdId,

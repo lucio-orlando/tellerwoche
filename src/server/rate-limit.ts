@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { rateLimit } from "@/db/schema/security";
 import type { Client } from "./client";
+import { describeError } from "./errors";
 import { recordEvent } from "./security-events";
 
 export class RateLimitedError extends Error {
@@ -61,18 +62,24 @@ export async function reserveAttempt(
     });
   } catch (error) {
     if (!(error instanceof ReachedLimit)) throw error;
-    // Once per limit and window, or a flood of attempts would become a flood of events.
+    // Once per limit, login and window, or a flood of attempts would become a flood of events.
     const { key, windowSec } = error.limit;
-    if (await isWithinLimit({ key: `event:${key}`, max: 1, windowSec })) await recordEvent("limit_reached", who);
+    const event = { key: `event:${key}:${who.userId ?? "nobody"}`, max: 1, windowSec };
+    if (await isWithinLimit(event)) await recordEvent(db, "limit_reached", who);
     throw new RateLimitedError();
   }
 
   return async () => {
     const position = sql`array_position(attempts, ${timestamp(now)})`;
-    for (const { key } of limits) {
-      await db.execute(sql`
-        update ${rateLimit} set attempts = attempts[:${position} - 1] || attempts[${position} + 1:]
-        where key = ${key} and ${position} is not null`);
+    try {
+      for (const { key } of limits) {
+        await db.execute(sql`
+          update ${rateLimit} set attempts = attempts[:${position} - 1] || attempts[${position} + 1:]
+          where key = ${key} and ${position} is not null`);
+      }
+    } catch (error) {
+      // What the attempt was for has worked already, and its answer must not get lost.
+      console.error("An attempt stays counted:", describeError(error));
     }
   };
 }

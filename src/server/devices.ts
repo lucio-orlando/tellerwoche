@@ -26,17 +26,21 @@ export async function listDevices(ctx: MemberCtx): Promise<Device[]> {
 }
 
 export async function endDevice(ctx: MemberCtx, id: string): Promise<void> {
-  const ended = await db
-    .delete(session)
-    .where(and(eq(session.id, idInput.parse(id)), eq(session.userId, ctx.userId)))
-    .returning({ id: session.id });
-  if (ended.length > 0) await recordEvent("device_ended", { userId: ctx.userId });
+  const sessionId = idInput.parse(id);
+  await db.transaction(async (tx) => {
+    await lockUser(tx, ctx.userId);
+    const ended = await tx
+      .delete(session)
+      .where(and(eq(session.id, sessionId), eq(session.userId, ctx.userId)))
+      .returning({ id: session.id });
+    if (ended.length > 0) await recordEvent(tx, "device_ended", { userId: ctx.userId });
+  });
 }
 
 export async function endOtherDevices(ctx: MemberCtx): Promise<void> {
   await db.transaction(async (tx) => {
     await lockUser(tx, ctx.userId);
-    await endSessions(tx, ctx.userId, ctx.sessionId);
+    const ended = await endSessions(tx, ctx.userId, ctx.sessionId);
+    if (ended > 0) await recordEvent(tx, "other_devices_ended", { userId: ctx.userId });
   });
-  await recordEvent("other_devices_ended", { userId: ctx.userId });
 }

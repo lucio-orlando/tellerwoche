@@ -93,7 +93,7 @@ export async function refreshSession(token: string, client: Client = UNKNOWN_CLI
   }
   // The token is genuine, or `parseRefreshToken` would have refused it. So it is an older one.
   await db.delete(session).where(eq(session.id, sessionId));
-  await recordEvent("refresh_reused", { userId: known.userId, address: client.address });
+  await recordEvent(db, "refresh_reused", { userId: known.userId, address: client.address });
   return null;
 }
 
@@ -112,11 +112,13 @@ export async function endPresentedSession(token: string): Promise<void> {
     );
 }
 
-/** Ends all sessions of a user, except the given one. The caller has locked the user. */
-export async function endSessions(tx: Transaction, userId: string, exceptId?: string): Promise<void> {
-  await tx
+/** Ends all sessions of a user, except the given one, and returns their number. The caller has locked the user. */
+export async function endSessions(tx: Transaction, userId: string, exceptId?: string): Promise<number> {
+  const ended = await tx
     .delete(session)
-    .where(and(eq(session.userId, userId), exceptId ? ne(session.id, exceptId) : undefined));
+    .where(and(eq(session.userId, userId), exceptId ? ne(session.id, exceptId) : undefined))
+    .returning({ id: session.id });
+  return ended.length;
 }
 
 /**

@@ -77,6 +77,7 @@ export async function confirmTwoFactor(ctx: MemberCtx, input: { code: string }):
       })
       .where(eq(user.id, ctx.userId));
     await endSessions(tx, ctx.userId, ctx.sessionId);
+    await recordEvent(tx, "two_factor_enabled", { userId: ctx.userId });
   };
   try {
     await whenConfirmed(ctx, turnOn);
@@ -86,7 +87,6 @@ export async function confirmTwoFactor(ctx: MemberCtx, input: { code: string }):
     throw error;
   }
   await release();
-  await recordEvent("two_factor_enabled", { userId: ctx.userId });
   return { recoveryCodes: codes };
 }
 
@@ -95,8 +95,8 @@ export async function disableTwoFactor(ctx: MemberCtx): Promise<void> {
   await whenConfirmed(ctx, async (tx) => {
     await tx.update(user).set(TWO_FACTOR_OFF).where(eq(user.id, ctx.userId));
     await endSessions(tx, ctx.userId, ctx.sessionId);
+    await recordEvent(tx, "two_factor_disabled", { userId: ctx.userId });
   });
-  await recordEvent("two_factor_disabled", { userId: ctx.userId });
 }
 
 export const TWO_FACTOR_OFF = {
@@ -110,14 +110,14 @@ export const TWO_FACTOR_OFF = {
 /** Replaces all recovery codes. */
 export async function renewRecoveryCodes(ctx: MemberCtx): Promise<{ recoveryCodes: string[] }> {
   const { codes, hashes } = newRecoveryCodes();
-  const updated = await whenConfirmed(ctx, (tx) =>
-    tx
+  await whenConfirmed(ctx, async (tx) => {
+    const updated = await tx
       .update(user)
       .set({ recoveryCodes: hashes })
       .where(and(eq(user.id, ctx.userId), isNotNull(user.totpEnabledAt)))
-      .returning({ id: user.id }),
-  );
-  if (updated.length === 0) throw new TwoFactorStateError();
-  await recordEvent("recovery_codes_renewed", { userId: ctx.userId });
+      .returning({ id: user.id });
+    if (updated.length === 0) throw new TwoFactorStateError();
+    await recordEvent(tx, "recovery_codes_renewed", { userId: ctx.userId });
+  });
   return { recoveryCodes: codes };
 }

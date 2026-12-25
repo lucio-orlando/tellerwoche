@@ -43,7 +43,7 @@ export async function createInvitation(ctx: MemberCtx, input: { personId?: strin
     return issueLink(tx, { kind: "invite", householdId: ctx.householdId, personId, issuedBy: ctx.userId });
   };
   const link = await whenConfirmed(ctx, invite, { adminOnly: true });
-  await recordEvent("invitation_created", { userId: ctx.userId });
+  await recordEvent(db, "invitation_created", { userId: ctx.userId });
   return link;
 }
 
@@ -100,7 +100,7 @@ export async function revokeInvitation(ctx: MemberCtx, id: string): Promise<void
     )
     .returning({ id: accessToken.id });
   if (revoked.length === 0) throw new NotFoundError();
-  await recordEvent("invitation_revoked", { userId: ctx.userId });
+  await recordEvent(db, "invitation_revoked", { userId: ctx.userId });
 }
 
 export async function createResetLink(ctx: MemberCtx, userId: string): Promise<{ url: string }> {
@@ -117,7 +117,7 @@ export async function createResetLink(ctx: MemberCtx, userId: string): Promise<{
     return issueLink(tx, { kind: "reset", householdId: ctx.householdId, userId: targetId, issuedBy: ctx.userId });
   };
   const link = await whenConfirmed(ctx, issue, { adminOnly: true });
-  await recordEvent("reset_link_created", { userId: targetId, actorId: ctx.personId });
+  await recordEvent(db, "reset_link_created", { userId: targetId, actorId: ctx.personId });
   return link;
 }
 
@@ -146,8 +146,8 @@ export async function createAdminResetLink(
     }
     return issueLink(tx, { kind: "reset", ...target });
   });
-  if (disableTwoFactor) await recordEvent("two_factor_disabled", { userId: target.userId });
-  await recordEvent("reset_link_created", { userId: target.userId });
+  if (disableTwoFactor) await recordEvent(db, "two_factor_disabled", { userId: target.userId });
+  await recordEvent(db, "reset_link_created", { userId: target.userId });
   return link;
 }
 

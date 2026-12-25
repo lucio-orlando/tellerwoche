@@ -51,7 +51,7 @@ export async function confirmIdentity(ctx: MemberCtx, input: z.input<typeof conf
       return true;
     }));
   if (!confirmed) {
-    await recordEvent("confirmation_failed", { userId: ctx.userId });
+    await recordEvent(db, "confirmation_failed", { userId: ctx.userId });
     throw new ConfirmationFailedError();
   }
   await release();

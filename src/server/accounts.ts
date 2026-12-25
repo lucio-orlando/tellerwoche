@@ -54,7 +54,7 @@ export async function completeSetup(input: z.input<typeof setupInput>, client: C
     await tx.insert(person).values({ householdId: created!.id, userId, name: login.name, role: "admin" });
     return userId;
   });
-  await recordEvent("household_set_up", { userId, address: client.address });
+  await recordEvent(db, "household_set_up", { userId, address: client.address });
 }
 
 export async function acceptInvitation(input: z.input<typeof acceptInput>, client: Client = UNKNOWN_CLIENT): Promise<void> {
@@ -77,7 +77,7 @@ export async function acceptInvitation(input: z.input<typeof acceptInput>, clien
     if (linked.length === 0) throw new InvalidTokenError();
     return userId;
   });
-  await recordEvent("invitation_used", { userId, address: client.address });
+  await recordEvent(db, "invitation_used", { userId, address: client.address });
 }
 
 /**
@@ -96,7 +96,7 @@ export async function resetPassword(input: z.input<typeof resetInput>, client: C
     await endSessions(tx, locked.id);
     return locked.id;
   });
-  await recordEvent("password_reset", { userId, address: client.address });
+  await recordEvent(db, "password_reset", { userId, address: client.address });
 }
 
 /**
@@ -112,7 +112,7 @@ export async function changePassword(ctx: MemberCtx, input: { password: string }
     await voidLinks(tx, links.filter(({ issuedBy }) => issuedBy === locked.id));
     await endSessions(tx, ctx.userId, ctx.sessionId);
   });
-  await recordEvent("password_changed", { userId: ctx.userId });
+  await recordEvent(db, "password_changed", { userId: ctx.userId });
 }
 
 /**

@@ -47,7 +47,7 @@ export async function turnOffTwoFactorFor(ctx: MemberCtx, userId: string): Promi
     // Whoever has the phone may have created some.
     await voidIssuedLinks();
   });
-  await recordEvent("two_factor_disabled", { userId, actorId: ctx.personId });
+  await recordEvent(db, "two_factor_disabled", { userId, actorId: ctx.personId });
 }
 
 export async function setRole(ctx: MemberCtx, userId: string, role: Role): Promise<void> {
@@ -56,7 +56,7 @@ export async function setRole(ctx: MemberCtx, userId: string, role: Role): Promi
     await tx.update(person).set({ role: newRole }).where(eq(person.id, personId));
     if (newRole === "member") await voidIssuedLinks();
   });
-  await recordEvent(newRole === "admin" ? "admin_added" : "admin_removed", { userId, actorId: ctx.personId });
+  await recordEvent(db, newRole === "admin" ? "admin_added" : "admin_removed", { userId, actorId: ctx.personId });
 }
 
 /**
@@ -75,7 +75,7 @@ export async function removeLogin(ctx: MemberCtx, userId: string): Promise<void>
     await tx.delete(user).where(eq(user.id, userId));
     return personId;
   });
-  await recordEvent("login_removed", { personId, actorId: ctx.personId });
+  await recordEvent(db, "login_removed", { personId, actorId: ctx.personId });
 }
 
 type Target = { personId: string; goalsVisible: boolean | null; voidIssuedLinks: () => Promise<void> };
