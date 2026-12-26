@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  candidatesOf, dishEndOf, mainWordsOf, plainWords, searchWordsOf, termOf, withoutUmlauts, wordingOf,
+  candidatesOf, dishEndOf, mainWordsOf, plainWords, saysRaw, searchWordsOf, termOf, withoutUmlauts, wordingOf,
 } from "@/domain/food-words";
 
 const wholes = (name: string) => candidatesOf(name).filter(({ whole }) => whole).map(({ term }) => term);
@@ -143,4 +143,11 @@ test("a sauce is only another spelling of a sauce, and a curry of nothing", () =
   for (const name of ["Dill", "Saucenpulver", ""]) expect(dishEndOf(name), name).toBeUndefined();
   for (const name of ["Pouletcurry", "Thai-Curry", "Linsen-Chili", "Gemspfeffer"]) expect(mainWordsOf(name), name).toBe("");
   for (const name of ["Curry", "Chilis", "Zitronenpfeffer", "Salz und Curry"]) expect(mainWordsOf(name), name).not.toBe("");
+});
+
+test("a name says that the food is raw, whichever way it does", () => {
+  for (const name of ["Spätzli, roh", "rohe Spätzli", "Spätzli (ungekocht)", "Spätzli, noch nicht gekocht", "uncooked spätzli", "spätzli sin cocer"]) {
+    expect(saysRaw(name), name).toBe(true);
+  }
+  for (const name of ["Spätzli", "Spätzli, gekocht", "Rohschinken", "Rohrzucker", "", "!?"]) expect(saysRaw(name), name).toBe(false);
 });

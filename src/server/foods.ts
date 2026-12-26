@@ -8,7 +8,7 @@ import { recipeIngredient } from "@/db/schema/recipes";
 import { shoppingList } from "@/db/schema/shopping";
 import { defaultTracking, type Section, SECTIONS, type Tracking } from "@/domain/food";
 import {
-  type Candidate, candidatesOf, cannedCandidatesOf, dishEndOf, inCan, mainWordsOf, MAX_WORDING_LENGTH, plainWords, searchWordsOf, termOf, withoutUmlauts, wordingOf,
+  type Candidate, candidatesOf, cannedCandidatesOf, dishEndOf, inCan, mainWordsOf, MAX_WORDING_LENGTH, plainWords, saysRaw, searchWordsOf, termOf, withoutUmlauts, wordingOf,
 } from "@/domain/food-words";
 import { isTooHeavy } from "@/domain/label";
 import type { Macros } from "@/domain/nutrition";
@@ -17,6 +17,7 @@ import type { Weighable } from "@/domain/written-weight";
 import { canContentOf } from "./can-content";
 import { nameInput } from "./credentials";
 import { changeContents } from "./change-contents";
+import { isCookedFood } from "./cooked-foods";
 import { withCounted } from "./counted-foods";
 import type { MemberCtx } from "./ctx";
 import { NotFoundError } from "./errors";
@@ -108,7 +109,10 @@ export async function matchFood(ctx: MemberCtx, name: string, { isCanned = false
   const confirmed = await confirmedMatch(ctx, isCanned ? inCan(name) : name);
   if (confirmed) return confirmed;
   const known = await knownMatch(ctx, isCanned ? cannedCandidatesOf(name) : candidatesOf(name));
-  return known === undefined ? similarMatch(ctx, name) : known;
+  if (known === undefined) return similarMatch(ctx, name);
+  // Of some foods we only have the cooked one, whose values are wrong for a raw one.
+  const isOther = known?.confidence === "exact" && saysRaw(name) && (await isCookedFood(known.foodId));
+  return isOther ? { ...known, confidence: "fuzzy" } : known;
 }
 
 async function confirmedMatch(ctx: MemberCtx, name: string): Promise<Match> {

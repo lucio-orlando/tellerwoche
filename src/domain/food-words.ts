@@ -124,6 +124,10 @@ function partsOf(name: string): Parts {
   return parts;
 }
 
+/** Whether a name says that the food is raw. A term leaves that out. */
+export const saysRaw = (name: string): boolean =>
+  plainWords(withRaw(name.slice(0, MAX_LENGTH))).some((word) => IMPLIED.includes(qualityOf(word) ?? ""));
+
 const isNoun = (word: string) => qualityOf(word) === undefined;
 
 function qualityOf(word: string): string | undefined {

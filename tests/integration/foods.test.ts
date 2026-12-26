@@ -74,6 +74,10 @@ describe("matching", () => {
     ["trockene Tomaten", "Tomate, getrocknet", "exact"],
     ["trockene Steinpilze", "Steinpilz", "fuzzy"],
     ["Borlotti-Bohnen", "Bohnen, gekocht", "fuzzy"],
+    ["Spätzli", "Spätzli", "exact"],
+    // We only have the cooked ones.
+    ["Spätzli, ungekocht", "Spätzli", "fuzzy"],
+    ["ungekochter Reis", "Reis", "exact"],
     ["Pfeffer", "Pfeffer", "exact"],
     ["Kraut, gehackt", "Weisskohl", "fuzzy"],
     ["Bolognesesauce", "Bolognaisesauce", "fuzzy"],

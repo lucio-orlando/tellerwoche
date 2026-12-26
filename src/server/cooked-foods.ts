@@ -3,7 +3,6 @@ import { db } from "@/db/client";
 import { food } from "@/db/schema/foods";
 import { COOKED, cookedFormOf } from "@/domain/cooked-food";
 import type { Cooked } from "@/domain/doubts";
-import type { Transaction } from "./session";
 
 const isCooked = sql<boolean>`coalesce(${food.sourceName} ~ ${COOKED}, false)`;
 
@@ -25,6 +24,6 @@ export async function findCookedForms(ids: string[], executor: Pick<typeof db, "
   );
 }
 
-export async function isCookedFood(id: string, tx: Transaction): Promise<boolean> {
-  return (await tx.select({ id: food.id }).from(food).where(and(eq(food.id, id), isCooked))).length > 0;
+export async function isCookedFood(id: string, executor: Pick<typeof db, "select"> = db): Promise<boolean> {
+  return (await executor.select({ id: food.id }).from(food).where(and(eq(food.id, id), isCooked))).length > 0;
 }
