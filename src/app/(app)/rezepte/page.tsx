@@ -9,7 +9,6 @@ import { searchText } from "@/server/input";
 import { listRecipes, type RecipeSummary } from "@/server/recipes";
 import { type RecipeAtHome, recipesByStock } from "@/server/suggestions";
 import { buttonClass } from "@/ui/button";
-import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { List } from "@/ui/list";
 import { PageHeader } from "@/ui/page-header";
@@ -38,11 +37,9 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
     return (
       <>
         <PageHeader title={t.recipes.title} />
-        <Card>
-          <EmptyState title={t.recipes.emptyTitle} text={t.recipes.emptyText}>
-            <AddLink text={t.recipes.add} />
-          </EmptyState>
-        </Card>
+        <EmptyState title={t.recipes.emptyTitle} text={t.recipes.emptyText}>
+          <AddLink text={t.recipes.add} />
+        </EmptyState>
       </>
     );
   }
@@ -58,17 +55,13 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
             ))}
           </List>
         ) : lacksStock && !search ? (
-          <Card>
-            <EmptyState title={t.recipes.nothingAtHomeTitle} text={t.recipes.nothingAtHomeText}>
-              <Link href="/vorrat" className={buttonClass()}>
-                {t.recipes.toStock}
-              </Link>
-            </EmptyState>
-          </Card>
+          <EmptyState title={t.recipes.nothingAtHomeTitle} text={t.recipes.nothingAtHomeText}>
+            <Link href="/vorrat" className={buttonClass()}>
+              {t.recipes.toStock}
+            </Link>
+          </EmptyState>
         ) : (
-          <Card>
-            <EmptyState title={t.recipes.nothingTitle} text={isWholeStory ? leftOut : fill(isAtHome ? t.recipes.nothingAtHomeFound : t.recipes.nothingText, { search })} />
-          </Card>
+          <EmptyState title={t.recipes.nothingTitle} text={isWholeStory ? leftOut : fill(isAtHome ? t.recipes.nothingAtHomeFound : t.recipes.nothingText, { search })} />
         )}
         {leftOut && !isWholeStory && <p className="text-sm text-muted">{leftOut}</p>}
       </div>
