@@ -141,11 +141,20 @@ describe("a removed person", () => {
     expect(await db.select().from(person).where(eq(person.id, beat.personId))).toMatchObject([
       { name: "Beat", role: "member", userId: null, goalKcal: null, goalProtein: null, goalFat: null, goalCarbs: null },
     ]);
-    expect((await listSecurityEvents(anna)).events).toContainEqual(expect.objectContaining({ type: "login_removed", person: "Beat", actor: "Anna" }));
+    expect((await listSecurityEvents(anna)).events).toContainEqual(expect.objectContaining({ type: "person_removed", person: "Beat", actor: "Anna" }));
+  });
+
+  test("is in the activities also without a login, and not as a login that was removed", async () => {
+    await removePerson(anna, mia);
+    await removePerson(anna, beat.personId);
+    const removals = (await listSecurityEvents(anna)).events.filter(({ type }) => type.endsWith("_removed"));
+    expect(removals.map(({ type, person: name, actor }) => [type, name, actor]).sort()).toEqual([
+      ["person_removed", "Beat", "Anna"], ["person_removed", "Mia", "Anna"],
+    ]);
   });
 
   test("a failure undoes everything", async () => {
-    await db.execute(sql`alter table security_event add constraint broken check (type <> 'login_removed') not valid`);
+    await db.execute(sql`alter table security_event add constraint broken check (type <> 'person_removed') not valid`);
     try {
       await expect(removePerson(anna, beat.personId)).rejects.toThrow();
     } finally {

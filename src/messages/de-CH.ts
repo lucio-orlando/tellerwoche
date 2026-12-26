@@ -791,6 +791,7 @@ export const deCH = {
     admin_added: "Admin-Rechte erhalten",
     admin_removed: "Admin-Rechte verloren",
     login_removed: "Login entfernt",
+    person_removed: "Person aus dem Haushalt entfernt",
   },
   units: {
     g: { one: "g", other: "g" },

@@ -106,7 +106,7 @@ export async function removePerson(ctx: MemberCtx, personId: string): Promise<vo
     if (userId) await tx.delete(user).where(eq(user.id, userId));
     await assertAdminLeft(tx, ctx.householdId);
     await changeList(ctx, () => leaveMeals(tx, ctx.householdId, id), tx);
-    if (userId) await recordEvent(tx, "login_removed", { personId: id, actorId: ctx.personId });
+    await recordEvent(tx, "person_removed", { personId: id, actorId: ctx.personId });
   };
   await whenConfirmed(ctx, remove, { adminOnly: true, alsoLock: known?.userId ?? undefined });
 }

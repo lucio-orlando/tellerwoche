@@ -36,6 +36,7 @@ export const SECURITY_EVENTS = [
   "admin_added",
   "admin_removed",
   "login_removed",
+  "person_removed",
 ] as const;
 
 /** What happened around logins, without secrets. See src/server/security-events.ts. */

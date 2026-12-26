@@ -755,6 +755,7 @@ export const en: Messages = {
     admin_added: "Given admin rights",
     admin_removed: "Lost admin rights",
     login_removed: "Account removed",
+    person_removed: "Person removed from the household",
   },
   units: {
     g: { one: "g", other: "g" },
