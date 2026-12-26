@@ -68,7 +68,7 @@ export const es: Messages = {
   settings: { title: "Ajustes", you: "Para ti", household: "Hogar", security: "Seguridad" },
   foodSource: {
     title: "Valores nutricionales",
-    text: "Los datos de los alimentos vienen de Suiza, por eso los nombres están en alemán. Hemos acortado algunos.",
+    text: "Los datos de los alimentos vienen de Suiza, por eso los nombres están en alemán. Hemos acortado algunos. Las especias que faltan allí cuentan como 0 kcal.",
   },
   profile: {
     title: "Nombre e idioma",

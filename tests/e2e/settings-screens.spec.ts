@@ -33,6 +33,7 @@ test("settings, name and goals look right", async ({ browser }) => {
     const source = page.getByRole("link", { name: FOOD_SOURCE.title });
     await expect(source).toHaveAttribute("href", FOOD_SOURCE.url);
     await expect(page.getByText(FOOD_SOURCE.publisher)).toBeVisible();
+    await expect(page.getByText(t.foodSource.text)).toContainText("0 kcal");
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
     await check("food-source");
 
