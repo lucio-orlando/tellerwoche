@@ -15,6 +15,8 @@ type SheetProps = {
   onClose: () => void;
   /** Only as high as what is in it, for a few things within reach of the thumb. */
   isShort?: boolean;
+  /** Gets the focus afterwards, if it is there by then. Otherwise whatever has opened the sheet does. */
+  focusAfter?: RefObject<HTMLElement | null>;
   children: ReactNode;
 };
 
@@ -40,7 +42,7 @@ const SHORT = "@container flex max-h-[calc(100dvh-var(--keyboard,0px)-max(3rem,e
  * history. So links inside need `replace`: they take the place of that entry, and going back leads to the page
  * again. Only one sheet can be open at a time.
  */
-export function Sheet({ open, onClose, isShort, children }: SheetProps) {
+export function Sheet({ open, onClose, isShort, focusAfter, children }: SheetProps) {
   const returnFocus = useReturnFocus(open);
   const isLocked = useRef(false);
   const question = useRef<(() => void) | null>(null);
@@ -63,7 +65,10 @@ export function Sheet({ open, onClose, isShort, children }: SheetProps) {
             event.preventDefault();
             (event.currentTarget as HTMLElement).focus();
           }}
-          onCloseAutoFocus={returnFocus}
+          onCloseAutoFocus={(event) => {
+            returnFocus(event);
+            focusAfter?.current?.focus();
+          }}
           data-short={isShort || undefined}
           className={`fixed inset-x-0 bottom-(--keyboard,0px) mx-auto animate-rise overflow-hidden rounded-t-card bg-surface outline-none wide:inset-y-0 wide:my-auto wide:max-w-lg wide:rounded-card ${isShort ? SHORT : HIGH}`}
         >
