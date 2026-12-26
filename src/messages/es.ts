@@ -278,7 +278,7 @@ export const es: Messages = {
         text: "Este dispositivo no tiene cámara o no está conectada. Puedes escribir el número.",
       },
       busy: {
-        title: "La cámara se está usando",
+        title: "La cámara está en uso",
         text: "Seguramente en otra app o en otra pestaña. Ciérrala allí e inténtalo de nuevo.",
       },
       insecure: {

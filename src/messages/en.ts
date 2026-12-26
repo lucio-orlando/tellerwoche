@@ -284,7 +284,7 @@ export const en: Messages = {
         text: "Part of it couldn’t be loaded. Check your internet connection and try again.",
       },
       broken: {
-        title: "The scanner doesn’t start",
+        title: "The scanner won’t start",
         text: "Reload the page. If that doesn’t help, type the number.",
       },
     },
