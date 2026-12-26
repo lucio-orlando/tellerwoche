@@ -41,7 +41,10 @@ export async function listPeople(ctx: MemberCtx): Promise<PersonView[]> {
   return people.filter(({ isRemoved }) => !isRemoved).map(({ isRemoved: _no, ...view }) => view);
 }
 
-/** Also those who were removed, as past meals still name them. */
+/**
+ * Also those who were removed, as past meals still name them. Whoever could see their totals still can,
+ * see `visibilityAfterwards`.
+ */
 export async function listEveryone(ctx: MemberCtx): Promise<(PersonView & { isRemoved: boolean })[]> {
   const people = await db
     .select()
@@ -52,7 +55,8 @@ export async function listEveryone(ctx: MemberCtx): Promise<(PersonView & { isRe
     const { id, name } = row;
     const hasLogin = row.userId !== null;
     const isRemoved = row.removedAt !== null;
-    const isManaged = id === ctx.personId || (ctx.role === "admin" && !hasLogin && !isRemoved);
+    const wasManaged = isRemoved ? row.goalsVisible === null : !hasLogin;
+    const isManaged = id === ctx.personId || (ctx.role === "admin" && wasManaged);
     const goalsHidden = !row.goalsVisible && !isManaged;
     return { id, name, hasLogin, isRemoved, goals: goalsHidden ? null : goalsOf(row), goalsHidden };
   });
@@ -84,7 +88,7 @@ export async function removePerson(ctx: MemberCtx, personId: string): Promise<vo
   const remove = async (tx: Transaction) => {
     const locked = await lockPerson(tx, target);
     if (!locked) throw new NotFoundError();
-    const { id, userId } = locked;
+    const { id, userId, goalsVisible } = locked;
     if (id === ctx.personId) throw new ForbiddenError();
     // They have just accepted an invitation, or lost their login. Only the login from before is locked.
     if (userId !== known?.userId) throw new ConflictError();
@@ -92,7 +96,10 @@ export async function removePerson(ctx: MemberCtx, personId: string): Promise<vo
     await voidLinks(tx, await lockLinks(tx, userId ? { userId, personId: id } : { personId: id }));
     await tx
       .update(person)
-      .set({ userId: null, role: "member", ...columnsOf(NO_GOALS), removedAt: new Date() })
+      .set({
+        userId: null, role: "member", ...columnsOf(NO_GOALS), removedAt: new Date(),
+        goalsVisible: visibilityAfterwards({ goalsVisible, hadLogin: userId !== null }),
+      })
       .where(eq(person.id, id));
     // Sessions go with it.
     if (userId) await tx.delete(user).where(eq(user.id, userId));
@@ -101,6 +108,15 @@ export async function removePerson(ctx: MemberCtx, personId: string): Promise<vo
     if (userId) await recordEvent(tx, "login_removed", { personId: id, actorId: ctx.personId });
   };
   await whenConfirmed(ctx, remove, { adminOnly: true, alsoLock: known?.userId ?? undefined });
+}
+
+/**
+ * Who sees the past totals of a removed person: true is everybody, null administrators, and false nobody.
+ * Later nobody can tell any more whether there was a login that kept them from administrators.
+ */
+function visibilityAfterwards({ goalsVisible, hadLogin }: { goalsVisible: boolean | null; hadLogin: boolean }): boolean | null {
+  if (goalsVisible) return true;
+  return hadLogin ? false : null;
 }
 
 /** The goals of the member, or of a person they manage, for editing. `isVisible` is null until chosen. */

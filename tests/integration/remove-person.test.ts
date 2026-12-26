@@ -188,12 +188,26 @@ describe("the plan without them", () => {
     }
   });
 
-  test("past totals that were hidden stay hidden, also from the administrator", async () => {
-    await saveMeal(anna, { type: "note", date: YESTERDAY, slot: "snack", text: "Kuchen", eaters: everybody() });
-    await removePerson(anna, beat.personId);
-    await removePerson(anna, mia);
-    await db.update(person).set({ goalsVisible: false }).where(eq(person.id, mia));
-    expect((await totalsOn(YESTERDAY)).map(({ personId }) => personId)).toEqual([anna.personId]);
+  test.each<[string, string, boolean | null, string[]]>([
+    ["a child without any choice", "Mia", null, ["Mia"]],
+    ["a child whose totals the household does not see", "Mia", false, ["Mia"]],
+    ["a child whose totals everybody sees", "Mia", true, ["Mia", "Cleo"]],
+    ["a member without any choice", "Beat", null, []],
+    ["a member who hides them", "Beat", false, []],
+    ["a member who shows them", "Beat", true, ["Beat", "Cleo"]],
+  ])("whoever could see past totals still can, and nobody else: %s", async (_name, who, goalsVisible, seenBy) => {
+    const cleo = await join("Cleo");
+    const id = who === "Mia" ? mia : beat.personId;
+    await db.update(person).set({ goalsVisible }).where(eq(person.id, id));
+    await plan(anna, { date: YESTERDAY, recipeId: dish, eaters: [id] });
+    const visible = async () => {
+      const [admin, member] = await Promise.all([anna, cleo].map((viewer) => totalsOn(YESTERDAY, viewer)));
+      return [admin!, member!].map((totals) => totals.find(({ personId }) => personId === id));
+    };
+    const before = await visible();
+    expect(before.map(Boolean)).toEqual([seenBy.length > 0, seenBy.includes("Cleo")]);
+    await removePerson(anna, id);
+    expect(await visible()).toEqual(before);
   });
 
   test("meals split by hand are split automatically again", async () => {
