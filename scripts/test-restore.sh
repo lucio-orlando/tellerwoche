@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Proves that a backup brings everything back: fills an installation of its own, loses it, restores
-# it, and tries what can go wrong on the way. It needs Docker, takes a few minutes and touches no
+# it, and tries what can go wrong on the way. Also runs what only exists in the image. It needs Docker, takes a few minutes and touches no
 # other installation. Run it from anywhere: scripts/test-restore.sh
 # On Linux, run it with sudo or as user 1000.
 set -euo pipefail
@@ -38,6 +38,8 @@ restore() { docker compose run --rm -T "$@" 2>&1; }
 # The same with another data folder. `docker compose run --volume` cannot replace a named volume.
 restore_into() { docker compose --file compose.yaml --file "$work/$1.yaml" run --rm -T restore --yes "$2" 2>&1; }
 backups() { find "$BACKUP_DIR" -name 'backup-*.tar.gz' | wc -l | tr -d ' '; }
+page() { docker compose exec -T app node -e 'fetch(`http://127.0.0.1:3000${process.argv[1]}`).then((r) => r.text()).then(console.log)' "$1"; }
+reset_admin() { docker compose exec -T app node reset-admin.mjs "$1" 2>&1; }
 migrations() { sql 'select count(*) from drizzle.__drizzle_migrations'; }
 
 # Fails unless the command fails, says why, and leaves the household and the image as they are.
@@ -73,6 +75,14 @@ refuses_to_start() {
     fail "the app runs, although it should say '$1'"
   fi
   docker compose stop app
+}
+
+no_secrets_in_the_log() {
+  local logs secret
+  logs=$(docker compose logs)
+  for secret in "$POSTGRES_PASSWORD" "$AUTH_SECRET" "$SETUP_TOKEN"; do
+    [[ $logs != *"$secret"* ]] || fail "a secret is in the log"
+  done
 }
 
 mkdir -m 777 "$BACKUP_DIR"
@@ -353,9 +363,21 @@ docker compose up --detach --wait
 [[ $(docker compose exec -T app cat "/data/images/a folder/ä.txt") == "image" ]] || fail "the image is missing"
 [[ $(docker compose exec -T app ls -A /data) == "images" ]] || fail "something is left over in the data folder"
 
-logs=$(docker compose logs)
-for secret in "$POSTGRES_PASSWORD" "$AUTH_SECRET" "$SETUP_TOKEN"; do
-  [[ $logs != *"$secret"* ]] || fail "a secret is in the log"
-done
+step "An administrator who is locked out, and nobody else, gets a link that opens"
+sql "insert into person (household_id, user_id, name, role)
+  values ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', 'Anna', 'admin')"
+if output=$(reset_admin nobody@example.ch); then fail "a link for nobody: $output"; fi
+[[ $output == "No administrator has this email address." ]] || fail "the command for administrators says: $output"
+output=$(reset_admin anna@example.ch) || fail "no link for an administrator: $output"
+[[ $output == *"$APP_URL/passwort/"* ]] || fail "no link for an administrator: $output"
+[[ $(page "/passwort/${output##*/}") == *'name="password"'* ]] || fail "the link for an administrator does not open"
+[[ $(page /setup) != *'name="setupToken"'* ]] || fail "the setup is open, although there is a household"
+no_secrets_in_the_log
+
+step "A new installation"
+docker compose down --volumes
+docker compose up --detach --wait
+[[ $(page /setup) == *'name="setupToken"'* ]] || fail "the setup does not open"
+no_secrets_in_the_log
 
 printf '\nrestore ok\n'
