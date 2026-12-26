@@ -392,7 +392,7 @@ test("two people scan at the same time, and whoever is first says what a product
   await second.type(UNKNOWN);
   await second.button(texts.assign, texts.newProduct).click();
   await second.sheet.getByRole("searchbox").fill("Zucker");
-  await second.sheet.getByRole("button", { name: /^Zucker(?! \p{Lu})/u }).click();
+  await second.sheet.getByRole("button", { name: /^Zucker Zucker, weiss/ }).click();
   await second.sheet.getByLabel(texts.sheet.productName).fill("Rohrzucker");
   await second.sheet.getByLabel(texts.sheet.weight).fill("800");
   await second.sheet.getByRole("button", { name: t.actions.save }).click();
