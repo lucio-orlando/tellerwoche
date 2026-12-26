@@ -101,8 +101,10 @@ const ELEMENTS =
   "label legend li link main map mark menu meta meter nav nobr noscript object ol optgroup option output p param " +
   "picture pre progress q rp rt ruby s samp script search section select slot small source span strike strong style " +
   "sub summary sup svg table tbody td template textarea tfoot th thead time title tr track tt u ul var video wbr";
+/** Elements of other programs. Word leaves "<o:p></o:p>" behind. */
+const FOREIGN = "[a-z][a-z0-9]*[:-][a-z0-9:-]*/?>";
 /** In "Hackfleisch <ca. 500 g", a browser would see a tag that takes the rest of the text with it. */
-const NO_TAG = new RegExp(`<(?![/!][a-z[-]|(?:${ELEMENTS.replaceAll(" ", "|")})(?:[\\s/>]|$))`, "gi");
+const NO_TAG = new RegExp(`<(?![/!][a-z[-]|(?:${ELEMENTS.replaceAll(" ", "|")})(?:[\\s/>]|$)|${FOREIGN})`, "gi");
 
 function withoutMarkup(text: string): string[] {
   const html = text.replace(NO_TAG, "&lt;");
