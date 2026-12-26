@@ -18,7 +18,7 @@ import { LinkButton } from "./link-button";
 export const generateMetadata = async () => ({ title: (await getI18n()).t.people.title });
 
 /** What was just completed elsewhere, see actions.ts. */
-const query = z.object({ done: z.literal("loginRemoved").optional().catch(undefined) });
+const query = z.object({ done: z.enum(["loginRemoved", "personRemoved"]).optional().catch(undefined) });
 
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<unknown> }) {
   const ctx = await requireMember();

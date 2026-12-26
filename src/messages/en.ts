@@ -74,10 +74,8 @@ export const en: Messages = {
     noRecipes: "You don’t have any recipes yet.",
     asNote: "Plan “{search}” as a note",
     needsServings: "Enter the servings first",
-    otherwise: "Plan something else",
     food: "Single food",
     note: "Note",
-    when: "When?",
     changeWhen: "Change day and meal",
     day: "Day",
     slot: "Meal",
@@ -107,7 +105,6 @@ export const en: Messages = {
     leftoversFollow: "The planned leftovers will change to this recipe too: {when}.",
     servingsGone: "The recipe no longer says how many servings it makes. You can still move or delete the meal. Who eats how much can only be changed once that is entered.",
     enterServings: "Enter the servings",
-    foodPer100g: "{amount} kcal per 100 g",
     gramsFor: "Grams for {name}",
     noteText: "What’s the plan?",
     noteHint: "For example “Fondue at Grandma’s”. A note has no nutrition values.",
@@ -276,7 +273,7 @@ export const en: Messages = {
     leaveText: "If {name} no longer eats with you. Past meals stay as they were.",
     leaveTitle: "Remove {name} from the household?",
     leaveWarning:
-      "From today on, {name} is no longer part of any meal, and meals only for {name} disappear. Goals, login and open invitations are deleted. Past meals keep the name and the values. This can’t be undone.",
+      "From today on, {name} is no longer part of any meal, and meals only for {name} disappear. What is planned for others is divided again. Goals, login and open invitations are deleted. Past meals keep the name and the values. This can’t be undone.",
   },
   link: {
     label: "Link",

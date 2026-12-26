@@ -6,7 +6,7 @@ import { answer, type FormState, text } from "@/forms/form-state";
 import { createInvitation, createResetLink, revokeInvitation } from "@/server/access-tokens";
 import { requireMember } from "@/server/ctx";
 import { removeLogin, setRole, turnOffTwoFactorFor } from "@/server/logins";
-import { savePerson } from "@/server/people";
+import { removePerson, savePerson } from "@/server/people";
 
 // Every function called here checks for itself that the member is an administrator.
 
@@ -73,4 +73,14 @@ export async function removeLoginAction(_previous: FormState, form: FormData): P
   });
   if (result.error) return result;
   redirect("/einstellungen/personen?done=loginRemoved");
+}
+
+export async function removePersonAction(_previous: FormState, form: FormData): Promise<FormState> {
+  const ctx = await requireMember();
+  const result = await answer<FormState>(async () => {
+    await removePerson(ctx, text(form, "personId"));
+    return {};
+  });
+  if (result.error) return result;
+  redirect("/einstellungen/personen?done=personRemoved");
 }

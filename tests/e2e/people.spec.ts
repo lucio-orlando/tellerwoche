@@ -160,6 +160,23 @@ test("removing a login asks, wants the password and then goes back to the people
   expect(await db`select email from "user"`).toEqual([{ email: admin.email }]);
 });
 
+test("removing a person says what goes and what stays, and wants the password", async ({ page }) => {
+  await arrive(page);
+  await expireConfirmations();
+  await page.goto(`/einstellungen/personen/${people.mia}`);
+  await page.getByRole("button", { name: t.person.leave }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("Past meals keep the name and the values.");
+  await question.getByRole("button", { name: t.person.leave }).click();
+  const dialog = page.getByRole("dialog", { name: t.confirmation.title });
+  await dialog.getByLabel(t.fields.password, { exact: true }).fill(admin.password);
+  await dialog.getByRole("button", { name: t.confirmation.submit }).click();
+  await expect(page.getByRole("status").filter({ hasText: t.success.personRemoved })).toBeFocused();
+  await expect(page).toHaveURL("/einstellungen/personen");
+  await expect(page.getByRole("link", { name: /Mia/ })).toHaveCount(0);
+  expect(await db`select name from person where removed_at is not null`).toEqual([{ name: "Mia" }]);
+});
+
 test("of two forms that ask for the password at once, neither waits forever", async ({ page }) => {
   await arrive(page);
   await expireConfirmations();

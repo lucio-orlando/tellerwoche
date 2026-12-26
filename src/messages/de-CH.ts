@@ -77,10 +77,8 @@ export const deCH = {
     noRecipes: "Ihr habt noch keine Rezepte.",
     asNote: "«{search}» als Notiz planen",
     needsServings: "Zuerst Portionen eintragen",
-    otherwise: "Etwas anderes planen",
     food: "Lebensmittel",
     note: "Notiz",
-    when: "Wann?",
     changeWhen: "Tag und Mahlzeit ändern",
     day: "Tag",
     slot: "Mahlzeit",
@@ -107,7 +105,6 @@ export const deCH = {
     leftoversFollow: "Auch der geplante Rest wird dann zu diesem Rezept: {when}.",
     servingsGone: "Im Rezept fehlt jetzt die Anzahl Portionen. Verschieben und löschen geht trotzdem. Wer wie viel isst, lässt sich erst wieder ändern, wenn sie eingetragen ist.",
     enterServings: "Portionen eintragen",
-    foodPer100g: "{amount} kcal pro 100 g",
     gramsFor: "Gramm für {name}",
     noteText: "Was habt ihr vor?",
     noteHint: "Zum Beispiel «Fondue bei Oma». Eine Notiz hat keine Nährwerte.",
@@ -284,7 +281,7 @@ export const deCH = {
     leaveText: "Wenn {name} nicht mehr bei euch mitisst. Vergangene Mahlzeiten bleiben, wie sie waren.",
     leaveTitle: "{name} aus dem Haushalt entfernen?",
     leaveWarning:
-      "Ab heute ist {name} bei keiner Mahlzeit mehr dabei, und Mahlzeiten nur für {name} verschwinden. Ziele, Login und offene Einladungen werden gelöscht. Vergangene Mahlzeiten behalten den Namen und die Werte. Das lässt sich nicht rückgängig machen.",
+      "Ab heute ist {name} bei keiner Mahlzeit mehr dabei, und Mahlzeiten nur für {name} verschwinden. Was für andere geplant ist, wird neu aufgeteilt. Ziele, Login und offene Einladungen werden gelöscht. Vergangene Mahlzeiten behalten den Namen und die Werte. Das lässt sich nicht rückgängig machen.",
   },
   link: {
     label: "Link",

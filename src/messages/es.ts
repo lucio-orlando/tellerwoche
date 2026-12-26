@@ -74,10 +74,8 @@ export const es: Messages = {
     noRecipes: "Todavía no hay recetas.",
     asNote: "Planificar «{search}» como nota",
     needsServings: "Primero indica las raciones",
-    otherwise: "Planificar otra cosa",
     food: "Alimento",
     note: "Nota",
-    when: "¿Cuándo?",
     changeWhen: "Cambiar día y comida",
     day: "Día",
     slot: "Comida",
@@ -107,7 +105,6 @@ export const es: Messages = {
     leftoversFollow: "Las sobras planificadas también pasarán a ser de esta receta: {when}.",
     servingsGone: "La receta ya no indica cuántas raciones son. Aún puedes mover o eliminar la comida. Quién come cuánto solo se podrá cambiar cuando lo indiques.",
     enterServings: "Indicar las raciones",
-    foodPer100g: "{amount} kcal por 100 g",
     gramsFor: "Gramos para {name}",
     noteText: "¿Qué plan hay?",
     noteHint: "Por ejemplo «Fondue en casa de la abuela». Una nota no tiene valores nutricionales.",
@@ -286,7 +283,7 @@ export const es: Messages = {
     leaveText: "Si {name} ya no come en casa. Las comidas pasadas se quedan como estaban.",
     leaveTitle: "¿Quitar a {name} del hogar?",
     leaveWarning:
-      "A partir de hoy, {name} no participará en ninguna comida, y las comidas solo para {name} desaparecerán. Se borran los objetivos, la cuenta y las invitaciones abiertas. Las comidas pasadas conservan el nombre y los valores. No se puede deshacer.",
+      "A partir de hoy, {name} no participará en ninguna comida, y las comidas solo para {name} desaparecerán. Lo planificado para los demás se vuelve a repartir. Se borran los objetivos, la cuenta y las invitaciones abiertas. Las comidas pasadas conservan el nombre y los valores. No se puede deshacer.",
   },
   link: {
     label: "Enlace",

@@ -12,7 +12,9 @@ import { PageHeader } from "@/ui/page-header";
 import { Section } from "@/ui/section";
 import { GoalsSections } from "../../goals-sections";
 import { NameForm } from "../../name-form";
-import { inviteAction, removeLoginAction, resetLinkAction, setRoleAction, turnOffTwoFactorAction } from "../actions";
+import {
+  inviteAction, removeLoginAction, removePersonAction, resetLinkAction, setRoleAction, turnOffTwoFactorAction,
+} from "../actions";
 import { LinkButton } from "../link-button";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.people.title });
@@ -45,6 +47,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           />
         )}
         {login ? <LoginSections login={login} name={person.name} t={t} /> : <InviteSection person={person} t={t} />}
+        <LeaveSection person={person} t={t} />
       </div>
     </>
   );
@@ -59,6 +62,21 @@ function InviteSection({ person: { id, name }, t }: { person: PersonView; t: I18
         label={t.people.inviteSubmit}
         title={t.link.invitation}
         text={t.link.invitationText}
+      />
+    </Section>
+  );
+}
+
+/** For somebody who no longer eats here. Their login alone can be removed as well. */
+function LeaveSection({ person: { id, name }, t }: { person: PersonView; t: I18n["t"] }) {
+  return (
+    <Section title={t.person.leave} text={fill(t.person.leaveText, { name })}>
+      <ActionButton
+        action={removePersonAction}
+        fields={{ personId: id }}
+        label={t.person.leave}
+        variant="danger"
+        ask={{ title: fill(t.person.leaveTitle, { name }), text: fill(t.person.leaveWarning, { name }), tone: "danger" }}
       />
     </Section>
   );
