@@ -166,10 +166,18 @@ async function readWithAi(text: string, ai: RecipeAi | null): Promise<{ found: R
   }
 }
 
-function storeRead(ctx: MemberCtx, { recipe, lines }: ReadRecipe, sourceUrl: string | null, tools: ImportTools) {
+async function storeRead(
+  ctx: MemberCtx,
+  read: ReadRecipe,
+  sourceUrl: string | null,
+  tools: ImportTools,
+): Promise<ImportResult> {
   // The AI has read the lines together with the recipe, so there is nothing left to ask.
-  const known: KnownParts = new Map(lines.map((line, index) => [index, line]));
-  return store(ctx, { ...recipe, servingsText: null, sourceUrl }, tools, known);
+  const known: KnownParts = new Map(read.lines.map((line, index) => [index, line]));
+  const result = await store(ctx, { ...read.recipe, servingsText: null, sourceUrl }, tools, known);
+  // Not part of `ReadRecipe` on every branch yet.
+  const isCut = "isCut" in read && read.isCut === true;
+  return "recipeId" in result && isCut ? { ...result, isCut } : result;
 }
 
 type Fields = Omit<NewRecipe, "imageId"> & { ingredientLines: string[]; imageUrl: string | null };

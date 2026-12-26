@@ -230,6 +230,12 @@ describe("a page without recipe data", () => {
     expect(saved.ingredients).toMatchObject([{ foodName: "Lauch" }, { status: "to_taste" }]);
   });
 
+  test("says so if it was too long to be read to its end", async () => {
+    const ai = fakeAi({ recipe, lines: LINES });
+    const cut = { ...ai, readRecipe: async (text: string) => ({ ...(await ai.readRecipe(text))!, isCut: true }) };
+    expect(await importPage(cut)).toEqual({ recipeId: expect.any(String), isCut: true });
+  });
+
   test("fails with the reason if the AI finds no recipe or cannot be asked", async () => {
     expect(await importPage(fakeAi())).toEqual({ failed: "no_recipe" });
     expect(await importPage(null)).toEqual({ failed: "ai_unavailable", ai: "off" });
