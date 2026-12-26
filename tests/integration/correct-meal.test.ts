@@ -265,6 +265,19 @@ describe("a dish with leftovers", () => {
     expect(await stock()).toEqual([800, 1000]);
   });
 
+  test("leaves them as many servings, and what was eaten of it with its figures", async () => {
+    const eaten = await saveMeal(kitchen.home, leftover(YESTERDAY, 2500));
+    await getWeek(kitchen.home, TODAY);
+    const planned = await saveMeal(kitchen.home, leftover(TOMORROW, 1250));
+    const before = await kcalOfAnna(eaten);
+    await correct({ servingsToCook: 5 }, 2);
+    expect([await sharesOf(eaten), await sharesOf(planned)]).toEqual([{ [kitchen.anna]: 2000 }, { [kitchen.anna]: 1000 }]);
+    expect(await storedMeal(eaten)).toMatchObject({ status: "cooked", version: 2 });
+    expect(await storedMeal(planned)).toMatchObject({ status: "planned", version: 2 });
+    expect(await kcalOfAnna(eaten)).toBe(before);
+    expect(await stock()).toEqual([500, 0]);
+  });
+
   test("is refused what would take them away, and then nothing changes", async () => {
     await saveMeal(kitchen.home, leftover(TODAY, 4000));
     const before = await everything();

@@ -1,13 +1,13 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { todayInZurich } from "@/domain/dates";
 import { keepLeftovers, withLeftoverShare } from "@/domain/meal";
-import { leftoverAvailable, type Portions, suggestShares, WHOLE } from "@/domain/portions";
+import { keepServings, leftoverAvailable, type Portions, suggestShares, WHOLE } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import type { Meal, MealOf } from "./meal-input";
-import type { Eater } from "./meal-shares";
+import type { Eater, ShareRow } from "./meal-shares";
 import type { EaterView, MealRow } from "./planned-meals";
 import type { Transaction } from "./session";
 
@@ -55,7 +55,12 @@ export type StoredMeal = MealRow & { eaters: EaterView[] };
 
 type EaterRow = Pick<typeof mealShare.$inferInsert, "personId" | "share" | "grams">;
 /** What is stored of one type of meal: its own columns, and who eats what. */
-export type Parts = { columns: Partial<typeof plannedMeal.$inferInsert>; eaters: EaterRow[] };
+export type Parts = {
+  columns: Partial<typeof plannedMeal.$inferInsert>;
+  eaters: EaterRow[];
+  /** Of a dish of which another amount is cooked: what is planned or eaten of it, in as many servings as before. */
+  leftoverShares?: ShareRow[];
+};
 
 export async function planLeftover(
   tx: Transaction,
@@ -86,8 +91,10 @@ export async function planRecipe(
   const table = { eaters, guests, servingsToCook, manualShares };
   const isUnchanged = stored !== undefined && isSameTable(stored, table);
   await assertCookable(tx, ctx, recipeId, { stored, isUnchanged });
-  const { taken, firstDate } = stored ? await leftoversOf(tx, stored.id) : NO_LEFTOVERS;
+  const { firstDate, ...planned } = stored ? await leftoversOf(tx, stored.id) : NO_LEFTOVERS;
   if (firstDate && firstDate < date) throw new LeftoverTooEarlyError();
+  const leftoverShares = stored && planned.count > 0 ? await sharesInServings(tx, stored, servingsToCook) : undefined;
+  const taken = leftoverShares ? leftoverShares.reduce((sum, { share }) => sum + share, 0) : planned.taken;
 
   const today = todayInZurich();
   const isPast = stored !== undefined && stored.date < today && date < today;
@@ -100,7 +107,21 @@ export async function planRecipe(
   return {
     columns: { recipeId, servingsToCook, guests, guestShare, leftoverShare, sharesByHand: manualShares !== undefined },
     eaters: withShares(shares),
+    leftoverShares,
   };
+}
+
+/** Undefined if as much is cooked as before, or if the meal was no dish. */
+async function sharesInServings(tx: Transaction, stored: StoredMeal, servingsToCook: number): Promise<ShareRow[] | undefined> {
+  if (stored.servingsToCook === null || stored.servingsToCook === servingsToCook) return undefined;
+  const rows = await tx
+    .select({ mealId: mealShare.mealId, personId: mealShare.personId, share: mealShare.share })
+    .from(mealShare)
+    .innerJoin(plannedMeal, eq(plannedMeal.id, mealShare.mealId))
+    .where(eq(plannedMeal.sourceMealId, stored.id))
+    .orderBy(asc(mealShare.mealId), asc(mealShare.personId));
+  const shares = keepServings(rows.map(({ share }) => share!), stored.servingsToCook, servingsToCook);
+  return rows.map(({ mealId, personId }, i) => ({ mealId, personId, share: shares[i]! }));
 }
 
 /**

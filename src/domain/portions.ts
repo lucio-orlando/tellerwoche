@@ -56,14 +56,35 @@ function weigh(eaters: Eater[]): { weights: number[]; averageWeight: number } {
 }
 
 /** Largest remainder: points lost by rounding down go to the largest fractions, the earlier part on a tie. */
-export function apportion(numerators: number[], denominator: number): number[] {
+export function apportion(numerators: number[], denominator: number, points = WHOLE): number[] {
   const parts = numerators.map((numerator) => {
-    const rest = (numerator * WHOLE) % denominator;
-    return { floor: (numerator * WHOLE - rest) / denominator, rest };
+    const rest = (numerator * points) % denominator;
+    return { floor: (numerator * points - rest) / denominator, rest };
   });
-  const spare = WHOLE - sum(parts.map(({ floor }) => floor));
+  const spare = points - sum(parts.map(({ floor }) => floor));
   const favoured = new Set([...parts].sort((a, b) => b.rest - a.rest).slice(0, spare));
   return parts.map((part) => part.floor + (favoured.has(part) ? 1 : 0));
+}
+
+/**
+ * The shares that are as many servings as before when another amount is cooked. Together they can be more than
+ * the whole dish, if that has become too small. Points are too coarse to go back and forth without a loss: one
+ * serving of 5, 10, 7 and 5 again would end up as 2001 points. So what can be a hundredth of a serving is
+ * taken for one. Every other share stays within some points, however often the amount changes.
+ */
+export function keepServings(shares: number[], from: number, to: number): number[] {
+  if (sum(shares) === 0) return shares;
+  // Points times hundredths of a serving are whole numbers: millionths of a serving.
+  const [before, after] = [Math.round(from * 100), Math.round(to * 100)];
+  const servings = shares.map((share) => asMeant(share * before, before));
+  const together = asMeant(sum(shares) * before, before);
+  return apportion(servings, sum(servings), Math.round(together / after));
+}
+
+/** `point` is what one basis point stands for, and thus how far off rounding can be. */
+function asMeant(millionths: number, point: number): number {
+  const hundredth = Math.round(millionths / WHOLE) * WHOLE;
+  return hundredth > 0 && Math.abs(hundredth - millionths) <= point ? hundredth : millionths;
 }
 
 export function validateShares({ shares, guestShare, leftoverShare }: Portions<number[]>): boolean {

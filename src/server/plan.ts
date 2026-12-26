@@ -14,7 +14,7 @@ import { idInput } from "./ids";
 import { versioned } from "./input";
 import { dayWithin, type Meal, type MealInput, mealInput } from "./meal-input";
 import { settlePastMeals } from "./meal-settling";
-import { type Eater, lockEaters, raiseVersions, splitAutomatic } from "./meal-shares";
+import { type Eater, lockEaters, raiseVersions, splitAutomatic, updateShares } from "./meal-shares";
 import { listEveryone, type PersonView } from "./people";
 import { figuresOf, linesOf, loadMeals, type MealRow, type MealView, viewOf } from "./planned-meals";
 import type { Reader, Transaction } from "./session";
@@ -30,8 +30,8 @@ export class MealSettledError extends Error {
 
 /**
  * Plans a meal, or changes one. Any member may do that for everybody. Another recipe also changes the
- * leftovers that are planned of the dish, which `MealView.leftovers` lists. For settled meals there is
- * `correctMeal`. Whoever was removed from the household can stay with a meal on a past day. Moved to today or
+ * leftovers that are planned of the dish, which `MealView.leftovers` lists. If another amount is cooked, they
+ * stay as many servings. For settled meals there is `correctMeal`. Whoever was removed from the household can stay with a meal on a past day. Moved to today or
  * later, it is a `NotFoundError` with them, so the screen has to leave them out then.
  */
 export async function saveMeal(ctx: MemberCtx, input: MealInput): Promise<string> {
@@ -72,11 +72,13 @@ export async function changeMeal(
   const ateBefore = new Set(meal.date < todayInZurich() ? stored?.eaters.map(({ personId }) => personId) : []);
   const canEat = ({ personId, isRemoved }: { personId: string; isRemoved: boolean }) => !isRemoved || ateBefore.has(personId);
   if (people.length < personIds.length || !people.every(canEat)) throw new NotFoundError();
-  const id = await writeMeal(tx, ctx, meal, await partsOf(tx, ctx, meal, { people, sources, stored }), stored);
+  const parts = await partsOf(tx, ctx, meal, { people, sources, stored });
+  const id = await writeMeal(tx, ctx, meal, parts, stored);
   await splitAutomatic(tx, sources);
   const leftovers = stored ? await lockLeftovers(tx, id) : [];
   const isSameDish = meal.type !== "recipe" || meal.recipeId === stored?.recipeId;
-  if (!isSameDish) await raiseVersions(tx, leftovers);
+  if (parts.leftoverShares) await updateShares(tx, parts.leftoverShares);
+  if (parts.leftoverShares || !isSameDish) await raiseVersions(tx, leftovers);
   return { id, stored, leftovers, isSameDish, isOnlyMoved: stored !== undefined && isSameMeal(stored, meal) };
 }
 

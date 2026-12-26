@@ -140,6 +140,13 @@ async function split(tx: Transaction, dishes: MealRow[]): Promise<void> {
     .set({ guestShare: sql`new."guestShare"`, leftoverShare: sql`new."leftoverShare"`, sharesByHand: false })
     .from(sql`jsonb_to_recordset(${JSON.stringify(portions)}::jsonb) as new("mealId" uuid, "guestShare" int, "leftoverShare" int)`)
     .where(eq(plannedMeal.id, sql`new."mealId"`));
+  await updateShares(tx, shares);
+}
+
+export type ShareRow = { mealId: string; personId: string; share: number };
+
+/** Of locked meals, for people who eat them already. */
+export async function updateShares(tx: Transaction, shares: ShareRow[]): Promise<void> {
   await tx
     .update(mealShare)
     .set({ share: sql`new.share` })

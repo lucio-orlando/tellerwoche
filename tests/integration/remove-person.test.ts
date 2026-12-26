@@ -312,7 +312,7 @@ describe("the plan without them", () => {
     expect(await sharesOf(id)).toEqual(shares);
     await plan(anna, { ...change, version: 2, date: addDays(YESTERDAY, -1) });
     await plan(anna, { ...change, version: 3, date: addDays(YESTERDAY, -1), servingsToCook: 5 });
-    await saveMeal(anna, { ...day, type: "leftover", id: rest, version: 1, sourceMealId: id, shares: { [mia]: 500 } });
+    await saveMeal(anna, { ...day, type: "leftover", id: rest, version: 2, sourceMealId: id, shares: { [mia]: 500 } });
     await expect(plan(anna, { ...change, id: other, version: 1 })).rejects.toThrow(NotFoundError);
     await expect(saveMeal(anna, { ...day, type: "note", text: "Kino", eaters: [mia] })).rejects.toThrow(NotFoundError);
   });

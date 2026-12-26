@@ -370,6 +370,51 @@ describe("leftovers", () => {
   });
 });
 
+describe("a planned leftover when another amount is cooked", () => {
+  const cookFor = (id: string, version: number, servingsToCook: number, more: { guests?: number; eaters?: string[] } = {}) =>
+    plan(home, { id, version, date: TODAY, recipeId: dish, eaters: [anna, beat], servingsToCook, ...more });
+
+  test("stays as many servings, and its version tells whoever has it open", async () => {
+    const id = await plan(home, { date: TODAY, recipeId: dish, eaters: [anna, beat], servingsToCook: 5 });
+    const rest = await saveMeal(home, leftover(id, { [anna]: 2000 }));
+    const before = await kcalOf(TOMORROW, anna);
+    for (const [i, [servings, share]] of ([[10, 1000], [7, 1429], [5, 2000]] as const).entries()) {
+      await cookFor(id, i + 1, servings);
+      expect(await sharesOf(rest)).toEqual({ [anna]: share });
+      expect(await mealOf(home, rest, TOMORROW, "leftover")).toMatchObject({ version: i + 2 });
+      expect(Math.abs((await kcalOf(TOMORROW, anna)) - before)).toBeLessThan(1);
+    }
+    expect(await kcalOf(TOMORROW, anna)).toBe(before);
+  });
+
+  test("still fits when guests come and more is cooked for them", async () => {
+    const id = await plan(home, { date: TODAY, recipeId: dish, eaters: [anna, beat], servingsToCook: 4 });
+    const rests = [await saveMeal(home, leftover(id, { [anna]: 1667, [beat]: 1666 })), await saveMeal(home, leftover(id, { [beat]: 1667 }))];
+    await cookFor(id, 1, 6, { guests: 2 });
+    expect(await mealOf(home, id, TODAY)).toMatchObject({ leftoverShare: 3333, leftoverTaken: 3333, guests: 2 });
+    for (const rest of rests) for (const share of Object.values(await sharesOf(rest))) expect(share).toBeCloseTo(1111, -1);
+  });
+
+  test("is refused if it does not fit any more, and nothing changes", async () => {
+    const id = await plan(home, { date: TODAY, recipeId: dish, eaters: [anna, beat], servingsToCook: 5 });
+    const rest = await saveMeal(home, leftover(id, { [anna]: 4000 }));
+    await expect(cookFor(id, 1, 3)).rejects.toMatchObject({ leftoverShare: 3333, taken: 6667 });
+    await expect(cookFor(id, 1, 1)).rejects.toThrow(NotEnoughLeftError);
+    expect(await sharesOf(rest)).toEqual({ [anna]: 4000 });
+    expect(await mealOf(home, rest, TOMORROW, "leftover")).toMatchObject({ version: 1 });
+    await cookFor(id, 1, 4);
+    expect(await sharesOf(rest)).toEqual({ [anna]: 5000 });
+  });
+
+  test("is left alone when other people eat of the same amount", async () => {
+    const id = await plan(home, { date: TODAY, recipeId: dish, eaters: [anna, beat], servingsToCook: 5 });
+    const rest = await saveMeal(home, leftover(id, { [anna]: 2000 }));
+    await cookFor(id, 1, 5, { eaters: [anna] });
+    expect(await sharesOf(rest)).toEqual({ [anna]: 2000 });
+    expect(await mealOf(home, rest, TOMORROW, "leftover")).toMatchObject({ version: 1 });
+  });
+});
+
 describe("a dish that gives way to a planned leftover", () => {
   let source: string;
   let rest: string;

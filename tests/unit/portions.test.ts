@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { leftoverAvailable, personTotal, suggestShares, validateShares } from "@/domain/portions";
+import { keepServings, leftoverAvailable, personTotal, suggestShares, validateShares, WHOLE } from "@/domain/portions";
 import { seeded } from "./seeded";
 
 type Input = Parameters<typeof suggestShares>[0];
@@ -167,5 +167,46 @@ describe("leftoverAvailable", () => {
 
   test("never drops below 0", () => {
     expect(leftoverAvailable(2000, [3000])).toBe(0);
+  });
+});
+
+describe("the same servings of another amount", () => {
+  const ROUNDS = [[5, 10, 7, 5], [4, 6, 9, 3.5, 4], [8, 20, 13, 8], [2.5, 12, 3, 2.5]];
+  const cookThrough = (shares: number[], amounts: number[]) =>
+    amounts.slice(1).reduce((before, amount, i) => keepServings(before, amounts[i]!, amount), shares);
+  const again = (shares: number[], amounts: number[], times: number) =>
+    Array.from({ length: times }).reduce<number[]>((before) => cookThrough(before, amounts), shares);
+  const sum = (shares: number[]) => shares.reduce((total, share) => total + share, 0);
+
+  test("are fewer points of more, and more points of less, even more than there is", () => {
+    expect(keepServings([2000], 5, 10)).toEqual([1000]);
+    expect(keepServings([2000, 1000], 5, 7)).toEqual([1429, 714]);
+    expect(keepServings([4000], 5, 1)).toEqual([20_000]);
+    expect(keepServings([], 5, 7)).toEqual([]);
+    expect(keepServings([0], 5, 7)).toEqual([0]);
+  });
+
+  test("lose and gain nothing in quarters and tenths of a serving, however often it changes", () => {
+    for (const amounts of ROUNDS) {
+      for (const step of [0.25, 0.1]) {
+        for (let servings = step; servings <= amounts[0]!; servings += step) {
+          const share = Math.round((servings / amounts[0]!) * WHOLE);
+          expect(again([share], amounts, 50), `${servings} of ${amounts}`).toEqual([share]);
+        }
+      }
+    }
+  });
+
+  test("stay within some points for every other share, and for several people at once", () => {
+    const random = seeded(7);
+    for (let run = 0; run < 500; run++) {
+      const amounts = ROUNDS[run % ROUNDS.length]!;
+      const shares = Array.from({ length: 1 + (run % 4) }, () => 1 + Math.floor(random() * 2000));
+      const later = again(shares, amounts, 20);
+      // One point of the largest amount stands for several of the first one.
+      const point = Math.max(...amounts) / amounts[0]!;
+      expect(Math.abs(sum(later) - sum(shares))).toBeLessThanOrEqual(2 * point + 1);
+      for (const [i, share] of later.entries()) expect(Math.abs(share - shares[i]!)).toBeLessThanOrEqual(5 * point);
+    }
   });
 });
