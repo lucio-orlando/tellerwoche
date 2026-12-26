@@ -480,6 +480,15 @@ export const KNOWN_TABLE: [answered: string, food: string, line: string, ai: Rea
   ["1 Dose Kichererbsen", "Kichererbsen, gekocht", "2 Dosen Kichererbsen (Abtropfgewicht 480 g)", [2, "dose", "Kichererbsen"], "480 g Kichererbsen, gekocht", "sure"],
   ["1 can chickpeas", "Kichererbsen, gekocht", "2 x 400g/14oz tins chickpeas, drained", [2, "dose", "Kichererbsen"], "500 g Kichererbsen, gekocht", "ask"],
   ["1 can chickpeas", "Kichererbsen, gekocht", "2 x 400g/14oz tins chickpeas, drained", [null, null, null], "500 g Kichererbsen, gekocht", "ask"],
+  // The weight can be that of the can, with its liquid.
+  ["200 g Champignons (Dose)", "Champignon (Konserve)", "200 g Champignons (Dose)", [200, "g", "Champignons"], "200 g Champignon (Konserve)", "ask"],
+  ["1 Dose Bier", "Bier", "330 ml Bier (Dose)", [330, "ml", "Bier"], "330 ml Bier", "sure"],
+  // What is fried was cooked before, and dry rice weighs three times as much then.
+  ["300 g Reis", "Reis", "300 g Reis zum Braten", [300, "g", "Reis"], "300 g Reis, gekocht", "ask"],
+  ["300 g Reis zum Braten", "Reis, gekocht", "400 g Reis zum Braten", [400, "g", "Reis"], "400 g Reis, gekocht", "sure"],
+  ["300 g Reis zum Braten", "Reis", "400 g Reis zum Braten", [400, "g", "Reis"], "400 g Reis", "sure"],
+  ["500 g Kartoffeln", "Kartoffel", "800 g Kartoffeln zum Braten", [800, "g", "Kartoffel"], "800 g Kartoffel", "sure"],
+  ["500 g Pouletbrust", "Pouletbrust", "600 g Pouletbrust zum Braten", [600, "g", "Pouletbrust"], "600 g Pouletbrust", "sure"],
   // Somebody has said what is meant, although the food is also eaten cooked.
   ["500 g gekochte Kartoffeln", "Kartoffel", "800 g gekochte Kartoffeln", [800, "g", "Kartoffel"], "800 g Kartoffel", "sure"],
   ["2 Eier, hart gekocht", "Ei", "3 Eier, hart gekocht", [3, null, "Ei"], "3 Ei", "sure"],

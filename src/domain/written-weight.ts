@@ -1,5 +1,5 @@
 import { type Amount, isWeightUnit, type ReadLine } from "./ingredient-line";
-import { type Portion, type Quantity, toGrams, type Unit } from "./units";
+import { GRAMS, type Portion, type Quantity, toGrams, type Unit } from "./units";
 
 /**
  * What a can or jar of a food holds: food that fills it, food in a liquid that does not count, or something
@@ -29,7 +29,7 @@ export type WrittenWeight = Amount & {
 export function weighWritten(line: ReadLine, food: Weighable = { portions: [], canContent: null }): WrittenWeight | null {
   if (line.can) return weighCans(line, line.can, food);
   if (line.drainedCans) return weighDrainedCans(line.drainedCans, food);
-  if (line.isCanned && food.canContent === "drained") return weighFromCan(line, food.portions);
+  if (line.isCanned && canHoldLiquid(line, food)) return weighFromCan(line, food.portions);
   return line.pieces && weighPieces(line.pieces, food.portions);
 }
 
@@ -60,6 +60,10 @@ function weighDrainedCans({ count, written }: NonNullable<ReadLine["drainedCans"
   if (!isCloseTo(grams, usual, DRAINED_TOLERANCE)) return null;
   return { quantity: scaled(count, grams), unit: "g", isSure: false, includesLiquid: false };
 }
+
+/** Where nobody has said it, what is weighed may lie in a liquid. A drink is measured. */
+const canHoldLiquid = ({ unit }: ReadLine, { canContent }: Weighable) =>
+  canContent === "drained" || (canContent === null && unit !== null && GRAMS[unit] !== undefined);
 
 /** "400 g canned chickpeas" can be the weight of one can too. */
 function weighFromCan({ quantity, unit, isClear, isDrained }: ReadLine, portions: Portion[]): WrittenWeight | null {

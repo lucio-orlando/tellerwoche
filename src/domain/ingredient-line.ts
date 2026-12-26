@@ -97,6 +97,7 @@ export function readLine(originalLine: string): ReadLine {
   const { quantity, unit } = meant ?? first ?? NOTHING;
   const isDrained = SAYS_DRAINED_WEIGHT.test(text);
   const isSmall = saysSmall(line);
+  const purpose = purposeOf(readAddition(line).own);
   const drained = isRead ? drainedOf(joined, isDrained) : null;
   const content = drained && isOfOneCan(joined, drained) ? drained : meant ? contentOf(joined, meant) : null;
   const can = content && { isDrained, ...content, isSmall };
@@ -114,8 +115,9 @@ export function readLine(originalLine: string): ReadLine {
     isDrained,
     pieces: isRead && !meant ? piecesIn(joined) : null,
     drainedCans: drained?.isDrained && !can && !isSmall ? { count: drained.count, written: drained.each } : null,
-    purpose: purposeOf(readAddition(line).own),
-    state: stateOf(line),
+    purpose,
+    // Nobody fries dry rice.
+    state: stateOf(line) ?? (purpose === "frying" ? "worked" : null),
   };
 }
 
