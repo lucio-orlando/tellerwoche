@@ -80,21 +80,23 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
       </fieldset>
       {/* In reach of the thumb, above the navigation and the notes. Where less than 34 rem are left, it would hide the list:
           then the distance is so far below zero that it stays at its place behind it. The distance is that of the end of the
-          page, so that the bar only ever grows upwards, and no button moves under the finger. */}
-      <div className="sticky bottom-[min(5.5rem+2px+env(safe-area-inset-bottom)+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)] grid gap-3 rounded-card border-2 border-rim bg-surface p-3 wide:bottom-[min(2.5rem+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)] wide:p-4">
-        {/* At its place behind the list, the bar grows downwards, so there this keeps its height. */}
-        <p role="status" className="min-h-5 text-center text-sm text-muted [@media(min-height:34rem)]:min-h-0 [@media(min-height:34rem)]:empty:absolute">
-          {isUnsaved ? t.shopSections.unsaved : answer.success && t.success[answer.success]}
-        </p>
-        {answer.error && <AnswerMessage state={answer} />}
-        <div role="group" aria-label={current && nameOf(current)} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-2">
-          <Tool icon={ArrowUp} label={t.shopSections.up} onPress={canMove(-1) ? () => move(-1) : undefined} />
-          <Tool icon={ArrowDown} label={t.shopSections.down} onPress={canMove(1) ? () => move(1) : undefined} />
-          <Tool icon={PencilLine} label={t.shopSections.rename} onPress={current && (() => setIsRenaming(true))} />
+          page, so that the bar only ever grows upwards, and no button moves under the finger. Nothing of the list shows below it. */}
+      <div className="sticky bottom-[min(4.5rem+2px+env(safe-area-inset-bottom)+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)] -mb-4 bg-linear-to-t from-ground from-8 to-transparent to-8 pb-4 wide:bottom-[min(1.5rem+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)]">
+        <div className="grid gap-3 rounded-card border-2 border-rim bg-surface p-3 wide:p-4">
+          {/* At its place behind the list, the bar grows downwards, so there this keeps its height. */}
+          <p role="status" className="min-h-5 text-center text-sm text-muted [@media(min-height:34rem)]:min-h-0 [@media(min-height:34rem)]:empty:absolute">
+            {isUnsaved ? t.shopSections.unsaved : answer.success && t.success[answer.success]}
+          </p>
+          {answer.error && <AnswerMessage state={answer} />}
+          <div role="group" aria-label={current && nameOf(current)} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-2">
+            <Tool icon={ArrowUp} label={t.shopSections.up} onPress={canMove(-1) ? () => move(-1) : undefined} />
+            <Tool icon={ArrowDown} label={t.shopSections.down} onPress={canMove(1) ? () => move(1) : undefined} />
+            <Tool icon={PencilLine} label={t.shopSections.rename} onPress={current && (() => setIsRenaming(true))} />
+          </div>
+          <PendingButton pending={isBusy} onClick={() => void save()}>
+            {t.actions.save}
+          </PendingButton>
         </div>
-        <PendingButton pending={isBusy} onClick={() => void save()}>
-          {t.actions.save}
-        </PendingButton>
       </div>
       <p aria-live="polite" className="sr-only">
         {moved}
