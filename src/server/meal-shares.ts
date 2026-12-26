@@ -29,6 +29,27 @@ export async function splitAgain(tx: Transaction, householdId: string, personId:
   await split(tx, await lockComingMeals(tx, householdId, personId, isAutomatic));
 }
 
+/**
+ * Takes a person out of all meals from today on. Dishes are split again, also those that were split by
+ * hand. A meal that was only for this person goes, unless something of it was to be left over.
+ */
+export async function leaveMeals(tx: Transaction, householdId: string, personId: string): Promise<void> {
+  const meals = await lockComingMeals(tx, householdId, personId);
+  const isAmong = (some: LockedMeal[]) => inArray(mealShare.mealId, some.map(({ id }) => id));
+  await tx.delete(mealShare).where(and(eq(mealShare.personId, personId), isAmong(meals)));
+  const others = await tx.selectDistinct({ mealId: mealShare.mealId }).from(mealShare).where(isAmong(meals));
+  const hasEaters = new Set(others.map(({ mealId }) => mealId));
+  const isKept = ({ id, guests, leftoverShare }: LockedMeal) => hasEaters.has(id) || Boolean(guests || leftoverShare);
+  const { kept = [], empty = [] } = Object.groupBy(meals, (meal) => (isKept(meal) ? "kept" : "empty"));
+  await tx.delete(plannedMeal).where(inArray(plannedMeal.id, empty.map(({ id }) => id)));
+  // Whoever has one of them open still sees the person.
+  await tx
+    .update(plannedMeal)
+    .set({ version: sql`${plannedMeal.version} + 1` })
+    .where(inArray(plannedMeal.id, kept.map(({ id }) => id)));
+  await split(tx, kept.filter(({ type }) => type === "recipe"));
+}
+
 type LockedMeal = typeof plannedMeal.$inferSelect;
 
 function lockComingMeals(tx: Transaction, householdId: string, personId: string, where?: SQL): Promise<LockedMeal[]> {

@@ -1,13 +1,20 @@
 import { and, asc, eq, isNull, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
+import { user } from "@/db/schema/auth";
 import { person } from "@/db/schema/people";
 import type { Macros } from "@/domain/nutrition";
+import { lockLinks, voidLinks } from "./access-tokens";
+import { whenConfirmed } from "./confirmation";
 import { nameInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
-import { ForbiddenError, NotFoundError } from "./errors";
+import { ConflictError, ForbiddenError, NotFoundError } from "./errors";
 import { idInput } from "./ids";
-import { splitAgain } from "./meal-shares";
+import { assertAdminLeft } from "./logins";
+import { leaveMeals, splitAgain } from "./meal-shares";
+import { recordEvent } from "./security-events";
+import type { Transaction } from "./session";
+import { lockPerson } from "./user-lock";
 
 /** What a person aims for each day. Every goal can be left out. */
 export type Goals = { [K in keyof Macros]: number | null };
@@ -65,6 +72,35 @@ export async function savePerson(ctx: MemberCtx, input: { id?: string; name: str
   const renamed = await db.update(person).set({ name }).where(inHousehold(ctx, id)).returning({ id: person.id });
   if (renamed.length === 0) throw new NotFoundError();
   return id;
+}
+
+/**
+ * Takes a person out of the household, together with their login, open links and goals. They no longer eat
+ * from today on. Past meals and security events keep them, or their figures would change afterwards.
+ */
+export async function removePerson(ctx: MemberCtx, personId: string): Promise<void> {
+  const target = inHousehold(ctx, idInput.parse(personId));
+  const [known] = await db.select({ userId: person.userId }).from(person).where(target);
+  const remove = async (tx: Transaction) => {
+    const locked = await lockPerson(tx, target);
+    if (!locked) throw new NotFoundError();
+    const { id, userId } = locked;
+    if (id === ctx.personId) throw new ForbiddenError();
+    // They have just accepted an invitation, or lost their login. Only the login from before is locked.
+    if (userId !== known?.userId) throw new ConflictError();
+    // An invitation from before would bring the person back.
+    await voidLinks(tx, await lockLinks(tx, userId ? { userId, personId: id } : { personId: id }));
+    await tx
+      .update(person)
+      .set({ userId: null, role: "member", ...columnsOf(NO_GOALS), removedAt: new Date() })
+      .where(eq(person.id, id));
+    // Sessions go with it.
+    if (userId) await tx.delete(user).where(eq(user.id, userId));
+    await assertAdminLeft(tx, ctx.householdId);
+    await leaveMeals(tx, ctx.householdId, id);
+    if (userId) await recordEvent(tx, "login_removed", { personId: id, actorId: ctx.personId });
+  };
+  await whenConfirmed(ctx, remove, { adminOnly: true, alsoLock: known?.userId ?? undefined });
 }
 
 /** The goals of the member, or of a person they manage, for editing. `isVisible` is null until chosen. */
@@ -136,6 +172,7 @@ const goalsOf = ({ goalKcal, goalProtein, goalFat, goalCarbs }: typeof person.$i
   carbs: goalCarbs,
 });
 
+const NO_GOALS: Goals = { kcal: null, protein: null, fat: null, carbs: null };
 const columnsOf = ({ kcal, protein, fat, carbs }: Goals) => ({
   goalKcal: kcal,
   goalProtein: protein,

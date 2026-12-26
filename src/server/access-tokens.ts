@@ -34,7 +34,8 @@ export async function createInvitation(ctx: MemberCtx, input: { personId?: strin
   const { personId } = z.object({ personId: idInput.optional() }).parse(input);
   const invite = async (tx: Transaction) => {
     if (personId) {
-      const target = await lockPerson(tx, and(eq(person.id, personId), eq(person.householdId, ctx.householdId)));
+      const isPresent = and(eq(person.householdId, ctx.householdId), isNull(person.removedAt));
+      const target = await lockPerson(tx, and(eq(person.id, personId), isPresent));
       if (!target || target.userId) throw new NotFoundError();
     }
     const link = await issueLink(tx, { kind: "invite", householdId: ctx.householdId, personId, issuedBy: ctx.userId });
