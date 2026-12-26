@@ -406,7 +406,7 @@ test.describe("while the lines move, what lies above them takes its own taps:", 
   test("the way out of the details", async ({ page }) => {
     await openList(page, kitchen.ctx);
     await line(page, "Broccoli").click();
-    await details(page, "Kürbis").click();
+    await details(page, "Karotte").click();
     await page.waitForTimeout(400);
     await tapWhileMoving(page, sheet(page).getByRole("button", { name: t.actions.close }));
     await expect(sheet(page)).toHaveCount(0);

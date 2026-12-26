@@ -57,7 +57,8 @@ test("a food without an amount says how much the plan needs, in the quick check 
   const question = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Rahm (Durchschnitt)" }) });
   await expect(question).toContainText(/Gebraucht: \d+\sg/);
   await openList(page);
-  await expect(line(page, "Rahm")).toContainText(/Ca\.\s\d+\sg für Kürbissuppe/);
+  await expect(line(page, "Rahm")).toContainText("Mo · Kürbissuppe");
+  await expect(details(page, "Rahm")).toContainText(/^ca\.\s\d+\sg$/);
   await line(page, "Rahm").click();
   await saved("Rahm (Durchschnitt)", "bought");
   expect((await itemNamed(kitchen.ctx, "Rahm (Durchschnitt)")).grams).toBeNull();

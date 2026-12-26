@@ -264,7 +264,7 @@ test("a link whose answer is lost can be saved again, and counts once", async ({
   await scan.type(UNKNOWN);
   await scan.button(texts.assign, texts.newProduct).click();
   await scan.sheet.getByRole("searchbox").fill("Reis");
-  await scan.sheet.getByRole("button", { name: "Reis", exact: true }).click();
+  await scan.sheet.getByRole("button", { name: /^Reis Reis poliert/ }).click();
   await scan.sheet.getByLabel(texts.sheet.weight).fill("750");
   await page.route(`${API}/*`, loseAnswer, { times: 1 });
   const save = scan.sheet.getByRole("button", { name: t.actions.save });
@@ -392,14 +392,14 @@ test("two people scan at the same time, and whoever is first says what a product
   await second.type(UNKNOWN);
   await second.button(texts.assign, texts.newProduct).click();
   await second.sheet.getByRole("searchbox").fill("Zucker");
-  await second.sheet.getByRole("button", { name: "Zucker", exact: true }).click();
+  await second.sheet.getByRole("button", { name: /^Zucker(?! \p{Lu})/u }).click();
   await second.sheet.getByLabel(texts.sheet.productName).fill("Rohrzucker");
   await second.sheet.getByLabel(texts.sheet.weight).fill("800");
   await second.sheet.getByRole("button", { name: t.actions.save }).click();
   await expect(second.line("Rohrzucker")).toContainText("800 g");
 
   await scan.sheet.getByRole("searchbox").fill("Reis");
-  await scan.sheet.getByRole("button", { name: "Reis", exact: true }).click();
+  await scan.sheet.getByRole("button", { name: /^Reis Reis poliert/ }).click();
   await scan.sheet.getByLabel(texts.sheet.weight).fill("500");
   await scan.sheet.getByRole("button", { name: t.actions.save }).click();
   // What counts is what the first one has said.

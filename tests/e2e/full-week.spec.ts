@@ -452,7 +452,7 @@ test("a household lives through a whole week", async ({ browser, week }) => {
     const scanBoth = async (lines: number) => {
       await press(anna, t.scanner.start);
       await expect(anna.getByRole("main").getByRole("heading", { level: 3 })).toHaveCount(lines, { timeout: 20_000 });
-      await anna.getByRole("link", { name: t.navigation.stock, exact: true }).click();
+      await anna.getByRole("navigation").getByRole("link", { name: t.navigation.stock, exact: true }).click();
       await expect(anna.getByRole("heading", { level: 1, name: t.stock.title })).toBeVisible();
       await anna.getByRole("link", { name: t.scan.title, exact: true }).click();
     };

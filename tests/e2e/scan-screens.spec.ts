@@ -130,7 +130,7 @@ test("every state looks right", async ({ browser }) => {
     await page.keyboard.press("Escape");
     await expect(scan.sheet).toHaveCount(0);
 
-    await page.getByRole("link", { name: t.navigation.stock, exact: true }).click();
+    await page.getByRole("navigation").getByRole("link", { name: t.navigation.stock, exact: true }).click();
     const isShown = async (title: string) => {
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
       // The heading of the stock is there while the rest is still loading.

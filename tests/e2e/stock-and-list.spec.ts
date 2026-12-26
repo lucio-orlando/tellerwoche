@@ -34,7 +34,7 @@ test.beforeEach(async ({ page }) => {
 const SOON = { timeout: 3000 };
 const SAID = /\/vorrat\/[0-9a-f-]{36}$/;
 const go = async (page: Page, name: "shopping" | "stock") => {
-  await page.getByRole("link", { name: t.navigation[name], exact: true }).click();
+  await page.getByRole("navigation").getByRole("link", { name: t.navigation[name], exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: t[name].title })).toBeVisible();
 };
 const row = (page: Page, name: string) => page.locator("main li").filter({ has: page.getByText(name, { exact: true }) });
