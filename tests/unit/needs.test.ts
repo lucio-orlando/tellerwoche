@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { needsOf, type RegularFood, toBuy, wantedItems } from "@/domain/needs";
+import { enoughGrams, needsOf, type RegularFood, toBuy, wantedItems } from "@/domain/needs";
 import type { ListedFood, PlannedLine } from "@/domain/planned";
 import { type Item, mergeItems } from "@/domain/shopping-merge";
 import { currentStock, type Stock, type StockChange } from "@/domain/stock";
@@ -31,6 +31,18 @@ test.each([
   [0.1 + 0.2, 0.3, false, 0],
 ])("toBuy: need %d, stock %d, doubtful %s: %d", (needed, grams, doubtful, expected) => {
   expect(toBuy({ needed, stock: grams, doubtful })).toBe(expected);
+});
+
+test.each([
+  ["all that is needed", 500, null, stock({ grams: 200 }), 500],
+  ["what is known, if that is more", 500, null, stock({ grams: 900 }), 900],
+  ["not what is doubtful", 500, null, stock({ grams: 900, doubtful: true }), 500],
+  ["all that is needed of an unknown stock", 500, null, undefined, 500],
+  ["the usual amount, if no meal needs any", 0, 1000, stock(), 1000],
+  ["the need of the meals before the usual amount", 300, 1000, stock(), 300],
+  ["what is known, if nobody needs any", 0, null, stock({ grams: 80 }), 80],
+])("having enough means %s", (_name, needed, usualGrams, there, expected) => {
+  expect(enoughGrams({ needed, usualGrams }, there)).toBe(expected);
 });
 
 describe("needsOf", () => {
