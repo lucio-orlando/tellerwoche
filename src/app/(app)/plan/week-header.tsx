@@ -32,7 +32,7 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
         className="size-11 shrink-0 rounded-full bg-plate p-0.5 text-rim max-week:@min-[22rem]:size-14 week:size-20"
       />
       <div className="min-w-0 grow basis-24">
-        <h1 className="text-lg leading-6 [font-stretch:88%] @min-[22rem]:[font-stretch:100%] week:text-xl week:leading-9">{title}</h1>
+        <h1 className="text-lg leading-6 [font-stretch:80%] @min-[20.5rem]:whitespace-nowrap week:text-xl week:leading-9 week:[font-stretch:100%]">{title}</h1>
         <p className="text-sm text-muted week:text-base">
           <span className="block week:hidden">{shortRange}</span>
           <span className="hidden week:block">{range}</span>
@@ -44,7 +44,7 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
           <TakeOverButton />
         </div>
       )}
-      <nav aria-label={t.week.change} className="flex shrink-0 divide-x-2 divide-rim overflow-hidden rounded-control border-2 border-rim bg-surface text-enamel">
+      <nav aria-label={t.week.change} className="flex min-w-0 shrink-0 divide-x-2 divide-rim overflow-hidden rounded-control border-2 border-rim bg-surface text-enamel @max-[11rem]:shrink">
         <Step to={`/?woche=${addDays(monday, -7)}`} label={t.week.back} icon={ChevronLeft} />
         <Link
           href="/"
@@ -54,7 +54,7 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
             event.preventDefault();
             onToday();
           }}
-          className="grid min-h-11 place-items-center px-2.5 @max-[9rem]:px-1 text-sm font-semibold -outline-offset-4 hover:bg-enamel-soft week:px-4 week:text-base"
+          className="grid min-h-11 shrink-0 place-items-center px-2.5 text-sm font-semibold -outline-offset-4 hover:bg-enamel-soft @max-[21rem]:px-1 week:px-4 week:text-base"
         >
           {t.week.today}
         </Link>
@@ -66,7 +66,7 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
 
 function Step({ to, label, icon: Icon }: { to: string; label: string; icon: LucideIcon }) {
   return (
-    <Link href={to} aria-label={label} className="grid h-11 w-11 place-items-center -outline-offset-4 hover:bg-enamel-soft">
+    <Link href={to} aria-label={label} className="grid h-11 w-11 min-w-0 place-items-center -outline-offset-4 hover:bg-enamel-soft">
       <Icon className="size-5" aria-hidden="true" />
     </Link>
   );
