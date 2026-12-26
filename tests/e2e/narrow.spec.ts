@@ -74,6 +74,12 @@ for (const view of VIEWS) {
     await expect(page.locator("[data-week]").getByRole("button", { name: /Kürbissuppe/ })).toBeVisible();
     await isInside(page, "body");
     await picture("done");
+    // At the end of the week, the note leaves the quiet button free.
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await picture("end");
+    await expect(opener).toBeInViewport({ ratio: 1 });
+    const [button, note] = [(await opener.boundingBox())!, (await page.getByRole("status").filter({ has: undo }).locator(":scope > *").boundingBox())!];
+    expect(button.y + button.height).toBeLessThanOrEqual(note.y);
     await undo.click();
     await expect(page.getByText(t.takeOver.undone)).toBeVisible();
   });
