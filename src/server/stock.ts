@@ -7,7 +7,7 @@ import { stockChange } from "@/db/schema/stock";
 import { todayInZurich } from "@/domain/dates";
 import { type Tracking, TRACKINGS } from "@/domain/food";
 import { deductionsOf, type PlannedLine } from "@/domain/planned";
-import { currentStock, saidWithout, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
+import { currentStock, type LedgerEntry, saidWithout, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
 import { changeContents } from "./change-contents";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -45,22 +45,35 @@ export type TrackedFood = Pick<FoodView, "id" | "section" | "tracking">;
  */
 export async function getStock(ctx: MemberCtx, foodIds?: string[], now: Date = new Date()): Promise<Map<string, Stock>> {
   const wanted = z.array(idInput).optional().parse(foodIds);
-  await settlePastMeals(ctx, now);
-  const read = async (tx: Transaction) => {
-    const planned = await plannedUntil(tx, ctx, now);
+  return readStock(ctx, now, async (tx, planned) => {
     const ids = [...new Set(wanted ?? (await knownFoods(tx, ctx, planned, now)))];
     const foods = await getFoods(ctx, ids, tx);
     if (foods.size < ids.length) throw new NotFoundError();
     return stocksOf(tx, ctx, [...foods.values()], planned, now);
-  };
-  // Everything as of one moment, or a meal that is settled meanwhile would count twice or not at all.
-  return db.transaction(read, { isolationLevel: "repeatable read", accessMode: "read only" });
+  });
+}
+
+/**
+ * Settles past meals and then reads everything as of one moment, or a meal that is settled meanwhile would
+ * count twice or not at all. `read` gets the meals that can be over by now.
+ */
+export async function readStock<T>(
+  ctx: MemberCtx,
+  now: Date,
+  read: (tx: Transaction, planned: PlannedLine[]) => Promise<T>,
+): Promise<T> {
+  await settlePastMeals(ctx, now);
+  return db.transaction(async (tx) => read(tx, await plannedUntil(tx, ctx, now)), {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
 }
 
 /** Everything planned that can be over by now, also meals of past days that could not be settled. */
 const plannedUntil = (reader: Reader, ctx: MemberCtx, now: Date) => getPlannedLines(ctx, { to: todayInZurich(now) }, reader);
 
-async function knownFoods(reader: Reader, ctx: MemberCtx, planned: PlannedLine[], now: Date): Promise<string[]> {
+/** The foods that anything is known about, by their IDs. The same one can be in it more than once. */
+export async function knownFoods(reader: Reader, ctx: MemberCtx, planned: PlannedLine[], now: Date): Promise<string[]> {
   const changed = await reader
     .selectDistinct({ foodId: stockChange.foodId })
     .from(stockChange)
@@ -79,13 +92,26 @@ export async function stocksOf(
   planned: PlannedLine[],
   now: Date,
 ): Promise<Map<string, Stock>> {
-  const ids = foods.map(({ id }) => id);
-  const ledger = await reader
+  const ledgers = await ledgersOf(reader, ctx, foods.map(({ id }) => id), planned, now);
+  return new Map(foods.map((food) => [food.id, currentStock(ledgers.get(food.id) ?? [], food, now)]));
+}
+
+/** A row that is stored, or what a meal has used that is over but not settled yet, which has no ID. */
+export type LedgerRow = LedgerEntry & { id?: string; foodId: string; mealId: string | null };
+
+/** Everything that counts for the stock of these foods, by food. For `planned`, see `stocksOf`. */
+export async function ledgersOf(
+  reader: Reader,
+  ctx: MemberCtx,
+  foodIds: string[],
+  planned: PlannedLine[],
+  now: Date,
+): Promise<Map<string, LedgerRow[]>> {
+  const stored = await reader
     .select()
     .from(stockChange)
-    .where(and(eq(stockChange.householdId, ctx.householdId), inArray(stockChange.foodId, ids), isNull(stockChange.voidedAt)));
-  const byFood = Map.groupBy([...ledger, ...deductionsOf(planned, now)], ({ foodId }) => foodId);
-  return new Map(foods.map((food) => [food.id, currentStock(byFood.get(food.id) ?? [], food, now)]));
+    .where(and(eq(stockChange.householdId, ctx.householdId), inArray(stockChange.foodId, foodIds), isNull(stockChange.voidedAt)));
+  return Map.groupBy<string, LedgerRow>([...stored, ...deductionsOf(planned, now)], ({ foodId }) => foodId);
 }
 
 /**

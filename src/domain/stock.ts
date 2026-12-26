@@ -119,6 +119,12 @@ function isTrusted({ grams, state, trust }: Balance, at: Date): boolean {
   return isGone || at.getTime() < trust.until;
 }
 
+/** The changes that the stock is made of now, the oldest first: the last `set` and everything after it. */
+export function countingOf<T extends LedgerEntry>(changes: readonly T[]): T[] {
+  const rows = inOrder(changes);
+  return rows.slice(Math.max(0, rows.findLastIndex(({ mode }) => mode === "set")));
+}
+
 /** Doubtful stock counts as nothing. */
 export const knownGrams = ({ grams, doubtful }: Pick<Stock, "grams" | "doubtful">): number => (doubtful ? 0 : grams);
 

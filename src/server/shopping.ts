@@ -187,6 +187,7 @@ function atHomeOf(stock: Stock | undefined): ListItem["atHome"] {
 const inShopOrder = (sections: Section[]) => (a: ListItem, b: ListItem) =>
   sections.indexOf(a.section) - sections.indexOf(b.section) || a.text.localeCompare(b.text, "de") || (a.id < b.id ? -1 : 1);
 
+/** Those of these meals that still exist, in the order of time. */
 export async function mealsOf(reader: Reader, ctx: MemberCtx, ids: string[]): Promise<ListMeal[]> {
   return ids.length === 0 ? [] : readMeals(reader, ctx, inArray(plannedMeal.id, [...new Set(ids)]));
 }

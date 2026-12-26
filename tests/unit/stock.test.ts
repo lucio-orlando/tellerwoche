@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SECTIONS, type Section, type Tracking } from "@/domain/food";
-import { currentStock, saidWithout, type StockChange } from "@/domain/stock";
+import { countingOf, currentStock, saidWithout, type StockChange } from "@/domain/stock";
 import { seeded } from "./seeded";
 
 const RICE = { section: "vorrat", tracking: "amount" } as const;
@@ -23,6 +23,19 @@ const buy = (grams: number, more: Partial<StockChange> = {}) =>
 const voided = (row: StockChange): StockChange => ({ ...row, voidedAt: NOW });
 
 const gramsOf = (...changes: StockChange[]) => currentStock(changes, RICE, NOW).grams;
+
+describe("what the stock is made of", () => {
+  const [old, checked, cooked, bought] = [buy(100, { at: daysAgo(5) }), set(500), cook(200), buy(300)];
+
+  test("begins with the last check, in the order of time", () => {
+    expect(countingOf([bought, checked, old, cooked])).toEqual([checked, cooked, bought]);
+  });
+
+  test("goes back to the beginning without a check, and leaves out what was taken back", () => {
+    expect(countingOf([bought, voided(checked), old, cooked])).toEqual([old, cooked, bought]);
+    expect(countingOf([])).toEqual([]);
+  });
+});
 
 describe("an amount", () => {
   test("is the last check and what was cooked and bought since", () => {
