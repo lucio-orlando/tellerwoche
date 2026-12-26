@@ -106,12 +106,13 @@ for (const view of PHONES) {
     await isInside(page, "body");
     await go("stock");
 
-    // The end of the page is above the notes.
+    // The end of the page is above the notes, once the one about the scans is back and has its room.
+    await expect(aboutScans(page)).toBeVisible();
     const end = () => page.locator("main").evaluate((main) => {
       scrollTo(0, document.documentElement.scrollHeight);
       return main.querySelector("details:last-of-type summary")!.getBoundingClientRect().bottom;
     });
-    expect(await end()).toBeLessThanOrEqual((await boxOf(page, notes)).y);
+    await expect.poll(async () => (await end()) - (await boxOf(page, notes)).y).toBeLessThanOrEqual(0);
 
     // What a keyboard reaches is not behind them either.
     await page.evaluate(() => scrollTo(0, 0));
