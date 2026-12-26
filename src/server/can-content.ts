@@ -1,6 +1,6 @@
 import type { CanContent } from "@/domain/written-weight";
-import noLiquid from "../../data/no-liquid.json";
-import pieces from "../../data/portions.json";
+import noLiquid from "../../data/no-liquid.json" with { type: "json" };
+import pieces from "../../data/portions.json" with { type: "json" };
 
 const CONTENTS = new Map<number, CanContent>([
   ...pieces.flatMap(({ food, basis }) => (basis === "whole" || basis === "drained" ? [[food, basis] as const] : [])),
