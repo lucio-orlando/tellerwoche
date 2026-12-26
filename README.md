@@ -70,7 +70,7 @@ To check the result, sign in with a phone over mobile data and open Settings →
 
 ### Security headers
 
-The app sends its own with every answer, among them a content security policy that differs each time. Let them through as they are: a second policy from the proxy can stop the app from working, and one in place of the app's takes its protection away. Also turn off everything in the proxy or tunnel that adds scripts to pages, as the policy refuses them.
+The app sends its own, among them a content security policy that differs each time. Let them through as they are: a second policy from the proxy can stop the app from working, and one in place of the app's takes its protection away. Also turn off everything in the proxy or tunnel that adds scripts to pages, as the policy refuses them.
 
 One header is left to the proxy, `Strict-Transport-Security`. With it, browsers use only HTTPS for this address, so that nobody on the way can show a false login over HTTP. It applies to the whole host name and all its ports, for as long as it says, and cannot be taken back before. Only you know whether something else on that name still needs HTTP. If not, send:
 
