@@ -499,11 +499,11 @@ export const deCH = {
     section: "Abteilung im Laden",
     submit: "Hinzufügen",
   },
-  /** Answers of the server to a form. The keys are the codes it sends. */
   /** Beside the form for a meal that is cooked already, see `correctMeal`. */
   correction: {
     recalculated: "Änderst du mehr als Tag oder Tageszeit, wird neu gerechnet, und zwar mit dem Rezept, wie es jetzt ist.",
   },
+  /** Answers of the server to a form. The keys are the codes it sends. */
   success: {
     saved: "Gespeichert.",
     recipeSaved: "Das Rezept ist gespeichert.",
