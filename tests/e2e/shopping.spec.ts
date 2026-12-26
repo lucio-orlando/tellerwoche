@@ -531,3 +531,15 @@ test("an ended list says so and leads to the next one", async ({ page }) => {
   await page.locator("main").getByRole("link", { name: texts.newList }).first().click();
   await expect(page).toHaveURL(/check/);
 });
+
+test("the earlier lists say that they are only the last ten, once there are so many", async ({ page }) => {
+  const last = page.getByText(fill(texts.closed.last, { count: "10" }));
+  for (let lists = 0; lists < 10; lists++) await startList(kitchen.ctx);
+  await page.goto("/einkauf/frueher");
+  await expect(page.locator("main li")).toHaveCount(9);
+  await expect(last).toHaveCount(0);
+  for (let lists = 0; lists < 2; lists++) await startList(kitchen.ctx);
+  await page.reload();
+  await expect(page.locator("main li")).toHaveCount(10);
+  await expect(last).toBeVisible();
+});

@@ -228,6 +228,7 @@ export const en: Messages = {
     },
     ended: { title: "This list ended on {day}", text: "You need a new one for whatever comes next.", uncovered: "Not on any list" },
     closed: {
+      last: "The last {count}. Older ones are kept, but not shown here.",
       notBought: "Not bought",
       bought: "Bought",
       have: "Still there",

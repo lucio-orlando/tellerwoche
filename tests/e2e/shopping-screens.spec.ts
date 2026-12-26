@@ -128,10 +128,10 @@ test("so do the states without anything to buy, and the way to a new list", asyn
     await db`update shopping_list set start_date = start_date - 10, end_date = ${addDays(todayInZurich(), -1)}`;
     await open(visit);
     await check("list-ended");
-    await startList(ctx);
+    for (let lists = 0; lists < 10; lists++) await startList(ctx);
     await open(visit, "/einkauf/frueher");
     await check("earlier-lists");
-    await page.locator("main li a").first().click();
+    await page.locator("main li a").last().click();
     await expect(page.getByRole("heading", { name: t.shopping.closed.bought, exact: true })).toBeVisible();
     await check("earlier-list");
     await startList(ctx, monday, ["Kerzen"]);

@@ -79,7 +79,7 @@ export type ListView = {
 /** `counts` says how many items are in each state. Those still needed were never bought with this list. */
 export type ClosedList = Pick<ListView, "id" | "startDate" | "endDate"> & { counts: Record<Item["state"], number> };
 
-const MAX_CLOSED_LISTS = 10;
+export const MAX_CLOSED_LISTS = 10;
 /** Nobody sees a difference sooner, and phones ask every few seconds. */
 const RENEW_AFTER_MS = 60_000;
 /** Households whose list could not be calculated, and until when it is left alone. */

@@ -228,6 +228,7 @@ export const es: Messages = {
     },
     ended: { title: "Esta lista llegaba hasta el {day}", text: "Para lo que viene después necesitas una nueva.", uncovered: "No está en ninguna lista" },
     closed: {
+      last: "Las últimas {count}. Las anteriores se guardan, pero no aparecen aquí.",
       notBought: "Sin comprar",
       bought: "Comprado",
       have: "Todavía había",

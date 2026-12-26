@@ -233,6 +233,7 @@ export const deCH = {
     },
     ended: { title: "Diese Liste ging bis {day}", text: "Für alles, was danach kommt, brauchst du eine neue.", uncovered: "Auf keiner Liste" },
     closed: {
+      last: "Die letzten {count}. Ältere bleiben gespeichert, stehen aber nicht hier.",
       notBought: "Nicht gekauft",
       bought: "Gekauft",
       have: "War noch da",

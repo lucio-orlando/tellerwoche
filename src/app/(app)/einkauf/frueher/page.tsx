@@ -1,8 +1,8 @@
 import { dateOf } from "@/domain/dates";
-import { formatDays, plural } from "@/i18n/format";
+import { fill, formatDays, plural } from "@/i18n/format";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
-import { getClosedLists } from "@/server/shopping";
+import { getClosedLists, MAX_CLOSED_LISTS } from "@/server/shopping";
 import { EmptyState } from "@/ui/empty-state";
 import { List, ListRow } from "@/ui/list";
 import { PageHeader } from "@/ui/page-header";
@@ -13,9 +13,10 @@ export default async function EarlierListsPage() {
   const lists = await getClosedLists(await requireMember());
   const { t, locale } = await getI18n();
   const { title, earlier, closed, done } = t.shopping;
+  const isFull = lists.length === MAX_CLOSED_LISTS;
   return (
     <>
-      <PageHeader title={earlier} back={{ href: "/einkauf", label: title }} />
+      <PageHeader title={earlier} text={isFull ? fill(closed.last, { count: String(MAX_CLOSED_LISTS) }) : undefined} back={{ href: "/einkauf", label: title }} />
       {lists.length === 0 ? (
         <EmptyState title={closed.empty} text={closed.emptyText} />
       ) : (
