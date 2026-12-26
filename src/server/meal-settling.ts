@@ -72,7 +72,25 @@ async function settle(ctx: MemberCtx, mealIds: string[], now: Date): Promise<voi
 
 const logUnsettled = (error: unknown) => console.error("Past meals are not settled yet:", describeError(error));
 
-/** For meals that the caller has locked and that are not cooked yet. Without `now`, it is when the foods are locked. */
+// Both functions below lock the foods of their meal. A transaction that needs more foods, or calls more than
+// one of them, would then lock twice, and could block another one for good. It first has to lock all its
+// meals, and then everything that `foodsOf` names together with its other foods in one call of `lockFoods`.
+
+/** The foods that `markCooked` and `giveBack` lock for these locked meals. */
+export async function foodsOf(tx: Transaction, ctx: MemberCtx, mealIds: string[]): Promise<string[]> {
+  if (mealIds.length === 0) return [];
+  const needed = (await loadMeals(ctx, {}, inArray(plannedMeal.id, mealIds), tx)).flatMap(linesOf);
+  const used = await tx
+    .selectDistinct({ foodId: stockChange.foodId })
+    .from(stockChange)
+    .where(and(eq(stockChange.householdId, ctx.householdId), inArray(stockChange.mealId, mealIds), isNull(stockChange.voidedAt)));
+  return [...new Set([...needed.flatMap(({ food }) => food?.id ?? []), ...used.map(({ foodId }) => foodId)])];
+}
+
+/**
+ * For meals that the caller has locked and whose food is not off the stock. Without `now`, it is when the
+ * foods are locked.
+ */
 export async function markCooked(tx: Transaction, ctx: MemberCtx, mealIds: string[], now?: Date): Promise<void> {
   if (mealIds.length === 0) return;
   const meals = await loadMeals(ctx, {}, inArray(plannedMeal.id, mealIds), tx);
