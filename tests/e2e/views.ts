@@ -1,5 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
+// Small screens and large letters, for every page that has to be usable on them.
+
 /** `text` is how large the letters are that somebody has set, in percent. */
 export const VIEWS = [
   { name: "a phone with text at 200 %", width: 390, height: 844, text: 200 },
@@ -16,20 +18,21 @@ const cutOff = (page: Page, scope: string) =>
   page.evaluate((selector) => {
     const box = document.querySelector(selector)!.getBoundingClientRect();
     const [left, right] = [Math.max(0, box.left), Math.min(innerWidth, box.right)];
-    return [...document.querySelectorAll(`${selector} :is(button, a, input:not([type=radio]), label, span, h1, h2, h3, p)`)]
+    return [...document.querySelectorAll(`${selector} :is(button, a, input:not([type=radio], [aria-hidden]), label, span, h1, h2, h3, p)`)]
       .map((element) => ({ element, rect: element.getBoundingClientRect() }))
       .filter(({ element, rect }) => !element.closest(".sr-only, [class*=not-focus-within]") && rect.width > 1 && (rect.left < left - 1 || rect.right > right + 1))
       .map(({ element }) => element.outerHTML.slice(0, 120));
   }, scope);
 
-/** Before the page is opened. */
-export async function narrow(page: Page, { width, height, text }: { width: number; height: number; text: number }) {
+/** For everything that is opened from now on. */
+export async function lookThrough(page: Page, { width, height, text }: (typeof VIEWS)[number]) {
   await page.setViewportSize({ width, height });
   await page.addInitScript((size) => {
     addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = `${size}%`));
   }, text);
 }
 
+/** Nothing scrolls sideways, and nothing sticks out of what `scope` selects. */
 export async function isInside(page: Page, scope: string) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   expect(await cutOff(page, scope)).toEqual([]);

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { addDays } from "@/domain/dates";
 import { messages } from "@/messages";
 import { signIn } from "./household";
-import { isInside, narrow, VIEWS } from "./narrow";
+import { isInside, lookThrough, VIEWS } from "./views";
 import { createKitchen } from "./recipes";
 import { planShopping, startList, sunday, tick } from "./shopping";
 
@@ -18,7 +18,7 @@ for (const { name, ...view } of [...VIEWS, LARGE_AND_NARROW]) {
     const { ctx } = await createKitchen().then(async (kitchen) => (await planShopping(kitchen), kitchen));
     await signIn({ page, t });
     await expect(page).toHaveURL("/");
-    await narrow(page, view);
+    await lookThrough(page, view);
     const picture = async (what: string) => {
       if (process.env.SCREENS) await page.screenshot({ path: `${process.env.SCREENS}/narrow-${what}-${view.width}x${view.height}-${view.text}.png` });
     };

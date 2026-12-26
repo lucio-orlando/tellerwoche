@@ -4,9 +4,9 @@ import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
 import { db } from "./db";
 import { signIn } from "./household";
-import { isInside, narrow, VIEWS } from "./narrow";
 import { createKitchen } from "./recipes";
 import { cookbook, planWeek } from "./swiss-week";
+import { isInside, lookThrough, VIEWS } from "./views";
 
 test.describe.configure({ timeout: 90_000 });
 test.use({ locale: "de-CH" });
@@ -24,16 +24,16 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL("/");
 });
 
-for (const { name, width, height, text } of VIEWS) {
-  test(`the week can be used on ${name}`, async ({ page }) => {
-    await narrow(page, { width, height, text });
+for (const view of VIEWS) {
+  test(`the week can be used on ${view.name}`, async ({ page }) => {
+    await lookThrough(page, view);
     await page.goto(`/?woche=${monday}`);
     await isInside(page, "body");
     // What stays in sight while scrolling leaves most of it to the meals.
     const header = await page.locator("[data-week] > header").evaluate((element) => ({
       isSticky: getComputedStyle(element).position === "sticky", height: element.getBoundingClientRect().height,
     }));
-    if (header.isSticky) expect(header.height).toBeLessThan(height / 5);
+    if (header.isSticky) expect(header.height).toBeLessThan(view.height / 5);
 
     const sheet = page.getByRole("dialog");
     await page.getByRole("button", { name: fill(t.week.add, { day: "Freitag" }) }).click();

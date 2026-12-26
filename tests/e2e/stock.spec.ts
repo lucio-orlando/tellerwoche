@@ -12,6 +12,7 @@ import { signIn } from "./household";
 import { fillPantry, markRegulars } from "./pantry";
 import { createKitchen } from "./recipes";
 import { cookbook, foodNamed } from "./swiss-week";
+import { isInside, lookThrough, VIEWS } from "./views";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH" });
@@ -316,3 +317,41 @@ test("a member can do all of it with the keyboard alone", async ({ page }) => {
   await expect(search(page)).toBeFocused();
   expect((await stockOf("Mehl")).grams).toBe(700);
 });
+
+for (const view of [...VIEWS, { name: "a phone of 320 pixels with text at 200 %", width: 320, height: 640, text: 200 }]) {
+  test(`the stock and the shop sections can be used on ${view.name}`, async ({ page }) => {
+    await fillPantry(kitchen.ctx);
+    await markRegulars(kitchen.ctx);
+    await lookThrough(page, view);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signIn({ page, t });
+    await expect(page).toHaveURL("/");
+    const picture = async (name: string) => {
+      if (process.env.SCREENS) await page.screenshot({ path: `${process.env.SCREENS}/${name}-${view.width}x${view.height}-text${view.text}.png` });
+    };
+    await page.goto("/vorrat");
+    await expect(row(page, "Banane")).toBeVisible();
+    await isInside(page, "body");
+    await picture("stock");
+    await state(page, "Banane", "Da").click();
+    await expect(state(page, "Banane", "Da")).toHaveAttribute("aria-pressed", "true");
+    await open(page, "Zwiebel");
+    await expect(undo(page, "Geprüft: 6 Stück")).toBeAttached();
+    await isInside(page, "[role=dialog]");
+    await picture("stock-amount");
+    await press(page, "Mehr Zwiebel");
+    await press(page, t.actions.save);
+    await expect(row(page, "Zwiebel")).toContainText("7 Stück");
+    await search(page).fill("milch");
+    await expect(page.getByRole("heading", { name: t.stock.addable })).toBeVisible();
+    await isInside(page, "main");
+
+    await page.goto("/einstellungen/abteilungen");
+    await page.getByRole("radio", { name: t.sections.brot }).check();
+    await isInside(page, "main");
+    await picture("sections");
+    await page.getByRole("button", { name: t.shopSections.up }).click();
+    await page.getByRole("button", { name: t.actions.save }).click();
+    await expect(page.getByText(t.success.saved)).toBeVisible();
+  });
+}
