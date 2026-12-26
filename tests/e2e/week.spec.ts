@@ -49,6 +49,20 @@ test("a household of one sees neither names nor who eats", async ({ page }) => {
   await expect(sheet(page).getByText(t.plan.automatic)).toHaveCount(0);
 });
 
+test("a day says once why its figures are incomplete, and in the columns only the viewer reads the nutrients", async ({ page }) => {
+  await db`update person set goals_visible = true`;
+  await cook("waehe", [kitchen.anna, kitchen.beat, kitchen.mia]);
+  await open(page);
+  const monday = day(page, "Montag");
+  const nutrients = monday.getByText(/^mind\. \d+ g Protein$/).filter({ visible: true });
+  await expect(nutrients).toHaveCount(3);
+  await expect(monday.getByText(fill(t.week.missing.one, { count: 1 }))).toHaveCount(1);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(nutrients).toHaveCount(1);
+  await expect(monday.getByRole("definition").first()).toContainText((await nutrients.textContent())!);
+  await expect(monday.getByText(fill(t.week.missing.one, { count: 1 }))).toHaveCount(1);
+});
+
 test("a recipe without servings says what is missing and where to enter it", async ({ page }) => {
   await cook("magronen", [kitchen.anna, kitchen.beat]);
   await db`update recipe set servings = null where id = ${recipes.magronen}`;
