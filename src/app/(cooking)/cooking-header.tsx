@@ -1,9 +1,9 @@
 "use client";
 
 import { Carrot, ChevronDown, X } from "lucide-react";
-import Link from "next/link";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
+import { LeaveLink } from "./leave-link";
 import { Rim } from "./rim";
 
 type CookingHeaderProps = {
@@ -13,26 +13,20 @@ type CookingHeaderProps = {
   step?: number;
   /** How many steps are behind, with the one in view. */
   done: number;
-  leaveTo: string;
   onSteps: () => void;
   onIngredients: () => void;
 };
 
 /** The way out, the dish, and the plate of the app with a segment for every step, which opens the list of them. */
-export function CookingHeader({ title, steps, step, done, leaveTo, onSteps, onIngredients }: CookingHeaderProps) {
+export function CookingHeader({ title, steps, step, done, onSteps, onIngredients }: CookingHeaderProps) {
   const { t, locale } = useI18n();
   return (
     <header className="@container border-b-2 border-ground pt-safe-2 pr-safe-3 pb-2 pl-safe-2 landscape:col-start-2 landscape:row-start-1 landscape:px-3">
       {/* With large text, the title gets a line of its own. */}
       <div className="flex items-center gap-2 @max-[17rem]:flex-wrap @max-[17rem]:justify-between">
-        <Link
-          href={leaveTo}
-          replace
-          aria-label={t.cooking.leave}
-          className="grid size-12 shrink-0 place-items-center rounded-control text-muted hover:text-ink"
-        >
+        <LeaveLink label={t.cooking.leave} className="grid size-12 shrink-0 place-items-center rounded-control text-muted hover:text-ink">
           <X className="size-6" aria-hidden="true" />
-        </Link>
+        </LeaveLink>
         <h1
           lang="de"
           className="line-clamp-2 min-w-0 grow text-base leading-5 wide:text-lg @max-[17rem]:order-last @max-[17rem]:basis-full @max-[17rem]:px-3"

@@ -17,6 +17,7 @@ import { PendingButton } from "@/ui/pending-button";
 import { TextField } from "@/ui/text-field";
 import { portions } from "../(app)/plan/texts";
 import { type CookedState, markCookedAction } from "./actions";
+import { LeaveLink } from "./leave-link";
 import type { MealToCook } from "./load-dish";
 import { Rim } from "./rim";
 import { readWeights, type Weights } from "./weights";
@@ -28,11 +29,10 @@ type DishUpProps = {
   recipeId: string;
   weights: Weights;
   onWeights: (weights: Weights) => void;
-  leaveTo: string;
 };
 
 /** The finished dish on the plates: by weight, or in servings as long as nobody has weighed it. */
-export function DishUp({ meal, servings, recipeId, weights, onWeights, leaveTo }: DishUpProps) {
+export function DishUp({ meal, servings, recipeId, weights, onWeights }: DishUpProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const { grams, wrong } = readWeights(weights);
@@ -64,11 +64,11 @@ export function DishUp({ meal, servings, recipeId, weights, onWeights, leaveTo }
       <div className="grid gap-6">
         <ul className="divide-y-2 divide-ground">{meal ? <MealPlates meal={meal} grams={grams} /> : <ServingPlate servings={servings} grams={grams} />}</ul>
         {meal ? (
-          <MarkCooked meal={meal} leaveTo={leaveTo} />
+          <MarkCooked meal={meal} />
         ) : (
-          <Link href={leaveTo} replace className={buttonClass("secondary")}>
+          <LeaveLink className={buttonClass("secondary")}>
             {t.review.back}
-          </Link>
+          </LeaveLink>
         )}
       </div>
     </div>
@@ -175,7 +175,7 @@ function PlateRow({ rim, name, amount, details, isWeighed }: PlateRowProps) {
   );
 }
 
-function MarkCooked({ meal, leaveTo }: { meal: MealToCook; leaveTo: string }) {
+function MarkCooked({ meal }: { meal: MealToCook }) {
   const { t } = useI18n();
   const [state, setState] = useState<CookedState>({});
   const [isBusy, setIsBusy] = useState(false);
@@ -201,9 +201,9 @@ function MarkCooked({ meal, leaveTo }: { meal: MealToCook; leaveTo: string }) {
       )}
       {problem && !isCooked && <FormMessage tone="error">{problem}</FormMessage>}
       {isCooked || isGone ? (
-        <Link href={leaveTo} replace className={buttonClass()}>
+        <LeaveLink className={buttonClass()}>
           {t.cooking.toWeek}
-        </Link>
+        </LeaveLink>
       ) : (
         <PendingButton pending={isBusy} onClick={() => void mark()}>
           <Check className="size-5 shrink-0" aria-hidden="true" />

@@ -8,6 +8,7 @@ import { Stepper } from "@/ui/stepper";
 import { CookingHeader } from "./cooking-header";
 import { DishUp } from "./dish-up";
 import { IngredientList, type Pot, ServingsText } from "./ingredients";
+import { LeavingProvider } from "./leave-link";
 import type { Dish, MealToCook } from "./load-dish";
 import { addressOf, MAX_SERVINGS, type Place, placeIn, turned } from "./place";
 import { Step } from "./step";
@@ -53,94 +54,95 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
     onTick: (id) => setTicked((before) => toggled(before, id)),
   };
   return (
-    <div
-      {...swiping}
-      className="flex min-h-dvh touch-pan-y touch-pinch-zoom flex-col landscape:grid landscape:grid-cols-[auto_minmax(0,1fr)_auto] landscape:grid-rows-[auto_1fr]"
-    >
-      <CookingHeader
-        title={dish.title}
-        steps={steps}
-        step={step}
-        done={isAtEnd ? steps : place}
-        leaveTo={leaveTo}
-        onSteps={() => setSheet("steps")}
-        onIngredients={() => setSheet("ingredients")}
-      />
-      <main className="@container min-w-0 grow px-5 pt-5 pb-8 landscape:col-start-2 landscape:row-start-2 wide:px-8 wide:pt-8">
-        <h2 ref={heading} tabIndex={-1} className={step ? "sr-only" : "mb-4 text-xl outline-none @max-[14rem]:text-lg"}>
-          {step ? fill(t.cooking.step, { number: step, count: steps }) : isAtEnd ? t.cooking.dishUp : t.recipe.ingredients}
-        </h2>
-        {place === 0 && (
-          <div className="grid max-w-5xl gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-              <div>
-                {meal && <p className="font-semibold first-letter:uppercase">{meal.when}</p>}
-                <ServingsText dish={dish} servings={servings} />
+    <LeavingProvider to={leaveTo}>
+      <div
+        {...swiping}
+        className="flex min-h-dvh touch-pan-y touch-pinch-zoom flex-col landscape:grid landscape:grid-cols-[auto_minmax(0,1fr)_auto] landscape:grid-rows-[auto_1fr]"
+      >
+        <CookingHeader
+          title={dish.title}
+          steps={steps}
+          step={step}
+          done={isAtEnd ? steps : place}
+          onSteps={() => setSheet("steps")}
+          onIngredients={() => setSheet("ingredients")}
+        />
+        <main className="@container min-w-0 grow px-5 pt-5 pb-8 landscape:col-start-2 landscape:row-start-2 wide:px-8 wide:pt-8">
+          <h2 ref={heading} tabIndex={-1} className={step ? "sr-only" : "mb-4 text-xl outline-none @max-[14rem]:text-lg"}>
+            {step ? fill(t.cooking.step, { number: step, count: steps }) : isAtEnd ? t.cooking.dishUp : t.recipe.ingredients}
+          </h2>
+          {place === 0 && (
+            <div className="grid max-w-5xl gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <div>
+                  {meal && <p className="font-semibold first-letter:uppercase">{meal.when}</p>}
+                  <ServingsText dish={dish} servings={servings} />
+                </div>
+                {!meal && servings !== null && (
+                  <Stepper
+                    value={String(servings)}
+                    less={t.plan.cookLess}
+                    more={t.plan.cookMore}
+                    onLess={servings > 1 ? () => setOwnServings(servings - 1) : undefined}
+                    onMore={servings < MAX_SERVINGS ? () => setOwnServings(servings + 1) : undefined}
+                  />
+                )}
               </div>
-              {!meal && servings !== null && (
-                <Stepper
-                  value={String(servings)}
-                  less={t.plan.cookLess}
-                  more={t.plan.cookMore}
-                  onLess={servings > 1 ? () => setOwnServings(servings - 1) : undefined}
-                  onMore={servings < MAX_SERVINGS ? () => setOwnServings(servings + 1) : undefined}
-                />
-              )}
+              <div className="@container">
+                <IngredientList dish={dish} pot={pot} isWide />
+              </div>
             </div>
-            <div className="@container">
-              <IngredientList dish={dish} pot={pot} isWide />
-            </div>
-          </div>
-        )}
-        <div className={step ? "grid items-start gap-10 wide:screen-high:landscape:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
-          {/* Read out when it changes, as the focus stays on the button. */}
-          <div aria-live="polite" className="@container">
-            {step && <Step key={step} step={dish.steps[step - 1]!} isScaled={servings !== dish.servings} recipeServings={dish.servings} />}
-          </div>
-          {step && (
-            <aside aria-label={t.recipe.ingredients} className="hidden wide:screen-high:landscape:block">
-              <ServingsText dish={dish} servings={servings} />
-              <IngredientList dish={dish} pot={pot} />
-            </aside>
           )}
-        </div>
-        {isAtEnd && (
-          <div className="max-w-5xl">
-            <DishUp meal={meal} servings={servings} recipeId={dish.recipeId} weights={weights} onWeights={setWeights} leaveTo={leaveTo} />
-          </div>
-        )}
-      </main>
-      <TurnButtons
-        onBack={place !== 0 ? () => turn(-1) : undefined}
-        onNext={isAtEnd ? undefined : () => turn(1)}
-        next={place === steps ? t.cooking.dishUp : undefined}
-        onIngredients={step ? () => setSheet("ingredients") : undefined}
-      />
-      <Sheet open={sheet !== null} onClose={() => setSheet(null)}>
-        {sheet === "steps" && (
-          <StepList
-            dish={dish}
-            place={place}
-            onJump={(next) => {
-              setChosen(next);
-              setSheet(null);
-            }}
-          />
-        )}
-        {sheet === "ingredients" && (
-          <>
-            <SheetHeader title={t.recipe.ingredients}>
-              <div className="-mt-3">
+          <div className={step ? "grid items-start gap-10 wide:screen-high:landscape:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
+            {/* Read out when it changes, as the focus stays on the button. */}
+            <div aria-live="polite" className="@container">
+              {step && <Step key={step} step={dish.steps[step - 1]!} isScaled={servings !== dish.servings} recipeServings={dish.servings} />}
+            </div>
+            {step && (
+              <aside aria-label={t.recipe.ingredients} className="hidden wide:screen-high:landscape:block">
                 <ServingsText dish={dish} servings={servings} />
-              </div>
-            </SheetHeader>
-            <SheetBody>
-              <IngredientList dish={dish} pot={pot} />
-            </SheetBody>
-          </>
-        )}
-      </Sheet>
-    </div>
+                <IngredientList dish={dish} pot={pot} />
+              </aside>
+            )}
+          </div>
+          {isAtEnd && (
+            <div className="max-w-5xl">
+              <DishUp meal={meal} servings={servings} recipeId={dish.recipeId} weights={weights} onWeights={setWeights} />
+            </div>
+          )}
+        </main>
+        <TurnButtons
+          onBack={place !== 0 ? () => turn(-1) : undefined}
+          onNext={isAtEnd ? undefined : () => turn(1)}
+          next={place === steps ? t.cooking.dishUp : undefined}
+          onIngredients={step ? () => setSheet("ingredients") : undefined}
+        />
+        <Sheet open={sheet !== null} onClose={() => setSheet(null)}>
+          {sheet === "steps" && (
+            <StepList
+              dish={dish}
+              place={place}
+              onJump={(next) => {
+                setChosen(next);
+                setSheet(null);
+              }}
+            />
+          )}
+          {sheet === "ingredients" && (
+            <>
+              <SheetHeader title={t.recipe.ingredients}>
+                <div className="-mt-3">
+                  <ServingsText dish={dish} servings={servings} />
+                </div>
+              </SheetHeader>
+              <SheetBody>
+                <IngredientList dish={dish} pot={pot} />
+              </SheetBody>
+            </>
+          )}
+        </Sheet>
+      </div>
+    </LeavingProvider>
   );
 }
 
