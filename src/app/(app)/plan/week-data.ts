@@ -1,7 +1,7 @@
 import { dateOf } from "@/domain/dates";
 import type { I18n } from "@/i18n/client";
 import { formatDate } from "@/i18n/format";
-import type { Goals } from "@/server/people";
+import type { Goals } from "@/server/person-rows";
 import type { DayTotal } from "@/server/plan";
 import type { MealView } from "@/server/planned-meals";
 

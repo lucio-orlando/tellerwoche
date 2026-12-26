@@ -5,7 +5,7 @@ import { AnswerMessage } from "@/forms/action-button";
 import { ActionForm, useFocusOnAnswer } from "@/forms/action-form";
 import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
-import type { Goals } from "@/server/people";
+import type { Goals } from "@/server/person-rows";
 import { Section } from "@/ui/section";
 import { Switch } from "@/ui/switch";
 import { TextField } from "@/ui/text-field";

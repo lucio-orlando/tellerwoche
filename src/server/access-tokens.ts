@@ -11,6 +11,7 @@ import type { MemberCtx } from "./ctx";
 import { ForbiddenError, NotFoundError } from "./errors";
 import { sha256 } from "./hash";
 import { idInput } from "./ids";
+import { inHousehold } from "./person-rows";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
 import { TWO_FACTOR_OFF } from "./two-factor";
@@ -34,8 +35,7 @@ export async function createInvitation(ctx: MemberCtx, input: { personId?: strin
   const { personId } = z.object({ personId: idInput.optional() }).parse(input);
   const invite = async (tx: Transaction) => {
     if (personId) {
-      const isPresent = and(eq(person.householdId, ctx.householdId), isNull(person.removedAt));
-      const target = await lockPerson(tx, and(eq(person.id, personId), isPresent));
+      const target = await lockPerson(tx, inHousehold(ctx, personId));
       if (!target || target.userId) throw new NotFoundError();
     }
     const link = await issueLink(tx, { kind: "invite", householdId: ctx.householdId, personId, issuedBy: ctx.userId });

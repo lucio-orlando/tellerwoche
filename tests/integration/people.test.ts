@@ -9,13 +9,13 @@ import type { MemberCtx } from "@/server/ctx";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import {
   getManagedGoals,
-  type Goals,
   listPeople,
   needsWelcome,
   saveGoals,
   savePerson,
   setGoalVisibility,
 } from "@/server/people";
+import type { Goals } from "@/server/person-rows";
 import { emptyDatabase, PASSWORD, setupAdmin, signIn, startDatabase, tokenOf } from "./auth-helpers";
 
 vi.mock("next/headers", () => import("./next-headers"));

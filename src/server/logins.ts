@@ -9,6 +9,7 @@ import type { MemberCtx } from "./ctx";
 import { ForbiddenError, NotFoundError } from "./errors";
 import { idInput } from "./ids";
 import { splitAgain } from "./meal-shares";
+import { NO_GOALS } from "./person-rows";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
 import { TWO_FACTOR_OFF, TwoFactorStateError } from "./two-factor";
@@ -69,10 +70,9 @@ export async function setRole(ctx: MemberCtx, userId: string, role: Role): Promi
  */
 export async function removeLogin(ctx: MemberCtx, userId: string): Promise<void> {
   await changeLogin(ctx, userId, async (tx, { id, userId, goalsVisible, links }) => {
-    const noGoals = { goalKcal: null, goalProtein: null, goalFat: null, goalCarbs: null };
     await tx
       .update(person)
-      .set({ role: "member", ...(!goalsVisible && noGoals) })
+      .set({ role: "member", ...(!goalsVisible && NO_GOALS) })
       .where(eq(person.id, id));
     // An invitation from before would bring the login back.
     await voidLinks(tx, links.all);

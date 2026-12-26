@@ -3,7 +3,6 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { user } from "@/db/schema/auth";
 import { person } from "@/db/schema/people";
-import type { Macros } from "@/domain/nutrition";
 import { lockLinks, voidLinks } from "./access-tokens";
 import { whenConfirmed } from "./confirmation";
 import { nameInput } from "./credentials";
@@ -13,12 +12,10 @@ import { idInput } from "./ids";
 import { changeList } from "./list-change";
 import { assertAdminLeft } from "./logins";
 import { leaveMeals, splitAgain } from "./meal-shares";
+import { columnsOf, type Goals, goalsOf, inHousehold, NO_GOALS } from "./person-rows";
 import { recordEvent } from "./security-events";
 import type { Transaction } from "./session";
 import { lockPerson } from "./user-lock";
-
-/** What a person aims for each day. Every goal can be left out. */
-export type Goals = { [K in keyof Macros]: number | null };
 
 /** A person as one member may see them. `goals` is null if they are hidden from this member. */
 export type PersonView = {
@@ -98,7 +95,7 @@ export async function removePerson(ctx: MemberCtx, personId: string): Promise<vo
     await tx
       .update(person)
       .set({
-        userId: null, role: "member", ...columnsOf(NO_GOALS), removedAt: new Date(),
+        userId: null, role: "member", ...NO_GOALS, removedAt: new Date(),
         goalsVisible: visibilityAfterwards({ goalsVisible, hadLogin: userId !== null }),
       })
       .where(eq(person.id, id));
@@ -181,21 +178,3 @@ async function refusal(target: SQL | undefined, executor: Pick<Executor, "select
   const exists = (await executor.select({ id: person.id }).from(person).where(target)).length > 0;
   return exists ? new ForbiddenError() : new NotFoundError();
 }
-
-const goalsOf = ({ goalKcal, goalProtein, goalFat, goalCarbs }: typeof person.$inferSelect): Goals => ({
-  kcal: goalKcal,
-  protein: goalProtein,
-  fat: goalFat,
-  carbs: goalCarbs,
-});
-
-const NO_GOALS: Goals = { kcal: null, protein: null, fat: null, carbs: null };
-const columnsOf = ({ kcal, protein, fat, carbs }: Goals) => ({
-  goalKcal: kcal,
-  goalProtein: protein,
-  goalFat: fat,
-  goalCarbs: carbs,
-});
-
-const inHousehold = (ctx: MemberCtx, personId: string) =>
-  and(eq(person.id, personId), eq(person.householdId, ctx.householdId), isNull(person.removedAt));

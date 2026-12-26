@@ -14,7 +14,8 @@ import type { MemberCtx } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { createFood, updateFoodPrefs } from "@/server/foods";
 import type { MealInput } from "@/server/meal-input";
-import { type Goals, saveGoals, setGoalVisibility } from "@/server/people";
+import { saveGoals, setGoalVisibility } from "@/server/people";
+import type { Goals } from "@/server/person-rows";
 import {
   deleteMeal,
   getPlannedLines,
