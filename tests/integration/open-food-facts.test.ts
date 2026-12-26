@@ -220,25 +220,25 @@ describe("the memory", () => {
   });
 
   test("lasts an hour, as somebody may add the product meanwhile", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ["performance"] });
     answer = send({ status: 0 }, 404);
     const lookup = newLookup();
     await lookup(CODE);
-    vi.setSystemTime(Date.now() + 59 * 60_000);
+    vi.advanceTimersByTime(59 * 60_000);
     await lookup(CODE);
     expect(requests).toHaveLength(1);
-    vi.setSystemTime(Date.now() + 2 * 60_000);
+    vi.advanceTimersByTime(2 * 60_000);
     await lookup(CODE);
     expect(requests).toHaveLength(2);
   });
 
   test("holds the last 200 products", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ["performance"] });
     answer = send({ status: 0 }, 404);
     const lookup = newLookup();
     const codes = differentCodes(201);
     for (const code of codes) {
-      vi.setSystemTime(Date.now() + 5_000);
+      vi.advanceTimersByTime(5_000);
       await lookup(code);
     }
     await lookup(codes[1]!);
@@ -247,17 +247,32 @@ describe("the memory", () => {
     expect(requests).toHaveLength(202);
   });
 
-  test("keeps no failure", async () => {
+  test("keeps a failure for ten seconds only", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
     const lookup = newLookup();
     answer = send("", 503);
     expect(await lookup(CODE)).toEqual(NOT_ANSWERED);
     answer = found({ product_name: "Milch" });
+    vi.advanceTimersByTime(9_000);
+    expect(await lookup(CODE)).toEqual(NOT_ANSWERED);
+    expect(requests).toHaveLength(1);
+    vi.advanceTimersByTime(1_001);
     expect(await lookup(CODE)).toMatchObject({ product: { name: "Milch" }, answered: true });
+  });
+
+  test("does not depend on the clock of the server, which may be set anew", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    answer = send({ status: 0 }, 404);
+    const lookup = newLookup();
+    await lookup(CODE);
+    vi.setSystemTime(Date.now() + 24 * 60 * 60_000);
+    await lookup(CODE);
+    expect(requests).toHaveLength(1);
   });
 });
 
 test("the service is asked at most 15 times a minute, as it wishes", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.useFakeTimers({ toFake: ["performance"] });
   answer = send({ status: 0 }, 404);
   const lookup = newLookup();
   const codes = differentCodes(17);
@@ -267,7 +282,7 @@ test("the service is asked at most 15 times a minute, as it wishes", async () =>
   expect(requests).toHaveLength(15);
   // What it knows needs no question.
   expect(await lookup(codes[0]!)).toEqual(UNKNOWN);
-  vi.setSystemTime(Date.now() + 60_001);
+  vi.advanceTimersByTime(60_001);
   expect(await lookup(codes[16]!)).toEqual(UNKNOWN);
   expect(requests).toHaveLength(16);
 });

@@ -23,6 +23,8 @@ const MINUTE_MS = 60_000;
 
 const MAX_ANSWERS = 200;
 const REMEMBERED_MS = 60 * MINUTE_MS;
+/** A service in trouble needs no more questions, and a person who tries again soon gets the same answer. */
+const FAILURE_REMEMBERED_MS = 10_000;
 
 const KJ_PER_KCAL = 4.184;
 
@@ -76,15 +78,16 @@ export function createLookup(connect?: buildConnector.connector, totalMs = TOTAL
     if (barcode?.kind !== "product") return UNKNOWN;
     const { code } = barcode;
     const known = answers.get(code);
-    if (known && known.until > Date.now()) return known.lookup;
+    if (known && known.until > performance.now()) return known.lookup;
     if (!mayAsk()) return NOT_ANSWERED;
 
     const lookup = ask(code, agent, totalMs);
     answers.delete(code);
-    answers.set(code, { lookup, until: Date.now() + REMEMBERED_MS });
+    const answer = { lookup, until: performance.now() + REMEMBERED_MS };
+    answers.set(code, answer);
     if (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value!);
     const result = await lookup;
-    if (!result.answered) answers.delete(code);
+    if (!result.answered) answer.until = performance.now() + FAILURE_REMEMBERED_MS;
     return result;
   };
 }
@@ -93,7 +96,7 @@ export function createLookup(connect?: buildConnector.connector, totalMs = TOTAL
 function createLimit(times: number, periodMs: number): () => boolean {
   let recent: number[] = [];
   return () => {
-    const now = Date.now();
+    const now = performance.now();
     recent = recent.filter((time) => time > now - periodMs);
     if (recent.length >= times) return false;
     recent.push(now);
