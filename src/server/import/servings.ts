@@ -41,7 +41,7 @@ export function parseServings(value: unknown): number | null {
       if (count !== null && (persons || count > 1)) return count;
     }
   }
-  // Of "1" and "1 Blech", the second says what the first is about.
+  // A bare "1" counts only if no other text says what it is about, as "1 Blech" does.
   const bare = texts.map((text) => BARE.exec(text)?.[1]);
   return bare[0] && bare.every(Boolean) ? middle(bare[0], false) : null;
 }

@@ -33,7 +33,7 @@ export async function removeOwnFoodAction(_previous: FormState, form: FormData):
     refresh();
     return { success: "saved" };
   });
-  // Then the sheet says so as well.
+  // The sheet did not know that yet. With a fresh page, it says so as well.
   if (state.error === "foodInUse") refresh();
   return state;
 }

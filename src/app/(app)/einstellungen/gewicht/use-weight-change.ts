@@ -17,8 +17,8 @@ const fieldOf = (weight: number | null) => weight?.toString() ?? "none";
 /** Stores or deletes the weight of a day, and tells what stood there, so that it can be taken back. */
 export function useWeightChange(personId: string, weighings: Weighing[]): SendChange {
   const timed = useTimedAction();
-  // Of changes without an answer: what stood there before. If they had arrived, the second attempt changes
-  // nothing any more, and the server could not tell.
+  // What stood there before a change that got no answer. If it arrived after all, trying again changes nothing
+  // any more, and the server could not tell.
   const unsure = useRef(new Map<string, number | null>());
   return async ({ day, weight, seen, isToday }) => {
     const shown = weighings.find((one) => one.day === day)?.weight ?? null;

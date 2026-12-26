@@ -22,7 +22,7 @@ export function StockNote() {
   const byText = Map.groupBy(failures, (failure) => failureText(failure, i18n));
   const close = () => {
     dismiss();
-    // Then it is up to whoever is signed in now, and they need a page of their own.
+    // Somebody else is signed in now, and needs a page of their own.
     if (failures.some(({ error }) => error === "otherPerson")) router.refresh();
   };
   const button = "inline-flex min-h-11 items-center rounded-control text-left font-semibold text-enamel underline underline-offset-4";

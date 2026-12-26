@@ -31,7 +31,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   const recipes: (RecipeSummary | RecipeAtHome)[] = byStock?.recipes ?? (await listRecipes(ctx, search));
   const leftOut = byStock ? leftOutText(byStock.leftOut, i18n) : "";
   const lacksStock = byStock !== null && byStock.leftOut.withoutStock > 0;
-  // Then the empty state has nothing else to say.
+  // Whether the recipes that were left out are the only reason for an empty list.
   const isWholeStory = recipes.length === 0 && !search && !lacksStock;
   if (recipes.length === 0 && !search && !leftOut) {
     return (

@@ -53,7 +53,7 @@ export const stockChange = pgTable(
         when 'scan' then ${table.mealId} is null and coalesce(${table.grams} > 0, ${table.state} = 'have', false)
         else false end`,
     ),
-    // Which also refuses NaN, as PostgreSQL sorts it above everything.
+    // Also refuses NaN, which PostgreSQL sorts above everything.
     check("stock_change_finite", sql`${table.grams} > '-Infinity' and ${table.grams} < 'Infinity'`),
   ],
 );

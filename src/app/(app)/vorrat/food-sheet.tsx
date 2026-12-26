@@ -79,7 +79,7 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
   const isUntouched = shown !== "" && shown === stands;
   const isUnsaved = isAmount && shown !== stands;
   const failure = stock.failures.find((failure) => failure.food.id === opened.id);
-  // Then it is not known whether closing the sheet drops anything.
+  // The typed amount was sent without an answer, so nobody knows whether closing the sheet drops it.
   const isSent = failure?.error === "unconfirmed" && "grams" in failure.said && failure.said.grams === readGrams(shown);
   // Nobody knew at first whether it had arrived, but the stock says by now what counts.
   const isKnownAgain = answer?.state.error === "unconfirmed" && !failure && !stock.unsure.has(opened.id);

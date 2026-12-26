@@ -73,7 +73,7 @@ function useNewestInSight(box: RefObject<HTMLElement | null>) {
       if (!added) return;
       const top = topIn(view, added);
       const below = top + added.offsetHeight - view.scrollTop - view.clientHeight;
-      // Of one that is too long, the beginning.
+      // If it is too long for the view, its beginning is shown.
       if (below > 0) view.scrollTop += Math.min(below, top - view.scrollTop);
       else if (top < view.scrollTop) view.scrollTop = top;
     });

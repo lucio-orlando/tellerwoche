@@ -107,7 +107,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
     setIsSaving(false);
     if ("result" in result && result.result === "booked") return onClose();
     setAnswer(result);
-    // Then only the weight is still asked for, and everything else is saved.
+    // Everything else is saved by now, and only the weight is still asked for.
     if ("result" in result && result.result === "needs_weight") setIsTouched(false);
     if ("result" in result && (result.result === "no_values" || result.result === "odd_energy")) setAreValuesSure(true);
     if ("fields" in result && result.fields?.length) {

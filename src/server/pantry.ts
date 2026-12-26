@@ -219,7 +219,7 @@ export async function undoChange(ctx: MemberCtx, changeId: string): Promise<void
     // Meals that are not settled yet only take away, which makes no difference here.
     const ledger = (await ledgersOf(tx, ctx, [found.foodId], [], new Date())).get(found.foodId) ?? [];
     const undo = [...(await undosOf(tx, ctx, found.foodId, ledger))].find(([row]) => row.id === id)?.[1];
-    // Of what a meal has used, `voidChange` says itself why it stays.
+    // What a meal has used stays as well, but there `voidChange` has an error that says why.
     if (undo !== "possible" && undo !== "cooked" && undo !== "mealDeleted") throw new ConflictError();
     await voidChange(ctx, id, tx);
   });
