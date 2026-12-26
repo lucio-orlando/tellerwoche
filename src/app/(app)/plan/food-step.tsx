@@ -20,7 +20,7 @@ export function FoodStep({ title, onChoose, onBack }: FoodStepProps) {
   return (
     <>
       <SheetHeader title={title}>
-        <TextButton onClick={onBack}>{t.plan.chooseAgain}</TextButton>
+        <TextButton onClick={onBack}>{t.actions.back}</TextButton>
       </SheetHeader>
       <SheetBody>
         {/* Room for the list below the field. */}

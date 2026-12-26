@@ -11,6 +11,7 @@ type ConfirmDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  /** An empty line starts a new paragraph. */
   text: string;
   /** Names the action, such as "Remove person". */
   confirm: string;
@@ -32,7 +33,7 @@ export function ConfirmDialog({ open, onOpenChange, title, text, confirm, cancel
         <AlertDialog.Overlay className={overlayClass} />
         <AlertDialog.Content className={contentClass} onCloseAutoFocus={returnFocus}>
           <AlertDialog.Title className="text-lg">{title}</AlertDialog.Title>
-          <AlertDialog.Description className="text-muted">{text}</AlertDialog.Description>
+          <AlertDialog.Description className="whitespace-pre-line text-muted">{text}</AlertDialog.Description>
           {/* The safe one is where the thumb is, and where a second, hasty tap lands. */}
           <div className="mt-2 flex flex-col-reverse gap-3 wide:grid wide:grid-cols-2">
             <AlertDialog.Cancel asChild>
