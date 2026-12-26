@@ -84,7 +84,7 @@ test("a meal has the portions of the week, in the order of the household", async
   const id = await plan(home, { date: TODAY, recipeId, eaters: [beat, anna], guests: 2, servingsToCook: 5 });
   const { meal, dish } = (await loadMealToCook(home, id, de))!;
   expect(dish.title).toBe("Lauchpfanne");
-  expect(meal).toMatchObject({ id, version: 1, status: "planned", usedStock: false, servings: 5, guests: 2, date: TODAY, when: "Mittwoch, Abendessen", otherDay: null });
+  expect(meal).toMatchObject({ id, version: 1, status: "planned", servings: 5, guests: 2, date: TODAY, when: "Mittwoch, Abendessen", otherDay: null });
   expect(meal.eaters.map(({ name }) => name)).toEqual(["Anna", "Beat"]);
   const shares = [...meal.eaters.map(({ share }) => share), meal.guestShare, meal.leftoverShare];
   expect(shares.reduce((sum, share) => sum + share, 0)).toBe(10_000);

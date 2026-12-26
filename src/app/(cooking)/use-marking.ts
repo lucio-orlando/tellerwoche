@@ -44,8 +44,7 @@ export function useMarking(meal: MealToCook | undefined, isMissing: boolean): Ma
       if (document.activeElement === document.body) messages.current?.querySelector<HTMLElement>("[role]")?.focus();
     };
   }, [outcome, messages]);
-  const usedStock = meal?.usedStock || state.usedStock;
-  const done = usedStock ? fill(t.plan.done.usedStock, { done: t.cooking.isCooked }) : t.cooking.isCooked;
+  const done = state.usedStock ? fill(t.plan.done.usedStock, { done: t.cooking.isCooked }) : t.cooking.isCooked;
   const doubts = [meal?.status === "skipped" && t.cooking.skipped, meal?.otherDay && fill(t.cooking.otherDay, { day: meal.otherDay })];
   const problem = outcome === "gone" ? t.cooking.gone : error === "mealChanged" ? t.cooking.changed : error && t.errors[error];
   return {

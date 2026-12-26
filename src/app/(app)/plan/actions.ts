@@ -13,12 +13,15 @@ import { ConflictError, NotFoundError } from "@/server/errors";
 import { correctMeal, saveNewMeal } from "@/server/correct-meal";
 import { findMeal, whatIsGone } from "@/server/meal-choices";
 import type { MealInput } from "@/server/meal-input";
-import { setMealStatus } from "@/server/meal-status";
+import { type Marked, setMealStatus } from "@/server/meal-status";
 import { deleteMeal } from "@/server/plan";
 import type { MealView } from "@/server/planned-meals";
 
-/** `stored` is what somebody else has made of the meal meanwhile, or null if it is gone. */
-export type MealState = FormState & { stored?: MealView | null };
+/**
+ * `stored` is what somebody else has made of the meal meanwhile, or null if it is gone. `stock` is what marking it has
+ * done to the stock.
+ */
+export type MealState = FormState & { stored?: MealView | null; stock?: Marked["stock"] };
 
 const MAX_LENGTH = 20_000;
 
@@ -107,10 +110,10 @@ export async function markMealAction(_previous: MealState, form: FormData): Prom
     const status = z.enum(MEAL_STATUSES).parse(text(form, "status"));
     try {
       const options = { version: Number(text(form, "version")), removeLeftovers: text(form, "removeLeftovers") === "yes" };
-      const version = await setMealStatus(ctx, id, status, options);
+      const { version, stock } = await setMealStatus(ctx, id, status, options);
       const stored = await findMeal(ctx, id);
       // Somebody may have changed it again since. Then the next change ends in a conflict, instead of undoing that.
-      return changed({ stored: stored && version ? { ...stored, version } : null });
+      return changed({ stored: stored && version ? { ...stored, version } : null, stock });
     } catch (error) {
       return refused(ctx, id, error);
     }

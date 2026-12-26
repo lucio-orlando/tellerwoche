@@ -131,7 +131,7 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
     await cookBoth(TODAY);
     await start();
     clock(day(1), "08:00");
-    const version = (await mark(home, id, "cooked"))!;
+    const version = (await mark(home, id, "cooked")).version!;
     await cookBoth(TODAY);
     const recipeId = await newDish(home, [grams(5, first), grams(6, second)], { servings: 1 });
     const correct = () =>
@@ -447,7 +447,7 @@ describe("the first food is locked with the second, whatever the reason:", () =>
 
   test("a cooked meal that is corrected and needs it no more", async () => {
     const id = await eat(first, 10);
-    const version = (await mark(home, id, "cooked"))!;
+    const version = (await mark(home, id, "cooked")).version!;
     const corrected = { type: "food", date: day(1), slot: "abendessen", foodId: second, gramsByPerson: { [home.personId]: 20 } } as const;
     await waitsForFirst(() => correctMeal(home, { ...corrected, id, version }));
     expect(await gramsOf(home, first)).toBe(100);

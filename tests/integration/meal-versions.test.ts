@@ -46,7 +46,7 @@ describe("marking a meal", () => {
     await saveMeal(kitchen.home, { ...dinner({ guests: 1 }), id, version: 1 });
     for (const wanted of ["cooked", "skipped"] as const) await expect(status(id, wanted, 1)).rejects.toThrow(ConflictError);
     expect(await storedMeal(id)).toMatchObject({ status: "planned", version: 2 });
-    expect(await status(id, "skipped", 2)).toBe(3);
+    expect(await status(id, "skipped", 2)).toMatchObject({ version: 3 });
     expect(await storedMeal(id)).toMatchObject({ status: "skipped", version: 3 });
   });
 
@@ -64,7 +64,7 @@ describe("marking a meal", () => {
     await status(id, "cooked", 1);
     await correctMeal(kitchen.home, { ...dinner({ guests: 1 }), id, version: 2 });
     // The version stays the one that was seen, so saving still ends in a conflict.
-    expect(await status(id, "cooked", 1)).toBe(1);
+    expect(await status(id, "cooked", 1)).toEqual({ version: 1 });
     expect(await storedMeal(id)).toMatchObject({ status: "cooked", version: 3, guests: 1 });
   });
 

@@ -77,7 +77,7 @@ export function EditStep({
   const [doing, setDoing] = useState<Act | null>(null);
   const [state, setState] = useState<MealState>({});
   const isBusy = doing !== null;
-  const finish = (act: Act, status: MealStatus, stored: Meal | null | undefined) => {
+  const finish = (act: Act, status: MealStatus, { stored, stock }: MealState) => {
     if (act === "remove" || (act === "mark" && !stored)) return onDone({ message: fill(t.plan.done.removed, { title: meal!.title }), date: null });
     if (act === "save") {
       return onDone({ message: fill(based ? t.plan.done.saved : t.plan.done.planned, { when: whenText(when, i18n, monday) }), date: when.date });
@@ -88,8 +88,7 @@ export function EditStep({
       return onMarked(stored!);
     }
     const done = fill(doneText(status, meal!, i18n), { when: whenText(meal!, i18n, monday) });
-    const form = stored!.usedStock ? t.plan.done.usedStock : meal!.usedStock ? t.plan.done.gaveBack : "{done}";
-    onDone({ message: fill(form, { done }), date: meal!.date });
+    onDone({ message: stock ? fill(t.plan.done[stock === "used" ? "usedStock" : "gaveBack"], { done }) : done, date: meal!.date });
   };
   const timed = useTimedAction();
   const act = async (kind: Act, fields: Record<string, string>) => {
@@ -102,7 +101,7 @@ export function EditStep({
     // After a conflict, the next save replaces what is there now. A meal that is gone is planned again.
     if (answer.stored === null) setBased(null);
     else if (kind === "save" && answer.stored) setBased({ id: answer.stored.id, version: answer.stored.version });
-    if (!answer.error) finish(kind, fields.status as MealStatus, answer.stored);
+    if (!answer.error) finish(kind, fields.status as MealStatus, answer);
   };
   useSheetLock(isBusy);
   /** Nothing changes while the server has not answered, or it would look saved without being so. */

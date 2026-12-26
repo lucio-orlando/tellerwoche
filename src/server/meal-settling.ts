@@ -6,7 +6,7 @@ import { todayInZurich } from "@/domain/dates";
 import { cookedNow } from "@/domain/planned";
 import type { MemberCtx } from "./ctx";
 import { describeError } from "./errors";
-import { lockFoods } from "./foods";
+import { type FoodView, lockFoods } from "./foods";
 import { linesOf, type LoadedMeal, loadMeals, snapshotOf } from "./planned-meals";
 import type { Transaction } from "./session";
 import { lockList } from "./user-lock";
@@ -112,14 +112,22 @@ function snapshotsOf(meals: LoadedMeal[]) {
   return sql`${JSON.stringify(Object.fromEntries(snapshots))}::jsonb -> ${plannedMeal.id}::text`;
 }
 
+/**
+ * Locks and returns what a locked meal has taken off the stock and what it would take now, as it may consist of other
+ * foods since. The foods of the shopping list come with them, see `lockFoods`.
+ */
+export async function lockFoodsOf(tx: Transaction, ctx: MemberCtx, mealId: string): Promise<FoodView[]> {
+  const used = await tx.select({ foodId: stockChange.foodId }).from(stockChange).where(isDeductionOf(ctx, mealId));
+  const lines = (await loadMeals(ctx, {}, eq(plannedMeal.id, mealId), tx)).flatMap(linesOf);
+  const foods = await lockFoods(tx, ctx, [...used.map(({ foodId }) => foodId), ...lines.flatMap(({ food }) => food?.id ?? [])]);
+  return [...foods.values()];
+}
+
 /** Voids what a locked meal has taken off the stock, as if it had never been cooked. */
 export async function giveBack(tx: Transaction, ctx: MemberCtx, mealId: string): Promise<void> {
-  const isDeduction = isDeductionOf(ctx, mealId);
-  const used = await tx.select({ foodId: stockChange.foodId }).from(stockChange).where(isDeduction);
-  // The meal is planned or cooked again afterwards, and it may consist of other foods by now.
-  const lines = (await loadMeals(ctx, {}, eq(plannedMeal.id, mealId), tx)).flatMap(linesOf);
-  await lockFoods(tx, ctx, [...used.map(({ foodId }) => foodId), ...lines.flatMap(({ food }) => food?.id ?? [])]);
-  await tx.update(stockChange).set({ voidedAt: new Date() }).where(isDeduction);
+  // All of them, as the meal is planned or cooked again afterwards.
+  await lockFoodsOf(tx, ctx, mealId);
+  await tx.update(stockChange).set({ voidedAt: new Date() }).where(isDeductionOf(ctx, mealId));
 }
 
 /** Lets what a locked meal has used count from another moment on, in the same amounts. Locks the same foods as `giveBack`. */

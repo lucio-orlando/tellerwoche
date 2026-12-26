@@ -37,7 +37,6 @@ export type MealToCook = {
   id: string;
   version: number;
   status: MealStatus;
-  usedStock: boolean;
   date: string;
   /** Such as "Mittwoch, Abendessen", with the date for a day of another week. */
   when: string;
@@ -76,7 +75,7 @@ export async function loadMealToCook(ctx: MemberCtx, mealId: string, i18n: I18n)
   if (meal?.type !== "recipe") return null;
   const [dish, everyone] = await Promise.all([loadDish(ctx, meal.recipeId), listEveryone(ctx)]);
   if (!dish) return null;
-  const { id, version, status, usedStock, date, servingsToCook: servings, guests, guestShare, leftoverShare } = meal;
+  const { id, version, status, date, servingsToCook: servings, guests, guestShare, leftoverShare } = meal;
   const today = todayInZurich();
   const shares = new Map(meal.eaters.map(({ personId, share }) => [personId, share ?? 0]));
   const eaters = everyone.flatMap((person) => {
@@ -86,7 +85,7 @@ export async function loadMealToCook(ctx: MemberCtx, mealId: string, i18n: I18n)
   return {
     dish,
     meal: {
-      id, version, status, usedStock, date, servings, eaters, guests, guestShare, leftoverShare,
+      id, version, status, date, servings, eaters, guests, guestShare, leftoverShare,
       when: whenText(meal, i18n, mondayOf(today)),
       otherDay: isStillToday(date) ? null : formatDate(dateOf(date), i18n.locale, { weekday: "long", day: "numeric", month: "long" }),
     },

@@ -155,6 +155,8 @@ const MEALS: Call[] = [
   part(shares.leaveMeals, "their person", (f, tx) => f(tx, own.anna, foreign.anna.personId), nothing),
   part(settling.markCooked, "their meal", (f, tx) => f(tx, own.anna, [foreign.dish]), nothing),
   part(settling.renewFigures, "their meal", (f, tx) => f(tx, own.anna, [foreign.cooked]), nothing),
+  // Beside it, the foods of the own shopping list are locked.
+  part(settling.lockFoodsOf, "their meal", async (f, tx) => (await f(tx, own.anna, foreign.cooked)).filter(({ name }) => name.includes(foreign.word)), []),
   part(settling.giveBack, "their meal", (f, tx) => f(tx, own.anna, foreign.cooked), nothing),
   part(settling.countFrom, "their meal", (f, tx) => f(tx, own.anna, foreign.cooked, new Date(0)), nothing),
 ];

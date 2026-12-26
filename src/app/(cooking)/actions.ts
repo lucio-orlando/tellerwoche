@@ -8,6 +8,7 @@ import { idInput } from "@/server/ids";
 import { findMeal } from "@/server/meal-choices";
 import { setMealStatus } from "@/server/meal-status";
 
+/** `usedStock` if marking it has really taken something off the stock. */
 export type CookedState = FormState & { usedStock?: boolean };
 
 /**
@@ -19,17 +20,16 @@ export async function markCookedAction(_previous: CookedState, form: FormData): 
   return answer<CookedState>(async () => {
     const id = text(form, "id");
     try {
-      await setMealStatus(ctx, id, "cooked", { version: Number(text(form, "version")), removeLeftovers: false });
+      const { stock } = await setMealStatus(ctx, id, "cooked", { version: Number(text(form, "version")), removeLeftovers: false });
+      if (!(await findMeal(ctx, id))) return { error: "mealGone" };
+      refresh();
+      return { success: "saved", usedStock: stock === "used" };
     } catch (error) {
       if (!(error instanceof ConflictError || error instanceof NotFoundError)) throw error;
       if (!(await isDish(ctx, id))) return { error: "mealGone" };
       refresh();
       return { error: "mealChanged" };
     }
-    const cooked = await findMeal(ctx, id);
-    if (!cooked) return { error: "mealGone" };
-    refresh();
-    return { success: "saved", usedStock: cooked.usedStock };
   });
 }
 

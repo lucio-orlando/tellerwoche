@@ -97,7 +97,7 @@ const PLACES: Record<string, { before?: () => Promise<unknown>; change: (before:
     change: () => correctMeal(home, { ...dinnerInput, id: dinner, version: 1, servingsToCook: 6 }),
   },
   "correcting a cooked meal to a later day": {
-    before: () => mark(home, dinner, "cooked"),
+    before: async () => (await mark(home, dinner, "cooked")).version,
     change: (version) => correctMeal(home, { ...dinnerInput, id: dinner, version: version as number, date: day(2) }),
   },
   "deleting a meal": { change: () => deleteMeal(home, dinner, { version: 1, withLeftovers: false }) },
