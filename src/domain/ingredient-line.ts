@@ -360,8 +360,8 @@ const HALF = "halbe[rsn]?|half(?: an?)?|medi[ao]";
 const START_HALF = new RegExp(String.raw`^(?:(?:eine?|einen|an?|one|una?) )?(?:${HALF}) `, "iu");
 const START_COUNT = new RegExp(String.raw`^(${COUNTED}) (?:(bis|oder|to|or|o|a) (${COUNTED}) )?(?!(?:paar|wenig|bisschen|few|little|bit|poco|${HALF})(?!\p{L}))`, "iu");
 const PERCENT = /\d{1,3}(?:[.,]\d{1,2})?%/g;
-/** Numbers that are left over, as in "1 halbe Zwiebel", which is not one. */
-const UNREAD = /[\d½¼¾⅓⅔⅛⅜⅝⅞]|(?<!\p{L})(?:zwei|drei|vier|fünf|sechs|acht|zehn|zwölf|two|three|four|five|six|eight|ten|twelve|dos|tres|cuatro|cinco|seis|ocho|diez|doce|halbe[rsn]?|half|medi[ao]|anderthalb|eineinhalb|viertel|quarter|cuarto|dutzend|dozen|docena|paar)(?!\p{L})/iu;
+/** Numbers that are left over, as in "1 halbe Zwiebel", which is not one. Not the Spanish "once", as rice is "rinsed once". */
+const UNREAD = /[\d½¼¾⅓⅔⅛⅜⅝⅞]|(?<!\p{L})(?:zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|halbe[rsn]?|half|medi[ao]|anderthalb|eineinhalb|viertel|quarter|cuarto|dutzend|dozen|docena|paar)(?!\p{L})/iu;
 
 /** With digits for a number that is written out at the start, and one before "Prise Salz". */
 function withDigits(text: string): string {

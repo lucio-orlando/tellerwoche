@@ -122,6 +122,8 @@ describe("a line that a person has to understand", () => {
     "1 Tasse Reis",
     "ein paar Tropfen Tabasco",
     "Butter, zwei Löffel",
+    "Butter, sieben Löffel", "Butter, neun Löffel", "Butter, elf Löffel", "butter, seven spoons", "butter, nine spoons",
+    "butter, eleven spoons", "mantequilla, siete cucharadas", "mantequilla, nueve cucharadas",
     "Den Ofen auf 180 °C vorheizen",
   ])("%j", (line) => expect(readLine(line)).toMatchObject({ isClear: false, hasAmount: true }));
 });
