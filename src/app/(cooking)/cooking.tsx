@@ -45,18 +45,24 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
   const servings = meal ? meal.servings : dish.servings && (ownServings ?? dish.servings);
   const [isGone, setIsGone] = useState(false);
   useScreenOn();
-  useComingBack(async () => {
+  const lookAgain = async () => {
     try {
       setIsGone((await lookAgainAction(meal?.id)).isGone);
     } catch {
       // Without a connection, what is here still helps.
     }
-  });
+  };
+  useComingBack(lookAgain);
   useAddress(addressOf(place, meal ? undefined : ownServings), sheet !== null);
   const heading = useStartOfPage(place);
   const isAtEnd = place === "end";
   const step = isAtEnd || place === 0 ? undefined : place;
-  const turn = (direction: 1 | -1) => setChosen(turned(place, direction, steps));
+  const goTo = (next: Place) => {
+    setChosen(next);
+    // The portions have to be right now, and a screen that stays on never comes back.
+    if (meal && next === "end" && !isAtEnd) void lookAgain();
+  };
+  const turn = (direction: 1 | -1) => goTo(turned(place, direction, steps));
   const swiping = useTurning(turn, sheet !== null);
   const pot: Pot = {
     servings,
@@ -134,7 +140,7 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
               dish={dish}
               place={place}
               onJump={(next) => {
-                setChosen(next);
+                goTo(next);
                 setSheet(null);
               }}
             />
