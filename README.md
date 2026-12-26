@@ -375,7 +375,7 @@ The app also shows a notice to this person that somebody seems to know the passw
 
 Settings → Activity lists blocked attempts, and also when a signed-in device suddenly uses another browser or system. That can be a stolen cookie.
 
-Requests that are too large or broken leave at most one short line per hour and kind in the log, so that they cannot push out the lines that matter.
+Requests that are too large or broken leave one short line per hour and kind in the log, so that they cannot push out the lines that matter. Any other error is written in full, but the same one only five times an hour.
 
 ## An administrator cannot sign in
 
