@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
-import { isUpToDate } from "@/db/migrate";
+import { hasHousehold, isUpToDate } from "@/db/migrate";
 import { createTestDatabase } from "./database";
 
 const ID = "00000000-0000-4000-8000-000000000001";
@@ -37,6 +37,19 @@ test("the app may only start with all migrations, and checking runs none", async
   const complete = await createTestDatabase();
   expect(await isUpToDate(complete.url, { migrationsSchema: complete.schema })).toBe(true);
   await complete.drop();
+});
+
+test("the start can tell whether the setup is done, and then needs no code for it", async () => {
+  const complete = await createTestDatabase();
+  const sql = postgres(complete.url, { max: 1 });
+  try {
+    expect(await hasHousehold(complete.url)).toBe(false);
+    await sql`insert into household (name) values ('Zuhause')`;
+    expect(await hasHousehold(complete.url)).toBe(true);
+  } finally {
+    await sql.end();
+    await complete.drop();
+  }
 });
 
 test("no migration runs if the backup before it fails", async () => {

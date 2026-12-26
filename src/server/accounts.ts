@@ -40,11 +40,16 @@ export async function isSetupOpen(): Promise<boolean> {
   return (await db.select({ id: household.id }).from(household).limit(1)).length === 0;
 }
 
+/** Without SETUP_TOKEN, which can be taken away after the setup, nothing is the right one. */
+function isSetupToken(typed: string): boolean {
+  // Hashing first gives both sides the same length, which the comparison needs.
+  return !!env.SETUP_TOKEN && timingSafeEqual(Buffer.from(sha256(typed)), Buffer.from(sha256(env.SETUP_TOKEN)));
+}
+
 /** Creates the household and its administrator. Possible once per installation. */
 export async function completeSetup(input: z.input<typeof setupInput>, client: Client = UNKNOWN_CLIENT): Promise<void> {
   const { setupToken, householdName, ...login } = setupInput.parse(input);
-  // Hashing first gives both sides the same length, which the comparison needs.
-  if (!timingSafeEqual(Buffer.from(sha256(setupToken)), Buffer.from(sha256(env.SETUP_TOKEN)))) throw new InvalidTokenError();
+  if (!isSetupToken(setupToken)) throw new InvalidTokenError();
 
   await db.transaction(async (tx) => {
     // A simultaneous setup waits here and then finds the household.

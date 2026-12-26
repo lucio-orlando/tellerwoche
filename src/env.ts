@@ -24,12 +24,18 @@ const aiLimit = (max: number) =>
     .max(max, { error: `must be at most ${max}` })
     .default(max);
 
-const settings = z.object({
+/** All that is needed to migrate the database and to load the foods. compose.yaml gives that service nothing else. */
+const databaseSettings = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  DATA_DIR: z.string().default("/data"),
+});
+
+const settings = databaseSettings.extend({
   APP_URL: appUrl,
   AUTH_SECRET: z.string().min(32),
   AUTH_SECRET_PREVIOUS: z.string().min(32).optional(),
-  SETUP_TOKEN: z.string().min(32),
+  // Only needed until there is a household, see src/db/migrate.ts.
+  SETUP_TOKEN: z.string().min(32).optional(),
   TRUSTED_PROXIES: z
     .string()
     .default("")
@@ -41,7 +47,6 @@ const settings = z.object({
   AI_MODEL: z.enum(AI_MODELS, { error: `must be one of ${AI_MODELS.join(", ")}` }).default(AI_MODELS[0]),
   AI_MONTHLY_LIMIT_USD: aiLimit(AI_LIMITS.usdPerMonth),
   AI_DAILY_REQUESTS: aiLimit(AI_LIMITS.requestsPerPersonAndDay).pipe(z.int({ error: "must be a whole number" })),
-  DATA_DIR: z.string().default("/data"),
 });
 
 /** With a lower limit, every request would be refused as if the month were used up, even in the next one. */
@@ -57,25 +62,35 @@ const schema = settings.superRefine(({ AI_MODEL: model, AI_MONTHLY_LIMIT_USD: li
 
 export type Env = z.infer<typeof schema>;
 
-/** Validates settings. The error names the faulty keys, and no value that could be secret. */
-export function parseEnv(raw: Record<string, string | undefined>): Env {
+/** Validates the settings of the app. The error names the faulty keys, and no value that could be secret. */
+export const parseEnv = (raw: RawSettings): Env => parse(schema, raw);
+
+export const parseDatabaseEnv = (raw: RawSettings): DatabaseEnv => parse(databaseSettings, raw);
+
+type RawSettings = Record<string, string | undefined>;
+type DatabaseEnv = z.infer<typeof databaseSettings>;
+
+function parse<T>(expected: z.ZodType<T>, raw: RawSettings): T {
   // Compose passes unset variables through as empty strings.
   const set = Object.fromEntries(Object.entries(raw).filter(([, value]) => value !== ""));
-  const result = schema.safeParse(set);
+  const result = expected.safeParse(set);
   if (result.success) return result.data;
   const problems = result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
   throw new Error(`Invalid settings. ${problems.join("; ")}`);
 }
 
-let parsed: Env | undefined;
+let database: DatabaseEnv | undefined;
+let all: Env | undefined;
+
+const read = (key: keyof Env) =>
+  key in databaseSettings.shape
+    ? (database ??= parseDatabaseEnv(process.env))[key as keyof DatabaseEnv]
+    : (all ??= parseEnv(process.env))[key];
 
 /** Settings of this process, read on first access so that `next build` needs none. */
 export const env = Object.defineProperties(
   {} as Env,
   Object.fromEntries(
-    Object.keys(schema.shape).map((key) => [
-      key,
-      { enumerable: true, get: () => (parsed ??= parseEnv(process.env))[key as keyof Env] },
-    ]),
+    Object.keys(schema.shape).map((key) => [key, { enumerable: true, get: () => read(key as keyof Env) }]),
   ),
 );

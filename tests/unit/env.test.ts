@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { parseEnv } from "@/env";
+import { parseDatabaseEnv, parseEnv } from "@/env";
 
 const valid = {
   DATABASE_URL: "postgres://user:password@localhost:5432/meal",
@@ -109,11 +109,12 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...valid, AUTH_SECRET_PREVIOUS: "short" })).toThrow(/AUTH_SECRET_PREVIOUS/);
   });
 
-  test("rejects a short setup token", () => {
+  test("the setup token is optional, but not short", () => {
+    expect(parseEnv({ ...valid, SETUP_TOKEN: "" }).SETUP_TOKEN).toBeUndefined();
     expect(() => parseEnv({ ...valid, SETUP_TOKEN: "s".repeat(31) })).toThrow(/SETUP_TOKEN/);
   });
 
-  test.each(["DATABASE_URL", "APP_URL", "AUTH_SECRET", "SETUP_TOKEN"])("requires %s", (key) => {
+  test.each(["DATABASE_URL", "APP_URL", "AUTH_SECRET"])("requires %s", (key) => {
     expect(() => parseEnv({ ...valid, [key]: undefined })).toThrow(new RegExp(key));
   });
 
@@ -169,6 +170,23 @@ describe("parseEnv", () => {
       expect.objectContaining({ message: expect.not.stringContaining("hunter2") }),
     );
   });
+});
+
+test("what prepares the database needs no other setting", () => {
+  const { DATABASE_URL } = valid;
+  expect(parseDatabaseEnv({ DATABASE_URL, DATA_DIR: "" })).toEqual({ DATABASE_URL, DATA_DIR: "/data" });
+  expect(() => parseDatabaseEnv({ ...valid, DATABASE_URL: "" })).toThrow(/DATABASE_URL/);
+});
+
+test("without the other settings, the database can be used and nothing else", async () => {
+  vi.resetModules();
+  vi.stubEnv("DATABASE_URL", valid.DATABASE_URL);
+  for (const name of ["APP_URL", "AUTH_SECRET", "SETUP_TOKEN"]) vi.stubEnv(name, "");
+  const { env } = await import("@/env");
+  expect(env.DATABASE_URL).toBe(valid.DATABASE_URL);
+  expect(() => env.AUTH_SECRET).toThrow(/AUTH_SECRET/);
+  expect(() => env.TRUSTED_PROXIES).toThrow(/APP_URL/);
+  vi.unstubAllEnvs();
 });
 
 test("settings are only read when first used", async () => {

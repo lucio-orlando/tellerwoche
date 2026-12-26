@@ -27,17 +27,7 @@ x-image: &image
   mem_limit: 512m
   pids_limit: 100
 
-x-settings: &settings
-  DATABASE_URL: postgres://meal:${POSTGRES_PASSWORD:?set it in .env}@db:5432/meal
-  APP_URL: ${APP_URL:?set it in .env}
-  AUTH_SECRET: ${AUTH_SECRET:?set it in .env}
-  AUTH_SECRET_PREVIOUS: ${AUTH_SECRET_PREVIOUS:-}
-  SETUP_TOKEN: ${SETUP_TOKEN:?set it in .env}
-  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
-  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-  AI_MODEL: ${AI_MODEL:-}
-  AI_MONTHLY_LIMIT_USD: ${AI_MONTHLY_LIMIT_USD:-}
-  AI_DAILY_REQUESTS: ${AI_DAILY_REQUESTS:-}
+x-database-url: &database-url postgres://meal:${POSTGRES_PASSWORD:?set it in .env}@db:5432/meal
 
 x-backup-folder: &backup-folder
   type: bind
@@ -61,7 +51,19 @@ services:
     ports:
       # Local only by default: the reverse proxy is what faces the internet.
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
-    environment: *settings
+    # Secrets that sign or cost money are only here. No other service gets them.
+    environment:
+      DATABASE_URL: *database-url
+      APP_URL: ${APP_URL:?set it in .env}
+      AUTH_SECRET: ${AUTH_SECRET:?set it in .env}
+      AUTH_SECRET_PREVIOUS: ${AUTH_SECRET_PREVIOUS:-}
+      # May be missing once there is a household. Until then, the app says so and does not start.
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_MONTHLY_LIMIT_USD: ${AI_MONTHLY_LIMIT_USD:-}
+      AI_DAILY_REQUESTS: ${AI_DAILY_REQUESTS:-}
     volumes:
       - data:/data
       # For the time of the last backup. Whoever breaks into the app must not be able to delete them.
@@ -78,7 +80,8 @@ services:
   prepare:
     <<: *image
     command: ["sh", "-c", "node migrate.mjs && exec node seed-foods.mjs"]
-    environment: *settings
+    environment:
+      DATABASE_URL: *database-url
     volumes:
       - data:/data:ro
       - *backup-folder

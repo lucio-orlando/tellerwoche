@@ -116,6 +116,17 @@ describe("setup", () => {
     expect(await countRows("household")).toBe(1);
   });
 
+  test("without a setup code in the settings, nothing passes for one", async () => {
+    vi.resetModules();
+    vi.stubEnv("SETUP_TOKEN", "");
+    const { completeSetup } = await import("@/server/accounts");
+    for (const setupToken of ["", "undefined", SETUP_TOKEN]) {
+      await expect(completeSetup({ setupToken, householdName: "Test", ...admin })).rejects.toThrow("Invalid token");
+    }
+    expect(await countRows("household")).toBe(0);
+    vi.stubEnv("SETUP_TOKEN", SETUP_TOKEN);
+  });
+
   test("two simultaneous setups create one household", async () => {
     const results = await Promise.allSettled([setup(), setup({ email: "second@example.ch" })]);
     expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
