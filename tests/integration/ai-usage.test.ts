@@ -6,6 +6,7 @@ import { AiLimitError } from "@/server/ai/errors";
 import { getAiUsage, reserve } from "@/server/ai/usage";
 import type { MemberCtx } from "@/server/ctx";
 import { ForbiddenError } from "@/server/errors";
+import { API_KEY } from "../claude-api";
 import { emptyDatabase, startDatabase } from "./auth-helpers";
 
 /** Settings that a test changes, as if the app had been started again with them. */
@@ -187,13 +188,21 @@ describe("the limit of a day", () => {
 });
 
 describe("the use of this month", () => {
+  test("tells whether there is a key, and not the key", async () => {
+    Object.assign(changed, { ANTHROPIC_API_KEY: API_KEY });
+    expect(await getAiUsage(anna)).toMatchObject({ isOn: true });
+    expect(JSON.stringify(await getAiUsage(anna))).not.toContain(API_KEY);
+  });
+
   test("is for administrators", async () => {
     await expect(getAiUsage(beat)).rejects.toThrow(ForbiddenError);
   });
 
-  test("tells what is used, the limit and when it starts again", async () => {
+  test("tells what is used, the limits and when it starts again", async () => {
     await reserve(beat, 1234);
     expect(await getAiUsage(anna)).toEqual({
+      isOn: false,
+      requestsPerDay: 30,
       usedMicroUsd: 1234,
       limitMicroUsd: MONTHLY,
       until: new Date("2026-12-31T23:00:00Z"),

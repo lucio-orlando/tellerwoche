@@ -63,10 +63,16 @@ export async function reserve({ personId }: MemberCtx, microUsd: number): Promis
   };
 }
 
-/** What this month's requests of the whole installation cost, running ones with the most they can cost. */
+/** Whether AI is on, and what it cost the whole installation this month. Running requests count with their highest cost. */
 export async function getAiUsage(ctx: MemberCtx) {
   if (ctx.role !== "admin") throw new ForbiddenError();
   const now = new Date();
   const [row] = await db.select().from(aiUsage).where(eq(aiUsage.month, monthOf(now)));
-  return { usedMicroUsd: row?.microUsd ?? 0, limitMicroUsd: monthlyLimit(), until: startOfNextMonth(now) };
+  return {
+    isOn: env.ANTHROPIC_API_KEY !== undefined,
+    usedMicroUsd: row?.microUsd ?? 0,
+    limitMicroUsd: monthlyLimit(),
+    until: startOfNextMonth(now),
+    requestsPerDay: env.AI_DAILY_REQUESTS,
+  };
 }

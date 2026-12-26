@@ -1,0 +1,44 @@
+import { spawn } from "node:child_process";
+import { SETUP_TOKEN } from "./app";
+
+export const BUILT_APP = ".next/standalone";
+
+/** Starts the built app the way the image does. DATABASE_URL and DATA_DIR must be set. Returns how to stop it. */
+export async function startServer(url: string, settings: Record<string, string> = {}) {
+  const { hostname, port } = new URL(url);
+  const server = spawn("node", ["server.js"], {
+    cwd: BUILT_APP,
+    env: {
+      ...process.env,
+      APP_URL: url,
+      SETUP_TOKEN,
+      AUTH_SECRET: "a".repeat(32),
+      HOSTNAME: hostname,
+      PORT: port,
+      // Never the key or the settings of whoever runs the tests.
+      ANTHROPIC_API_KEY: "",
+      AI_MODEL: "",
+      AI_MONTHLY_LIMIT_USD: "",
+      AI_DAILY_REQUESTS: "",
+      ...settings,
+    },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  const stop = () => server.kill();
+  try {
+    await untilHealthy(url);
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return stop;
+}
+
+async function untilHealthy(url: string) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const response = await fetch(`${url}/api/health`).catch(() => null);
+    if (response?.ok) return;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error("The app did not start");
+}

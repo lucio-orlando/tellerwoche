@@ -14,14 +14,14 @@ export type Visit = { page: Page; t: Messages; check: (name: string) => Promise<
  * Opens the app in every language, size and colour scheme. `check` examines the open screen, and
  * saves a picture of it if SCREENS names a folder.
  */
-export async function everywhere(browser: Browser, visit: (visit: Visit) => Promise<void>) {
+export async function everywhere(browser: Browser, visit: (visit: Visit) => Promise<void>, appUrl = APP_URL) {
   for (const locale of LOCALES) {
     for (const [size, viewport] of Object.entries(SIZES)) {
       for (const colorScheme of ["light", "dark"] as const) {
         await db`truncate rate_limit`;
         const isMobile = size === "phone";
         const context = await browser.newContext({
-          baseURL: APP_URL,
+          baseURL: appUrl,
           locale: BROWSER_LANGUAGES[locale],
           viewport,
           colorScheme,
@@ -33,7 +33,7 @@ export async function everywhere(browser: Browser, visit: (visit: Visit) => Prom
         const page = await context.newPage();
         const foreign: string[] = [];
         page.on("request", (request) => {
-          if (new URL(request.url()).origin !== APP_URL) foreign.push(request.url());
+          if (new URL(request.url()).origin !== appUrl) foreign.push(request.url());
         });
 
         const check = async (name: string) => {

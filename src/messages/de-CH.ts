@@ -69,6 +69,24 @@ export const deCH = {
   invitation: { title: "Einladung annehmen", submit: "Login erstellen", forPerson: "Dieses Login ist für {name}." },
   reset: { title: "Neues Passwort setzen", submit: "Passwort speichern" },
   settings: { title: "Einstellungen", you: "Für dich", household: "Haushalt", security: "Sicherheit" },
+  /** For administrators. */
+  ai: {
+    title: "KI für Rezepte",
+    on: "Eingeschaltet",
+    off: "Ausgeschaltet",
+    text: "Die KI liest importierte Rezepte und erkennt bei jeder Zutat Menge und Lebensmittel. Nur der Text des Rezepts geht dafür an Anthropic, den Anbieter der KI.",
+    onText: {
+      one: "Jede Person kann sie {count}-mal am Tag nutzen.",
+      other: "Jede Person kann sie bis zu {count}-mal am Tag nutzen.",
+    },
+    offText:
+      "Rezepte importieren geht auch so, nur ordnest du die Zutaten selbst zu. Einschalten lässt sich die KI auf dem Server, mit einem API-Schlüssel von Anthropic.",
+    cost: "Kosten in diesem Monat",
+    ofLimit: "von höchstens {limit}",
+    costText:
+      "Der Betrag gilt für den ganzen Haushalt und beginnt am {date} neu. Ist er aufgebraucht, importierst du Rezepte bis dahin ohne KI.",
+    estimate: "Bricht eine Anfrage ab, zählt der höchste Betrag, den sie gekostet haben kann.",
+  },
   foodSource: {
     title: "Nährwerte",
     text: "Die Angaben zu den Lebensmitteln stammen aus der Schweiz. Einige Namen haben wir gekürzt. Gewürze, getrocknete Kräuter und Backtriebmittel, die in diesen Daten fehlen, zählen als 0 kcal.",

@@ -66,6 +66,23 @@ export const es: Messages = {
   invitation: { title: "Acepta la invitación", submit: "Crear cuenta", forPerson: "Esta cuenta es para {name}." },
   reset: { title: "Elige una contraseña nueva", submit: "Guardar contraseña" },
   settings: { title: "Ajustes", you: "Para ti", household: "Hogar", security: "Seguridad" },
+  ai: {
+    title: "IA para recetas",
+    on: "Activada",
+    off: "Desactivada",
+    text: "La IA lee las recetas que importas y reconoce la cantidad y el alimento de cada ingrediente. Para ello solo se envía el texto de la receta a Anthropic, la empresa que ofrece la IA.",
+    onText: {
+      one: "Cada persona puede usarla {count} vez al día.",
+      other: "Cada persona puede usarla hasta {count} veces al día.",
+    },
+    offText:
+      "Puedes importar recetas igualmente, pero asignas los ingredientes tú. La IA se activa en el servidor, con una clave de API de Anthropic.",
+    cost: "Coste de este mes",
+    ofLimit: "de un máximo de {limit}",
+    costText:
+      "El importe es para todo el hogar y vuelve a empezar el {date}. Si se agota, hasta entonces importas las recetas sin IA.",
+    estimate: "Si una consulta se interrumpe, cuenta con lo máximo que puede haber costado.",
+  },
   foodSource: {
     title: "Valores nutricionales",
     text: "Los datos de los alimentos vienen de Suiza, por eso los nombres están en alemán. Hemos acortado algunos. Las especias, las hierbas secas y las levaduras químicas que faltan en estos datos cuentan como 0 kcal.",

@@ -66,6 +66,23 @@ export const en: Messages = {
   invitation: { title: "Accept your invitation", submit: "Create account", forPerson: "This account is for {name}." },
   reset: { title: "Set a new password", submit: "Save password" },
   settings: { title: "Settings", you: "For you", household: "Household", security: "Security" },
+  ai: {
+    title: "AI for recipes",
+    on: "On",
+    off: "Off",
+    text: "AI reads the recipes you import and recognises the amount and the food in each ingredient. Only the text of the recipe is sent to Anthropic, the company behind the AI.",
+    onText: {
+      one: "Each person can use it {count} time a day.",
+      other: "Each person can use it up to {count} times a day.",
+    },
+    offText:
+      "You can still import recipes, but you match the ingredients yourself. AI can be turned on on the server, with an API key from Anthropic.",
+    cost: "Cost this month",
+    ofLimit: "of {limit} at most",
+    costText:
+      "This amount is for the whole household and starts again on {date}. Once it is used up, you import recipes without AI until then.",
+    estimate: "If a request is cut off, the highest amount it could have cost is counted.",
+  },
   foodSource: {
     title: "Nutrition data",
     text: "The food data comes from Switzerland, so names are in German. We shortened some of them. Spices, dried herbs and raising agents that are missing from this data count as 0 kcal.",

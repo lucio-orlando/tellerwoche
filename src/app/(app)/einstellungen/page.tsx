@@ -1,8 +1,9 @@
-import { History, KeyRound, MonitorSmartphone, ShieldCheck, Target, User, Users } from "lucide-react";
+import { History, KeyRound, MonitorSmartphone, ShieldCheck, Sparkles, Target, User, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 import { FOOD_SOURCE } from "@/domain/food-source";
 import { DoneMessage } from "@/forms/done-message";
+import { getAiUsage } from "@/server/ai/usage";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { getTwoFactor } from "@/server/two-factor";
@@ -20,6 +21,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const ctx = await requireMember();
   const { t } = await getI18n();
   const twoFactor = await getTwoFactor(ctx);
+  const ai = ctx.role === "admin" && (await getAiUsage(ctx));
   const { done } = query.parse(await searchParams);
   return (
     <>
@@ -32,6 +34,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </Group>
         <Group title={t.settings.household}>
           <ListRow href="/einstellungen/personen" icon={Users} title={t.people.title} />
+          {ai && (
+            <ListRow href="/einstellungen/ki" icon={Sparkles} title={t.ai.title} text={ai.isOn ? t.ai.on : t.ai.off} />
+          )}
         </Group>
         <Group title={t.settings.security}>
           <ListRow
