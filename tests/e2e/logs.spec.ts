@@ -107,18 +107,27 @@ test("a page that fails says why in the log, and nothing about who asked", async
 const TOKEN = "q".repeat(43);
 const EXAMPLES = {
   password: `Form failed: ${admin.password}`,
+  "password in an address": "POST /login?password=correct+horse+battery",
+  "beginning of a password": `Unexpected token 'c', "${admin.password.slice(0, 10)}"... is not valid JSON`,
   "setting of the server": `AUTH_SECRET ${AUTH_SECRET}`,
   email: "Key (email)=(anna@example.ch) already exists.",
+  "email in an address": "GET /login?email=anna%40example.ch",
+  "email in an address that is cut off": "GET /login?email=anna%40example.ch&next=%E0%A4%A",
   goal: `Failing row contains (Beat, ${HIDDEN_GOALS.kcal}, null)`,
   "goal beside its name": '{"goalKcal":2100}',
+  "goal without that word": "{ kcal: 2100 }",
   cookie: "cookie: refresh_token=x",
   "access token": "eyJhbGciOi.eyJzdWIi.c2ln",
   "address of an invitation": `GET /einladung/${TOKEN} 500`,
   "hash of a password": "$argon2id$v=19$m=19456",
   "hash of a token": "a1".repeat(32),
   "two-factor secret": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+  "two-factor secret as it is shown": "JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP",
   "code for signing in": "code 123456 is wrong",
+  "code for signing in as it is shown": "code 123 456 is wrong",
   "recovery code": "code abcde-fgh23 is wrong",
+  "recovery code in capitals": "code ABCDE-FGH23 is wrong",
+  "key for the AI": "x-api-key: sk-ant-api03-another",
   "address of the database": "postgres://app:x@db/app",
 };
 for (const [what, line] of Object.entries(EXAMPLES)) {

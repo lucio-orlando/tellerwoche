@@ -16,31 +16,44 @@ export function keepLog({ stdout, stderr }: ChildProcess): void {
 export const HIDDEN_GOALS = { kcal: 13471, protein: 1733, fat: 911, carbs: 3557 };
 
 /** What the tests type in or start the server with. */
-const VALUES = [admin.password, member.password, NEW_PASSWORD, SETUP_TOKEN, AUTH_SECRET, API_KEY];
+export const SECRETS = [admin.password, member.password, NEW_PASSWORD, SETUP_TOKEN, AUTH_SECRET, API_KEY];
 
 /** What is new in every run, by its form. */
 const FORMS: Record<string, RegExp> = {
   "an email address": /[\w.+-]+@[\w-]+\.[\w.]+/,
   "a hidden goal": new RegExp(`(?<![\\w-])(${Object.values(HIDDEN_GOALS).join("|")})(?![\\w-])`),
-  "a goal beside its name": /goal_?(kcal|protein|fat|carbs)\W{1,4}\d/i,
+  "a goal beside its name": /(goal_?|\b)(kcal|protein|fat|carbs)\W{1,4}\d/i,
   "a cookie": /(access_token|refresh_token|login_challenge)=/,
   "an access token": /\beyJ[\w-]+\.[\w-]+\.[\w-]+/,
   // Of a session, an invitation or a link for a password.
   "a token": /(?<![\w-])[\w-]{43}(?![\w-])/,
   "a hash of a password": /\$argon2/,
   "a hash or a secret in hex": /\b[0-9a-f]{64}\b/,
-  "a two-factor secret": /otpauth:|\b[A-Z2-7]{32}\b/,
-  "a code for signing in": /(?<![\w-])\d{6}(?![\w-])/,
-  "a recovery code": /(?<![\w-])[a-km-z2-9]{5}-[a-km-z2-9]{5}(?![\w-])/,
+  "a two-factor secret": /otpauth:|\b([A-Z2-7]{4} ?){8}\b/,
+  "a code for signing in": /(?<![\w-])\d{3} ?\d{3}(?![\w-])/,
+  "a recovery code": /(?<![\w-])[a-km-z2-9]{5}-[a-km-z2-9]{5}(?![\w-])/i,
+  "a key for the AI": /sk-ant-/,
   "the address of the database with its password": /postgres(ql)?:\/\//,
 };
+
+/** As it was before somebody put it into an address or a form. What cannot be decoded stays. */
+const decoded = (text: string) =>
+  text.replaceAll("+", " ").replace(/(%[0-9a-f]{2})+/gi, (part) => {
+    try {
+      return decodeURIComponent(part);
+    } catch {
+      return part;
+    }
+  });
 
 /** The lines of a log that nobody may write, each with the reason. */
 export const secretsIn = (log: string): string[] =>
   log.split("\n").flatMap((line) => {
     // Where in the built code an error comes from could be any number.
     const text = line.replace(/:\d+:\d+\)?$/, "");
-    const found = Object.keys(FORMS).filter((what) => FORMS[what]!.test(text));
-    if (VALUES.some((value) => line.includes(value))) found.push("a value that the tests use");
+    const texts = [text, decoded(text)];
+    const found = Object.keys(FORMS).filter((what) => texts.some((one) => FORMS[what]!.test(one)));
+    // Errors of JSON.parse quote the first ten characters. With fewer, "correct " would be found in any sentence.
+    if (SECRETS.some((value) => texts.some((one) => one.includes(value.slice(0, 10))))) found.push("a value that the tests use");
     return found.map((what) => `${what}: ${line}`);
   });
