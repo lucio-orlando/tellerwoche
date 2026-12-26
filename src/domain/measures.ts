@@ -9,6 +9,8 @@ import type { Unit } from "./units";
 export type Measure = ({ unit: Unit; factor: number; clear: boolean } | { unit: null; isCup: boolean }) & {
   /** A can or jar. What stands on it is often the weight with the liquid. */
   isContainer?: boolean;
+  /** The food of which this is one piece, such as leek for a "Stange". */
+  pieceOf?: RegExp;
 };
 
 const words = <const T>(value: T, names: string) => names.split(" ").map((name) => [name, value] as const);
@@ -64,6 +66,14 @@ const OTHER = new Set(
     "flasche flaschen riegel rippe rippen dutzend gutsch bogen").split(" "),
 );
 
+/** Pieces of a food by another name, for foods whose usual weight is that of such a piece. */
+const PIECES = new Map<string, RegExp>([
+  ...words(/(?:^| )lauch$/i, "stange stangen"),
+  ...words(/(?:^| )hefe$/i, "würfel"),
+  ...words(/(?:^| )mozzarella$/i, "kugel kugeln"),
+  ...words(/(?:^| )fenchel$/i, "knolle knollen"),
+]);
+
 /** `word` stands right after the amount, and `hasStop` says whether a full stop follows it. */
 export function measureOf(word: string, hasStop: boolean, amount: number): Measure | undefined {
   const known = word.toLowerCase();
@@ -74,7 +84,8 @@ export function measureOf(word: string, hasStop: boolean, amount: number): Measu
   if (unit) return { unit, factor: 1, clear: true, isContainer: isContainer(known) };
   const converted = CONVERTED.get(known);
   if (converted) return { unit: converted[0], factor: converted[1], clear: true };
-  return CUPS.has(known) || OTHER.has(known) ? { unit: null, isCup: CUPS.has(known), isContainer: isContainer(known) } : undefined;
+  if (!CUPS.has(known) && !OTHER.has(known)) return undefined;
+  return { unit: null, isCup: CUPS.has(known), isContainer: isContainer(known), pieceOf: PIECES.get(known) };
 }
 
 /** "200 gr. Mehl" are grams, "1 gr. Zwiebel" is a big one, and what stands between them can be both. */

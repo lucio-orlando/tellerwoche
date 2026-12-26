@@ -11,7 +11,7 @@ const PURPOSE = setOf("zum zur für for para");
 /** Articles, sizes and vague amounts. */
 const SMALL_WORDS = setOf(
   `der die das den dem des ein eine einen einem einer von vom oder und sowie je à ca circa etwa ungefähr knapp gut wenig
-   etwas bisschen mehr insgesamt total zusammen nur sehr noch evtl eventuell gross grösse gr klein kl mittel mittelgross m l s xl bio
+   etwas bisschen mehr vorwiegend überwiegend insgesamt total zusammen nur sehr noch evtl eventuell gross grösse gr klein kl mittel mittelgross m l s xl bio
    an the of or and plus more each about approx approximately large small medium size
    el la los las un una unos unas de del o y e aprox aproximadamente más cada grande grandes pequeño pequeña pequeños
    pequeñas mediano mediana medianos medianas tamaño`,
@@ -21,20 +21,21 @@ const PREPARED = setOf(
   `fein grob dünn dick schräg quer längs weich kalt warm lauwarm heiss flüssig zimmerwarm gekühlt kühlschrankkalt reif
    gehackt geschnitten gewürfelt gerieben geraffelt geraspelt gehobelt geschält gewaschen gerüstet geputzt halbiert
    geviertelt gepresst zerdrückt zerkleinert zerlassen zerpflückt zerzupft gezupft geschmolzen verquirlt verklopft
-   geschlagen gesiebt entkernt entsteint entstielt gemörsert abgespült aufgetaut gestrichen
+   geschlagen gesiebt entkernt entsteint entstielt gemörsert abgespült aufgetaut gestrichen getrennt
+   festkochend mehligkochend
    finely roughly coarsely thinly freshly lightly softened cold warm melted chopped diced sliced minced crushed grated
-   peeled washed trimmed halved quartered cubed shredded beaten sifted pitted deseeded seeded torn rinsed thawed cut needed
+   peeled washed trimmed halved quartered cubed shredded beaten sifted pitted deseeded seeded torn rinsed thawed separated cut needed
    finamente fino fina picado picada picados picadas cortado cortada cortados cortadas rallado rallada rallados ralladas
    pelado pelada pelados peladas lavado lavada lavados lavadas troceado troceada troceados troceadas batido batida batidos
-   batidas derretido derretida machacado machacada machacados machacadas tamizado tamizada blando blanda frío fría`,
+   batidas derretido derretida machacado machacada machacados machacadas tamizado tamizada separado separada separados separadas blando blanda frío fría`,
 );
 /** Only after a preposition: "Mehl für den Teig" is flour, but "Pizza Teig" no pizza. */
 const PLACES = setOf(
   `ringe ringen streifen würfel würfeln würfeli würfelchen scheiben stücke stücken stückchen rädchen spalten schnitze
-   garnieren garnitur dekoration dekorieren bestäuben bestreuen anbraten braten andünsten dämpfen backen einfetten
+   garnieren garnitur dekoration dekorieren bestäuben bestreuen anbraten braten frittieren ausbacken andünsten dämpfen backen einfetten
    ausbuttern bestreichen servieren kochen form blech arbeitsfläche pfanne mühle belieben bedarf geschmack wahl
    zimmertemperatur raumtemperatur
-   taste serve serving garnish dusting greasing frying tin pan room temperature pieces chunks strips rings slices cubes
+   taste serve serving garnish dusting greasing frying deep tin pan room temperature pieces chunks strips rings slices cubes
    gusto trozos rodajas tiras dados cubos molde decorar servir freír espolvorear untar temperatura ambiente`,
 );
 /** Parts of a dish. They are harmless as a purpose only, and titles of a part of the list with a colon: "Teig:" */
@@ -42,6 +43,8 @@ const PARTS = setOf(
   `teig sauce füllung belag guss garnitur marinade dressing dekoration topping boden streusel glasur ausserdem sonstiges
    zutaten beilage dough filling base icing glaze salsa masa relleno cobertura guarnición`,
 );
+/** White flour in Switzerland, Germany and Italy. More of the grain in it makes it another one. */
+const WHITE_FLOUR = /^typ(?:00?|400|405|550|630|720|812)$/;
 const ENDINGS = ["", "e", "er", "es", "en", "em"];
 
 function isIn(words: Set<string>, word: string): boolean {
@@ -59,7 +62,7 @@ export function kindsOf(words: string[]): WordKind[] {
     const word = plainWords(written).join("");
     if (isIn(PREPOSITIONS, word)) [isInPhrase, isPurpose] = [true, isIn(PURPOSE, word)];
     else if (isInPhrase && (isIn(PLACES, word) || (isPurpose && isIn(PARTS, word)))) return "small";
-    else if (isIn(PREPARED, word)) return "prepared";
+    else if (isIn(PREPARED, word) || WHITE_FLOUR.test(word)) return "prepared";
     else if (word && !isIn(SMALL_WORDS, word)) {
       isInPhrase = false;
       return "telling";
@@ -67,6 +70,10 @@ export function kindsOf(words: string[]): WordKind[] {
     return "small";
   });
 }
+
+const FRYING = /(?<!\p{L})(?:zum|fürs|for|to|para) (?:frittieren|ausbacken|(?:deep[- ]?)?fry(?:ing)?|freír)(?!\p{L})/iu;
+/** Most of the oil for this stays in the pan. */
+export const isForFrying = (line: string) => FRYING.test(line);
 
 /** Lines consisting only of these need no food: "1 Bogen Backpapier", "baking paper". */
 const NO_FOOD = setOf(

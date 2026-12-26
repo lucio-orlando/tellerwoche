@@ -10,7 +10,7 @@
   "15": {"source": "Kalb, Voressen, roh", "name": "Kalbsvoressen", "same": ["Kalbsragout"]},
   "19": {"source": "Lamm, Voressen, roh (Schweiz)", "name": "Lammvoressen", "same": ["Lammragout"], "suggest": ["Lammgulasch"]},
   "20": {"source": "Poulet, Brust, mit Haut, roh", "name": "Pouletbrust mit Haut"},
-  "22": {"source": "Poulet, Brust, ohne Haut, roh", "name": "Pouletbrust", "same": ["Pouletbrüstli", "Pouletbrustfilet", "Pouletfilet", "Hähnchenbrust", "Hähnchenbrustfilet", "Hühnerbrust", "Hühnerbrustfilet", "Hühnerfilet", "Hähnchenfilet", "Hähnchenbrüste"], "suggest": ["Pouletgeschnetzeltes", "Pouletstreifen", "Poulet Geschnetzeltes", "Pouletwürfel", "Pouletfleisch", "Hühnerfleisch", "Hähnchenfleisch"]},
+  "22": {"source": "Poulet, Brust, ohne Haut, roh", "name": "Pouletbrust", "same": ["Pouletbrüstli", "Pouletbrüstchen", "Pouletbrüste", "Pouletbrustfilet", "Pouletfilet", "Hähnchenbrust", "Hähnchenbrustfilet", "Hühnerbrust", "Hühnerbrustfilet", "Hühnerfilet", "Hähnchenfilet", "Hähnchenbrüste"], "suggest": ["Pouletgeschnetzeltes", "Pouletstreifen", "Poulet Geschnetzeltes", "Pouletwürfel", "Pouletfleisch", "Hühnerfleisch", "Hähnchenfleisch"]},
   "24": {"source": "Poulet, Schenkel, mit Haut, roh", "name": "Pouletschenkel mit Haut", "suggest": ["Pouletschenkel", "Hähnchenschenkel", "Hühnerschenkel", "Pouletunterschenkel", "Pouletoberschenkel"]},
   "26": {"source": "Poulet, Schenkel, ohne Haut, roh", "name": "Pouletschenkel ohne Haut", "suggest": ["Pouletschenkelsteak", "Pouletoberschenkelfilet"]},
   "28": {"source": "Reh, Ragout, roh", "search": ["Rehpfeffer"], "note": "Dishes such as \"Rehpfeffer\" are no pepper."},

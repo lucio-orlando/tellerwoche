@@ -1,4 +1,4 @@
-import { isNoFood, kindsOf } from "./line-words";
+import { isForFrying, isNoFood, kindsOf } from "./line-words";
 import { isContainer, isMeasureWord, type Measure, measureOf } from "./measures";
 import { GRAMS, MILLILITRES, type Quantity, type Unit } from "./units";
 
@@ -22,7 +22,7 @@ const AMOUNT = String.raw`(${NUMBER})(?: ?(?:[-‐-―−]|bis|oder|to|or|a|à|o
 const TYPED = new RegExp(`^${AMOUNT}$`, "iu");
 /** An amount anywhere in a line, or two that are multiplied, as in "2 x 250 g", and the word after it. No "70 %", "180 °C" or "200-g-Packung". */
 const WRITTEN = new RegExp(
-  String.raw`(?<![\d.,’'/⁄${SIGNS}\p{L}])${AMOUNT}(?! ?[%°]|-\p{L})(?: ?[x×](?= ?\d) ?${AMOUNT})?(?: ?[x×](?!\p{L}))?(?: (?:gestr\p{L}*|level|rasa?s?)\.?)?(?: ?(\p{L}+)(\.?))?`,
+  String.raw`(?<![\d.,’'/⁄${SIGNS}\p{L}])${AMOUNT}(?! ?[%°]|-\p{L})(?: ?[x×](?= ?\d) ?${AMOUNT})?(?: ?[x×](?!\p{L}))?(?: (?:gestr\p{L}*|level|rasa?s?)\.?)?((?: (gross\p{L}{0,2}|klein\p{L}{0,2}|large|small|big)(?= ))?(?: ?(\p{L}+)(\.?))?)`,
   "giu",
 );
 
@@ -52,25 +52,39 @@ export type ReadLine = Amount & {
   isCanned: boolean;
   /** What stands on each can or jar, and how many there are. Null if the line does not say. */
   can: { count: NonNullable<Quantity>; each: Amount } | null;
+  /** Several pieces with a weight, as in "4 Pouletbrüstchen (600 g)". It can be that of all of them, or of each. */
+  pieces: { count: NonNullable<Quantity>; written: Amount } | null;
+  isForFrying: boolean;
 };
 
+const PLURAL = /(\p{L}{3}|\bei)(?:\((?:n|en|e|er|s|es)\)|\/-?(?:n|en|e|er|s|es)(?!\p{L}))/giu;
+/** Joined to one word, the number of a flour is no amount. */
+const FLOUR_TYPE = /(?<!\p{L})(?:type?|tipo)\.? ?(\d{1,4})(?!\d)/giu;
+const JOINED_TYPE = /(?<!\p{L})Typ(\d+)/gu;
+
 export function readLine(line: string): ReadLine {
-  const text = withDigits(tidy(line).replace(/(\p{L})\((?:n|en|e|er|s|es)\)/gu, "$1"));
+  const text = withDigits(tidy(line).replace(PLURAL, "$1").replace(FLOUR_TYPE, "Typ$1"));
   // How much fat or cocoa it has belongs to the name of the food.
   const { found, rest: written } = findAmounts(text.replace(/(\d) %/g, "$1%"));
   const isCanned = found.some(isInContainer);
   const rest = isCanned ? withoutContainer(written) : written;
   const { name, plainName, count } = namesIn(rest);
-  if (count && found.length === 1 && !found[0]!.measure) found[0]!.measure = { unit: count, factor: 1, clear: true };
+  const [only] = found;
+  if (only && found.length === 1) {
+    if (count && !only.measure) only.measure = { unit: count, factor: 1, clear: true };
+    if (only.measure?.pieceOf?.test(plainName)) only.measure = { unit: "stueck", factor: 1, clear: true };
+  }
   // What is no part of an amount stands for something that is not understood.
-  const isRead = !UNREAD.test(rest.replace(PERCENT, ""));
+  const isRead = !UNREAD.test(rest.replace(PERCENT, "").replace(JOINED_TYPE, ""));
   const joined = joinSame(found);
   const meant = isRead ? meaningOf(joined) : undefined;
   const first = found[0] && partOf(found[0]);
   const { quantity, unit } = meant ?? first ?? NOTHING;
   const can = meant ? canIn(joined, meant) : null;
   return {
-    quantity, unit, name, plainName,
+    quantity, unit,
+    name: name.replace(JOINED_TYPE, "Typ $1"),
+    plainName: plainName.replace(JOINED_TYPE, "Typ $1"),
     isClear: meant !== undefined,
     hasAmount: found.length > 0 || !isRead,
     // "1 x 400 g tin" is also one tin.
@@ -78,6 +92,8 @@ export function readLine(line: string): ReadLine {
     isNoFood: isNoFood(line),
     isCanned,
     can,
+    pieces: isRead && !meant ? piecesIn(joined) : null,
+    isForFrying: isForFrying(line),
   };
 }
 
@@ -109,6 +125,8 @@ type Found = {
   count: Quantity;
   each: NonNullable<Quantity>;
   measure: Measure | undefined;
+  /** "gross" or "klein" before the measure. */
+  hasSize: boolean;
   before: string;
   after: string;
 };
@@ -119,14 +137,14 @@ function findAmounts(text: string): { found: Found[]; rest: string } {
   const pieces: string[] = [];
   let end = 0;
   for (const match of text.matchAll(WRITTEN)) {
-    const [all, from, to, eachFrom, eachTo, word, stop] = match;
+    const [all, from, to, eachFrom, eachTo, tail, size, word, stop] = match;
     const count = eachFrom === undefined ? null : toQuantity(from!, to);
     const each = eachFrom === undefined ? toQuantity(from!, to) : toQuantity(eachFrom, eachTo);
     if (!each || (eachFrom !== undefined && !count)) continue;
     const measure = word === undefined ? undefined : measureOf(word, stop !== "", each.max);
     pieces.push(text.slice(end, match.index));
-    end = match.index + all.length - (word !== undefined && !measure ? word.length + stop!.length : 0);
-    found.push({ count, each, measure, before: "", after: "" });
+    end = match.index + all.length - (measure ? 0 : tail!.length);
+    found.push({ count, each, measure, hasSize: size !== undefined, before: "", after: "" });
   }
   pieces.push(text.slice(end));
   found.forEach((amount, index) => Object.assign(amount, { before: pieces[index], after: pieces[index + 1] }));
@@ -175,7 +193,7 @@ function meaningOf(found: Found[]): Amount | undefined {
   const [first, second] = found;
   if (!first) return NOTHING;
   if (found.some(({ measure }) => measure?.unit && !measure.clear) || found.length > 2) return undefined;
-  if (!second) return partOf(first);
+  if (!second) return isPackOfSomeSize(first) ? undefined : partOf(first);
   const [weight, other] = isWeight(second) ? [second, first] : [first, second];
   if (!isWeight(weight) || isWeight(other)) return undefined;
   // "2 (400 g) cans" are cans of that size.
@@ -189,6 +207,17 @@ function meaningOf(found: Found[]): Amount | undefined {
   const isOne = !first.count && first.each.min === 1 && first.each.max === 1;
   const isTotal = weight === first || isOne || isSpoonOrCup(first) || TOTAL.test(second.before) || TOTAL.test(second.after);
   return isTotal ? partOf(weight) : undefined;
+}
+
+/** Without its weight, nobody knows how big a big can is. */
+const isPackOfSomeSize = ({ measure, hasSize, after }: Found) =>
+  (measure?.isContainer || measure?.unit === "packung") && (hasSize || SIZE_AFTER.test(after));
+
+function piecesIn(found: Found[]): ReadLine["pieces"] {
+  const [pieces, weight] = found;
+  if (!pieces || !weight || found.length > 2 || !isWeight(weight) || !isAttached(weight)) return null;
+  const isCounted = !pieces.count && pieces.each.min > 1 && (!pieces.measure || pieces.measure.unit === "stueck");
+  return isCounted ? { count: pieces.each, written: partOf(weight)! } : null;
 }
 
 /** What stands on one can, if all of them together weigh what is `meant`. */
@@ -210,6 +239,7 @@ const isWeight = ({ measure }: Found) => measure !== undefined && isWeightUnit(m
 const isSpoonOrCup = ({ measure }: Found) =>
   measure !== undefined && (measure.unit === null ? measure.isCup : measure.unit === "el" || measure.unit === "tl");
 
+const SIZE_AFTER = /^ ?(?:grande|pequeñ[ao])s?(?!\p{L})/iu;
 const NEXT_WORD = /^[) ]*(\p{L}+)/u;
 const WORD_AFTER_AMOUNT = /\|([) ]*)(\p{L}+)/gu;
 /** What is drained is what counts of a can anyway. Without a can, drained lentils are cooked ones. */
@@ -241,7 +271,7 @@ function isAttached({ before, after }: Found): boolean {
 function namesIn(rest: string): { name: string; plainName: string; count?: Unit } {
   const parts = rest
     .split(/[|,;:()[\]+&/–—]| [-*•] /)
-    .map((part) => part.replace(/^[^\p{L}\d]+|[^\p{L}%]+$/gu, "").split(/ +/).filter(Boolean))
+    .map((part) => part.replace(/^[^\p{L}\d]+|(?<!Typ\d{0,3})[^\p{L}%]+$/gu, "").split(/ +/).filter(Boolean))
     .filter((words) => words.length > 0)
     .map((words) => ({ words, kinds: kindsOf(words) }));
   const place = Math.max(parts.findIndex(({ kinds }) => kinds.includes("telling")), 0);

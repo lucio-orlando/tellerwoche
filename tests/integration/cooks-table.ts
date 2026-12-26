@@ -82,9 +82,42 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
   ["1 Dose Pelati (400 g, Abtropfgewicht 240 g)", [1, "dose", "Pelati"], "1 dose Pelati", "ask"],
   ["1 Dose Kichererbsen (400 g, Abtropfgewicht 240 g)", [1, "dose", "Kichererbsen"], "1 dose Kichererbsen, gekocht", "ask"],
   ["½ Dose Kokosmilch (400 ml)", [0.5, "dose", "Kokosmilch"], "0.5 dose Kokosmilch", "ask"],
-  ["200 g Mehl Type 405", [200, "g", "Mehl"], "200 g Mehl", "ask"],
   ["1.000 g Mehl", [1, "g", "Mehl"], "1 g Mehl", "ask"],
   ["Saft von 1 Zitrone", [1, null, "Zitrone"], "1 Zitrone", "ask"],
+
+  // A kind of potato or flour that changes nothing, and one that does.
+  ["800 g festkochende Kartoffeln", [800, "g", "Kartoffel"], "800 g Kartoffel", "sure"],
+  ["1 kg Kartoffeln, mehligkochend", [1, "kg", "Kartoffel"], "1 kg Kartoffel", "sure"],
+  ["1 kg vorwiegend festkochende Kartoffeln", [1, "kg", "Kartoffel"], "1 kg Kartoffel", "sure"],
+  ["200 g Mehl Type 405", [200, "g", "Mehl"], "200 g Weissmehl", "sure"],
+  ["200 g Mehl (Typ 405)", [200, "g", "Mehl"], "200 g Mehl", "sure"],
+  ["200 g Weizenmehl Type 550", [200, "g", "Mehl"], "200 g Weizenmehl, Typ 550", "sure"],
+  ["200 g Mehl Type 1050", [200, "g", "Mehl"], "200 g Mehl", "ask"],
+  // One or several, and what is done with it.
+  ["2 Zehe/n Knoblauch", [2, "zehe", "Knoblauch"], "2 zehe Knoblauch", "sure"],
+  ["1 Zwiebel/n", [1, null, "Zwiebel"], "1 Zwiebel", "sure"],
+  ["3 Eier, getrennt", [3, null, "Ei"], "3 Ei", "sure"],
+  // Pieces that go by another name, where one of them has a usual weight.
+  ["1 Stange Lauch", [1, "stueck", "Lauch"], "1 Lauch", "sure"],
+  ["1 Würfel Hefe", [1, "stueck", "Hefe"], "1 Hefe", "sure"],
+  ["1 Stange Zimt", [1, "stueck", "Zimt"], "1 Zimt", "ask"],
+  ["1 Würfel Butter", [1, "stueck", "Butter"], "1 stueck Butter", "ask"],
+  // Together or each? What one piece weighs tells.
+  ["4 Pouletbrüstchen (600 g)", [4, "stueck", "Pouletbrust"], "600 g Pouletbrust", "sure"],
+  ["2 Zwiebeln (200 g)", [2, null, "Zwiebel"], "200 g Zwiebel", "sure"],
+  ["4 Pouletbrüstchen (150 g)", [4, "stueck", "Pouletbrust"], "600 g Pouletbrust", "ask"],
+  ["2 Pouletbrüste (200 g)", [2, "stueck", "Pouletbrust"], "200 g Pouletbrust", "ask"],
+  ["4 Schweinssteaks (600 g)", [4, "stueck", "Schweinefleisch"], "600 g Schweinefleisch", "ask"],
+  // How big is a big can?
+  ["1 grosse Dose Pelati", [1, "dose", "Pelati"], "1 dose Pelati", "ask"],
+  ["1 kleine Dose Pelati", [1, "dose", "Pelati"], "1 dose Pelati", "ask"],
+  ["1 grosse Dose Pelati (800 g)", [1, "dose", "Pelati"], "800 g Pelati", "sure"],
+  ["1 lata grande de pelati", [1, "dose", "Pelati"], "1 dose Pelati", "ask"],
+  // Nobody eats a bath of oil, but a spoon of it.
+  ["Rapsöl zum Frittieren", [null, null, "Rapsöl"], "to taste: Rapsöl", "ask"],
+  ["1 l Rapsöl zum Frittieren", [1, "l", "Rapsöl"], "to taste: Rapsöl", "ask"],
+  ["2 EL Rapsöl zum Frittieren", [2, "el", "Rapsöl"], "2 el Rapsöl", "sure"],
+  ["500 g Kartoffeln zum Frittieren", [500, "g", "Kartoffel"], "500 g Kartoffel", "sure"],
 
   // Several foods, or a word that makes it another one.
   ["100 g Butter und 200 g Zucker", [100, "g", "Butter"], "100 g Butter", "ask"],
