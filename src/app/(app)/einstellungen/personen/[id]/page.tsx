@@ -68,7 +68,8 @@ function InviteSection({ person: { id, name }, t }: { person: PersonView; t: I18
 }
 
 /** For somebody who no longer eats here. Their login alone can be removed as well. */
-function LeaveSection({ person: { id, name }, t }: { person: PersonView; t: I18n["t"] }) {
+function LeaveSection({ person: { id, name, hasLogin }, t }: { person: PersonView; t: I18n["t"] }) {
+  const gone = hasLogin ? t.person.leaveGoneWithLogin : t.person.leaveGone;
   return (
     <Section title={t.person.leave} text={fill(t.person.leaveText, { name })}>
       <ActionButton
@@ -76,7 +77,7 @@ function LeaveSection({ person: { id, name }, t }: { person: PersonView; t: I18n
         fields={{ personId: id }}
         label={t.person.leave}
         variant="danger"
-        ask={{ title: fill(t.person.leaveTitle, { name }), text: fill(t.person.leaveWarning, { name }), tone: "danger" }}
+        ask={{ title: fill(t.person.leaveTitle, { name }), text: fill(t.person.leaveWarning, { name, gone }), tone: "danger" }}
       />
     </Section>
   );
