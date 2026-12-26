@@ -64,27 +64,46 @@ const serviceAnswer = z.union([
   z.object({ status: z.literal(0) }),
 ]);
 
-/** What is known about a code of `parseBarcode`. It never fails: see `Lookup` for what happened instead. */
+export type Asker = {
+  /** Answers are only remembered for the same household. A quick answer would tell others what it has scanned. */
+  household: string;
+  /** Whether this person may cause one more question. Only asked if the answer is not known yet. */
+  mayAsk: () => Promise<boolean>;
+};
+
+/** What is known about a code of `parseBarcode`. Only `mayAsk` can fail: see `Lookup` for what happened instead. */
 export const lookupOpenFoodFacts = createLookup();
 
 /** Tests replace how it connects. */
 export function createLookup(connect?: buildConnector.connector, totalMs = TOTAL_MS) {
   const agent = new Agent({ connect, maxResponseSize: MAX_BYTES });
   const answers = new Map<string, { lookup: Promise<Lookup>; until: number }>();
-  const mayAsk = createLimit(QUESTIONS_PER_MINUTE, MINUTE_MS);
+  const isWithinLimit = createLimit(QUESTIONS_PER_MINUTE, MINUTE_MS);
+  // The person first, so that somebody who may not ask takes nothing away from the others.
+  const mayAskNow = async (mayAsk: Asker["mayAsk"]) => (await mayAsk()) && isWithinLimit();
 
-  return async (input: string): Promise<Lookup> => {
+  return async (input: string, { household, mayAsk }: Asker): Promise<Lookup> => {
     const barcode = parseBarcode(input);
     if (barcode?.kind !== "product") return UNKNOWN;
     const { code } = barcode;
-    const known = answers.get(code);
+    const key = `${household} ${code}`;
+    const known = answers.get(key);
     if (known && known.until > performance.now()) return known.lookup;
-    if (!mayAsk()) return NOT_ANSWERED;
 
-    const lookup = ask(code, agent, totalMs);
-    answers.delete(code);
+    const askIfAllowed = async () => {
+      let isAllowed = false;
+      try {
+        isAllowed = await mayAskNow(mayAsk);
+      } finally {
+        // Nobody was asked, so the next one may try at once.
+        if (!isAllowed) answers.delete(key);
+      }
+      return isAllowed ? ask(code, agent, totalMs) : NOT_ANSWERED;
+    };
+    const lookup = askIfAllowed();
+    answers.delete(key);
     const answer = { lookup, until: performance.now() + REMEMBERED_MS };
-    answers.set(code, answer);
+    answers.set(key, answer);
     if (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value!);
     const result = await lookup;
     if (!result.answered) answer.until = performance.now() + FAILURE_REMEMBERED_MS;

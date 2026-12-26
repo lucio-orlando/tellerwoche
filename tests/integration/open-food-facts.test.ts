@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import packageInfo from "../../package.json";
-import { createLookup } from "@/server/open-food-facts";
+import { type Asker, createLookup } from "@/server/open-food-facts";
 import { PUBLIC_ADDRESS, startWebsite } from "./local-web";
 
 type Answer = (request: IncomingMessage, response: ServerResponse) => void;
@@ -39,7 +39,11 @@ const send =
       .end(typeof body === "string" ? body : JSON.stringify(body));
 const found = (product: object) => send({ code: CODE, status: 1, status_verbose: "product found", product });
 
-const newLookup = (totalMs?: number) => createLookup(service.network.connect([PUBLIC_ADDRESS]), totalMs);
+/** Somebody of one household who may ask, unless said otherwise. */
+const newLookup = (totalMs?: number) => {
+  const lookup = createLookup(service.network.connect([PUBLIC_ADDRESS]), totalMs);
+  return (code: string, asker: Partial<Asker> = {}) => lookup(code, { household: "home", mayAsk: async () => true, ...asker });
+};
 const lookUp = (code = CODE) => newLookup()(code);
 const productOf = async (product: object) => {
   answer = found(product);
@@ -285,4 +289,33 @@ test("the service is asked at most 15 times a minute, as it wishes", async () =>
   vi.advanceTimersByTime(60_001);
   expect(await lookup(codes[16]!)).toEqual(UNKNOWN);
   expect(requests).toHaveLength(16);
+});
+
+describe("who asks", () => {
+  test("gets no answer sooner because another household has asked, which would tell what it has scanned", async () => {
+    answer = found({ product_name: "Milch" });
+    const lookup = newLookup();
+    await lookup(CODE);
+    expect(await lookup(CODE, { household: "neighbours" })).toMatchObject({ answered: true });
+    expect(requests).toHaveLength(2);
+  });
+
+  test("is counted only for a question that is really asked, and once for two at the same moment", async () => {
+    answer = found({ product_name: "Milch" });
+    const lookup = newLookup();
+    const mayAsk = vi.fn(async () => true);
+    await Promise.all([lookup(CODE, { mayAsk }), lookup(CODE, { mayAsk })]);
+    await lookup(CODE, { mayAsk });
+    expect(mayAsk).toHaveBeenCalledTimes(1);
+    expect(requests).toHaveLength(1);
+  });
+
+  test("and may not takes no question away from the others, and can try again at once", async () => {
+    answer = send({ status: 0 }, 404);
+    const lookup = newLookup();
+    const codes = differentCodes(20);
+    for (const code of codes) expect(await lookup(code, { mayAsk: async () => false })).toEqual(NOT_ANSWERED);
+    expect(requests).toEqual([]);
+    for (const code of codes.slice(0, 15)) expect(await lookup(code)).toEqual(UNKNOWN);
+  });
 });
