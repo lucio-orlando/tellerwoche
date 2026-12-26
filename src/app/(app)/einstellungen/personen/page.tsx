@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DoneMessage } from "@/forms/done-message";
+import { PageOf } from "@/forms/page-of";
 import type { I18n } from "@/i18n/client";
 import { fill, formatDate, formatNumber } from "@/i18n/format";
 import { listInvitations } from "@/server/access-tokens";
@@ -37,7 +38,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       person.goals ? goalsText(person.goals, i18n) : t.goals.hidden,
     ].filter(Boolean);
   return (
-    <>
+    <PageOf person={ctx.personId}>
       <SettingsHeader title={t.people.title} text={t.people.text} />
       <div className="grid gap-6">
         {done && <DoneMessage success={done} />}
@@ -58,7 +59,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           </Section>
         )}
       </div>
-    </>
+    </PageOf>
   );
 }
 

@@ -35,6 +35,7 @@ import * as login from "@/app/(public)/login/actions";
 import * as cooking from "@/app/(cooking)/actions";
 import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { confirmIdentityAction } from "@/forms/confirmation-action";
+import type { FormState } from "@/forms/form-state";
 import { setLocaleAction } from "@/i18n/actions";
 import { PERSON_HEADER } from "@/person-header";
 import { currentMember, memberOfPage, requireAdmin, requireMember } from "@/server/ctx";
@@ -169,9 +170,9 @@ const form = (fields: Fields): [never, FormData] => {
   for (const [name, value] of Object.entries(fields)) data.set(name, String(value));
   return [{} as never, data];
 };
-/** An action that finds nothing for these fields, or answers with another error. */
+/** An action that finds nothing for these fields, or answers with another error. Its page is that of whoever asks, unless the fields say otherwise. */
 const action = (fn: (previous: never, form: FormData) => unknown, as: string, fields: () => Fields, error = "notFound"): Call =>
-  call(fn, as, (f) => f(...form(fields())), expect.objectContaining({ error }));
+  call(fn, as, (f) => f(...form({ person: own.anna.personId, ...fields() })), expect.objectContaining({ error }));
 
 const meal = (changes: object) => ({ meal: JSON.stringify({ ...own.dishFor(tomorrow), ...changes }) });
 const newMeal = (changes: object) => meal({ newId: crypto.randomUUID(), ...changes });
@@ -227,9 +228,9 @@ const ACTIONS: Call[] = [
   action(newRecipe.writeRecipeAction, "a new recipe with the ID of theirs", () => ({ title: "X", servings: 1, ingredientLines: "", steps: "", newId: foreign.recipe })),
   action(review.removeIngredientAction, "their line", () => line(foreign, foreign)),
   action(review.removeIngredientAction, "their line, own recipe", () => line(own, foreign)),
-  action(pantry.undoAction, "their change", () => ({ person: own.anna.personId, food: rice, change: foreign.change })),
-  action(pantry.setTrackingAction, "their food", () => ({ person: own.anna.personId, food: foreign.lentils, tracking: "simple" })),
-  action(pantry.setRegularAction, "their food", () => ({ person: own.anna.personId, food: foreign.lentils, regular: "yes" })),
+  action(pantry.undoAction, "their change", () => ({ food: rice, change: foreign.change })),
+  action(pantry.setTrackingAction, "their food", () => ({ food: foreign.lentils, tracking: "simple" })),
+  action(pantry.setRegularAction, "their food", () => ({ food: foreign.lentils, regular: "yes" })),
   action(pantry.setRegularAction, "as their person", () => ({ person: foreign.anna.personId, food: rice, regular: "yes" }), "otherPerson"),
   action(shopping.answerQuestionAction, "their food", () => ({ foodId: foreign.lentils, kind: "none" })),
   // The list that is active stays, as for anybody who sees an old one.
@@ -252,7 +253,7 @@ const ACTIONS: Call[] = [
   ...weightsOf("their person", () => foreign.anna.personId),
   ...weightsOf("Beat", () => own.beat.personId),
   // Without a word about whether there is such a device.
-  call(devices.endDevicesAction, "their device", (f) => f(...form({ id: foreign.otherDevice })), { success: "deviceEnded" }),
+  call(devices.endDevicesAction, "their device", (f) => f(...form({ person: own.anna.personId, id: foreign.otherDevice })), { success: "deviceEnded" }),
 ];
 
 /** Everybody may call these. None of them has anything for somebody without the right token, password or code. */
@@ -300,6 +301,59 @@ describe("with an ID of another household", () => {
     expect(await rowsOutside(own.householdId)).toEqual(before);
     expectOutcome(outcome, expected);
     expect(homes.findForeign(outcome)).toEqual([]);
+  });
+});
+
+/**
+ * Actions that a page of somebody else can still start after another person has signed in, by the reason why that does
+ * no harm. All others go through `answerForPage`, or ask `memberOfPage` themselves.
+ */
+const FROM_ANY_PAGE = {
+  "changes what the whole household shares, and nothing notes who it was": [
+    "app/(app)/einkauf/actions changeRangeAction", "app/(app)/einkauf/actions answerQuestionAction", "app/(app)/einkauf/actions createListAction",
+    "app/(app)/einstellungen/abteilungen/actions saveSectionsAction", "app/(app)/einstellungen/lebensmittel/actions changeOwnFoodAction",
+    "app/(app)/einstellungen/lebensmittel/actions removeOwnFoodAction", "app/(app)/einstellungen/personen/actions addPersonAction",
+    "app/(app)/einstellungen/produkte/actions changeProductAction",
+    "app/(app)/plan/actions saveMealAction", "app/(app)/plan/actions deleteMealAction", "app/(app)/plan/actions markMealAction",
+    "app/(app)/plan/take-over-actions takeOverAction", "app/(app)/plan/take-over-actions undoTakeOverAction",
+    "app/(app)/rezepte/[id]/actions saveRecipeAction", "app/(app)/rezepte/[id]/actions archiveAction", "app/(app)/rezepte/[id]/actions restoreAction",
+    "app/(app)/rezepte/[id]/pruefen/actions retrySplitAction", "app/(app)/rezepte/[id]/pruefen/actions saveServingsAction",
+    "app/(app)/rezepte/[id]/pruefen/actions saveIngredientAction", "app/(app)/rezepte/[id]/pruefen/actions answerIngredientAction",
+    "app/(app)/rezepte/[id]/pruefen/actions addIngredientAction", "app/(app)/rezepte/[id]/pruefen/actions removeIngredientAction",
+    "app/(app)/rezepte/[id]/pruefen/actions createFoodAction",
+    "app/(app)/rezepte/neu/actions importLinkAction", "app/(app)/rezepte/neu/actions importTextAction", "app/(app)/rezepte/neu/actions writeRecipeAction",
+    "app/(cooking)/actions markCookedAction", "app/(cooking)/actions lookAgainAction",
+  ],
+  "says whose name or goals these are, so they never land with whoever is signed in": [
+    "app/(app)/einstellungen/actions saveNameAction", "app/(app)/einstellungen/actions saveGoalsAction",
+    "app/(app)/einstellungen/actions setVisibilityAction",
+  ],
+  "signs this browser out, whoever uses it": ["app/(app)/actions signOutAction"],
+  "only compares the password with that of whoever is signed in": ["forms/confirmation-action confirmIdentityAction"],
+  "belongs to a page for visitors, which is made for nobody": [
+    "app/(public)/actions setupAction", "app/(public)/actions acceptInvitationAction", "app/(public)/actions resetPasswordAction",
+    "app/(public)/login/actions loginAction", "app/(public)/login/actions codeAction", "i18n/actions setLocaleAction",
+  ],
+};
+
+describe("on a page that is still that of somebody else", () => {
+  test.each([["Beat", () => own.beat.personId], ["nobody", () => ""]])("no action does anything: the page of %s", async (_whose, person) => {
+    const exceptions = Object.values(FROM_ANY_PAGE).flat();
+    const all = await actions();
+    expect(exceptions.filter((name) => !all.has(name)), "Take these out of the exceptions, as they are gone").toEqual([]);
+    const before = await readRows();
+    const open: string[] = [];
+    for (const [name, fn] of all) {
+      if (exceptions.includes(name)) continue;
+      const [previous, fields] = form({
+        person: person(), id: own.otherDevice, userId: own.beat.userId, personId: own.mia, food: rice, change: own.change, role: "admin",
+        password: NEW_PASSWORD, code: "123456", visible: "yes", locale: "es", tracking: "simple", regular: "yes", day: todayInZurich(), weight: 88_100,
+      });
+      const outcome = await own.browser.run(() => outcomeOf(async () => fn(previous, fields as never)));
+      if ((outcome as FormState | undefined)?.error !== "otherPerson") open.push(name);
+    }
+    expect(open, "Use answerForPage and put their pages into PageOf, or say in FROM_ANY_PAGE why they do no harm").toEqual([]);
+    expect(await readRows()).toEqual(before);
   });
 });
 

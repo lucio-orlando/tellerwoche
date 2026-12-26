@@ -2,13 +2,15 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { answerForPage } from "@/forms/answer-for-page";
 import { answer, type FormState, text } from "@/forms/form-state";
 import { createInvitation, createResetLink, revokeInvitation } from "@/server/access-tokens";
 import { requireMember } from "@/server/ctx";
 import { removeLogin, setRole, turnOffTwoFactorFor } from "@/server/logins";
 import { removePerson, savePerson } from "@/server/people";
 
-// Every function called here checks for itself that the member is an administrator.
+// Every function called here checks for itself that the member is an administrator. The activity
+// names them, except for a new person.
 
 /** The new link is only ever in this answer. */
 export type LinkState = FormState & { url?: string };
@@ -26,8 +28,7 @@ export async function addPersonAction(_previous: FormState, form: FormData): Pro
 }
 
 export async function inviteAction(_previous: LinkState, form: FormData): Promise<LinkState> {
-  const ctx = await requireMember();
-  return answer<LinkState>(async () => {
+  return answerForPage<LinkState>(form, async (ctx) => {
     const link = await createInvitation(ctx, { personId: text(form, "personId") || undefined });
     refresh();
     return link;
@@ -35,8 +36,7 @@ export async function inviteAction(_previous: LinkState, form: FormData): Promis
 }
 
 export async function revokeInvitationAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requireMember();
-  return answer(async () => {
+  return answerForPage(form, async (ctx) => {
     await revokeInvitation(ctx, text(form, "id"));
     refresh();
     return { success: "invitationRevoked" };
@@ -44,21 +44,18 @@ export async function revokeInvitationAction(_previous: FormState, form: FormDat
 }
 
 export async function resetLinkAction(_previous: LinkState, form: FormData): Promise<LinkState> {
-  const ctx = await requireMember();
-  return answer<LinkState>(() => createResetLink(ctx, text(form, "userId")));
+  return answerForPage<LinkState>(form, (ctx) => createResetLink(ctx, text(form, "userId")));
 }
 
 export async function turnOffTwoFactorAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requireMember();
-  return answer(async () => {
+  return answerForPage(form, async (ctx) => {
     await turnOffTwoFactorFor(ctx, text(form, "userId"));
     return { success: "twoFactorOff" };
   });
 }
 
 export async function setRoleAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requireMember();
-  return answer(async () => {
+  return answerForPage(form, async (ctx) => {
     await setRole(ctx, text(form, "userId"), text(form, "role") === "admin" ? "admin" : "member");
     refresh();
     return { success: "saved" };
@@ -66,8 +63,7 @@ export async function setRoleAction(_previous: FormState, form: FormData): Promi
 }
 
 export async function removeLoginAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requireMember();
-  const result = await answer<FormState>(async () => {
+  const result = await answerForPage<FormState>(form, async (ctx) => {
     await removeLogin(ctx, text(form, "userId"));
     return {};
   });
@@ -76,8 +72,7 @@ export async function removeLoginAction(_previous: FormState, form: FormData): P
 }
 
 export async function removePersonAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requireMember();
-  const result = await answer<FormState>(async () => {
+  const result = await answerForPage<FormState>(form, async (ctx) => {
     await removePerson(ctx, text(form, "personId"));
     return {};
   });

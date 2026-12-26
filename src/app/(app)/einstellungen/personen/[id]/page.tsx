@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import type { I18n } from "@/i18n/client";
 import { ActionButton } from "@/forms/action-button";
+import { PageOf } from "@/forms/page-of";
 import { fill } from "@/i18n/format";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
@@ -32,7 +33,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const login = (await listLogins(ctx)).find(({ personId }) => personId === id);
   const managed = person.hasLogin ? null : await getManagedGoals(ctx, id);
   return (
-    <>
+    <PageOf person={ctx.personId}>
       <PageHeader title={person.name} back={{ href: "/einstellungen/personen", label: t.people.title }} />
       <div className="grid gap-6">
         <Card>
@@ -49,7 +50,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         {login ? <LoginSections login={login} name={person.name} t={t} /> : <InviteSection person={person} t={t} />}
         <LeaveSection person={person} t={t} />
       </div>
-    </>
+    </PageOf>
   );
 }
 
