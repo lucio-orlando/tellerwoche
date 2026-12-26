@@ -78,13 +78,12 @@ const PLURAL = /(\p{L}{3}|\bei)(?:\((?:n|en|e|er|s|es)\)|\/-?(?:n|en|e|er|s|es)(
 const FLOUR_TYPE = /(?<!\p{L})(?:(?:type?|tipo)[.-]? ?|t(?=[456]5(?!\d)))(\d{1,4})(?!\d)/giu;
 const JOINED_TYPE = /(?<!\p{L})Typ(\d+)/gu;
 
-export function readLine(originalLine: string): ReadLine {
-  const line = withRaw(originalLine);
+export function readLine(line: string): ReadLine {
   const text = withDigits(tidy(line).replace(PLURAL, "$1").replace(FLOUR_TYPE, "Typ$1"));
   // How much fat or cocoa it has belongs to the name of the food.
   const { found, rest: written } = findAmounts(readAddition(text).named.replace(/(\d) %/g, "$1%"));
   const isCanned = found.some(isInContainer) || FROM_CAN.test(written);
-  const rest = isCanned ? withoutContainer(written) : written;
+  const rest = (isCanned ? withoutContainer(written) : written).replace(TO_BE_COOKED, "");
   const { name, plainName, count } = namesIn(rest);
   const [only] = found;
   if (only && found.length === 1 && count && !only.measure) only.measure = { unit: count, factor: 1, clear: true };
@@ -121,7 +120,7 @@ export function readLine(originalLine: string): ReadLine {
         ? { count: drained.count, written: drained.each, hasSize: joined.some(isPackOfSomeSize) }
         : null,
     purpose: purposeOf(readAddition(line).own),
-    state: stateOf(line),
+    state: stateOf(withRaw(line)),
   };
 }
 
@@ -313,6 +312,9 @@ const withoutContainer = (rest: string) =>
     .replace(WORD_AFTER_AMOUNT, (all, between: string, word: string) => (isContainer(word) ? `|${between}` : all))
     .replace(FROM_CAN, "")
     .replace(DRAINED, "");
+
+/** All food is, so this belongs to no name. */
+const TO_BE_COOKED = /(?<!\p{L})to be cooked(?!\p{L})/iu;
 
 const START = new RegExp(`^${ABOUT}${AMOUNT}`, "iu");
 const EACH_BEFORE = new RegExp(String.raw`(?:^|[ (,])(?:à|a|á|je|jeweils|zu|de|of) ?(?:je |jeweils )?${ABOUT}$`, "iu");

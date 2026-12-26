@@ -141,6 +141,8 @@ describe("the name holds every word that matters", () => {
     ["Butter und etwas mehr für die Form", "Butter"],
     ["Pfeffer aus der Mühle", "Pfeffer"],
     ["sal al gusto", "sal"],
+    // In the words of the line, as the cooking mode shows it.
+    ["200 g uncooked prawns", "uncooked prawns"], ["200 g de gambas sin cocer", "gambas sin cocer"], ["200 g prawns, to be cooked", "prawns"],
   ])("%j is %j", (line, name) => expect(readLine(line).name).toBe(name));
 
   test("how it is prepared stays in the name, and is left out in the plain one", () => {
