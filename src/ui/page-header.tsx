@@ -23,7 +23,7 @@ export function PageHeader({ title, lang, text, back, action }: PageHeaderProps)
               {back.label}
             </Link>
           )}
-          <h1 lang={lang} className="text-xl @max-[14rem]:text-lg @max-[14rem]:[hyphenate-limit-chars:8_3_3]">
+          <h1 lang={lang} className="text-xl [hyphenate-limit-chars:12_5_5] @max-[14rem]:text-lg @max-[14rem]:[hyphenate-limit-chars:8_3_3]">
             {title}
           </h1>
           {text && <p className="mt-1 text-muted first-letter:uppercase">{text}</p>}
