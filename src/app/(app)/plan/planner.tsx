@@ -16,7 +16,7 @@ export type Target = { date: string; slot: Slot } | { meal: Meal };
 /** What has changed. `date` is the day where the meal is now, or null if it is gone. */
 export type Done = { message: string; date: string | null };
 
-/** What was taken over from an earlier week into this one. */
+/** What was taken over from an earlier week into this one, and can be undone. */
 type Taken = { mealIds: string[]; monday: string };
 
 type Planner = { open: (target: Target) => void; takeOver: () => void };
@@ -36,6 +36,8 @@ export function PlannerProvider({ week, children }: { week: WeekData; children: 
   const [done, setDone] = useState<Done | null>(null);
   const [isTakingOver, setIsTakingOver] = useState(false);
   const [taken, setTaken] = useState<Taken | null>(null);
+  // Nobody can see the week any more in which they could undo it.
+  if (taken && taken.monday !== week.monday) setTaken(null);
   const undoButton = useRef<HTMLButtonElement>(null);
   const { t, locale } = useI18n();
   const keepFocusOn = useFocusAfterChange(week, target !== null || isTakingOver);
@@ -45,16 +47,14 @@ export function PlannerProvider({ week, children }: { week: WeekData; children: 
     setTarget(null);
     setDone(next);
   };
-  const clear = () => {
-    setDone(null);
-    setTaken(null);
-  };
   const open = (next: Target) => {
-    clear();
+    setDone(null);
     setTarget(next);
   };
   const takeOver = () => {
-    clear();
+    setDone(null);
+    // Only what is taken over now gets the focus, and not what is there from before if somebody closes the sheet.
+    undoButton.current = null;
     setIsTakingOver(true);
   };
   const finishTakingOver = (mealIds: string[]) => {
@@ -78,7 +78,9 @@ export function PlannerProvider({ week, children }: { week: WeekData; children: 
         link={isElsewhere ? { href: `/?woche=${done.date}`, label: t.plan.showWeek } : undefined}
         onEnd={() => setDone(null)}
       >
-        {taken?.monday === week.monday && <TakenNote mealIds={taken.mealIds} undoButton={undoButton} onUndone={finishUndoing} onClose={() => setTaken(null)} />}
+        {taken && (
+          <TakenNote key={taken.mealIds[0]} mealIds={taken.mealIds} undoButton={undoButton} onUndone={finishUndoing} onClose={() => setTaken(null)} />
+        )}
       </DoneNote>
     </PlannerContext>
   );

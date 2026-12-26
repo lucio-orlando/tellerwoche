@@ -19,8 +19,8 @@ type TakenNoteProps = {
 const buttonClass = "pointer-events-auto min-h-11 rounded-control outline-ground";
 
 /**
- * Says how many meals were taken over, and takes them back. It stays until somebody closes it or plans
- * something, as there is no other way to undo so much at once.
+ * Says how many meals were taken over, and takes them back. It stays until somebody closes it, also while they look
+ * at the meals or change some, as there is no other way to undo so much at once.
  */
 export function TakenNote({ mealIds, undoButton, onUndone, onClose }: TakenNoteProps) {
   const { t, locale } = useI18n();
