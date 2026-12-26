@@ -103,7 +103,8 @@ describe("a simply tracked food", () => {
 
   test("is not moved by amounts, and an amount not by states", () => {
     const rows = [change({ state: "out", at: daysAgo(3) }), buy(300, { at: daysAgo(1) })];
-    expect(currentStock(rows, MILK, NOW)).toEqual({ grams: 0, state: "out", confirmedAt: daysAgo(3), doubtful: false });
+    const stock = { grams: 0, state: "out", confirmedAt: daysAgo(3), doubtful: false };
+    expect(currentStock(rows, MILK, NOW)).toEqual(stock);
   });
 });
 
@@ -179,7 +180,8 @@ describe("doubt", () => {
       // The third is in time only because of the second.
       const [second, third] = [buy(1, { at: january(14) }), buy(1, { at: january(21) })];
       expect(onDay(28, checked, bought, second, third)).toMatchObject({ confirmedAt: january(21), doubtful: false });
-      expect(onDay(28, checked, bought, voided(second), third)).toMatchObject({ confirmedAt: thursday, doubtful: true });
+      const undone = onDay(28, checked, bought, voided(second), third);
+      expect(undone).toMatchObject({ confirmedAt: thursday, doubtful: true });
     });
 
     test("is not put off by a purchase that comes too late", () => {
@@ -195,7 +197,8 @@ describe("doubt", () => {
     });
 
     test("is back when the purchase is undone", () => {
-      expect(onDay(9, checked, voided(bought))).toEqual({ grams: 100, state: null, confirmedAt: monday, doubtful: true });
+      const stock = { grams: 100, state: null, confirmedAt: monday, doubtful: true };
+      expect(onDay(9, checked, voided(bought))).toEqual(stock);
     });
 
     test("is back when the tick that set the stock is undone, although a scan followed", () => {
