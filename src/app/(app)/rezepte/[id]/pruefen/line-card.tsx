@@ -76,6 +76,7 @@ export function LineCard(props: LineCardProps) {
           <h2 ref={heading} tabIndex={-1} className="scroll-mt-6 text-lg outline-none">
             {line.originalLine}
           </h2>
+          {line.includesLiquid && <p className="mt-1 text-sm text-muted">{t.review.includesLiquid}</p>}
           {line.note && <p className="mt-1 text-sm text-muted">{fill(t.review.note, { note: line.note })}</p>}
         </div>
         {!isAtField && <AnswerMessage state={state} />}

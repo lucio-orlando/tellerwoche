@@ -453,6 +453,7 @@ export const deCH = {
     inRecipe: "Im Rezept",
     suggestion: "Vorschlag",
     note: "Notiz: {note}",
+    includesLiquid: "Das Gewicht in der Zeile zählt die Flüssigkeit mit. Vorgeschlagen ist, was abgetropft übrig bleibt.",
     accept: "Stimmt",
     change: "Ändern",
     food: "Lebensmittel",

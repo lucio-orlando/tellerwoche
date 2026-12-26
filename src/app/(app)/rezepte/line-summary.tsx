@@ -17,6 +17,7 @@ export function LineSummary({ line, i18n }: { line: IngredientView; i18n: I18n }
           {line.uncertain && `${t.review.suggestion}: `}
           {lineText(line, i18n)}
         </span>
+        {line.includesLiquid && <span className="block text-sm text-muted">{t.review.includesLiquid}</span>}
         {line.note && <span className="block text-sm text-muted">{fill(t.review.note, { note: line.note })}</span>}
       </span>
     </>

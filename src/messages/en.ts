@@ -435,6 +435,7 @@ export const en: Messages = {
     inRecipe: "In the recipe",
     suggestion: "Suggestion",
     note: "Note: {note}",
+    includesLiquid: "The weight in this line includes the liquid. The suggestion is what is left once it is drained.",
     accept: "That’s right",
     change: "Change",
     food: "Food",
