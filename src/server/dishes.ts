@@ -2,7 +2,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { keepLeftovers } from "@/domain/meal";
-import { leftoverAvailable, suggestShares } from "@/domain/portions";
+import { leftoverAvailable, type Portions, suggestShares } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { NotFoundError } from "./errors";
 import type { MealOf } from "./meal-input";
@@ -78,13 +78,8 @@ export async function planRecipe(
   stored: StoredMeal | undefined,
 ): Promise<Parts> {
   const table = { eaters, guests, servingsToCook, manualShares };
-  const [found] = await tx
-    .select({ servings: recipe.servings, archivedAt: recipe.archivedAt })
-    .from(recipe)
-    .where(and(eq(recipe.id, recipeId), eq(recipe.householdId, ctx.householdId)));
-  if (!found) throw new NotFoundError();
-  if (found.archivedAt && stored?.recipeId !== recipeId) throw new RecipeArchivedError();
-  if (!found.servings) throw new NoServingsError();
+  const isUnchanged = stored !== undefined && isSameTable(stored, table);
+  await assertCookable(tx, ctx, recipeId, { stored, isUnchanged });
   const { taken, firstDate } = stored ? await leftoversOf(tx, stored.id) : NO_LEFTOVERS;
   if (firstDate && firstDate < date) throw new LeftoverTooEarlyError();
 
@@ -99,6 +94,26 @@ export async function planRecipe(
 }
 
 /**
+ * A recipe that was archived, or that has lost its servings, stays where it is planned. Without servings
+ * nobody knows how much to cook, so the meal can then only be moved.
+ */
+async function assertCookable(
+  tx: Transaction,
+  ctx: MemberCtx,
+  recipeId: string,
+  { stored, isUnchanged }: { stored: StoredMeal | undefined; isUnchanged: boolean },
+): Promise<void> {
+  const [found] = await tx
+    .select({ servings: recipe.servings, archivedAt: recipe.archivedAt })
+    .from(recipe)
+    .where(and(eq(recipe.id, recipeId), eq(recipe.householdId, ctx.householdId)));
+  if (!found) throw new NotFoundError();
+  const isPlanned = stored?.recipeId === recipeId;
+  if (found.archivedAt && !isPlanned) throw new RecipeArchivedError();
+  if (!found.servings && !(isPlanned && isUnchanged)) throw new NoServingsError();
+}
+
+/**
  * Whether a suggested split gives way to leftovers that are planned already. It can be a point short because
  * it is rounded. It can also be further off since a person was removed, and that must not keep anybody from
  * changing the day, as long as the same amount is cooked for as many people.
@@ -109,6 +124,28 @@ function givesWay(lacking: number, { eaters, guests, servingsToCook, manualShare
   if (stored?.sharesByHand !== false || stored.servingsToCook !== servingsToCook) return false;
   return stored.eaters.length + stored.guests! === eaters.length + guests;
 }
+
+/** Whether the same people eat as much of the same amount as before. */
+function isSameTable(stored: StoredMeal, { eaters, guests, servingsToCook, manualShares }: Table): boolean {
+  const before = portionsOf(stored);
+  return (
+    stored.guests === guests &&
+    stored.servingsToCook === servingsToCook &&
+    stored.sharesByHand === (manualShares !== undefined) &&
+    stored.eaters.length === eaters.length &&
+    eaters.every(({ personId }) => personId in before.shares) &&
+    // What is left for the guests then follows from the rest.
+    (!manualShares ||
+      (manualShares.leftoverShare === before.leftoverShare &&
+        eaters.every(({ personId }) => manualShares.shares[personId] === before.shares[personId])))
+  );
+}
+
+const portionsOf = ({ eaters, guestShare, leftoverShare }: StoredMeal): Portions<Record<string, number>> => ({
+  shares: Object.fromEntries(eaters.map(({ personId, share }) => [personId, share!])),
+  guestShare: guestShare!,
+  leftoverShare: leftoverShare!,
+});
 
 type Leftovers = { count: number; taken: number; firstDate: string | null };
 const NO_LEFTOVERS: Leftovers = { count: 0, taken: 0, firstDate: null };

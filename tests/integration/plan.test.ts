@@ -597,6 +597,41 @@ describe("recipes", () => {
     expect(await countMeals()).toBe(0);
   });
 
+  test.each([
+    ["automatically", undefined],
+    ["by hand", 6000],
+  ])("one without servings any more, split %s: the meal can be moved and deleted, but not cooked differently", async (_name, annas) => {
+    const manualShares = annas ? byHand({ [anna]: annas, [beat]: 1000 }, 2000, 1000) : undefined;
+    const cleo = await newPerson(home, "Cleo");
+    const meal = { recipeId: dish, eaters: [anna, beat], servingsToCook: 4, guests: 1, manualShares };
+    const id = await plan(home, { ...meal, date: TODAY });
+    await saveRecipe(home, { ...(await getRecipe(home, dish)), servings: null });
+    const another = await newDish(home, [grams(100, rice)], { title: "Milchreis" });
+    await saveRecipe(home, { ...(await getRecipe(home, another)), servings: null });
+    const shares = await sharesOf(id);
+    await plan(home, { ...meal, id, version: 1, date: TOMORROW });
+    await plan(home, { ...meal, id, version: 2, date: TOMORROW, slot: "mittagessen", eaters: [beat, anna] });
+    expect(await sharesOf(id)).toEqual(shares);
+    const { guestShare, leftoverShare } = await mealOf(home, id, TOMORROW);
+    const parts = { [anna]: shares[anna]!, [beat]: shares[beat]! };
+    const changes = [
+      { recipeId: another },
+      { servingsToCook: 3 },
+      { guests: 2 },
+      { eaters: [anna], manualShares: undefined },
+      { eaters: [anna, cleo], manualShares: undefined },
+      { eaters: [anna, beat, cleo], manualShares: undefined },
+      // The other way of splitting, and other parts for somebody or for the guest.
+      { manualShares: annas ? undefined : byHand(parts, leftoverShare, guestShare) },
+      { manualShares: byHand({ [anna]: parts[anna]! - 1, [beat]: parts[beat]! + 1 }, leftoverShare, guestShare) },
+      { manualShares: byHand(parts, leftoverShare - 1, guestShare + 1) },
+    ];
+    for (const change of changes) {
+      await expect(plan(home, { ...meal, id, version: 3, date: TOMORROW, ...change }), JSON.stringify(change)).rejects.toThrow(NoServingsError);
+    }
+    await deleteMeal(home, id, { withLeftovers: false });
+  });
+
   test("one that loses its servings later never divides by nothing: the meal is not counted", async () => {
     const id = await planWithRest();
     await saveMeal(home, leftover(id, { [anna]: 100 }));
