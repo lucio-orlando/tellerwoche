@@ -1,5 +1,5 @@
 {
-  "id": "4a14025a-9948-4574-a6d6-67e3116f8549",
+  "id": "402616c6-6f0c-4b21-8bbb-1a5a9d99ee17",
   "prevId": "0fa49955-d577-4a06-a82d-c118aa68635e",
   "version": "7",
   "dialect": "postgresql",
@@ -2186,6 +2186,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "settled_by": {
+          "name": "settled_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "settled_at": {
+          "name": "settled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2222,6 +2234,21 @@
           ],
           "isUnique": false,
           "where": "\"shopping_item\".\"food_id\" is null and \"shopping_item\".\"origin\" = 'plan' and \"shopping_item\".\"state\" <> 'needed'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "shopping_item_one_change": {
+          "name": "shopping_item_one_change",
+          "columns": [
+            {
+              "expression": "stock_change_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2279,6 +2306,19 @@
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "shopping_item_settled_by_person_id_fk": {
+          "name": "shopping_item_settled_by_person_id_fk",
+          "tableFrom": "shopping_item",
+          "tableTo": "person",
+          "columnsFrom": [
+            "settled_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2304,6 +2344,10 @@
         "shopping_item_grams": {
           "name": "shopping_item_grams",
           "value": "\"shopping_item\".\"grams\" is null or (\"shopping_item\".\"grams\" > 0 and \"shopping_item\".\"grams\" < 'Infinity' and \"shopping_item\".\"food_id\" is not null)"
+        },
+        "shopping_item_settled": {
+          "name": "shopping_item_settled",
+          "value": "(\"shopping_item\".\"settled_at\" is null) = (\"shopping_item\".\"state\" = 'needed') and (\"shopping_item\".\"settled_by\" is null or \"shopping_item\".\"settled_at\" is not null)"
         },
         "shopping_item_change": {
           "name": "shopping_item_change",

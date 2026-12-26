@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { food, foodPref } from "@/db/schema/foods";
+import { person } from "@/db/schema/people";
 import { plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { shoppingItem, shoppingList } from "@/db/schema/shopping";
@@ -10,6 +11,7 @@ import { SECTIONS } from "@/domain/food";
 import { type Slot, SLOTS } from "@/domain/meal";
 import { isOver } from "@/domain/planned";
 import type { Item } from "@/domain/shopping-merge";
+import type { Stock } from "@/domain/stock";
 import type { Portion } from "@/domain/units";
 import type { MemberCtx } from "./ctx";
 import { describeError, NotFoundError } from "./errors";
@@ -18,11 +20,21 @@ import { idInput } from "./ids";
 import { changeList, findActiveList, type ListRow } from "./list-change";
 import { settlePastMeals } from "./meal-settling";
 import type { Reader, Transaction } from "./session";
+import { stocksAt } from "./stock";
 
 /** `grams` is exact. Round it only to show it, with `displayAmount` and `portions`. */
 export type ListItem = Omit<Item, "stockChangeId"> & {
   /** What the units of the food weigh. Empty for an item without a food. */
   portions: Portion[];
+  /**
+   * What the stock says now, beside which `grams` are missing. Doubtful stock counts as nothing, and is the
+   * reason why something comes back that was bought a while ago. Null without a food, and on a closed list.
+   */
+  atHome: Pick<Stock, "grams" | "state" | "doubtful"> | null;
+  /** Needed on top of what was already settled of the same food on this list. */
+  isExtra: boolean;
+  /** Who has ticked it and when, as an ISO time. `by` is a name, or null for somebody who has left the household. */
+  settled: { by: string | null; at: string } | null;
 };
 
 /** A meal that needs an item, by its recipe or food. */
@@ -117,16 +129,31 @@ async function renew(ctx: MemberCtx): Promise<void> {
 async function viewOf(reader: Reader, ctx: MemberCtx, list: ListRow): Promise<ListView> {
   const { id, startDate, endDate } = list;
   const isClosed = list.closedAt !== null;
-  const rows = await reader.select().from(shoppingItem).where(eq(shoppingItem.listId, id));
-  const foods = await getFoods(ctx, [...new Set(rows.flatMap(({ foodId }) => foodId ?? []))], reader);
-  const items = rows
-    .map(({ id, foodId, text, grams, section, state, origin, mealIds }): ListItem => ({
-      id, foodId, text, grams, section, state, origin, mealIds, portions: foods.get(foodId ?? "")?.portions ?? [],
-    }))
-    .sort(inShopOrder);
-  const meals = await mealsOf(reader, ctx, rows.flatMap(({ mealIds }) => mealIds));
+  const items = await itemsOf(reader, ctx, list);
+  const meals = await mealsOf(reader, ctx, items.flatMap(({ mealIds }) => mealIds));
   const uncoveredFrom = isClosed ? null : await firstMealAfter(reader, ctx, endDate);
   return { id, startDate, endDate, isClosed, hasEnded: endDate < todayInZurich(), uncoveredFrom, items, meals };
+}
+
+async function itemsOf(reader: Reader, ctx: MemberCtx, { id: listId, closedAt }: ListRow): Promise<ListItem[]> {
+  const rows = await reader
+    .select({ item: shoppingItem, by: person.name })
+    .from(shoppingItem)
+    .leftJoin(person, and(eq(person.id, shoppingItem.settledBy), isNull(person.removedAt)))
+    .where(eq(shoppingItem.listId, listId));
+  const foods = await getFoods(ctx, [...new Set(rows.flatMap(({ item }) => item.foodId ?? []))], reader);
+  const stocks = closedAt ? new Map<string, Stock>() : await stocksAt(reader, ctx, [...foods.values()], new Date());
+  const settledFoods = new Set(rows.flatMap(({ item }) => (item.state === "needed" ? [] : item.foodId)));
+  const atHomeOf = (stock: Stock | undefined) => stock ? { grams: stock.grams, state: stock.state, doubtful: stock.doubtful } : null;
+  return rows
+    .map(({ item: { id, foodId, text, grams, section, state, origin, mealIds, settledAt }, by }): ListItem => ({
+      id, foodId, text, grams, section, state, origin, mealIds,
+      portions: foods.get(foodId ?? "")?.portions ?? [],
+      atHome: atHomeOf(stocks.get(foodId ?? "")),
+      isExtra: state === "needed" && foodId !== null && settledFoods.has(foodId),
+      settled: settledAt && { by, at: settledAt.toISOString() },
+    }))
+    .sort(inShopOrder);
 }
 
 /** Nobody shops for a note or a leftover, nor for a meal that is over. */

@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
-import { ITEM_STATES, shoppingItem, shoppingList, shoppingOp } from "@/db/schema/shopping";
+import { ITEM_STATES, REOPENED, shoppingItem, shoppingList, shoppingOp } from "@/db/schema/shopping";
 import { sumGrams } from "@/domain/grams";
 import { knownGrams } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
@@ -130,7 +130,7 @@ async function tick(tx: Transaction, ctx: MemberCtx, item: ItemRow, state: "boug
   if (item.state === state) return;
   if (item.stockChangeId) await voidChange(ctx, item.stockChangeId, tx);
   const settled = item.foodId ? await book(tx, ctx, item.foodId, state, grams) : NOTHING_BOOKED;
-  await tx.update(shoppingItem).set({ state, ...settled }).where(ownItem(ctx, item.id));
+  await tx.update(shoppingItem).set({ state, ...settled, settledBy: ctx.personId, settledAt: new Date() }).where(ownItem(ctx, item.id));
 }
 
 /** A manual item of a closed list moves to the active one, or nobody would see that it is needed again. */
@@ -143,7 +143,7 @@ async function untick(tx: Transaction, ctx: MemberCtx, item: ItemRow, active: Li
   if (isMoving) await assertRoom(tx, active);
   await tx
     .update(shoppingItem)
-    .set({ state: "needed", listId: isMoving ? active.id : item.listId })
+    .set({ ...REOPENED, listId: isMoving ? active.id : item.listId })
     .where(ownItem(ctx, item.id));
 }
 

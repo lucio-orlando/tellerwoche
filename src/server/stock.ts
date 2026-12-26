@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { foodPref } from "@/db/schema/foods";
-import { shoppingItem } from "@/db/schema/shopping";
+import { REOPENED, shoppingItem } from "@/db/schema/shopping";
 import { stockChange } from "@/db/schema/stock";
 import { todayInZurich } from "@/domain/dates";
 import { type Tracking, TRACKINGS } from "@/domain/food";
@@ -125,8 +125,12 @@ async function purchased(tx: Transaction, ctx: MemberCtx, food: TrackedFood, amo
 
 /** The stock of a food that is locked. */
 export async function lockedStock(tx: Transaction, ctx: MemberCtx, food: TrackedFood, now: Date): Promise<Stock> {
-  return (await stocksOf(tx, ctx, [food], await plannedUntil(tx, ctx, now), now)).get(food.id)!;
+  return (await stocksAt(tx, ctx, [food], now)).get(food.id)!;
 }
+
+/** `stocksOf` with the meals that it needs. Both have to be read as of one moment. */
+export const stocksAt = async (reader: Reader, ctx: MemberCtx, foods: TrackedFood[], now: Date) =>
+  stocksOf(reader, ctx, foods, await plannedUntil(reader, ctx, now), now);
 
 async function write(tx: Transaction, { householdId }: MemberCtx, row: Omit<typeof stockChange.$inferInsert, "householdId">) {
   const [written] = await tx.insert(stockChange).values({ householdId, ...row }).returning({ id: stockChange.id });
@@ -155,7 +159,7 @@ export async function voidChange(ctx: MemberCtx, changeId: string, tx?: Transact
     const food = (await lockFoods(inner, ctx, [found.foodId])).get(found.foodId)!;
     await sayWithout(inner, ctx, food, found);
     await inner.update(stockChange).set({ voidedAt: new Date() }).where(own);
-    await inner.update(shoppingItem).set({ state: "needed", stockChangeId: null }).where(eq(shoppingItem.stockChangeId, found.id));
+    await inner.update(shoppingItem).set(REOPENED).where(eq(shoppingItem.stockChangeId, found.id));
   };
   await changeList(ctx, undo, tx);
 }

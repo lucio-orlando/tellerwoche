@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vit
 import { ZodError } from "zod";
 import { db } from "@/db/client";
 import { food } from "@/db/schema/foods";
-import { household } from "@/db/schema/people";
+import { household, person } from "@/db/schema/people";
 import { shoppingItem, shoppingList, shoppingOp } from "@/db/schema/shopping";
 import { addDays, timeInZurich } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
@@ -19,7 +19,7 @@ import { applyItemOp, ListFullError } from "@/server/shopping-ops";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
 import { startDatabase } from "./auth-helpers";
 import { activeList, addItem, expectRight, itemsOn, newList, read, readList, removeItem, scanItem, setItem, shown } from "./list-helpers";
-import { grams, line, newDish, newHousehold, plan } from "./plan-helpers";
+import { grams, line, newDish, newHousehold, newPerson, plan } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf } from "./stock-helpers";
 
 // A Wednesday
@@ -86,7 +86,7 @@ describe("what is on the list", () => {
     expect(list.items).toEqual([
       {
         id: expect.any(String), foodId: rice, text: "Reis", grams: 500, section: "vorrat", state: "needed", origin: "plan",
-        mealIds: meals.toSorted(), portions: [],
+        mealIds: meals.toSorted(), portions: [], atHome: { grams: 0, state: null, doubtful: true }, isExtra: false, settled: null,
       },
     ]);
     expect(list.meals).toEqual([
@@ -566,7 +566,7 @@ describe("a manual item", () => {
   test("finds no room on a full list", async () => {
     await cook([line("Salz"), line("Pfeffer")]);
     const listId = await start();
-    const row = { householdId: home.householdId, listId, text: "x", section: "sonstiges", state: "bought", origin: "manual", mealIds: [] } as const;
+    const row = { householdId: home.householdId, listId, text: "x", section: "sonstiges", state: "bought", settledAt: new Date(), origin: "manual", mealIds: [] } as const;
     await db.insert(shoppingItem).values(Array(199).fill(row));
     expect(await addItem(home, listId, "Der letzte")).toBe("applied");
     await expect(addItem(home, listId, "Einer zu viel")).rejects.toThrow(ListFullError);
@@ -889,6 +889,93 @@ describe("the end of a list", () => {
   });
 });
 
+describe("what an item says beside its amount", () => {
+  const itemOf = async (text: string, state = "needed") => (await shown(home)).items.find((item) => item.text === text && item.state === state)!;
+
+  test("is what is at home, and whether anybody can be sure of it", async () => {
+    await cook([grams(500, rice), grams(5, milk), line("Salz")]);
+    await start();
+    await addItem(home, (await shown(home)).id, "Reis");
+    const atHome = async () => Object.fromEntries((await shown(home)).items.map(({ text, origin, atHome }) => [`${text} ${origin}`, atHome]));
+    const unknown = { grams: 0, state: null, doubtful: true };
+    expect(await atHome()).toEqual({ "Reis plan": unknown, "Milch plan": unknown, "Salz plan": null, "Reis manual": null });
+    await check(rice, 200);
+    await say(milk, "low");
+    expect(await atHome()).toMatchObject({
+      "Reis plan": { grams: 200, state: null, doubtful: false }, "Milch plan": { grams: 0, state: "low", doubtful: false },
+    });
+  });
+
+  test("tells why something bought comes back after eight days", async () => {
+    const onion = await createFood(home, { name: "Zwiebel", section: "gemuese_fruechte", per100g: { kcal: 40, protein: 1, fat: 0, carbs: 9 } });
+    await eat(onion, 300, day(9));
+    await start(day(10));
+    await tick("Zwiebel");
+    clock(day(8), "11:59");
+    expect(await readList(home)).toEqual(["Zwiebel 300 bought"]);
+    clock(day(8), "12:01");
+    expect(await itemOf("Zwiebel")).toMatchObject({ grams: 300, atHome: { grams: 300, doubtful: true }, isExtra: true });
+    await setItem(home, (await itemOf("Zwiebel")).id, "have");
+    expect((await shown(home)).items.map(({ atHome }) => atHome)).toMatchObject([{ grams: 300, doubtful: false }, { grams: 300, doubtful: false }]);
+  });
+
+  test("counts what a meal has used that is over, and stays away from the neighbours' stock", async () => {
+    await check(rice, 700);
+    await eat(rice, 500, TODAY);
+    await eat(rice, 900, day(1));
+    await start();
+    clock(TODAY, "21:01");
+    expect(await itemOf("Reis")).toMatchObject({ grams: 700, atHome: { grams: 200 } });
+    expect(await ledgerOf(neighbours)).toEqual([]);
+  });
+
+  test("tells an extra from the first item, for a food only", async () => {
+    await cook([grams(500, rice), line("Salz")]);
+    await start();
+    for (const text of ["Reis", "Salz"]) await tick(text);
+    await cook([grams(200, rice), line("Salz")], day(2));
+    const isExtra = (await shown(home)).items.map(({ text, state, isExtra }) => [text, state, isExtra]).toSorted();
+    expect(isExtra).toEqual([["Reis", "bought", false], ["Reis", "needed", true], ["Salz", "bought", false], ["Salz", "needed", false]]);
+    // On the next list, it is what is missing, like everything else.
+    await start(day(8));
+    expect(await itemOf("Reis")).toMatchObject({ grams: 200, isExtra: false });
+  });
+
+  test("is who has ticked it and when, by name and nothing more", async () => {
+    const beat = { ...home, personId: await newPerson(home, "Beat") };
+    await cook([grams(500, rice), line("Salz")]);
+    const old = await start();
+    await addItem(home, old, "Kerzen");
+    for (const text of ["Reis", "Salz", "Kerzen"]) await setItem(beat, await idOf(text), "bought");
+    const by = async (ctx: MemberCtx) => (await shown(ctx)).items.map(({ settled }) => settled);
+    const at = new Date().toISOString();
+    expect(await by(home)).toEqual(Array(3).fill({ by: "Beat", at }));
+    clock(day(1), "08:00");
+    await setItem(home, await idOf("Salz", "bought"), "bought");
+    expect(await by(home)).toEqual(Array(3).fill({ by: "Beat", at }));
+    await setItem(home, await idOf("Salz", "bought"), "have");
+    expect((await itemOf("Salz", "have")).settled).toEqual({ by: "Anna", at: new Date().toISOString() });
+    await setItem(home, await idOf("Kerzen", "bought"), "needed");
+    expect((await itemOf("Kerzen")).settled).toBeNull();
+    await voidChange(home, (await ledgerOf(home)).at(-1)!.id);
+    expect((await itemOf("Reis")).settled).toBeNull();
+    // Whoever is no longer in the household has no name here either.
+    await setItem(beat, await idOf("Reis"), "bought");
+    await db.update(person).set({ removedAt: new Date() }).where(eq(person.id, beat.personId));
+    expect((await itemOf("Reis", "bought")).settled).toEqual({ by: null, at: new Date().toISOString() });
+    await start(day(8));
+    expect((await getList(home, old)).items.find(({ text }) => text === "Reis")).toMatchObject({ settled: { by: null }, atHome: null, isExtra: false });
+  });
+
+  test("holds no IDs of people", async () => {
+    await eat(rice, 500);
+    await start();
+    await tick("Reis");
+    const sent = JSON.stringify(await shown(home));
+    for (const secret of [home.userId, home.personId, home.householdId]) expect(sent).not.toContain(secret);
+  });
+});
+
 describe("time passing", () => {
   test("takes the food of a meal off the list once it is over", async () => {
     await eat(rice, 500, TODAY);
@@ -914,7 +1001,7 @@ describe("time passing", () => {
     await eat(rice, 500);
     await start();
     const usual = await countQueries(() => shown(home));
-    expect(usual).toBeLessThanOrEqual(9);
+    expect(usual).toBeLessThanOrEqual(12);
     clock(TODAY, "12:02");
     expect(await countQueries(() => shown(home))).toBeGreaterThan(usual);
     expect(await countQueries(() => shown(home))).toBe(usual);
@@ -1005,13 +1092,15 @@ describe("the database itself refuses", () => {
       select household_id, id, 'x', 'vorrat', ${values} from shopping_list`);
   const FOOD = "(select id from food where name = 'Reis')";
   test.each([
-    ["shopping_item_state", "state, origin, meal_ids", "'gone', 'plan', '{}'"],
+    ["shopping_item_state", "state, origin, meal_ids, settled_at", "'gone', 'plan', '{}', now()"],
     ["shopping_item_origin", "state, origin, meal_ids", "'needed', 'scan', '{}'"],
     ["shopping_item_origin", "state, origin, meal_ids", "'needed', 'manual', array[gen_random_uuid()]"],
     ["shopping_item_origin", "state, origin, meal_ids, grams, food_id", `'needed', 'manual', '{}', 5, ${FOOD}`],
     ["shopping_item_grams", "state, origin, meal_ids, grams", "'needed', 'plan', '{}', 5"],
     ["shopping_item_grams", "state, origin, meal_ids, grams, food_id", `'needed', 'plan', '{}', 0, ${FOOD}`],
     ["shopping_item_grams", "state, origin, meal_ids, grams, food_id", `'needed', 'plan', '{}', 'NaN', ${FOOD}`],
+    ["shopping_item_settled", "state, origin, meal_ids", "'bought', 'plan', '{}'"],
+    ["shopping_item_settled", "state, origin, meal_ids, settled_at", "'needed', 'plan', '{}', now()"],
     ["shopping_item_change", "state, origin, meal_ids, stock_change_id", "'needed', 'plan', '{}', (select id from stock_change)"],
   ])("%s: %s = %s", async (constraint, columns, values) => {
     await start();

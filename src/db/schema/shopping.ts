@@ -4,7 +4,7 @@ import { SECTIONS } from "../../domain/food";
 import type { Item } from "../../domain/shopping-merge";
 import { time } from "./columns";
 import { food } from "./foods";
-import { household } from "./people";
+import { household, person } from "./people";
 import { stockChange } from "./stock";
 
 const householdId = () =>
@@ -60,6 +60,9 @@ export const shoppingItem = pgTable(
     stockChangeId: uuid("stock_change_id").references(() => stockChange.id),
     /** Those that need it. A settled item keeps them, also when they are deleted. */
     mealIds: uuid("meal_ids").array().notNull(),
+    /** Who has ticked it. Null for a login that belongs to nobody any more, and for an open item. */
+    settledBy: uuid("settled_by").references(() => person.id, { onDelete: "set null" }),
+    settledAt: time("settled_at"),
     createdAt: time("created_at").notNull().defaultNow(),
   },
   (table) => [
@@ -81,9 +84,18 @@ export const shoppingItem = pgTable(
       "shopping_item_grams",
       sql`${table.grams} is null or (${table.grams} > 0 and ${table.grams} < 'Infinity' and ${table.foodId} is not null)`,
     ),
+    // A change belongs to one item only, and the stock looks it up.
+    uniqueIndex("shopping_item_one_change").on(table.stockChangeId),
+    check(
+      "shopping_item_settled",
+      sql`(${table.settledAt} is null) = (${table.state} = 'needed') and (${table.settledBy} is null or ${table.settledAt} is not null)`,
+    ),
     check("shopping_item_change", sql`${table.stockChangeId} is null or ${table.state} <> 'needed'`),
   ],
 );
+
+/** What an item loses that is needed again. */
+export const REOPENED = { state: "needed", stockChangeId: null, settledBy: null, settledAt: null } as const;
 
 /** The changes that were already made, so that a repeated request does nothing. Old ones are deleted. */
 export const shoppingOp = pgTable(
