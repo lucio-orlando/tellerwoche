@@ -29,10 +29,13 @@ export class MealSettledError extends Error {
 }
 
 /**
- * Plans a meal, or changes one. Any member may do that for everybody. Another recipe also changes the
- * leftovers that are planned of the dish, which `MealView.leftovers` lists. If another amount is cooked, they
- * stay as many servings. For settled meals there is `correctMeal`. Whoever was removed from the household can stay with a meal on a past day. Moved to today or
- * later, it is a `NotFoundError` with them, so the screen has to leave them out then.
+ * Plans a meal, or changes one. Any member may do that for everybody. For settled meals there is `correctMeal`,
+ * and for what the browser plans `saveNewMeal`.
+ *
+ * Another recipe also changes the leftovers that are planned of the dish, which `MealView.leftovers` lists. If
+ * another amount is cooked, they stay as many servings. Whoever was removed from the household can stay with a
+ * meal on a past day. Moved to today or later, it is a `NotFoundError` with them, so the screen has to leave
+ * them out then.
  */
 export async function saveMeal(ctx: MemberCtx, input: MealInput): Promise<string> {
   const meal = mealInput.parse(input);
@@ -70,7 +73,7 @@ export async function changeMeal(
   ctx: MemberCtx,
   meal: Meal,
   based: z.infer<typeof versioned>,
-  { people, evenIfSettled }: { people: People; evenIfSettled: boolean },
+  { people, evenIfSettled, newId }: { people: People; evenIfSettled: boolean; newId?: string },
 ): Promise<ChangedMeal> {
   // Also the dish that the leftover was from: more is left of that one now.
   const sources = meal.type === "leftover" ? await lockDishes(tx, ctx, either(hasId(meal.sourceMealId), based.id)) : [];
@@ -81,7 +84,7 @@ export async function changeMeal(
   const canEat = ({ personId, isRemoved }: { personId: string; isRemoved: boolean }) => !isRemoved || ateBefore.has(personId);
   if (people.length < eatersOf(meal).length || !people.every(canEat)) throw new NotFoundError();
   const parts = await partsOf(tx, ctx, meal, { people, sources, stored });
-  const id = await writeMeal(tx, ctx, meal, parts, stored);
+  const id = await writeMeal(tx, ctx, meal, parts, { stored, newId });
   await splitAutomatic(tx, sources);
   const leftovers = stored ? await lockLeftovers(tx, id) : [];
   const isSameDish = meal.type !== "recipe" || meal.recipeId === stored?.recipeId;
@@ -220,7 +223,7 @@ async function writeMeal(
   { householdId }: MemberCtx,
   { type, date, slot }: Meal,
   { columns, eaters }: Parts,
-  stored: StoredMeal | undefined,
+  { stored, newId }: { stored: StoredMeal | undefined; newId: string | undefined },
 ): Promise<string> {
   const row = { householdId, type, date, slot, ...EMPTY, ...columns };
   const [saved] = stored

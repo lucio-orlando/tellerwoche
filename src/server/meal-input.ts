@@ -56,6 +56,8 @@ const leftoverInput = z.object({
   shares: z.record(idInput, share.min(1)).refine(somebody),
 });
 const noteInput = z.object({ ...place, type: z.literal("note"), text: oneLine(MAX_NOTE), eaters: eatersInput });
+/** Of a meal that is planned for the first time, from the browser. */
+export const newMealKey = z.object({ newId: idInput, isAgain: z.boolean() });
 export const mealInput = z.discriminatedUnion("type", [recipeInput, foodInput, leftoverInput, noteInput]);
 
 export type Meal = z.infer<typeof mealInput>;

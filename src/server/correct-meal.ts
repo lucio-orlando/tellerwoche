@@ -1,12 +1,14 @@
 import { eq } from "drizzle-orm";
+import { db } from "@/db/client";
 import { plannedMeal } from "@/db/schema/plan";
 import { todayInZurich } from "@/domain/dates";
 import { usedAt } from "@/domain/planned";
 import type { MemberCtx } from "./ctx";
+import { ConflictError, NotFoundError } from "./errors";
 import { existing } from "./input";
-import { type MealInput, mealInput } from "./meal-input";
+import { type MealInput, mealInput, newMealKey } from "./meal-input";
 import { countFrom, giveBack, markCooked, renewFigures } from "./meal-settling";
-import { changeMeal, changePlan } from "./plan";
+import { changeMeal, changePlan, deleteMeal } from "./plan";
 
 /**
  * Changes a meal that may be cooked or skipped already, with the same checks as `saveMeal`. A cooked meal
@@ -35,4 +37,41 @@ export async function correctMeal(ctx: MemberCtx, input: MealInput & { id: strin
     }
     if (!isSameDish) await renewFigures(tx, ctx, leftovers.filter(({ status }) => status === "cooked").map((eaten) => eaten.id));
   });
+}
+
+/**
+ * Plans a meal under an ID from the browser. If an answer is lost, nobody knows whether the meal was saved. So
+ * the browser sends the same ID with `isAgain`, and then the meal is there once, as it was sent last. Without
+ * `isAgain` it is a try that arrives after the one that followed it, and changes nothing. Of a meal that was
+ * deleted nothing is left, so then it is planned again.
+ */
+export async function saveNewMeal(ctx: MemberCtx, input: MealInput, key: { newId: string; isAgain: boolean }): Promise<void> {
+  const meal = mealInput.parse(input);
+  const { newId, isAgain } = newMealKey.parse(key);
+  const plan = () =>
+    changePlan(ctx, meal, (tx, people) => changeMeal(tx, ctx, meal, {}, { people, evenIfSettled: false, newId }));
+  const find = async () => {
+    const [found] = await db
+      .select({ householdId: plannedMeal.householdId, type: plannedMeal.type })
+      .from(plannedMeal)
+      .where(eq(plannedMeal.id, newId));
+    return found;
+  };
+  let there = await find();
+  if (!there) {
+    try {
+      await plan();
+      return;
+    } catch (error) {
+      // The other try can have come first after all. A leftover of it then takes what this one wants.
+      there = await find();
+      if (!there) throw error;
+    }
+  }
+  if (there.householdId !== ctx.householdId) throw new NotFoundError();
+  if (!isAgain) throw new ConflictError();
+  if ((there.type === "leftover") === (meal.type === "leftover")) return correctMeal(ctx, { ...meal, id: newId, version: 1 });
+  // A leftover cannot become anything else, and nothing else a leftover.
+  await deleteMeal(ctx, newId, { version: 1, withLeftovers: false });
+  await plan();
 }
