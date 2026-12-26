@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDashed, ExternalLink, ListChecks, Pencil } from "lucide-react";
+import { ExternalLink, ListChecks, Pencil } from "lucide-react";
 import Link from "next/link";
 import { z } from "zod";
 import { ActionButton } from "@/forms/action-button";
@@ -12,7 +12,8 @@ import { buttonClass } from "@/ui/button";
 import { PageHeader } from "@/ui/page-header";
 import { Section } from "@/ui/section";
 import { archiveAction, restoreAction } from "./actions";
-import { isOpen, lineText } from "../line-text";
+import { LineSummary } from "../line-summary";
+import { isOpen } from "../line-text";
 import { Nutrition } from "../nutrition";
 import { openRecipe } from "./open-recipe";
 
@@ -72,7 +73,7 @@ function NutritionSection({ recipe, i18n }: { recipe: RecipeView; i18n: I18n }) 
   const { t } = i18n;
   return (
     <Section title={recipe.perServing ? t.nutrition.perServing : t.nutrition.wholeRecipe}>
-      <Nutrition total={recipe.perServing ?? recipe.total} uncertain={recipe.uncertain} i18n={i18n} />
+      <Nutrition recipe={recipe} i18n={i18n} />
       {!recipe.perServing && <p className="text-muted">{t.nutrition.needsServings}</p>}
     </Section>
   );
@@ -87,21 +88,11 @@ function Ingredients({ recipe, i18n }: { recipe: RecipeView; i18n: I18n }) {
     <Section title={t.recipe.ingredients}>
       {recipe.ingredients.length > 0 ? (
         <ul className="grid gap-3.5">
-          {recipe.ingredients.map((line) => {
-            const Icon = isOpen(line) ? CircleDashed : CircleCheck;
-            return (
-              <li key={line.id} className="flex gap-3">
-                <Icon className={`mt-0.5 size-5 shrink-0 ${isOpen(line) ? "text-muted" : "text-enamel"}`} aria-hidden="true" />
-                <span className="min-w-0">
-                  <span className="block">{line.originalLine}</span>
-                  <span className="block text-sm text-muted">
-                    {line.uncertain && `${t.review.suggestion}: `}
-                    {lineText(line, i18n)}
-                  </span>
-                </span>
-              </li>
-            );
-          })}
+          {recipe.ingredients.map((line) => (
+            <li key={line.id} className="flex gap-3">
+              <LineSummary line={line} i18n={i18n} />
+            </li>
+          ))}
         </ul>
       ) : (
         <p className="text-muted">{t.recipe.noIngredients}</p>

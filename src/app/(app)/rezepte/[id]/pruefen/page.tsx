@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { startOfNextMonth } from "@/domain/dates";
-import { fill, formatDate } from "@/i18n/format";
+import { fill } from "@/i18n/format";
 import { getAi } from "@/server/ai/provider";
 import { requireMember } from "@/server/ctx";
 import { getFoods } from "@/server/foods";
 import { getI18n } from "@/server/i18n";
 import { PageHeader } from "@/ui/page-header";
+import { aiFacts } from "../../ai-facts";
 import { toOption } from "../../food-option";
 import { Nutrition } from "../../nutrition";
 import { openRecipe } from "../open-recipe";
@@ -28,13 +28,12 @@ export default async function ReviewPage({ params, searchParams }: PageProps) {
   const ctx = await requireMember();
   const recipe = await openRecipe(ctx, params);
   const i18n = await getI18n();
-  const { t, locale } = i18n;
+  const { t } = i18n;
   const { ai, cut } = query.parse(await searchParams);
   const foods = await getFoods(ctx, recipe.ingredients.flatMap(({ foodId }) => foodId ?? []));
   const isUnread = recipe.ingredients.some((line) => line.isUnread);
   const hasAi = getAi(ctx) !== null;
-  const date = formatDate(startOfNextMonth(new Date()), locale, { day: "numeric", month: "long" });
-  const problem = isUnread && (hasAi ? ai && fill(t.errors[PROBLEMS[ai]], { date }) : t.review.aiOff);
+  const problem = isUnread && (hasAi ? ai && fill(t.errors[PROBLEMS[ai]], await aiFacts()) : t.review.aiOff);
   return (
     <>
       <PageHeader title={t.review.title} text={recipe.title} back={{ href: `/rezepte/${recipe.id}`, label: t.review.back }} />
@@ -46,9 +45,7 @@ export default async function ReviewPage({ params, searchParams }: PageProps) {
             <Notice recipeId={recipe.id} texts={[cut && t.review.isCut, problem].flatMap((text) => text || [])} canRetry={isUnread && hasAi} />
           )
         }
-        nutrition={
-          <Nutrition total={recipe.perServing ?? recipe.total} uncertain={recipe.uncertain} i18n={i18n} />
-        }
+        nutrition={<Nutrition recipe={recipe} i18n={i18n} />}
       />
     </>
   );

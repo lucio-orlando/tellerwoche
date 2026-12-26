@@ -65,7 +65,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
 }
 
 function RecipeRow({ recipe, i18n }: { recipe: RecipeSummary; i18n: I18n }) {
-  const { id, title, imageId, servings, perServing, uncertain } = recipe;
+  const { id, title, imageId, servings, perServing, uncertain, hasIngredients } = recipe;
   const { t, locale } = i18n;
   const whole = (value: number) => formatNumber(value, locale, { maximumFractionDigits: 0 });
   return (
@@ -74,7 +74,7 @@ function RecipeRow({ recipe, i18n }: { recipe: RecipeSummary; i18n: I18n }) {
         <RecipePicture imageId={imageId} className="size-18 shrink-0 rounded-control" />
         <span className="grid min-w-0 grow gap-0.5">
           <span className="font-semibold">{title}</span>
-          {perServing ? (
+          {hasIngredients && perServing ? (
             <>
               <span className="text-sm text-muted">
                 {fill(t.goals.amounts.kcal, { amount: whole(perServing.macros.kcal) })}
@@ -86,7 +86,7 @@ function RecipeRow({ recipe, i18n }: { recipe: RecipeSummary; i18n: I18n }) {
               <Doubts missing={perServing.missing} uncertain={uncertain} i18n={i18n} />
             </>
           ) : (
-            <span className="text-sm text-muted">{t.recipes.noServings}</span>
+            <span className="text-sm text-muted">{hasIngredients ? t.recipes.noServings : t.recipes.noIngredients}</span>
           )}
         </span>
         <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />

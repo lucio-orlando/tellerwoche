@@ -10,10 +10,13 @@ const FRACTIONS = [
 /** An amount for a field: `readAmount` reads the same amount back. */
 export const writeAmount = (quantity: Quantity, locale: Locale): string => write(quantity, locale, false);
 
+/** Half a pack is still "pack". */
+export const isSingular = (quantity: NonNullable<Quantity>): boolean => quantity.max <= 1;
+
 /** An amount with its unit, for reading. */
 export function amountText(quantity: NonNullable<Quantity>, unit: Unit | null, { locale, t }: I18n): string {
   const { one, other } = t.units[unit ?? "stueck"];
-  return `${write(quantity, locale, true)} ${quantity.max <= 1 ? one : other}`;
+  return `${write(quantity, locale, true)} ${isSingular(quantity) ? one : other}`;
 }
 
 function write(quantity: Quantity, locale: Locale, useGrouping: boolean): string {

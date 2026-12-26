@@ -92,7 +92,7 @@ describe("nutrition", () => {
     const id = await create(lines(), { servings: null, servingsText: "1 Kuchen" });
     const recipe = await getRecipe(home, id);
     expect(recipe).toMatchObject({ servings: null, servingsText: "1 Kuchen", perServing: null });
-    expect(await listRecipes(home)).toMatchObject([{ servings: null, perServing: null }]);
+    expect(await listRecipes(home)).toMatchObject([{ servings: null, perServing: null, hasIngredients: true }]);
     await saveRecipe(home, { ...recipe, servings: 8 });
     expect((await getRecipe(home, id)).perServing!.macros.kcal).toBeCloseTo(recipe.total.macros.kcal / 8);
   });
@@ -122,6 +122,11 @@ describe("answering a line", () => {
     expect((await only(id)).grams).toBeCloseTo(60);
     expect((await only(other)).grams).toBeCloseTo(60);
     expect(await getPortions(neighbours, parsley)).not.toContainEqual({ unit: "packung", grams: 30 });
+  });
+
+  test("the list says when a recipe has no ingredients, as 0 kcal would look like a value", async () => {
+    await saveRecipe(home, { title: "Idee", servings: 2, steps: [] });
+    expect(await listRecipes(home)).toMatchObject([{ title: "Idee", hasIngredients: false }]);
   });
 
   test.each([

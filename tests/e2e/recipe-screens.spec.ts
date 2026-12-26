@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { plural } from "@/i18n/format";
 import type { Locale } from "@/i18n/locale";
+import { saveRecipe } from "@/server/recipes";
 import { picture } from "../pictures";
 import { db } from "./db";
 import { everywhere, type Visit } from "./everywhere";
@@ -106,6 +107,48 @@ test("the review looks right from the first question to the end", async ({ brows
     await page.getByRole("button", { name: t.review.noAmount, exact: true }).click();
     await expect(page.getByRole("heading", { name: t.review.allDone })).toBeVisible();
     await check("review-done");
+  });
+});
+
+test("what the app is not sure about looks right", async ({ browser }) => {
+  await everywhere(browser, async (visit) => {
+    const { page, t, check } = visit;
+    await signedIn(visit);
+    await db`truncate recipe, food_name cascade`;
+    await db`delete from food_portion where household_id is not null`;
+    const butter = { ...LEEK_PIE.lines["2 dl Rahm"], quantity: { min: 100, max: 100 }, unit: "g", foodName: "Butter", note: "und 200 g Zucker" } as const;
+    const lines = { "100 g Butter und 200 g Zucker": butter, "1 Packung Petersilie": LEEK_PIE.lines["1 Packung Petersilie"] };
+    const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, servings: null, lines });
+    await db`update recipe set servings_text = '6' where id = ${id}`;
+    await page.goto(`/rezepte/${id}`);
+    await expect(page.getByRole("heading", { name: LEEK_PIE.title, level: 1 })).toBeVisible();
+    await check("recipe-note");
+    await page.goto(`/rezepte/${id}/pruefen`);
+    await expect(page.getByLabel(t.recipeForm.servings)).toHaveValue("6");
+    await check("review-servings-guess");
+    await page.getByRole("button", { name: t.actions.save }).click();
+    await expect(page.getByRole("heading", { name: t.review.servingsTitle })).toHaveCount(0);
+    await check("review-note");
+    await page.getByRole("button", { name: t.review.accept }).click();
+    await expect(page.getByRole("heading", { name: "1 Packung Petersilie", level: 2 })).toBeFocused();
+    const weight = page.getByRole("textbox", { name: / g\?$/ });
+    await weight.fill("6000");
+    await page.getByRole("button", { name: t.review.save }).click();
+    await expect(weight).toBeFocused();
+    await expect(weight).toHaveAttribute("aria-invalid", "true");
+    await check("review-unusual-weight");
+
+    const empty = await saveRecipe(kitchen.ctx, { title: "Idee", servings: 2, steps: [] });
+    await page.goto(`/rezepte/${empty}`);
+    await expect(page.getByText(t.nutrition.needsIngredients)).toBeVisible();
+    await check("recipe-empty");
+    await page.goto("/rezepte/neu/selbst");
+    await page.getByLabel(t.recipeForm.title).fill("Fladen");
+    await page.context().setOffline(true);
+    await page.getByRole("button", { name: t.recipeForm.submit }).click();
+    await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.noConnection);
+    await page.context().setOffline(false);
+    await check("write-recipe-offline");
   });
 });
 

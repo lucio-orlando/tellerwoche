@@ -1,14 +1,17 @@
 import { CircleDashed, TriangleAlert } from "lucide-react";
-import type { Total } from "@/domain/nutrition";
 import type { I18n } from "@/i18n/client";
 import { fill, formatNumber, plural } from "@/i18n/format";
+import type { RecipeView } from "@/server/recipes";
 
-type NutritionProps = { total: Total; uncertain: number; i18n: I18n };
+type NutritionProps = { recipe: Pick<RecipeView, "ingredients" | "total" | "perServing" | "uncertain">; i18n: I18n };
 
-/** Energy first, then the rest. What is missing or only a guess stands right below, never hidden. */
-export function Nutrition({ total: { macros, missing }, uncertain, i18n }: NutritionProps) {
+/** Per serving if possible. Energy first, then the rest. What is missing or only a guess stands right below, never hidden. */
+export function Nutrition({ recipe: { ingredients, total, perServing, uncertain }, i18n }: NutritionProps) {
   const { t, locale } = i18n;
+  const { macros, missing } = perServing ?? total;
   const whole = (value: number) => formatNumber(value, locale, { maximumFractionDigits: 0 });
+  // 0 kcal would be a value, and wrong.
+  if (ingredients.length === 0) return <p className="text-muted">{t.nutrition.needsIngredients}</p>;
   return (
     <div className="grid gap-4">
       <dl className="grid grid-cols-3 gap-x-4 gap-y-3">

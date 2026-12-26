@@ -5,7 +5,7 @@ import { readAmount, readLine } from "@/domain/ingredient-line";
 import { hasNoValues } from "@/domain/nutrition";
 import { GRAMS, type Quantity, toGrams, type Unit, UNITS } from "@/domain/units";
 import type { FormState } from "@/forms/form-state";
-import { amountText, writeAmount } from "@/i18n/amount";
+import { amountText, isSingular, writeAmount } from "@/i18n/amount";
 import { useI18n } from "@/i18n/client";
 import { fill, formatNumber } from "@/i18n/format";
 import type { IngredientView } from "@/server/recipes";
@@ -35,14 +35,19 @@ export function LineForm({ line, food, onFood, canRename, state, isPending, onSu
   const read = line.status === "unresolved" && !line.quantity ? readLine(line.originalLine) : line;
   const [quantity, setQuantity] = useState(writeAmount(read.quantity, locale));
   const [unit, setUnit] = useState<Unit | null>(read.unit);
-  const [grams, setGrams] = useState("");
   const [originalLine, setOriginalLine] = useState(line.originalLine);
-  const [isWeighing, setIsWeighing] = useState(false);
+  // A weight belongs to what was weighed: with another food, amount or unit, it is asked for again.
+  const weighed = [food?.id, quantity, unit].join("|");
+  const [weight, setWeight] = useState<{ weighed: string; grams: string }>();
+  const grams = weight?.weighed === weighed ? weight.grams : undefined;
+  const setGrams = (typed: string) => setWeight({ weighed, grams: typed });
+  // The weight that the app has asked about. The second time, somebody has read the question.
+  const [sent, setSent] = useState<string>();
   const amount = readAmount(quantity) ?? null;
   const known = food && toGrams(amount, unit, food.portions);
-  const needsWeight = food !== null && !hasNoValues(food.per100g) && (isWeighing || known === null) && !isMetric(amount, unit);
+  const needsWeight = food !== null && !hasNoValues(food.per100g) && (grams !== undefined || known === null) && !isMetric(amount, unit);
 
-  const message = state.error && t.errors[state.error];
+  const message = state.error && fill(t.errors[state.error], state.facts ?? {});
   const wrong = state.fields ?? (state.error === "foodMissing" ? ["food"] : []);
   const errorAt = (name: string) => (wrong.includes(name) ? message : undefined);
   return (
@@ -52,7 +57,10 @@ export function LineForm({ line, food, onFood, canRename, state, isPending, onSu
         event.preventDefault();
         if (isPending) return;
         const fields = { originalLine, quantity, unit: unit ?? "", foodId: food?.id ?? "" };
-        onSubmit(needsWeight ? { ...fields, grams } : fields);
+        if (!needsWeight) return onSubmit(fields);
+        const isWeightSure = state.error === "unusualWeight" && sent === `${weighed}|${grams}`;
+        setSent(`${weighed}|${grams}`);
+        onSubmit({ ...fields, grams: grams ?? "", ...(isWeightSure && { isWeightSure: "yes" }) });
       }}
     >
       {canRename && (
@@ -92,12 +100,12 @@ export function LineForm({ line, food, onFood, canRename, state, isPending, onSu
       </div>
       {needsWeight ? (
         <TextField
-          label={amount ? fill(t.review.weightOf, { amount: amountText(amount, unit, i18n) }) : t.review.weight}
+          label={amount ? fill(t.review.weightOf[isSingular(amount) ? "one" : "other"], { amount: amountText(amount, unit, i18n) }) : t.review.weight}
           hint={amount ? t.review.weightHint : undefined}
           inputMode="decimal"
           autoComplete="off"
           maxLength={10}
-          value={grams}
+          value={grams ?? ""}
           onChange={(event) => setGrams(event.target.value)}
           error={errorAt("grams")}
         />
@@ -108,10 +116,7 @@ export function LineForm({ line, food, onFood, canRename, state, isPending, onSu
             {fill(t.review.weighs, { amount: gramsText(known, i18n) })}
             <button
               type="button"
-              onClick={() => {
-                setGrams(formatNumber(known, locale, { useGrouping: false, maximumFractionDigits: 1 }));
-                setIsWeighing(true);
-              }}
+              onClick={() => setGrams(formatNumber(known, locale, { useGrouping: false, maximumFractionDigits: 1 }))}
               className="min-h-11 font-medium text-enamel underline-offset-4 hover:underline"
             >
               {t.review.changeWeight}

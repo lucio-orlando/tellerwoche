@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, CircleCheck, CircleDashed } from "lucide-react";
+import { ChevronRight, CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { useI18n } from "@/i18n/client";
@@ -10,7 +10,8 @@ import { buttonClass } from "@/ui/button";
 import { List } from "@/ui/list";
 import { Section } from "@/ui/section";
 import type { FoodOption } from "../../food-option";
-import { isOpen, lineText } from "../../line-text";
+import { LineSummary } from "../../line-summary";
+import { isOpen } from "../../line-text";
 import { AddLine } from "./add-line";
 import { LineCard } from "./line-card";
 import { ServingsForm } from "./servings-form";
@@ -96,28 +97,18 @@ function LineList({ title, lines, onChoose }: LineListProps) {
     <section>
       <h2 className="mb-2 px-1 text-base">{title}</h2>
       <List>
-        {lines.map((line) => {
-          const Icon = isOpen(line) ? CircleDashed : CircleCheck;
-          return (
-            <li key={line.id}>
-              <button
-                type="button"
-                onClick={() => onChoose(line.id)}
-                className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left -outline-offset-4 hover:bg-enamel-soft wide:px-5"
-              >
-                <Icon className={`size-5 shrink-0 ${isOpen(line) ? "text-muted" : "text-enamel"}`} aria-hidden="true" />
-                <span className="min-w-0 grow">
-                  <span className="block font-medium">{line.originalLine}</span>
-                  <span className="block text-sm text-muted">
-                    {line.uncertain && `${i18n.t.review.suggestion}: `}
-                    {lineText(line, i18n)}
-                  </span>
-                </span>
-                <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
-              </button>
-            </li>
-          );
-        })}
+        {lines.map((line) => (
+          <li key={line.id}>
+            <button
+              type="button"
+              onClick={() => onChoose(line.id)}
+              className="flex min-h-16 w-full items-start gap-3 px-4 py-2.5 text-left -outline-offset-4 hover:bg-enamel-soft wide:px-5"
+            >
+              <LineSummary line={line} i18n={i18n} />
+              <ChevronRight className="size-5 shrink-0 self-center text-muted" aria-hidden="true" />
+            </button>
+          </li>
+        ))}
       </List>
     </section>
   );

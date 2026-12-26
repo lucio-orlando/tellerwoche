@@ -58,7 +58,10 @@ export type RecipeView = {
   uncertain: number;
 };
 
-export type RecipeSummary = Pick<RecipeView, "id" | "title" | "imageId" | "servings" | "perServing" | "uncertain">;
+export type RecipeSummary = Pick<RecipeView, "id" | "title" | "imageId" | "servings" | "perServing" | "uncertain"> & {
+  /** Without any, the nutrition of 0 says nothing. */
+  hasIngredients: boolean;
+};
 
 /** A line of a new recipe. What nobody could read stays "unresolved". */
 export type NewLine = {
@@ -121,8 +124,8 @@ export async function listRecipes(ctx: MemberCtx, search = ""): Promise<RecipeSu
   const words = search.slice(0, MAX_TITLE).toLowerCase().split(/\s+/).filter(Boolean);
   const isFound = words.map((word) => sql`strpos(lower(${recipe.title}), ${word}) > 0`);
   const recipes = await loadRecipes(ctx, and(isNull(recipe.archivedAt), ...isFound));
-  return recipes.map(({ id, title, imageId, servings, perServing, uncertain }) => ({
-    id, title, imageId, servings, perServing, uncertain,
+  return recipes.map(({ id, title, imageId, servings, perServing, uncertain, ingredients }) => ({
+    id, title, imageId, servings, perServing, uncertain, hasIngredients: ingredients.length > 0,
   }));
 }
 

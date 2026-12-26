@@ -456,7 +456,7 @@ export const es: Messages = {
     amount: "Cantidad",
     unit: "Unidad",
     weight: "Peso en g",
-    weightOf: "¿Cuánto pesa {amount} en g?",
+    weightOf: { one: "¿Cuánto pesa {amount} en g?", other: "¿Cuánto pesan {amount} en g?" },
     weightHint: "Basta con una estimación. El hogar recuerda el peso, y vale para todas las recetas.",
     weighs: "Peso: {amount}",
     changeWeight: "Cambiar peso",

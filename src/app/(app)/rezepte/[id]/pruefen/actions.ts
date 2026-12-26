@@ -6,10 +6,10 @@ import { readAmount } from "@/domain/ingredient-line";
 import { UNITS } from "@/domain/units";
 import { afterConflict } from "@/forms/after-conflict";
 import { answer, decimalNumber, errorCodeOf, type FormState, text, wholeNumber } from "@/forms/form-state";
-import { writeAmount } from "@/i18n/amount";
+import { amountText, writeAmount } from "@/i18n/amount";
 import type { ErrorCode } from "@/messages";
 import { type MemberCtx, requireMember } from "@/server/ctx";
-import { NotFoundError } from "@/server/errors";
+import { NotFoundError, UnusualWeightError } from "@/server/errors";
 import { createFood, getFoods } from "@/server/foods";
 import { getI18n } from "@/server/i18n";
 import { retrySplit } from "@/server/import/import-recipe";
@@ -19,6 +19,7 @@ import {
 } from "@/server/recipes";
 import { aiFacts } from "../../ai-facts";
 import { type FoodOption, toOption } from "../../food-option";
+import { gramsText } from "../../line-text";
 
 const NO_AI = { off: "aiOff", failed: "aiFailed", day: "aiDay", month: "aiMonth" } as const;
 
@@ -75,6 +76,7 @@ export async function saveIngredientAction(_previous: FormState, form: FormData)
       unit: UNITS.find((unit) => unit === text(form, "unit")) ?? null,
       foodId,
       grams: decimalNumber(text(form, "grams")),
+      isWeightSure: text(form, "isWeightSure") === "yes",
       status: "ok",
     };
   });
@@ -83,13 +85,14 @@ export async function saveIngredientAction(_previous: FormState, form: FormData)
 /** An answer with one tap: the suggestion is right, there is no amount, or it does not count. */
 export async function answerIngredientAction(_previous: FormState, form: FormData): Promise<FormState> {
   const ctx = await requireMember();
-  return changeLine(ctx, form, ({ originalLine, quantity, unit, foodId }) => ({
+  const state = await changeLine(ctx, form, ({ originalLine, quantity, unit, foodId }) => ({
     originalLine,
     quantity,
     unit,
     foodId: text(form, "foodId") || foodId,
     status: text(form, "status") as IngredientStatus,
   }));
+  return withoutInput(state);
 }
 
 /** `version` is the one on the screen. If the line was changed since, nothing is saved. */
@@ -99,12 +102,27 @@ async function changeLine(ctx: MemberCtx, form: FormData, change: (line: Ingredi
     const { ingredients } = await getRecipe(ctx, recipeId);
     const line = ingredients.find(({ id }) => id === text(form, "id"));
     if (!line) throw new NotFoundError();
-    await saveIngredient(ctx, recipeId, { ...change(line), id: line.id, version: Number(text(form, "version")) });
+    try {
+      await saveIngredient(ctx, recipeId, { ...change(line), id: line.id, version: Number(text(form, "version")) });
+    } catch (error) {
+      if (error instanceof UnusualWeightError) return askAboutWeight(error);
+      throw error;
+    }
     refresh();
     return {};
   });
   return afterConflict(state);
 }
+
+async function askAboutWeight({ unit, grams }: UnusualWeightError): Promise<FormState> {
+  const i18n = await getI18n();
+  const facts = { unit: amountText({ min: 1, max: 1 }, unit, i18n), weight: gramsText(grams, i18n) };
+  return { error: "unusualWeight", fields: ["grams"], facts };
+}
+
+/** After a tap, nothing was typed that could still apply. */
+const withoutInput = (state: FormState): FormState =>
+  state.error === "conflict" ? { ...state, error: "changedMeanwhile" } : state;
 
 export type AddedState = FormState & { id?: string };
 
@@ -128,7 +146,7 @@ export async function removeIngredientAction(_previous: FormState, form: FormDat
     refresh();
     return {};
   });
-  return afterConflict(state);
+  return withoutInput(afterConflict(state));
 }
 
 export type OwnFoodState = FormState & { food?: FoodOption };

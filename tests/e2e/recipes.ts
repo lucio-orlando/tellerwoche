@@ -52,7 +52,8 @@ export async function importRecipe(
   const recipe = { title, servings, ingredientLines: Object.keys(lines), steps, imageUrl: null };
   const ai: RecipeAi = fakeAi({ recipe, lines });
   const fetch = () => Promise.reject(new Error("Nothing to fetch"));
-  const result = await importFromText(ctx, title, { link, tools: { fetch, ai } });
+  const text = [title, servings && `Zutaten für ${servings} Personen`, ...recipe.ingredientLines, "Zubereitung", ...steps].join("\n");
+  const result = await importFromText(ctx, text, { link, tools: { fetch, ai } });
   if (!("recipeId" in result)) throw new Error(result.failed);
   return result.recipeId;
 }

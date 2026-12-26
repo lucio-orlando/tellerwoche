@@ -464,7 +464,7 @@ export const deCH = {
     amount: "Menge",
     unit: "Einheit",
     weight: "Gewicht in g",
-    weightOf: "Was wiegt {amount} in g?",
+    weightOf: { one: "Was wiegt {amount} in g?", other: "Was wiegen {amount} in g?" },
     weightHint: "Geschätzt reicht. Der Haushalt merkt sich das Gewicht, und es gilt in allen Rezepten.",
     weighs: "Gewicht: {amount}",
     changeWeight: "Gewicht ändern",

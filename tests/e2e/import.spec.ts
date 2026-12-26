@@ -5,7 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { fill, plural } from "@/i18n/format";
 import { messages } from "@/messages";
 import { createFood } from "@/server/foods";
-import { getRecipe, saveIngredient } from "@/server/recipes";
+import { getRecipe, saveIngredient, saveRecipe } from "@/server/recipes";
 import { picture } from "../pictures";
 import { db } from "./db";
 import { signIn } from "./household";
@@ -94,6 +94,60 @@ test("a suggestion is accepted with one tap, and only then counts as certain", a
   expect(ingredients[1]).toMatchObject({ foodName: "Rindshackfleisch", uncertain: false, grams: 300 });
 });
 
+test("a second food in a line is named, and what the AI read into the text is asked about", async ({ page }) => {
+  const line = "100 g Butter und 200 g Zucker";
+  const butter = { ...LEEK_PIE.lines["500 g Lauch, in Ringen"], quantity: { min: 100, max: 100 }, foodName: "Butter", note: "und 200 g Zucker" };
+  const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, servings: null, lines: { [line]: butter } });
+  await db`update recipe set servings_text = '6' where id = ${id}`;
+  const note = page.getByText(fill(t.review.note, { note: butter.note }));
+  await page.goto(`/rezepte/${id}`);
+  await expect(note).toBeVisible();
+  await page.goto(`/rezepte/${id}/pruefen`);
+  await expect(card(page, line)).toBeVisible();
+  await expect(note).toBeVisible();
+  const servings = page.getByLabel(t.recipeForm.servings);
+  await expect(servings).toHaveValue("6");
+  await expect(servings).toHaveAccessibleDescription(fill(t.review.servingsGuess, { count: "6" }));
+  await page.getByRole("button", { name: t.actions.save }).click();
+  await expect(page.getByRole("heading", { name: t.review.servingsTitle })).toHaveCount(0);
+  expect((await getRecipe(kitchen.ctx, id)).servings).toBe(6);
+});
+
+test("a weight counts for what was weighed, and an unusual one is asked about once", async ({ page }) => {
+  const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, lines: { "1 Packung Petersilie": LEEK_PIE.lines["1 Packung Petersilie"] } });
+  await page.goto(`/rezepte/${id}/pruefen`);
+  await page.getByLabel("Was wiegt 1 Packung in g?").fill("30");
+  await page.getByLabel(t.review.amount).fill("2");
+  const weight = page.getByLabel("Was wiegen 2 Packungen in g?");
+  await expect(weight).toHaveValue("");
+  await weight.fill("60");
+  await page.getByLabel(t.review.unit).selectOption("dose");
+  await expect(page.getByLabel(/Was wiegen 2 .* in g/)).toHaveValue("");
+  await page.getByLabel(t.review.unit).selectOption("packung");
+  await weight.fill("60000");
+  const save = page.getByRole("button", { name: t.review.save });
+  await save.click();
+  await expect(weight).toHaveAccessibleDescription(/Dann wiegt 1 Packung 30’000 g/);
+  // Another slip is a new question.
+  await weight.fill("50000");
+  await save.click();
+  await expect(weight).toHaveAccessibleDescription(/Dann wiegt 1 Packung 25’000 g/);
+  await save.click();
+  await expect(page.getByRole("heading", { name: t.review.allDone })).toBeVisible();
+  expect((await getRecipe(kitchen.ctx, id)).ingredients[0]!.grams).toBeCloseTo(50000);
+});
+
+test("a recipe without ingredients shows no nutrition", async ({ page }) => {
+  const id = await saveRecipe(kitchen.ctx, { title: "Idee", servings: 2, steps: [] });
+  await page.goto("/rezepte");
+  await expect(page.getByRole("link", { name: /Idee/ })).toContainText(t.recipes.noIngredients);
+  for (const path of ["", "/pruefen"]) {
+    await page.goto(`/rezepte/${id}${path}`);
+    await expect(page.getByText(t.nutrition.needsIngredients)).toBeVisible();
+    await expect(page.getByRole("definition")).toHaveCount(0);
+  }
+});
+
 test("a food of one's own needs all values, and a second look if they are all 0", async ({ page }) => {
   const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, lines: { "2 EL Zauberpulver": LEEK_PIE.lines["2 EL Zauberpulver"] } });
   await page.goto(`/rezepte/${id}/pruefen`);
@@ -132,6 +186,17 @@ test("two people at the same line: nothing is overwritten without being seen", a
   await page.getByRole("button", { name: t.review.save }).click();
   await expect(card(page, "1 Packung Petersilie")).toBeFocused();
   expect((await getRecipe(kitchen.ctx, id)).ingredients[1]).toMatchObject({ quantity: { min: 250, max: 250 } });
+});
+
+test("after a tap, nobody hears about input that they never typed", async ({ page }) => {
+  const id = await importRecipe(kitchen.ctx, LEEK_PIE);
+  await page.goto(`/rezepte/${id}/pruefen`);
+  await expect(card(page, "300 g Hackfleisch")).toBeVisible();
+  const line = (await getRecipe(kitchen.ctx, id)).ingredients[1]!;
+  await saveIngredient(kitchen.ctx, id, { ...line, quantity: { min: 400, max: 400 } });
+  await page.getByRole("button", { name: t.review.accept }).click();
+  await expect(alertOf(page)).toHaveText(t.errors.changedMeanwhile);
+  await expect(page.getByText("Jetzt gespeichert: Rindshackfleisch · 400 g")).toBeVisible();
 });
 
 test("lines can be added, postponed and removed", async ({ page }) => {
