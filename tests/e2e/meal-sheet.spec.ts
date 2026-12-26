@@ -37,6 +37,8 @@ const sheet = (page: Page) => page.getByRole("dialog");
 const dish = (page: Page, name = "Dienstag") => day(page, name).getByRole("button", { name: /Älplermagronen/ });
 const press = (scope: Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" }).click();
 const group = (page: Page, name: string) => sheet(page).getByRole("group", { name });
+/** What the week says for a moment after a change. */
+const note = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
 const isClosed = (page: Page) => expect(sheet(page)).toHaveCount(0);
 const written = (date: string) => formatDate(new Date(`${date}T12:00:00Z`), "de-CH", { weekday: "long", day: "numeric", month: "long" });
 
@@ -347,7 +349,7 @@ test("a dish is cooked, skipped and planned again", async ({ page }) => {
   await expect(status.getByRole("button", { name: t.plan.planned })).toHaveAttribute("aria-pressed", "true");
   await press(status, t.week.cooked);
   await isClosed(page);
-  await expect(page.getByRole("status").filter({ hasText: fill(t.plan.done.usedStock, { done: "Gekocht: Dienstag, Abendessen" }) })).toBeVisible();
+  await expect(note(page, fill(t.plan.done.usedStock, { done: "Gekocht: Dienstag, Abendessen" }))).toBeVisible();
   await expect(dish(page)).toContainText(t.week.cooked);
 
   // Its leftovers cannot stay without it.
@@ -361,6 +363,7 @@ test("a dish is cooked, skipped and planned again", async ({ page }) => {
   await press(status, t.week.skipped);
   await press(question, t.plan.skip);
   await isClosed(page);
+  await expect(note(page, fill(t.plan.done.gaveBack, { done: "Ausgefallen: Dienstag, Abendessen" }))).toBeVisible();
   await expect(dish(page)).toContainText(t.week.skipped);
   await expect(dish(page, "Mittwoch")).toHaveCount(0);
   await expect(day(page, "Dienstag").getByRole("definition")).toHaveCount(0);
@@ -370,8 +373,18 @@ test("a dish is cooked, skipped and planned again", async ({ page }) => {
   await expect(sheet(page).getByRole("button", { name: t.plan.planLeftover })).toHaveCount(0);
   await press(status, t.plan.planned);
   await isClosed(page);
+  // Nothing had come off the stock this time.
+  await expect(note(page, "Eingeplant: Dienstag, Abendessen")).toHaveText("Eingeplant: Dienstag, Abendessen");
   await expect(dish(page)).not.toContainText(t.week.skipped);
   expect(await db`select status from planned_meal`).toEqual([{ status: "planned" }]);
+});
+
+test("a dish that was not cooked after all says that its food is back", async ({ page }) => {
+  await setMealStatus(kitchen.ctx, await cook(), "cooked", { version: 1, removeLeftovers: false });
+  await page.goto(weekUrl);
+  await dish(page).click();
+  await press(group(page, t.plan.status), t.plan.planned);
+  await expect(note(page, fill(t.plan.done.gaveBack, { done: "Eingeplant: Dienstag, Abendessen" }))).toBeVisible();
 });
 
 test("marking a meal keeps what was changed and not saved yet", async ({ page }) => {

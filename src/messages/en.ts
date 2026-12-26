@@ -160,6 +160,7 @@ export const en: Messages = {
       planned: "Planned: {when}", saved: "Saved: {when}", removed: "Deleted: {title}",
       cooked: "Cooked: {when}", eaten: "Eaten: {when}", skipped: "Skipped: {when}",
       usedStock: "{done}. What it used is off your stock.",
+      gaveBack: "{done}. What it used is back in your stock.",
     },
   },
   shopping: {

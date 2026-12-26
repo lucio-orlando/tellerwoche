@@ -79,7 +79,8 @@ export function EditStep({
       return onMarked(stored!);
     }
     const done = fill(doneText(status, meal!, i18n), { when: whenText(meal!, i18n, monday) });
-    onDone({ message: stored!.usedStock ? fill(t.plan.done.usedStock, { done }) : done, date: meal!.date });
+    const form = stored!.usedStock ? t.plan.done.usedStock : meal!.usedStock ? t.plan.done.gaveBack : "{done}";
+    onDone({ message: fill(form, { done }), date: meal!.date });
   };
   const timed = useTimedAction();
   const act = async (kind: Act, fields: Record<string, string>) => {

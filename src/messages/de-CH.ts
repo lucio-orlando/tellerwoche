@@ -162,6 +162,7 @@ export const deCH = {
       planned: "Eingeplant: {when}", saved: "Gespeichert: {when}", removed: "Gelöscht: {title}",
       cooked: "Gekocht: {when}", eaten: "Gegessen: {when}", skipped: "Ausgefallen: {when}",
       usedStock: "{done}. Was es brauchte, ist vom Vorrat abgezogen.",
+      gaveBack: "{done}. Was abgezogen war, ist wieder im Vorrat.",
     },
   },
   /** The shopping list. */
