@@ -870,5 +870,6 @@ test("which state is chosen can be told in forced colours, and a doubtful one is
   const [surface, text] = await cheese.evaluate(coloursOf);
   expect(surface).not.toBe(highlight[0]);
   expect(text).toBe(plain);
-  if (process.env.SCREENS) await page.screenshot({ path: `${process.env.SCREENS}/stock-forced-colours.png`, fullPage: true });
+  await cheese.scrollIntoViewIfNeeded();
+  if (process.env.SCREENS) await page.screenshot({ path: `${process.env.SCREENS}/stock-forced-colours.png` });
 });
