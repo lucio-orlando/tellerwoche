@@ -2,14 +2,23 @@ import { textLines } from "./html";
 
 /** Numbers and all that can join them, so that no part of "1'000", "1 1/2" or "30 x 40" passes for a whole. */
 const NUMBERS = String.raw`\d+(?:(?: ?(?:[-‐-―−/x×]|bis|oder|to|or|a|à|o) ?|[ .,'’])\d+)*`;
-const PERSONS = "pers|portion|port\\b|serving|people|gäste|raci|porci|comensal";
+const PERSONS = "pers|portion|port\\b|serving|people|gäste|raci|porci|comensal|erwachsene";
 const PIECES = "stück|stueck|stk|scheibe|piece|slice|unidad|pieza";
-const COUNTED = new RegExp(String.raw`(?<![\d½¼¾])(${NUMBERS}) ?(?:(${PERSONS})|${PIECES})`, "giu");
-/** Nothing but the number, as in "Für 4", "Serves 6" or "Portionen: 4". */
-const BARE = new RegExp(
-  String.raw`^(?:(?:für|ca|circa|etwa|ergibt|serves|makes|for|about|para|(?:${PERSONS})\p{L}*)[ .:]+)*(${NUMBERS})$`,
-  "iu",
+/** Before "Portionen", these tell the size of one, or that the number is for each, or for a dozen. */
+const NO_ADJECTIVE = [
+  "(?:[kmcd]?[glm]|gr|oz|lbs?|min|kcal|kj|pro|per|por|je|x) ",
+  String.raw`\p{L}*(?:gram|met(?:er|re|ro)|lit(?:er|re|ro))`,
+  "ounce|pound|cup|inch|minut|stund|hour|kalorie|calorie|dutzend|dozen|docena",
+].join("|");
+/** One word may stand between, as in "4 kleine Portionen". In "2 loaves serving 8", "serving" is a verb. */
+const DESCRIBED = String.raw`(?!${NO_ADJECTIVE})\p{L}+ (?!serving\b)(?:${PERSONS}|${PIECES})`;
+const COUNTED = new RegExp(
+  String.raw`(?<![\d½¼¾])(${NUMBERS})(?: ?(?:(${PERSONS})|${PIECES})| ${DESCRIBED})`,
+  "giu",
 );
+const LEADS = "für|ca|circa|etwa|ergibt|reicht|menge|zutaten|serves|makes|yields?|for|about|para|rinde|rendimiento";
+/** Nothing but the number, as in "Für 4", "Serves 6" or "Portionen: 4". */
+const BARE = new RegExp(String.raw`^(?:(?:${LEADS}|(?:${PERSONS})\p{L}*)[ .:]+)*(${NUMBERS})$`, "iu");
 
 /**
  * For how many a recipe is, from `recipeYield` in any of its forms, or null. All amounts are scaled
@@ -20,7 +29,7 @@ export function parseServings(value: unknown): number | null {
   for (const text of texts) {
     for (const [, numbers, persons] of text.matchAll(COUNTED)) {
       const count = middle(numbers!, true);
-      // One piece is the whole cake.
+      // One piece is the whole cake, and "1 Kuchen Portionen: 8" starts with one as well.
       if (count !== null && (persons || count > 1)) return count;
     }
   }
