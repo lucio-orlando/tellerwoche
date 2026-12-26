@@ -8,6 +8,7 @@ import { household, person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { securityEvent } from "@/db/schema/security";
+import { weight } from "@/db/schema/weight";
 import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { readLine } from "@/domain/ingredient-line";
 import * as tokens from "@/server/access-tokens";
@@ -52,10 +53,11 @@ import * as suggestions from "@/server/suggestions";
 import * as takingOver from "@/server/take-over";
 import { loadThumbnail } from "@/server/thumbnails";
 import * as twoFactor from "@/server/two-factor";
+import * as weights from "@/server/weights";
 import { NEW_PASSWORD, PASSWORD, SETUP_TOKEN, tokenOf } from "./auth-helpers";
 import { COMMON, type Home, type Homes, openHomes } from "./home";
 import {
-  type AnyFunction, type Call, call, expectCovered, expectOutcome, goalsIn, householdsFromOutside, householdTables, outcomeOf, readersOutside, readRows,
+  type AnyFunction, type Call, call, expectCovered, expectOutcome, householdsFromOutside, householdTables, numbersIn, outcomeOf, readersOutside, readRows,
   rowsOutside, serverFunctions, textOf, titled, usedOutside,
 } from "./isolation-checks";
 import { activeList, itemsOn, newList, setItem } from "./list-helpers";
@@ -428,6 +430,7 @@ const READINGS: Reading[] = [
   reading(twoFactor.getTwoFactor, (f, me) => f(me), aboutNobody),
   reading(accounts.getResetNotice, (f, me) => f(me), aboutNobody),
   reading(getAiUsage, (f, me) => f(me), aboutNobody),
+  reading(weights.getWeights, (f, me) => f(me)),
 ];
 
 // ---- Changes that name nothing, and so can only be about the own household
@@ -489,6 +492,13 @@ const CHANGES: Call[] = [
   call(twoFactor.dismissTwoFactorNotice, "", (f) => f(own.anna), nothing),
   call(devices.endOtherDevices, "", (f) => f(own.anna), nothing),
   call(accounts.changePassword, "", (f) => f(own.anna, { password: NEW_PASSWORD }), nothing),
+  // Beat has weights on these days as well.
+  call(
+    weights.setWeight, "another", (f) => f(own.anna, { day: today, weight: 88_100 }),
+    expect.toSatisfy((before) => before === own.weights.Anna[0], "what stood there"),
+  ),
+  call(weights.setWeight, "none", (f) => f(own.anna, { day: today, weight: null }), 88_100),
+  call(weights.deleteAllWeights, "", (f) => f(own.anna), nothing),
   // What an administrator may do, as far as it goes well. Afterwards, Beat is signed out.
   call(people.savePerson, "a new one", (f) => f(own.anna, { name: "Noa" }), anything),
   call(people.savePerson, "a new name", (f) => f(own.anna, { id: own.beat.personId, name: "Beat" }), anything),
@@ -608,6 +618,12 @@ const FOR_THEMSELVES: Personal[] = [
   personal(twoFactor.disableTwoFactor),
   personal(twoFactor.dismissTwoFactorNotice),
   personal(saveLocale),
+  personal(weights.getWeights, {
+    change: ({ householdId, personId, userId }) =>
+      db.insert(weight).values({ householdId, personId, userId, day: addDays(today, -9), grams: 90_100 }),
+  }),
+  personal(weights.setWeight),
+  personal(weights.deleteAllWeights),
 ];
 
 /** What pages, routes and actions use of everything else. Every member may do it, to the whole household. */
@@ -685,7 +701,7 @@ describe("what only administrators may do, a member can neither do nor learn any
     expectOutcome(outcome, expected);
     expect(await readRows()).toEqual(before);
     // Whoever is refused does not even need their own.
-    expect(goalsIn(outcome, [...own.goals.Anna, ...own.goals.Beat, ...own.goals.Mia])).toEqual([]);
+    expect(numbersIn(outcome, [...own.goals.Anna, ...own.goals.Beat, ...own.goals.Mia])).toEqual([]);
   });
 });
 
@@ -789,7 +805,7 @@ async function expectSeparate(run: () => Promise<unknown>, expected: unknown): P
   expect(await rowsOutside(own.householdId)).toEqual(before);
   expectOutcome(outcome, expected);
   expect(homes.findForeign(outcome)).toEqual([]);
-  expect(goalsIn(outcome, own.goals.Beat)).toEqual([]);
+  expect(numbersIn(outcome, [...own.goals.Beat, ...own.weights.Beat])).toEqual([]);
   return outcome;
 }
 

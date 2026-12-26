@@ -14,6 +14,7 @@ import * as shopping from "@/app/(app)/einkauf/actions";
 import * as sections from "@/app/(app)/einstellungen/abteilungen/actions";
 import * as settings from "@/app/(app)/einstellungen/actions";
 import * as devices from "@/app/(app)/einstellungen/geraete/actions";
+import * as weight from "@/app/(app)/einstellungen/gewicht/actions";
 import * as password from "@/app/(app)/einstellungen/passwort/actions";
 import * as people from "@/app/(app)/einstellungen/personen/actions";
 import * as products from "@/app/(app)/einstellungen/produkte/actions";
@@ -164,6 +165,13 @@ const meal = (changes: object) => ({ meal: JSON.stringify({ ...own.dishFor(tomor
 const newMeal = (changes: object) => meal({ newId: crypto.randomUUID(), ...changes });
 const line = (home: Home, whose: Home) => ({ recipeId: home.recipe, id: whose.ingredient.id, version: 1, originalLine: "X" });
 
+/** On a page that is still that of somebody else, although Anna has signed in since. */
+const weightsOf = (whose: string, page: () => string): Call[] => [
+  action(weight.setWeightAction, `as ${whose}`, () => ({ person: page(), day: todayInZurich(), weight: 88_100 }), "otherPerson"),
+  action(weight.setWeightAction, `none, as ${whose}`, () => ({ person: page(), day: todayInZurich(), weight: "none" }), "otherPerson"),
+  action(weight.deleteAllWeightsAction, `as ${whose}`, () => ({ person: page() }), "otherPerson"),
+];
+
 const ACTIONS: Call[] = [
   action(plan.saveMealAction, "their meal", () => meal({ id: foreign.dish, version: 1 }), "mealGone"),
   action(plan.saveMealAction, "own meal, their recipe", () => meal({ id: own.dish, version: 1, recipeId: foreign.recipe })),
@@ -220,6 +228,8 @@ const ACTIONS: Call[] = [
   action(people.setRoleAction, "their login", () => ({ userId: foreign.beat.userId, role: "admin" })),
   action(people.removeLoginAction, "their login", () => ({ userId: foreign.beat.userId })),
   action(people.removePersonAction, "their person", () => ({ personId: foreign.beat.personId })),
+  ...weightsOf("their person", () => foreign.anna.personId),
+  ...weightsOf("Beat", () => own.beat.personId),
   // Without a word about whether there is such a device.
   call(devices.endDevicesAction, "their device", (f) => f(...form({ id: foreign.otherDevice })), { success: "deviceEnded" }),
 ];

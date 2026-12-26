@@ -64,23 +64,24 @@ const stringsIn = (value: unknown): string[] =>
 const isTime = (text: string) => /^\d{4}-\d\d-\d\d/.test(text);
 
 /**
- * Those of these goals that are in an answer. It does not see what was worked out of one, such as "300 less than the
- * goal". Of a reading, the test that changes the goals does.
+ * Those of these goals or weights that are in an answer. It does not see what was worked out of one, such as "300 less
+ * than the goal". Of a reading, the test that changes the goals does.
  */
-export function goalsIn(answer: unknown, goals: number[]): string[] {
+export function numbersIn(answer: unknown, numbers: number[]): string[] {
   const text = textOf(answer);
-  return goals.filter((goal) => new RegExp(`(?<![\\w.])${goal}(?![\\w.])`).test(text)).map(String);
+  return numbers.filter((number) => new RegExp(`(?<![\\w.])${number}(?![\\w.])`).test(text)).map(String);
 }
 
-/** Finds in an answer what only this household has: its IDs and hashes, its goals, and the word in all of its texts. */
-export async function finderOf({ householdId, word, goals }: Pick<Home, "householdId" | "word" | "goals">) {
+/** Finds in an answer what only this household has: its IDs and hashes, its goals and weights, and the word in all of its texts. */
+export async function finderOf({ householdId, word, goals, weights }: Pick<Home, "householdId" | "word" | "goals" | "weights">) {
   const rows = await readRows();
   const elsewhere = new Set(rows.filter(({ owner }) => owner !== householdId).flatMap(({ row }) => stringsIn(row)));
   const own = rows.filter(({ owner }) => owner === householdId).flatMap(({ row }) => stringsIn(row));
   const secrets = [...new Set(own)].filter((text) => text.length >= 20 && !isTime(text) && !elsewhere.has(text));
+  const numbers = [goals, weights].flatMap((ofPeople) => Object.values(ofPeople).flat());
   return (answer: unknown): string[] => {
     const text = textOf(answer).toLowerCase();
-    return [...[word, ...secrets].filter((secret) => text.includes(secret.toLowerCase())), ...goalsIn(answer, Object.values(goals).flat())];
+    return [...[word, ...secrets].filter((secret) => text.includes(secret.toLowerCase())), ...numbersIn(answer, numbers)];
   };
 }
 

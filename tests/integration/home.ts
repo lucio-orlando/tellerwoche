@@ -23,6 +23,7 @@ import { saveMeal } from "@/server/plan";
 import { createRecipe } from "@/server/recipes";
 import { saveSections } from "@/server/sections";
 import { recordChange } from "@/server/stock";
+import { setWeight } from "@/server/weights";
 import { picture } from "../pictures";
 import { from, PASSWORD, signIn, startDatabase, tokenOf } from "./auth-helpers";
 import { Browser } from "./browser";
@@ -34,15 +35,17 @@ import { ledgerOf } from "./stock-helpers";
 
 export const COMMON = { barcode: "7640000000001", line: "Körner nach Belieben" };
 
+type Common = { rice: string; riceGrams: number; goals: number[]; weights: number[] };
 export type Home = Awaited<ReturnType<typeof newHome>>;
 
 /**
  * A household that has used everything there is, with rows in every table. `word` stands in every name and
  * text of it, so that nothing of it can show up elsewhere unnoticed. What several households have in common is
  * where they could get mixed up: `rice`, a food they share, of which they buy `riceGrams` at a time, and the
- * same barcode and line of a recipe, with an answer of their own. `goals` are those of Anna, the others have less.
+ * same barcode and line of a recipe, with an answer of their own. `goals` are those of Anna, the others have less,
+ * and `weights` what Anna weighs today and weighed before. Beat weighs less, on the same days.
  */
-export async function newHome(word: string, { rice, riceGrams, goals }: { rice: string; riceGrams: number; goals: number[] }) {
+export async function newHome(word: string, { rice, riceGrams, goals, weights }: Common) {
   const [added] = await db.insert(household).values({ name: `Haus ${word}` }).returning();
   const householdId = added!.id;
   const passwordHash = await hashPassword(PASSWORD);
@@ -64,6 +67,9 @@ export async function newHome(word: string, { rice, riceGrams, goals }: { rice: 
   const { ctx } = anna;
   const mia = await newPerson("Mia");
   const otherDevice = (await signIn(anna.email)).sessionId;
+  const weightsOf = { Anna: weights, Beat: weights.map((weight) => weight - 10_000) };
+  for (const [daysAgo, weight] of weightsOf.Anna.entries()) await setWeight(ctx, { day: addDays(todayInZurich(), -daysAgo), weight });
+  for (const [daysAgo, weight] of weightsOf.Beat.entries()) await setWeight(beat.ctx, { day: addDays(todayInZurich(), -daysAgo), weight });
 
   const invitation = tokenOf((await createInvitation(ctx, { personId: mia })).url);
   const resetLink = tokenOf((await createResetLink(ctx, beat.ctx.userId)).url);
@@ -150,7 +156,7 @@ export async function newHome(word: string, { rice, riceGrams, goals }: { rice: 
   await db.insert(shoppingOp).values({ householdId, opId: crypto.randomUUID(), at: new Date("2026-01-01") });
 
   return {
-    word, goals: goalsOf, householdId, mia, otherDevice,
+    word, goals: goalsOf, weights: weightsOf, householdId, mia, otherDevice,
     /** Administrator, and a member. Both have a login. */
     anna: ctx, beat: beat.ctx,
     browser: anna.browser, beatsBrowser: beat.browser,
@@ -174,8 +180,8 @@ export async function openHomes() {
   const shared = { sourceName: null, householdId: null, section: "vorrat", tracking: "amount" } as const;
   const [rice] = await db.insert(food).values({ ...shared, sourceId: 1, name: "Reis", ...per100g }).returning();
   await db.insert(foodTerm).values({ foodId: rice!.id, term: "reis", use: "same" });
-  const own = await newHome("Quitte", { rice: rice!.id, riceGrams: 500, goals: [19_861, 19_867, 19_889, 19_891] });
-  const foreign = await newHome("Zwetschge", { rice: rice!.id, riceGrams: 900, goals: [19_913, 19_919, 19_927, 19_937] });
+  const own = await newHome("Quitte", { rice: rice!.id, riceGrams: 500, goals: [19_861, 19_867, 19_889, 19_891], weights: [87_300, 87_900] });
+  const foreign = await newHome("Zwetschge", { rice: rice!.id, riceGrams: 900, goals: [19_913, 19_919, 19_927, 19_937], weights: [91_700, 92_300] });
   return {
     own, foreign,
     rice: rice!.id,
