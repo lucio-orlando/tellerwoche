@@ -26,6 +26,8 @@ export type Failure = { food: Named; said: Said; error: ErrorCode };
 type News = {
   /** What was tapped and has no answer yet, by the ID of the food. */
   taps: ReadonlyMap<string, Tap>;
+  /** The amounts that have no answer yet, by the ID of the food. */
+  amounts: ReadonlyMap<string, SaidAmount>;
   failures: readonly Failure[];
   /** The last answer about each food. */
   answers: ReadonlyMap<string, PantryDetails>;
@@ -42,7 +44,7 @@ export const canPass = ({ error }: Failure): boolean => error === "unconfirmed" 
 export const needsLogin = (error: ErrorCode | undefined): boolean => error === "signedOut" || error === "otherPerson";
 
 /** How much would be lost if nobody tried again. */
-export const countUnsaved = ({ taps, failures }: News): number => taps.size + failures.filter(canPass).length;
+export const countUnsaved = ({ taps, amounts, failures }: News): number => taps.size + amounts.size + failures.filter(canPass).length;
 
 const READ_AGAIN_MS = 5000;
 /** So long after a lost answer, a request that was held up on its way has arrived, or never will. */
@@ -56,7 +58,7 @@ export type StockStore = ReturnType<typeof createStockStore>;
  * Nothing is sent again by itself, but after a lost answer the food is read again until that works.
  */
 export function createStockStore({ say, read }: StockServer) {
-  let news: News = { taps: new Map(), failures: [], answers: new Map(), unsure: new Map() };
+  let news: News = { taps: new Map(), amounts: new Map(), failures: [], answers: new Map(), unsure: new Map() };
   const listeners = new Set<() => void>();
   const change = (next: Partial<News>) => {
     news = { ...news, ...next };
@@ -144,19 +146,22 @@ export function createStockStore({ say, read }: StockServer) {
     return say(foodId, lost.some((before) => isStored(before, details)) ? asOf(details, said) : said);
   }
 
-  /** Whoever says an amount waits for the answer. Only a lost one is kept as a failure, as everything else is certain. */
-  async function save({ id, name }: Named, said: SaidAmount): Promise<StockAnswer> {
-    change({ failures: failuresWithout(id) });
+  /** An error for which `isKept` stays as a failure. */
+  async function sendAmount({ id, name }: Named, said: SaidAmount, isKept: (error: ErrorCode) => boolean): Promise<StockAnswer> {
+    change({ amounts: new Map(news.amounts).set(id, said), failures: failuresWithout(id) });
     const answer = await send(id, said);
-    if (answer.error === "unconfirmed") fail({ food: { id, name }, said, error: answer.error }, answer.details);
-    else if (answer.details) change(settled(answer.details));
+    // A newer one is on its way, or see `stop`.
+    if (news.amounts.get(id) !== said) return answer;
+    const amounts = new Map(news.amounts);
+    amounts.delete(id);
+    const { error, details } = answer;
+    if (error && isKept(error)) fail({ food: { id, name }, said, error }, details, { amounts });
+    else change({ ...(details && settled(details)), amounts });
     return answer;
   }
 
-  async function saveAgain(food: Named, said: SaidAmount) {
-    const { error, details } = await save(food, said);
-    if (error && error !== "unconfirmed") fail({ food, said, error }, details);
-  }
+  /** Whoever says an amount waits for the answer. Only a lost one is kept as a failure, as everything else is certain. */
+  const save = (food: Named, said: SaidAmount) => sendAmount(food, said, (error) => error === "unconfirmed");
 
   const readUnsure = () => {
     for (const foodId of news.unsure.keys()) void readUntilSure(foodId);
@@ -178,13 +183,14 @@ export function createStockStore({ say, read }: StockServer) {
     retry: () => {
       for (const { food, said } of news.failures.filter(canPass)) {
         if ("state" in said) tap({ ...food, confirmedAt: said.seenAt }, said.state);
-        else void saveAgain(food, said);
+        // Nobody waits for this answer.
+        else void sendAmount(food, said, () => true);
       }
     },
     /** Gives up what is open. One request can be on its way to the server already. */
     stop: () => {
       for (const timer of [...timers.values(), ...lateTimers.values()]) clearTimeout(timer);
-      change({ taps: new Map(), failures: [], unsure: new Map() });
+      change({ taps: new Map(), amounts: new Map(), failures: [], unsure: new Map() });
     },
     dismiss: () => {
       change({ failures: [] });

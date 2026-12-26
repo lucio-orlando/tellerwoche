@@ -252,6 +252,21 @@ describe("whoever leaves", () => {
     expect(unsaved()).toBe(0);
   });
 
+  test("learns of an amount that is being tried again, until it has its answer", async () => {
+    void store.save(rice, { grams: 300, seen: 1500, seenAt: "monday" });
+    expect(unsaved()).toBe(1);
+    await next().answer({ error: "unconfirmed" });
+    await next().answer({ error: "unconfirmed" });
+    expect(unsaved()).toBe(1);
+    store.retry();
+    expect(unsaved()).toBe(1);
+    await next().answer({ details: food("rice", { grams: 1500, confirmedAt: "monday" }) });
+    expect(requests).toMatchObject([{ food: "rice", said: { grams: 300 } }]);
+    expect(unsaved()).toBe(1);
+    await next().answer({ details: food("rice", { grams: 300, confirmedAt: "tuesday" }) });
+    expect([failed(), unsaved()]).toEqual([[], 0]);
+  });
+
   test("gives up what is open, and nothing more is sent or read", async () => {
     store.tap(bread, "low");
     await next().answer({ error: "unconfirmed" });
@@ -265,11 +280,25 @@ describe("whoever leaves", () => {
     expect([failed(), unsure(), requests]).toEqual([[], [], []]);
   });
 
-  test("hears nothing of a tap that fails afterwards", async () => {
+  test.each([{ error: "signedOut" }, { error: "unconfirmed" }] as const)("hears nothing of what fails afterwards: $error", async (answer) => {
     store.tap(milk, "out");
+    void store.save(rice, { grams: 300, seen: 1500, seenAt: "monday" });
+    await requests.pop()!.answer({ error: "otherPerson" });
+    void store.save(rice, { grams: 300, seen: 1500, seenAt: "monday" });
+    store.stop();
+    await next().answer(answer);
+    await next().answer(answer);
+    expect([tapped(), failed(), unsure(), unsaved(), requests]).toEqual([[], [], [], 0, []]);
+  });
+
+  test("hears nothing of an amount that was tried again and is refused afterwards", async () => {
+    void store.save(rice, { grams: 300, seen: 1500, seenAt: "monday" });
+    await next().answer({ error: "unconfirmed" });
+    await next().answer({ error: "unconfirmed" });
+    store.retry();
     store.stop();
     await next().answer({ error: "signedOut" });
-    expect([tapped(), failed()]).toEqual([[], []]);
+    expect([failed(), unsure(), requests]).toEqual([[], [], []]);
   });
 });
 

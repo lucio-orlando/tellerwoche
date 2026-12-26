@@ -152,3 +152,44 @@ test("signing out asks once about everything that is not saved, and then drops i
   await expect(page.getByRole("banner").getByRole("alert").filter({ hasText: "Milch" })).toHaveCount(0);
   expect(await stateOf("Milch")).toBe("have");
 });
+
+test("signing out asks about an amount as well, until its answer is there", async ({ page }) => {
+  const rice = await foodNamed("Reis");
+  await recordChange(kitchen.ctx, { reason: "check", foodId: rice, grams: 1500 });
+  const grams = async () => (await getStock(kitchen.ctx, [rice])).get(rice)!.grams;
+  await go(page, "stock");
+  await row(page, "Reis").getByRole("button").first().click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("heading", { name: t.stock.changes })).toBeVisible();
+  await page.route(SAID, (route) => route.abort());
+  await sheet.getByLabel(t.stock.amount).fill("300");
+  await sheet.getByRole("button", { name: t.actions.save }).click();
+  await expect(sheet.getByRole("alert")).toHaveText(t.errors.unconfirmed);
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog", { name: t.stock.closeTitle }).getByRole("button", { name: t.actions.close }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole("link", { name: t.navigation.settings, exact: true }).click();
+  const signOut = page.getByRole("button", { name: t.actions.signOut });
+  await expect(signOut).toBeVisible();
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const waiting = page.waitForRequest(SAID);
+  await page.route(SAID, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await signOut.click();
+  await waiting;
+  const question = page.getByRole("alertdialog", { name: plural(t.shopping.leaving.title, 1, "de-CH") });
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: t.shopping.leaving.wait }).click();
+  // Still on its way, and asked again.
+  await signOut.click();
+  await expect(question).toBeVisible();
+  release();
+  await expect(question).toHaveCount(0);
+  expect(await grams()).toBe(300);
+  await signOut.click();
+  await expect(page).toHaveURL("/login");
+});
