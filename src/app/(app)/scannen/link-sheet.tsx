@@ -56,6 +56,8 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
   // A name that only sounds alike is not chosen for somebody who just taps on "Save".
   const [food, setFood] = useState<PickedFood | null>(suggestion && suggestion.confidence !== "fuzzy" ? suggestion : null);
   const [own, setOwn] = useState<OwnFood | null>(null);
+  /** What was typed stays while somebody looks at the existing foods. */
+  const [isOwn, setIsOwn] = useState(false);
   const [name, setName] = useState("");
   const [grams, setGrams] = useState(facts.grams === null ? "" : writeWeight(facts.grams, locale));
   const [isTouched, setIsTouched] = useState(false);
@@ -78,13 +80,15 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
     setAnswer(null);
     setIsWithoutValues(false);
   };
-  const openOwn = () => {
-    const write = (value: number | undefined) => (value === undefined ? "" : formatNumber(value, locale, { useGrouping: false }));
-    const per100g = Object.fromEntries(NUTRIENTS.map((nutrient) => [nutrient, write(facts.per100g[nutrient])])) as OwnFood["per100g"];
-    setOwn({ name: facts.name ?? name, section: "sonstiges", per100g });
+  const show = (nextIsOwn: boolean) => {
+    setIsOwn(nextIsOwn);
     setProblems([]);
     setAnswer(null);
     setIsWithoutValues(false);
+    if (!nextIsOwn || own) return;
+    const write = (value: number | undefined) => (value === undefined ? "" : formatNumber(value, locale, { useGrouping: false }));
+    const per100g = Object.fromEntries(NUTRIENTS.map((nutrient) => [nutrient, write(facts.per100g[nutrient])])) as OwnFood["per100g"];
+    setOwn({ name: facts.name ?? name, section: "sonstiges", per100g });
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -95,7 +99,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
       barcode: entry.code!,
       name: facts.name ?? (name.trim() || null),
       grams: grams.trim() === "" ? null : readGrams(grams),
-      food: weighed ? { id: weighed.id } : own ? readOwn(own, isWithoutValues) : { id: food?.id ?? "" },
+      food: weighed ? { id: weighed.id } : isOwn && own ? readOwn(own, isWithoutValues) : { id: food?.id ?? "" },
     };
     const wrong = problemsOf(link, weighed !== null);
     setProblems(wrong);
@@ -141,12 +145,12 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
               <p>{fill(texts.weightNeeded, { food: weighed.name })}</p>
               {weightField}
             </>
-          ) : own ? (
+          ) : isOwn && own ? (
             <>
               <OwnFoodFields food={own} problems={problems} onChange={change(setOwn)} />
               {weightField}
               <div>
-                <Button variant="secondary" onClick={() => setOwn(null)}>
+                <Button variant="secondary" onClick={() => show(false)}>
                   {texts.existing}
                 </Button>
               </div>
@@ -158,7 +162,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
                 <FoodPicker chosen={food} suggested={suggestion} onChoose={change(setFood)} />
                 {problems.includes("food") && <FormMessage tone="error">{texts.choose}</FormMessage>}
                 <div>
-                  <Button variant="secondary" onClick={openOwn}>
+                  <Button variant="secondary" onClick={() => show(true)}>
                     {texts.ownFood}
                   </Button>
                 </div>
