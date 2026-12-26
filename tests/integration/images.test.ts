@@ -10,6 +10,7 @@ import { household, person } from "@/db/schema/people";
 import type { MemberCtx } from "@/server/ctx";
 import { NotFoundError } from "@/server/errors";
 import { InvalidImageError, loadImage, removeImage, saveImage } from "@/server/import/images";
+import { loadThumbnail } from "@/server/thumbnails";
 import { phonePicture, picture } from "../pictures";
 import { countRows, emptyDatabase, setupAdmin, startDatabase } from "./auth-helpers";
 import { Browser } from "./browser";
@@ -83,6 +84,13 @@ test("another household does not find it", async () => {
   expect(await response.text()).toBe("");
   expect(response.headers.get("cache-control")).toBe("no-store");
   await expect(loadImage(await browser.member(), id)).rejects.toThrow(NotFoundError);
+});
+
+test("lists get a small picture, and only of their own household", async () => {
+  const id = await saveImage(anna, await picture(1600, 1200).png().toBuffer());
+  const small = await sharp(await loadThumbnail(anna, id)).metadata();
+  expect(small).toMatchObject({ format: "webp", width: 427, height: 320 });
+  await expect(loadThumbnail({ ...anna, householdId: crypto.randomUUID() }, id)).rejects.toThrow(NotFoundError);
 });
 
 test("strangers do not learn whether it exists", async () => {
