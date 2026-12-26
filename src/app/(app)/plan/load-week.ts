@@ -16,10 +16,15 @@ import { dayName, type PersonTotal, type WeekData } from "./week-data";
 /** Any day of the week will do. Anything else shows the current one. */
 const query = z.object({ woche: dayWithin(20 * 366).optional().catch(undefined) });
 
-/** What the address of the page asks for. */
-export async function loadWeekFor(ctx: MemberCtx, params: unknown, i18n: I18n): Promise<WeekData> {
+/** The day that the address of the page asks for. */
+export function dayAsked(params: unknown): string | undefined {
+  const { woche } = query.parse(params);
+  return woche;
+}
+
+export async function loadWeekFor(ctx: MemberCtx, day: string | undefined, i18n: I18n): Promise<WeekData> {
   const today = todayInZurich();
-  return loadWeek(ctx, query.parse(params).woche ?? today, today, i18n);
+  return loadWeek(ctx, day ?? today, today, i18n);
 }
 
 export async function loadWeek(ctx: MemberCtx, day: string, today: string, i18n: I18n): Promise<WeekData> {

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { loadWeek, loadWeekFor } from "@/app/(app)/plan/load-week";
+import { dayAsked, loadWeek, loadWeekFor } from "@/app/(app)/plan/load-week";
 import { db } from "@/db/client";
 import { household, person } from "@/db/schema/people";
 import type { I18n } from "@/i18n/client";
@@ -80,7 +80,7 @@ test("of hidden goals the browser learns nothing but that they are hidden", asyn
 test("an open page gets the same week as text, and can tell by that whether there is news", async () => {
   await newPerson(home, "Beat", 2000);
   await plan(home, { date: TODAY, recipeId: dish, eaters: [anna] });
-  const asked = { woche: TODAY };
+  const asked = dayAsked({ woche: TODAY });
   const read = async () => JSON.stringify(await loadWeekFor(home, asked, de));
   const before = await loadWeekFor(home, asked, de);
   expect(JSON.parse(await read())).toEqual(before);
@@ -88,5 +88,5 @@ test("an open page gets the same week as text, and can tell by that whether ther
   await saveMeal(home, { type: "note", date: TODAY, slot: "snack", text: "Znüni", eaters: [anna] });
   expect(await read()).not.toBe(JSON.stringify(before));
   // Whatever else the address holds, it is the current week.
-  expect(await loadWeekFor(home, { woche: "x" }, de)).toEqual(await loadWeekFor(home, {}, de));
+  expect(await loadWeekFor(home, dayAsked({ woche: "x" }), de)).toEqual(await loadWeekFor(home, undefined, de));
 });

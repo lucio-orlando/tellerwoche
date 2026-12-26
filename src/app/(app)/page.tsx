@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { needsWelcome } from "@/server/people";
-import { loadWeekFor } from "./plan/load-week";
+import { dayAsked, loadWeekFor } from "./plan/load-week";
 import { PlannerProvider } from "./plan/planner";
 import { Week } from "./plan/week";
 
@@ -13,7 +13,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
   // Only here, so that a link to another page still leads there.
   if (await needsWelcome(ctx)) redirect("/willkommen");
   return (
-    <PlannerProvider week={await loadWeekFor(ctx, await searchParams, await getI18n())}>
+    <PlannerProvider week={await loadWeekFor(ctx, dayAsked(await searchParams), await getI18n())}>
       <Week />
     </PlannerProvider>
   );
