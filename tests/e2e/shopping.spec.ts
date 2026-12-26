@@ -3,12 +3,11 @@ import { addDays, todayInZurich } from "@/domain/dates";
 import { fill, plural } from "@/i18n/format";
 import { messages } from "@/messages";
 import { getActiveList } from "@/server/shopping";
-import { applyItemOp } from "@/server/shopping-ops";
 import { APP_URL, member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
-import { itemNamed, itemsOf, monday, planShopping, startList, sunday, tick, write } from "./shopping";
+import { correct, itemNamed, itemsOf, monday, planShopping, startList, sunday, tick, write } from "./shopping";
 import { alert, API, bookedOf, details, gets, group, line, openList as openListOf, place, posts, saved as savedOf, sheet } from "./shopping-page";
 import { foodNamed } from "./swiss-week";
 
@@ -301,26 +300,23 @@ test.describe("with weak reception", () => {
 
   test("whoever corrects an amount that has changed meanwhile sees what is booked, and nobody's name", async ({ page }) => {
     await openList(page);
-    const { id } = await itemNamed(kitchen.ctx, "Kürbis");
-    const say = (grams: number, corrects?: number) =>
-      applyItemOp(kitchen.ctx, { opId: crypto.randomUUID(), at: new Date().toISOString(), kind: "set_state", itemIds: [id], state: "bought", grams, corrects });
-    await say(500);
+    await tick(kitchen.ctx, "Kürbis", "bought", 2000);
     await page.reload();
     await expect(line(page, "Kürbis")).toBeChecked();
     // Somebody else corrects it, which this phone does not know of yet. The tick stays that of Anna.
     await page.route(API, posts(async (route) => {
-      await page.unroute(API);
-      expect(await say(700, 500)).toEqual({ result: "applied" });
+      expect(await correct(kitchen.ctx, "Kürbis", 2000, 3000)).toEqual({ result: "applied" });
       await route.fallback();
+      await page.unroute(API);
     }));
     await details(page, "Kürbis").click();
-    await sheet(page).getByLabel(texts.grams).fill("600");
+    await sheet(page).getByLabel(texts.grams).fill("2500");
     await sheet(page).getByRole("button", { name: texts.changeAmount }).click();
-    await expect(alert(page)).toContainText(new RegExp(fill(texts.changedMeanwhile, { amount: "700.g" })));
+    await expect(alert(page)).toContainText(new RegExp(fill(texts.changedMeanwhile, { amount: "3.kg" })));
     await expect(alert(page)).not.toContainText("Anna");
-    expect(await bookedOf("Kürbis")).toEqual([700]);
+    expect(await bookedOf("Kürbis")).toEqual([3000]);
     await alert(page).getByRole("button", { name: texts.changeAmount }).click();
-    await expect(sheet(page).getByLabel(texts.grams)).toHaveValue("700");
+    await expect(sheet(page).getByLabel(texts.grams)).toHaveValue("3000");
   });
 
   test("what waits goes along to other pages, and is sent once there is reception", async ({ page }) => {

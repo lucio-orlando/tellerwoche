@@ -61,6 +61,12 @@ export async function tick(ctx: MemberCtx, text: string, state: ListItem["state"
   return applyItemOp(ctx, op);
 }
 
+/** As somebody else would correct on another phone what is ticked there with `corrects` grams. */
+export async function correct(ctx: MemberCtx, text: string, corrects: number, grams: number) {
+  const { id } = (await itemsOf(ctx)).find((one) => one.text === text && one.state === "bought" && one.grams === corrects)!;
+  return applyItemOp(ctx, { ...base(), kind: "set_state", itemIds: [id], state: "bought", grams, corrects });
+}
+
 export async function tickAll(ctx: MemberCtx) {
   for (const { text, state } of await itemsOf(ctx)) if (state === "needed") await tick(ctx, text);
 }

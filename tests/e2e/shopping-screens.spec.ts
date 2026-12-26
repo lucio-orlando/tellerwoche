@@ -5,7 +5,7 @@ import { db } from "./db";
 import { everywhere, type Visit } from "./everywhere";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
-import { planShopping, startList, sunday, tick, tickAll } from "./shopping";
+import { correct, planShopping, startList, sunday, tick, tickAll } from "./shopping";
 import { API, gets, posts } from "./shopping-page";
 
 test.describe.configure({ timeout: 400_000 });
@@ -159,6 +159,21 @@ test("so does what is said about ticks that are not saved", async ({ browser }) 
     await expect(page.getByText(t.shopping.refusals.list_closed)).toBeVisible();
     await expect(line(page, "Kürbis")).toHaveCount(2);
     await check("list-refused");
+    await page.getByRole("button", { name: t.actions.dismiss }).click();
+
+    // Somebody corrects an amount that this phone corrects as well.
+    await page.unroute(API);
+    await page.reload();
+    await page.route(API, posts(async (route) => {
+      await correct(kitchen.ctx, "Kürbis", 100, 700);
+      await route.fallback();
+      await page.unroute(API);
+    }));
+    await more(visit, "Kürbis").last().click();
+    await sheet(page).getByLabel(t.shopping.grams).fill("600");
+    await sheet(page).getByRole("button", { name: t.shopping.changeAmount }).click();
+    await expect(page.getByRole("button", { name: t.actions.dismiss })).toBeVisible();
+    await check("list-corrected-meanwhile");
     await page.getByRole("button", { name: t.actions.dismiss }).click();
 
     await page.route(API, (route) => route.abort());
