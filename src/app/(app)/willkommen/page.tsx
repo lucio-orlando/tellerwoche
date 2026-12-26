@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { PageOf } from "@/forms/page-of";
 import { fill } from "@/i18n/format";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
@@ -19,7 +20,9 @@ export default async function WelcomePage() {
     <div className="max-w-xl">
       <PageHeader title={fill(t.welcome.greeting, { name: me.name })} text={t.welcome.text} />
       <Card>
-        <WelcomeForm />
+        <PageOf person={ctx.personId}>
+          <WelcomeForm />
+        </PageOf>
       </Card>
     </div>
   );

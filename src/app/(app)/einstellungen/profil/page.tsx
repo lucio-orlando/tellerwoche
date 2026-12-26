@@ -1,3 +1,4 @@
+import { PageOf } from "@/forms/page-of";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { listPeople } from "@/server/people";
@@ -13,7 +14,7 @@ export default async function ProfilePage() {
   const { t } = await getI18n();
   const me = (await listPeople(ctx)).find(({ id }) => id === ctx.personId)!;
   return (
-    <>
+    <PageOf person={ctx.personId}>
       <SettingsHeader title={t.profile.title} />
       <div className="grid gap-6">
         <Card>
@@ -23,6 +24,6 @@ export default async function ProfilePage() {
           <LanguageForm stored={ctx.locale} />
         </Card>
       </div>
-    </>
+    </PageOf>
   );
 }

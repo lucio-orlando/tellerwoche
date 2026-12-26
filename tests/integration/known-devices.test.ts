@@ -8,6 +8,7 @@ import { codeAction, loginAction } from "@/app/(public)/login/actions";
 import { db } from "@/db/client";
 import { user } from "@/db/schema/auth";
 import { rateLimit } from "@/db/schema/security";
+import type { FormAction, FormState } from "@/forms/form-state";
 import { createAdminResetLink, createInvitation } from "@/server/access-tokens";
 import { acceptInvitation, changePassword, resetPassword } from "@/server/accounts";
 import { removeLogin } from "@/server/logins";
@@ -59,6 +60,12 @@ async function outcomeOf(send: () => Promise<{ error?: string; step?: string }>)
     expect(error).toEqual(redirectTo("/"));
     return "in";
   }
+}
+
+/** Sends a form of the settings, whose page was made for whoever is signed in. */
+async function act<S extends FormState>(browser: Browser, action: FormAction<S>, fields: Record<string, string>): Promise<S> {
+  const { personId } = await browser.member();
+  return browser.run(() => action({} as S, formOf({ person: personId, ...fields })));
 }
 
 /** The same outcome so many times. */
@@ -308,7 +315,7 @@ describe("a browser in which the login changes", () => {
   test("is known at once after a new password, and all others are not", async () => {
     const owner = await annasBrowser();
     const old = copyOf(owner);
-    expect(await owner.run(() => changePasswordAction({}, formOf({ password: NEW_PASSWORD })))).toEqual({ success: "passwordChanged" });
+    expect(await act(owner, changePasswordAction, { password: NEW_PASSWORD })).toEqual({ success: "passwordChanged" });
     expect(await isKnown(copyOf(owner), { password: NEW_PASSWORD })).toBe(true);
     expect(await isKnown(old, { password: NEW_PASSWORD })).toBe(false);
   });
@@ -316,16 +323,16 @@ describe("a browser in which the login changes", () => {
   test("is known at once after two-factor login was turned on, and off again", async () => {
     const owner = await annasBrowser();
     uri = (await startTwoFactor(await owner.member())).uri;
-    const wrong = await owner.run(() => confirmTwoFactorAction({}, formOf({ code: "aaaaa" })));
+    const wrong = await act(owner, confirmTwoFactorAction, { code: "aaaaa" });
     expect(wrong.error).toBe("invalidCode");
     const old = copyOf(owner);
-    const { recoveryCodes, ...rest } = await owner.run(() => confirmTwoFactorAction({}, formOf({ code: codeFor(uri) })));
+    const { recoveryCodes, ...rest } = await act(owner, confirmTwoFactorAction, { code: codeFor(uri) });
     expect(recoveryCodes).toHaveLength(10);
     // The proof is only in the cookie, which no script can read.
     expect(rest).toEqual({});
     expect(await isKnown(copyOf(owner))).toBe(true);
     expect(await isKnown(old)).toBe(false);
-    await expect(owner.run(() => disableTwoFactorAction({}, formOf({})))).rejects.toEqual(redirectTo("/einstellungen\\?done=twoFactorOff"));
+    await expect(act(owner, disableTwoFactorAction, {})).rejects.toEqual(redirectTo("/einstellungen\\?done=twoFactorOff"));
     expect(await isKnown(copyOf(owner))).toBe(true);
   });
 
@@ -333,7 +340,7 @@ describe("a browser in which the login changes", () => {
     const owner = await annasBrowser();
     await acceptInvitation({ token: tokenOf((await createInvitation(await owner.member(), {})).url), ...guest });
     expect(await enter(owner, PASSWORD, guest.email)).toBe("in");
-    await owner.run(() => changePasswordAction({}, formOf({ password: NEW_PASSWORD })));
+    await act(owner, changePasswordAction, { password: NEW_PASSWORD });
     expect(await isKnown(copyOf(owner))).toBe(true);
     expect(await isKnown(copyOf(owner), { ...guest, password: NEW_PASSWORD })).toBe(true);
   });

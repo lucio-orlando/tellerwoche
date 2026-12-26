@@ -1,4 +1,5 @@
 import { deviceName } from "@/domain/device-name";
+import { PageOf } from "@/forms/page-of";
 import { fill, formatDate } from "@/i18n/format";
 import { requireMember } from "@/server/ctx";
 import { listDevices } from "@/server/devices";
@@ -20,9 +21,9 @@ export default async function DevicesPage() {
     current,
   }));
   return (
-    <>
+    <PageOf person={ctx.personId}>
       <SettingsHeader title={t.devices.title} text={t.devices.text} />
       <DeviceList devices={devices} />
-    </>
+    </PageOf>
   );
 }

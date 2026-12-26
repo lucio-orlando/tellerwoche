@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { messages } from "@/messages";
-import { admin, NEW_PASSWORD } from "./app";
+import { admin, member, NEW_PASSWORD } from "./app";
 import { totpCode } from "./authenticator";
 import { db } from "./db";
 import { createHousehold, expireConfirmations, signIn, signOut } from "./household";
@@ -208,6 +208,73 @@ test("devices can be signed out", async ({ page, browser }) => {
   await other.reload();
   await expect(other).toHaveURL(/\/login/);
   await other.context().close();
+});
+
+test("what one person has left open changes nothing for whoever signs in after them", async ({ page, context, browser }) => {
+  // So that both have devices that could be signed out.
+  const elsewhere = await Promise.all([admin, admin, member].map(async (login) => {
+    const other = await (await browser.newContext()).newPage();
+    await signIn({ page: other, t }, login);
+    await expect(other.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
+    return other.context();
+  }));
+  await arrive(page);
+  // Nobody has answered the first question yet, and both have to hear about a reset.
+  await db`update person set goals_visible = null where user_id is not null`;
+  await db`update "user" set reset_link_at = now()`;
+  const open = async (path: string, title: string) => {
+    const tab = await context.newPage();
+    await tab.goto(path);
+    await expect(tab.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    return tab;
+  };
+  const password = await open("/einstellungen/passwort", t.password.title);
+  const devices = await open("/einstellungen/geraete", t.devices.title);
+  const twoFactor = await open("/einstellungen/zwei-faktor", t.twoFactor.title);
+  const profile = await open("/einstellungen/profil", t.profile.title);
+  const welcome = await open("/willkommen", "Welcome, Anna");
+  const notice = page.getByRole("region", { name: t.resetNotice.title });
+  await page.reload();
+  await expect(notice).toBeVisible();
+
+  const beside = await context.newPage();
+  await signOut({ page: beside, t });
+  await signIn({ page: beside, t }, member);
+  await expect(beside.getByRole("heading", { level: 1, name: "Welcome, Beat" })).toBeVisible();
+  const stored = async () => [
+    await db`select email, password_hash, locale, totp_secret, reset_link_at from "user" order by email`,
+    await db`select id, user_id from session order by id`,
+    await db`select name, goals_visible from person order by name`,
+  ];
+  const before = await stored();
+  const refused = (tab: Page) => expect(tab.getByRole("main").getByRole("alert").filter({ hasText: t.errors.otherPerson })).toBeFocused();
+
+  await password.getByLabel(t.fields.newPassword, { exact: true }).fill(NEW_PASSWORD);
+  await password.getByRole("button", { name: t.password.submit }).click();
+  await refused(password);
+  await devices.getByRole("button", { name: t.devices.endOthers }).click();
+  await refused(devices);
+  await twoFactor.getByRole("button", { name: t.twoFactor.start }).click();
+  await refused(twoFactor);
+  await profile.getByRole("radio", { name: "Español" }).check();
+  await profile.getByRole("button", { name: t.actions.save }).nth(1).click();
+  await refused(profile);
+  await welcome.getByRole("radio", { name: t.welcome.yes }).check();
+  await welcome.getByRole("button", { name: t.welcome.submit }).click();
+  await refused(welcome);
+  await notice.getByRole("button", { name: t.actions.dismiss }).click();
+  await refused(page);
+  expect(await stored()).toEqual(before);
+
+  // Going on in the tab of the other person, everything is that of whoever is signed in now.
+  await devices.getByRole("link", { name: t.settings.title }).first().click();
+  await devices.getByRole("link", { name: t.password.title }).first().click();
+  await devices.getByLabel(t.fields.newPassword, { exact: true }).fill(NEW_PASSWORD);
+  await devices.getByRole("button", { name: t.password.submit }).click();
+  // Not the message: with this answer, the layout around the page becomes that of Beat too, and starts anew.
+  const hashes = before[0]!.map((row) => row.password_hash as string);
+  await expect.poll(() => db`select email from "user" where password_hash <> all(${hashes})`).toEqual([{ email: member.email }]);
+  await Promise.all(elsewhere.map((one) => one.close()));
 });
 
 test("the language can be changed and handed back to the browser", async ({ page }) => {

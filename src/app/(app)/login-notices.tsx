@@ -1,6 +1,8 @@
 import { ShieldAlert } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import type { FormAction } from "@/forms/form-state";
+import { PageOf } from "@/forms/page-of";
 import { fill, formatDate } from "@/i18n/format";
 import { getResetNotice, type ResetNotice } from "@/server/accounts";
 import { cookieName, isPutAway } from "@/server/cookies";
@@ -10,7 +12,7 @@ import { getPasswordNotice } from "@/server/password-notice";
 import { getTwoFactor } from "@/server/two-factor";
 import { buttonClass } from "@/ui/button";
 import { Section } from "@/ui/section";
-import { DismissForm } from "./dismiss-form";
+import { DismissButton } from "./dismiss-button";
 import { dismissPasswordNoticeAction, dismissResetNoticeAction } from "./einstellungen/passwort/actions";
 import { dismissTwoFactorNoticeAction, postponeTwoFactorAction } from "./einstellungen/zwei-faktor/actions";
 import { NotOn } from "./not-on";
@@ -37,7 +39,7 @@ export async function LoginNotices({ ctx }: { ctx: MemberCtx }) {
   };
   // The most urgent comes first.
   return (
-    <>
+    <PageOf person={ctx.personId}>
       {isPasswordKnown && (
         <NotOn paths={[PASSWORD]}>
           <Notice
@@ -79,7 +81,7 @@ export async function LoginNotices({ ctx }: { ctx: MemberCtx }) {
           />
         </NotOn>
       )}
-    </>
+    </PageOf>
   );
 }
 
@@ -87,7 +89,7 @@ type NoticeProps = {
   title: string;
   text: string;
   next: { href: string; label: string };
-  dismiss: () => Promise<void>;
+  dismiss: FormAction;
   dismissLabel: string;
 };
 
@@ -99,7 +101,7 @@ function Notice({ title, text, next, dismiss, dismissLabel }: NoticeProps) {
           <Link href={next.href} className={buttonClass()}>
             {next.label}
           </Link>
-          <DismissForm action={dismiss} label={dismissLabel} />
+          <DismissButton action={dismiss} label={dismissLabel} />
         </div>
       </Section>
     </div>

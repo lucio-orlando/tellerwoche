@@ -1,3 +1,4 @@
+import { PageOf } from "@/forms/page-of";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { getTwoFactor } from "@/server/two-factor";
@@ -11,9 +12,9 @@ export default async function TwoFactorPage() {
   const { t } = await getI18n();
   const { isOn, recoveryCodesLeft } = await getTwoFactor(ctx);
   return (
-    <>
+    <PageOf person={ctx.personId}>
       <SettingsHeader title={t.twoFactor.title} text={isOn ? t.twoFactor.on : undefined} />
       <TwoFactor isOn={isOn} recoveryCodesLeft={recoveryCodesLeft} />
-    </>
+    </PageOf>
   );
 }
