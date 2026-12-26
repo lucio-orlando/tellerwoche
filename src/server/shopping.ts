@@ -7,7 +7,7 @@ import { plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { addDays, todayInZurich } from "@/domain/dates";
-import { SECTIONS } from "@/domain/food";
+import type { Section } from "@/domain/food";
 import { isPossibleEnd } from "@/domain/list-days";
 import { type Slot, SLOTS } from "@/domain/meal";
 import { isOver } from "@/domain/planned";
@@ -21,6 +21,7 @@ import { getFoods } from "./foods";
 import { idInput } from "./ids";
 import { changeList, findActiveList, type ListRow } from "./list-change";
 import { settlePastMeals } from "./meal-settling";
+import { getSections } from "./sections";
 import type { Reader, Transaction } from "./session";
 import { stocksAt } from "./stock";
 import { lockList } from "./user-lock";
@@ -63,7 +64,7 @@ export type ListView = {
   hasEnded: boolean;
   /** The meals to shop for after the last day, in the order of time. None for a closed list. */
   uncovered: ListMeal[];
-  /** In the order of the shop sections, and by name within one. */
+  /** In the order of the household's shop sections, see `getSections`, and by name within one. */
   items: ListItem[];
   /** Those named by `mealIds`, in the order of time. One that was deleted is missing. */
   meals: ListMeal[];
@@ -160,6 +161,7 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, { id: listId, closedAt }:
     .where(eq(shoppingItem.listId, listId));
   const foods = await getFoods(ctx, [...new Set(rows.flatMap(({ item }) => item.foodId ?? []))], reader);
   const stocks = closedAt ? new Map<string, Stock>() : await stocksAt(reader, ctx, [...foods.values()], new Date());
+  const order = (await getSections(ctx, reader)).map(({ section }) => section);
   const settledFoods = new Set(rows.flatMap(({ item }) => (item.state === "needed" ? [] : item.foodId)));
   return rows
     .map(({ item: { id, foodId, text, grams, section, state, origin, mealIds, settledAt }, by }): ListItem => {
@@ -173,7 +175,7 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, { id: listId, closedAt }:
         settled: settledAt && { by, at: settledAt.toISOString() },
       };
     })
-    .sort(inShopOrder);
+    .sort(inShopOrder(order));
 }
 
 function atHomeOf(stock: Stock | undefined): ListItem["atHome"] {
@@ -182,8 +184,8 @@ function atHomeOf(stock: Stock | undefined): ListItem["atHome"] {
   return { grams, state, doubtful, confirmedAt: confirmedAt?.toISOString() ?? null };
 }
 
-const inShopOrder = (a: ListItem, b: ListItem) =>
-  SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section) || a.text.localeCompare(b.text, "de") || (a.id < b.id ? -1 : 1);
+const inShopOrder = (sections: Section[]) => (a: ListItem, b: ListItem) =>
+  sections.indexOf(a.section) - sections.indexOf(b.section) || a.text.localeCompare(b.text, "de") || (a.id < b.id ? -1 : 1);
 
 export async function mealsOf(reader: Reader, ctx: MemberCtx, ids: string[]): Promise<ListMeal[]> {
   return ids.length === 0 ? [] : readMeals(reader, ctx, inArray(plannedMeal.id, [...new Set(ids)]));
