@@ -5,7 +5,7 @@ import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { stockChange } from "@/db/schema/stock";
 import { sumGrams } from "@/domain/grams";
 import type { PlannedLine } from "@/domain/planned";
-import { countingOf, currentStock, type Stock, switchesOf } from "@/domain/stock";
+import { countingOf, currentStock, STOCK_STATES, type Stock, switchesOf } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import { type FoodView, getFoods, lockFoods, searchFoods, type WeighedFood } from "./foods";
@@ -171,6 +171,23 @@ export async function checkAmount(ctx: MemberCtx, amount: z.input<typeof amountI
     const isExpected = [seen, grams].some((said) => sumGrams([stock.grams, -said]) === 0);
     if (!isExpected) throw new ConflictError();
     await recordChange(ctx, { reason: "check", foodId, grams }, tx);
+  });
+}
+
+const stateInput = z.object({ foodId: idInput, state: z.enum(STOCK_STATES), seenAt: z.iso.datetime().nullable() });
+
+/**
+ * Says whether something is there. `seenAt` is the `confirmedAt` that the person had in front of them. If
+ * somebody has looked or bought since, it is a `ConflictError`, or a request that was held up on its way would
+ * win over a newer one. The state alone would not tell, as the newer one may have only confirmed it.
+ */
+export async function checkState(ctx: MemberCtx, said: z.input<typeof stateInput>): Promise<void> {
+  const { foodId, state, seenAt } = stateInput.parse(said);
+  await changeList(ctx, async (tx) => {
+    const food = (await lockFoods(tx, ctx, [foodId])).get(foodId)!;
+    const stock = await lockedStock(tx, ctx, food, new Date());
+    if ((stock.confirmedAt?.toISOString() ?? null) === seenAt) await recordChange(ctx, { reason: "check", foodId, state }, tx);
+    else if (stock.state !== state) throw new ConflictError();
   });
 }
 

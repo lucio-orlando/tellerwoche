@@ -5,10 +5,11 @@ import { db } from "@/db/client";
 import { food } from "@/db/schema/foods";
 import { household } from "@/db/schema/people";
 import { addDays, timeInZurich } from "@/domain/dates";
+import type { StockState } from "@/domain/stock";
 import type { MemberCtx } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { createFood, savePortion, updateFoodPrefs } from "@/server/foods";
-import { checkAmount, getPantry, getPantryFood, searchPantry, undoChange } from "@/server/pantry";
+import { checkAmount, checkState, getPantry, getPantryFood, searchPantry, undoChange } from "@/server/pantry";
 import { deleteMeal, MealSettledError, saveMeal } from "@/server/plan";
 import { recordChange, setTracking } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
@@ -271,6 +272,49 @@ describe("saying how much is there", () => {
       await expect(checkAmount(home, { foodId: rice, grams: amount, seen: 0 })).rejects.toThrow(ZodError);
     }
     await expect(checkAmount(home, { foodId: milk, grams: 100, seen: 0 })).rejects.toThrow(ConflictError);
+  });
+});
+
+describe("saying whether something is there", () => {
+  const seenNow = async () => (await getPantryFood(home, milk)).confirmedAt;
+  /** A minute later, as each change is told by its time. */
+  const say = async (state: StockState, seenAt: string | null) => {
+    vi.setSystemTime(Date.now() + 60_000);
+    await checkState(home, { foodId: milk, state, seenAt });
+  };
+  const stored = async () => {
+    const { state, changes } = await getPantryFood(home, milk);
+    return { state, count: changes.length };
+  };
+
+  test("counts if nothing has changed since the person looked", async () => {
+    await say("low", null);
+    await say("out", await seenNow());
+    expect(await stored()).toEqual({ state: "out", count: 2 });
+  });
+
+  test("is refused if it arrives after a newer one, also if that has only confirmed what was there", async () => {
+    await say("low", null);
+    const seenAt = await seenNow();
+    await say("low", seenAt);
+    await expect(say("out", seenAt)).rejects.toThrow(ConflictError);
+    await say("have", await seenNow());
+    await expect(say("out", seenAt)).rejects.toThrow(ConflictError);
+    expect(await stored()).toEqual({ state: "have", count: 3 });
+  });
+
+  test("is done if that is what counts anyway, and is not written twice", async () => {
+    await say("low", null);
+    const seenAt = await seenNow();
+    await say("out", seenAt);
+    await say("out", seenAt);
+    expect(await stored()).toEqual({ state: "out", count: 2 });
+  });
+
+  test("needs a food that is not tracked by amount, and is one of the household", async () => {
+    await expect(checkState(home, { foodId: rice, state: "out", seenAt: null })).rejects.toThrow(ConflictError);
+    await expect(checkState(neighbours, { foodId: milk, state: "out", seenAt: null })).rejects.toThrow(NotFoundError);
+    await expect(checkState(home, { foodId: milk, state: "out", seenAt: "today" })).rejects.toThrow(ZodError);
   });
 });
 
