@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
 import { type LIST_EFFECTS, type product, productScan } from "@/db/schema/products";
 import { REOPENED, shoppingItem } from "@/db/schema/shopping";
+import { stockChange } from "@/db/schema/stock";
 import { type Counted, countPurchases } from "@/domain/purchase";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -135,11 +136,14 @@ async function purchasesOf(tx: Transaction, { householdId }: MemberCtx, foodId: 
         eq(productScan.isClosed, false),
       ),
     );
+  const isLook = and(eq(stockChange.householdId, householdId), eq(stockChange.foodId, foodId), eq(stockChange.reason, "check"));
+  const looks = await tx.select({ at: stockChange.at }).from(stockChange).where(isLook);
   const counted = countPurchases(
     ticks.map(({ id, listId, settledAt, tickedGrams, isAssumed, afterScan }) => ({
       id, listId, at: settledAt!, grams: tickedGrams!, isAssumed, afterScan,
     })),
     scans.map(({ opId, listId, at, grams, seq }) => ({ id: opId, listId, at, grams: grams!, seq })),
+    looks.map(({ at }) => at),
   );
   return { ticks, scans, counted };
 }

@@ -30,7 +30,7 @@ export type Counted = {
   partOf: Map<string, string[]>;
 };
 
-/** For somebody who comes home from the shop and starts the next list before unpacking. */
+/** For somebody who comes home from the shop and does something else before everything is unpacked. */
 const UNPACKED_WITHIN_MS = 86_400_000;
 const LEAST_GRAMS = 0.001;
 
@@ -41,18 +41,22 @@ const LEAST_GRAMS = 0.001;
  * - An assumed amount gives way to the packages. Beside one that was said, it only does so once that is
  *   covered, or a single package could make the stock smaller although everything was bought.
  *
- * Once everything that was ticked is scanned, a further package counts by itself, at its own time.
+ * Once everything that was ticked is scanned, a further package counts by itself, at its own time. But if
+ * somebody has looked at the stock since the tick, that look has probably seen it, as unpacking takes a while.
+ * For a day, it counts with the tick then, and so not on top of what was seen. `looks` are the times of all
+ * looks, also of those that were taken back, or a package would later have to count at a time that is over.
  */
-export function countPurchases(ticks: readonly Tick[], scans: readonly Scan[]): Counted {
+export function countPurchases(ticks: readonly Tick[], scans: readonly Scan[], looks: readonly Date[]): Counted {
   const amounts = new Map(ticks.map(({ id, grams }) => [id, grams]));
   const partOf = new Map(scans.map(({ id }) => [id, [] as string[]]));
   const add = (id: string, grams: number) => amounts.set(id, sumGrams([amounts.get(id)!, grams]));
 
-  let open = ticks.map((tick) => ({ ...tick, left: tick.grams })).sort(inOrder);
+  const all = ticks.map((tick) => ({ ...tick, left: tick.grams })).sort(inOrder);
+  let open = all;
   for (const scan of scans.toSorted((a, b) => a.seq - b.seq)) {
     const meant = open.filter((tick) => canBelongTo(scan, tick));
     let beyond = scan.grams;
-    let last: string | undefined;
+    let last = all.findLast((tick) => isSeenSince(looks, tick, scan))?.id;
     for (const tick of meant.filter(({ isAssumed }) => !isAssumed)) {
       if (beyond === 0) break;
       const covered = Math.min(beyond, tick.left);
@@ -68,7 +72,10 @@ export function countPurchases(ticks: readonly Tick[], scans: readonly Scan[]): 
         amounts.set(tick.id, share);
         partOf.get(scan.id)!.push(tick.id);
       }
-    } else if (beyond > 0 && last) add(last, beyond);
+    } else if (beyond > 0 && last) {
+      add(last, beyond);
+      partOf.set(scan.id, [...new Set([...partOf.get(scan.id)!, last])]);
+    }
     open = open.filter(({ left }) => left > 0);
   }
   return { ticks: amounts, partOf };
@@ -76,9 +83,14 @@ export function countPurchases(ticks: readonly Tick[], scans: readonly Scan[]): 
 
 const inOrder = (a: Tick, b: Tick) => a.afterScan - b.afterScan || a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : 1);
 
+const isUnpacked = (scan: Scan, tick: Tick) =>
+  tick.afterScan < scan.seq && scan.at.getTime() - tick.at.getTime() < UNPACKED_WITHIN_MS;
+
 const canBelongTo = (scan: Scan, tick: Tick) =>
-  tick.afterScan < scan.seq &&
-  (tick.listId === scan.listId || scan.at.getTime() - tick.at.getTime() < UNPACKED_WITHIN_MS);
+  isUnpacked(scan, tick) || (tick.afterScan < scan.seq && tick.listId === scan.listId);
+
+const isSeenSince = (looks: readonly Date[], tick: Tick, scan: Scan) =>
+  isUnpacked(scan, tick) && looks.some((look) => look > tick.at && look <= scan.at);
 
 /** Divided like the assumed amounts. The last one gets the rest, so that nothing is lost by rounding. */
 function shares<T extends Tick>(grams: number, ticks: T[]): [T, number][] {

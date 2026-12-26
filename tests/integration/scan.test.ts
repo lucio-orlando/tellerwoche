@@ -398,11 +398,31 @@ describe("a food that was ticked on the active list", () => {
     await tick(rice);
     later();
     await recordChange(home, { reason: "check", foodId: rice, grams: 500 });
-    await packageOf(rice, 500);
+    const packages = [await packageOf(rice, 500), await packageOf(rice, 500)];
     expect(await gramsOf(home, rice)).toBe(500);
-    // The next package was not there yet when somebody looked.
+    expect(await itemOf(rice)).toMatchObject({ grams: 1000 });
+    for (const id of packages) await takeBack(id);
+    expect(await gramsOf(home, rice)).toBe(500);
+    expect(await itemOf(rice)).toMatchObject({ grams: 300 });
+    // What is scanned the next day was not there yet when somebody looked.
     await packageOf(rice, 500);
+    later(24 * 60);
+    await packageOf(rice, 400);
+    expect(await gramsOf(home, rice)).toBe(900);
+  });
+
+  test("and then looked at by mistake counts all packages once that is undone", async () => {
+    await eat(rice, 300);
+    await start();
+    await tick(rice);
+    later();
+    const look = await recordChange(home, { reason: "check", foodId: rice, grams: 100 });
+    await packageOf(rice, 500);
+    await packageOf(rice, 500);
+    expect(await gramsOf(home, rice)).toBe(100);
+    await voidChange(home, look);
     expect(await gramsOf(home, rice)).toBe(1000);
+    await expectRight(home);
   });
 
   test("as `have it` was no purchase, so a package comes on top", async () => {
