@@ -1,5 +1,5 @@
 {
-  "id": "2ca3ea61-083a-4d11-95c5-dbb502724ec0",
+  "id": "0fa49955-d577-4a06-a82d-c118aa68635e",
   "prevId": "ec9e677a-3f36-456d-947b-a5c652fca14b",
   "version": "7",
   "dialect": "postgresql",
@@ -1424,6 +1424,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "cooked_at": {
+          "name": "cooked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version": {
           "name": "version",
           "type": "integer",
@@ -1587,7 +1593,7 @@
         },
         "planned_meal_snapshot": {
           "name": "planned_meal_snapshot",
-          "value": "(\"planned_meal\".\"snapshot\" is not null) = (\"planned_meal\".\"status\" = 'cooked')"
+          "value": "num_nonnulls(\"planned_meal\".\"snapshot\", \"planned_meal\".\"cooked_at\") = case when \"planned_meal\".\"status\" = 'cooked' then 2 else 0 end"
         }
       },
       "isRLSEnabled": false

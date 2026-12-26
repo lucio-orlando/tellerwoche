@@ -2,7 +2,6 @@ import { inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import { plannedMeal } from "@/db/schema/plan";
 import { todayInZurich } from "@/domain/dates";
-import { isOver } from "@/domain/planned";
 import type { MemberCtx } from "./ctx";
 import { lockFoods } from "./foods";
 import { existing } from "./input";
@@ -25,10 +24,10 @@ export async function correctMeal(ctx: MemberCtx, input: MealInput & { id: strin
     const isCooked = meal.date < today || (meal.date === today && stored!.status === "cooked");
     const eaten = leftovers.filter(({ status }) => status === "cooked").map((leftover) => leftover.id);
     await lockFoods(tx, ctx, await foodsOf(tx, ctx, [id]));
-    const since = await giveBack(tx, ctx, id);
-    await tx.update(plannedMeal).set({ status: "planned", snapshot: null }).where(inArray(plannedMeal.id, [id, ...eaten]));
+    await giveBack(tx, ctx, id);
+    await tx.update(plannedMeal).set({ status: "planned", snapshot: null, cookedAt: null }).where(inArray(plannedMeal.id, [id, ...eaten]));
     // A check since somebody marked it as cooked has already seen that the food was gone.
-    const isSameTime = since !== undefined && meal.date === stored!.date && !isOver(stored!, since);
-    await markCooked(tx, ctx, isCooked ? [id, ...eaten] : eaten, isSameTime ? since : new Date());
+    const since = meal.date <= stored!.date ? stored!.cookedAt : null;
+    await markCooked(tx, ctx, isCooked ? [id, ...eaten] : eaten, since ?? new Date());
   });
 }

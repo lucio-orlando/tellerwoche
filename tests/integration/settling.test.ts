@@ -210,7 +210,7 @@ describe("settling", () => {
       await tx.execute(sql`
         insert into stock_change (household_id, food_id, meal_id, at, mode, reason, grams)
         values (${home.householdId}, ${rice}, ${id}, ${timeInZurich(TODAY, "21:00").toISOString()}, 'delta', 'cooked', -200)`);
-      await tx.execute(sql`update planned_meal set status = 'cooked', snapshot = '{}'`);
+      await tx.execute(sql`update planned_meal set status = 'cooked', snapshot = '{}', cooked_at = now()`);
     });
     expect((await stock).get(rice)!.grams).toBe(300);
     expect(await gramsOf(home, rice)).toBe(300);

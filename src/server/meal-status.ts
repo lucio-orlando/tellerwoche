@@ -32,6 +32,6 @@ export async function setMealStatus(
     await splitAutomatic(tx, [...sources, { ...meal, status: "planned" }]);
     if (wanted.status === "cooked") return markCooked(tx, ctx, [meal.id]);
     if (meal.status === "cooked") await giveBack(tx, ctx, meal.id);
-    await tx.update(plannedMeal).set({ status: wanted.status, snapshot: null }).where(eq(plannedMeal.id, meal.id));
+    await tx.update(plannedMeal).set({ status: wanted.status, snapshot: null, cookedAt: null }).where(eq(plannedMeal.id, meal.id));
   });
 }

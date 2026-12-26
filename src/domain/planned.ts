@@ -30,6 +30,9 @@ export const isOver = (meal: MealTime, now: Date): boolean => endOf(meal) <= now
 
 const endOf = ({ date, slot }: MealTime) => timeInZurich(date, MEAL_ENDS[slot]);
 
+/** When a meal has used its food that is marked as cooked at this moment: at its usual end, or now if that is still to come. */
+export const usedAt = (meal: MealTime, cookedAt: Date): Date => (isOver(meal, cookedAt) ? endOf(meal) : cookedAt);
+
 /**
  * What the meals that are over have used, one row per meal and food. `currentStock` needs these rows beside
  * those of the ledger, as long as the meals are not settled; settling them writes the same rows.
@@ -53,7 +56,7 @@ export function cookedNow(lines: readonly PlannedLine[], now: Date): Deduction[]
       foodId,
       // It will be written after everything that is in the ledger now.
       seq: Number.MAX_SAFE_INTEGER,
-      at: isOver(same[0], now) ? endOf(same[0]) : now,
+      at: usedAt(same[0], now),
       mode: "delta",
       grams: sumGrams(same.map(({ grams }) => -grams)),
       state: null,

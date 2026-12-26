@@ -98,22 +98,22 @@ export async function markCooked(tx: Transaction, ctx: MemberCtx, mealIds: strin
   const foods = await lockFoods(tx, ctx, lines.flatMap(({ food }) => food?.id ?? []));
   // Somebody may have switched a food since the lines were read.
   const current = lines.map((line) => ({ ...line, food: line.food && foods.get(line.food.id)! }));
-  const deductions = cookedNow(current, now ?? new Date()).map(({ seq: _given, ...row }) => ({
+  const cookedAt = now ?? new Date();
+  const deductions = cookedNow(current, cookedAt).map(({ seq: _given, ...row }) => ({
     householdId: ctx.householdId, ...row,
   }));
   if (deductions.length > 0) await tx.insert(stockChange).values(deductions);
   const figures = JSON.stringify(Object.fromEntries(meals.map((meal) => [meal.row.id, figuresOf(meal)])));
   await tx
     .update(plannedMeal)
-    .set({ status: "cooked", snapshot: sql`${figures}::jsonb -> ${plannedMeal.id}::text` })
+    .set({ status: "cooked", cookedAt, snapshot: sql`${figures}::jsonb -> ${plannedMeal.id}::text` })
     .where(inArray(plannedMeal.id, mealIds));
 }
 
-/** Voids what a locked meal has taken off the stock, as if it had never been cooked, and returns since when it was off. */
-export async function giveBack(tx: Transaction, ctx: MemberCtx, mealId: string): Promise<Date | undefined> {
+/** Voids what a locked meal has taken off the stock, as if it had never been cooked. */
+export async function giveBack(tx: Transaction, ctx: MemberCtx, mealId: string): Promise<void> {
   const isDeduction = and(eq(stockChange.mealId, mealId), isNull(stockChange.voidedAt));
   const used = await tx.select({ foodId: stockChange.foodId }).from(stockChange).where(isDeduction);
   await lockFoods(tx, ctx, used.map(({ foodId }) => foodId));
-  const [voided] = await tx.update(stockChange).set({ voidedAt: new Date() }).where(isDeduction).returning({ at: stockChange.at });
-  return voided?.at;
+  await tx.update(stockChange).set({ voidedAt: new Date() }).where(isDeduction);
 }

@@ -12,7 +12,8 @@ import { settlePastMeals } from "@/server/meal-settling";
 import { leaveMeals } from "@/server/meal-shares";
 import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, getWeek, HasLeftoversError, LeftoverTooEarlyError, NotEnoughLeftError, saveMeal } from "@/server/plan";
-import { getStock, recordChange } from "@/server/stock";
+import { getRecipe, saveIngredient } from "@/server/recipes";
+import { getStock, recordChange, setTracking } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
 import { grams, newDish, newHousehold, newPerson, outcome, sharesOf } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf, newKitchen, storedMeal } from "./stock-helpers";
@@ -110,8 +111,22 @@ describe("correcting a settled meal", () => {
     await setMealStatus(kitchen.home, id, "cooked");
     clock(TODAY, "12:00");
     await correct({ date: TODAY });
-    expect(await storedMeal(id)).toMatchObject({ status: "cooked", date: TODAY });
-    expect(await since(id)).toEqual(Array(2).fill(timeInZurich(TODAY, "12:00")));
+    expect(await storedMeal(id)).toMatchObject({ status: "cooked" });
+    expect(await since(id)).toEqual(Array(2).fill(timeInZurich(TODAY, "21:00")));
+  });
+
+  test("that took nothing off the stock keeps the moment in which it was cooked", async () => {
+    await setTracking(kitchen.home, kitchen.chicken, "simple");
+    const snack = { type: "food", date: TODAY, slot: "abendessen", gramsByPerson: { [kitchen.anna]: 200 } } as const;
+    id = await saveMeal(kitchen.home, { ...snack, foodId: kitchen.chicken });
+    clock(TODAY, "18:00");
+    await setMealStatus(kitchen.home, id, "cooked");
+    clock(TODAY, "19:00");
+    await recordChange(kitchen.home, { reason: "check", foodId: kitchen.rice, grams: 600 });
+    clock(TODAY, "20:00");
+    await correctMeal(kitchen.home, { ...snack, foodId: kitchen.rice, id, version: 1 });
+    expect(await gramsOf(kitchen.home, kitchen.rice)).toBe(600);
+    expect(await since(id)).toEqual([timeInZurich(TODAY, "18:00")]);
   });
 
   test("that somebody marked as cooked today stays cooked, and since the same moment", async () => {

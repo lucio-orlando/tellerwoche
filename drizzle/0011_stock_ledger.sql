@@ -23,6 +23,7 @@ CREATE TABLE "stock_change" (
 );
 --> statement-breakpoint
 ALTER TABLE "planned_meal" DROP CONSTRAINT "planned_meal_snapshot";--> statement-breakpoint
+ALTER TABLE "planned_meal" ADD COLUMN "cooked_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "stock_change" ADD CONSTRAINT "stock_change_household_id_household_id_fk" FOREIGN KEY ("household_id") REFERENCES "public"."household"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "stock_change" ADD CONSTRAINT "stock_change_food_id_food_id_fk" FOREIGN KEY ("food_id") REFERENCES "public"."food"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "stock_change" ADD CONSTRAINT "stock_change_meal_id_planned_meal_id_fk" FOREIGN KEY ("meal_id") REFERENCES "public"."planned_meal"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -30,4 +31,4 @@ CREATE INDEX "stock_change_food" ON "stock_change" USING btree ("household_id","
 CREATE INDEX "stock_change_meal" ON "stock_change" USING btree ("meal_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "stock_change_one_deduction" ON "stock_change" USING btree ("meal_id","food_id") WHERE "stock_change"."voided_at" is null;--> statement-breakpoint
 CREATE INDEX "planned_meal_open" ON "planned_meal" USING btree ("household_id","date") WHERE "planned_meal"."status" = 'planned';--> statement-breakpoint
-ALTER TABLE "planned_meal" ADD CONSTRAINT "planned_meal_snapshot" CHECK (("planned_meal"."snapshot" is not null) = ("planned_meal"."status" = 'cooked'));
+ALTER TABLE "planned_meal" ADD CONSTRAINT "planned_meal_snapshot" CHECK (num_nonnulls("planned_meal"."snapshot", "planned_meal"."cooked_at") = case when "planned_meal"."status" = 'cooked' then 2 else 0 end);

@@ -39,6 +39,8 @@ export const plannedMeal = pgTable(
     note: text("note"),
     /** What everybody got of a cooked meal, as it was when it was settled. For all others it is calculated. */
     snapshot: jsonb("snapshot").$type<MealFigures>(),
+    /** When a cooked meal was marked or settled. From its usual end on, its food counts as used at that end. */
+    cookedAt: time("cooked_at"),
     /** Counts the changes that people make, but not when a dish is only split again for new goals or leftovers. */
     version: integer("version").notNull().default(1),
     createdAt: time("created_at").notNull().defaultNow(),
@@ -68,7 +70,10 @@ export const plannedMeal = pgTable(
     ),
     check("planned_meal_source_other", sql`${table.sourceMealId} <> ${table.id}`),
     // Without one, a cooked meal would go on following its recipe. Of a skipped one, nobody got anything.
-    check("planned_meal_snapshot", sql`(${table.snapshot} is not null) = (${table.status} = 'cooked')`),
+    check(
+      "planned_meal_snapshot",
+      sql`num_nonnulls(${table.snapshot}, ${table.cookedAt}) = case when ${table.status} = 'cooked' then 2 else 0 end`,
+    ),
   ],
 );
 

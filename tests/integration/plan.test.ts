@@ -933,6 +933,8 @@ describe("the database itself refuses", () => {
     ["planned_meal_snapshot", sql`update planned_meal set snapshot = '{}'`],
     ["planned_meal_snapshot", sql`update planned_meal set snapshot = '{}', status = 'skipped'`],
     ["planned_meal_snapshot", sql`update planned_meal set status = 'cooked'`],
+    ["planned_meal_snapshot", sql`update planned_meal set status = 'cooked', snapshot = '{}'`],
+    ["planned_meal_snapshot", sql`update planned_meal set cooked_at = now()`],
     ["planned_meal_slot", sql`update planned_meal set slot = 'brunch'`],
     ["planned_meal_status", sql`update planned_meal set status = 'eaten'`],
     ["meal_share_range", sql`update meal_share set share = 10001`],
