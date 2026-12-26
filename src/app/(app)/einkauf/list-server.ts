@@ -1,11 +1,10 @@
+import { patiently } from "@/client/patiently";
 import type { ErrorCode } from "@/messages";
 import { PERSON_HEADER } from "@/person-header";
 import type { ListView } from "@/server/shopping";
 import { type ListServer, type SentAnswer, ServerProblem } from "./shopping-store";
 
 const URL = "/api/shopping";
-/** With weak reception, an answer can take some seconds. After this, it is lost more often than not. */
-const PATIENCE_MS = 10_000;
 
 /** The list as this person sees and changes it. If somebody else has signed in meanwhile, the server refuses. */
 export function listServerFor(personId: string): ListServer {
@@ -18,18 +17,6 @@ export function listServerFor(personId: string): ListServer {
       return patiently(fetch(URL, request).then(answerOf<SentAnswer>));
     },
   };
-}
-
-/**
- * Gives up waiting, but not the request: it can still arrive, and its answer may bring the cookies of a renewed
- * session, without which the phone would be signed out later.
- */
-function patiently<T>(answer: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("No answer in time")), PATIENCE_MS);
-  });
-  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
 }
 
 async function answerOf<T>(response: Response): Promise<T> {
