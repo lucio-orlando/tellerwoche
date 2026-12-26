@@ -41,7 +41,8 @@ export function WeightForm({ weighings, today, send, onDone }: WeightFormProps) 
       <form ref={body} onSubmit={submit} noValidate className="@container grid gap-4">
         {failure && <FormMessage tone="error">{t.errors[failure]}</FormMessage>}
         <div>
-          <div className="flex flex-wrap items-center justify-between gap-x-4">
+          {/* The link is higher than its words, which would look like empty space above them. */}
+          <div className={`flex flex-wrap items-center justify-between gap-x-4 ${isDayOpen ? "" : "-mt-2"}`}>
             <p suppressHydrationWarning className="font-medium first-letter:uppercase">
               {day === today ? fill(t.weight.today, { date }) : date}
             </p>
