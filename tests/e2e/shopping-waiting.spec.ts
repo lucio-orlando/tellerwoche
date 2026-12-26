@@ -119,9 +119,11 @@ test.describe("signing out", () => {
     await page.route(API, posts((route) => route.abort()));
     await line(page, "Kürbis").click();
     await page.getByRole("link", { name: t.navigation.settings }).click();
-    await expect(page).toHaveURL("/einstellungen");
+    const signOutButton = page.getByRole("button", { name: t.actions.signOut });
+    // The address changes before all of the page is there.
+    await expect(signOutButton).toBeVisible();
     await page.context().setOffline(true);
-    await page.getByRole("button", { name: t.actions.signOut }).click();
+    await signOutButton.click();
     await question(page).getByRole("button", { name: texts.leaving.confirm }).click();
     await expect(page.getByText(t.errors.noConnection)).toBeVisible();
     await page.context().setOffline(false);

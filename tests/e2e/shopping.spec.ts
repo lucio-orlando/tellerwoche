@@ -552,12 +552,13 @@ test("a page from before says why the list cannot grow any more, until somebody 
   await madeAtTheWeekend();
   for (const hasEnded of [false, true]) {
     if (hasEnded) await db`update shopping_list set start_date = start_date - 14, end_date = ${addDays(todayInZurich(), -1)}, created_at = ${`${addDays(monday, -2)}T08:00:00Z`}`;
+    let goOn = () => {};
+    const isTapped = new Promise<void>((resolve) => (goOn = resolve));
+    // From the start, as the page reads the list once more as soon as it is there.
+    await page.route(API, gets(async (route) => (await isTapped, route.continue())));
     await page.goto("/einkauf");
     const extend = page.getByRole("button", { name: /verlängern/ });
     await expect(extend).toBeVisible();
-    let goOn = () => {};
-    const isTapped = new Promise<void>((resolve) => (goOn = resolve));
-    await page.route(API, gets(async (route) => (await isTapped, route.continue())));
     await db`update shopping_list set created_at = created_at - interval '14 days'`;
     await extend.click();
     const reason = page.getByText(t.errors.newListNeeded);
