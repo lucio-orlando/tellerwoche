@@ -5,7 +5,7 @@ import { db } from "@/db/client";
 import { food, foodName, foodPortion, foodPref, foodTerm } from "@/db/schema/foods";
 import { defaultTracking, type Section, SECTIONS, type Tracking, TRACKINGS } from "@/domain/food";
 import {
-  candidatesOf, mainWordsOf, MAX_WORDING_LENGTH, plainWords, searchWordsOf, termOf, withoutUmlauts, wordingOf,
+  candidatesOf, dishEndOf, mainWordsOf, MAX_WORDING_LENGTH, plainWords, searchWordsOf, termOf, withoutUmlauts, wordingOf,
 } from "@/domain/food-words";
 import type { Macros } from "@/domain/nutrition";
 import { MILLILITRES, type Portion, type Unit, UNITS } from "@/domain/units";
@@ -134,12 +134,14 @@ async function similarMatch(ctx: MemberCtx, name: string): Promise<Match> {
   const text = mainWordsOf(name);
   if (text === "") return null;
   const { term } = foodTerm;
+  const dish = dishEndOf(name);
   const [found] = await db
     .select({ foodId: foodTerm.foodId })
     .from(foodTerm)
     .where(
       and(
         isSimilar(text),
+        dish ? sql`${term} like ${`%${dish}%`}` : undefined,
         sql`abs(length(${term}) - ${text.length}::int) <= ${MAX_LENGTH_DIFFERENCE}::int`,
         visibleTo(ctx, foodTerm.householdId),
         isOffered,

@@ -3,6 +3,8 @@ import { readSheet } from "read-excel-file/node";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { FoodData } from "@/db/seed-foods";
 import { candidatesOf, termOf } from "@/domain/food-words";
+import { type Line, sumLines } from "@/domain/nutrition";
+import { toGrams, type Unit } from "@/domain/units";
 import { convertFoods, type Piece, print } from "../../scripts/foods/convert";
 import type { OwnFoods } from "../../scripts/foods/own-foods";
 import type { Cell } from "../../scripts/foods/read-source";
@@ -315,6 +317,34 @@ describe("the data that the app ships", () => {
     }
   });
 
+  test("never takes a dish or a sauce for the spice in its name, as that counts as nothing", () => {
+    const spices = data.foods.filter(({ id, sourceName }) => id < 0 && sourceName === null).map(({ name }) => name.split(",")[0]!);
+    for (const spice of [...spices, "Curry", "Kräuter", "Vanille", "Muskat"]) {
+      for (const dish of ["Sauce", "Sosse", "Suppe", "Dressing", "Dip", "Marinade", "Paste", "Risotto", "Eintopf", "Curry"]) {
+        for (const name of [`${spice}-${dish}`, `${spice} ${dish}`, `${spice}${dish.toLowerCase()}`]) {
+          expect(answer(name) ?? "", name).not.toContain(spice);
+        }
+      }
+    }
+  });
+
+  test("adds nothing for a spice in any unit, and still misses other foods without a weight", () => {
+    const line = (word: string, unit: Unit | null, amount: number | null = 2): Line => {
+      const food = data.foods.find(({ name }) => name === answer(word)!.slice(2))!;
+      const quantity = amount === null ? null : { min: amount, max: amount };
+      return { status: "ok", grams: toGrams(quantity, unit, food.portions), per100g: food.per100g };
+    };
+    const spices = [
+      line("Oregano", "tl"), line("Currypulver", "el"), line("Lorbeerblätter", "stueck"), line("Nelken", null),
+      line("Dill", "bund"), line("Backpulver", "packung"), line("Pfeffer", null, null), line("Pfeffer", "prise"),
+      line("Muskatnuss", "g"), line("Salz", null, null), line("Wasser", "dose"),
+    ];
+    for (const spice of spices) expect(sumLines([spice])).toEqual({ macros: { kcal: 0, protein: 0, fat: 0, carbs: 0 }, missing: 0 });
+    const recipe = sumLines([...spices, line("Zwiebeln", null), line("Reis", "g", 100), line("Reis", "bund")]);
+    expect(recipe.missing).toBe(1);
+    expect(recipe.macros.kcal).toBeCloseTo(2 * 39 + 352);
+  });
+
   test("is printed the way it was built", () => {
     expect(JSON.parse(print(data))).toEqual(data);
   });
@@ -373,7 +403,20 @@ describe("the data that the app ships", () => {
     ["Backpulver", "= Backpulver"], ["Natron", "= Natron"], ["trockener Thymian", "= Thymian, getrocknet"],
     ["Thymian", "= Thymian"], ["Paprikapulver", "= Paprikapulver"], ["Zimt", "= Zimt"], ["Ingwer", "= Ingwer"],
     // Something else, even if it is similar or shares its end.
-    ["Kohl", "? Kohlgemüse"], ["getrocknete Medjool-Datteln", "= Medjool-Dattel"], ["Hirschpfeffer", null], ["Currypaste", null], ["Gänsekeule", null], ["Backpapier", null], ["xyzabc", null],
+    ["Kohl", "? Kohlgemüse"], ["Kraut", "? Weisskohl"], ["Kraut, gehackt", "? Weisskohl"], ["Weisskraut", "= Weisskohl"],
+    ["Kräuter", "? Getrocknete Kräuter"], ["Kräuter, gehackt", "? Getrocknete Kräuter"],
+    // Dishes and sauces with the name of a spice, which would count as nothing.
+    ["Pouletcurry", null], ["Gemüsecurry", null], ["Thai-Curry", null], ["rotes Curry", null], ["Curry-Sauce", null],
+    ["Curry Sauce", null], ["Currysauce", null], ["Dillsauce", null], ["Dill-Sauce", null], ["Chilisauce", null],
+    ["Sweet-Chili-Sauce", null], ["Pfeffersauce", null], ["Pfeffer-Sauce", null], ["Kräuter-Dip", null],
+    ["Linsen-Chili", null], ["Chili sin Carne", null], ["Reh-Pfeffer", null], ["Gämspfeffer", null],
+    // Still spices, or something whose main part is known.
+    ["Zitronenpfeffer", "? Pfeffer"], ["Rosa Pfeffer", "? Pfeffer"], ["Thai-Chili", "? Chili"], ["Chilli", "= Chili"],
+    ["Madras-Curry", "= Currypulver"], ["Curry, mild", "? Currypulver"], ["mildes Curry", "? Currypulver"],
+    ["Salz und Curry", "? Currypulver"], ["etwas Curry", "? Currypulver"], ["Dill für die Sauce", "? Dill"],
+    ["Butter für die Pfanne", "? Butter"], ["Kräuter-Butter", "? Butter"], ["Tomaten-Sauce", "? Tomatensauce"],
+    ["Poulet an Currysauce", "? Poulet, ganz"], ["Chili con Carne", "? Chili con carne, zubereitet"],
+    ["getrocknete Medjool-Datteln", "= Medjool-Dattel"], ["Hirschpfeffer", null], ["Currypaste", null], ["Gänsekeule", null], ["Backpapier", null], ["xyzabc", null],
   ])("%s is %s", (word, expected) => {
     expect(answer(word)).toBe(expected);
   });

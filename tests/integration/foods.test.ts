@@ -73,11 +73,15 @@ describe("matching", () => {
     ["trockene Steinpilze", "Steinpilz", "fuzzy"],
     ["Borlotti-Bohnen", "Bohnen, gekocht", "fuzzy"],
     ["Pfeffer", "Pfeffer", "exact"],
+    ["Kraut, gehackt", "Weisskohl", "fuzzy"],
+    ["Bolognesesauce", "Bolognaisesauce", "fuzzy"],
   ])("%s is %s, %s", async (name, expected, confidence) => {
     expect(await answer(home, name)).toEqual([expected, confidence]);
   });
 
-  test.each(["xyzabc", "", "  ", "%", "_", "Backpapier", "Amaretto", "Meerrettich", "Couscous"])("%j matches nothing", async (name) => {
+  test.each(["xyzabc", "", "  ", "%", "_", "Backpapier", "Amaretto", "Meerrettich", "Couscous",
+    "Pouletcurry", "Thai-Curry", "Mango-Curry", "rotes Curry", "Curry-Sauce", "Dillsauce", "Chilisauce", "Pfeffersauce", "Kräutersauce", "Koriandersuppe",
+  ])("%j matches nothing", async (name) => {
     expect(await matchFood(home, name)).toBeNull();
   });
 

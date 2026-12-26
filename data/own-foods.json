@@ -1,15 +1,15 @@
 {
   "spices": [
     {"id": -1, "name": "Pfeffer", "same": ["schwarzer Pfeffer", "weisser Pfeffer", "bunter Pfeffer", "grüner Pfeffer", "Pfefferkorn", "schwarze Pfefferkörner", "Pfeffer aus der Mühle", "Szechuanpfeffer"]},
-    {"id": -2, "name": "Chili", "same": ["Chilipulver", "Chiliflocken", "Chiliflocke", "Cayennepfeffer", "Cayenne", "getrocknete Peperoncini"], "suggest": ["Chilischote", "rote Chilischote", "Peperoncino", "Peperoncini", "roter Peperoncino", "rote Chili"]},
-    {"id": -3, "name": "Currypulver", "same": ["Curry", "Madras-Curry", "mildes Currypulver", "scharfes Currypulver"]},
+    {"id": -2, "name": "Chili", "same": ["Chilipulver", "Chiliflocken", "Chiliflocke", "Cayennepfeffer", "Cayenne", "getrocknete Peperoncini", "Chilli"], "suggest": ["Thai-Chili", "Thaichili", "Chilischote", "rote Chilischote", "Peperoncino", "Peperoncini", "roter Peperoncino", "rote Chili"], "search": ["Chili sin Carne"]},
+    {"id": -3, "name": "Currypulver", "same": ["Curry", "Madras-Curry", "mildes Currypulver", "scharfes Currypulver"], "suggest": ["mildes Curry", "scharfes Curry"], "search": ["rotes Curry", "grünes Curry", "gelbes Curry"]},
     {"id": -4, "name": "Kreuzkümmel", "same": ["Cumin", "Kumin", "Kreuzkümmelsamen"]},
     {"id": -5, "name": "Kümmel", "same": ["Kümmelsamen", "Kümmelpulver"]},
     {"id": -6, "name": "Koriander, gemahlen", "same": ["Korianderpulver", "Koriandersamen", "Korianderkörner"], "suggest": ["Koriander", "Koriandergrün", "Korianderblätter"]},
     {"id": -7, "name": "Muskatnuss", "same": ["Muskat", "Muskatpulver", "Muskatblüte", "Macis"]},
     {"id": -8, "name": "Oregano", "same": ["Dost"]},
     {"id": -9, "name": "Majoran", "same": ["Meiran"]},
-    {"id": -10, "name": "Dill", "same": ["Dillspitzen"]},
+    {"id": -10, "name": "Dill", "same": ["Dillspitzen"], "search": ["Dillsauce", "Dill-Sauce"]},
     {"id": -11, "name": "Estragon", "same": ["Estragonblätter"]},
     {"id": -12, "name": "Kerbel"},
     {"id": -13, "name": "Bohnenkraut"},

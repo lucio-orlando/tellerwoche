@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { candidatesOf, mainWordsOf, plainWords, searchWordsOf, termOf, withoutUmlauts, wordingOf } from "@/domain/food-words";
+import {
+  candidatesOf, dishEndOf, mainWordsOf, plainWords, searchWordsOf, termOf, withoutUmlauts, wordingOf,
+} from "@/domain/food-words";
 
 const wholes = (name: string) => candidatesOf(name).filter(({ whole }) => whole).map(({ term }) => term);
 const parts = (name: string) => candidatesOf(name).filter(({ whole }) => !whole).map(({ term }) => term);
@@ -134,4 +136,11 @@ describe("words being typed", () => {
     expect(searchWordsOf("roh")).toEqual([["roh"]]);
     expect(searchWordsOf("trocken")).toEqual([["getrocknet", "trocken"]]);
   });
+});
+
+test("a sauce is only another spelling of a sauce, and a curry of nothing", () => {
+  expect(dishEndOf("Tomatten-Sauce, gekocht")).toBe("sauce");
+  for (const name of ["Dill", "Saucenpulver", ""]) expect(dishEndOf(name), name).toBeUndefined();
+  for (const name of ["Pouletcurry", "Thai-Curry", "Linsen-Chili", "Gemspfeffer"]) expect(mainWordsOf(name), name).toBe("");
+  for (const name of ["Curry", "Chilis", "Zitronenpfeffer", "Salz und Curry"]) expect(mainWordsOf(name), name).not.toBe("");
 });

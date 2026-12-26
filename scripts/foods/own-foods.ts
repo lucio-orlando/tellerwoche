@@ -1,7 +1,7 @@
 import type { SourceFood } from "./read-source";
 import type { Decision, Decisions } from "./words";
 
-type Words = Pick<Decision, "same" | "suggest">;
+type Words = Pick<Decision, "same" | "suggest" | "search">;
 
 /** What the source does not have, see data/own-foods.json. The numbers are below 0, which the source never uses. */
 export type OwnFoods = {
@@ -26,8 +26,8 @@ export function addOwnFoods(foods: SourceFood[], decisions: Decisions, own: OwnF
   const varieties = own.varieties.map(({ id, like, name }): SourceFood => ({
     ...foods.find((food) => food.id === like)!, id, name, synonyms: [],
   }));
-  const decided = [...own.spices, ...own.varieties].map(({ id, name, same, suggest }) => [
-    id, { source: name, name, same, suggest },
+  const decided = [...own.spices, ...own.varieties].map(({ id, name, same, suggest, search }) => [
+    id, { source: name, name, same, suggest, search },
   ]);
   return {
     foods: [...foods, ...spices, ...varieties],
