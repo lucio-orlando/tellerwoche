@@ -6,7 +6,10 @@ import { setWeightAction, type WeightState } from "./actions";
 
 /** What a day shows now and what it showed before. Null stands for nothing. */
 export type Change = { day: string; weight: number | null; before: number | null };
-/** `seen` is what the day has to hold, or else what the page shows, see `setWeight`. `isToday` if the day is only that of the page, not a chosen one. */
+/**
+ * `seen` is what the day has to hold, see `setWeight`. Left out, it is what the page shows. `isToday` if the day is
+ * only that of the page, not a chosen one.
+ */
 export type SendChange = (wanted: Omit<Change, "before"> & { seen?: number | null; isToday?: boolean }) => Promise<Change | { error: ErrorCode } | "leaving">;
 
 const fieldOf = (weight: number | null) => weight?.toString() ?? "none";
