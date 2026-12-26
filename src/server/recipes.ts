@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm"
 import { z } from "zod";
 import { db } from "@/db/client";
 import { INGREDIENT_STATUSES, recipe, recipeIngredient } from "@/db/schema/recipes";
-import { MAX_AMOUNT, readLine } from "@/domain/ingredient-line";
+import { isSameAmount, MAX_AMOUNT, readLine } from "@/domain/ingredient-line";
 import { type Line, scale, sumLines, type Total } from "@/domain/nutrition";
 import { GRAMS, isUnusualWeight, type Portion, type Quantity, toGrams, type Unit, UNITS } from "@/domain/units";
 import { weighWritten } from "@/domain/written-weight";
@@ -359,9 +359,15 @@ function viewOf(row: LineRow, food: WeighedFood | undefined): IngredientView {
     foodName: food?.name ?? null,
     grams: line.grams,
     isMissing: sumLines([line]).missing > 0,
-    includesLiquid: uncertain && food !== undefined && weighWritten(readLine(originalLine), food)?.includesLiquid === true,
+    includesLiquid: uncertain && food !== undefined && isWithoutLiquid(row, food),
     isUnread: status === "unresolved" && row.editedAt === null && row.foodWord === null,
   };
+}
+
+/** Whether the amount is what is left of a can, while the line gives the weight with the liquid. */
+function isWithoutLiquid(row: LineRow, food: WeighedFood): boolean {
+  const written = weighWritten(readLine(row.originalLine), food);
+  return written !== null && written.includesLiquid && isSameAmount(written, { quantity: quantityOf(row), unit: row.unit });
 }
 
 /** An unresolved line counts like one whose food is not known: it is missing. */

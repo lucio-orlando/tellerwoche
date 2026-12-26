@@ -201,6 +201,13 @@ describe("what a household has answered", () => {
     expect((await getRecipe(home, recipe.id)).ingredients[0]!.includesLiquid).toBe(false);
   });
 
+  test("a line says nothing about liquid where another amount is suggested", async () => {
+    // The food is a guess and the AI read something else, so its amount is the suggestion.
+    const recipe = await read(["1 Dose Kichererbsen (400 g)", [2, "packung", "Kichererbsen"]]);
+    const [line] = recipe.ingredients;
+    expect([stored(line!), line!.includesLiquid]).toEqual(["2 packung Kichererbsen, gekocht", false]);
+  });
+
   test("a second amount stays a question, even if the food is known", async () => {
     await answered("100 g Butter und 200 g Zucker", [100, "g", "Butter"]);
     expect(await next("100 g Butter und 200 g Zucker", [100, "g", "Butter"])).toBe("100 g Butter, ask");
