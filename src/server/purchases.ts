@@ -87,14 +87,9 @@ export async function takeOutScans(tx: Transaction, ctx: MemberCtx, food: Tracke
   const before = (await purchasesOf(tx, ctx, food.id)).counted.partOf;
   await tx.update(productScan).set({ takenBackAt: new Date(), stockChangeId: null, fixedParts: null }).where(isAmong);
   for (const { stockChangeId } of scans) if (stockChangeId) await takeOut(tx, ctx, food, stockChangeId);
-  await keep(tx, ctx, food, before);
-  await recount(tx, ctx, food);
-}
-
-/** Whatever has changed, the packages of a food belong to what they have belonged to `before`. */
-async function keep(tx: Transaction, ctx: MemberCtx, food: TrackedFood, before: ReadonlyMap<string, Parts>): Promise<void> {
   const { purchased, packages } = await purchasesOf(tx, ctx, food.id);
   await fix(tx, ctx, keepParts(purchased, packages, before));
+  await recount(tx, ctx, food);
 }
 
 async function fix(tx: Transaction, ctx: MemberCtx, fixed: ReadonlyMap<string, Parts>): Promise<void> {
@@ -147,7 +142,6 @@ export async function correctTick(
     .update(shoppingItem)
     .set({ tickedGrams: says, isAssumed: false, afterScan })
     .where(and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, item.id)));
-  await keep(tx, ctx, food, new Map([...partOf, ...fixed]));
   await recount(tx, ctx, food);
   if (tickedBy) await tx.update(stockChange).set({ reason: "bought" }).where(eq(stockChange.id, item.stockChangeId!));
 }

@@ -50,8 +50,8 @@ const LEAST_GRAMS = 0.001;
  * although everything was bought. What is more than that counts with a tick as well, and so at its time: whoever
  * has looked at the stock while unpacking has seen all of it. Any other package counts by itself, at its own time.
  *
- * A new package never changes what the others belong to. If one is taken back or an amount is corrected, `keepParts`
- * says what has to be fixed for that.
+ * A new package never changes what the others belong to. If one is taken back, `keepParts` says what has to be fixed
+ * for that, and if an amount is corrected, `correctPurchase` does.
  */
 export function countPurchases(ticks: readonly Tick[], scans: readonly Scan[]): Counted {
   const partOf = new Map<string, Parts>();

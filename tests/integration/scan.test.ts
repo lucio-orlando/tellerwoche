@@ -16,6 +16,7 @@ import { type Asker, type Lookup, lookupOpenFoodFacts } from "@/server/open-food
 import { saveMeal } from "@/server/plan";
 import { changeProduct, getProducts, handleScan } from "@/server/products";
 import { takeBackScan } from "@/server/purchases";
+import { getActiveList } from "@/server/shopping";
 import { applyItemOp } from "@/server/shopping-ops";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
 import { startDatabase, untilBlocked, whileLocked } from "./auth-helpers";
@@ -351,6 +352,8 @@ describe("a food that was ticked on the active list", () => {
     const first = await packageOf(rice, 500);
     expect(await gramsOf(home, rice)).toBe(500);
     expect(await itemOf(rice)).toMatchObject({ id, state: "bought", grams: 500, settledBy: home.personId });
+    // It is not what the person has ticked any more.
+    expect((await getActiveList(home))!.items).toMatchObject([{ id, isCorrected: true }]);
     const second = await packageOf(rice, 500);
     expect(await gramsOf(home, rice)).toBe(1000);
     expect([await effectOf(first), await effectOf(second)]).toEqual(["counted", "counted"]);
@@ -947,6 +950,18 @@ describe("a package that is taken back leaves the others where they are", () => 
     expect(await lines()).toEqual({ [first]: 300, [second]: 700 });
     expect(await gramsOf(home, rice)).toBe(1000);
     await expectRight(home);
+  });
+
+  test("also if it was not taken back itself, but a tick of the same unpacking that had nothing of it", async () => {
+    await eat(rice, 300);
+    await start();
+    const first = await tick(rice, 300);
+    await eat(rice, 500, day(2));
+    const second = await tick(rice, 500);
+    const scanned = await packageOf(rice, 300);
+    await setItem(home, second, "needed");
+    expect(await lines()).toEqual({ [first]: 300 });
+    expect((await db.select().from(productScan).where(eq(productScan.opId, scanned)))[0]).toMatchObject({ takenBackAt: null });
   });
 
   test("but a tick that waits again takes what is scanned after that", async () => {
