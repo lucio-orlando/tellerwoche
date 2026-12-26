@@ -18,6 +18,9 @@ import { lineText } from "../../line-text";
 import { LineForm } from "./line-form";
 import { OwnFoodDialog } from "./own-food-dialog";
 
+/** Beside each other, or with large text on a small phone below each other. */
+const BUTTONS_CLASS = "grid grid-cols-[repeat(auto-fit,minmax(min(6.5rem,100%),1fr))] gap-3";
+
 type LineCardProps = {
   recipeId: string;
   line: IngredientView;
@@ -92,7 +95,7 @@ export function LineCard(props: LineCardProps) {
                 <span className="font-semibold">{lineText(line, i18n)}</span>
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className={BUTTONS_CLASS}>
               <PendingButton pending={isPending} onClick={() => send("answer", { status: line.status })}>
                 {t.review.accept}
               </PendingButton>
@@ -113,7 +116,7 @@ export function LineCard(props: LineCardProps) {
               onSubmit={(fields) => send("save", fields)}
               onOwnFood={setNewFood}
             />
-            <div className="grid grid-cols-2 gap-3 border-t-2 border-ground pt-5">
+            <div className={`${BUTTONS_CLASS} border-t-2 border-ground pt-5`}>
               <PendingButton variant="secondary" pending={isPending} onClick={() => send("answer", { ...answerFields, status: "to_taste" })}>
                 {t.review.noAmount}
               </PendingButton>
