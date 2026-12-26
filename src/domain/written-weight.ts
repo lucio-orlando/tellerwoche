@@ -32,7 +32,7 @@ export function weighWritten(line: ReadLine, food: Weighable = { portions: [], c
   return line.pieces && weighPieces(line.pieces, food.portions);
 }
 
-function weighCans(line: ReadLine, { count, each, isSmall, drained }: Can, { portions, canContent }: Weighable): WrittenWeight | null {
+function weighCans(line: ReadLine, { count, each, isSmall, isDrained }: Can, { portions, canContent }: Weighable): WrittenWeight | null {
   const isFull = canContent === "whole" || canContent === "noLiquid";
   // Two weights, but nothing to drain.
   if (!line.isClear && isFull) return null;
@@ -45,9 +45,9 @@ function weighCans(line: ReadLine, { count, each, isSmall, drained }: Can, { por
   const written = gramsOf(each, portions);
   const isCloseTo = (grams: number, tolerance: number) => Math.abs(written / grams - 1) < tolerance;
   if (isFull) return [1, 1 / 2, 2].some((size) => isCloseTo(usual * size, TOLERANCE)) ? sure : open;
-  // A small can may weigh as much with its liquid. So may one of which nobody says that it is drained.
-  if (isCloseTo(usual, DRAINED_TOLERANCE) && !isSmall) return drained ? sure : open;
-  if (canContent === null || drained === "weight") return open;
+  // A small can may weigh as much with its liquid. So may one that is not called the drained weight.
+  if (isCloseTo(usual, DRAINED_TOLERANCE) && !isSmall) return isDrained ? sure : open;
+  if (canContent === null || isDrained) return open;
   return { quantity: scaled(count, withoutLiquid(written, usual)), unit: "g", isSure: false, includesLiquid: true };
 }
 

@@ -177,10 +177,10 @@ describe("what a household has answered", () => {
     expect(await next("250 g Linsen", dry)).toBe("250 g Linsen, sure");
     expect(await next("1 Büchse Linsen", canned)).toBe("1 dose Linsen, gekocht, sure");
     expect(await next("250 g Linsen aus der Dose", dry)).toBe("250 g Linsen, gekocht, ask");
-    expect(await next("250 g Linsen aus der Dose, abgetropft", dry)).toBe("250 g Linsen, gekocht, sure");
+    expect(await next("250 g Linsen aus der Dose (Abtropfgewicht)", dry)).toBe("250 g Linsen, gekocht, sure");
     await answered("250 g Linsen", dry, { food: "Rote Linsen" });
     expect(await next("250 g Linsen", dry)).toBe("250 g Rote Linsen, sure");
-    expect(await next("1 Glas Linsen (250 g), abgetropft", canned)).toBe("250 g Linsen, gekocht, sure");
+    expect(await next("1 Glas Linsen (Abtropfgewicht 250 g)", canned)).toBe("250 g Linsen, gekocht, sure");
   });
 
   test("the weight on a can stays a question, even if the food is known", async () => {
@@ -200,7 +200,7 @@ describe("what a household has answered", () => {
     expect(await next("1 kleine Dose Kichererbsen (220 g)", chickpeas)).toBe("130 g Kichererbsen, gekocht, ask");
     expect(await next("1 kleine Dose Kichererbsen (240 g)", chickpeas)).toBe("140 g Kichererbsen, gekocht, ask");
     expect(await next("1 Dose Kichererbsen (125 g)", chickpeas)).toBe("80 g Kichererbsen, gekocht, ask");
-    expect(await next("1 Dose Kichererbsen (265 g), abgetropft", chickpeas)).toBe("265 g Kichererbsen, gekocht, sure");
+    expect(await next("1 Dose Kichererbsen (265 g Abtropfgewicht)", chickpeas)).toBe("265 g Kichererbsen, gekocht, sure");
     expect(await next("1 Dose Thon (120 g)", tuna)).toBe("70 g Thon im Wasser, ask");
     expect(await next("1 Dose Thon (112 g)", tuna)).toBe("112 g Thon im Wasser, ask");
   });
@@ -224,7 +224,7 @@ describe("what a household has answered", () => {
     await answered("1 Dose Champignons", [1, "dose", "Champignons"]);
     expect(await next("1 Dose Champignons (230 g)", [1, "dose", "Champignons"])).toBe("230 g Champignon (Konserve), ask");
     expect(await next("1 Dose Champignons (115 g)", [1, "dose", "Champignons"])).toBe("115 g Champignon (Konserve), ask");
-    expect(await next("1 Dose Champignons (115 g), abgetropft", [1, "dose", "Champignons"])).toBe("115 g Champignon (Konserve), sure");
+    expect(await next("1 Dose Champignons (115 g Abtropfgewicht)", [1, "dose", "Champignons"])).toBe("115 g Champignon (Konserve), sure");
   });
 
   test("a line says that the weight on the can includes the liquid, until somebody has answered it", async () => {
