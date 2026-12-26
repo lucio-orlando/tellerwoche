@@ -57,7 +57,7 @@ const schema = settings.superRefine(({ AI_MODEL: model, AI_MONTHLY_LIMIT_USD: li
 
 export type Env = z.infer<typeof schema>;
 
-/** Validates settings. The error names the faulty keys and never their values. */
+/** Validates settings. The error names the faulty keys, and no value that could be secret. */
 export function parseEnv(raw: Record<string, string | undefined>): Env {
   // Compose passes unset variables through as empty strings.
   const set = Object.fromEntries(Object.entries(raw).filter(([, value]) => value !== ""));
