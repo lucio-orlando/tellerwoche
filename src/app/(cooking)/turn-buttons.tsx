@@ -1,6 +1,6 @@
 "use client";
 
-import { Carrot, ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
+import { Carrot, ChevronLeft, type LucideIcon } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import { useI18n } from "@/i18n/client";
 import { LeaveLink } from "./leave-link";

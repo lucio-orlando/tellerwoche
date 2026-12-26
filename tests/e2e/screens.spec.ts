@@ -105,7 +105,7 @@ test("the second step looks right", async ({ browser }) => {
 
 test("the welcome asks once, without suggesting an answer", async ({ browser, page }) => {
   await everywhere(browser, async (visit) => {
-    const { page, t, check } = visit;
+    const { page, check } = visit;
     await signIn(visit);
     await expect(page).toHaveURL("/willkommen");
     await expect(page.getByRole("heading", { name: admin.name })).toBeVisible();

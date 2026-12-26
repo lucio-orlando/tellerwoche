@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addDays, daysOf, MEAL_ENDS, timeInZurich, todayInZurich } from "@/domain/dates";
+import { daysOf, MEAL_ENDS, timeInZurich, todayInZurich } from "@/domain/dates";
 import { needsOf, type RegularFood, wantedItems } from "@/domain/needs";
 import { cookedNow, deductionsOf, isOver, type ListedFood, type PlannedLine } from "@/domain/planned";
 import { type Item, mergeItems } from "@/domain/shopping-merge";

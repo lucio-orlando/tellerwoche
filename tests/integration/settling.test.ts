@@ -8,7 +8,7 @@ import { plannedMeal } from "@/db/schema/plan";
 import { addDays, timeInZurich } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
-import { createFood, lockFoods } from "@/server/foods";
+import { createFood } from "@/server/foods";
 import type { MealInput } from "@/server/meal-input";
 import { settlePastMeals } from "@/server/meal-settling";
 import { leaveMeals } from "@/server/meal-shares";
@@ -16,7 +16,7 @@ import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, getWeek, HasLeftoversError, MealSettledError, NotEnoughLeftError, saveMeal } from "@/server/plan";
 import { getRecipe, saveIngredient } from "@/server/recipes";
 import { getStock, recordChange, setTracking } from "@/server/stock";
-import { startDatabase, untilBlocked, whileLocked } from "./auth-helpers";
+import { startDatabase, whileLocked } from "./auth-helpers";
 import { grams, line, mark, mealOf, newDish, newHousehold, newPerson, outcome, plan, sharesOf } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf, storedMeal } from "./stock-helpers";
 

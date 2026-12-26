@@ -52,7 +52,7 @@ async function leaveSheet(page: Page) {
 const expireAccess = (page: Page) => page.context().clearCookies({ name: /access_token/ });
 
 /** Links are loaded ahead, and any of these requests could renew the session instead of the one that a test is about. */
-async function untilQuiet(page: Page) {
+async function untilQuiet() {
   let quietSince = Date.now();
   await expect.poll(async () => {
     if (underWay.size > 0) quietSince = Date.now();
@@ -92,7 +92,7 @@ async function comeBackLater(page: Page) {
  * interest.
  */
 async function giveUpWhileRenewing(page: Page, path: RegExp, ask: () => Promise<void>, giveUp: () => Promise<void>) {
-  await untilQuiet(page);
+  await untilQuiet();
   const release = await holdRenewals();
   try {
     await expireAccess(page);
@@ -101,7 +101,7 @@ async function giveUpWhileRenewing(page: Page, path: RegExp, ask: () => Promise<
   } finally {
     await release();
   }
-  await untilQuiet(page);
+  await untilQuiet();
   await comeBackLater(page);
 }
 
@@ -134,7 +134,7 @@ test("so does somebody whose stock was saved without an answer in time", async (
 test("so does somebody who closes the app right after a tap, which still counts", async ({ page }) => {
   await fillPantry(kitchen.ctx);
   await page.goto("/vorrat");
-  await untilQuiet(page);
+  await untilQuiet();
   const later = await page.context().newPage();
   const release = await holdRenewals();
   try {
@@ -225,7 +225,7 @@ for (const [name, { open, field, found, words: [old, next] }] of Object.entries(
       await Promise.all([page.waitForResponse(new RegExp(`=${next}$`)), field(page).fill(next)]);
       await expect(those(next).first()).toBeVisible();
       goOn();
-      await untilQuiet(page);
+      await untilQuiet();
       await expect(those(next).first()).toBeVisible();
       await expect(those(old)).toHaveCount(0);
       await expect(page.getByRole("alert").filter({ hasText: /./ })).toHaveCount(0);

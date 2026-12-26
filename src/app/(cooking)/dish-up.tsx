@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { divideWeight } from "@/domain/cooking";
 import { servingsOf } from "@/domain/dividing";
-import { WHOLE } from "@/domain/portions";
 import { amountText } from "@/i18n/amount";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";

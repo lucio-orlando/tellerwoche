@@ -27,7 +27,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 const openList = (page: Page, notes?: string[]) => openListOf(page, kitchen.ctx, notes);
-const stateOf = async (text: string) => (await itemNamed(kitchen.ctx, text)).state;
 const saved = (text: string, state: string) => savedOf(kitchen.ctx, text, state);
 
 test("from the plan to a full bag", async ({ page }) => {

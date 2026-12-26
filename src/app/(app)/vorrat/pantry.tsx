@@ -3,7 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFreshPage } from "@/client/use-fresh-page";
-import { type I18n, useI18n } from "@/i18n/client";
+import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import type { PantryFood } from "@/server/pantry";
 import { Button } from "@/ui/button";

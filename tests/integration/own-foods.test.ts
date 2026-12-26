@@ -16,7 +16,7 @@ import { archiveRecipe, getRecipe } from "@/server/recipes";
 import { recordChange, voidChange } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
 import { addItem, activeList, newList, shown } from "./list-helpers";
-import { grams, mark, newDish, newHousehold, outcome, plan } from "./plan-helpers";
+import { grams, mark, newDish, newHousehold, outcome } from "./plan-helpers";
 import { newProduct } from "./scan-helpers";
 import { clock } from "./stock-helpers";
 

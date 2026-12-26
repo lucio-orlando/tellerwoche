@@ -15,7 +15,6 @@ import { SECTIONS } from "@/domain/food";
 import { createInvitation, createResetLink, listInvitations } from "@/server/access-tokens";
 import { reserve } from "@/server/ai/usage";
 import { login } from "@/server/auth";
-import type { MemberCtx } from "@/server/ctx";
 import { confirmFoodName, createFood, savePortion, updateFoodPrefs } from "@/server/foods";
 import { saveImage } from "@/server/import/images";
 import { hashPassword } from "@/server/password";

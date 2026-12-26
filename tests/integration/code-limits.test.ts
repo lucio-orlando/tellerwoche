@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { codeAction, loginAction } from "@/app/(public)/login/actions";
-import { db } from "@/db/client";
 import { createAdminResetLink } from "@/server/access-tokens";
 import { changePassword, resetPassword } from "@/server/accounts";
 import { confirmIdentity } from "@/server/confirmation";
