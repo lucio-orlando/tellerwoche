@@ -81,7 +81,7 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
       {/* In reach of the thumb, above the navigation and the notes. Where less than 34 rem are left, it would hide the list:
           then the distance is so far below zero that it stays at its place behind it. The distance is that of the end of the
           page, so that the bar only ever grows upwards, and no button moves under the finger. Nothing of the list shows below it. */}
-      <div className="sticky bottom-[min(4.5rem+2px+env(safe-area-inset-bottom)+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)] -mb-4 bg-linear-to-t from-ground from-8 to-transparent to-8 pb-4 wide:bottom-[min(1.5rem+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)]">
+      <div className="sticky bottom-[min(4.5rem+2px+env(safe-area-inset-bottom)+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)] -mb-4 bg-linear-to-t from-ground from-30% to-transparent to-30% pb-4 wide:bottom-[min(1.5rem+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)]">
         <div className="grid gap-3 rounded-card border-2 border-rim bg-surface p-3 wide:p-4">
           {/* At its place behind the list, the bar grows downwards, so there this keeps its height. */}
           <p role="status" className="min-h-5 text-center text-sm text-muted [@media(min-height:34rem)]:min-h-0 [@media(min-height:34rem)]:empty:absolute">
