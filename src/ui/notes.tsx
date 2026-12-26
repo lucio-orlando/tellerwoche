@@ -1,18 +1,14 @@
 "use client";
 
-import { createContext, type ReactNode, type RefObject, useContext, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
 
-type Place = { done: HTMLElement | null; setDone: (done: HTMLElement | null) => void };
-const PlaceContext = createContext<Place | null>(null);
+const DONE_ID = "done";
 
-/** Around the app, so that every page can say something in the one place for it, see `Notes`. */
-export function NotesProvider({ children }: { children: ReactNode }) {
-  const [done, setDone] = useState<HTMLElement | null>(null);
-  return <PlaceContext value={{ done, setDone }}>{children}</PlaceContext>;
-}
-
-/** Where `DoneNote` belongs. Null until the page is alive. */
-export const useDonePlace = () => useContext(PlaceContext)?.done ?? null;
+/**
+ * Where `DoneNote` belongs. Null until the page is alive. Not from a context: that would change right after the
+ * start, and React would then draw every page anew that is still on its way.
+ */
+export const useDonePlace = () => useSyncExternalStore(() => () => {}, () => document.getElementById(DONE_ID), () => null);
 
 /**
  * Everything that is said outside the page, in one column right above the navigation of a phone, or at the
@@ -21,7 +17,6 @@ export const useDonePlace = () => useContext(PlaceContext)?.done ?? null;
  * there so that screen readers notice what appears in it, and a note in it has the class `NOTE`.
  */
 export function Notes({ children }: { children: ReactNode }) {
-  const setDone = useContext(PlaceContext)?.setDone;
   const box = useRef<HTMLDivElement>(null);
   useRoomFor(box);
   useNewestInSight(box);
@@ -30,7 +25,7 @@ export function Notes({ children }: { children: ReactNode }) {
       ref={box}
       className="@container pointer-events-none absolute inset-x-0 bottom-full flex max-h-[50dvh] flex-col items-center overflow-y-auto px-3 wide:fixed wide:bottom-3 wide:left-60"
     >
-      <div ref={setDone} role="status" className="contents" />
+      <div id={DONE_ID} role="status" className="contents" />
       {children}
     </div>
   );
@@ -63,15 +58,22 @@ function useRoomFor(box: RefObject<HTMLElement | null>) {
 function useNewestInSight(box: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const observer = new MutationObserver((changes) => {
-      const added = changes.flatMap(({ addedNodes }) => [...addedNodes]).findLast((node) => node instanceof Element);
+      const added = changes.flatMap(({ addedNodes }) => [...addedNodes]).findLast((node) => node instanceof HTMLElement);
       if (!added) return;
-      const view = box.current!.getBoundingClientRect();
-      const note = added.getBoundingClientRect();
+      const view = box.current!;
+      const top = topIn(view, added);
+      const below = top + added.offsetHeight - view.scrollTop - view.clientHeight;
       // Of one that is too long, the beginning.
-      if (note.bottom > view.bottom) box.current!.scrollTop += Math.min(note.bottom - view.bottom, note.top - view.top);
-      else if (note.top < view.top) box.current!.scrollTop += note.top - view.top;
+      if (below > 0) view.scrollTop += Math.min(below, top - view.scrollTop);
+      else if (top < view.scrollTop) view.scrollTop = top;
     });
     observer.observe(box.current!, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [box]);
+}
+
+/** Where it stands once it has stopped moving, which `getBoundingClientRect` does not know. */
+function topIn(box: HTMLElement, element: HTMLElement): number {
+  const parent = element.offsetParent;
+  return element.offsetTop + (parent instanceof HTMLElement && parent !== box ? topIn(box, parent) : 0);
 }

@@ -41,9 +41,9 @@ for (const view of PHONES) {
     await lookThrough(page, view);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/einkauf");
+    const standStill = () => notes(page).evaluate((column) => Promise.all(column.getAnimations({ subtree: true }).map(({ finished }) => finished)));
     const picture = async (name: string) => {
       if (!process.env.SCREENS) return;
-      for (const note of await notes(page).locator("> * > *").all()) await expect(note).toHaveCSS("opacity", "1");
       for (const colorScheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme });
         await page.screenshot({ path: `${process.env.SCREENS}/notes-${name}-${view.width}-${view.text}-${colorScheme}.png` });
@@ -60,9 +60,12 @@ for (const view of PHONES) {
     // What is new can be seen at once, even if older notes need all the room.
     await expect(aboutStock(page)).toBeVisible();
     expect(await isOnTop(page, aboutStock)).toBe(true);
+    await standStill();
     await picture("both");
     const [column, stock, list] = [await boxOf(page, notes), await boxOf(page, aboutStock), await boxOf(page, aboutList)];
     expect(column.height).toBeLessThanOrEqual(view.height / 2);
+    // From its upper edge on.
+    expect(stock.y).toBeGreaterThanOrEqual(column.y);
     expect(list.y - stock.y - stock.height).toBeCloseTo(view.text * 0.12, 0);
     await isInside(page, "body");
     // Everything in the column can be reached.
@@ -93,6 +96,7 @@ for (const view of PHONES) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(await isOnTop(page, done)).toBe(true);
     await expect(done(page)).toBeInViewport({ ratio: 1 });
+    await standStill();
     await picture("done");
     expect((await boxOf(page, notes)).height).toBeLessThanOrEqual(view.height / 2);
 
@@ -105,3 +109,18 @@ for (const view of PHONES) {
     await expect(notes(page).locator("[role=alert], [role=status]")).toHaveCount(4);
   });
 }
+
+test("the page that the server has sent stays, and is not drawn a second time", async ({ page }) => {
+  await fillPantry((await createKitchen()).ctx);
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  await page.addInitScript(() => {
+    addEventListener("DOMContentLoaded", () => {
+      // It can still wait outside its place.
+      document.querySelector("h1")!.setAttribute("data-sent", "yes");
+    });
+  });
+  await page.goto("/vorrat");
+  await row(page, "Milch").getByRole("button", { name: "Da", exact: true }).click();
+  await expect(page.locator("main h1")).toHaveAttribute("data-sent", "yes");
+});

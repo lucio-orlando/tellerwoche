@@ -36,7 +36,7 @@ function Note({ text, link, onEnd }: NoteProps) {
     return () => clearTimeout(timer);
   }, [duration]);
   return (
-    <div className={`${NOTE} sticky top-0 z-10 flex max-w-full flex-wrap items-center gap-x-4 bg-ink px-4 py-1 font-medium text-ground @max-[15rem]:px-3 @max-[15rem]:text-sm`}>
+    <div className={`${NOTE} sticky top-0 z-10 flex max-w-full flex-wrap items-center gap-x-4 bg-ink px-4 py-1 font-medium text-ground ring-3 ring-ground @max-[15rem]:px-3 @max-[15rem]:text-sm`}>
       <p className="py-2">{text}</p>
       {link && (
         <Link href={link.href} onClick={onEnd} className="flex min-h-11 items-center underline underline-offset-4 outline-ground">
