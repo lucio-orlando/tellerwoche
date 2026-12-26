@@ -11,6 +11,7 @@ import {
   getManagedGoals,
   listPeople,
   needsWelcome,
+  removePerson,
   saveGoals,
   savePerson,
   setGoalVisibility,
@@ -66,6 +67,18 @@ describe("people", () => {
       ["Beat", false],
       ["Mia", true],
     ]);
+  });
+
+  test("a person who is added again after a lost answer is there once, also at the same moment", async () => {
+    const newId = crypto.randomUUID();
+    const add = () => savePerson(anna, { name: "Nora", newId });
+    expect(await Promise.all([add(), add()])).toEqual([newId, newId]);
+    expect(await add()).toBe(newId);
+    expect((await listPeople(anna)).filter(({ name }) => name === "Nora")).toHaveLength(1);
+    await expect(savePerson(anna, { name: "Nora", newId: "1" })).rejects.toThrow(ZodError);
+    await expect(savePerson(beat, { name: "Nora", newId })).rejects.toThrow(ForbiddenError);
+    await removePerson(anna, newId);
+    await expect(add()).rejects.toThrow(NotFoundError);
   });
 
   test("members rename only themselves, administrators everyone", async () => {

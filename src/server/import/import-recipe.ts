@@ -6,7 +6,7 @@ import { getAi, type ReadRecipe, type RecipeAi } from "../ai/provider";
 import type { MemberCtx } from "../ctx";
 import { describeError, ImportRunningError } from "../errors";
 import { isWithinLimit } from "../rate-limit";
-import { createRecipe, fillUntouchedLines, findUntouchedLines, type NewRecipe, recipeInput } from "../recipes";
+import { createRecipe, fillUntouchedLines, findAdded, findUntouchedLines, type NewRecipe, recipeInput } from "../recipes";
 import { decodeHtml } from "./decode-html";
 import { InvalidImageError, removeImage, saveImage } from "./images";
 import { INGREDIENTS, readJsonLd } from "./json-ld";
@@ -37,19 +37,26 @@ export type ImportResult =
 export type ImportTools = { fetch: typeof safeFetch; ai: RecipeAi | null };
 const toolsFor = (ctx: MemberCtx): ImportTools => ({ fetch: safeFetch, ai: getAi(ctx) });
 
-export async function importFromUrl(ctx: MemberCtx, typed: string, tools = toolsFor(ctx)): Promise<ImportResult> {
+/** `newId` comes from the browser, see `addOnce`. */
+type ImportOptions = { newId?: string; tools?: ImportTools };
+
+export async function importFromUrl(
+  ctx: MemberCtx,
+  typed: string,
+  { newId, tools = toolsFor(ctx) }: ImportOptions = {},
+): Promise<ImportResult> {
   const link = readLink(typed);
   if (!link) return { failed: "unsafe_url" };
-  return limited(ctx, async () => {
+  return limited(ctx, newId, async () => {
     const page = await openPage(link, tools.fetch);
     if ("failed" in page) return page;
     const { html, sourceUrl } = page;
     const found = readJsonLd(html, sourceUrl);
-    if (found) return store(ctx, { ...found, sourceUrl }, tools);
+    if (found) return store(ctx, { ...found, id: newId, sourceUrl }, tools);
     const text = readableText(html);
     const read = await readWithAi(text, tools.ai);
     if ("problem" in read) return { failed: "ai_unavailable", ai: read.problem };
-    return read.found ? storeRead(ctx, read.found, { text, sourceUrl }, tools) : { failed: "no_recipe" };
+    return read.found ? storeRead(ctx, read.found, { id: newId, text, sourceUrl }, tools) : { failed: "no_recipe" };
   });
 }
 
@@ -57,21 +64,21 @@ export async function importFromUrl(ctx: MemberCtx, typed: string, tools = tools
 export async function importFromText(
   ctx: MemberCtx,
   text: string,
-  { link = "", untitled = "?", tools = toolsFor(ctx) }: { link?: string; untitled?: string; tools?: ImportTools } = {},
+  { link = "", untitled = "?", newId, tools = toolsFor(ctx) }: ImportOptions & { link?: string; untitled?: string } = {},
 ): Promise<ImportResult> {
   const clean = tidyLines(text.slice(0, MAX_TEXT_LENGTH + 1)).join("\n");
   if (!clean) return { failed: "no_recipe" };
   if (text.length > MAX_TEXT_LENGTH) return { failed: "too_long" };
-  return limited(ctx, async () => {
+  return limited(ctx, newId, async () => {
     const sourceUrl = readLink(link);
     const read = await readWithAi(clean, tools.ai);
     if (!("problem" in read)) {
-      return read.found ? storeRead(ctx, read.found, { text: clean, sourceUrl }, tools) : { failed: "no_recipe" };
+      return read.found ? storeRead(ctx, read.found, { id: newId, text: clean, sourceUrl }, tools) : { failed: "no_recipe" };
     }
     const found = readPlainText(clean);
     if (!found) return { failed: "no_recipe" };
     // Asking again for the lines would only fail again, and with a limit, count twice.
-    const fields = { ...found, title: found.title || untitled, servingsText: null, sourceUrl };
+    const fields = { ...found, id: newId, title: found.title || untitled, servingsText: null, sourceUrl };
     const result = await store(ctx, fields, { ...tools, ai: null });
     return "ai" in result ? { ...result, ai: read.problem } : result;
   });
@@ -87,11 +94,11 @@ const writtenInput = recipeInput.extend({
 /** A recipe that somebody writes down. Its lines are read like those of a page. */
 export async function writeRecipe(
   ctx: MemberCtx,
-  input: { title: string; servings: number | null; ingredientLines: string[]; steps: string[] },
+  input: { newId?: string; title: string; servings: number | null; ingredientLines: string[]; steps: string[] },
   tools = toolsFor(ctx),
 ): Promise<ImportResult> {
-  const fields = { ...writtenInput.parse(input), servingsText: null, sourceUrl: null, imageUrl: null };
-  return oneAtATime(ctx, () => store(ctx, fields, tools), { failed: "busy" });
+  const fields = { ...writtenInput.parse(input), id: input.newId, servingsText: null, sourceUrl: null, imageUrl: null };
+  return addOnce(ctx, input.newId, () => store(ctx, fields, tools));
 }
 
 /**
@@ -142,12 +149,23 @@ async function oneAtATime<T, B>({ personId }: MemberCtx, work: () => Promise<T>,
   }
 }
 
-const limited = (ctx: MemberCtx, work: () => Promise<ImportResult>): Promise<ImportResult> =>
+/**
+ * Adds a recipe under an ID from the browser. If the answer to an earlier try was lost, the recipe is there
+ * already: then nobody is asked again, neither a website nor the AI, and it does not count as another import.
+ */
+const addOnce = (ctx: MemberCtx, newId: string | undefined, add: () => Promise<ImportResult>): Promise<ImportResult> =>
   oneAtATime<ImportResult, ImportResult>(
     ctx,
-    async () =>
-      (await isWithinLimit({ key: `import:${ctx.personId}`, ...IMPORTS })) ? work() : { failed: "too_many" },
+    async () => {
+      const recipeId = newId === undefined ? null : await findAdded(ctx, newId);
+      return recipeId ? { recipeId } : add();
+    },
     { failed: "busy" },
+  );
+
+const limited = (ctx: MemberCtx, newId: string | undefined, work: () => Promise<ImportResult>): Promise<ImportResult> =>
+  addOnce(ctx, newId, async () =>
+    (await isWithinLimit({ key: `import:${ctx.personId}`, ...IMPORTS })) ? work() : { failed: "too_many" },
   );
 
 type Page = { html: string; sourceUrl: string };
@@ -176,7 +194,7 @@ async function readWithAi(text: string, ai: RecipeAi | null): Promise<{ found: R
 async function storeRead(
   ctx: MemberCtx,
   { recipe, lines, isCut }: ReadRecipe,
-  { text, sourceUrl }: { text: string; sourceUrl: string | null },
+  { id, text, sourceUrl }: { id: string | undefined; text: string; sourceUrl: string | null },
   tools: ImportTools,
 ): Promise<ImportResult> {
   const { doubted, missing } = compareWithSource(recipe.ingredientLines, text);
@@ -188,6 +206,7 @@ async function storeRead(
   const isStated = recipe.servings !== null && areServingsStated(recipe.servings, text);
   const fields = {
     ...recipe,
+    id,
     ingredientLines: read.map(({ line }) => line),
     servings: isStated ? recipe.servings : null,
     servingsText: isStated ? null : (recipe.servings?.toString() ?? null),

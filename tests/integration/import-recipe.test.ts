@@ -19,6 +19,7 @@ import { ImportRunningError, NotFoundError } from "@/server/errors";
 import { importFromText, importFromUrl, retrySplit, writeRecipe } from "@/server/import/import-recipe";
 import { createSafeFetch } from "@/server/import/safe-fetch";
 import { getRecipe, listRecipes, removeIngredient, saveIngredient } from "@/server/recipes";
+import { ZodError } from "zod";
 import { picture } from "../pictures";
 import { countRows, startDatabase } from "./auth-helpers";
 import { startWebsite } from "./local-web";
@@ -102,7 +103,7 @@ async function imported(result: Promise<object>, ctx = home) {
   if (!("recipeId" in answer)) throw new Error(`Failed: ${JSON.stringify(answer)}`);
   return { ...answer, recipe: await getRecipe(ctx, answer.recipeId as string) };
 }
-const importPage = (ai?: RecipeAi | null, ctx = home) => importFromUrl(ctx, PAGE, tools(ai));
+const importPage = (ai?: RecipeAi | null, ctx = home) => importFromUrl(ctx, PAGE, { tools: tools(ai) });
 const idOf = async (name: string) =>
   (await db.select({ id: food.id }).from(food).where(and(eq(food.name, name), isNull(food.householdId))))[0]!.id;
 const files = () => readdir(join(dataDir, "images")).catch(() => []);
@@ -131,7 +132,7 @@ describe("a page with recipe data", () => {
       if (request.url === "/lauchwaehe") return html(response, page());
       response.writeHead(302, { location: "/lauchwaehe" }).end();
     };
-    const { recipe } = await imported(importFromUrl(home, " kueche.example/kurz ".replace("kueche", "http://kueche"), tools()));
+    const { recipe } = await imported(importFromUrl(home, " kueche.example/kurz ".replace("kueche", "http://kueche"), { tools: tools() }));
     expect(recipe.sourceUrl).toBe(PAGE);
   });
 
@@ -354,13 +355,13 @@ describe("failures", () => {
 
   test("timeout", async () => {
     respond = () => {};
-    expect(await importFromUrl(home, PAGE, tools(null, 200))).toEqual({ failed: "timeout" });
+    expect(await importFromUrl(home, PAGE, { tools: tools(null, 200) })).toEqual({ failed: "timeout" });
   });
 
   test.each(["", "Lauchwähe", "Lauchwähe Rezept", "ftp://kueche.example/", "file:///etc/passwd", "http://localhost:3000/", "http://[::1]/", "javascript:alert(1)", `${PAGE}?${"x".repeat(3000)}`])(
     "%j is no link to a page, and does not count",
     async (link) => {
-      expect(await importFromUrl(home, link, tools())).toEqual({ failed: "unsafe_url" });
+      expect(await importFromUrl(home, link, { tools: tools() })).toEqual({ failed: "unsafe_url" });
       expect(await countRows("rate_limit")).toBe(0);
     },
   );
@@ -440,6 +441,56 @@ test("a recipe written by hand gets the same help", async () => {
   expect(recipe.ingredients).toMatchObject([{ foodName: "Lauch", uncertain: false }, { uncertain: true }]);
   await expect(writeRecipe(home, { ...input, title: " " }, tools())).rejects.toThrow(/title/);
   await expect(writeRecipe(home, { ...input, ingredientLines: ["x".repeat(501)] }, tools())).rejects.toThrow(/ingredientLines/);
+});
+
+describe("trying again after a lost answer", () => {
+  const TEXT = "Lauchwähe\nZutaten\n500 g Lauch, in Ringen\nZubereitung\nBacken.";
+  const READ = { title: "Lauchwähe", servings: null, ingredientLines: ["500 g Lauch, in Ringen"], steps: ["Backen."], imageUrl: null };
+  const WRITTEN = { title: "Lauchwähe", servings: 4, ingredientLines: ["500 g Lauch, in Ringen"], steps: ["Backen."] };
+  type Tools = ReturnType<typeof tools>;
+  const reading = () => listening(fakeAi({ recipe: READ, lines: LINES }));
+  const WAYS: [string, (newId: string, own: Tools, ctx?: MemberCtx) => Promise<object>][] = [
+    ["a link", (newId, own, ctx = home) => importFromUrl(ctx, PAGE, { newId, tools: own })],
+    ["a pasted text", (newId, own, ctx = home) => importFromText(ctx, TEXT, { newId, tools: own })],
+    ["a recipe written by hand", (newId, own, ctx = home) => writeRecipe(ctx, { ...WRITTEN, newId }, own)],
+  ];
+
+  test.each(WAYS)("%s is there once, and neither the page nor the AI is asked again", async (_name, send) => {
+    let visits = 0;
+    respond = (_request, response) => (visits++, html(response, page()));
+    const ai = reading();
+    const newId = crypto.randomUUID();
+    expect(await send(newId, tools(ai))).toEqual({ recipeId: newId });
+    const [visited, asked, counted] = [visits, ai.asked.length, await countRows("rate_limit")];
+    expect(await send(newId.toUpperCase(), tools(ai))).toEqual({ recipeId: newId });
+    expect([visits, ai.asked.length, await countRows("rate_limit")]).toEqual([visited, asked, counted]);
+    expect(await countRows("recipe")).toBe(1);
+  });
+
+  test.each(WAYS)("%s that is sent twice at the same moment is there once", async (_name, send) => {
+    const newId = crypto.randomUUID();
+    const answers = await Promise.all([send(newId, tools(reading())), send(newId, tools(reading()))]);
+    expect(answers).toContainEqual({ failed: "busy" });
+    expect(await countRows("recipe")).toBe(1);
+    expect(await send(newId, tools())).toEqual({ recipeId: newId });
+  });
+
+  test("works also when the imports of this hour are used up", async () => {
+    const newId = crypto.randomUUID();
+    await importFromUrl(home, PAGE, { newId, tools: tools() });
+    for (let count = 0; count < 19; count++) await importFromText(home, "Hallo", { tools: tools(null) });
+    expect(await importPage()).toEqual({ failed: "too_many" });
+    expect(await importFromUrl(home, PAGE, { newId, tools: tools() })).toEqual({ recipeId: newId });
+  });
+
+  test.each(WAYS)("%s with an ID of the neighbours, or with none, is refused before anything is asked", async (_name, send) => {
+    const { recipeId } = (await imported(importPage(null, neighbours), neighbours)) as unknown as { recipeId: string };
+    const ai = reading();
+    await expect(send(recipeId, tools(ai))).rejects.toThrow(NotFoundError);
+    for (const wrong of ["", "1", `${recipeId}0`]) await expect(send(wrong, tools(ai))).rejects.toThrow(ZodError);
+    expect(ai.asked).toEqual([]);
+    expect(await countRows("recipe")).toBe(1);
+  });
 });
 
 describe("trying again to split the lines", () => {

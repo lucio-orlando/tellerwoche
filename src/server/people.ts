@@ -60,16 +60,23 @@ export async function listEveryone(ctx: MemberCtx): Promise<(PersonView & { isRe
   });
 }
 
-/** Adds a person without a login, or renames one. Members can only rename themselves. */
-export async function savePerson(ctx: MemberCtx, input: { id?: string; name: string }): Promise<string> {
-  const { id, name } = z.object({ id: idInput.optional(), name: nameInput }).parse(input);
+/**
+ * Adds a person without a login, or renames one. Members can only rename themselves. `newId` comes from the
+ * browser, so that trying again after a lost answer adds nobody twice.
+ */
+export async function savePerson(ctx: MemberCtx, input: { id?: string; newId?: string; name: string }): Promise<string> {
+  const { id, newId, name } = z.object({ id: idInput.optional(), newId: idInput.optional(), name: nameInput }).parse(input);
   if (ctx.role !== "admin" && id !== ctx.personId) throw new ForbiddenError();
   if (!id) {
     const [added] = await db
       .insert(person)
-      .values({ householdId: ctx.householdId, name })
+      .values({ id: newId, householdId: ctx.householdId, name })
+      .onConflictDoNothing({ target: person.id })
       .returning({ id: person.id });
-    return added!.id;
+    if (added) return added.id;
+    const [before] = await db.select({ id: person.id }).from(person).where(inHousehold(ctx, newId!));
+    if (!before) throw new NotFoundError();
+    return before.id;
   }
   const renamed = await db.update(person).set({ name }).where(inHousehold(ctx, id)).returning({ id: person.id });
   if (renamed.length === 0) throw new NotFoundError();

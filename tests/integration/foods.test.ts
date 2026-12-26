@@ -252,6 +252,22 @@ describe("searching", () => {
   });
 });
 
+describe("an own food that is sent again after a lost answer", () => {
+  const RIEGEL = { name: "Riegel", section: "snacks", per100g: BAR } as const;
+  test("is there once, also at the same moment", async () => {
+    const newId = crypto.randomUUID();
+    const add = () => createFood(home, { ...RIEGEL, newId });
+    expect(await Promise.all([add(), add()])).toEqual([newId, newId]);
+    expect(await add()).toBe(newId);
+    expect((await searchFoods(home, "Riegel")).filter(({ ownedByHousehold }) => ownedByHousehold)).toHaveLength(1);
+  });
+
+  test("is refused with an ID that is a shared food or none at all", async () => {
+    await expect(createFood(home, { ...RIEGEL, newId: await idOf("Zwiebel") })).rejects.toThrow(NotFoundError);
+    await expect(createFood(home, { ...RIEGEL, newId: "" })).rejects.toThrow(ZodError);
+  });
+});
+
 describe("text from outside", () => {
   const odd = [
     "a".repeat(100_000), "Zwiebel ".repeat(20_000), "%_".repeat(50_000), "(((((".repeat(20_000), "ﷺ".repeat(20_000),

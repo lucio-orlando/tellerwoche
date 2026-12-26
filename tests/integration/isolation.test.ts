@@ -168,6 +168,7 @@ const MEALS: Call[] = [
 
 const RECIPES: Call[] = [
   call(recipes.getRecipe, "their recipe", (f) => f(own.anna, foreign.recipe)),
+  call(recipes.findAdded, "their recipe", (f) => f(own.anna, foreign.recipe)),
   call(recipes.getRecipes, "their recipe", (f) => f(own.anna, [foreign.recipe]), new Map()),
   call(recipes.listRecipes, "a title of theirs", (f) => f(own.anna, foreign.word), []),
   call(choices.suggestRecipes, "a title of theirs", (f) => f(own.anna, foreign.word), []),
@@ -176,12 +177,16 @@ const RECIPES: Call[] = [
   call(recipes.archiveRecipe, "their recipe", (f) => f(own.anna, foreign.recipe)),
   call(recipes.restoreRecipe, "their recipe", (f) => f(own.anna, foreign.recipe)),
   call(recipes.saveIngredient, "a new line in their recipe", (f) => f(own.anna, foreign.recipe, ingredient)),
+  call(recipes.saveIngredient, "the ID of their line for a new one", (f) => f(own.anna, own.recipe, { ...ingredient, newId: foreign.ingredient.id })),
   call(recipes.saveIngredient, "their line", (f) => f(own.anna, foreign.recipe, { ...ingredient, id: foreign.ingredient.id, version: 1 })),
   call(recipes.saveIngredient, "their line, own recipe", (f) => f(own.anna, own.recipe, { ...ingredient, id: foreign.ingredient.id, version: 1 })),
   call(recipes.saveIngredient, "their food in an own recipe", (f) => f(own.anna, own.recipe, { ...ingredient, foodId: foreign.lentils })),
   call(recipes.removeIngredient, "their line", (f) => f(own.anna, foreign.recipe, { id: foreign.ingredient.id, version: 1 })),
   call(recipes.removeIngredient, "their line, own recipe", (f) => f(own.anna, own.recipe, { id: foreign.ingredient.id, version: 1 })),
   call(recipes.findUntouchedLines, "their recipe", (f) => f(own.anna, foreign.recipe)),
+  call(imports.writeRecipe, "the ID of their recipe", (f) => f(own.anna, { ...recipeText, ingredientLines: [], newId: foreign.recipe })),
+  call(imports.importFromText, "the ID of their recipe", (f) => f(own.anna, "Suppe\nZutaten\n200 g Linsen", { newId: foreign.recipe })),
+  call(imports.importFromUrl, "the ID of their recipe", (f) => f(own.anna, "https://kueche.example/", { newId: foreign.recipe })),
   call(imports.retrySplit, "their recipe", (f) => f(own.anna, foreign.recipe)),
   call(
     recipes.fillUntouchedLines, "their line",
@@ -206,6 +211,7 @@ const FOODS: Call[] = [
   call(foods.findConfirmedNames, "their wording", (f) => f(own.anna, [`Hülsenfrucht ${foreign.word}`]), new Map()),
   call(foods.forgetFoodNames, "their wording", (f) => f(own.anna, [`Hülsenfrucht ${foreign.word}`], db), nothing),
   call(foods.confirmFoodName, "their food", (f) => f(own.anna, "Linse", foreign.lentils)),
+  call(foods.createFood, "the ID of their food", (f) => f(own.anna, { ...FOOD, newId: foreign.lentils })),
   call(foods.updateFoodPrefs, "their food", (f) => f(own.anna, foreign.lentils, { regular: true })),
   call(foods.getPortions, "their food", (f) => f(own.anna, foreign.lentils)),
   call(foods.savePortion, "their food", (f) => f(own.anna, foreign.lentils, "stueck", 5)),
@@ -305,6 +311,7 @@ const LISTS: Call[] = [
 
 const PEOPLE: Call[] = [
   call(people.savePerson, "their person", (f) => f(own.anna, { id: foreign.mia, name: "X" })),
+  call(people.savePerson, "the ID of their person for a new one", (f) => f(own.anna, { newId: foreign.mia, name: "X" })),
   call(people.removePerson, "without a login", (f) => f(own.anna, foreign.mia)),
   call(people.removePerson, "with a login", (f) => f(own.anna, foreign.beat.personId)),
   call(people.getManagedGoals, "their person", (f) => f(own.anna, foreign.mia)),

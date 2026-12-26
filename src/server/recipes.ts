@@ -80,7 +80,10 @@ export type NewLine = {
   uncertain: boolean;
 };
 
-export type NewRecipe = Pick<RecipeView, "title" | "servings" | "servingsText" | "steps" | "sourceUrl" | "imageId">;
+export type NewRecipe = Pick<RecipeView, "title" | "servings" | "servingsText" | "steps" | "sourceUrl" | "imageId"> & {
+  /** From the browser, see `findAdded`. */
+  id?: string;
+};
 
 const servingsInput = z.int().min(1).max(999).nullable();
 export const recipeInput = z.object({
@@ -94,6 +97,8 @@ export const recipeInput = z.object({
 
 const amount = z.number().positive().max(MAX_AMOUNT);
 const ingredientInput = z.object({
+  /** Of a new line, from the browser. Trying again after a lost answer then adds no second one. */
+  newId: idInput.optional(),
   originalLine: oneLine(INGREDIENTS.length),
   quantity: z.object({ min: amount, max: amount }).refine(({ min, max }) => min <= max).nullable(),
   unit: z.enum(UNITS).nullable(),
@@ -154,6 +159,16 @@ export async function saveRecipe(
   return based.id;
 }
 
+/** The recipe that an earlier try has stored under this ID from the browser, or null if there is none yet. */
+export async function findAdded(ctx: MemberCtx, newId: string): Promise<string | null> {
+  const [found] = await db
+    .select({ id: recipe.id, householdId: recipe.householdId })
+    .from(recipe)
+    .where(eq(recipe.id, idInput.parse(newId)));
+  if (found && found.householdId !== ctx.householdId) throw new NotFoundError();
+  return found?.id ?? null;
+}
+
 /** Stores a recipe with its lines, all or nothing. For recipes that are already checked and cut. */
 export async function createRecipe(ctx: MemberCtx, fields: NewRecipe, lines: NewLine[]): Promise<string> {
   return db.transaction(async (tx) => {
@@ -201,7 +216,7 @@ export async function saveIngredient(ctx: MemberCtx, recipeId: string, input: In
     const line = { quantity, unit, foodId, status, uncertain: false };
     const saved = based.id
       ? await changeLine(tx, ctx, ownId, based, { ...line, originalLine })
-      : await addLine(tx, ctx, ownId, { ...line, originalLine, foodWord: null, note: null });
+      : await addLine(tx, ctx, ownId, { ...line, originalLine, foodWord: null, note: null }, answer.newId);
     if (foodId) await rememberFood(ctx, saved.originalLine, foodId, tx);
     if (foodId && portion) await savePortion(ctx, foodId, portion.unit, portion.grams, tx);
     return saved.id;
@@ -286,16 +301,26 @@ async function changeLine(
   return { id, originalLine };
 }
 
-async function addLine(tx: Transaction, ctx: MemberCtx, recipeId: string, line: NewLine): Promise<SavedLine> {
+async function addLine(
+  tx: Transaction,
+  ctx: MemberCtx,
+  recipeId: string,
+  line: NewLine,
+  newId: string | undefined,
+): Promise<SavedLine> {
   // Locked, so that two new lines cannot get the same place.
   const [found] = await tx.select({ id: recipe.id }).from(recipe).where(ownRecipe(ctx, recipeId)).for("no key update");
   if (!found) throw new NotFoundError();
   const next = sql`(select coalesce(max(position) + 1, 0) from ${recipeIngredient} where recipe_id = ${recipeId})`;
   const [added] = await tx
     .insert(recipeIngredient)
-    .values({ householdId: ctx.householdId, recipeId, position: next, ...columnsOf(line), editedAt: new Date() })
-    .returning({ id: recipeIngredient.id });
-  return { id: added!.id, originalLine: line.originalLine };
+    .values({ id: newId, householdId: ctx.householdId, recipeId, position: next, ...columnsOf(line), editedAt: new Date() })
+    .onConflictDoNothing({ target: recipeIngredient.id })
+    .returning();
+  if (added) return added;
+  const [before] = await tx.select().from(recipeIngredient).where(ownLine(ctx, recipeId, newId!));
+  if (!before) throw new NotFoundError();
+  return before;
 }
 
 /** What one unit weighs, if the answer says something new about it. */

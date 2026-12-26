@@ -207,16 +207,27 @@ export type NewFood = { name: string; section: Section; per100g: Macros };
 /** Refuses values that are missing or impossible with a `ZodError`. */
 export const readNewFood = (input: unknown): NewFood => foodInput.parse(input);
 
-/** An own food of the household. As part of a larger change, pass its transaction. */
-export async function createFood(ctx: MemberCtx, input: NewFood, tx?: Transaction): Promise<string> {
+/**
+ * An own food of the household. `newId` comes from the browser, so that trying again after a lost answer adds
+ * nothing twice. As part of a larger change, pass its transaction.
+ */
+export async function createFood(ctx: MemberCtx, input: NewFood & { newId?: string }, tx?: Transaction): Promise<string> {
   if (!tx) return db.transaction((own) => createFood(ctx, input, own));
   const { name, section, per100g } = readNewFood(input);
+  const newId = idInput.optional().parse(input.newId);
   const [added] = await tx
     .insert(food)
-    .values({ householdId: ctx.householdId, name, section, tracking: defaultTracking(section), ...per100g })
+    .values({ id: newId, householdId: ctx.householdId, name, section, tracking: defaultTracking(section), ...per100g })
+    .onConflictDoNothing({ target: food.id })
     .returning({ id: food.id });
-  await tx.insert(foodTerm).values(ownTerms(ctx, added!.id, [name]));
-  return added!.id;
+  if (added) {
+    await tx.insert(foodTerm).values(ownTerms(ctx, added.id, [name]));
+    return added.id;
+  }
+  const isOwn = and(eq(food.id, newId!), eq(food.householdId, ctx.householdId));
+  const [before] = await tx.select({ id: food.id }).from(food).where(isOwn);
+  if (!before) throw new NotFoundError();
+  return before.id;
 }
 
 /** Changes only what is given, and only for this household. The way of tracking is `setTracking`, as it concerns the stock. */

@@ -191,6 +191,23 @@ describe("answering a line", () => {
     expect(positions.map(({ position }) => position)).toEqual([0, 1, 2]);
   });
 
+  test("a new line that is sent again is there once, also at the same moment", async () => {
+    const id = await create();
+    const newId = crypto.randomUUID();
+    const add = (recipeId = id) => saveIngredient(home, recipeId, { ...answer, originalLine: "2 Eier", status: "unresolved", newId });
+    await whileLocked(sql`select 1 from recipe where id = ${id} for update`, async (waiting) => {
+      const both = [add(), add()];
+      await waiting(2);
+      void Promise.all(both);
+    });
+    expect(await add()).toBe(newId);
+    expect((await getRecipe(home, id)).ingredients).toMatchObject([{ id: newId, originalLine: "2 Eier", version: 1 }]);
+    // The ID belongs to a line of another recipe, which must not look as if it were in this one.
+    const other = await create();
+    await expect(add(other)).rejects.toThrow(NotFoundError);
+    expect((await getRecipe(home, other)).ingredients).toEqual([]);
+  });
+
   test("the wording can only be changed where it does not come from a website", async () => {
     const [own, imported] = [await create([line("1 Ei")]), await create([line("1 Ei")], { sourceUrl: "https://kueche.example/" })];
     for (const id of [own, imported]) await saveIngredient(home, id, { ...(await only(id)), originalLine: "2 Eier" });
