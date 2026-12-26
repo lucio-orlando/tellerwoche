@@ -75,8 +75,8 @@ const RENEW_AFTER_MS = 60_000;
 /** Households whose list could not be calculated, and until when it is left alone. */
 const postponed = new Map<string, number>();
 
-/** Not before today, and not before `first`. */
-const endFrom = (first = "") =>
+/** A last day that a list can have: not before today, and not before `first`. */
+export const endFrom = (first = "") =>
   z.iso.date({ abort: true }).refine((date) => {
     const today = todayInZurich();
     return date >= today && date >= first && date <= addDays(today, MAX_DAYS_AHEAD);
@@ -183,7 +183,7 @@ function atHomeOf(stock: Stock | undefined): ListItem["atHome"] {
 const inShopOrder = (a: ListItem, b: ListItem) =>
   SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section) || a.text.localeCompare(b.text, "de") || (a.id < b.id ? -1 : 1);
 
-async function mealsOf(reader: Reader, ctx: MemberCtx, ids: string[]): Promise<ListMeal[]> {
+export async function mealsOf(reader: Reader, ctx: MemberCtx, ids: string[]): Promise<ListMeal[]> {
   return ids.length === 0 ? [] : readMeals(reader, ctx, inArray(plannedMeal.id, [...new Set(ids)]));
 }
 

@@ -13,7 +13,7 @@ import { stocksOf } from "./stock";
 /** For a regular food of which nobody knows what a package holds. */
 const USUAL_GRAMS = 500;
 
-export type CurrentNeeds = { needs: Needs; stocks: Map<string, Stock>; now: Date };
+export type CurrentNeeds = { needs: Needs; regularIds: string[]; stocks: Map<string, Stock>; now: Date };
 
 /**
  * What the household needs from now to the last day, and what is there of it. Part of a `changeList`, so
@@ -36,7 +36,7 @@ export async function readNeeds(tx: Transaction, ctx: MemberCtx, endDate: string
   const now = new Date();
   const needs = needsOf(planned, regularFoods, { endDate, now });
   const stocks = await stocksOf(tx, ctx, needs.foods.map(({ food }) => food), planned, now);
-  return { needs, stocks, now };
+  return { needs, regularIds, stocks, now };
 }
 
 /** What the household buys at a time: the last scanned package, or else what a pack or a piece weighs. */

@@ -1,0 +1,197 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { ZodError } from "zod";
+import { db } from "@/db/client";
+import { household } from "@/db/schema/people";
+import { addDays, timeInZurich } from "@/domain/dates";
+import type { MemberCtx } from "@/server/ctx";
+import { ConflictError, NotFoundError } from "@/server/errors";
+import { createFood, updateFoodPrefs } from "@/server/foods";
+import { saveMeal } from "@/server/plan";
+import { answerQuickCheck, getQuickCheck } from "@/server/quick-check";
+import { recordChange, setTracking } from "@/server/stock";
+import { startDatabase } from "./auth-helpers";
+import { newList, readList } from "./list-helpers";
+import { grams, newDish, newHousehold, plan } from "./plan-helpers";
+import { clock, gramsOf, ledgerOf } from "./stock-helpers";
+
+const TODAY = "2026-12-30";
+const day = (days: number) => addDays(TODAY, days);
+const SUNDAY = day(4);
+
+let database: Awaited<ReturnType<typeof startDatabase>>;
+let home: MemberCtx;
+let neighbours: MemberCtx;
+let anna: string;
+let rice: string;
+let apples: string;
+let milk: string;
+
+beforeAll(async () => {
+  database = await startDatabase();
+});
+afterAll(() => database.stop());
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: timeInZurich(TODAY, "12:00") });
+  await db.delete(household);
+  [home, neighbours] = [await newHousehold("Anna"), await newHousehold("Nora")];
+  anna = home.personId;
+  rice = await add("Reis", "vorrat");
+  apples = await add("Apfel", "gemuese_fruechte");
+  milk = await add("Milch", "milch_eier");
+  return () => void vi.useRealTimers();
+});
+
+const add = (name: string, section: "vorrat" | "gemuese_fruechte" | "milch_eier") =>
+  createFood(home, { name, section, per100g: { kcal: 100, protein: 1, fat: 1, carbs: 1 } });
+const eat = (foodId: string, amount: number, date = day(1)) =>
+  saveMeal(home, { type: "food", date, slot: "abendessen", foodId, gramsByPerson: { [anna]: amount } });
+const regular = (foodId: string) => updateFoodPrefs(home, foodId, { regular: true });
+const check = (foodId: string, amount: number) => recordChange(home, { reason: "check", foodId, grams: amount });
+const say = (foodId: string, state: "have" | "low" | "out") => recordChange(home, { reason: "check", foodId, state });
+const asked = async (endDate = SUNDAY) => (await getQuickCheck(home, { endDate })).map(({ name }) => name);
+
+describe("the quick check asks about", () => {
+  test("nothing, if nothing is planned and nothing regular", async () => {
+    await check(rice, 100);
+    clock(day(60), "12:00");
+    expect(await getQuickCheck(home, { endDate: day(64) })).toEqual([]);
+  });
+
+  test("each planned food in doubt once, with what it is for and what is known", async () => {
+    const dish = await newDish(home, [grams(200, rice), grams(5, milk)], { servings: 1, title: "Milchreis" });
+    await plan(home, { date: day(1), recipeId: dish, eaters: [anna] });
+    await plan(home, { date: day(2), recipeId: dish, eaters: [anna] });
+    const meals = [1, 2].map((days) => ({ id: expect.any(String), date: day(days), slot: "abendessen", title: "Milchreis" }));
+    expect(await getQuickCheck(home, { endDate: SUNDAY })).toEqual([
+      { foodId: milk, name: "Milch", tracking: "simple", isRegular: false, needed: null, enough: null, portions: [], known: null, meals },
+      { foodId: rice, name: "Reis", tracking: "amount", isRegular: false, needed: 400, enough: 400, portions: [], known: null, meals },
+    ]);
+    await check(rice, 300);
+    await say(milk, "have");
+    expect(await asked()).toEqual([]);
+    clock(day(1), "12:00");
+    expect(await asked()).toEqual([]);
+    // Dairy is in doubt after five days, and rice after two weeks.
+    clock(day(15), "12:00");
+    await plan(home, { date: day(16), recipeId: dish, eaters: [anna] });
+    expect(await getQuickCheck(home, { endDate: day(18) })).toMatchObject([
+      { name: "Milch", known: { state: "have" }, meals: [{ title: "Milchreis" }] },
+      { name: "Reis", needed: 200, known: null, meals: [{ title: "Milchreis" }] },
+    ]);
+  });
+
+  test("what a planned food had left, as long as something was", async () => {
+    await check(apples, 700);
+    await eat(apples, 200, day(7));
+    clock(day(6), "12:00");
+    expect(await getQuickCheck(home, { endDate: day(8) })).toMatchObject([{ name: "Apfel", needed: 200, enough: 200, known: { grams: 700, state: null } }]);
+  });
+
+  test("only what is needed until the last day", async () => {
+    await eat(rice, 100, day(6));
+    expect(await asked(day(5))).toEqual([]);
+    expect(await asked(day(6))).toEqual(["Reis"]);
+  });
+
+  test("regular foods, in doubt or not, unless they are known to be gone", async () => {
+    for (const food of [rice, apples, milk]) await regular(food);
+    expect(await asked()).toEqual(["Apfel", "Milch", "Reis"]);
+    await check(rice, 0);
+    await check(apples, 500);
+    await say(milk, "low");
+    clock(day(1), "12:00");
+    expect(await asked()).toEqual(["Apfel", "Milch"]);
+    await say(milk, "out");
+    clock(day(2), "12:00");
+    expect(await asked()).toEqual(["Apfel"]);
+    expect(await getQuickCheck(home, { endDate: SUNDAY })).toMatchObject([{ isRegular: true, needed: null, enough: 500, known: { grams: 500 }, meals: [] }]);
+  });
+
+  test("no regular food that somebody has looked at or bought today", async () => {
+    await regular(apples);
+    await check(apples, 500);
+    expect(await asked()).toEqual([]);
+    clock(day(1), "10:00");
+    expect(await asked()).toEqual(["Apfel"]);
+    await recordChange(home, { reason: "bought", foodId: apples, grams: 1000 });
+    expect(await asked()).toEqual([]);
+  });
+
+  test("a food again of which more was used than there was, however short ago somebody looked", async () => {
+    await check(rice, 100);
+    await eat(rice, 300, TODAY);
+    await eat(rice, 200, day(1));
+    clock(TODAY, "21:01");
+    expect(await asked()).toEqual(["Reis"]);
+  });
+
+  test("at most 15 foods, those of the plan first", async () => {
+    for (let i = 10; i < 26; i++) await regular(await add(`Gemüse ${i}`, "gemuese_fruechte"));
+    await eat(rice, 200);
+    const names = await asked();
+    expect(names).toHaveLength(15);
+    expect(names.slice(0, 2)).toEqual(["Reis", "Gemüse 10"]);
+  });
+
+  test("nothing of the neighbours, and refuses a day that no list can end on", async () => {
+    await eat(rice, 200);
+    expect(await getQuickCheck(neighbours, { endDate: SUNDAY })).toEqual([]);
+    await expect(getQuickCheck(home, { endDate: day(-1) })).rejects.toThrow(ZodError);
+    await expect(getQuickCheck(home, { endDate: day(57) })).rejects.toThrow(ZodError);
+  });
+});
+
+describe("an answer", () => {
+  test("is not asked for again, and the list goes by it", async () => {
+    await eat(rice, 300);
+    await regular(apples);
+    await regular(milk);
+    await answerQuickCheck(home, rice, { kind: "enough", grams: 300 });
+    await answerQuickCheck(home, apples, { kind: "none" });
+    await answerQuickCheck(home, milk, { kind: "enough", grams: null });
+    expect(await asked()).toEqual([]);
+    await newList(home, SUNDAY);
+    expect(await readList(home)).toEqual(["Apfel 500"]);
+  });
+
+  test("of enough means what was asked for, and never less than what is known", async () => {
+    await answerQuickCheck(home, rice, { kind: "enough", grams: 300 });
+    expect(await gramsOf(home, rice)).toBe(300);
+    await answerQuickCheck(home, rice, { kind: "enough", grams: 200 });
+    expect(await gramsOf(home, rice)).toBe(300);
+    clock(day(20), "12:00");
+    await answerQuickCheck(home, rice, { kind: "enough", grams: 200 });
+    expect(await gramsOf(home, rice)).toBe(200);
+  });
+
+  test("of some is an amount, or little of a simply tracked food", async () => {
+    await eat(rice, 300);
+    await regular(milk);
+    await answerQuickCheck(home, rice, { kind: "some", grams: 120 });
+    await answerQuickCheck(home, milk, { kind: "some" });
+    await newList(home, SUNDAY);
+    expect(await readList(home)).toEqual(["Milch", "Reis 180"]);
+  });
+
+  test("of none leaves nothing, and can be changed right away", async () => {
+    await eat(rice, 300);
+    await eat(milk, 10);
+    for (const food of [rice, milk]) await answerQuickCheck(home, food, { kind: "none" });
+    await newList(home, SUNDAY);
+    expect(await readList(home)).toEqual(["Milch", "Reis 300"]);
+    await answerQuickCheck(home, rice, { kind: "enough", grams: 300 });
+    await answerQuickCheck(home, milk, { kind: "enough", grams: null });
+    expect(await readList(home)).toEqual([]);
+  });
+
+  test("that does not fit how the food is tracked changes nothing", async () => {
+    await setTracking(home, rice, "simple");
+    await expect(answerQuickCheck(home, milk, { kind: "enough", grams: 300 })).rejects.toThrow(ConflictError);
+    await expect(answerQuickCheck(home, apples, { kind: "enough", grams: null })).rejects.toThrow(ConflictError);
+    await expect(answerQuickCheck(home, apples, { kind: "some" })).rejects.toThrow(ConflictError);
+    await expect(answerQuickCheck(home, apples, { kind: "some", grams: -1 })).rejects.toThrow(ZodError);
+    await expect(answerQuickCheck(home, "x", { kind: "none" })).rejects.toThrow(ZodError);
+    await expect(answerQuickCheck(neighbours, apples, { kind: "none" })).rejects.toThrow(NotFoundError);
+    expect((await ledgerOf(home)).filter(({ foodId }) => foodId !== rice)).toEqual([]);
+  });
+});

@@ -1,0 +1,112 @@
+import { z } from "zod";
+import { SECTIONS, type Tracking } from "@/domain/food";
+import type { Need } from "@/domain/needs";
+import { knownGrams, type Stock } from "@/domain/stock";
+import type { Portion } from "@/domain/units";
+import type { MemberCtx } from "./ctx";
+import { ConflictError } from "./errors";
+import { type FoodView, getFoods, lockFoods } from "./foods";
+import { idInput } from "./ids";
+import { changeList } from "./list-change";
+import { readNeeds } from "./needs";
+import { endFrom, type ListMeal, mealsOf } from "./shopping";
+import type { Transaction } from "./session";
+import { lockedStock, recordChange } from "./stock";
+
+/** A food of which somebody should say how much is left, before the list is made. */
+export type Question = {
+  foodId: string;
+  name: string;
+  tracking: Tracking;
+  /** Bought again and again, whether a meal needs it or not. */
+  isRegular: boolean;
+  /** For all planned meals together. Null for a simply tracked food, and for one that no meal needs. */
+  needed: number | null;
+  /** What to send with the answer "enough". Null for a simply tracked food. */
+  enough: number | null;
+  portions: Portion[];
+  /** What was there according to the stock, however long ago. Null if nothing was, or nobody has ever looked. */
+  known: Pick<Stock, "grams" | "state"> | null;
+  meals: ListMeal[];
+};
+
+/** The rest stays in doubt, and goes on the list if a meal needs it. */
+const MAX_QUESTIONS = 15;
+/** Whoever comes back after an answer, or after shopping, is not asked again. */
+const SURE_FOR_MS = 12 * 3_600_000;
+
+const rangeInput = z.object({ endDate: endFrom() });
+const answerInput = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("enough"), grams: z.number().positive().nullable() }),
+  z.object({ kind: z.literal("some"), grams: z.number().min(0).optional() }),
+  z.object({ kind: z.literal("none") }),
+]);
+/**
+ * `grams` is for foods tracked by amount: with "enough" the amount that the person was asked about, as the
+ * plan may have changed since, and with "some" what is left. A simply tracked food has none.
+ */
+export type Answer = z.input<typeof answerInput>;
+
+/**
+ * Regular foods that are not known to be gone, as nobody records what is eaten of them, and foods in doubt
+ * that a meal needs up to the last day. Those of the plan come first, and then they go by shop section.
+ */
+export async function getQuickCheck(ctx: MemberCtx, range: { endDate: string }): Promise<Question[]> {
+  const { endDate } = rangeInput.parse(range);
+  return changeList(ctx, async (tx) => {
+    const { needs, regularIds, stocks, now } = await readNeeds(tx, ctx, endDate);
+    const isRegular = ({ food }: Need) => regularIds.includes(food.id);
+    const stockOf = ({ food }: Need) => stocks.get(food.id)!;
+    const isAsked = (need: Need) => {
+      const stock = stockOf(need);
+      if (stock.doubtful) return need.mealIds.length > 0 || isRegular(need);
+      return isRegular(need) && !isGone(stock) && now.getTime() - stock.confirmedAt!.getTime() > SURE_FOR_MS;
+    };
+    const asked = needs.foods.filter(isAsked).sort(byPlanAndSection).slice(0, MAX_QUESTIONS);
+    const foods = await getFoods(ctx, asked.map(({ food }) => food.id), tx);
+    const meals = await mealsOf(tx, ctx, asked.flatMap(({ mealIds }) => mealIds));
+    return asked.map((need) => ({
+      foodId: need.food.id,
+      name: need.food.name,
+      tracking: need.food.tracking,
+      isRegular: isRegular(need),
+      needed: need.needed || null,
+      enough: need.needed || need.usualGrams,
+      portions: foods.get(need.food.id)!.portions,
+      known: knownOf(stockOf(need)),
+      meals: meals.filter(({ id }) => need.mealIds.includes(id)),
+    }));
+  });
+}
+
+const isGone = ({ grams, state }: Stock) => (state === null ? grams < 1 : state === "out");
+
+const knownOf = (stock: Stock): Question["known"] =>
+  stock.confirmedAt === null || isGone(stock) ? null : { grams: stock.grams, state: stock.state };
+
+const byPlanAndSection = (a: Need, b: Need) =>
+  Number(b.mealIds.length > 0) - Number(a.mealIds.length > 0) ||
+  SECTIONS.indexOf(a.food.section) - SECTIONS.indexOf(b.food.section) ||
+  a.food.name.localeCompare(b.food.name, "de");
+
+const STATES = { enough: "have", some: "low", none: "out" } as const;
+
+/** Writes to the stock what somebody has found at home. The last answer counts, so it can be changed. */
+export async function answerQuickCheck(ctx: MemberCtx, foodId: string, answer: Answer): Promise<void> {
+  const id = idInput.parse(foodId);
+  const said = answerInput.parse(answer);
+  await changeList(ctx, async (tx) => {
+    const food = (await lockFoods(tx, ctx, [id])).get(id)!;
+    const amount = "grams" in said ? (said.grams ?? null) : null;
+    // The household tracks the food in another way since it was asked about.
+    if (said.kind !== "none" && (amount === null) !== (food.tracking === "simple")) throw new ConflictError();
+    await recordChange(ctx, { reason: "check", foodId: id, ...(await found(tx, ctx, food, said.kind, amount)) }, tx);
+  });
+}
+
+/** "Enough" never takes away what is known to be there. */
+async function found(tx: Transaction, ctx: MemberCtx, food: FoodView, kind: Answer["kind"], amount: number | null) {
+  if (food.tracking === "simple") return { state: STATES[kind] };
+  const known = kind === "enough" ? knownGrams(await lockedStock(tx, ctx, food, new Date())) : 0;
+  return { grams: Math.max(amount ?? 0, known) };
+}
