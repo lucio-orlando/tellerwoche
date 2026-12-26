@@ -1,9 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
-import { admin, member } from "./app";
+import { admin, member, NEW_PASSWORD } from "./app";
 import { db } from "./db";
 import { createHousehold, expireConfirmations, signIn } from "./household";
+import { HIDDEN_GOALS } from "./server-log";
 
 const t = messages.en;
 let people: Awaited<ReturnType<typeof createHousehold>>;
@@ -29,9 +30,10 @@ function record(page: Page) {
 }
 
 test("hidden goals never reach the browser of anyone else", async ({ page }) => {
-  const isIn = (sent: string) => [23471, 1733, 911, 3557].map((goal) => new RegExp(`(?<!\\w)${goal}(?!\\w)`).test(sent));
+  const isIn = (sent: string) => Object.values(HIDDEN_GOALS).map((goal) => new RegExp(`(?<!\\w)${goal}(?!\\w)`).test(sent));
+  const { kcal, protein, fat, carbs } = HIDDEN_GOALS;
   await db`
-    update person set goal_kcal = 23471, goal_protein = 1733, goal_fat = 911, goal_carbs = 3557
+    update person set goal_kcal = ${kcal}, goal_protein = ${protein}, goal_fat = ${fat}, goal_carbs = ${carbs}
     where id = ${people.beat}`;
   await arrive(page);
   const hidden = record(page);
@@ -52,8 +54,8 @@ test("hidden goals never reach the browser of anyone else", async ({ page }) => 
   await db`update person set goals_visible = true where id = ${beat}`;
   const visible = record(page);
   await page.goto("/einstellungen/personen");
-  await expect(page.getByText("23,471 kcal")).toBeVisible();
-  expect(isIn((await visible()).replace("23,471", "23471").replace("1,733", "1733").replace("3,557", "3557"))).toEqual([
+  await expect(page.getByText("13,471 kcal")).toBeVisible();
+  expect(isIn((await visible()).replace("13,471", "13471").replace("1,733", "1733").replace("3,557", "3557"))).toEqual([
     true,
     true,
     true,
@@ -210,10 +212,10 @@ test("a password set with an administrator's link is announced to its owner", as
   const link = await page.getByLabel(t.link.label, { exact: true }).inputValue();
   const beat = await (await browser.newContext()).newPage();
   await beat.goto(link);
-  await beat.getByLabel(t.fields.newPassword, { exact: true }).fill("a completely new sentence");
+  await beat.getByLabel(t.fields.newPassword, { exact: true }).fill(NEW_PASSWORD);
   await beat.getByRole("button", { name: t.reset.submit }).click();
   await expect(beat.getByRole("status")).toHaveText(t.login.done.reset);
-  await signIn({ page: beat, t }, { ...member, password: "a completely new sentence" });
+  await signIn({ page: beat, t }, { ...member, password: NEW_PASSWORD });
   await expect(beat.getByRole("region", { name: t.resetNotice.title })).toContainText("Anna created the link");
   await beat.context().close();
 });

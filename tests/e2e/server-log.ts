@@ -1,0 +1,46 @@
+import type { ChildProcess } from "node:child_process";
+import { appendFileSync, readFileSync } from "node:fs";
+import { API_KEY } from "../claude-api";
+import { admin, AUTH_SECRET, member, NEW_PASSWORD, SETUP_TOKEN } from "./app";
+
+/** Everything that the servers of these tests have written so far. global-setup.ts says where it is, and looks into it at the end. */
+export const serverLog = () => readFileSync(process.env.SERVER_LOG!, "utf8");
+
+/** Errors are shown as well, so that whoever runs the tests sees them. */
+export function keepLog({ stdout, stderr }: ChildProcess): void {
+  for (const stream of [stdout, stderr]) stream!.on("data", (part: Buffer) => appendFileSync(process.env.SERVER_LOG!, part));
+  stderr!.pipe(process.stderr, { end: false });
+}
+
+/** Goals that nothing else in the log can be mistaken for. For tests about what must not get out. */
+export const HIDDEN_GOALS = { kcal: 13471, protein: 1733, fat: 911, carbs: 3557 };
+
+/** What the tests type in or start the server with. */
+const VALUES = [admin.password, member.password, NEW_PASSWORD, SETUP_TOKEN, AUTH_SECRET, API_KEY];
+
+/** What is new in every run, by its form. */
+const FORMS: Record<string, RegExp> = {
+  "an email address": /[\w.+-]+@[\w-]+\.[\w.]+/,
+  "a hidden goal": new RegExp(`(?<![\\w-])(${Object.values(HIDDEN_GOALS).join("|")})(?![\\w-])`),
+  "a goal beside its name": /goal_?(kcal|protein|fat|carbs)\W{1,4}\d/i,
+  "a cookie": /(access_token|refresh_token|login_challenge)=/,
+  "an access token": /\beyJ[\w-]+\.[\w-]+\.[\w-]+/,
+  // Of a session, an invitation or a link for a password.
+  "a token": /(?<![\w-])[\w-]{43}(?![\w-])/,
+  "a hash of a password": /\$argon2/,
+  "a hash or a secret in hex": /\b[0-9a-f]{64}\b/,
+  "a two-factor secret": /otpauth:|\b[A-Z2-7]{32}\b/,
+  "a code for signing in": /(?<![\w-])\d{6}(?![\w-])/,
+  "a recovery code": /(?<![\w-])[a-km-z2-9]{5}-[a-km-z2-9]{5}(?![\w-])/,
+  "the address of the database with its password": /postgres(ql)?:\/\//,
+};
+
+/** The lines of a log that nobody may write, each with the reason. */
+export const secretsIn = (log: string): string[] =>
+  log.split("\n").flatMap((line) => {
+    // Where in the built code an error comes from could be any number.
+    const text = line.replace(/:\d+:\d+\)?$/, "");
+    const found = Object.keys(FORMS).filter((what) => FORMS[what]!.test(text));
+    if (VALUES.some((value) => line.includes(value))) found.push("a value that the tests use");
+    return found.map((what) => `${what}: ${line}`);
+  });

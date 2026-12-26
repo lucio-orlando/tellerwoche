@@ -1,0 +1,130 @@
+import { expect, type Page, test } from "@playwright/test";
+import { messages } from "@/messages";
+import { admin, AUTH_SECRET, member, NEW_PASSWORD } from "./app";
+import { totpCode } from "./authenticator";
+import { db } from "./db";
+import { createHousehold, signIn } from "./household";
+import { HIDDEN_GOALS, secretsIn, serverLog } from "./server-log";
+
+// global-setup.ts looks for secrets in what the server writes during all browser tests. Here it gets every reason
+// to write some: the database refuses what people enter, and its error quotes the whole row.
+
+const t = messages.en;
+let people: Awaited<ReturnType<typeof createHousehold>>;
+test.beforeEach(async () => {
+  people = await createHousehold();
+});
+
+/** Does something while no row of a table can be written. Returns what the server has logged about it. */
+async function whileRefusing(table: string, act: () => Promise<void>): Promise<string> {
+  const before = serverLog().length;
+  await db`alter table ${db(table)} add constraint broken check (false) not valid`;
+  try {
+    await act();
+    await expect.poll(() => serverLog().slice(before)).toContain("broken");
+  } finally {
+    await db`alter table ${db(table)} drop constraint broken`;
+  }
+  return serverLog().slice(before);
+}
+
+const refused = (page: Page) => expect(page.getByText(t.errors.unavailable)).toBeVisible();
+
+async function arrive(page: Page, login = admin) {
+  await signIn({ page, t }, login);
+  await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
+}
+
+test("a login that fails leaves no email, password or token in the log", async ({ page }) => {
+  const log = await whileRefusing("session", async () => {
+    await signIn({ page, t });
+    await refused(page);
+  });
+  expect(secretsIn(log)).toEqual([]);
+});
+
+test("goals that cannot be saved are not in the log", async ({ page }) => {
+  await arrive(page);
+  await page.goto("/einstellungen/ziele");
+  for (const [goal, value] of Object.entries(HIDDEN_GOALS)) {
+    await page.getByLabel(t.goals.fields[goal as keyof typeof HIDDEN_GOALS]).fill(String(value));
+  }
+  const log = await whileRefusing("person", async () => {
+    await page.getByRole("button", { name: t.actions.save }).click();
+    await refused(page);
+  });
+  expect(secretsIn(log)).toEqual([]);
+});
+
+test("a link that cannot be created or used is not in the log", async ({ page }) => {
+  await arrive(page);
+  await page.goto(`/einstellungen/personen/${people.beat}`);
+  const create = page.getByRole("button", { name: t.person.resetSubmit });
+  const creating = await whileRefusing("access_token", async () => {
+    await create.click();
+    await refused(page);
+  });
+  await create.click();
+  const link = await page.getByLabel(t.link.label, { exact: true }).inputValue();
+  await page.goto(link);
+  await page.getByLabel(t.fields.newPassword, { exact: true }).fill(NEW_PASSWORD);
+  const using = await whileRefusing("user", async () => {
+    await page.getByRole("button", { name: t.reset.submit }).click();
+    await refused(page);
+  });
+  expect(secretsIn(creating + using)).toEqual([]);
+  expect(using).not.toContain(new URL(link).pathname.split("/").at(-1));
+});
+
+test("neither is what belongs to two-factor login", async ({ page }) => {
+  await arrive(page, member);
+  await page.goto("/einstellungen/zwei-faktor");
+  await page.getByRole("button", { name: t.twoFactor.start }).click();
+  const secret = await page.getByRole("definition").innerText();
+  const code = totpCode(secret);
+  await page.getByRole("textbox", { name: t.fields.code }).fill(code);
+  const log = await whileRefusing("user", async () => {
+    await page.getByRole("button", { name: t.twoFactor.confirm }).click();
+    await refused(page);
+  });
+  expect(secretsIn(log)).toEqual([]);
+  for (const one of [code, secret, secret.replaceAll(" ", "")]) expect(log).not.toContain(one);
+});
+
+test("a page that fails says why in the log, and nothing about who asked", async ({ page }) => {
+  await arrive(page);
+  const before = serverLog().length;
+  await db`alter table food_pref rename to food_pref_gone`;
+  try {
+    await page.goto("/vorrat");
+    await expect.poll(() => serverLog().slice(before)).toContain("food_pref");
+  } finally {
+    await db`alter table food_pref_gone rename to food_pref`;
+  }
+  expect(secretsIn(serverLog().slice(before))).toEqual([]);
+});
+
+const TOKEN = "q".repeat(43);
+const EXAMPLES = {
+  password: `Form failed: ${admin.password}`,
+  "setting of the server": `AUTH_SECRET ${AUTH_SECRET}`,
+  email: "Key (email)=(anna@example.ch) already exists.",
+  goal: `Failing row contains (Beat, ${HIDDEN_GOALS.kcal}, null)`,
+  "goal beside its name": '{"goalKcal":2100}',
+  cookie: "cookie: refresh_token=x",
+  "access token": "eyJhbGciOi.eyJzdWIi.c2ln",
+  "address of an invitation": `GET /einladung/${TOKEN} 500`,
+  "hash of a password": "$argon2id$v=19$m=19456",
+  "hash of a token": "a1".repeat(32),
+  "two-factor secret": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+  "code for signing in": "code 123456 is wrong",
+  "recovery code": "code abcde-fgh23 is wrong",
+  "address of the database": "postgres://app:x@db/app",
+};
+for (const [what, line] of Object.entries(EXAMPLES)) {
+  test(`the check notices a ${what}`, () => expect(secretsIn(`Ready\n${line}\n`)).not.toEqual([]));
+}
+test("the check lets ordinary lines pass", () => {
+  const lines = ['Form failed: relation "session" does not exist', "    at a (/app/.next/server/chunks/1.js:1:123456)", "digest: '1234567890'"];
+  expect(secretsIn(lines.join("\n"))).toEqual([]);
+});

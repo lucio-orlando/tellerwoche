@@ -4,12 +4,12 @@ import { fakeAi } from "@/server/ai/fake";
 import type { RecipeAi, SplitLine } from "@/server/ai/provider";
 import type { MemberCtx } from "@/server/ctx";
 import { importFromText } from "@/server/import/import-recipe";
-import { APP_URL, SETUP_TOKEN } from "./app";
+import { APP_URL, AUTH_SECRET, SETUP_TOKEN } from "./app";
 import { db } from "./db";
 import { createHousehold } from "./household";
 
 // The functions of the app run in this process too, and want to see complete settings.
-Object.assign(process.env, { APP_URL, SETUP_TOKEN, AUTH_SECRET: "a".repeat(32) });
+Object.assign(process.env, { APP_URL, SETUP_TOKEN, AUTH_SECRET });
 
 /** The household with all foods, as every start of the image adds them. */
 export async function createKitchen() {

@@ -1,12 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "@/messages";
-import { admin } from "./app";
+import { admin, NEW_PASSWORD } from "./app";
 import { totpCode } from "./authenticator";
 import { db } from "./db";
 import { createHousehold, expireConfirmations, signIn } from "./household";
 
 const t = messages.en;
-const NEW_PASSWORD = "a completely new sentence";
 test.beforeEach(createHousehold);
 
 async function arrive(page: Page) {

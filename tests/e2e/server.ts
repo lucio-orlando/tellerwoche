@@ -1,13 +1,15 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { resolve } from "node:path";
-import { SETUP_TOKEN } from "./app";
+import { AUTH_SECRET, SETUP_TOKEN } from "./app";
+import { keepLog } from "./server-log";
 
 export const BUILT_APP = ".next/standalone";
 
 /** For NODE_OPTIONS: loads a file of the tests into the app before anything else. */
 export const preload = (file: string) => `--import ${JSON.stringify(resolve("tests/e2e", file))}`;
 
-/** Starts the built app the way the image does. DATABASE_URL and DATA_DIR must be set. Returns how to stop it. */
+/** Starts the built app the way the image does. DATABASE_URL, DATA_DIR and SERVER_LOG must be set. Returns how to stop it. */
 export async function startServer(url: string, settings: Record<string, string> = {}) {
   // Or else the tests would talk to that one, which may belong to the tests of another working copy.
   if (await isHealthy(url)) throw new Error(`Another app already runs at ${url}`);
@@ -19,7 +21,7 @@ export async function startServer(url: string, settings: Record<string, string> 
       ...process.env,
       APP_URL: url,
       SETUP_TOKEN,
-      AUTH_SECRET: "a".repeat(32),
+      AUTH_SECRET,
       HOSTNAME: hostname,
       PORT: port,
       // Never the key or the settings of whoever runs the tests.
@@ -31,13 +33,18 @@ export async function startServer(url: string, settings: Record<string, string> 
       // Always, so that no test can forget it.
       NODE_OPTIONS: `${preload("pretend-open-food-facts.mjs")} ${NODE_OPTIONS}`,
     },
-    stdio: ["ignore", "ignore", "inherit"],
+    stdio: ["ignore", "pipe", "pipe"],
   });
-  const stop = () => server.kill();
+  keepLog(server);
+  const isClosed = once(server, "close");
+  const stop = async () => {
+    server.kill();
+    await isClosed;
+  };
   try {
     await untilHealthy(url);
   } catch (error) {
-    stop();
+    await stop();
     throw error;
   }
   return stop;

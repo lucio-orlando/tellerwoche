@@ -1,0 +1,144 @@
+import { hash } from "@node-rs/argon2";
+import { randomUUID } from "node:crypto";
+import { readdirSync } from "node:fs";
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import { addDays, todayInZurich } from "@/domain/dates";
+import { messages } from "@/messages";
+import type { MemberCtx } from "@/server/ctx";
+import { createFood, updateFoodPrefs } from "@/server/foods";
+import { saveMeal } from "@/server/plan";
+import { getActiveList } from "@/server/shopping";
+import { recordChange } from "@/server/stock";
+import { admin, member } from "./app";
+import { db } from "./db";
+import { createHousehold, signIn } from "./household";
+import { importRecipe, LEEK_PIE } from "./recipes";
+import { HIDDEN_GOALS } from "./server-log";
+import { startList, tick, write } from "./shopping";
+
+// Asks for every page there is, as a document and as the data that Next.js loads when somebody follows a link.
+// What is behind the pages is in tests/integration/isolation.test.ts.
+
+const t = messages.en;
+
+/** Every page below src/app, without the folders that are only for sorting. */
+const PAGES = readdirSync("src/app", { recursive: true, encoding: "utf8" })
+  .filter((file) => /(^|\/)page\.tsx$/.test(file))
+  .map((file) => ({ isPublic: file.startsWith("(public)/"), path: `/${file}`.replaceAll(/\/\([^)]+\)/g, "").replace(/\/page\.tsx$/, "") || "/" }));
+const inside = PAGES.filter(({ isPublic }) => !isPublic).map(({ path }) => path);
+
+type Ids = { person: string; recipe: string; food: string; list: string };
+let own: Ids;
+let foreign: Ids;
+const stranger = { ...admin, email: "zoe@example.ch" };
+/** Stands in every name and text of the other household. */
+const WORD = "Zwetschge";
+
+/** Something for every page to show. */
+async function furnish(ctx: MemberCtx, word: string): Promise<Ids> {
+  const food = await createFood(ctx, { name: `Linsen ${word}`, section: "vorrat", per100g: { kcal: 350, protein: 20, fat: 1, carbs: 50 } });
+  await updateFoodPrefs(ctx, food, { displayName: `Berglinsen ${word}`, regular: true });
+  await recordChange(ctx, { reason: "check", foodId: food, grams: 300 });
+  const recipe = await importRecipe(ctx, { ...LEEK_PIE, title: `Wähe ${word}`, steps: [`Backen ${word}`] });
+  const date = todayInZurich();
+  await saveMeal(ctx, { type: "note", date, slot: "abendessen", text: `Auswärts ${word}`, eaters: [ctx.personId] });
+  await saveMeal(ctx, { type: "recipe", date: addDays(date, 1), slot: "abendessen", recipeId: recipe, servingsToCook: 4, guests: 0, eaters: [ctx.personId] });
+  await startList(ctx, addDays(date, 2));
+  await write(ctx, `Kerzen ${word}`);
+  await tick(ctx, `Kerzen ${word}`);
+  const list = (await getActiveList(ctx))!.id;
+  await startList(ctx, addDays(date, 3));
+  return { person: ctx.personId, recipe, food, list };
+}
+
+const memberOf = async (email: string): Promise<MemberCtx> => {
+  const [row] = await db`select p.id, p.household_id, p.user_id from person p join "user" u on u.id = p.user_id where u.email = ${email}`;
+  return { userId: row!.user_id, personId: row!.id, sessionId: row!.id, householdId: row!.household_id, role: "admin", locale: null };
+};
+
+test.beforeAll(async () => {
+  await createHousehold();
+  const [household] = await db`insert into household (name) values (${`Haus ${WORD}`}) returning id`;
+  const [user] = await db`insert into "user" (email, password_hash) values (${stranger.email}, ${await hash(stranger.password)}) returning id`;
+  await db`
+    insert into person (household_id, user_id, name, role, goals_visible)
+    values (${household!.id}, ${user!.id}, ${`Zoe ${WORD}`}, 'admin', true)`;
+  own = await furnish(await memberOf(admin.email), "Quitte");
+  foreign = await furnish(await memberOf(stranger.email), WORD);
+});
+
+async function arrive(page: Page, login: typeof admin) {
+  await signIn({ page, t }, login);
+  await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
+}
+
+/** The addresses of a page. One with an ID has one for each of these IDs, whether or not it is of that kind. */
+const addressesOf = (path: string, ids: Ids) =>
+  path.includes("[") ? Object.values(ids).map((id) => path.replace(/\[\w+\]/, id)) : [path];
+
+/** Everything the server sends for an address, without following it elsewhere. */
+async function ask(request: APIRequestContext, address: string) {
+  const askFor = (headers: Record<string, string>) =>
+    request.get(address, { maxRedirects: 0, headers: { "accept-language": "en", ...headers } });
+  const [page, data] = [await askFor({}), await askFor({ rsc: "1" })];
+  return { status: page.status(), location: page.headers().location, sent: (await page.text()) + (await data.text()) };
+}
+
+test("without a login, every page leads to the login and says nothing", async ({ request }) => {
+  expect(inside.length).toBeGreaterThan(20);
+  for (const address of inside.flatMap((path) => addressesOf(path, own))) {
+    const { status, location, sent } = await ask(request, address);
+    expect([status, location], address).toEqual([307, "/login"]);
+    expect(sent, address).not.toMatch(/Quitte|Zwetschge|Zuhause|Anna|Beat|Mia/);
+  }
+});
+
+test("the pages for visitors do not say who lives here", async ({ request }) => {
+  for (const { path } of PAGES.filter(({ isPublic }) => isPublic)) {
+    const { status, sent } = await ask(request, path.replace("[token]", "x".repeat(43)));
+    expect(status, path).toBe(200);
+    expect(sent, path).not.toMatch(/Quitte|Zwetschge|Zuhause|Anna|Beat|Mia|@example/);
+  }
+});
+
+test("no page shows anything of another household", async ({ page, browser }) => {
+  await arrive(page, admin);
+  for (const path of inside) {
+    for (const address of addressesOf(path, foreign)) {
+      const { status, sent } = await ask(page.request, address);
+      if (path.includes("[")) {
+        // Nor whether there is such a thing elsewhere: the answer is that for an ID that nobody has.
+        expect(status, address).toBe((await ask(page.request, path.replace(/\[\w+\]/, randomUUID()))).status);
+        expect(sent, address).toContain(t.notFound.title);
+      }
+      expect(sent, address).not.toContain(WORD);
+      const found = Object.values(foreign).filter((id) => !address.includes(id) && sent.includes(id));
+      expect(found, address).toEqual([]);
+    }
+  }
+  // The same pages show it to those who live there.
+  const theirs = await (await browser.newContext()).newPage();
+  await arrive(theirs, stranger);
+  for (const path of ["/", "/einkauf", "/vorrat", "/rezepte", `/rezepte/${foreign.recipe}`, `/einkauf/frueher/${foreign.list}`]) {
+    expect((await ask(theirs.request, path)).sent, path).toContain(WORD);
+  }
+  await theirs.context().close();
+});
+
+for (const [who, viewer, other] of [["a member", member, admin], ["an administrator", admin, member]] as const) {
+  test(`no page shows ${who} the hidden goals of somebody else`, async ({ page }) => {
+    const { kcal, protein, fat, carbs } = HIDDEN_GOALS;
+    const { personId } = await memberOf(other.email);
+    await db`update person set goal_kcal = null, goal_protein = null, goal_fat = null, goal_carbs = null, goals_visible = false`;
+    await db`
+      update person set goal_kcal = ${kcal}, goal_protein = ${protein}, goal_fat = ${fat}, goal_carbs = ${carbs} where id = ${personId}`;
+    const isGoal = new RegExp(`(?<![\\w-])(${Object.values(HIDDEN_GOALS).join("|")})(?![\\w-])`);
+    await arrive(page, viewer);
+    for (const address of inside.flatMap((path) => addressesOf(path, { ...own, person: personId }))) {
+      expect((await ask(page.request, address)).sent, address).not.toMatch(isGoal);
+    }
+    // Once they are visible, the week shows them.
+    await db`update person set goals_visible = true where id = ${personId}`;
+    expect((await ask(page.request, "/")).sent).toMatch(isGoal);
+  });
+}
