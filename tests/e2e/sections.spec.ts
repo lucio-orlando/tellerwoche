@@ -130,3 +130,23 @@ test("members do not find the page", async ({ page }) => {
   await page.goto("/einstellungen/abteilungen");
   await expect(page.getByRole("heading", { name: t.notFound.title })).toBeVisible();
 });
+
+test("without an answer, nobody waits longer than ten seconds, and saving again is safe", async ({ page }) => {
+  await arrive(page);
+  await page.getByRole("radio", { name: t.sections.fleisch_fisch }).check();
+  await button(page, t.shopSections.up).click();
+  const order = await names(page);
+  // It arrives, but its answer never does.
+  await page.route("**/einstellungen/abteilungen", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await route.fetch();
+  }, { times: 1 });
+  await button(page, t.actions.save).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.unconfirmed, { timeout: 13_000 });
+  expect(await names(page)).toEqual(order);
+  await button(page, t.actions.save).click();
+  await saved(page);
+  await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
+  await page.getByRole("link", { name: t.navigation.stock, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: t.stock.title })).toBeVisible();
+});

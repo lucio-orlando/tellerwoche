@@ -6,7 +6,8 @@ import { MAX_SECTION_NAME_LENGTH, type Section } from "@/domain/food";
 import { tidyLines } from "@/domain/tidy-lines";
 import { AnswerMessage } from "@/forms/action-button";
 import { useFocusOnAnswer } from "@/forms/action-form";
-import { useAction } from "@/forms/use-action";
+import type { FormState } from "@/forms/form-state";
+import { useTimedAction } from "@/forms/use-timed-action";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { ShopSection } from "@/server/sections";
@@ -27,7 +28,9 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
   const [isRenaming, setIsRenaming] = useState(false);
   const [moved, setMoved] = useState("");
   const list = useRef<HTMLOListElement>(null);
-  const [answer, run, isBusy] = useAction(saveSectionsAction, {});
+  const timed = useTimedAction();
+  const [answer, setAnswer] = useState<FormState>({});
+  const [isBusy, setIsBusy] = useState(false);
   const body = useFocusOnAnswer<HTMLDivElement>(answer);
 
   const nameOf = ({ section, label }: ShopSection) => label ?? t.sections[section];
@@ -44,6 +47,13 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
   const rename = (label: string | null) => {
     setSections(sections.with(place, { ...current!, label }));
     setIsRenaming(false);
+  };
+  const save = async () => {
+    setIsBusy(true);
+    const next = await timed(saveSectionsAction, { sections: JSON.stringify(sections), seen: JSON.stringify(stored) });
+    if (next === "leaving") return;
+    setAnswer(next);
+    setIsBusy(false);
   };
   const canMove = (by: 1 | -1) => current !== undefined && sections[place + by] !== undefined;
   return (
@@ -77,7 +87,7 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
           <Tool icon={ArrowDown} label={t.shopSections.down} onPress={canMove(1) ? () => move(1) : undefined} />
           <Tool icon={PencilLine} label={t.shopSections.rename} onPress={current && (() => setIsRenaming(true))} />
         </div>
-        <PendingButton pending={isBusy} onClick={() => run({ sections: JSON.stringify(sections), seen: JSON.stringify(stored) })}>
+        <PendingButton pending={isBusy} onClick={() => void save()}>
           {t.actions.save}
         </PendingButton>
         {/* It keeps its height, or the buttons would move under the finger. */}
