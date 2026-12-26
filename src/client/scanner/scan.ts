@@ -12,7 +12,7 @@ const HIDDEN_MS = 10_000;
 /** How long a phone may keep back the picture, as it does for a moment after switching apps. */
 const DARK_MS = 1_500;
 const FIRST_PICTURE_MS = 8_000;
-/** A camera that is gone sooner than this will be gone again. */
+/** A camera that is gone sooner than this, twice in a row, will be gone again. */
 const SHORT_LIFE_MS = 3_000;
 /** Browsers do not say when they ask for the camera, but without a question they are faster than this. */
 const QUESTION_MS = 1_000;
@@ -37,6 +37,7 @@ export async function scan(video: HTMLVideoElement, { signal, onProgress, onRead
   const loading = loadReader();
   // Reported below, where it is needed. The question for the camera may still be open then.
   loading.catch(() => {});
+  let shortLives = 0;
   for (;;) {
     await untilVisible(signal);
     onProgress({ name: "loading" });
@@ -46,6 +47,8 @@ export async function scan(video: HTMLVideoElement, { signal, onProgress, onRead
       onProgress({ name: "loading" });
       await whileSeen(signal, async (signal) => {
         const [read, isShown] = await Promise.all([loading, show(camera.stream, video, signal)]);
+        // The reader may come only after this camera was closed.
+        signal.throwIfAborted();
         // Nobody can blame the camera while the page is hidden.
         if (!isShown && !document.hidden) throw new ScannerError("dark");
         if (!isShown) return;
@@ -56,7 +59,10 @@ export async function scan(video: HTMLVideoElement, { signal, onProgress, onRead
       camera.close();
       video.srcObject = null;
     }
-    if (!document.hidden && performance.now() - openedAt < SHORT_LIFE_MS) throw new ScannerError("dark");
+    // The first time may be somebody who looked at another app for a moment, which pauses the video.
+    const isShort = !document.hidden && performance.now() - openedAt < SHORT_LIFE_MS;
+    shortLives = isShort ? shortLives + 1 : 0;
+    if (shortLives === 2) throw new ScannerError("dark");
   }
 }
 
@@ -98,12 +104,12 @@ async function show(stream: MediaStream, video: HTMLVideoElement, signal: AbortS
   // React does not write this into the page, and iPhones play only silent videos by themselves.
   video.muted = true;
   video.srcObject = stream;
-  // If the browser refuses, the video stays paused.
+  // If the browser refuses, the video stays paused, and no more pictures come.
   video.play().catch(() => {});
-  return (await firstPicture) && !video.paused;
+  return firstPicture;
 }
 
-/** Ends when the camera is lost, or when its picture stands still. */
+/** Ends when the camera is lost, or when no new pictures come. */
 async function readWhileLive(
   video: HTMLVideoElement,
   camera: Camera,
@@ -112,16 +118,16 @@ async function readWhileLive(
   onRead: Scan["onRead"],
 ) {
   let liveAt = performance.now();
-  let lastPicture = -1;
+  const pictures = countPictures(video, signal);
+  let lastPicture = pictures();
   while (performance.now() - liveAt < DARK_MS) {
     if (document.hidden) {
       await untilVisible(signal);
       liveAt = performance.now();
     }
     const startedAt = performance.now();
-    // The time of a video that was paused, or gets no new pictures, stands still.
-    if (camera.isLive() && video.currentTime !== lastPicture) {
-      lastPicture = video.currentTime;
+    if (camera.isLive() && pictures() !== lastPicture) {
+      lastPicture = pictures();
       const readings = await read(video);
       signal.throwIfAborted();
       onRead(readings);
@@ -129,6 +135,21 @@ async function readWhileLive(
     }
     await pause(Math.max(REST_MS, INTERVAL_MS - (performance.now() - startedAt)), signal);
   }
+}
+
+/**
+ * Gives a number that changes with every new picture, until the signal aborts. Older browsers cannot count
+ * pictures. Their clock of the video stops only when it is paused, and goes on if the camera sends nothing.
+ */
+function countPictures(video: HTMLVideoElement, signal: AbortSignal): () => number {
+  if (!video.requestVideoFrameCallback) return () => video.currentTime;
+  let count = 0;
+  let next = video.requestVideoFrameCallback(function onPicture() {
+    count++;
+    next = video.requestVideoFrameCallback(onPicture);
+  });
+  signal.addEventListener("abort", () => video.cancelVideoFrameCallback(next), { once: true });
+  return () => count;
 }
 
 const visibilityChange = (signal: AbortSignal, ms?: number) =>

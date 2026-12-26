@@ -330,13 +330,49 @@ test("a camera that the phone took away is opened again", async ({ page, context
   // The film begins again with the same package, which nobody has taken away meanwhile.
   await page.waitForTimeout(1_000);
   expect(await scans(page)).toEqual([OATS]);
-  // And if it is lost at once every time, somebody has to know.
+  // Once may be bad luck, but if it is lost again at once, somebody has to know.
   await page.evaluate(() => (window as unknown as Watched).cameras[1]!.stop());
+  await expect.poll(() => cameras(page)).toEqual(["ended", "ended", "live"]);
+  await reading(page);
+  await page.evaluate(() => (window as unknown as Watched).cameras[2]!.stop());
   await expect(page.getByRole("heading", { name: t.scanner.problems.dark.title })).toBeVisible();
   await page.getByRole("button", { name: t.error.retry }).click();
   await reading(page);
   await page.waitForTimeout(1_000);
   expect(await scans(page)).toEqual([OATS]);
+});
+
+test("a camera that stops sending pictures is opened again, and explained if that does not help", async ({ page }) => {
+  await openScanner(page);
+  await page.evaluate(() => {
+    const watched = window as unknown as Watched & { sends: boolean };
+    watched.sends = true;
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d")!;
+      const draw = () => context.fillRect(Math.random() * 100, 0, 10, 10);
+      const stream = canvas.captureStream();
+      draw();
+      // The first pictures always come, or it would be a camera without any.
+      let left = 10;
+      setInterval(() => (watched.sends || left-- > 0) && draw(), 40);
+      watched.cameras.push(...stream.getTracks());
+      return stream;
+    };
+  });
+  await start(page);
+  await reading(page);
+  await page.waitForTimeout(4_000);
+  expect(await cameras(page)).toEqual(["live"]);
+  const clock = () => page.evaluate(() => document.querySelector("video")!.currentTime);
+  await page.evaluate(() => ((window as unknown as { sends: boolean }).sends = false));
+  await page.waitForTimeout(300);
+  const before = await clock();
+  await page.waitForTimeout(300);
+  // So the clock cannot tell.
+  expect(await clock()).toBeGreaterThan(before);
+  await expect(page.getByRole("heading", { name: t.scanner.problems.dark.title })).toBeVisible({ timeout: 10_000 });
+  expect(await cameras(page)).toEqual(["ended", "ended", "ended"]);
 });
 
 test("a camera that never shows a picture is explained", async ({ page }) => {

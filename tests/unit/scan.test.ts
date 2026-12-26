@@ -11,20 +11,34 @@ const MILK: Reading[] = [{ text: "7610200337450", isDoubtful: false }];
 function fakePage() {
   const page = Object.assign(new EventTarget(), { hidden: false });
   const tracks: { readyState: string; muted: boolean; stop(): void }[] = [];
-  const openedAt = performance.now();
   const video = new (class extends EventTarget {
     paused = true;
     muted = false;
     srcObject: unknown = null;
-    frozenAt: number | null = null;
-    get currentTime() {
-      return this.frozenAt ?? Math.floor(((performance.now() - openedAt) / 1000) * 24) / 24;
-    }
+    /** The camera sends no pictures, which the clock of a playing video does not notice. */
+    isSilent = false;
+    currentTime = 0;
+    waiting = new Map<number, () => void>();
+    lastId = 0;
     async play() {
       this.paused = false;
       setTimeout(() => this.srcObject && this.dispatchEvent(new Event("loadeddata")), 100);
     }
+    requestVideoFrameCallback? = (callback: () => void) => {
+      this.waiting.set(++this.lastId, callback);
+      return this.lastId;
+    };
+    cancelVideoFrameCallback = (id: number) => void this.waiting.delete(id);
+    tick() {
+      if (this.paused || !this.srcObject) return;
+      this.currentTime += 1 / 24;
+      if (this.isSilent) return;
+      const callbacks = [...this.waiting.values()];
+      this.waiting.clear();
+      for (const callback of callbacks) callback();
+    }
   })();
+  setInterval(() => video.tick(), 1000 / 24);
   const getUserMedia = vi.fn(async () => {
     const track = { readyState: "live", muted: false, stop: () => void (track.readyState = "ended") };
     tracks.push(track);
@@ -59,6 +73,7 @@ afterEach(async () => {
   leaving.abort();
   await vi.advanceTimersByTimeAsync(0);
   expect(fake.cameras()).not.toContain("live");
+  expect(fake.video.waiting.size).toBe(0);
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -134,14 +149,24 @@ describe("a hidden page", () => {
   });
 });
 
-describe("a picture that stands still", () => {
+describe("pictures that stop", () => {
+  const stopPictures = () => void (fake.video.isSilent = true);
+  const pauseVideo = () => void (fake.video.paused = true);
+  const pauseWithoutCount = () => {
+    fake.video.requestVideoFrameCallback = undefined;
+    return pauseVideo;
+  };
+
   test.each([
-    ["the video was paused", () => void Object.assign(fake.video, { paused: true, frozenAt: fake.video.currentTime })],
-    ["no new pictures come", () => void (fake.video.frozenAt = fake.video.currentTime)],
-  ])("opens the camera again if %s", async (_why, freeze) => {
+    ["while the video keeps playing", () => stopPictures],
+    ["as the video was paused", () => pauseVideo],
+    ["as the video was paused, in a browser that cannot count them", pauseWithoutCount],
+  ])("open the camera again %s", async (_why, prepare) => {
+    const stop = prepare();
     start();
     await pass(4_000);
-    freeze();
+    expect(progress.at(-1)).toBe("reading");
+    stop();
     await pass(300);
     read.mockClear();
     await pass(1_000);
@@ -149,24 +174,71 @@ describe("a picture that stands still", () => {
     expect(read).not.toHaveBeenCalled();
     expect(fake.cameras()).toEqual(["live"]);
     await pass(300);
-    fake.video.frozenAt = null;
+    fake.video.isSilent = false;
     await pass(500);
     expect(fake.cameras()).toEqual(["ended", "live"]);
     expect(progress.at(-1)).toBe("reading");
     expect(ended).toBeNull();
   });
 
-  test("is no reason to give up while the page is hidden", async () => {
+  test("are no reason to give up while the page is hidden", async () => {
     start();
     await pass(4_000);
     fake.setHidden(true);
-    fake.video.frozenAt = fake.video.currentTime;
+    fake.video.isSilent = true;
     await pass(9_000);
     fake.setHidden(false);
-    fake.video.frozenAt = null;
+    fake.video.isSilent = false;
     await pass(2_000);
     expect(fake.cameras()).toEqual(["live"]);
   });
+
+  test("end the scan if two new cameras in a row do not help", async () => {
+    start();
+    await pass(4_000);
+    fake.video.isSilent = true;
+    await pass(60_000);
+    expect(ended).toMatchObject({ problem: "dark" });
+    expect(fake.cameras()).toEqual(["ended", "ended", "ended"]);
+  });
+
+  test.each([
+    ["while the camera starts", 50],
+    ["right after its start", 1_000],
+  ])("open the camera again if somebody switches apps for a moment %s", async (_when, ms) => {
+    start();
+    await pass(ms);
+    fake.setHidden(true);
+    fake.video.paused = true;
+    await pass(30);
+    fake.setHidden(false);
+    await pass(2_500);
+    expect(fake.cameras()).toEqual(["ended", "live"]);
+    expect(progress.at(-1)).toBe("reading");
+    expect(ended).toBeNull();
+  });
+
+  test("end the scan only after losses in a row", async () => {
+    start();
+    for (let i = 0; i < 4; i++) {
+      await pass(1_000);
+      fake.video.paused = true;
+      // The next camera lasts, so that the loss after it is the first again.
+      await pass(6_000);
+      expect(fake.cameras().at(-1)).toBe("live");
+      fake.video.paused = true;
+      await pass(2_000);
+    }
+    expect(ended).toBeNull();
+  });
+});
+
+test("a clock of the video that never moves is no problem", async () => {
+  Object.defineProperty(fake.video, "currentTime", { get: () => 0, set: () => {} });
+  start();
+  await pass(4_000);
+  expect(read.mock.calls.length).toBeGreaterThan(20);
+  expect(fake.cameras()).toEqual(["live"]);
 });
 
 describe("the question for the camera", () => {
