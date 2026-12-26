@@ -29,10 +29,12 @@ type DishUpProps = {
   recipeId: string;
   weights: Weights;
   onWeights: (weights: Weights) => void;
+  /** Somebody has taken the meal out of the plan. */
+  isGone: boolean;
 };
 
 /** The finished dish on the plates: by weight, or in servings as long as nobody has weighed it. */
-export function DishUp({ meal, servings, recipeId, weights, onWeights }: DishUpProps) {
+export function DishUp({ meal, servings, recipeId, weights, onWeights, isGone }: DishUpProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const { grams, wrong } = readWeights(weights);
@@ -64,11 +66,9 @@ export function DishUp({ meal, servings, recipeId, weights, onWeights }: DishUpP
       <div className="grid gap-6">
         <ul className="divide-y-2 divide-ground">{meal ? <MealPlates meal={meal} grams={grams} /> : <ServingPlate servings={servings} grams={grams} />}</ul>
         {meal ? (
-          <MarkCooked meal={meal} />
+          <MarkCooked meal={meal} isGone={isGone} />
         ) : (
-          <LeaveLink className={buttonClass("secondary")}>
-            {t.review.back}
-          </LeaveLink>
+          <LeaveLink className={buttonClass("secondary")}>{t.review.back}</LeaveLink>
         )}
       </div>
     </div>
@@ -175,41 +175,46 @@ function PlateRow({ rim, name, amount, details, isWeighed }: PlateRowProps) {
   );
 }
 
-function MarkCooked({ meal }: { meal: MealToCook }) {
+type Answer = CookedState & { version?: number };
+
+/** What the plan says about the meal now, and the button for it to say that it is cooked. */
+function MarkCooked({ meal, isGone: isMissing }: { meal: MealToCook; isGone: boolean }) {
   const { t } = useI18n();
-  const [state, setState] = useState<CookedState>({});
+  const [state, setState] = useState<Answer>({});
   const [isBusy, setIsBusy] = useState(false);
   const timed = useTimedAction();
   const answer = useFocusOnAnswer<HTMLDivElement>(state);
+  const { id, version, status, otherDay } = meal;
   const mark = async () => {
     setIsBusy(true);
-    const next: CookedState | "leaving" = await timed(markCookedAction, { id: meal.id, version: String(meal.version) });
+    const next: CookedState | "leaving" = await timed(markCookedAction, { id, version: String(version) });
     if (next === "leaving") return;
     setIsBusy(false);
-    setState(next);
+    setState({ ...next, version });
   };
-  const isCooked = meal.isCooked || state.success !== undefined;
-  const isGone = state.error === "mealGone";
-  const { error } = state;
-  const problem = error && (isGone ? t.cooking.gone : error === "mealChanged" ? t.cooking.changed : t.errors[error]);
+  const { success, error } = state;
+  // As soon as there is a newer version, that one counts, as somebody may have taken it back.
+  const isCooked = status === "cooked" || (success !== undefined && state.version === version);
+  const isGone = isMissing || error === "mealGone";
+  if (isCooked || isGone) {
+    const cooked = meal.usedStock || state.usedStock ? fill(t.plan.done.usedStock, { done: t.cooking.isCooked }) : t.cooking.isCooked;
+    return (
+      <div ref={answer} className="grid gap-3">
+        {isCooked ? <FormMessage tone="success">{cooked}</FormMessage> : <FormMessage tone="error">{t.cooking.gone}</FormMessage>}
+        <LeaveLink className={buttonClass()}>{t.cooking.toWeek}</LeaveLink>
+      </div>
+    );
+  }
+  const isSkipped = status === "skipped";
+  const doubt = [isSkipped && t.cooking.skipped, otherDay && fill(t.cooking.otherDay, { day: otherDay })].filter(Boolean).join(" ");
   return (
     <div ref={answer} className="grid gap-3">
-      {isCooked && (
-        <FormMessage tone="success">
-          {meal.usedStock || state.usedStock ? fill(t.plan.done.usedStock, { done: t.cooking.isCooked }) : t.cooking.isCooked}
-        </FormMessage>
-      )}
-      {problem && !isCooked && <FormMessage tone="error">{problem}</FormMessage>}
-      {isCooked || isGone ? (
-        <LeaveLink className={buttonClass()}>
-          {t.cooking.toWeek}
-        </LeaveLink>
-      ) : (
-        <PendingButton pending={isBusy} onClick={() => void mark()}>
-          <Check className="size-5 shrink-0" aria-hidden="true" />
-          {t.week.cooked}
-        </PendingButton>
-      )}
+      {error && <FormMessage tone="error">{error === "mealChanged" ? t.cooking.changed : t.errors[error]}</FormMessage>}
+      {doubt && <p className="rounded-control bg-ground px-3.5 py-2.5">{doubt}</p>}
+      <PendingButton pending={isBusy} onClick={() => void mark()}>
+        <Check className="size-5 shrink-0" aria-hidden="true" />
+        {doubt ? t.cooking.markAnyway : t.week.cooked}
+      </PendingButton>
     </div>
   );
 }

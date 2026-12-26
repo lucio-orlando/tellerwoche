@@ -1,10 +1,12 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { useComingBack } from "@/client/use-fresh-page";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { Sheet, SheetBody, SheetHeader } from "@/ui/sheet";
 import { Stepper } from "@/ui/stepper";
+import { lookAgainAction } from "./actions";
 import { CookingHeader } from "./cooking-header";
 import { DishUp } from "./dish-up";
 import { IngredientList, type Pot, ServingsText } from "./ingredients";
@@ -41,7 +43,15 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
   const [weights, setWeights] = useState({ total: "", pot: "" });
   const [sheet, setSheet] = useState<"steps" | "ingredients" | null>(null);
   const servings = meal ? meal.servings : dish.servings && (ownServings ?? dish.servings);
+  const [isGone, setIsGone] = useState(false);
   useScreenOn();
+  useComingBack(async () => {
+    try {
+      setIsGone((await lookAgainAction(meal?.id)).isGone);
+    } catch {
+      // Without a connection, what is here still helps.
+    }
+  });
   useAddress(addressOf(place, meal ? undefined : ownServings), sheet !== null);
   const heading = useStartOfPage(place);
   const isAtEnd = place === "end";
@@ -68,14 +78,26 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
           onIngredients={() => setSheet("ingredients")}
         />
         <main className="@container min-w-0 grow px-5 pt-5 pb-8 landscape:col-start-2 landscape:row-start-2 wide:px-8 wide:pt-8">
-          <h2 ref={heading} tabIndex={-1} className={step ? "sr-only" : "mb-4 text-xl outline-none @max-[14rem]:text-lg"}>
-            {step ? fill(t.cooking.step, { number: step, count: steps }) : isAtEnd ? t.cooking.dishUp : t.recipe.ingredients}
-          </h2>
+          <div className={step ? "grid items-start gap-10 wide:screen-high:landscape:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
+            {/* Read out when it changes, as the focus stays on the button. */}
+            <div aria-live="polite" className="@container">
+              <h2 ref={heading} tabIndex={-1} className={step ? "sr-only" : "mb-4 text-xl outline-none @max-[14rem]:text-lg"}>
+                {step ? fill(t.cooking.step, { number: step, count: steps }) : isAtEnd ? t.cooking.dishUp : t.recipe.ingredients}
+              </h2>
+              {step && <Step key={step} step={dish.steps[step - 1]!} isScaled={servings !== dish.servings} recipeServings={dish.servings} />}
+            </div>
+            {step && (
+              <aside aria-label={t.recipe.ingredients} className="hidden wide:screen-high:landscape:block">
+                <ServingsText dish={dish} servings={servings} />
+                <IngredientList dish={dish} pot={pot} />
+              </aside>
+            )}
+          </div>
           {place === 0 && (
             <div className="grid max-w-5xl gap-3">
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                 <div>
-                  {meal && <p className="font-semibold first-letter:uppercase">{meal.when}</p>}
+                  {meal && <When meal={meal} />}
                   <ServingsText dish={dish} servings={servings} />
                 </div>
                 {!meal && servings !== null && (
@@ -93,21 +115,10 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
               </div>
             </div>
           )}
-          <div className={step ? "grid items-start gap-10 wide:screen-high:landscape:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
-            {/* Read out when it changes, as the focus stays on the button. */}
-            <div aria-live="polite" className="@container">
-              {step && <Step key={step} step={dish.steps[step - 1]!} isScaled={servings !== dish.servings} recipeServings={dish.servings} />}
-            </div>
-            {step && (
-              <aside aria-label={t.recipe.ingredients} className="hidden wide:screen-high:landscape:block">
-                <ServingsText dish={dish} servings={servings} />
-                <IngredientList dish={dish} pot={pot} />
-              </aside>
-            )}
-          </div>
           {isAtEnd && (
-            <div className="max-w-5xl">
-              <DishUp meal={meal} servings={servings} recipeId={dish.recipeId} weights={weights} onWeights={setWeights} />
+            <div className="grid max-w-5xl gap-5">
+              {meal && <When meal={meal} />}
+              <DishUp meal={meal} servings={servings} recipeId={dish.recipeId} weights={weights} onWeights={setWeights} isGone={isGone} />
             </div>
           )}
         </main>
@@ -145,6 +156,8 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
     </LeavingProvider>
   );
 }
+
+const When = ({ meal }: { meal: MealToCook }) => <p className="font-semibold first-letter:uppercase">{meal.when}</p>;
 
 function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
   const next = new Set(ids);

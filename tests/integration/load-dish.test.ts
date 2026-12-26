@@ -42,7 +42,9 @@ beforeEach(async () => {
       line("500 g Lauch, in Ringen", { ...certain, quantity: one(500) }),
       line("300 g Lauch", { ...certain, quantity: one(250) }),
       line("100 g Lauch und 50 g Speck", { ...certain, quantity: one(100), uncertain: true }),
+      line("300 g Spinat oder Mangold", { ...certain, quantity: one(300), uncertain: true }),
       line("2 EL Zauberpulver", { status: "unresolved" }),
+      line("200 g Mangold", { ...certain, quantity: one(20), uncertain: true }),
       line("Salz", { foodId: leek, status: "to_taste" }),
     ],
   );
@@ -61,7 +63,11 @@ test("a dish has its steps and lines, with amounts only where somebody has confi
     // Corrected by a person.
     { text: "300 g Lauch", food: "Lauch", amount: { quantity: one(250), unit: "g", grams: 250 }, isAsWritten: false, hasAmount: true },
     { text: "100 g Lauch und 50 g Speck", food: "Lauch", amount: null, isAsWritten: false, hasAmount: true },
-    { text: "2 EL Zauberpulver", food: null, amount: null, isAsWritten: false, hasAmount: true },
+    // Only the food is not certain, so it keeps the name that it has in the recipe.
+    { text: "300 g Spinat oder Mangold", food: "Spinat oder Mangold", amount: { quantity: one(300), unit: "g", grams: null }, isAsWritten: true, hasAmount: true },
+    { text: "2 EL Zauberpulver", food: "Zauberpulver", amount: { quantity: one(2), unit: "el", grams: null }, isAsWritten: true, hasAmount: true },
+    // It says something else than what was read from it.
+    { text: "200 g Mangold", food: "Lauch", amount: null, isAsWritten: false, hasAmount: true },
     { text: "Salz", food: "Lauch", amount: null, isAsWritten: false, hasAmount: false },
   ]);
 });
@@ -70,7 +76,7 @@ test("a meal has the portions of the week, in the order of the household", async
   const id = await plan(home, { date: TODAY, recipeId, eaters: [beat, anna], guests: 2, servingsToCook: 5 });
   const { meal, dish } = (await loadMealToCook(home, id, de))!;
   expect(dish.title).toBe("Lauchpfanne");
-  expect(meal).toMatchObject({ id, version: 1, isCooked: false, usedStock: false, servings: 5, guests: 2, date: TODAY, when: "Mittwoch, Abendessen" });
+  expect(meal).toMatchObject({ id, version: 1, status: "planned", usedStock: false, servings: 5, guests: 2, date: TODAY, when: "Mittwoch, Abendessen", otherDay: null });
   expect(meal.eaters.map(({ name }) => name)).toEqual(["Anna", "Beat"]);
   const shares = [...meal.eaters.map(({ share }) => share), meal.guestShare, meal.leftoverShare];
   expect(shares.reduce((sum, share) => sum + share, 0)).toBe(10_000);
@@ -83,7 +89,13 @@ test("whoever has left is named so, and a cooked meal says that it is cooked", a
   await db.update(person).set({ removedAt: new Date() }).where(eq(person.id, beat));
   const { meal } = (await loadMealToCook(home, id, de))!;
   expect(meal.eaters.map(({ name }) => name)).toEqual(["Anna", "Beat (nicht mehr im Haushalt)"]);
-  expect(meal.isCooked).toBe(true);
+  expect(meal).toMatchObject({ status: "cooked", otherDay: "Dienstag, 29. Dezember" });
+});
+
+test("a meal of another week has its date, as the name of the day would mislead", async () => {
+  const id = await plan(home, { date: "2027-01-06", recipeId, eaters: [anna] });
+  const { meal } = (await loadMealToCook(home, id, de))!;
+  expect(meal).toMatchObject({ when: "Mittwoch, 6. Januar, Abendessen", otherDay: "Mittwoch, 6. Januar" });
 });
 
 test("nothing tells more about a person than their portion", async () => {

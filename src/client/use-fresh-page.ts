@@ -1,5 +1,5 @@
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 /** A short look at another app should not reload anything. */
 const STALE_MS = 60_000;
@@ -10,12 +10,18 @@ const STALE_MS = 60_000;
  */
 export function useFreshPage() {
   const router = useRouter();
+  useComingBack(() => router.refresh());
+}
+
+/** Calls `onBack` when somebody comes back to the page after a while. */
+export function useComingBack(onBack: () => void) {
+  const back = useEffectEvent(onBack);
   useEffect(() => {
     let loadedAt = Date.now();
     const refresh = () => {
       if (document.visibilityState !== "visible" || Date.now() - loadedAt < STALE_MS) return;
       loadedAt = Date.now();
-      router.refresh();
+      back();
     };
     document.addEventListener("visibilitychange", refresh);
     // A phone can bring the page back from its memory without the event above.
@@ -24,5 +30,5 @@ export function useFreshPage() {
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("pageshow", refresh);
     };
-  }, [router]);
+  }, []);
 }

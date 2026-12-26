@@ -1,7 +1,10 @@
 import type { WrittenLine } from "@/domain/cooking";
+import { dateOf, mondayOf, todayInZurich } from "@/domain/dates";
 import { isSameAmount, readLine } from "@/domain/ingredient-line";
+import type { MealStatus } from "@/domain/meal";
 import { mentionsAmounts } from "@/domain/step-amounts";
 import type { I18n } from "@/i18n/client";
+import { formatDate } from "@/i18n/format";
 import type { MemberCtx } from "@/server/ctx";
 import { NotFoundError } from "@/server/errors";
 import { idInput } from "@/server/ids";
@@ -25,11 +28,13 @@ export type Dish = {
 export type MealToCook = {
   id: string;
   version: number;
-  isCooked: boolean;
+  status: MealStatus;
   usedStock: boolean;
   date: string;
-  /** Such as "Mittwoch, Abendessen". */
+  /** Such as "Mittwoch, Abendessen", with the date for a day of another week. */
   when: string;
+  /** Such as "Mittwoch, 6. Januar", unless it is planned for today. */
+  otherDay: string | null;
   servings: number;
   /** Shares are basis points of the dish. */
   eaters: { id: string; name: string; share: number }[];
@@ -64,6 +69,7 @@ export async function loadMealToCook(ctx: MemberCtx, mealId: string, i18n: I18n)
   const [dish, everyone] = await Promise.all([loadDish(ctx, meal.recipeId), listEveryone(ctx)]);
   if (!dish) return null;
   const { id, version, status, usedStock, date, servingsToCook: servings, guests, guestShare, leftoverShare } = meal;
+  const today = todayInZurich();
   const shares = new Map(meal.eaters.map(({ personId, share }) => [personId, share ?? 0]));
   const eaters = everyone.flatMap((person) => {
     const share = shares.get(person.id);
@@ -71,7 +77,11 @@ export async function loadMealToCook(ctx: MemberCtx, mealId: string, i18n: I18n)
   });
   return {
     dish,
-    meal: { id, version, isCooked: status === "cooked", usedStock, date, when: whenText(meal, i18n), servings, eaters, guests, guestShare, leftoverShare },
+    meal: {
+      id, version, status, usedStock, date, servings, eaters, guests, guestShare, leftoverShare,
+      when: whenText(meal, i18n, mondayOf(today)),
+      otherDay: date === today ? null : formatDate(dateOf(date), i18n.locale, { weekday: "long", day: "numeric", month: "long" }),
+    },
   };
 }
 

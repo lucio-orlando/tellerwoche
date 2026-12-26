@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { markCookedAction } from "@/app/(cooking)/actions";
+import { lookAgainAction, markCookedAction } from "@/app/(cooking)/actions";
 import { db } from "@/db/client";
 import { plannedMeal } from "@/db/schema/plan";
 import { todayInZurich } from "@/domain/dates";
@@ -69,4 +69,16 @@ test("knows nothing of the meals of another household, or of nonsense", async ()
   const wrong: Record<string, string>[] = [{ id: "nonsense" }, { version: "" }, { version: "x" }];
   for (const fields of wrong) expect((await press(fields)).error).toBeDefined();
   expect(await statusOf(id)).toBe("planned");
+});
+
+test("whoever comes back sees the meal as it is now, unless there is nothing left to show", async () => {
+  const look = (mealId?: string) => browser.run(() => lookAgainAction(mealId));
+  expect(await look(id)).toEqual({ isGone: false });
+  // A recipe that is cooked without a meal.
+  expect(await look()).toEqual({ isGone: false });
+  expect(refresh).toHaveBeenCalledTimes(2);
+  await deleteMeal(home, id, { version: 1, withLeftovers: false });
+  expect(await look(id)).toEqual({ isGone: true });
+  expect(await look("nonsense")).toEqual({ isGone: true });
+  expect(refresh).toHaveBeenCalledTimes(2);
 });

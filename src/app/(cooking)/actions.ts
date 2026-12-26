@@ -2,8 +2,9 @@
 
 import { refresh } from "next/cache";
 import { answer, type FormState, text } from "@/forms/form-state";
-import { requireMember } from "@/server/ctx";
+import { type MemberCtx, requireMember } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
+import { idInput } from "@/server/ids";
 import { findMeal } from "@/server/meal-choices";
 import { setMealStatus } from "@/server/meal-status";
 
@@ -21,8 +22,7 @@ export async function markCookedAction(_previous: CookedState, form: FormData): 
       await setMealStatus(ctx, id, "cooked", { version: Number(text(form, "version")), removeLeftovers: false });
     } catch (error) {
       if (!(error instanceof ConflictError || error instanceof NotFoundError)) throw error;
-      // It may be another kind of meal by now, which nobody cooks.
-      if ((await findMeal(ctx, id))?.type !== "recipe") return { error: "mealGone" };
+      if (!(await isDish(ctx, id))) return { error: "mealGone" };
       refresh();
       return { error: "mealChanged" };
     }
@@ -31,4 +31,21 @@ export async function markCookedAction(_previous: CookedState, form: FormData): 
     refresh();
     return { success: "saved", usedStock: cooked.usedStock };
   });
+}
+
+/**
+ * Loads the page again for somebody who comes back to it, as the meal can have changed. If it is gone, the page
+ * stays as it is. An action, as a page that cannot be loaded for lack of a connection would take the old one away.
+ */
+export async function lookAgainAction(mealId?: string): Promise<{ isGone: boolean }> {
+  const ctx = await requireMember();
+  if (mealId !== undefined && !(await isDish(ctx, mealId))) return { isGone: true };
+  refresh();
+  return { isGone: false };
+}
+
+/** Whether there is still a meal that somebody cooks. It may be a note by now. */
+async function isDish(ctx: MemberCtx, mealId: string): Promise<boolean> {
+  const id = idInput.safeParse(mealId);
+  return id.success && (await findMeal(ctx, id.data))?.type === "recipe";
 }
