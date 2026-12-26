@@ -89,6 +89,9 @@ export function formOf(fields: Record<string, string>) {
   return form;
 }
 
+/** It takes milliseconds, but on a busy machine, every connection can need seconds. Less than the limit of a test. */
+const PATIENTLY = { timeout: 30_000, interval: 20 };
+
 /**
  * Holds a lock while `work` runs. `waiting` resolves once that many connections queue behind it,
  * which forces the order in which simultaneous changes meet.
@@ -109,10 +112,7 @@ export async function whileLocked(
       select count(*)::int as count from queue`;
     // Asked outside the transaction, in which PostgreSQL would not show connections opened later.
     const waiting = (count: number) =>
-      vi.waitUntil(async () => (await db.execute<{ count: number }>(queue))[0]!.count >= count, {
-        timeout: 4000,
-        interval: 20,
-      });
+      vi.waitUntil(async () => (await db.execute<{ count: number }>(queue))[0]!.count >= count, PATIENTLY);
     await work(waiting, tx);
   });
 }
@@ -126,7 +126,7 @@ export const untilBlocked = () =>
           select 1 from pg_stat_activity
           where application_name = current_setting('application_name') and cardinality(pg_blocking_pids(pid)) > 0`)
       ).length > 0,
-    { timeout: 4000, interval: 20 },
+    PATIENTLY,
   );
 
 export const LOCK_USERS = sql`select 1 from "user" for update`;
