@@ -54,9 +54,10 @@ settle() {
   else
     outcome=discarded
   fi
+  rm -rf -- "$staging" || return
+  [[ $outcome == finished ]] || return 0
   # The images have to be on the disk before the last sign of the restore is gone.
-  rm -rf -- "$staging" && sync --file-system "$DATA_DIR" || return
-  [[ $outcome == discarded ]] || drop_previous ||
+  sync --file-system "$DATA_DIR" && drop_previous ||
     echo "The restore is complete. Only the old database $previous is left over, which the next restore removes." >&2
 }
 

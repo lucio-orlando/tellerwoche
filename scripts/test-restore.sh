@@ -332,6 +332,7 @@ for point in last-sync-fails last-drop-fails; do
   [[ $output == *"The restore is complete"* && $output != *unfinished* ]] || fail "wrong advice, $point: $output"
   [[ $(state) == "Zuhause, image" ]] || fail "$point: $(state)"
   [[ $(sql "select count(*) from pg_database where datname = 'meal_previous'") == 1 ]] || fail "no database is left over, $point"
+  sql 'drop database meal_previous'
 done
 
 if restore "${with_stand_ins[@]}" -e KILL_AT=after-renaming restore --yes "$latest" >/dev/null; then fail "not killed"; fi
