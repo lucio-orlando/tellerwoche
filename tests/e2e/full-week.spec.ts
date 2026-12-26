@@ -127,6 +127,10 @@ async function phoneOf(browser: Browser, locale: string, time: string) {
   /** How many pages the server had sent when something was asked for. */
   const askedBy = new Map<Request, number>();
   let sent = 0;
+  const underWay = new Set<Request>();
+  page.on("request", (request) => underWay.add(request));
+  page.on("requestfinished", (request) => underWay.delete(request));
+  page.on("requestfailed", (request) => underWay.delete(request));
   page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
   page.on("pageerror", ({ message }) => problems.push(message));
   page.on("request", (request) => askedBy.set(request, sent));
@@ -141,7 +145,7 @@ async function phoneOf(browser: Browser, locale: string, time: string) {
     received.push(response.text().then(goalsIn, () => (isUnwanted() ? [] : [`cannot be read: ${response.url()}`])));
   });
   /** Goals of Beat that the server has sent to this phone, and answers of which nobody can say. */
-  return { context, page, problems, goalsReceived: async () => [...new Set((await Promise.all(received)).flat())] };
+  return { context, page, problems, underWay, goalsReceived: async () => [...new Set((await Promise.all(received)).flat())] };
 }
 
 /** Which goals of Beat are in a text, as data or as people read them. IDs and the numbers of rows can be the same by chance. */
@@ -206,7 +210,11 @@ test("a household lives through a whole week", async ({ browser, week }) => {
   const annas = await phoneOf(browser, "en-GB", sunday);
   const beats = await phoneOf(browser, "de-CH", sunday);
   const [anna, beat] = [annas.page, beats.page];
-  const timeIs = (time: string) => week.setTime(time, [annas.context, beats.context]);
+  /** Waits for what is under way: a session could otherwise be good at the start of a request and too old at its end. */
+  const timeIs = async (time: string) => {
+    await expect.poll(() => annas.underWay.size + beats.underWay.size, SOON).toBe(0);
+    await week.setTime(time, [annas.context, beats.context]);
+  };
   /** After each part, nothing may have gone wrong unseen, on the phones or in the server. */
   const part = (title: string, happens: () => Promise<void>) =>
     test.step(title, async () => {
