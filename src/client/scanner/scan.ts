@@ -33,7 +33,7 @@ type Scan = {
  * a `ScannerError` if that does not help.
  */
 export async function scan(video: HTMLVideoElement, { signal, onProgress, onRead }: Scan): Promise<never> {
-  // At the same time as the camera, for which iPhones ask only right after a tap.
+  // At the same time as the camera and not before it, as a tap may no longer count for the question then.
   const loading = loadReader();
   // Reported below, where it is needed. The question for the camera may still be open then.
   loading.catch(() => {});
@@ -63,7 +63,7 @@ export async function scan(video: HTMLVideoElement, { signal, onProgress, onRead
 /** Opens the camera, and tells if that takes so long that the browser is probably asking somebody. */
 async function openAndTell(signal: AbortSignal, onQuestion: () => void): Promise<Camera> {
   let isAnswered = false;
-  const timer = setTimeout(async () => {
+  setTimeout(async () => {
     const isAllowed = await isCameraAllowed();
     if (!isAllowed && !isAnswered && !signal.aborted) onQuestion();
   }, QUESTION_MS);
@@ -71,7 +71,6 @@ async function openAndTell(signal: AbortSignal, onQuestion: () => void): Promise
     return await openCamera(signal);
   } finally {
     isAnswered = true;
-    clearTimeout(timer);
   }
 }
 
