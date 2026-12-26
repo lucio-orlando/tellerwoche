@@ -33,8 +33,8 @@ afterEach(() => {
 
 const states = () => store.getState().list?.items.map(({ id, state, grams }) => [id, state, grams].join(" "));
 const item = (id: string) => store.getState().list!.items.find((found) => found.id === id)!;
-const tick = (id: string, grams: number | null = 200) => store.setState({ ...item(id), itemIds: [id] }, "bought", grams);
-const untick = (id: string) => store.setState({ ...item(id), itemIds: [id] }, "needed", null);
+const tick = (id: string, grams: number | null = 200) => store.settle({ ...item(id), itemIds: [id] }, "bought", { grams });
+const untick = (id: string) => store.takeBack({ ...item(id), itemIds: [id] });
 const bought = (id: string, more: Partial<ListItem> = {}) => itemOf(id, { state: "bought", settled: { by: "Anna", at: "2026-12-30T10:00:00.000Z" }, ...more });
 const applied = (...items: ListItem[]): SentAnswer => ({ result: "applied", list: listOf(items) });
 
@@ -47,6 +47,26 @@ describe("a tick", () => {
     await settle();
     expect(states()).toEqual(["reis bought 500", "mehl needed 250"]);
     expect(store.getState()).toMatchObject({ unsaved: 0, trouble: null, refusals: [] });
+  });
+
+  test("says whether anybody has entered the amount, in the same way whenever it is sent", async () => {
+    store.enter(listOf([itemOf("zwiebel", { grams: 390, portions: [{ unit: "stueck", grams: 130 }] }), itemOf("mehl")]));
+    store.toggle({ ...item("zwiebel"), itemIds: ["zwiebel"] });
+    tick("mehl", 250);
+    fake.sent[0]!.fail(LOST);
+    await settle();
+    store.wake();
+    await settle();
+    fake.sent[1]!.answer(applied(bought("zwiebel", { grams: 390 }), itemOf("mehl")));
+    await settle();
+    fake.sent[2]!.answer(applied(bought("zwiebel", { grams: 390 }), bought("mehl", { grams: 250 })));
+    await settle();
+    store.toggle({ ...item("mehl"), itemIds: ["mehl"] });
+    fake.sent[3]!.answer(applied(bought("zwiebel", { grams: 390 }), itemOf("mehl")));
+    await settle();
+    expect(fake.sent[1]!.op).toEqual(fake.sent[0]!.op);
+    expect(fake.sent[0]!.op).toMatchObject({ state: "bought", grams: 390, isAssumed: true });
+    for (const i of [2, 3]) expect(fake.sent[i]!.op).not.toHaveProperty("isAssumed");
   });
 
   test("waits for the answer to the one before", async () => {
@@ -106,28 +126,49 @@ describe("a tick", () => {
     await settle();
   });
 
-  test("is corrected twice while the answers take long, and the last word counts", async () => {
-    const more = (change: Partial<ListItem>) => itemOf("mehr-reis", { foodId: "food of reis", ...change });
-    store.enter(listOf([bought("reis"), more({ grams: 550, isExtra: true })]));
-    untick("reis");
+  test("is corrected with one change each, also while the answers take long", async () => {
     tick("reis", 300);
-    untick("reis");
     tick("reis", 500);
-    fake.sent[0]!.answer(applied(more({ grams: 750 })));
+    expect(states()).toEqual(["reis bought 500", "mehl needed 200"]);
+    fake.sent[0]!.answer(applied(bought("reis", { grams: 300 }), itemOf("mehl")));
     await settle();
-    // Each answer is about another item than the one that was tapped.
-    expect(states()).toEqual(["mehr-reis bought 500"]);
-    fake.sent[1]!.answer(applied(bought("mehr-reis", { foodId: "food of reis", grams: 300 }), itemOf("rest", { foodId: "food of reis", grams: 450, isExtra: true })));
+    expect(states()).toEqual(["reis bought 500", "mehl needed 200"]);
+    tick("reis", 400);
+    fake.sent[1]!.answer(applied(bought("reis", { grams: 500 }), itemOf("mehl")));
     await settle();
-    fake.sent[2]!.answer(applied(itemOf("rest", { foodId: "food of reis", grams: 750 })));
-    await settle();
-    expect(fake.sent.slice(1).map(({ op }) => op)).toMatchObject([
-      { itemIds: ["mehr-reis"], state: "bought", grams: 300 },
-      { itemIds: ["mehr-reis"], state: "needed" },
-      { itemIds: ["rest"], state: "bought", grams: 500 },
+    expect(fake.sent.map(({ op }) => op)).toMatchObject([
+      { itemIds: ["reis"], state: "bought", grams: 300 },
+      { itemIds: ["reis"], state: "bought", grams: 500, corrects: 300 },
+      { itemIds: ["reis"], state: "bought", grams: 400, corrects: 500 },
     ]);
-    fake.sent[3]!.answer(applied(bought("rest", { foodId: "food of reis", grams: 500 })));
+    expect(fake.sent[0]!.op).not.toHaveProperty("corrects");
+    fake.sent[2]!.answer(applied(bought("reis", { grams: 400 }), itemOf("mehl")));
     await settle();
+    expect(store.getState()).toMatchObject({ unsaved: 0, refusals: [] });
+  });
+
+  test("that is corrected keeps who has ticked it and when, and 'have it' is no correction of it", async () => {
+    store.enter(listOf([bought("reis"), itemOf("mehl")]));
+    const { settled } = item("reis");
+    tick("reis", 500);
+    expect(item("reis").settled).toEqual(settled);
+    store.settle({ ...item("reis"), itemIds: ["reis"] }, "have", { grams: 500 });
+    expect(item("reis").settled).toEqual({ by: null, at: expect.any(String) });
+    fake.sent[0]!.answer(applied(bought("reis", { grams: 500 })));
+    await settle();
+    expect(fake.sent[1]!.op).not.toHaveProperty("corrects");
+    fake.sent[1]!.answer(applied(bought("reis", { state: "have", grams: 500 })));
+    await settle();
+  });
+
+  test("that is corrected after somebody else has changed it says what is booked", async () => {
+    store.enter(listOf([bought("reis", { grams: 300 })]));
+    tick("reis", 500);
+    const booked = bought("reis", { grams: 800 });
+    fake.sent[0]!.answer({ result: "rejected", reason: "already_settled", list: listOf([booked]) });
+    await settle();
+    expect(states()).toEqual(["reis bought 800"]);
+    expect(store.getState().refusals).toEqual([{ text: "reis", reason: "already_settled", booked }]);
   });
 
   test("does not take the place of another one of the same food that waits as well", async () => {

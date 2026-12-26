@@ -16,8 +16,11 @@ function after(items: ListItem[], op: ItemOp, listId: string): ListItem[] {
   switch (op.kind) {
     case "set_state": {
       const { state, grams, at } = op;
-      const change = { state, settled: state === "needed" ? null : { by: null, at }, ...(grams !== null && { grams }) };
-      return items.map((item) => (op.itemIds.includes(item.id) ? { ...item, ...change } : item));
+      const settled = state === "needed" ? null : { by: null, at };
+      const change = { state, ...(grams !== null && { grams }) };
+      // Another amount is still the purchase of whoever has ticked it.
+      const changed = (item: ListItem) => ({ ...item, ...change, settled: item.state === state ? item.settled : settled });
+      return items.map((item) => (op.itemIds.includes(item.id) ? changed(item) : item));
     }
     case "add_manual": {
       // The server may have it already, while its answer is still on the way.

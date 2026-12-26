@@ -74,6 +74,45 @@ test("a larger package takes two taps, and can be corrected", async ({ page }) =
   expect(await bookedOf("Lauch")).toEqual([]);
 });
 
+test("the server learns whether anybody has entered the amount", async ({ page }) => {
+  const ticked = async (text: string) =>
+    (await db`select is_assumed as "isAssumed", ticked_grams as grams from shopping_item where text = ${text} and state = 'bought'`)[0];
+  await openList(page);
+  await line(page, "Broccoli").click();
+  await saved("Broccoli", "bought");
+  await details(page, "Kürbis").click();
+  await sheet(page).getByRole("button", { name: /gekauft$/ }).click();
+  await saved("Kürbis", "bought");
+  await details(page, "Lauch").click();
+  await sheet(page).getByRole("group", { name: texts.larger }).getByRole("button").first().click();
+  await saved("Lauch", "bought");
+  for (const [text, isAssumed] of [["Broccoli", true], ["Kürbis", true], ["Lauch", false]] as const) {
+    expect(await ticked(text), text).toMatchObject({ isAssumed });
+  }
+
+  // Entering the number that stands there says that it is right.
+  const { grams } = (await ticked("Kürbis"))!;
+  await details(page, "Kürbis").click();
+  await expect(sheet(page).getByRole("button", { name: texts.changeAmount })).toHaveCount(0);
+  await sheet(page).getByLabel(texts.grams).fill("1");
+  await sheet(page).getByLabel(texts.grams).fill(String(Math.round(grams)));
+  await sheet(page).getByRole("button", { name: texts.changeAmount }).click();
+  await expect.poll(() => ticked("Kürbis")).toEqual({ isAssumed: false, grams });
+});
+
+test("an amount can be corrected although nothing is missing any more", async ({ page }) => {
+  await openList(page);
+  await line(page, "Kürbis").click();
+  await saved("Kürbis", "bought");
+  await db`update planned_meal set status = 'skipped'`;
+  await details(page, "Kürbis").click();
+  await sheet(page).getByLabel(texts.grams).fill("1200");
+  await sheet(page).getByRole("button", { name: texts.changeAmount }).click();
+  await expect.poll(() => bookedOf("Kürbis")).toEqual([1200]);
+  await expect(line(page, "Kürbis")).toBeChecked();
+  await expect(alert(page)).toHaveCount(0);
+});
+
 test("nothing moves while somebody taps, and it does as soon as the hand rests", async ({ page }) => {
   await openList(page);
   const before = await place(page, "Lauch");

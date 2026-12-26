@@ -36,6 +36,9 @@ export type ShoppingState = {
   opened: string | null;
 };
 
+/** Exactly what the person has entered, or if nobody has entered anything, what the row shows. */
+export type Amount = { grams: number | null; isAssumed?: true };
+
 type Unsaved = Waiting & { text: string };
 
 const SLOW_MS = 4000;
@@ -200,9 +203,13 @@ export function createShoppingStore(server: ListServer) {
   }
 
   const base = () => ({ opId: crypto.randomUUID(), at: new Date().toISOString() });
-  /** `grams` is what was bought or found: exactly what the person saw or has entered. */
-  function setState({ itemIds, text, foodId }: Row, to: ListItem["state"], grams: number | null) {
-    change({ op: { ...base(), kind: "set_state", itemIds, state: to, grams }, text, foodId });
+  /** What was bought or found. Another amount for what is settled in this way already corrects the one that the row shows. */
+  function settle({ itemIds, text, foodId, ...row }: Row, state: "bought" | "have", amount: Amount) {
+    const corrects = row.state === state && row.grams !== null && !amount.isAssumed && { corrects: row.grams };
+    change({ op: { ...base(), kind: "set_state", itemIds, state, ...amount, ...corrects }, text, foodId });
+  }
+  function takeBack({ itemIds, text, foodId }: Row) {
+    change({ op: { ...base(), kind: "set_state", itemIds, state: "needed", grams: null }, text, foodId });
   }
 
   return {
@@ -236,10 +243,11 @@ export function createShoppingStore(server: ListServer) {
       const isSurprise = row.itemIds.some((id) => Date.now() - (surprises.get(id) ?? 0) < SURPRISE_MS);
       // Whoever wanted to tick or open it has got that already.
       if (isSurprise) return;
-      if (row.state === "needed") setState(row, "bought", row.grams);
-      else setState(row, "needed", null);
+      if (row.state === "needed") settle(row, "bought", { grams: row.grams, isAssumed: true });
+      else takeBack(row);
     },
-    setState,
+    settle,
+    takeBack,
     add(text: string) {
       if (stored) change({ op: { ...base(), kind: "add_manual", itemId: crypto.randomUUID(), listId: stored.id, text }, text, foodId: null });
     },

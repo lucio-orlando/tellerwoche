@@ -84,9 +84,9 @@ test.each(WAYS)("two phones with weak reception book what was said last, or say 
     if (rows.length === 0) return;
     const row = pick(rows);
     const amounts = said.get(row.foodId!)!;
-    const buy = () => {
+    const buy = (state = row.state) => {
       const amount = pick([row.grams!, 1 + upTo(300), 1000 + upTo(1000)]);
-      store.setState(row, "bought", amount);
+      store.settle({ ...row, state }, "bought", { grams: amount });
       amounts.push(amount);
       everSaid.add(`${row.foodId} ${amount}`);
     };
@@ -95,9 +95,10 @@ test.each(WAYS)("two phones with weak reception book what was said last, or say 
     // Unless it was taken back too late, on a list that is closed.
     if (!newLists) expect(place, "what the screen shows was said").not.toBe(-1);
     if (place >= 0) amounts.splice(place, 1);
-    store.setState(row, "needed", null);
-    // Another amount takes the place of the first one.
-    if (random() < 0.7) buy();
+    // Another amount takes the place of the first one, in one change, or once it is taken back.
+    if (random() < 0.5) return buy();
+    store.takeBack(row);
+    if (random() < 0.5) buy("needed");
   };
 
   for (let step = 0; step < 60; step++) {
@@ -120,9 +121,28 @@ test.each(WAYS)("two phones with weak reception book what was said last, or say 
       return place < 0;
     });
     const told = refusals.filter(({ text }) => text === names.get(foodId)).length;
-    expect(missing.length + extra.length, `missing ${missing}, too much ${extra}`).toBeLessThanOrEqual(told);
+    // A correction that is refused leaves the first amount in place of the other one.
+    expect(Math.max(missing.length, extra.length), `missing ${missing}, too much ${extra}`).toBeLessThanOrEqual(told);
   }
   // On one list, only a server that fails again and again is a reason.
   if (!newLists) expect(refusals.filter(({ reason }) => reason !== "unavailable")).toEqual([]);
   for (const { store } of phones) expect(store.getState().trouble).toBeNull();
+});
+
+test("an amount that is ticked and corrected without reception counts once, although there is a new list by then", async () => {
+  const anna = await newHousehold("Anna");
+  const per100g = { kcal: 350, protein: 7, fat: 1, carbs: 78 };
+  const rice = await createFood(anna, { name: "Reis", section: "vorrat", per100g });
+  await plan(anna, { date: addDays(todayInZurich(), 1), recipeId: await newDish(anna, [grams(600, rice)]), eaters: [anna.personId], servingsToCook: 2 });
+  await newList(anna, addDays(todayInZurich(), 5));
+  const { store, deliver } = phoneOf(anna, () => 0.9);
+  store.enter(await getActiveList(anna));
+  const row = () => rowsOf(store.getState().list!.items).find(({ state }) => state === "bought") ?? rowsOf(store.getState().list!.items)[0]!;
+  store.settle(row(), "bought", { grams: 750 });
+  store.settle(row(), "bought", { grams: 300 });
+  await newList(anna, addDays(todayInZurich(), 5));
+  while (store.getState().unsaved > 0) await deliver();
+  expect(store.getState().refusals).toEqual([]);
+  expect((await ledgerOf(anna)).filter(({ voidedAt }) => !voidedAt).map((change) => change.grams)).toEqual([300]);
+  expect(row()).toMatchObject({ grams: 300 });
 });

@@ -11,6 +11,7 @@ import { Sheet, SheetBody, SheetFooter, SheetHeader } from "@/ui/sheet";
 import { TextField } from "@/ui/text-field";
 import type { Row } from "./rows";
 import { useShoppingStore } from "./shopping-provider";
+import type { Amount } from "./shopping-store";
 import { amountText, dayText, mayBeThere, settledText } from "./texts";
 
 /** Ten tons, as on the server. */
@@ -38,27 +39,28 @@ function Details({ row: current, meals, onClose }: ItemSheetProps & { row: Row }
   const store = useShoppingStore();
   const shown = row.grams;
   const written = shown === null ? "" : formatNumber(shown, locale, { useGrouping: false, maximumFractionDigits: 1 });
-  const [typed, setTyped] = useState(written);
+  /** Null until somebody has entered an amount, which can be the one that stands there. */
+  const [entered, setEntered] = useState<string | null>(null);
+  const typed = entered ?? written;
   const [isWrong, setIsWrong] = useState(false);
   const isOpen = row.state === "needed";
   // What stands there already is the exact amount, which the field only shows rounded.
   const grams = typed === written ? shown : decimalNumber(typed);
   const isPossible = shown === null || (grams !== null && grams > 0 && grams <= MAX_GRAMS);
-  const isOther = typed !== written;
 
-  const settle = (state: "bought" | "have", amount: number | null) => {
-    // The server keeps the first amount of a tick, so another one needs a new tick.
-    if (!isOpen) store.setState(row, "needed", null);
-    store.setState(row, state, amount);
+  const settle = (state: "bought" | "have", amount: Amount) => {
+    store.settle(row, state, amount);
     onClose();
   };
-  const settleTyped = (state: "bought" | "have") => (isPossible ? settle(state, grams) : setIsWrong(true));
+  const settleTyped = (state: "bought" | "have") =>
+    isPossible ? settle(state, { grams, ...(entered === null && { isAssumed: true }) }) : setIsWrong(true);
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (!isOpen && entered === null) return onClose();
     settleTyped(row.state === "have" ? "have" : "bought");
   };
   const takeBack = () => {
-    store.setState(row, "needed", null);
+    store.takeBack(row);
     onClose();
   };
   const remove = () => {
@@ -96,7 +98,7 @@ function Details({ row: current, meals, onClose }: ItemSheetProps & { row: Row }
                     <button
                       key={size}
                       type="button"
-                      onClick={() => settle("bought", size)}
+                      onClick={() => settle("bought", { grams: size })}
                       className="min-h-12 grow rounded-control border-2 border-outline px-3 font-semibold hover:bg-enamel-soft active:bg-enamel-soft"
                     >
                       {amountText(size, row.portions, i18n)}
@@ -111,7 +113,7 @@ function Details({ row: current, meals, onClose }: ItemSheetProps & { row: Row }
                 autoComplete="off"
                 value={typed}
                 maxLength={12}
-                onChange={(event) => setTyped(event.target.value)}
+                onChange={(event) => setEntered(event.target.value)}
                 onFocus={(event) => event.target.select()}
               />
             </div>
@@ -134,7 +136,7 @@ function Details({ row: current, meals, onClose }: ItemSheetProps & { row: Row }
           </>
         ) : (
           <>
-            {isOther && <Button type="submit">{t.shopping.changeAmount}</Button>}
+            {entered !== null && <Button type="submit">{t.shopping.changeAmount}</Button>}
             <Button variant="secondary" onClick={takeBack}>
               {t.shopping.takeBack}
             </Button>
