@@ -551,8 +551,8 @@ test("a household lives through a whole week", async ({ browser, week }) => {
       workers: (await navigator.serviceWorker.getRegistrations()).length,
     }));
     expect(kept).toEqual({ storage: [], databases: [], caches: [], workers: 0 });
-    // Only that this browser has put the advice about two-factor login away, which does not say for whom.
-    expect((await beats.context.cookies()).map(({ name }) => name)).toEqual(["two_factor_later"]);
+    // Only that somebody has signed in here before, and has put the advice about two-factor login away. Neither says who.
+    expect((await beats.context.cookies()).map(({ name }) => name).sort()).toEqual(["known_device", "two_factor_later"]);
     for (let page = 0; page < 3; page++) {
       await beat.goBack();
       await expect(beat).toHaveURL(/\/login/);
