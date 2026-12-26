@@ -126,6 +126,28 @@ describe("matching", () => {
     expect(await matchFood(neighbours, "Bodebire")).toBeNull();
   });
 
+  test("a renamed shared food does not make its shared name more certain than it is", async () => {
+    const corn = await idOf("Mais");
+    const before = await matchFood(neighbours, "Mais");
+    expect(before?.confidence).toBe("fuzzy");
+    await updateFoodPrefs(neighbours, corn, { displayName: "Maiskolben" });
+    expect(await matchFood(neighbours, "Maiskolben")).toEqual({ foodId: corn, confidence: "exact" });
+    expect(await matchFood(neighbours, "Mais")).toEqual(before);
+  });
+
+  test("an own food keeps its first name when it is renamed", async () => {
+    const own = await createFood(home, { name: "Müesliriegel", section: "snacks", per100g: BAR });
+    await updateFoodPrefs(home, own, { displayName: "Pausenriegel" });
+    await updateFoodPrefs(home, own, { displayName: "Znüniriegel" });
+    for (const name of ["Müesliriegel", "Mueesliriegel", "Znüniriegel", "Znuniriegel"]) {
+      expect(await matchFood(home, name), name).toEqual({ foodId: own, confidence: "exact" });
+    }
+    expect((await matchFood(home, "Pausenriegel"))?.confidence).not.toBe("exact");
+    // Even if the new name is the old one.
+    await updateFoodPrefs(home, own, { displayName: "Müesliriegel" });
+    expect(await matchFood(home, "Müesliriegel")).toEqual({ foodId: own, confidence: "exact" });
+  });
+
   test("names of another household never match", async () => {
     await createFood(neighbours, { name: "Zaubertrank", section: "getraenke", per100g: BAR });
     await confirmFoodName(neighbours, "Geheimzutat", await idOf("Zimt"));

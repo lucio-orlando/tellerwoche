@@ -1,4 +1,4 @@
-import { and, eq, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/db/client";
@@ -192,7 +192,9 @@ export async function updateFoodPrefs(
       .onConflictDoUpdate({ target: [foodPref.householdId, foodPref.foodId], set: change });
     if (change.displayName === undefined) return;
     await tx.delete(foodTerm).where(and(eq(foodTerm.foodId, id), eq(foodTerm.householdId, ctx.householdId)));
-    await tx.insert(foodTerm).values(ownTerms(ctx, id, [change.displayName]));
+    // Recipes may still call an own food by its first name. Shared foods have shared words for that.
+    const own = await tx.select({ name: food.name }).from(food).where(and(eq(food.id, id), isNotNull(food.householdId)));
+    await tx.insert(foodTerm).values(ownTerms(ctx, id, [change.displayName, ...own.map(({ name }) => name)]));
   });
 }
 
