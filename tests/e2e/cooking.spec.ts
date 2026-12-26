@@ -1,0 +1,346 @@
+import { expect, type Page, test } from "@playwright/test";
+import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
+import { fill, plural } from "@/i18n/format";
+import { messages } from "@/messages";
+import { createRecipe } from "@/server/recipes";
+import { createDal, DAL_STEPS, planDinner } from "./dal";
+import { db } from "./db";
+import { signIn } from "./household";
+import { createKitchen } from "./recipes";
+
+test.describe.configure({ timeout: 60_000 });
+test.use({ locale: "de-CH" });
+
+const t = messages["de-CH"];
+const today = todayInZurich();
+const count = DAL_STEPS.length;
+
+let kitchen: Awaited<ReturnType<typeof createKitchen>>;
+let dal: string;
+let meal: string;
+test.beforeEach(async ({ page }) => {
+  kitchen = await createKitchen();
+  // A portion each, as long as nobody has a goal.
+  await db`update person set goals_visible = true`;
+  dal = await createDal(kitchen.ctx);
+  meal = await planDinner(kitchen.ctx, { date: today, recipeId: dal, eaters: [kitchen.anna, kitchen.beat], guests: 2, servingsToCook: 6 });
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+});
+
+const sheet = (page: Page) => page.getByRole("dialog");
+const next = (page: Page) => page.getByRole("button", { name: t.cooking.next, exact: true });
+const back = (page: Page) => page.getByRole("button", { name: t.cooking.back, exact: true });
+const step = (number: number) => fill(t.cooking.step, { number, count });
+const isAt = (page: Page, name: string) => expect(page.getByRole("heading", { level: 2, name })).toBeAttached();
+const jump = async (page: Page, name: string | RegExp) => {
+  await page.getByRole("button", { name: t.cooking.steps }).click();
+  await sheet(page).getByRole("button", { name }).click();
+  await expect(sheet(page)).toHaveCount(0);
+};
+const plate = (page: Page, name: string) => page.getByRole("main").getByRole("listitem").filter({ hasText: name });
+const statusOf = async (id: string) => (await db`select status from planned_meal where id = ${id}`)[0]!.status;
+
+test("from the week through every step to a cooked meal", async ({ page }) => {
+  await page.getByRole("link", { name: fill(t.cooking.of, { title: "Rote-Linsen-Dal mit Spinat" }) }).click();
+  await expect(page).toHaveURL(`/plan/${meal}/kochen`);
+  await isAt(page, t.recipe.ingredients);
+  await expect(page.getByText(plural(t.cooking.forServings, 6, "de-CH"))).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByText("480 g Rote Linsen")).toBeVisible();
+  await expect(main.getByText(/^6 dl Kokosmilch/)).toBeVisible();
+  // Nobody has confirmed that it is spinach, so the wording stays.
+  await expect(main.getByText("300 g Spinat oder Mangold")).toBeVisible();
+  await expect(main.getByText(fill(t.cooking.times, { times: "1.5" }))).toHaveCount(2);
+  await main.getByRole("checkbox", { name: /Linsen/ }).check();
+
+  for (const [index, text] of DAL_STEPS.entries()) {
+    await next(page).click();
+    await isAt(page, step(index + 1));
+    await expect(main.getByText(text)).toBeVisible();
+    // Only one step speaks of an amount.
+    await expect(main.getByText(plural(t.cooking.amountsInText, 4, "de-CH"))).toHaveCount(index === 2 ? 1 : 0);
+  }
+  await page.getByRole("navigation").getByRole("button", { name: t.recipe.ingredients }).click();
+  await expect(sheet(page).getByRole("checkbox", { name: /Linsen/ })).toBeChecked();
+  await sheet(page).getByRole("button", { name: t.actions.close }).click();
+  await page.getByRole("button", { name: t.cooking.dishUp }).click();
+  await isAt(page, t.cooking.dishUp);
+  await expect(plate(page, "Anna")).toContainText("1 Portion");
+
+  await page.getByLabel(t.cooking.weight).fill("2350");
+  await page.getByLabel(t.cooking.pot).fill("850");
+  await expect(page.getByRole("status").getByText("Ohne Topf: 1’500 g")).toBeVisible();
+  for (const [name, weight] of [["Anna", "250 g"], ["Beat", "250 g"], ["2 Gäste", "500 g"], [t.cooking.leftOver, "500 g"]] as const) {
+    await expect(plate(page, name)).toContainText(weight);
+  }
+  await expect(plate(page, "2 Gäste")).toContainText("250 g pro Gast");
+
+  await page.getByRole("button", { name: t.week.cooked }).click();
+  await expect(page.getByRole("status").getByText(t.cooking.isCooked)).toBeVisible();
+  expect(await statusOf(meal)).toBe("cooked");
+  // The plates are filled only now.
+  await expect(plate(page, "Anna")).toContainText("250 g");
+  await expect(page.getByRole("button", { name: t.week.cooked })).toHaveCount(0);
+  await page.getByRole("link", { name: t.cooking.toWeek }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByText(t.week.cooked)).toBeVisible();
+  await expect(page.getByRole("link", { name: /kochen$/ })).toHaveCount(0);
+});
+
+test("from the sheet of a meal, which asks before it drops changes", async ({ page }) => {
+  await page.getByRole("button", { name: /Rote-Linsen-Dal/ }).click();
+  await sheet(page).getByRole("button", { name: t.plan.moreGuests }).click();
+  await sheet(page).getByRole("link", { name: t.cooking.title }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: t.cooking.leavePlan }).click();
+  await expect(page).toHaveURL(`/plan/${meal}/kochen`);
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+  await expect(sheet(page)).toHaveCount(0);
+  await page.getByRole("button", { name: /Rote-Linsen-Dal/ }).click();
+  await sheet(page).getByRole("link", { name: t.cooking.title }).click();
+  await expect(page).toHaveURL(`/plan/${meal}/kochen`);
+});
+
+test("from a recipe, for as many servings as somebody likes", async ({ page }) => {
+  await page.goto(`/rezepte/${dal}`);
+  await page.getByRole("link", { name: t.cooking.title, exact: true }).click();
+  await expect(page).toHaveURL(`/rezepte/${dal}/kochen`);
+  const main = page.getByRole("main");
+  await expect(main.getByText("320 g rote Linsen, gut gespült")).toBeVisible();
+  await main.getByRole("button", { name: t.plan.cookMore }).click();
+  await main.getByRole("button", { name: t.plan.cookMore }).click();
+  await expect(main.getByText("480 g Rote Linsen")).toBeVisible();
+  await jump(page, new RegExp(DAL_STEPS[4]!));
+  await expect(page).toHaveURL(`/rezepte/${dal}/kochen?schritt=5&portionen=6`);
+  // A phone can drop the page while it is in the background.
+  await page.reload();
+  await isAt(page, step(5));
+  await page.getByRole("button", { name: t.cooking.dishUp }).click();
+  await page.getByLabel(t.cooking.weight).fill("1000");
+  await expect(plate(page, t.nutrition.perServing)).toContainText("etwa 167 g");
+  await expect(page.getByRole("button", { name: t.week.cooked })).toHaveCount(0);
+  await page.getByRole("link", { name: t.cooking.leave }).click();
+  await expect(page).toHaveURL(`/rezepte/${dal}`);
+});
+
+test("without steps there are only the ingredients and the plates", async ({ page }) => {
+  const plain = await createDal(kitchen.ctx, { title: "Dal nach Gefühl", steps: [] });
+  await page.goto(`/rezepte/${plain}/kochen`);
+  await isAt(page, t.recipe.ingredients);
+  await expect(page.getByRole("button", { name: t.cooking.steps })).toHaveCount(0);
+  await page.getByRole("button", { name: t.cooking.dishUp }).click();
+  await isAt(page, t.cooking.dishUp);
+  await back(page).click();
+  await isAt(page, t.recipe.ingredients);
+});
+
+test("a recipe that does not say for how many it is has nothing to divide", async ({ page }) => {
+  const open = await createDal(kitchen.ctx, { title: "Dal für alle", servings: null });
+  await page.goto(`/rezepte/${open}/kochen`);
+  await expect(page.getByText(t.cooking.noServings)).toBeVisible();
+  await expect(page.getByRole("button", { name: t.plan.cookMore })).toHaveCount(0);
+  await jump(page, t.cooking.dishUp);
+  await expect(page.getByRole("link", { name: t.plan.enterServings })).toHaveAttribute("href", `/rezepte/${open}/pruefen`);
+  // There is nothing to cook of an empty one.
+  const empty = await createRecipe(kitchen.ctx, { title: "Leer", servings: 2, servingsText: null, steps: [], sourceUrl: null, imageId: null }, []);
+  await page.goto(`/rezepte/${empty}`);
+  await expect(page.getByRole("link", { name: t.actions.edit, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: t.cooking.title, exact: true })).toHaveCount(0);
+});
+
+test("somebody else has changed the meal meanwhile", async ({ page }) => {
+  await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
+  await page.getByLabel(t.cooking.weight).fill("1200");
+  await expect(plate(page, "Anna")).toContainText("200 g");
+  await planDinner(kitchen.ctx, { id: meal, version: 1, date: today, recipeId: dal, eaters: [kitchen.anna, kitchen.beat], servingsToCook: 2 });
+  await page.getByRole("button", { name: t.week.cooked }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(t.cooking.changed);
+  expect(await statusOf(meal)).toBe("planned");
+  await expect(plate(page, "Anna")).toContainText("600 g");
+  await expect(page.getByLabel(t.cooking.weight)).toHaveValue("1200");
+  await page.getByRole("button", { name: t.week.cooked }).click();
+  await expect(page.getByRole("status").getByText(t.cooking.isCooked)).toBeVisible();
+  expect(await statusOf(meal)).toBe("cooked");
+});
+
+test("a meal that is gone can still be dished up", async ({ page }) => {
+  await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
+  await page.getByLabel(t.cooking.weight).fill("1200");
+  await expect(plate(page, "Anna")).toContainText("200 g");
+  await db`delete from planned_meal where id = ${meal}`;
+  await page.getByRole("button", { name: t.week.cooked }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(t.cooking.gone);
+  await expect(plate(page, "Anna")).toContainText("200 g");
+  await page.getByRole("link", { name: t.cooking.toWeek }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("weights that cannot be are said beside their field", async ({ page }) => {
+  await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
+  const [weight, pot] = [page.getByLabel(t.cooking.weight), page.getByLabel(t.cooking.pot)];
+  await weight.fill("2,5");
+  await expect(weight).toHaveAccessibleDescription(new RegExp(t.cooking.invalidWeight));
+  await weight.fill("2500");
+  await pot.fill("2600");
+  await expect(pot).toHaveAccessibleDescription(new RegExp(t.cooking.potTooHeavy));
+  await expect(plate(page, "Anna")).toContainText("1 Portion");
+  // Going back a step does not lose them.
+  await pot.fill("500");
+  await back(page).click();
+  await page.getByRole("button", { name: t.cooking.dishUp }).click();
+  await expect(weight).toHaveValue("2500");
+  await expect(pot).toHaveValue("500");
+});
+
+test("the back button closes what is open, and then leaves at once", async ({ page }) => {
+  await page.getByRole("link", { name: /kochen$/ }).click();
+  await next(page).click();
+  await next(page).click();
+  await page.getByRole("navigation").getByRole("button", { name: t.recipe.ingredients }).click();
+  await expect(sheet(page)).toBeVisible();
+  await page.goBack();
+  await expect(sheet(page)).toHaveCount(0);
+  await isAt(page, step(2));
+  await jump(page, new RegExp(DAL_STEPS[3]!.slice(0, 40)));
+  await isAt(page, step(4));
+  await expect(page).toHaveURL(/\?schritt=4$/);
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+});
+
+test("the arrow keys turn the page, but not in a field or below a sheet", async ({ page }) => {
+  await page.goto(`/plan/${meal}/kochen`);
+  await isAt(page, t.recipe.ingredients);
+  await page.keyboard.press("ArrowLeft");
+  await isAt(page, t.recipe.ingredients);
+  await page.getByRole("checkbox").first().focus();
+  await page.keyboard.press("ArrowRight");
+  await isAt(page, step(1));
+  // What had the focus is gone, so the page has it.
+  await expect(page.getByRole("heading", { level: 2 })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await isAt(page, step(1));
+  await page.keyboard.press("Control+ArrowRight");
+  await page.getByRole("button", { name: t.cooking.steps }).click();
+  await expect(sheet(page)).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toHaveCount(0);
+  await isAt(page, step(1));
+  // On a button, the focus stays for the next press.
+  await next(page).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await isAt(page, step(3));
+  await expect(next(page)).toBeFocused();
+  await jump(page, t.cooking.dishUp);
+  await page.getByLabel(t.cooking.weight).fill("1200");
+  await page.keyboard.press("ArrowLeft");
+  await isAt(page, t.cooking.dishUp);
+});
+
+test("a swipe turns the page, and scrolling does not", async ({ page }) => {
+  await page.goto(`/plan/${meal}/kochen?schritt=2`);
+  await isAt(page, step(2));
+  const touch = await page.context().newCDPSession(page);
+  const swipe = async (from: [number, number], to: [number, number]) => {
+    const at = ([x, y]: [number, number]) => [{ x, y }];
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from) });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(to) });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await swipe([300, 300], [100, 310]);
+  await isAt(page, step(3));
+  await swipe([100, 300], [300, 310]);
+  await isAt(page, step(2));
+  await swipe([300, 500], [220, 300]);
+  // From the edge, a phone goes back a page.
+  await swipe([5, 300], [200, 300]);
+  await isAt(page, step(2));
+});
+
+test("the screen stays on until somebody leaves", async ({ page }) => {
+  await page.addInitScript(() => {
+    const log: string[] = [];
+    let isVisible = true;
+    Object.assign(window, {
+      log,
+      show: (visible: boolean) => {
+        isVisible = visible;
+        document.dispatchEvent(new Event("visibilitychange"));
+      },
+    });
+    Object.defineProperty(document, "visibilityState", { get: () => (isVisible ? "visible" : "hidden") });
+    Object.defineProperty(navigator, "wakeLock", {
+      value: {
+        request: async (type: string) => {
+          log.push(`on ${type}`);
+          const lock = {
+            released: false,
+            release: async () => {
+              lock.released = true;
+              log.push("off");
+            },
+          };
+          // As browsers do when the page is hidden.
+          document.addEventListener("visibilitychange", () => !isVisible && (lock.released = true));
+          return lock;
+        },
+      },
+    });
+  });
+  const log = () => page.evaluate(() => (window as unknown as { log: string[] }).log);
+  const show = (visible: boolean) => page.evaluate((to) => (window as unknown as { show: (visible: boolean) => void }).show(to), visible);
+  await page.goto("/");
+  await page.getByRole("link", { name: /kochen$/ }).click();
+  await isAt(page, t.recipe.ingredients);
+  await expect.poll(log).toEqual(["on screen"]);
+  await next(page).click();
+  await show(true);
+  expect(await log()).toEqual(["on screen"]);
+  await show(false);
+  await show(true);
+  await expect.poll(log).toEqual(["on screen", "on screen"]);
+  await page.getByRole("link", { name: t.cooking.leave }).click();
+  await expect(page).toHaveURL("/");
+  await expect.poll(log).toEqual(["on screen", "on screen", "off"]);
+});
+
+test("where the screen cannot be kept on, nothing is said about it", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "wakeLock", { value: { request: () => Promise.reject(new DOMException("Low battery", "NotAllowedError")) } }));
+  const errors: string[] = [];
+  page.on("pageerror", ({ message }) => errors.push(message));
+  page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+  await page.goto(`/plan/${meal}/kochen`);
+  await next(page).click();
+  await isAt(page, step(1));
+  await expect(page.getByRole("alert").filter({ hasText: /./ })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("a meal of another week leads back there, and only a dish can be cooked", async ({ page }) => {
+  const later = addDays(mondayOf(today), 9);
+  const id = await planDinner(kitchen.ctx, { date: later, recipeId: dal, eaters: [kitchen.anna] });
+  await page.goto(`/plan/${id}/kochen`);
+  await page.getByRole("link", { name: t.cooking.leave }).click();
+  await expect(page).toHaveURL(`/?woche=${later}`);
+  for (const path of [`/plan/${dal}/kochen`, "/plan/nonsense/kochen", `/rezepte/${meal}/kochen`]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: t.notFound.title })).toBeVisible();
+  }
+});
+
+test("hidden goals stay hidden", async ({ page }) => {
+  await db`update person set goal_kcal = 23471, goal_protein = 1733, goals_visible = false where id = ${kitchen.beat}`;
+  const answers: Promise<string>[] = [];
+  page.on("response", (response) => {
+    if (response.url().includes("/kochen")) answers.push(response.text().catch(() => ""));
+  });
+  await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
+  await expect(plate(page, "Beat")).toBeVisible();
+  const all = (await Promise.all(answers)).join("");
+  expect(all).toContain("Beat");
+  expect(all).not.toMatch(/23471|1733/);
+});

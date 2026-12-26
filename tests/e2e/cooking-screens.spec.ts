@@ -1,0 +1,153 @@
+import { expect, type Page, test } from "@playwright/test";
+import { todayInZurich } from "@/domain/dates";
+import { fill } from "@/i18n/format";
+import { messages } from "@/messages";
+import type { MemberCtx } from "@/server/ctx";
+import { setMealStatus } from "@/server/meal-status";
+import { createDal, DAL_STEPS, planDinner } from "./dal";
+import { db } from "./db";
+import { everywhere, type Visit } from "./everywhere";
+import { signIn } from "./household";
+import { isInside, narrow } from "./narrow";
+import { createKitchen } from "./recipes";
+
+test.describe.configure({ timeout: 300_000 });
+
+const today = todayInZurich();
+const count = DAL_STEPS.length;
+let ctx: MemberCtx;
+let recipe: string;
+let meal: string;
+test.beforeEach(async () => {
+  const kitchen = await createKitchen();
+  const { anna, beat, mia } = kitchen;
+  ctx = kitchen.ctx;
+  await db`update person set goal_kcal = 2000, goal_protein = 90, goals_visible = true where id = ${anna}`;
+  await db`update person set goal_kcal = 2700, goal_protein = 130, goals_visible = true where id = ${beat}`;
+  recipe = await createDal(ctx);
+  meal = await planDinner(ctx, { date: today, recipeId: recipe, eaters: [anna, beat, mia], guests: 2, servingsToCook: 6 });
+});
+
+const turn = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+const isAt = async (page: Page, name: string) => {
+  await expect(page.getByRole("heading", { level: 2, name })).toBeAttached();
+  // Every step fades in.
+  await page.evaluate(() => Promise.all(document.getAnimations().map(({ finished }) => finished)));
+};
+const closed = async ({ page, t }: Pick<Visit, "page" | "t">) => {
+  await page.getByRole("dialog").getByRole("button", { name: t.actions.close }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+};
+
+test("cooking looks right", async ({ browser }) => {
+  await everywhere(browser, async (visit) => {
+    const { page, t, check } = visit;
+    // The visit before has cooked it.
+    const [seen] = await db`select version from planned_meal where id = ${meal}`;
+    await setMealStatus(ctx, meal, "planned", { version: seen!.version, removeLeftovers: false });
+    await signIn(visit);
+    const link = page.getByRole("link", { name: fill(t.cooking.of, { title: "Rote-Linsen-Dal mit Spinat" }) });
+    await expect(link).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await check("cook-week");
+    await page.getByRole("button", { name: /Rote-Linsen-Dal/ }).click();
+    await expect(page.getByRole("dialog").getByRole("link", { name: t.cooking.title })).toBeVisible();
+    await check("cook-sheet");
+    await closed(visit);
+    await link.click();
+    await isAt(page, t.recipe.ingredients);
+    await page.getByRole("checkbox").nth(1).check();
+    await check("cook-ingredients");
+    for (const number of [1, 2, 3, 4]) {
+      await turn(page, t.cooking.next);
+      await isAt(page, fill(t.cooking.step, { number, count }));
+      if (number !== 2) await check(`cook-step-${number}`);
+    }
+    await page.getByRole("button", { name: t.cooking.steps }).click();
+    await isAt(page, t.cooking.steps);
+    await check("cook-list");
+    await page.getByRole("dialog").getByRole("button", { name: t.cooking.dishUp }).click();
+    await isAt(page, t.cooking.dishUp);
+    await check("cook-end-servings");
+    await page.getByLabel(t.cooking.weight).fill("2350");
+    await page.getByLabel(t.cooking.pot).fill("3000");
+    await check("cook-end-wrong");
+    await page.getByLabel(t.cooking.pot).fill("850");
+    await check("cook-end-grams");
+    await turn(page, t.week.cooked);
+    await expect(page.getByRole("link", { name: t.cooking.toWeek })).toBeVisible();
+    await check("cook-end-cooked");
+    await page.goto(`/rezepte/${recipe}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await check("cook-recipe-page");
+    await page.goto(`/rezepte/${recipe}/kochen?portionen=3`);
+    await isAt(page, t.recipe.ingredients);
+    await check("cook-recipe-ingredients");
+    await page.goto(`/rezepte/${recipe}/kochen?schritt=anrichten`);
+    await page.getByLabel(t.cooking.weight).fill("1500");
+    await check("cook-recipe-end");
+  });
+});
+
+/** `text` is how large the letters are that somebody has set, in percent. */
+const VIEWS = [
+  { name: "very-small-phone", width: 320, height: 568, text: 100 },
+  { name: "very-small-phone-large-text", width: 320, height: 568, text: 200 },
+  { name: "phone-large-text", width: 390, height: 844, text: 200 },
+  { name: "phone-zoomed", width: 195, height: 422, text: 100 },
+  { name: "phone-on-its-side", width: 844, height: 390, text: 100 },
+  { name: "small-phone-on-its-side", width: 568, height: 320, text: 100 },
+  { name: "phone-on-its-side-large-text", width: 844, height: 390, text: 200 },
+  { name: "tablet", width: 820, height: 1180, text: 100 },
+  { name: "tablet-on-its-side", width: 1180, height: 820, text: 100 },
+];
+
+for (const { name, width, height, text } of VIEWS) {
+  test(`everything of it can be read and pressed on a ${name.replaceAll("-", " ")}`, async ({ browser }) => {
+    const t = messages["de-CH"];
+    for (const colorScheme of ["light", "dark"] as const) {
+      const context = await browser.newContext({ locale: "de-CH", isMobile: true, hasTouch: true, colorScheme, reducedMotion: "reduce" });
+      const page = await context.newPage();
+      await narrow(page, { width, height, text });
+      await signIn({ page, t });
+      await expect(page).toHaveURL("/");
+      const check = async (state: string, scope = "body") => {
+        await isInside(page, scope);
+        if (process.env.SCREENS) await page.screenshot({ path: `${process.env.SCREENS}/view-${name}-${state}-${colorScheme}.png` });
+      };
+      await page.goto(`/plan/${meal}/kochen`);
+      await isAt(page, t.recipe.ingredients);
+      await check("ingredients");
+      for (const number of [1, 2, 3, 4]) {
+        await turn(page, t.cooking.next);
+        await isAt(page, fill(t.cooking.step, { number, count }));
+        expect(await page.evaluate(() => scrollY)).toBe(0);
+        if (number !== 2) await check(`step-${number}`);
+      }
+      await page.getByRole("button", { name: t.cooking.steps }).click();
+      await isAt(page, t.cooking.steps);
+      await check("list", "[role=dialog]");
+      await closed({ page, t });
+      const beside = page.getByRole("complementary");
+      if (await beside.isHidden()) {
+        await page.getByRole("button", { name: t.recipe.ingredients }).filter({ visible: true }).click();
+        await isAt(page, t.recipe.ingredients);
+        await check("sheet", "[role=dialog]");
+        await closed({ page, t });
+      } else {
+        await expect(beside.getByRole("checkbox").first()).toBeVisible();
+      }
+      await turn(page, t.cooking.next);
+      await turn(page, t.cooking.dishUp);
+      await isAt(page, t.cooking.dishUp);
+      await page.getByLabel(t.cooking.weight).fill("2350");
+      await page.getByLabel(t.cooking.pot).fill("850");
+      await page.getByLabel(t.cooking.pot).blur();
+      await page.evaluate(() => scrollTo(0, 0));
+      await check("end");
+      await page.getByRole("button", { name: t.week.cooked }).scrollIntoViewIfNeeded();
+      await check("end-below");
+      await context.close();
+    }
+  });
+}
