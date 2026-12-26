@@ -110,7 +110,10 @@ function Invitation({ title, text, children }: { title: string; text: string; ch
       <div className="grid justify-items-center gap-2 py-3 text-center">
         <h2 className="text-lg">{title}</h2>
         <p className="max-w-sm text-balance text-muted">{text}</p>
-        {children && <div className="mt-3 flex flex-wrap justify-center gap-3">{children}</div>}
+        {/* With very large text, one long word would make the whole week wider than the screen, so it breaks, and has no icon. */}
+        {children && (
+          <div className="mt-3 flex flex-wrap justify-center gap-3 *:hyphens-auto *:wrap-anywhere @max-[14rem]:[&_svg]:hidden">{children}</div>
+        )}
       </div>
     </Card>
   );

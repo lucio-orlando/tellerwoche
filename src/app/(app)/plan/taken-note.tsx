@@ -38,8 +38,8 @@ export function TakenNote({ mealIds, undoButton, onUndone, onClose }: TakenNoteP
     else setHasFailed(true);
   };
   return (
-    <div className="flex max-w-full animate-rise items-center gap-x-1 rounded-control bg-ink py-1 pr-1 pl-4 font-medium text-ground">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+    <div className="flex max-w-full animate-rise items-center rounded-control bg-ink py-1 pr-1 pl-3.5 font-medium text-ground">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3">
         <p className="py-2">{plural(t.takeOver.done, mealIds.length, locale)}</p>
         <button
           ref={undoButton}
