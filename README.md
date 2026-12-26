@@ -558,10 +558,12 @@ Run `npm run db:prepare` again whenever there are new migrations or foods. It ma
 | `npm test` | Types, and the rules in `src/domain` and other code without a database | 15 seconds |
 | `npm run test:int` | Server functions with a real database: households kept apart, locks, sign-in, imports, migrations | 5 minutes |
 | `npm run test:e2e` | Builds the app and uses it in a browser: every screen, a whole week with two phones, accessibility | 50 minutes |
+| `npm run test:year` | A household plans, shops and eats for 52 weeks: how often the list misses something or asks for too much | 7 minutes |
 
-The times are from a laptop with 14 cores that was also busy with other things, with 2 processes for `test:int`. The browser tests run one after the other. GitHub runs all of them for every pull request, and also builds the image and restores a backup with it (`scripts/test-restore.sh`).
+The times are from a laptop with 14 cores that was also busy with other things, with 2 processes for `test:int`. The browser tests run one after the other. GitHub runs the first three for every pull request, and also builds the image and restores a backup with it (`scripts/test-restore.sh`).
 
-- The last two start a throwaway PostgreSQL from `compose.test.yaml` in memory. It stays on for the next run. To stop it: `docker compose -f compose.test.yaml down`.
+- All but the first start a throwaway PostgreSQL from `compose.test.yaml` in memory. It stays on for the next run. To stop it: `docker compose -f compose.test.yaml down`.
+- Run the simulated year before and after you change a rule for the stock or the list, and compare the figures it prints. `YEAR_WEEKS=4` makes it short, and `YEAR_SEED=2` is another household.
 - For a single file, add a part of its name: `npm run test:int -- weights`.
 - On a slow or busy computer, use fewer processes: `npm run test:int -- --maxWorkers=2`.
 - For two working copies at the same time, give the second one other ports and another project: `COMPOSE_PROJECT_NAME=tellerwoche-test-2 TEST_DB_PORT=54330 E2E_PORT=3200 npm run test:e2e`. The browser tests also use the port after `E2E_PORT`.
@@ -582,7 +584,7 @@ The times are from a laptop with 14 cores that was also busy with other things, 
 | `drizzle` | Migrations as SQL |
 | `data` | The foods that the app ships, and the decisions made by hand about them |
 | `scripts` | Backup and restore, building foods and icons |
-| `tests` | `unit`, `integration`, `e2e`, and `readme` for the pictures above |
+| `tests` | `unit`, `integration`, `e2e`, `year`, and `readme` for the pictures above |
 
 ### Adding a migration
 
