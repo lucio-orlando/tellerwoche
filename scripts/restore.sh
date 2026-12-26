@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 # Usage: restore.sh [--yes] <file>
-# Replaces the database and the images with those of a backup. The new data is prepared next to the
-# running data and only takes its place once everything has worked. --yes skips the question; it is
-# meant for scripts/test-restore.sh. Like backup.sh, it reads the database from the PG* variables.
+# Replaces the database and the images with those of a backup. --yes skips the question; it is meant
+# for scripts/test-restore.sh. Like backup.sh, it reads the database from the PG* variables.
+#
+# 1. Unpack into .restore in the data folder, and load a database <name>_restored.
+# 2. Rename both databases in one transaction. The running data is untouched until here.
+# 3. Replace the images, remove .restore, and drop the database <name>_previous.
+#
+# So a database <name>_previous means that the restore counts, and has to be finished. Without one, it
+# has to be thrown away. `settle` does either, also for a restore that was killed. As long as .restore
+# exists, backup.sh and the start of the app refuse to work.
 set -euo pipefail
 umask 077
 # Without the notice about a database that does not exist yet.
@@ -10,6 +17,8 @@ export LC_ALL=C.UTF-8 PGOPTIONS="--client-min-messages=warning"
 
 : "${BACKUP_DIR:=/backups}" "${DATA_DIR:=/data}"
 scripts=$(dirname "$0")
+staging=$DATA_DIR/.restore
+images=$DATA_DIR/images
 current=$PGDATABASE
 restored=${current}_restored
 previous=${current}_previous
@@ -25,28 +34,68 @@ server() {
     --set=current="$current" --set=restored="$restored" --set=previous="$previous"
 }
 
-drop_leftovers() { server <<<'drop database if exists :"restored"; drop database if exists :"previous";'; }
+in_restored() {
+  psql --dbname="$restored" --no-psqlrc --quiet --tuples-only --no-align --set=ON_ERROR_STOP=1 --command="$1"
+}
+
+# Can be repeated after a failure at any point. Sets `outcome` to finished or discarded.
+settle() {
+  local renamed
+  # This also waits for a renaming that is still under way, after which there is nothing to drop.
+  server <<<'drop database if exists :"restored" with (force)' || return
+  renamed=$(server <<<"select count(*) from pg_database where datname = :'previous'") || return
+  if [[ $renamed == 1 ]]; then
+    outcome=finished
+    if [[ -d $staging/images ]]; then
+      rm -rf -- "$images" && mv "$staging/images" "$images" || return
+    fi
+  else
+    outcome=discarded
+  fi
+  rm -rf -- "$staging" && server <<<'drop database if exists :"previous"'
+}
+
+settle_or_explain() {
+  settle && return
+  echo "A restore is unfinished. Solve the problem above, then run: docker compose run --rm restore" >&2
+  exit 1
+}
+
+on_exit() {
+  settle_or_explain
+  [[ $outcome != finished ]] || echo "The restore was interrupted, but is complete." >&2
+}
 
 ask=true
 if [[ ${1:-} == --yes ]]; then
   ask=false
   shift
 fi
-if [[ $# != 1 ]]; then
+if [[ $# -gt 1 || ($# == 0 && ! -e $staging) ]]; then
   echo "Usage: restore.sh <file>. These backups are there:" >&2
   find "$BACKUP_DIR" -maxdepth 1 -name 'backup-*.tar.gz' -printf '%f\n' | sort >&2
   exit 1
 fi
+
+# See backup.sh.
+exec 9<"$DATA_DIR"
+flock --nonblock 9 || fail "A backup or another restore is still running."
+users=$(server <<<"select count(*) from pg_stat_activity where datname = :'current' and backend_type = 'client backend'") ||
+  fail "The database cannot be reached."
+[[ $users == 0 ]] || fail "The database is in use. Stop the app first: docker compose stop app backup."
+
+if [[ -e $staging ]]; then
+  settle_or_explain
+  echo "An earlier restore was interrupted. It is now $outcome."
+fi
+[[ $# == 1 ]] || exit 0
 file=$1
 [[ $file == */* ]] || file=$BACKUP_DIR/$file
 
 [[ -f $file ]] || fail "No such backup: $file."
 [[ -r $file ]] || fail "User $(id -u) may not read $file."
 "$scripts/check-archive.sh" "$file" || fail "This backup cannot be used."
-
-users=$(server <<<"select count(*) from pg_stat_activity where datname = :'current' and backend_type = 'client backend'") ||
-  fail "The database cannot be reached."
-[[ $users == 0 ]] || fail "The database is in use. Stop the app first: docker compose stop app backup."
+if mountpoint --quiet "$images"; then fail "The images are on a mount of their own and cannot be replaced."; fi
 
 if $ask; then
   echo "This replaces everything in the app with $(basename "$file")."
@@ -55,51 +104,37 @@ if $ask; then
   [[ ${answer:-} == yes ]] || fail "Stopped."
 fi
 
-staging=
-swapped=false
-clean_up() {
-  if ! $swapped && [[ -d $staging/previous-images ]]; then
-    rm -rf -- "$DATA_DIR/images"
-    mv "$staging/previous-images" "$DATA_DIR/images"
-  fi
-  [[ -z $staging ]] || rm -rf -- "$staging"
-  # The previous database only has this name once the restored one has taken its place.
-  drop_leftovers || true
-}
-trap clean_up EXIT
-
-rm -rf -- "$DATA_DIR"/.restore-* 2>/dev/null || fail "The data folder is not writable."
-staging=$(mktemp -d "$DATA_DIR/.restore-XXXXXX" 2>/dev/null) || fail "The data folder is not writable."
+mkdir "$staging" 2>/dev/null || fail "The data folder is not writable."
+trap on_exit EXIT
+needed=$(tar --list --verbose --gzip --file "$file" | awk '{ sum += $3 } END { printf "%.0f", sum }')
+free=$(df --block-size=1 --output=avail "$DATA_DIR" | tail -1)
+awk -v needed="$needed" -v free="$free" 'BEGIN { exit !(needed < free) }' ||
+  fail "There is not enough space: the backup needs $((needed / 1000000 + 1)) MB in the data folder."
 tar --extract --gzip --file "$file" --directory "$staging" --no-same-owner --no-same-permissions ||
-  fail "The backup could not be unpacked, maybe the disk is full."
+  fail "The backup could not be unpacked."
 
-drop_leftovers || fail "The database could not be prepared."
 # A new database, so that no table of a newer version is left behind and gets in the way of its migration.
-server <<<'create database :"restored" template template0' || fail "The database could not be created."
+server <<<'drop database if exists :"previous"; create database :"restored" template template0' ||
+  fail "The database could not be created."
 pg_restore --dbname="$restored" --exit-on-error --single-transaction --no-owner --no-privileges \
   "$staging/database.dump" || fail "The database could not be restored."
-rm "$staging/database.dump"
 
-in_restored() { psql --dbname="$restored" --no-psqlrc --quiet --tuples-only --no-align --set=ON_ERROR_STOP=1 --command="$1"; }
 migration=$(in_restored 'select max(created_at) from drizzle.__drizzle_migrations') || fail "This is not a backup of the app."
+# It comes from the backup, and bash would run commands in it when it calculates.
+[[ $migration =~ ^[0-9]+$ ]] || fail "This is not a backup of the app."
 newest=$(node --print 'Math.max(...JSON.parse(fs.readFileSync("drizzle/meta/_journal.json", "utf8")).entries.map((entry) => entry.when))')
 ((migration <= newest)) || fail "This backup is from a newer version of the app. Update the app first."
 # The backup may contain sessions and links that have been ended since.
 in_restored 'truncate session, login_challenge, access_token' || fail "Old sessions could not be ended."
 
-{
-  mkdir -p "$DATA_DIR/images" &&
-    mv "$DATA_DIR/images" "$staging/previous-images" &&
-    mv "$staging/images" "$DATA_DIR/images"
-} || fail "The images could not be replaced."
-# Both or none.
-server <<'SQL' || fail "The database could not be replaced."
+# Both or none. If the connection breaks off, only `settle` can tell which.
+server <<'SQL' || true
 begin;
 alter database :"current" rename to :"previous";
 alter database :"restored" rename to :"current";
 commit;
 SQL
-swapped=true
-# The next start has to back up this database before it updates it, see src/db/migrate.ts.
-rm -f -- "$DATA_DIR/.backed-up-before-update"
+trap - EXIT
+settle_or_explain
+[[ $outcome == finished ]] || fail "The database could not be replaced."
 echo "Restored $(basename "$file"). Start the app again: docker compose up -d"

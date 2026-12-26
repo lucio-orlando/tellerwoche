@@ -52,6 +52,14 @@ refuses() {
   echo "refused: $reason"
 }
 
+# A program for the container that runs instead of the real one, from standard input.
+stand_in() {
+  mkdir -p "$work/stand-ins"
+  { echo '#!/usr/bin/env bash' && cat; } >"$work/stand-ins/$1"
+  chmod +x "$work/stand-ins/$1"
+}
+with_stand_ins=(-v "$work/stand-ins:/stand-ins:ro" -e "PATH=/stand-ins:/usr/local/bin:/usr/bin:/bin")
+
 mkdir -m 777 "$BACKUP_DIR"
 mkdir -m 555 "$work/closed"
 docker compose build --quiet
@@ -101,8 +109,9 @@ if docker compose exec -T app touch /backups/x 2>/dev/null; then fail "the app c
 [[ $(in_backups stat -c %a /backups) == 700 ]] || fail "others can open the folder"
 before_migration=$(basename "$(find "$BACKUP_DIR" -name 'backup-*.tar.gz' | sort | head -1)")
 
-step "Old backups go, everything else stays"
-in_backups touch /backups/backup-20200101-030000.tar.gz /backups/backup-20200101-030000.tar.gz.txt /backups/holiday.tar.gz
+step "Old backups go, but never the newest 14, and everything else stays"
+in_backups sh -c 'cd /backups; for day in $(seq 10 29); do touch "backup-202001$day-030000.tar.gz"; done
+  touch backup-20200101-030000.tar.gz.txt holiday.tar.gz'
 if docker compose run --rm --no-deps -T -e PGPASSWORD=wrong-password backup scripts/backup.sh >/dev/null 2>&1; then
   fail "a backup without the database counted as good"
 fi
@@ -116,8 +125,10 @@ if output=$(docker compose --file compose.yaml --file "$work/full-backups.yaml" 
 fi
 [[ $output == *"Backup failed"* && $output != *.unfinished* && $output != *last-success* ]] || fail "after a full disk: $output"
 docker volume rm "${COMPOSE_PROJECT_NAME}_full" >/dev/null
-[[ -e $BACKUP_DIR/backup-20200101-030000.tar.gz ]] || fail "a failed backup removed an old one"
-[[ -z $(in_backups find /backups -name '.unfinished-*') ]] || fail "an unfinished backup is left over"
+[[ $(backups) == 21 ]] || fail "a failed backup removed an old one"
+[[ -z $(in_backups find /backups -name '.unfinished*') ]] || fail "an unfinished backup is left over"
+# As if the power had failed during a backup.
+in_backups mkdir /backups/.unfinished /backups/.unfinished-20261225-030000
 # Images come and go while the backup reads them.
 docker compose exec --detach app node -e '
   const { rmSync, writeFileSync } = require("node:fs");
@@ -136,8 +147,23 @@ docker compose exec -T backup scripts/backup.sh 2>"$work/warnings" || fail "chan
 [[ $(cat "$work/warnings") == *"images/busy-"* ]] || fail "no image changed during the backup"
 docker compose restart app
 docker compose up --detach --wait
-[[ ! -e $BACKUP_DIR/backup-20200101-030000.tar.gz ]] || fail "the old backup is still there"
+# This one, the one before the migration, and twelve old ones.
+[[ $(backups) == 14 ]] || fail "expected 14 backups after a long break, found $(backups)"
+[[ -e $BACKUP_DIR/backup-20200118-030000.tar.gz && ! -e $BACKUP_DIR/backup-20200117-030000.tar.gz ]] ||
+  fail "the wrong backups were deleted"
+[[ -z $(in_backups find /backups -name '.unfinished*') ]] || fail "an unfinished backup is left over"
 [[ -e $BACKUP_DIR/backup-20200101-030000.tar.gz.txt && -e $BACKUP_DIR/holiday.tar.gz ]] || fail "a foreign file is gone"
+docker compose stop backup
+# Now with a clock that is ten years ahead, for which every backup is old.
+in_backups sh -c 'cd /backups; rm backup-2020*; for day in $(seq 10 29); do touch "backup-202611$day-030000.tar.gz"; done'
+stand_in date <<'SH'
+[[ $* == +%s ]] || exec /usr/bin/date "$@"
+echo $(($(/usr/bin/date +%s) + 10 * 365 * 24 * 60 * 60))
+SH
+docker compose run --rm --no-deps -T "${with_stand_ins[@]}" backup scripts/backup.sh
+[[ $(backups) == 14 ]] || fail "expected 14 backups after a clock that was ahead, found $(backups)"
+in_backups sh -c 'rm /backups/backup-2036*'
+rm "$work/stand-ins/date"
 latest=$(basename "$(find "$BACKUP_DIR" -name 'backup-*.tar.gz' | sort | tail -1)")
 
 step "Refused restores change nothing"
@@ -146,6 +172,14 @@ in_backups true # The image of the service is there from here on.
 docker compose exec -T app sh -c 'rm -r /data/images && mkdir /data/images && echo "image now" > /data/images/one.txt'
 refuses "Stop the app first" restore restore --yes "$latest"
 docker compose stop app backup
+# In this backup, a number that bash calculates with is a command.
+docker compose exec -T db psql -U meal -d postgres -q -c 'create database crafted template meal'
+docker compose exec -T db psql -U meal -d crafted -q -c 'alter table drizzle.__drizzle_migrations alter created_at type text' \
+  -c "update drizzle.__drizzle_migrations set created_at = 'a[\$(touch /data/ran)]'"
+docker compose run --rm --no-deps -T -e PGDATABASE=crafted backup scripts/backup.sh
+docker compose exec -T db psql -U meal -d postgres -q -c 'drop database crafted'
+in_backups sh -c 'mv "$(ls /backups/backup-*.tar.gz | tail -1)" /backups/crafted.tar.gz'
+refuses "not a backup of the app" restore restore --yes crafted.tar.gz
 refuses "Nothing was changed" restore restore "$latest" </dev/null
 refuses "No such backup" restore restore --yes backup-20000101-000000.tar.gz
 in_backups sh -c "head -c 3000 '/backups/$latest' > /backups/cut.tar.gz"
@@ -168,13 +202,62 @@ cat >"$work/full.yaml" <<'YAML'
 services: { restore: { volumes: ["full:/data"] } }
 volumes: { full: { driver_opts: { type: tmpfs, device: tmpfs, o: "size=4k,uid=1000" } } }
 YAML
-refuses "could not be unpacked" restore_into full "$latest"
-# A mounted folder cannot be moved away.
+refuses "not enough space" restore_into full "$latest"
 cat >"$work/fixed-images.yaml" <<YAML
 services: { restore: { volumes: ["$work/drizzle:/data/images"] } }
 YAML
-refuses "images could not be replaced" restore_into fixed-images "$latest"
+refuses "images are on a mount" restore_into fixed-images "$latest"
+docker compose run --detach --rm --no-deps backup flock /data sleep 8 >/dev/null
+refuses "still running" restore restore --yes "$latest"
+until in_backups flock --nonblock /data true 2>/dev/null; do sleep 1; done
 refuses "newer version" restore -v "$work/drizzle:/app/drizzle:ro" restore --yes "$latest"
+
+step "Killed at any point, and nothing is mixed"
+# Kills restore.sh, its parent, around the renaming of the databases and before the new images move in.
+stand_in psql <<'SH'
+[[ $* != *--command* ]] || exec /usr/bin/psql "$@"
+sql=$(cat)
+if [[ $sql == *"alter database"* ]]; then
+  if [[ $KILL_AT == before-renaming ]]; then kill -KILL "$PPID"; exit 1; fi
+  [[ $KILL_AT != while-renaming ]] || kill -TERM "$PPID"
+  /usr/bin/psql "$@" <<<"$sql"
+  [[ $KILL_AT != after-renaming ]] || kill -KILL "$PPID"
+else
+  /usr/bin/psql "$@" <<<"$sql"
+fi
+SH
+stand_in mv <<'SH'
+if [[ $KILL_AT == before-images && ${*: -1} == /data/images ]]; then kill -KILL "$PPID"; exit 1; fi
+exec /usr/bin/mv "$@"
+SH
+state() {
+  echo "$(sql 'select name from household'), $(in_backups sh -c 'cat /data/images/one.txt "/data/images/a folder/ä.txt" 2>/dev/null; true')"
+}
+killed() {
+  local point=$1 expected=$2 output
+  docker compose run --rm --no-deps -T restore --yes "$latest" >/dev/null 2>&1 || fail "no clean start for $point"
+  sql "update household set name = 'Now'"
+  docker compose run --rm --no-deps -T --entrypoint sh restore -c 'rm -r /data/images; mkdir /data/images; echo "image now" >/data/images/one.txt'
+  if restore "${with_stand_ins[@]}" -e KILL_AT="$point" restore --yes "$latest" >/dev/null; then fail "not killed $point"; fi
+  # Whoever comes next must not take half of it for the whole.
+  if in_backups test -e /data/.restore && output=$(docker compose run --rm --no-deps -T prepare 2>&1); then
+    fail "the app starts with half a restore, killed $point"
+  fi
+  if in_backups scripts/backup.sh >/dev/null 2>&1; then
+    [[ $(state) == "Now, image now" || $(state) == "Zuhause, image" ]] || fail "a mixture was backed up, killed $point: $(state)"
+  fi
+  # The next restore fails, but not at the expense of the data.
+  if output=$(restore restore --yes cut.tar.gz); then fail "a damaged backup was restored"; fi
+  [[ $(state) == "$expected" ]] || fail "killed $point: expected '$expected', got '$(state)' after: $output"
+  [[ $(in_backups ls -A /data) == images ]] || fail "something is left over in the data folder, killed $point"
+  [[ $(sql "select count(*) from pg_database where datname like 'meal\_%'") == 0 ]] || fail "a database is left over"
+  echo "killed $point: $expected"
+}
+killed before-renaming "Now, image now"
+killed while-renaming "Zuhause, image"
+killed after-renaming "Zuhause, image"
+killed before-images "Zuhause, image"
+rm -r "$work/stand-ins"
 
 step "Everything is lost, and comes back from the backup before the migration"
 docker compose down --volumes

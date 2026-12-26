@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -35,6 +37,10 @@ async function lastMigration(client: postgres.Sql, schema: string): Promise<numb
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // Run as a program before the server starts. Invalid settings stop the start here.
-  const { DATABASE_URL } = parseEnv(process.env);
+  const { DATABASE_URL, DATA_DIR } = parseEnv(process.env);
+  // See scripts/restore.sh. Until it is finished, the images may not belong to the database.
+  if (existsSync(join(DATA_DIR, ".restore"))) {
+    throw new Error("A restore was interrupted. Finish it with: docker compose run --rm restore");
+  }
   await runMigrations(DATABASE_URL, { beforeUpdate: () => runBackup(databaseVariables(DATABASE_URL)) });
 }
