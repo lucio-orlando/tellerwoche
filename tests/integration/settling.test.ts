@@ -455,6 +455,31 @@ describe("a larger change around a meal", () => {
 });
 
 describe("going back", () => {
+  test("takes people out who were removed since, as removing them would have", async () => {
+    const cleo = await newPerson(home, "Cleo");
+    const both = await dinner(TODAY, { eaters: [anna, cleo] });
+    const tomorrow = await dinner(TOMORROW, { eaters: [anna, cleo], manualShares: { shares: { [anna]: 2000, [cleo]: 8000 }, guestShare: 0, leftoverShare: 0 } });
+    const alone = await dinner(TODAY, { eaters: [cleo], servingsToCook: 1 });
+    const kept = await dinner(TODAY, { eaters: [cleo], servingsToCook: 2 });
+    const past = await dinner(YESTERDAY, { eaters: [anna, cleo] });
+    await check(rice, 1000);
+    for (const id of [both, tomorrow, alone, kept, past]) await setMealStatus(home, id, "cooked");
+    await db.transaction(async (tx) => {
+      await tx.update(person).set({ removedAt: new Date() }).where(eq(person.id, cleo));
+      await leaveMeals(tx, home.householdId, cleo);
+    });
+    expect(await sharesOf(both)).toEqual({ [anna]: 5000, [cleo]: 5000 });
+    for (const id of [both, tomorrow, alone, kept, past]) await setMealStatus(home, id, "planned");
+    expect(await sharesOf(both)).toEqual({ [anna]: 5000 });
+    expect(await sharesOf(tomorrow)).toEqual({ [anna]: 5000 });
+    expect(await storedMeal(tomorrow)).toMatchObject({ status: "planned", version: 2, sharesByHand: false, leftoverShare: 5000 });
+    expect(await storedMeal(alone)).toBeUndefined();
+    // Something of it was to be left over.
+    expect(await storedMeal(kept)).toMatchObject({ status: "planned", leftoverShare: 10_000 });
+    expect(await sharesOf(past)).toEqual({ [anna]: 5000, [cleo]: 5000 });
+    expect((await ledgerOf(home)).filter(({ mealId, reason, voidedAt }) => (mealId || reason === "cooked") && !voidedAt)).toEqual([]);
+  });
+
   test("follows the goals and leftovers of now, also those of the dish that a leftover is from", async () => {
     const id = await dinner(TODAY, { servingsToCook: 4 });
     const rest = await saveMeal(home, leftover(id));

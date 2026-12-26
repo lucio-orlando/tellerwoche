@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, or, type SQL, sql } from "drizzle-orm";
 import { person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { todayInZurich } from "@/domain/dates";
@@ -39,11 +39,24 @@ export async function splitAgain(tx: Transaction, householdId: string, personId:
  * hand. A meal that was only for this person goes, unless something of it was to be left over.
  */
 export async function leaveMeals(tx: Transaction, householdId: string, personId: string): Promise<void> {
-  const meals = (await lockMealsOf(tx, householdId, personId)).filter(isComing);
+  await takeOut(tx, await lockMealsOf(tx, householdId, personId), eq(mealShare.personId, personId));
+}
+
+/**
+ * The same for these locked meals and everybody who was removed while they were not planned. Whoever is
+ * removed later waits for the lock and finds them.
+ */
+export async function leaveRemoved(tx: Transaction, meals: MealRow[]): Promise<void> {
+  const removed = tx.select({ id: person.id }).from(person).where(isNotNull(person.removedAt));
+  await takeOut(tx, meals, inArray(mealShare.personId, removed));
+}
+
+async function takeOut(tx: Transaction, locked: MealRow[], isLeaving: SQL): Promise<void> {
+  const meals = locked.filter(isComing);
   const isAmong = (some: MealRow[]) => inArray(mealShare.mealId, some.map(({ id }) => id));
   const eaten = await tx
     .delete(mealShare)
-    .where(and(eq(mealShare.personId, personId), isAmong(meals)))
+    .where(and(isLeaving, isAmong(meals)))
     .returning({ mealId: mealShare.mealId });
   const left = new Set(eaten.map(({ mealId }) => mealId));
   const others = await tx.selectDistinct({ mealId: mealShare.mealId }).from(mealShare).where(isAmong(meals));
