@@ -63,6 +63,10 @@ vi.mock("next/headers", () => import("./next-headers"));
 vi.mock("next/cache", () => ({ refresh: () => {} }));
 vi.mock("@/server/open-food-facts", () => ({ lookupOpenFoodFacts: async () => ({ product: null, answered: true }) }));
 
+// The order matters, so run the whole file: each case finds what those before it have left. First come those that
+// are refused or only read, then the changes, of which the new password is the last, then single mistakes. The
+// very last test deletes both households.
+
 // Two complete households. `own` is the one that everything here is called for, by its administrator unless it
 // says otherwise. `foreign` is the one whose IDs they have found somewhere.
 let homes: Homes;
