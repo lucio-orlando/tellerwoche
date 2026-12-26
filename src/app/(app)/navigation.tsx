@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, type LucideIcon, Settings } from "lucide-react";
+import { CalendarDays, CookingPot, type LucideIcon, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/client";
@@ -11,6 +11,7 @@ type Destination = { href: string; name: Exclude<keyof Messages["navigation"], "
 /** The main destinations in order. Each one is added together with its page. */
 const DESTINATIONS: Destination[] = [
   { href: "/", name: "week", icon: CalendarDays },
+  { href: "/rezepte", name: "recipes", icon: CookingPot },
   { href: "/einstellungen", name: "settings", icon: Settings },
 ];
 
