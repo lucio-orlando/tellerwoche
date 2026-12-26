@@ -1,5 +1,7 @@
 # Weekly, with one pull request per ecosystem for minor and patch updates. Major versions come one by
 # one. Security updates are not held back for a week and are not part of these groups.
+# Images are pinned by tag and digest. A rebuilt image has the same tag and a new digest, and gets a
+# pull request as well.
 version: 2
 
 updates:

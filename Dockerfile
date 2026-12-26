@@ -1,5 +1,7 @@
 # Debian 13 brings the client tools of PostgreSQL 17, the version of the database.
-FROM node:24-trixie-slim AS base
+# The digest is that of the index for all platforms, so nobody can change the image unnoticed. Dependabot
+# renews it every week. By hand: docker buildx imagetools inspect node:24-trixie-slim
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
