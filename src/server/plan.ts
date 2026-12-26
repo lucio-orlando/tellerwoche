@@ -90,7 +90,8 @@ export async function changeMeal(
   return { id, stored, leftovers, isSameDish, isOnlyMoved: stored !== undefined && isSameMeal(stored, meal) };
 }
 
-function eatersOf(meal: Meal): string[] {
+/** Everybody who gets something of it, guests aside. */
+export function eatersOf(meal: Meal): string[] {
   if (meal.type === "food") return Object.keys(meal.gramsByPerson);
   return meal.type === "leftover" ? Object.keys(meal.shares) : meal.eaters;
 }

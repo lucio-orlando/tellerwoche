@@ -2,12 +2,17 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { answer, decimalNumber, errorCodeOf, type FormState, text } from "@/forms/form-state";
+import { answer, errorCodeOf, type FormState, text } from "@/forms/form-state";
+import { decimalNumber } from "@/forms/typed-number";
+import { MEAL_STATUSES } from "@/domain/meal";
 import type { ErrorCode } from "@/messages";
 import { type MemberCtx, requireMember } from "@/server/ctx";
+import { LeftoverMovedError } from "@/server/dishes";
 import { ConflictError, NotFoundError } from "@/server/errors";
-import { findMeal } from "@/server/meal-choices";
+import { correctMeal } from "@/server/correct-meal";
+import { findMeal, whatIsGone } from "@/server/meal-choices";
 import type { MealInput } from "@/server/meal-input";
+import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, saveMeal } from "@/server/plan";
 import type { MealView } from "@/server/planned-meals";
 
@@ -16,7 +21,7 @@ export type MealState = FormState & { stored?: MealView | null };
 
 const MAX_LENGTH = 20_000;
 
-/** Reads what the sheet sends. `saveMeal` checks every value of it. */
+/** Reads what the sheet sends. The server checks every value of it. */
 const sentMeal = z
   .string()
   .max(MAX_LENGTH)
@@ -28,7 +33,7 @@ const sentMeal = z
       return z.NEVER;
     }
   })
-  .pipe(z.looseObject({ id: z.string().optional(), gramsByPerson: z.record(z.string(), z.string()).optional() }));
+  .pipe(z.looseObject({ id: z.string().optional(), version: z.number().optional(), gramsByPerson: z.record(z.string(), z.string()).optional() }));
 
 export async function saveMealAction(_previous: MealState, form: FormData): Promise<MealState> {
   const ctx = await requireMember();
@@ -36,21 +41,24 @@ export async function saveMealAction(_previous: MealState, form: FormData): Prom
     const { gramsByPerson, ...meal } = sentMeal.parse(text(form, "meal"));
     const grams = gramsByPerson && Object.fromEntries(Object.entries(gramsByPerson).map(([id, typed]) => [id, decimalNumber(typed)]));
     try {
-      await saveMeal(ctx, { ...meal, gramsByPerson: grams } as unknown as MealInput);
+      const input = { ...meal, gramsByPerson: grams } as unknown as MealInput & { id: string; version: number };
+      // Also for a meal that is still planned: it may have been cooked since the sheet was opened.
+      await (meal.id === undefined ? saveMeal(ctx, input) : correctMeal(ctx, input));
     } catch (error) {
-      return failure(ctx, meal.id, error);
+      return failure(ctx, meal as unknown as MealInput, error);
     }
     refresh();
     return {};
   });
 }
 
-async function failure(ctx: MemberCtx, id: string | undefined, error: unknown): Promise<MealState> {
+async function failure(ctx: MemberCtx, meal: MealInput, error: unknown): Promise<MealState> {
   if (error instanceof z.ZodError) return { error: inputErrorOf(error) };
   if (error instanceof ConflictError || error instanceof NotFoundError) {
-    const stored = id ? await findMeal(ctx, id) : undefined;
-    if (id && !stored) return changed({ error: "mealGone", stored: null });
+    const stored = meal.id ? await findMeal(ctx, meal.id) : undefined;
+    if (meal.id && !stored) return changed({ error: "mealGone", stored: null });
     if (stored && error instanceof ConflictError) return changed({ error: "mealConflict", stored });
+    if (error instanceof NotFoundError) return changed({ error: await whatIsGone(ctx, meal) });
   }
   return changed({ error: errorCodeOf(error) });
 }
@@ -69,16 +77,33 @@ function inputErrorOf(error: z.ZodError): ErrorCode {
   return errorCodeOf(error);
 }
 
-export async function deleteMealAction(_previous: FormState, form: FormData): Promise<FormState> {
+export async function deleteMealAction(_previous: MealState, form: FormData): Promise<MealState> {
   const ctx = await requireMember();
-  return answer(async () => {
+  return answer<MealState>(async () => {
+    const id = text(form, "id");
     try {
-      await deleteMeal(ctx, text(form, "id"), { withLeftovers: text(form, "withLeftovers") === "yes" });
+      await deleteMeal(ctx, id, { version: Number(text(form, "version")), withLeftovers: text(form, "withLeftovers") === "yes" });
     } catch (error) {
-      // Somebody else was faster, and the result is the same.
-      if (!(error instanceof NotFoundError)) return changed({ error: errorCodeOf(error) });
+      if (!(error instanceof ConflictError) && !(error instanceof NotFoundError)) return changed({ error: errorCodeOf(error) });
+      const stored = await findMeal(ctx, id);
+      // Otherwise somebody else was faster, and the result is the same.
+      if (stored) return changed({ error: error instanceof LeftoverMovedError ? "leftoverMoved" : "mealChanged", stored });
     }
-    refresh();
-    return {};
+    return changed({});
+  });
+}
+
+/** Cooked, skipped or only planned again. `stored` is the meal as it is then. */
+export async function markMealAction(_previous: MealState, form: FormData): Promise<MealState> {
+  const ctx = await requireMember();
+  return answer<MealState>(async () => {
+    const id = text(form, "id");
+    const status = z.enum(MEAL_STATUSES).parse(text(form, "status"));
+    try {
+      await setMealStatus(ctx, id, status, { removeLeftovers: text(form, "removeLeftovers") === "yes" });
+    } catch (error) {
+      return changed({ error: error instanceof NotFoundError ? "mealGone" : errorCodeOf(error) });
+    }
+    return changed({ stored: (await findMeal(ctx, id)) ?? null });
   });
 }

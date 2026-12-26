@@ -6,7 +6,9 @@ import { addDays, todayInZurich } from "@/domain/dates";
 import { leftoverAvailable } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { idInput } from "./ids";
-import { dayWithin } from "./meal-input";
+import { dayWithin, type MealInput } from "./meal-input";
+import { listEveryone } from "./people";
+import { eatersOf } from "./plan";
 import { loadMeals, type MealView, viewOf } from "./planned-meals";
 import { listRecipes } from "./recipes";
 
@@ -102,4 +104,11 @@ export async function leftoversToPlan(ctx: MemberCtx, date: string): Promise<Lef
 export async function findMeal(ctx: MemberCtx, id: string): Promise<MealView | undefined> {
   const [found] = await loadMeals(ctx, {}, eq(plannedMeal.id, idInput.parse(id)));
   return found && viewOf(found);
+}
+
+/** What a meal needs that is not there any more, after saving it ended in a `NotFoundError`. */
+export async function whatIsGone(ctx: MemberCtx, meal: MealInput): Promise<"dishGone" | "eaterGone" | "notFound"> {
+  if (meal.type === "leftover" && !(await findMeal(ctx, meal.sourceMealId))) return "dishGone";
+  const members = new Set((await listEveryone(ctx)).filter(({ isRemoved }) => !isRemoved).map(({ id }) => id));
+  return eatersOf(meal).every((id) => members.has(id)) ? "notFound" : "eaterGone";
 }

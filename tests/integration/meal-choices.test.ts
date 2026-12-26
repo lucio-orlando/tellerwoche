@@ -1,13 +1,13 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { db } from "@/db/client";
-import { household } from "@/db/schema/people";
+import { household, person } from "@/db/schema/people";
 import { plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { addDays } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
 import { createFood } from "@/server/foods";
-import { findMeal, hasRecipes, leftoversToPlan, suggestRecipes } from "@/server/meal-choices";
+import { findMeal, hasRecipes, leftoversToPlan, suggestRecipes, whatIsGone } from "@/server/meal-choices";
 import { saveMeal } from "@/server/plan";
 import { archiveRecipe } from "@/server/recipes";
 import { startDatabase } from "./auth-helpers";
@@ -113,4 +113,18 @@ test("finds one meal wherever it is, but not for others", async () => {
   const id = await plan(home, { recipeId: await oldDish("Reispfanne", 1), date: day(90), eaters: [anna] });
   expect(await findMeal(home, id)).toMatchObject({ id, version: 1, date: day(90), title: "Reispfanne" });
   expect(await findMeal(neighbours, id)).toBeUndefined();
+});
+
+test("says what is gone when a meal cannot be saved", async () => {
+  const recipeId = await oldDish("Reispfanne", 1);
+  const dish = await plan(home, { recipeId, date: day(1), eaters: [anna], servingsToCook: 2 });
+  const place = { date: day(2), slot: "abendessen" as const };
+  const rest = { ...place, type: "leftover" as const, sourceMealId: dish, shares: { [anna]: 5000 } };
+  expect(await whatIsGone(home, rest)).toBe("notFound");
+  await db.delete(plannedMeal);
+  expect(await whatIsGone(home, rest)).toBe("dishGone");
+  const note = { ...place, type: "note" as const, text: "Fondue", eaters: [anna, beat] };
+  expect(await whatIsGone(home, note)).toBe("notFound");
+  await db.update(person).set({ removedAt: new Date() }).where(eq(person.id, beat));
+  expect(await whatIsGone(home, note)).toBe("eaterGone");
 });

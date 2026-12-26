@@ -80,8 +80,8 @@ test("plan a dish for two, share it by hand, plan the leftover and delete both",
   await expect(editor(page).getByRole("button", { name: t.plan.divideAgain })).toHaveCount(0);
   await press(editor(page), fill(t.plan.less, { name: "Beat" }));
   await press(editor(page), fill(t.plan.less, { name: "Beat" }));
-  await expect(portionOf(page, "Beat")).toHaveAccessibleDescription(/¾ Portion · /);
-  await expect(portionOf(page, "Anna")).toHaveAccessibleDescription(/0\.8 Portion(en)? · /);
+  await expect(portionOf(page, "Beat")).toHaveAccessibleDescription(/0\.75 Portionen · /);
+  await expect(portionOf(page, "Anna")).toHaveAccessibleDescription(/0\.8 Portionen · /);
   await expect(editor(page).getByText(/bleib(t|en) übrig/)).toBeVisible();
   await expect(editor(page).getByRole("button", { name: t.plan.divideAgain })).toBeVisible();
   await press(editor(page), t.actions.save);
@@ -113,7 +113,7 @@ test("dividing automatically again gives back what the app had suggested", async
   await page.goto(weekUrl);
   await day(page, "Dienstag").getByRole("button", { name: /Älplermagronen/ }).click();
   const before = await portionOf(page, "Anna").evaluate((box) => document.getElementById(box.getAttribute("aria-describedby")!)!.textContent);
-  await press(editor(page), fill(t.plan.more, { name: "Anna" }));
+  await press(editor(page), fill(t.plan.moreFromOthers, { name: "Anna" }));
   await expect(portionOf(page, "Anna")).toHaveAccessibleDescription(/1 Portion · /);
   await press(editor(page), t.plan.divideAgain);
   await expect(portionOf(page, "Anna")).toHaveAccessibleDescription(before!);
@@ -243,7 +243,7 @@ test("hidden goals stay hidden", async ({ browser }) => {
   await day(page, "Dienstag").getByRole("button", { name: /Älplermagronen/ }).click();
   // Neither the goal nor what her portion has.
   await expect(portionOf(page, "Anna")).toHaveAccessibleDescription(/^[^·]*Portion(en)?$/);
-  await expect(portionOf(page, "Beat")).toHaveAccessibleDescription(/Portion · [\d’]+ kcal$/);
+  await expect(portionOf(page, "Beat")).toHaveAccessibleDescription(/Portion(en)? · [\d’]+ kcal$/);
   // How it will be divided depends on the hidden goal, so nobody guesses before it is saved.
   await portionOf(page, "Mia").check();
   await expect(editor(page).getByText(t.plan.dividedLater)).toBeVisible();

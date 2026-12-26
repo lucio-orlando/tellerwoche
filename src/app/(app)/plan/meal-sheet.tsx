@@ -9,7 +9,7 @@ import { ChooseStep } from "./choose-step";
 import { leftoverChoiceOf, type Plan, planFood, planLeftover, planOf, type When } from "./draft";
 import { EditStep } from "./edit-step";
 import { FoodStep } from "./food-step";
-import type { Target } from "./planner";
+import type { Done, Target } from "./planner";
 import { dateOf, type Meal, type MealOf, type WeekData } from "./week-data";
 
 type MealSheetProps = {
@@ -17,8 +17,7 @@ type MealSheetProps = {
   /** Without one, the sheet is closed. */
   target: Target | null;
   onClose: () => void;
-  /** Says what has changed, and on which day. */
-  onDone: (message: string, date: string) => void;
+  onDone: (done: Done) => void;
 };
 
 export function MealSheet({ target, onClose, ...props }: MealSheetProps) {
@@ -38,6 +37,8 @@ function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClos
   const [when, setWhen] = useState<When>("meal" in target ? target.meal : target);
   const [plan, setPlan] = useState<Plan | null>("meal" in target ? planOf(target.meal) : null);
   const [step, setStep] = useState<Step>(plan ? "edit" : "choose");
+  // Counts what the second step was started for, so that nothing of the last time stays in it.
+  const [round, setRound] = useState(0);
   const members = week.people.filter(({ isRemoved }) => !isRemoved);
   const title = formatDate(dateOf(when.date), locale, { weekday: "long", day: "numeric", month: "long" });
 
@@ -46,22 +47,30 @@ function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClos
     setPlan(next.type === "recipe" && plan?.type === "recipe" ? { ...next, table: plan.table } : next);
     setStep("edit");
   };
+  const startWith = (next: { meal: Meal | null; plan: Plan; when: When }) => {
+    setMeal(next.meal);
+    setPlan(next.plan);
+    setWhen(next.when);
+    setRound(round + 1);
+  };
   const planRest = (dish: MealOf<"recipe">) => {
-    setMeal(null);
-    setPlan(planLeftover(leftoverChoiceOf(dish), week.people));
-    setWhen({ date: addDays(dish.date, 1), slot: dish.slot });
+    const nextDay = addDays(dish.date, 1);
+    const date = nextDay < week.today ? week.today : nextDay;
+    startWith({ meal: null, plan: planLeftover(leftoverChoiceOf(dish), week.people), when: { date, slot: dish.slot } });
   };
 
   if (step === "edit" && plan) {
     return (
       <EditStep
-        key={meal?.id ?? "new"}
+        key={round}
         week={week}
         meal={meal}
         plan={plan}
         when={when}
         onPlan={setPlan}
         onWhen={setWhen}
+        onMarked={setMeal}
+        onLoad={(stored) => startWith({ meal: stored, plan: planOf(stored), when: { date: stored.date, slot: stored.slot } })}
         onChooseAgain={() => setStep("choose")}
         onPlanRest={planRest}
         onDone={onDone}
