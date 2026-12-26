@@ -176,6 +176,19 @@ test("a meal that is gone can still be dished up", async ({ page }) => {
   await expect(page).toHaveURL("/");
 });
 
+test("without a connection nothing is marked, and nothing is lost", async ({ page }) => {
+  await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
+  await page.getByLabel(t.cooking.weight).fill("1200");
+  await page.context().setOffline(true);
+  await page.getByRole("button", { name: t.week.cooked }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(t.errors.unavailable);
+  await expect(plate(page, "Anna")).toContainText("200 g");
+  await page.context().setOffline(false);
+  await page.getByRole("button", { name: t.week.cooked }).click();
+  await expect(page.getByRole("status").getByText(t.cooking.isCooked)).toBeVisible();
+  expect(await statusOf(meal)).toBe("cooked");
+});
+
 test("weights that cannot be are said beside their field", async ({ page }) => {
   await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
   const [weight, pot] = [page.getByLabel(t.cooking.weight), page.getByLabel(t.cooking.pot)];
@@ -259,6 +272,10 @@ test("a swipe turns the page, and scrolling does not", async ({ page }) => {
   // From the edge, a phone goes back a page.
   await swipe([5, 300], [200, 300]);
   await isAt(page, step(2));
+  await jump(page, t.cooking.dishUp);
+  const field = (await page.getByLabel(t.cooking.weight).boundingBox())!;
+  await swipe([field.x + 50, field.y + 20], [field.x + 250, field.y + 20]);
+  await isAt(page, t.cooking.dishUp);
 });
 
 test("the screen stays on until somebody leaves", async ({ page }) => {
