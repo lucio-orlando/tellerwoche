@@ -64,7 +64,7 @@ type Watched = Window & {
 
 async function openScanner(page: Page) {
   await signIn({ page, t });
-  await expect(page.getByRole("heading", { name: "Zuhause" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
   await page.addInitScript(() => {
     const watched = window as unknown as Watched;
     Object.assign(watched, { cameras: [], spoken: [], signs: [], vibrations: 0 });
@@ -449,7 +449,7 @@ test("every state looks right", async ({ browser }) => {
   await everywhere(browser, async (visit) => {
     const { page, t, check } = visit;
     await signIn(visit);
-    await expect(page.getByRole("heading", { name: "Zuhause" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
     await page.context().grantPermissions(["camera"]);
     await page.goto("/scannen");
     await check("off");
