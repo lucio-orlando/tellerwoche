@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { todayInZurich } from "@/domain/dates";
+import { addDays, todayInZurich } from "@/domain/dates";
 import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
 import type { MemberCtx } from "@/server/ctx";
@@ -8,8 +8,8 @@ import { createDal, DAL_STEPS, planDinner } from "./dal";
 import { db } from "./db";
 import { everywhere, type Visit } from "./everywhere";
 import { signIn } from "./household";
-import { isInside, narrow } from "./narrow";
 import { createKitchen } from "./recipes";
+import { isInside, lookThrough } from "./views";
 
 test.describe.configure({ timeout: 300_000 });
 
@@ -18,6 +18,7 @@ const count = DAL_STEPS.length;
 let ctx: MemberCtx;
 let recipe: string;
 let meal: string;
+let skipped: string;
 test.beforeEach(async () => {
   const kitchen = await createKitchen();
   const { anna, beat, mia } = kitchen;
@@ -26,6 +27,8 @@ test.beforeEach(async () => {
   await db`update person set goal_kcal = 2700, goal_protein = 130, goals_visible = true where id = ${beat}`;
   recipe = await createDal(ctx);
   meal = await planDinner(ctx, { date: today, recipeId: recipe, eaters: [anna, beat, mia], guests: 2, servingsToCook: 6 });
+  skipped = await planDinner(ctx, { date: addDays(today, 8), recipeId: recipe, eaters: [anna, beat] });
+  await setMealStatus(ctx, skipped, "skipped", { version: 1, removeLeftovers: false });
 });
 
 const turn = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
@@ -77,6 +80,11 @@ test("cooking looks right", async ({ browser }) => {
     await turn(page, t.week.cooked);
     await expect(page.getByRole("link", { name: t.cooking.toWeek })).toBeVisible();
     await check("cook-end-cooked");
+    // Meanwhile, somebody has put another one off, and then left it out.
+    await page.goto(`/plan/${skipped}/kochen?schritt=anrichten`);
+    await isAt(page, t.cooking.dishUp);
+    await expect(page.getByRole("button", { name: t.cooking.markAnyway })).toBeVisible();
+    await check("cook-end-other-day");
     await page.goto(`/rezepte/${recipe}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await check("cook-recipe-page");
@@ -102,13 +110,14 @@ const VIEWS = [
   { name: "tablet-on-its-side", width: 1180, height: 820, text: 100 },
 ];
 
-for (const { name, width, height, text } of VIEWS) {
+for (const view of VIEWS) {
+  const { name } = view;
   test(`everything of it can be read and pressed on a ${name.replaceAll("-", " ")}`, async ({ browser }) => {
     const t = messages["de-CH"];
     for (const colorScheme of ["light", "dark"] as const) {
       const context = await browser.newContext({ locale: "de-CH", isMobile: true, hasTouch: true, colorScheme, reducedMotion: "reduce" });
       const page = await context.newPage();
-      await narrow(page, { width, height, text });
+      await lookThrough(page, view);
       await signIn({ page, t });
       await expect(page).toHaveURL("/");
       const check = async (state: string, scope = "body") => {

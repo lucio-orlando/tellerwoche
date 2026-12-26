@@ -1,7 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
-import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
-import { fill, plural } from "@/i18n/format";
+import { dayName } from "@/app/(app)/plan/week-data";
+import { addDays, dateOf, mondayOf, todayInZurich } from "@/domain/dates";
+import { fill, formatDate, plural } from "@/i18n/format";
 import { messages } from "@/messages";
+import { setMealStatus } from "@/server/meal-status";
 import { createRecipe } from "@/server/recipes";
 import { createDal, DAL_STEPS, planDinner } from "./dal";
 import { db } from "./db";
@@ -49,9 +51,10 @@ test("from the week through every step to a cooked meal", async ({ page }) => {
   const main = page.getByRole("main");
   await expect(main.getByText("480 g Rote Linsen")).toBeVisible();
   await expect(main.getByText(/^6 dl Kokosmilch/)).toBeVisible();
-  // Nobody has confirmed that it is spinach, so the wording stays.
-  await expect(main.getByText("300 g Spinat oder Mangold")).toBeVisible();
-  await expect(main.getByText(fill(t.cooking.times, { times: "1.5" }))).toHaveCount(2);
+  // Nobody has confirmed that it is spinach, but how much it is stands there.
+  await expect(main.getByText("450 g Spinat oder Mangold")).toBeVisible();
+  await expect(main.getByText(fill(t.cooking.inRecipe, { line: "300 g Spinat oder Mangold" }))).toBeVisible();
+  await expect(main.getByText("3 TL Garam Masala nach Grossmutters Art")).toBeVisible();
   await main.getByRole("checkbox", { name: /Linsen/ }).check();
 
   for (const [index, text] of DAL_STEPS.entries()) {
@@ -60,6 +63,13 @@ test("from the week through every step to a cooked meal", async ({ page }) => {
     await expect(main.getByText(text)).toBeVisible();
     // Only one step speaks of an amount.
     await expect(main.getByText(plural(t.cooking.amountsInText, 4, "de-CH"))).toHaveCount(index === 2 ? 1 : 0);
+    // Read out with its text, as the focus stays on the button.
+    await expect(main.locator("[aria-live=polite]")).toContainText(step(index + 1));
+    if (index === 2) {
+      // Whoever follows the text needs to know before.
+      const [hint, words] = [main.getByText(plural(t.cooking.amountsInText, 4, "de-CH")), main.getByText(text)];
+      expect((await hint.boundingBox())!.y).toBeLessThan((await words.boundingBox())!.y);
+    }
   }
   await page.getByRole("navigation").getByRole("button", { name: t.recipe.ingredients }).click();
   await expect(sheet(page).getByRole("checkbox", { name: /Linsen/ })).toBeChecked();
@@ -67,6 +77,7 @@ test("from the week through every step to a cooked meal", async ({ page }) => {
   await page.getByRole("button", { name: t.cooking.dishUp }).click();
   await isAt(page, t.cooking.dishUp);
   await expect(plate(page, "Anna")).toContainText("1 Portion");
+  await expect(main.getByText(t.slots.abendessen)).toBeVisible();
 
   await page.getByLabel(t.cooking.weight).fill("2350");
   await page.getByLabel(t.cooking.pot).fill("850");
@@ -103,7 +114,8 @@ test("from the sheet of a meal, which asks before it drops changes", async ({ pa
 });
 
 test("from a recipe, for as many servings as somebody likes", async ({ page }) => {
-  await page.goto(`/rezepte/${dal}`);
+  await page.goto("/rezepte");
+  await page.getByRole("link", { name: /Rote-Linsen-Dal/ }).click();
   await page.getByRole("link", { name: t.cooking.title, exact: true }).click();
   await expect(page).toHaveURL(`/rezepte/${dal}/kochen`);
   const main = page.getByRole("main");
@@ -122,6 +134,9 @@ test("from a recipe, for as many servings as somebody likes", async ({ page }) =
   await expect(page.getByRole("button", { name: t.week.cooked })).toHaveCount(0);
   await page.getByRole("link", { name: t.cooking.leave }).click();
   await expect(page).toHaveURL(`/rezepte/${dal}`);
+  // Cooking is over, so the back button does not lead to the same page once more.
+  await page.goBack();
+  await expect(page).toHaveURL("/rezepte");
 });
 
 test("without steps there are only the ingredients and the plates", async ({ page }) => {
@@ -164,6 +179,82 @@ test("somebody else has changed the meal meanwhile", async ({ page }) => {
   expect(await statusOf(meal)).toBe("cooked");
 });
 
+const dayText = (day: string) => formatDate(dateOf(day), "de-CH", { weekday: "long", day: "numeric", month: "long" });
+
+test("a meal that was moved is not marked without a word", async ({ page }) => {
+  const later = addDays(today, 3);
+  await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
+  const main = page.getByRole("main");
+  const otherDay = main.getByText(fill(t.cooking.otherDay, { day: dayText(later) }));
+  await expect(main.getByText(t.slots.abendessen)).toContainText(new RegExp(dayName(today, { locale: "de-CH" }), "i"));
+  await expect(otherDay).toHaveCount(0);
+  await planDinner(kitchen.ctx, { id: meal, version: 1, date: later, recipeId: dal, eaters: [kitchen.anna, kitchen.beat] });
+  await page.getByRole("button", { name: t.week.cooked }).click();
+  await expect(main.getByRole("alert")).toHaveText(t.cooking.changed);
+  await expect(main.getByText(t.slots.abendessen)).toContainText(new RegExp(dayName(later, { locale: "de-CH" }), "i"));
+  await expect(otherDay).toBeVisible();
+  await expect(page.getByRole("button", { name: t.week.cooked, exact: true })).toHaveCount(0);
+  expect(await statusOf(meal)).toBe("planned");
+  await page.getByRole("button", { name: t.cooking.markAnyway }).click();
+  await expect(page.getByRole("status").getByText(t.cooking.isCooked)).toBeVisible();
+  expect(await statusOf(meal)).toBe("cooked");
+});
+
+test("nor is one that was skipped", async ({ page }) => {
+  await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
+  await expect(page.getByLabel(t.cooking.weight)).toBeVisible();
+  await setMealStatus(kitchen.ctx, meal, "skipped", { version: 1, removeLeftovers: false });
+  await page.getByRole("button", { name: t.week.cooked }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(t.cooking.changed);
+  await expect(page.getByText(t.cooking.skipped)).toBeVisible();
+  expect(await statusOf(meal)).toBe("skipped");
+  await page.getByRole("button", { name: t.cooking.markAnyway }).click();
+  await expect(page.getByRole("status").getByText(t.cooking.isCooked)).toBeVisible();
+  expect(await statusOf(meal)).toBe("cooked");
+});
+
+/** Another app was in front for two minutes. */
+async function comeBack(page: Page) {
+  await page.clock.fastForward("02:00");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+}
+
+test("whoever comes back sees what has changed, at the same place", async ({ page }) => {
+  await page.clock.install();
+  await page.goto(`/plan/${meal}/kochen`);
+  await page.getByRole("checkbox", { name: /Linsen/ }).check();
+  await jump(page, t.cooking.dishUp);
+  await page.getByLabel(t.cooking.weight).fill("1200");
+  await expect(plate(page, "Anna")).toContainText("200 g");
+  await planDinner(kitchen.ctx, { id: meal, version: 1, date: today, recipeId: dal, eaters: [kitchen.anna, kitchen.beat], servingsToCook: 2 });
+  // One step more, which is the last one now.
+  await db`update recipe set steps = array_append(steps, ${"Mit Koriander bestreuen."}) where id = ${dal}`;
+  await comeBack(page);
+  await expect(plate(page, "Anna")).toContainText("600 g");
+  await isAt(page, t.cooking.dishUp);
+  await expect(page.getByLabel(t.cooking.weight)).toHaveValue("1200");
+  await back(page).click();
+  await expect(page.getByText("Mit Koriander bestreuen.")).toBeVisible();
+  await page.getByRole("navigation").getByRole("button", { name: t.recipe.ingredients }).click();
+  await expect(sheet(page).getByRole("checkbox", { name: /Linsen/ })).toBeChecked();
+});
+
+test("coming back takes nothing away when the meal is gone, or the connection", async ({ page }) => {
+  await page.clock.install();
+  await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
+  await page.getByLabel(t.cooking.weight).fill("1200");
+  await page.context().setOffline(true);
+  await comeBack(page);
+  await expect(plate(page, "Anna")).toContainText("200 g");
+  await expect(page.getByRole("button", { name: t.week.cooked })).toBeVisible();
+  await page.context().setOffline(false);
+  await db`delete from planned_meal where id = ${meal}`;
+  await comeBack(page);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(t.cooking.gone);
+  await expect(plate(page, "Anna")).toContainText("200 g");
+  await expect(page.getByRole("button", { name: t.week.cooked })).toHaveCount(0);
+});
+
 test("a meal that is gone can still be dished up", async ({ page }) => {
   await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
   await page.getByLabel(t.cooking.weight).fill("1200");
@@ -181,7 +272,7 @@ test("without a connection nothing is marked, and nothing is lost", async ({ pag
   await page.getByLabel(t.cooking.weight).fill("1200");
   await page.context().setOffline(true);
   await page.getByRole("button", { name: t.week.cooked }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(t.errors.unavailable);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(t.errors.unconfirmed);
   await expect(plate(page, "Anna")).toContainText("200 g");
   await page.context().setOffline(false);
   await page.getByRole("button", { name: t.week.cooked }).click();
@@ -232,7 +323,10 @@ test("the arrow keys turn the page, but not in a field or below a sheet", async 
   await isAt(page, step(1));
   // What had the focus is gone, so the page has it.
   await expect(page.getByRole("heading", { level: 2 })).toBeFocused();
-  await page.keyboard.press("ArrowRight");
+  // Held down, it turns one page and not all of them.
+  for (let i = 0; i < 4; i++) await page.keyboard.down("ArrowRight");
+  await page.keyboard.up("ArrowRight");
+  await isAt(page, step(2));
   await page.keyboard.press("ArrowLeft");
   await isAt(page, step(1));
   await page.keyboard.press("Control+ArrowRight");
