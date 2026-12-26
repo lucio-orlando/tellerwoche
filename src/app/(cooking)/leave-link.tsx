@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, type ReactNode, use, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lookAgainAction } from "./actions";
 
 type Leaving = { to: string; goBack: () => boolean };
 const LeavingContext = createContext<Leaving>({ to: "/", goBack: () => false });
@@ -43,14 +44,13 @@ export function LeaveLink({ label, className, children }: LeaveLinkProps) {
  * as soon as this one is gone, whichever way somebody leaves: a listener for "popstate" would be gone too early.
  */
 function useFreshPageBehind() {
-  const router = useRouter();
   const pathname = usePathname();
   useEffect(
     () => () => {
-      // Without a connection, the browser would show an error instead of the page.
-      if (location.pathname !== pathname && navigator.onLine) router.refresh();
+      // Without an answer, the page stays as it is. `router.refresh()` would put an error of the browser there.
+      if (location.pathname !== pathname) void lookAgainAction().catch(() => {});
     },
-    [router, pathname],
+    [pathname],
   );
 }
 
@@ -67,7 +67,11 @@ function useFromInside(): () => boolean {
   const isFromInside = useRef(false);
   useEffect(() => {
     isFromInside.current = history.state?.isFromInside ?? isOpenedInside;
-    history.replaceState({ ...history.state, isFromInside: isFromInside.current }, "");
   }, [isOpenedInside]);
+  // Every time, as the router drops the note when an action has loaded the page again.
+  useEffect(() => {
+    if (history.state?.isFromInside === isFromInside.current) return;
+    history.replaceState({ ...history.state, isFromInside: isFromInside.current }, "");
+  });
   return () => isFromInside.current;
 }

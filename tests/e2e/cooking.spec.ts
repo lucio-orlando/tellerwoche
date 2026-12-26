@@ -304,6 +304,44 @@ test("without a connection, leaving still leads to the week", async ({ page }) =
   await expect(page.getByRole("button", { name: /Rote-Linsen-Dal/ })).toBeVisible();
 });
 
+const FAILURES = { "refuses at once": 0, "hangs and then fails": 3000 };
+for (const [name, delay] of Object.entries(FAILURES)) {
+  test(`the week stays when the server ${name}`, async ({ page }) => {
+    await page.getByRole("link", { name: /kochen$/ }).click();
+    await isAt(page, t.recipe.ingredients);
+    let failures = 0;
+    await page.route("**/*", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      await route.abort(delay ? "timedout" : "connectionrefused");
+      failures++;
+    });
+    await page.getByRole("link", { name: t.cooking.leave }).click();
+    await expect(page).toHaveURL("/");
+    await expect.poll(() => failures).toBeGreaterThan(0);
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL("/");
+    await expect(page.getByRole("button", { name: /Rote-Linsen-Dal/ })).toBeVisible();
+  });
+}
+
+test("a page that was loaded again at the end still knows the way back", async ({ page }) => {
+  await page.goto("/rezepte");
+  await page.goto("/");
+  await page.getByRole("link", { name: /kochen$/ }).click();
+  const answer = page.waitForResponse((response) => response.request().method() === "POST");
+  await jump(page, t.cooking.dishUp);
+  await (await answer).finished();
+  await expect(page).toHaveURL(/anrichten$/);
+  // The router writes the history once more after the answer.
+  await page.waitForTimeout(500);
+  await page.reload();
+  await isAt(page, t.cooking.dishUp);
+  await page.getByRole("link", { name: t.cooking.leave }).click();
+  await expect(page).toHaveURL("/");
+  await page.goBack();
+  await expect(page).toHaveURL("/rezepte");
+});
+
 test("two taps on the cross leave once", async ({ page }) => {
   await page.goto("/rezepte");
   await page.getByRole("link", { name: /Rote-Linsen-Dal/ }).click();
