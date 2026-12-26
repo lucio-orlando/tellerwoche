@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
@@ -33,4 +35,19 @@ test("the browser keeps pictures of the household, and nobody else gets them", a
   const refusal = await stranger.get(`/bilder/${id}`);
   expect([refusal.status(), refusal.headers()["cache-control"]]).toEqual([404, "no-store"]);
   await stranger.dispose();
+});
+
+test("the built folder has all that the program for pictures needs", async () => {
+  // Somewhere else, as Node.js would find what is missing in the node_modules of the project.
+  const copy = await mkdtemp(join(tmpdir(), "tellerwoche-"));
+  try {
+    for (const part of ["src", "node_modules"]) {
+      await cp(join(".next/standalone", part), join(copy, part), { recursive: true, verbatimSymlinks: true });
+    }
+    const input = await picture().png().toBuffer();
+    const result = execFileSync(process.execPath, ["src/server/import/convert-image.ts"], { cwd: copy, input });
+    expect(await sharp(result).metadata()).toMatchObject({ format: "webp", width: 40, height: 20 });
+  } finally {
+    await rm(copy, { recursive: true });
+  }
 });
