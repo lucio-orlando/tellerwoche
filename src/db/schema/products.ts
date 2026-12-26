@@ -5,7 +5,6 @@ import {
 import { time } from "./columns";
 import { food } from "./foods";
 import { household } from "./people";
-import { shoppingList } from "./shopping";
 import { stockChange } from "./stock";
 
 const householdId = () =>
@@ -59,8 +58,6 @@ export const productScan = pgTable(
       .references(() => food.id),
     /** Null for a simply tracked food. */
     grams: doublePrecision("grams"),
-    /** The list that was active then. */
-    listId: uuid("list_id").references(() => shoppingList.id),
     /** Null if it belongs to something that was ticked before, whose change then counts it. */
     stockChangeId: uuid("stock_change_id").references(() => stockChange.id),
     effect: text("effect", { enum: LIST_EFFECTS }).notNull(),

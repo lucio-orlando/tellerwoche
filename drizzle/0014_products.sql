@@ -18,7 +18,6 @@ CREATE TABLE "product_scan" (
 	"product_id" uuid NOT NULL,
 	"food_id" uuid NOT NULL,
 	"grams" double precision,
-	"list_id" uuid,
 	"stock_change_id" uuid,
 	"effect" text NOT NULL,
 	"at" timestamp with time zone NOT NULL,
@@ -38,11 +37,17 @@ ALTER TABLE "product" ADD CONSTRAINT "product_food_id_food_id_fk" FOREIGN KEY ("
 ALTER TABLE "product_scan" ADD CONSTRAINT "product_scan_household_id_household_id_fk" FOREIGN KEY ("household_id") REFERENCES "public"."household"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "product_scan" ADD CONSTRAINT "product_scan_product_id_product_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."product"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "product_scan" ADD CONSTRAINT "product_scan_food_id_food_id_fk" FOREIGN KEY ("food_id") REFERENCES "public"."food"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "product_scan" ADD CONSTRAINT "product_scan_list_id_shopping_list_id_fk" FOREIGN KEY ("list_id") REFERENCES "public"."shopping_list"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "product_scan" ADD CONSTRAINT "product_scan_stock_change_id_stock_change_id_fk" FOREIGN KEY ("stock_change_id") REFERENCES "public"."stock_change"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "product_scan_food" ON "product_scan" USING btree ("household_id","food_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "product_scan_one_change" ON "product_scan" USING btree ("stock_change_id");--> statement-breakpoint
 ALTER TABLE "shopping_item" ADD CONSTRAINT "shopping_item_ticked" CHECK ("shopping_item"."ticked_grams" is null or ("shopping_item"."ticked_grams" > 0 and "shopping_item"."ticked_grams" < 'Infinity'
         and "shopping_item"."state" = 'bought' and "shopping_item"."grams" is not null and "shopping_item"."stock_change_id" is not null));--> statement-breakpoint
--- What was ticked so far counts as said by a person, as that never counts anything twice.
-UPDATE "shopping_item" SET "ticked_grams" = "grams" WHERE "state" = 'bought' AND "grams" IS NOT NULL AND "stock_change_id" IS NOT NULL;
+-- What was ticked so far counts as said by a person, as that never counts anything twice. Without what was bought
+-- before the household switched how it tracks the food, which has left a change without an amount.
+UPDATE "shopping_item" SET "ticked_grams" = "shopping_item"."grams" FROM "stock_change" "bought"
+WHERE "bought"."id" = "shopping_item"."stock_change_id" AND "shopping_item"."state" = 'bought' AND "shopping_item"."grams" IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM "stock_change" "later"
+    WHERE "later"."household_id" = "bought"."household_id" AND "later"."food_id" = "bought"."food_id"
+      AND "later"."seq" > "bought"."seq" AND "later"."grams" IS NULL
+  );

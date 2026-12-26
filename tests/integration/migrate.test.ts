@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { isUpToDate } from "@/db/migrate";
@@ -69,9 +70,20 @@ test("what was ticked before there were packages counts with the amount that som
     await sql`insert into shopping_item ${sql({ ...item, grams: 300, state: "bought", stock_change_id: ID, settled_at: new Date() })}`;
     await sql`insert into shopping_item ${sql({ ...item, grams: 200, state: "needed" })}`;
     await sql`insert into shopping_item ${sql({ ...item, food_id: null, state: "bought", settled_at: new Date() })}`;
+    // Switched to "there or not" and back since, so nobody knows what the packages of today have to do with it.
+    const [food, change, seen] = [randomUUID(), randomUUID(), randomUUID()];
+    await sql`insert into food (id, household_id, name, section, tracking, kcal, protein, fat, carbs) values (${food}, ${ID}, 'Hirse', 'vorrat', 'amount', 1, 1, 1, 1)`;
+    const row = { household_id: ID, food_id: food, at: new Date(), mode: "set" };
+    // Said before the purchase, when it was tracked in the other way, and so no reason.
+    await sql`insert into stock_change ${sql({ ...row, food_id: ID, id: seen, state: "have", reason: "check", at: new Date(0) })}`;
+    await sql`update stock_change set seq = default where id = ${ID}`;
+    await sql`insert into stock_change ${sql({ ...row, id: change, grams: 100, reason: "bought" })}`;
+    await sql`insert into stock_change ${sql({ ...row, id: randomUUID(), state: "have", reason: "check" })}`;
+    await sql`insert into stock_change ${sql({ ...row, id: randomUUID(), reason: "check" })}`;
+    await sql`insert into shopping_item ${sql({ ...item, food_id: food, grams: 100, state: "bought", stock_change_id: change, settled_at: new Date() })}`;
     await older.migrateFully();
     const items = await sql`select ticked_grams, is_assumed, after_scan from shopping_item order by grams desc nulls last`;
-    expect(items.map((row) => [row.ticked_grams, row.is_assumed, row.after_scan])).toEqual([[300, false, "0"], [null, false, "0"], [null, false, "0"]]);
+    expect(items.map((row) => [row.ticked_grams, row.is_assumed, row.after_scan])).toEqual([[300, false, "0"], [null, false, "0"], [null, false, "0"], [null, false, "0"]]);
   } finally {
     await sql.end();
     await older.drop();

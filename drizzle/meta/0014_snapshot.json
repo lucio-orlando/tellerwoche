@@ -1,5 +1,5 @@
 {
-  "id": "69248a34-6a36-4580-89f3-f85a5f395145",
+  "id": "79bbbd13-d66a-4d0b-8a4d-d6b2e282e463",
   "prevId": "f5855e3c-4815-48c9-af5c-71c55077e6f1",
   "version": "7",
   "dialect": "postgresql",
@@ -1754,12 +1754,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "list_id": {
-          "name": "list_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "stock_change_id": {
           "name": "stock_change_id",
           "type": "uuid",
@@ -1863,19 +1857,6 @@
           "tableTo": "food",
           "columnsFrom": [
             "food_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "product_scan_list_id_shopping_list_id_fk": {
-          "name": "product_scan_list_id_shopping_list_id_fk",
-          "tableFrom": "product_scan",
-          "tableTo": "shopping_list",
-          "columnsFrom": [
-            "list_id"
           ],
           "columnsTo": [
             "id"
