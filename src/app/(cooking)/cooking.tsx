@@ -68,7 +68,7 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
         onIngredients={() => setSheet("ingredients")}
       />
       <main className="@container min-w-0 grow px-5 pt-5 pb-8 landscape:col-start-2 landscape:row-start-2 wide:px-8 wide:pt-8">
-        <h2 ref={heading} tabIndex={-1} className={isStep ? "sr-only" : "mb-4 text-xl outline-none"}>
+        <h2 ref={heading} tabIndex={-1} className={isStep ? "sr-only" : "mb-4 text-xl outline-none @max-[14rem]:text-lg"}>
           {isStep ? fill(t.cooking.step, { number: place, count: steps }) : isAtEnd ? t.cooking.dishUp : t.recipe.ingredients}
         </h2>
         {place === 0 && (

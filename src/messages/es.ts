@@ -818,7 +818,7 @@ export const es: Messages = {
     times: "Usa {times} veces la cantidad que pone aquí.",
     amountsInText: { one: "Las cantidades de este texto son para {count} ración.", other: "Las cantidades de este texto son para {count} raciones." },
     noServings: "La receta no dice para cuántas raciones es. Por eso ves las cantidades tal como están escritas.",
-    weight: "¿Cuánto pesa el plato terminado?",
+    weight: "¿Cuánto pesa la comida ya lista?",
     weightHint: "En gramos, como lo marca la báscula. Así verás cuánto va en cada plato.",
     pot: "¿Cuánto pesa la olla vacía?",
     potHint: "Solo hace falta si también está en la báscula.",

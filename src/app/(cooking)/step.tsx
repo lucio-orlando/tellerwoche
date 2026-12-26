@@ -22,7 +22,7 @@ export function Step({ step: { text, hasAmounts }, isScaled, recipeServings }: S
   const { className } = SIZES.find(({ upTo }) => text.length <= upTo)!;
   return (
     <div className="grid animate-fade gap-5">
-      <p lang="de" className={`font-medium hyphens-auto [hyphenate-limit-chars:10_4_4] ${className}`}>
+      <p lang="de" className={`font-medium hyphens-auto @min-[14rem]:[hyphenate-limit-chars:10_4_4] ${className}`}>
         {text}
       </p>
       {hasAmounts && isScaled && recipeServings !== null && (
