@@ -1124,6 +1124,10 @@ describe("a phone that still shows a closed list", () => {
     expect(await setItem(home, idOn("Reis"), "bought", { grams: 200, corrects: 300 })).toBe("applied");
     expect(await gramsOf(home, rice)).toBe(200);
     expect((await riceOnly()).toSorted()).toEqual(["Reis 200 bought", "Reis 300"]);
+    // Once more, by a request that nobody knows: the amount is right already.
+    const before = await ledgerOf(home);
+    expect(await setItem(home, idOn("Reis"), "bought", { grams: 200, corrects: 300 })).toBe("applied");
+    expect(await ledgerOf(home)).toEqual(before);
     // Somebody has corrected it since.
     await setItem(home, await idOf("Reis", "bought"), "bought", { grams: 250, corrects: 200 });
     expect(await setItem(home, idOn("Reis"), "bought", { grams: 100, corrects: 200 })).toBe("rejected: already_settled");

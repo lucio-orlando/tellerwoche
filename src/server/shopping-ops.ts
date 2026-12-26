@@ -56,7 +56,8 @@ type Op = z.infer<typeof opInput>;
  * repeats what the list shows, as nobody has said that amount: packages that are scanned afterwards replace it.
  *
  * `corrects` is for another amount of an item that is settled already: the one that the person has seen as
- * booked. If somebody has changed that since, theirs stays. Without it, the first amount stays.
+ * booked. If somebody has set another amount since, theirs stays. If they have taken the tick back, the last word
+ * wins, and it is ticked again with this amount. Without `corrects`, the first amount stays.
  */
 export type ItemOp = z.input<typeof opInput>;
 
@@ -186,7 +187,9 @@ async function meantBy(
   // The purchase that this phone corrects is there as well.
   const corrected = corrects === undefined ? [] : own.filter((one) => one.state === state);
   if (corrected.length === 0) return "not_needed";
-  return corrected.find((one) => one.grams === corrects) ?? "already_settled";
+  const having = (amount: number | null | undefined) => corrected.find((one) => one.grams === amount);
+  // Without the one it was, that amount can be there already.
+  return having(corrects) ?? having(grams) ?? "already_settled";
 }
 
 /**
