@@ -1,22 +1,15 @@
 "use client";
 
 import { createContext, type ReactNode, use, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { storesByPerson } from "@/client/stores-by-person";
 import { useShoppingStore } from "../einkauf/shopping-provider";
 import { stockServerFor } from "./send-stock";
-import { createStockStore, type StockStore } from "./stock-store";
+import { countUnsaved, createStockStore, type StockStore } from "./stock-store";
 
-/**
- * By person, as long as the app is open. Whoever comes back through the login still learns what was not saved,
- * and whoever else signs in has nothing to do with it.
- */
-const stores = new Map<string, StockStore>();
-
-function storeOf(personId: string): StockStore {
-  const store = stores.get(personId) ?? createStockStore(stockServerFor(personId));
-  // A server has many people, and draws each page anew.
-  if (typeof window !== "undefined") stores.set(personId, store);
-  return store;
-}
+const storeOf = storesByPerson(
+  (personId) => createStockStore(stockServerFor(personId)),
+  (store) => countUnsaved(store.getNews()) > 0,
+);
 
 type Shared = {
   store: StockStore;

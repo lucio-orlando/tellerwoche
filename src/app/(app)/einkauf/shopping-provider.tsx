@@ -1,38 +1,17 @@
 "use client";
 
 import { createContext, type ReactNode, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { storesByPerson } from "@/client/stores-by-person";
 import type { ListView } from "@/server/shopping";
 import { listServerFor } from "./list-server";
 import { createShoppingStore, type ShoppingStore } from "./shopping-store";
 
 const POLL_MS = 5000;
 
-/**
- * By person, as long as the app is open. Whoever comes back through the login still has what was waiting then,
- * and whoever else signs in has nothing to do with it.
- */
-const stores = new Map<string, ShoppingStore>();
-
-function storeOf(personId: string): ShoppingStore {
-  const known = stores.get(personId);
-  if (known) return known;
-  const store = createShoppingStore(listServerFor(personId));
-  // A server has many people, and draws each page anew.
-  if (typeof window !== "undefined") {
-    stores.set(personId, store);
-    store.subscribe(warnIfUnsaved);
-  }
-  return store;
-}
-
-/** The browser asks before it closes the page, also at the login or while somebody else is signed in. */
-function warnIfUnsaved() {
-  const hasUnsaved = [...stores.values()].some((store) => store.getState().unsaved > 0);
-  if (hasUnsaved) addEventListener("beforeunload", warn);
-  else removeEventListener("beforeunload", warn);
-}
-
-const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+const storeOf = storesByPerson(
+  (personId) => createShoppingStore(listServerFor(personId)),
+  (store) => store.getState().unsaved > 0,
+);
 
 const StoreContext = createContext<ShoppingStore | null>(null);
 
