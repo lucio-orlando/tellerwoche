@@ -7,7 +7,7 @@ import { cookedNow } from "@/domain/planned";
 import type { MemberCtx } from "./ctx";
 import { describeError } from "./errors";
 import { lockFoods } from "./foods";
-import { figuresOf, linesOf, loadMeals } from "./planned-meals";
+import { figuresOf, linesOf, type LoadedMeal, loadMeals } from "./planned-meals";
 import type { Transaction } from "./session";
 
 // What happens to a meal that is no plan any more: its figures are kept, and its food comes off the stock.
@@ -103,11 +103,23 @@ export async function markCooked(tx: Transaction, ctx: MemberCtx, mealIds: strin
     householdId: ctx.householdId, ...row,
   }));
   if (deductions.length > 0) await tx.insert(stockChange).values(deductions);
-  const figures = JSON.stringify(Object.fromEntries(meals.map((meal) => [meal.row.id, figuresOf(meal)])));
   await tx
     .update(plannedMeal)
-    .set({ status: "cooked", cookedAt, snapshot: sql`${figures}::jsonb -> ${plannedMeal.id}::text` })
+    .set({ status: "cooked", cookedAt, snapshot: figuresNow(meals) })
     .where(inArray(plannedMeal.id, mealIds));
+}
+
+/** Calculates again what everybody got of these locked meals, which are cooked and stay so. */
+export async function renewFigures(tx: Transaction, ctx: MemberCtx, mealIds: string[]): Promise<void> {
+  if (mealIds.length === 0) return;
+  const meals = await loadMeals(ctx, {}, inArray(plannedMeal.id, mealIds), tx);
+  await tx.update(plannedMeal).set({ snapshot: figuresNow(meals) }).where(inArray(plannedMeal.id, mealIds));
+}
+
+/** In one statement for all of them, as there can be many. */
+function figuresNow(meals: LoadedMeal[]) {
+  const figures = meals.map((meal) => [meal.row.id, figuresOf({ ...meal, row: { ...meal.row, snapshot: null } })]);
+  return sql`${JSON.stringify(Object.fromEntries(figures))}::jsonb -> ${plannedMeal.id}::text`;
 }
 
 /** Voids what a locked meal has taken off the stock, as if it had never been cooked. */
@@ -116,4 +128,12 @@ export async function giveBack(tx: Transaction, ctx: MemberCtx, mealId: string):
   const used = await tx.select({ foodId: stockChange.foodId }).from(stockChange).where(isDeduction);
   await lockFoods(tx, ctx, used.map(({ foodId }) => foodId));
   await tx.update(stockChange).set({ voidedAt: new Date() }).where(isDeduction);
+}
+
+/** Lets what a locked meal has used count from another moment on, in the same amounts. Locks the same foods as `giveBack`. */
+export async function countFrom(tx: Transaction, ctx: MemberCtx, mealId: string, at: Date): Promise<void> {
+  const used = await tx.select().from(stockChange).where(and(eq(stockChange.mealId, mealId), isNull(stockChange.voidedAt)));
+  if (used.every((row) => row.at.getTime() === at.getTime())) return;
+  await giveBack(tx, ctx, mealId);
+  await tx.insert(stockChange).values(used.map(({ id: _id, seq: _seq, ...row }) => ({ ...row, at })));
 }

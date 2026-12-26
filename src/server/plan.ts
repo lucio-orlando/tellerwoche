@@ -7,7 +7,7 @@ import { dayTotalOf } from "@/domain/meal";
 import type { Total } from "@/domain/nutrition";
 import type { PlannedLine } from "@/domain/planned";
 import type { MemberCtx } from "./ctx";
-import { HasLeftoversError, LeftoverMovedError, leftoversOf, type Parts, planLeftover, planRecipe, type StoredMeal } from "./dishes";
+import { HasLeftoversError, isSameMeal, LeftoverMovedError, leftoversOf, type Parts, planLeftover, planRecipe, type StoredMeal } from "./dishes";
 import { ConflictError, NotFoundError } from "./errors";
 import { visibleFood } from "./foods";
 import { idInput } from "./ids";
@@ -40,9 +40,20 @@ export async function saveMeal(ctx: MemberCtx, input: MealInput): Promise<string
   return db.transaction(async (tx) => (await changeMeal(tx, ctx, meal, based, { evenIfSettled: false })).id);
 }
 
+type ChangedMeal = {
+  id: string;
+  /** As it was before. */
+  stored: StoredMeal | undefined;
+  /** What is planned or eaten of it. */
+  leftovers: MealRow[];
+  isSameDish: boolean;
+  /** Nothing but the day or the slot is different. */
+  isOnlyMoved: boolean;
+};
+
 /**
- * Everything about saving a meal but its status, and what comes off the stock. Returns the meal as it was
- * before, and what is planned or eaten of it, all locked. The order of the locks is that of user-lock.ts.
+ * Everything about saving a meal but its status, and what comes off the stock. The meal and its leftovers
+ * are locked afterwards. The order of the locks is that of user-lock.ts.
  */
 export async function changeMeal(
   tx: Transaction,
@@ -50,7 +61,7 @@ export async function changeMeal(
   meal: Meal,
   based: z.infer<typeof versioned>,
   { evenIfSettled }: { evenIfSettled: boolean },
-): Promise<{ id: string; stored: StoredMeal | undefined; leftovers: MealRow[] }> {
+): Promise<ChangedMeal> {
   const personIds = eatersOf(meal);
   const people = await lockEaters(tx, ctx.householdId, personIds);
   // Also the dish that the leftover was from: more is left of that one now.
@@ -64,8 +75,9 @@ export async function changeMeal(
   const id = await writeMeal(tx, ctx, meal, await partsOf(tx, ctx, meal, { people, sources, stored }), stored);
   await splitAutomatic(tx, sources);
   const leftovers = stored ? await lockLeftovers(tx, id) : [];
-  if (stored && meal.type === "recipe" && meal.recipeId !== stored.recipeId) await raiseVersions(tx, leftovers);
-  return { id, stored, leftovers };
+  const isSameDish = meal.type !== "recipe" || meal.recipeId === stored?.recipeId;
+  if (!isSameDish) await raiseVersions(tx, leftovers);
+  return { id, stored, leftovers, isSameDish, isOnlyMoved: stored !== undefined && isSameMeal(stored, meal) };
 }
 
 function eatersOf(meal: Meal): string[] {

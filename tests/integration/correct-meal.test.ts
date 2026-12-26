@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { ZodError } from "zod";
 import { db } from "@/db/client";
+import { food } from "@/db/schema/foods";
 import { household, person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { addDays, timeInZurich } from "@/domain/dates";
@@ -132,7 +133,7 @@ describe("correcting a settled meal", () => {
     await setMealStatus(kitchen.home, id, "planned");
     clock(YESTERDAY, "18:30");
     await setMealStatus(kitchen.home, id, "cooked");
-    clock(TODAY, "12:00");
+    clock(addDays(TODAY, 2), "12:00");
     await correct({ date: TODAY });
     expect(await storedMeal(id)).toMatchObject({ status: "cooked" });
     expect(await since(id)).toEqual(Array(2).fill(timeInZurich(TODAY, "21:00")));
@@ -182,6 +183,69 @@ describe("correcting a settled meal", () => {
   });
 });
 
+describe("a correction of only the day or the slot", () => {
+  /** Twice as much of everything, and other values for the rice. */
+  const changeRecipe = async () => {
+    for (const { grams: amount, ...line } of (await getRecipe(kitchen.home, kitchen.dish)).ingredients) {
+      await saveIngredient(kitchen.home, kitchen.dish, { ...line, quantity: { min: amount! * 2, max: amount! * 2 } });
+    }
+    await db.update(food).set({ kcal: 700 }).where(eq(food.id, kitchen.rice));
+  };
+  const amounts = async (mealId = id) =>
+    (await ledgerOf(kitchen.home)).filter((row) => row.mealId === mealId && !row.voidedAt).map(({ grams: amount }) => amount).sort();
+
+  test("keeps what was used and eaten, though the recipe has changed", async () => {
+    await changeRecipe();
+    await correct({ slot: "mittagessen" });
+    expect(await storedMeal(id)).toMatchObject({ status: "cooked", slot: "mittagessen", version: 2 });
+    expect([await kcalOfAnna(), await stock(), await amounts()]).toEqual([expect.closeTo(570), [800, 600], [-200, -400]]);
+    expect(await since(id)).toEqual(Array(2).fill(timeInZurich(YESTERDAY, "14:00")));
+    await correct({ date: addDays(YESTERDAY, -1) }, 2);
+    // That was before the check.
+    expect([await kcalOfAnna(), await stock()]).toEqual([expect.closeTo(570), [1000, 1000]]);
+    await correct({}, 3);
+    expect([await kcalOfAnna(), await stock()]).toEqual([expect.closeTo(570), [800, 600]]);
+    // Every other correction follows the recipe of now.
+    await correct({ guests: 1 }, 4);
+    expect(await stock()).toEqual([600, 200]);
+  });
+
+  test("writes nothing if the meal has not even moved", async () => {
+    const { ledger } = await everything();
+    await correct();
+    expect((await everything()).ledger).toEqual(ledger);
+  });
+
+  test("keeps a single food, a leftover, and what was eaten of a dish", async () => {
+    await correct({ servingsToCook: 4 });
+    const eaten = await saveMeal(kitchen.home, leftover(YESTERDAY));
+    const snack = { type: "food", date: YESTERDAY, foodId: kitchen.rice, gramsByPerson: { [kitchen.anna]: 50 } } as const;
+    const single = await saveMeal(kitchen.home, { ...snack, slot: "snack" });
+    await getWeek(kitchen.home, TODAY);
+    const before = await Promise.all([eaten, single].map(kcalOfAnna));
+    await changeRecipe();
+    await correct({ servingsToCook: 4, slot: "fruehstueck" }, 2);
+    await correctMeal(kitchen.home, { ...leftover(YESTERDAY), slot: "snack", id: eaten, version: 1 });
+    await correctMeal(kitchen.home, { ...snack, slot: "abendessen", id: single, version: 1 });
+    expect(await Promise.all([eaten, single].map(kcalOfAnna))).toEqual(before);
+    expect(await amounts(single)).toEqual([-50]);
+    await correctMeal(kitchen.home, { ...leftover(YESTERDAY, 1000), id: eaten, version: 2 });
+    await correctMeal(kitchen.home, { ...snack, slot: "snack", gramsByPerson: { [kitchen.anna]: 100 }, id: single, version: 2 });
+    expect(await Promise.all([eaten, single].map(kcalOfAnna))).toEqual([expect.closeTo(0.1 * 2 * (4 * 700 + 8 * 110)), expect.closeTo(700)]);
+  });
+
+  test("keeps the shares of a dish that is cooked today, whatever the goals are now", async () => {
+    id = await saveMeal(kitchen.home, dinner({ date: TODAY }));
+    await setMealStatus(kitchen.home, id, "cooked");
+    await db.update(person).set({ goalKcal: 9000 }).where(eq(person.id, kitchen.anna));
+    await db.update(person).set({ goalKcal: 1000 }).where(eq(person.id, kitchen.beat));
+    await correct({ date: TODAY, slot: "mittagessen" });
+    expect(await sharesOf(id)).toEqual({ [kitchen.anna]: 5000, [kitchen.beat]: 5000 });
+    await correct({ date: TOMORROW }, 2);
+    expect(await sharesOf(id)).toEqual({ [kitchen.anna]: 9000, [kitchen.beat]: 1000 });
+  });
+});
+
 describe("a dish with leftovers", () => {
   beforeEach(async () => {
     await correct({ servingsToCook: 4 });
@@ -204,12 +268,12 @@ describe("a dish with leftovers", () => {
   test("is refused what would take them away, and then nothing changes", async () => {
     await saveMeal(kitchen.home, leftover(TODAY, 4000));
     const before = await everything();
-    const refused: [Promise<unknown>, new (...args: never[]) => Error][] = [
-      [correct({ servingsToCook: 2 }, 2), NotEnoughLeftError],
-      [correct({ servingsToCook: 4, date: TOMORROW }, 2), LeftoverTooEarlyError],
-      [correctMeal(kitchen.home, { type: "note", id, version: 2, date: YESTERDAY, slot: "snack", text: "Nichts", eaters: [] }), HasLeftoversError],
+    const refused: [() => Promise<unknown>, new (...args: never[]) => Error][] = [
+      [() => correct({ servingsToCook: 2 }, 2), NotEnoughLeftError],
+      [() => correct({ servingsToCook: 4, date: TOMORROW }, 2), LeftoverTooEarlyError],
+      [() => correctMeal(kitchen.home, { type: "note", id, version: 2, date: YESTERDAY, slot: "snack", text: "Nichts", eaters: [] }), HasLeftoversError],
     ];
-    for (const [work, error] of refused) await expect(work).rejects.toThrow(error);
+    for (const [work, error] of refused) await expect(work()).rejects.toThrow(error);
     expect(await everything()).toEqual(before);
   });
 

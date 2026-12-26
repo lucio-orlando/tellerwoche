@@ -6,7 +6,7 @@ import { keepLeftovers, withLeftoverShare } from "@/domain/meal";
 import { leftoverAvailable, type Portions, suggestShares, WHOLE } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
-import type { MealOf } from "./meal-input";
+import type { Meal, MealOf } from "./meal-input";
 import type { Eater } from "./meal-shares";
 import type { EaterView, MealRow } from "./planned-meals";
 import type { Transaction } from "./session";
@@ -73,6 +73,8 @@ export async function planLeftover(
 
 /** What the people at the table decide about a dish. */
 type Table = Pick<MealOf<"recipe">, "guests" | "servingsToCook" | "manualShares"> & { eaters: Eater[] };
+/** Goals do not matter to whether a table is the same. */
+type SameTable = Omit<Table, "eaters"> & { eaters: Pick<Eater, "personId">[] };
 
 export async function planRecipe(
   tx: Transaction,
@@ -89,7 +91,9 @@ export async function planRecipe(
 
   const today = todayInZurich();
   const isPast = stored !== undefined && stored.date < today && date < today;
-  const portions = manualShares ?? (isPast ? portionsEaten(stored, table) : suggestShares(table));
+  const isStillCooked = stored?.status === "cooked" && date <= stored.date;
+  const isEaten = isPast || (isStillCooked && isUnchanged);
+  const portions = manualShares ?? (isEaten ? portionsEaten(stored!, table) : suggestShares(table));
   const lacking = taken - portions.leftoverShare;
   if (lacking > 0 && !givesWay(lacking, table, stored)) throw new NotEnoughLeftError(portions.leftoverShare, taken);
   const { shares, guestShare, leftoverShare } = keepLeftovers(portions, taken);
@@ -142,13 +146,30 @@ function portionsEaten(stored: StoredMeal, table: Table): Portions<Record<string
   return stored.servingsToCook === table.servingsToCook ? before : withLeftoverShare(before, suggested.leftoverShare);
 }
 
-function isSameCompany(stored: StoredMeal, { eaters, guests }: Table): boolean {
+function isSameCompany(stored: StoredMeal, { eaters, guests }: SameTable): boolean {
   const before = new Set(stored.eaters.map(({ personId }) => personId));
   return stored.guests === guests && before.size === eaters.length && eaters.every(({ personId }) => before.has(personId));
 }
 
+/** Whether the same people eat the same of the same thing, on whatever day. */
+export function isSameMeal(stored: StoredMeal, meal: Meal): boolean {
+  switch (meal.type) {
+    case "recipe":
+      return meal.recipeId === stored.recipeId && isSameTable(stored, { ...meal, eaters: meal.eaters.map((personId) => ({ personId })) });
+    case "food":
+      return meal.foodId === stored.foodId && isSameSplit(stored.eaters.map(({ personId, grams }) => [personId, grams]), meal.gramsByPerson);
+    case "leftover":
+      return meal.sourceMealId === stored.sourceMealId && isSameSplit(stored.eaters.map(({ personId, share }) => [personId, share]), meal.shares);
+    case "note":
+      return stored.type === "note";
+  }
+}
+
+const isSameSplit = (before: [string, number | null][], now: Record<string, number>) =>
+  before.length === Object.keys(now).length && before.every(([personId, amount]) => now[personId] === amount);
+
 /** Whether the same people eat as much of the same amount as before. */
-function isSameTable(stored: StoredMeal, table: Table): boolean {
+function isSameTable(stored: StoredMeal, table: SameTable): boolean {
   const { eaters, servingsToCook, manualShares } = table;
   const before = portionsOf(stored);
   return (
