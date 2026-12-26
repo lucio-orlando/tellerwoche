@@ -12,6 +12,7 @@ import { MILLILITRES, type Portion, type Unit, UNITS } from "@/domain/units";
 import type { Weighable } from "@/domain/written-weight";
 import { canContentOf } from "./can-content";
 import { nameInput } from "./credentials";
+import { changeContents } from "./change-contents";
 import type { MemberCtx } from "./ctx";
 import { NotFoundError } from "./errors";
 import { idInput } from "./ids";
@@ -282,16 +283,18 @@ async function portionsOf(ctx: MemberCtx, foodIds: string[], reader: Reader = db
   return new Map([...byFood].map(([id, portions]) => [id, [...portions.values()]]));
 }
 
+/** Changes what this unit weighs in all recipes. As part of a larger change, pass the transaction of `changeContents`. */
 export async function savePortion(
   ctx: MemberCtx,
   foodId: string,
   unit: Unit,
   grams: number,
-  executor: Executor = db,
+  tx?: Transaction,
 ): Promise<void> {
+  if (!tx) return changeContents(ctx, (own) => savePortion(ctx, foodId, unit, grams, own));
   const portion = perMillilitre(portionInput.parse({ unit, grams }));
-  const id = await visibleFood(ctx, foodId, executor);
-  await executor
+  const id = await visibleFood(ctx, foodId, tx);
+  await tx
     .insert(foodPortion)
     .values({ householdId: ctx.householdId, foodId: id, ...portion })
     .onConflictDoUpdate({

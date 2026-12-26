@@ -7,6 +7,7 @@ import { todayInZurich } from "@/domain/dates";
 import { type Tracking, TRACKINGS } from "@/domain/food";
 import { deductionsOf, type PlannedLine } from "@/domain/planned";
 import { currentStock, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
+import { changeContents } from "./change-contents";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import { type FoodView, getFoods, lockFoods } from "./foods";
@@ -151,7 +152,7 @@ export async function voidChange(ctx: MemberCtx, changeId: string, tx?: Transact
 export async function setTracking(ctx: MemberCtx, foodId: string, tracking: Tracking): Promise<void> {
   const id = idInput.parse(foodId);
   const wanted = z.enum(TRACKINGS).parse(tracking);
-  await db.transaction(async (tx) => {
+  await changeContents(ctx, async (tx) => {
     const food = (await lockFoods(tx, ctx, [id])).get(id)!;
     if (food.tracking === wanted) return;
     const now = new Date();

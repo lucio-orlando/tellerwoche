@@ -6,6 +6,7 @@ import { isSameAmount, MAX_AMOUNT, readLine } from "@/domain/ingredient-line";
 import { type Line, scale, sumLines, type Total } from "@/domain/nutrition";
 import { GRAMS, isUnusualWeight, type Portion, type Quantity, toGrams, type Unit, UNITS } from "@/domain/units";
 import { weighWritten } from "@/domain/written-weight";
+import { changeContents } from "./change-contents";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError, UnusualWeightError } from "./errors";
 import { getFoods, getPortions, savePortion, visibleFood, type WeighedFood } from "./foods";
@@ -136,11 +137,13 @@ export async function saveRecipe(
   const change = recipeInput.parse(input);
   const based = versioned.parse(input);
   if (!based.id) return createRecipe(ctx, { ...change, servingsText: null, sourceUrl: null, imageId: null }, []);
-  const changed = await db
-    .update(recipe)
-    .set({ ...change, version: sql`${recipe.version} + 1` })
-    .where(and(ownRecipe(ctx, based.id), eq(recipe.version, based.version)))
-    .returning({ id: recipe.id });
+  const changed = await changeContents(ctx, (tx) =>
+    tx
+      .update(recipe)
+      .set({ ...change, version: sql`${recipe.version} + 1` })
+      .where(and(ownRecipe(ctx, based.id), eq(recipe.version, based.version)))
+      .returning({ id: recipe.id }),
+  );
   if (changed.length === 0) await refuseRecipe(ctx, based.id);
   return based.id;
 }
@@ -188,7 +191,7 @@ export async function saveIngredient(ctx: MemberCtx, recipeId: string, input: In
   const { originalLine, quantity, unit } = answer;
   // Looked up before: a transaction must not wait for a second connection.
   const portion = foodId ? await newPortion(ctx, foodId, answer) : null;
-  return db.transaction(async (tx) => {
+  return changeContents(ctx, async (tx) => {
     const line = { quantity, unit, foodId, status, uncertain: false };
     const saved = based.id
       ? await changeLine(tx, ctx, ownId, based, { ...line, originalLine })
@@ -207,10 +210,12 @@ export async function removeIngredient(
 ): Promise<void> {
   const based = z.object({ id: idInput, version: z.int() }).parse(line);
   const target = ownLine(ctx, idInput.parse(recipeId), based.id);
-  const removed = await db
-    .delete(recipeIngredient)
-    .where(and(target, eq(recipeIngredient.version, based.version)))
-    .returning({ id: recipeIngredient.id });
+  const removed = await changeContents(ctx, (tx) =>
+    tx
+      .delete(recipeIngredient)
+      .where(and(target, eq(recipeIngredient.version, based.version)))
+      .returning({ id: recipeIngredient.id }),
+  );
   if (removed.length === 0) await refuseLine(db, target);
 }
 
@@ -229,7 +234,7 @@ export async function findUntouchedLines(ctx: MemberCtx, recipeId: string): Prom
 
 /** Fills in lines found with `findUntouchedLines`. Those that a person has answered or removed meanwhile stay as they are. */
 export async function fillUntouchedLines(ctx: MemberCtx, recipeId: string, lines: Map<string, NewLine>): Promise<void> {
-  await db.transaction(async (tx) => {
+  await changeContents(ctx, async (tx) => {
     for (const [id, line] of lines) {
       const { originalLine: _kept, ...change } = columnsOf(line);
       await tx
