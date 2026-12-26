@@ -5,6 +5,8 @@ export const BUILT_APP = ".next/standalone";
 
 /** Starts the built app the way the image does. DATABASE_URL and DATA_DIR must be set. Returns how to stop it. */
 export async function startServer(url: string, settings: Record<string, string> = {}) {
+  // Or else the tests would talk to that one, which may belong to the tests of another working copy.
+  if (await isHealthy(url)) throw new Error(`Another app already runs at ${url}`);
   const { hostname, port } = new URL(url);
   const server = spawn("node", ["server.js"], {
     cwd: BUILT_APP,
@@ -36,9 +38,10 @@ export async function startServer(url: string, settings: Record<string, string> 
 
 async function untilHealthy(url: string) {
   for (let attempt = 0; attempt < 100; attempt++) {
-    const response = await fetch(`${url}/api/health`).catch(() => null);
-    if (response?.ok) return;
+    if (await isHealthy(url)) return;
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   throw new Error("The app did not start");
 }
+
+const isHealthy = async (url: string) => (await fetch(`${url}/api/health`).catch(() => null))?.ok === true;
