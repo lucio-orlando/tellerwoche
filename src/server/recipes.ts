@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
@@ -140,7 +141,10 @@ export const summaryOf = ({ id, title, imageId, servings, perServing, uncertain,
   id, title, imageId, servings, perServing, uncertain, hasIngredients: ingredients.length > 0,
 });
 
-/** Writes a new recipe without ingredients, or changes everything but the ingredients of one. */
+/**
+ * Writes a new recipe without ingredients, or changes everything but the ingredients of one. If it is stored
+ * already as it was sent, it is saved: most likely by an earlier try whose answer was lost.
+ */
 export async function saveRecipe(
   ctx: MemberCtx,
   input: { id?: string; title: string; servings: number | null; steps: string[]; version?: number },
@@ -155,7 +159,12 @@ export async function saveRecipe(
       .where(and(ownRecipe(ctx, based.id), eq(recipe.version, based.version)))
       .returning({ id: recipe.id }),
   );
-  if (changed.length === 0) await refuseRecipe(ctx, based.id);
+  if (changed.length === 0) {
+    const { title, servings, steps } = recipe;
+    const [stored] = await db.select({ title, servings, steps }).from(recipe).where(ownRecipe(ctx, based.id));
+    if (!stored) throw new NotFoundError();
+    if (!isDeepStrictEqual(stored, change)) throw new ConflictError();
+  }
   return based.id;
 }
 
@@ -417,11 +426,6 @@ const ownLine = (ctx: MemberCtx, recipeId: string, id: string) =>
     eq(recipeIngredient.recipeId, recipeId),
     eq(recipeIngredient.householdId, ctx.householdId),
   );
-
-async function refuseRecipe(ctx: MemberCtx, id: string): Promise<never> {
-  const found = await db.select({ id: recipe.id }).from(recipe).where(ownRecipe(ctx, id));
-  throw found.length > 0 ? new ConflictError() : new NotFoundError();
-}
 
 async function refuseLine(executor: Pick<typeof db, "select">, target: SQL | undefined): Promise<never> {
   const found = await executor.select({ id: recipeIngredient.id }).from(recipeIngredient).where(target);

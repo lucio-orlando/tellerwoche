@@ -256,6 +256,18 @@ describe("two people at once", () => {
     expect(await getRecipe(home, id)).toMatchObject({ title: "Von Anna", version: 2 });
   });
 
+  test("the same change once more is saved already, whoever has sent it", async () => {
+    const id = await create();
+    const opened = await getRecipe(home, id);
+    const change = { ...opened, title: "Kuchen", servings: null, steps: ["Rüsten.", "Backen."] };
+    await saveRecipe(home, change);
+    expect(await saveRecipe(home, change)).toBe(id);
+    expect(await getRecipe(home, id)).toMatchObject({ title: "Kuchen", version: 2 });
+    for (const other of [{ servings: 4 }, { steps: ["Backen.", "Rüsten."] }, { title: "kuchen" }]) {
+      await expect(saveRecipe(home, { ...change, ...other })).rejects.toThrow(ConflictError);
+    }
+  });
+
   test("the second answer to the same line is refused, but other lines are independent", async () => {
     const id = await create([line("1 Ei"), line("Salz")]);
     const [egg, salt] = (await getRecipe(home, id)).ingredients;
