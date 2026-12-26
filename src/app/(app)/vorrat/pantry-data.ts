@@ -123,10 +123,9 @@ export function problemOf(typed: string): "wrong" | "tooMuch" | null {
   return grams > MAX_STOCK_GRAMS ? "tooMuch" : null;
 }
 
-/** Why something that was said does not count, or may not. `now` is the last that the server has said about the food. */
-export function failureText({ error }: Failure, now: PantryFood | undefined, i18n: I18n): string {
-  const { t } = i18n;
-  if (error === "stockChanged" && now) return fill(t.stock.changedMeanwhile, { stock: stockText(now, i18n) });
+/** Why something that was said does not count, or may not. What counts instead can change again, and is on the page. */
+export function failureText({ error }: Failure, { t }: I18n): string {
+  if (error === "stockChanged") return t.stock.changedMeanwhile;
   return error === "signedOut" ? t.stock.signedOut : t.errors[error];
 }
 

@@ -6,6 +6,7 @@ import type { MealInput } from "@/server/meal-input";
 import { saveMeal } from "@/server/plan";
 import { getStock, recordChange, setTracking } from "@/server/stock";
 import { mark } from "../integration/plan-helpers";
+import { PERSON_HEADER } from "@/person-header";
 import { APP_URL, member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
@@ -519,12 +520,12 @@ test.describe("on a bad connection", () => {
     await expect(note(page)).toBeEmpty();
   });
 
-  test("a tap after somebody else was faster says what counts now", async ({ page }) => {
+  test("a tap after somebody else was faster says so and shows what counts", async ({ page }) => {
     await fillPantry(kitchen.ctx);
     await arrive(page);
     await recordChange(kitchen.ctx, { reason: "check", foodId: await foodNamed("Milch"), state: "have" });
     await state(page, "Milch", "Leer").click();
-    await expect(note(page)).toContainText("Milch: Inzwischen hat sich etwas geändert. Jetzt gilt: Da.");
+    await expect(note(page)).toContainText(`Milch: ${t.stock.changedMeanwhile}`);
     await expect(state(page, "Milch", "Da")).toHaveAttribute("aria-pressed", "true");
     await state(page, "Milch", "Leer").click();
     await expect.poll(async () => (await stockOf("Milch")).state).toBe("out");
@@ -659,8 +660,9 @@ test.describe("on a bad connection", () => {
     await open(page, "Reis");
     await loseNextAnswer(page);
     await undo(page, "Geprüft: 300 g").click();
-    await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unconfirmed);
-    // What counts now is read again.
+    // What counts now is read again, and nothing is uncertain any more.
+    await expect(sheet(page).getByRole("status")).toHaveText("Reis: 500 g");
+    await expect(sheet(page).getByRole("alert")).toHaveCount(0);
     await expect(amount(page)).toHaveValue("500");
     await expect(undo(page, "Geprüft: 300 g")).toHaveCount(0);
   });
@@ -713,21 +715,27 @@ test("what the browser asks for in between is only for the household", async ({ 
   expect((await stranger.put(`/vorrat/${rice}`, { data: { grams: 0, seen: 500 } })).status()).toBe(401);
   await stranger.dispose();
   await arrive(page);
-  expect((await page.request.get(`/vorrat/${rice}`)).status()).toBe(200);
+  // Somebody else can have signed in since the page was made.
+  expect((await page.request.get(`/vorrat/${rice}`)).status()).toBe(409);
+  const headers = { [PERSON_HEADER]: kitchen.ctx.personId };
+  expect((await page.request.get(`/vorrat/${rice}`, { headers })).status()).toBe(200);
   for (const [path, status] of [["/vorrat/reis", 404], [`/vorrat/${crypto.randomUUID()}`, 404], ["/vorrat/suche", 400], [`/vorrat/suche?suche=${"x".repeat(201)}`, 400]] as const) {
-    expect((await page.request.get(path)).status(), path).toBe(status);
+    expect((await page.request.get(path, { headers })).status(), path).toBe(status);
   }
-  const say = async (data: unknown, { food = rice, ...headers }: Record<string, string> = {}) =>
-    (await page.request.put(`/vorrat/${food}`, { data, headers: { origin: APP_URL, ...headers } })).status();
-  expect(await say({ grams: 0, seen: 500 }, { origin: "https://example.com" })).toBe(403);
-  expect(await say({ grams: 0, seen: 500 }, { food: crypto.randomUUID() })).toBe(404);
-  for (const wrong of [{}, null, { grams: -1, seen: 500 }, { grams: 1e9, seen: 500 }, { state: "much", seenAt: null }, { state: "out" }, { state: "out", seenAt: "today" }, { state: "out", seenAt: null, grams: 0 }]) {
+  const say = async (data: unknown, { food = rice, ...others }: Record<string, string> = {}) =>
+    (await page.request.put(`/vorrat/${food}`, { data, headers: { origin: APP_URL, ...headers, ...others } })).status();
+  const seenAt = (await stockOf("Reis")).confirmedAt!.toISOString();
+  expect(await say({ grams: 0, seen: 500, seenAt }, { origin: "https://example.com" })).toBe(403);
+  expect(await say({ grams: 0, seen: 500, seenAt }, { food: crypto.randomUUID() })).toBe(404);
+  for (const wrong of [{}, null, { grams: 0, seen: 500 }, { grams: -1, seen: 500, seenAt }, { grams: 1e9, seen: 500, seenAt }, { state: "much", seenAt: null }, { state: "out" }, { state: "out", seenAt: "today" }, { state: "out", seenAt: null, grams: 0 }]) {
     expect(await say(wrong), JSON.stringify(wrong)).toBe(400);
   }
   expect(await say({ state: "out", more: "x".repeat(2000) })).toBe(413);
-  expect(await say({ grams: 0, seen: 400 })).toBe(409);
+  expect(await say({ grams: 0, seen: 400, seenAt })).toBe(409);
+  expect(await say({ grams: 0, seen: 500, seenAt: null })).toBe(409);
+  expect(await say({ grams: 0, seen: 500, seenAt }, { [PERSON_HEADER]: crypto.randomUUID() })).toBe(409);
   expect((await stockOf("Reis")).grams).toBe(500);
-  expect(await say({ grams: 0, seen: 500 })).toBe(200);
+  expect(await say({ grams: 0, seen: 500, seenAt })).toBe(200);
 });
 
 test("a member can do all of it with the keyboard alone", async ({ page }) => {

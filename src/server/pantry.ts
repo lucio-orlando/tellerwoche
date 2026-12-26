@@ -156,25 +156,31 @@ async function listsOf(tx: Transaction, ctx: MemberCtx, changeIds: string[]): Pr
   return new Map(items.map(({ changeId, closedAt }) => [changeId!, closedAt ? "closed" : "open"]));
 }
 
-const amountInput = z.object({ foodId: idInput, grams: gramsInput, seen: z.number().min(0) });
+/** `confirmedAt` as it was in front of the person. */
+const seenAtInput = z.iso.datetime().nullable();
+const isSeen = ({ confirmedAt }: Stock, seenAt: string | null) => (confirmedAt?.toISOString() ?? null) === seenAt;
+
+const amountInput = z.object({ foodId: idInput, grams: gramsInput, seen: z.number().min(0), seenAt: seenAtInput });
 
 /**
- * Says how much is there. `seen` is the amount that the person had in front of them. If a meal or somebody
- * else has changed it since, it is a `ConflictError`: "that is right" would then confirm something else.
+ * Says how much is there. `seen` is the amount that the person had in front of them, and `seenAt` its
+ * `confirmedAt`. If a meal or somebody else has changed it since, it is a `ConflictError`: "that is right" would
+ * then confirm something else. The amount alone would not tell, as it can be the same again, nor would the time,
+ * as a meal leaves that as it is.
  */
 export async function checkAmount(ctx: MemberCtx, amount: z.input<typeof amountInput>): Promise<void> {
-  const { foodId, grams, seen } = amountInput.parse(amount);
+  const { foodId, grams, seen, seenAt } = amountInput.parse(amount);
   await changeList(ctx, async (tx) => {
     const food = (await lockFoods(tx, ctx, [foodId])).get(foodId)!;
     const stock = await lockedStock(tx, ctx, food, new Date());
     // If it is what they say already, the answer to their first attempt was lost.
-    const isExpected = [seen, grams].some((said) => sumGrams([stock.grams, -said]) === 0);
-    if (!isExpected) throw new ConflictError();
+    const isNow = (said: number) => sumGrams([stock.grams, -said]) === 0;
+    if (!isNow(grams) && !(isNow(seen) && isSeen(stock, seenAt))) throw new ConflictError();
     await recordChange(ctx, { reason: "check", foodId, grams }, tx);
   });
 }
 
-const stateInput = z.object({ foodId: idInput, state: z.enum(STOCK_STATES), seenAt: z.iso.datetime().nullable() });
+const stateInput = z.object({ foodId: idInput, state: z.enum(STOCK_STATES), seenAt: seenAtInput });
 
 /**
  * Says whether something is there. `seenAt` is the `confirmedAt` that the person had in front of them. If
@@ -186,7 +192,7 @@ export async function checkState(ctx: MemberCtx, said: z.input<typeof stateInput
   await changeList(ctx, async (tx) => {
     const food = (await lockFoods(tx, ctx, [foodId])).get(foodId)!;
     const stock = await lockedStock(tx, ctx, food, new Date());
-    if ((stock.confirmedAt?.toISOString() ?? null) === seenAt) await recordChange(ctx, { reason: "check", foodId, state }, tx);
+    if (isSeen(stock, seenAt)) await recordChange(ctx, { reason: "check", foodId, state }, tx);
     else if (stock.state !== state) throw new ConflictError();
   });
 }

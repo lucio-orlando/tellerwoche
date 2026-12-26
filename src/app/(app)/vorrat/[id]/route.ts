@@ -2,24 +2,25 @@ import { z } from "zod";
 import { STOCK_STATES } from "@/domain/stock";
 import { errorCodeOf } from "@/forms/form-state";
 import type { ErrorCode } from "@/messages";
-import { currentMember, type MemberCtx } from "@/server/ctx";
+import { PERSON_HEADER } from "@/person-header";
+import { type MemberCtx, memberOfPage } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { idInput } from "@/server/ids";
-import { checkAmount, checkState, getPantryFood, type PantryDetails } from "@/server/pantry";
+import { checkAmount, checkState, getPantryFood } from "@/server/pantry";
 import type { Said, StockAnswer } from "../stock-store";
 
 type Context = { params: Promise<{ id: string }> };
 
 /** One food with its last changes, for the sheet that is open already. */
-export async function GET(_request: Request, { params }: Context): Promise<Response> {
-  const ctx = await currentMember();
-  if (!ctx) return Response.json(null, { status: 401 });
+export async function GET(request: Request, { params }: Context): Promise<Response> {
+  const ctx = await askingMember(request);
+  if (ctx instanceof Response) return ctx;
   const id = idInput.safeParse((await params).id);
-  if (!id.success) return Response.json(null, { status: 404 });
+  if (!id.success) return refusal("notFound", 404);
   try {
-    return Response.json((await getPantryFood(ctx, id.data)) satisfies PantryDetails);
+    return answer({ details: await getPantryFood(ctx, id.data) });
   } catch (error) {
-    if (error instanceof NotFoundError) return Response.json(null, { status: 404 });
+    if (error instanceof NotFoundError) return refusal("notFound", 404);
     throw error;
   }
 }
@@ -27,15 +28,16 @@ export async function GET(_request: Request, { params }: Context): Promise<Respo
 /** Several times what the longest number takes. */
 const MAX_BYTES = 200;
 /** `checkAmount` and `checkState` know what the values can be. */
-const saidInput = z.union([z.strictObject({ state: z.enum(STOCK_STATES), seenAt: z.string().nullable() }), z.strictObject({ grams: z.number(), seen: z.number() })]);
+const seenAt = z.string().nullable();
+const saidInput = z.union([z.strictObject({ state: z.enum(STOCK_STATES), seenAt }), z.strictObject({ grams: z.number(), seen: z.number(), seenAt })]);
 
 /**
  * Says what is there of a food. A route, as the browser can give up on it. Server actions run one after the
  * other, so that one without an answer would hold up all others and the way to the next page.
  */
 export async function PUT(request: Request, { params }: Context): Promise<Response> {
-  const ctx = await currentMember();
-  if (!ctx) return Response.json(null, { status: 401 });
+  const ctx = await askingMember(request);
+  if (ctx instanceof Response) return ctx;
   const length = request.headers.get("content-length");
   if (length === null || Number(length) > MAX_BYTES) return refusal("invalidInput", 413);
   const id = idInput.safeParse((await params).id);
@@ -52,6 +54,11 @@ export async function PUT(request: Request, { params }: Context): Promise<Respon
     const code = errorCodeOf(error);
     return refusal(code, code === "notFound" ? 404 : code === "unavailable" ? 500 : 400);
   }
+}
+
+async function askingMember(request: Request): Promise<MemberCtx | Response> {
+  const member = await memberOfPage(request.headers.get(PERSON_HEADER));
+  return typeof member === "string" ? refusal(member, member === "signedOut" ? 401 : 409) : member;
 }
 
 /** False if somebody else was faster. */

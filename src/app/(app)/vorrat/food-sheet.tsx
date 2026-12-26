@@ -49,6 +49,7 @@ export function FoodSheet({ opened, onClose: leave, onSaved }: FoodSheetProps) {
 const ACTIONS = { undo: undoAction, tracking: setTrackingAction, regular: setRegularAction };
 type Act = keyof typeof ACTIONS;
 type AmountButton = "submit" | "usedUp";
+type Seen = Pick<PantryFood, "grams" | "confirmedAt">;
 
 /** Looks inactive while something is saved, but not for the blink of an eye. Nothing is disabled, or the focus would be lost. */
 const WAITING = "transition-opacity aria-busy:pointer-events-none aria-busy:opacity-60 aria-busy:delay-200";
@@ -62,7 +63,7 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
   const food = details ?? opened.food;
 
   // What somebody has typed, with the stock that they saw when they began.
-  const [draft, setDraft] = useState<{ typed: string; seen: number } | null>(null);
+  const [draft, setDraft] = useState<{ typed: string; seen: Seen } | null>(null);
   const [problem, setProblem] = useState<"wrong" | "tooMuch" | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const [doing, setDoing] = useState<Act | AmountButton | null>(null);
@@ -80,8 +81,8 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
   const failure = stock.failures.find((failure) => failure.food.id === opened.id);
   // Then it is not known whether closing the sheet drops anything.
   const isSent = failure?.error === "unconfirmed" && "grams" in failure.said && failure.said.grams === readGrams(shown);
-  // Nobody knew at first whether the amount had arrived, but the stock says so by now.
-  const isStoredAfterAll = answer?.state.error === "unconfirmed" && !(answer.to in ACTIONS) && !failure;
+  // Nobody knew at first whether it had arrived, but the stock says by now what counts.
+  const isKnownAgain = answer?.state.error === "unconfirmed" && !failure && !stock.unsure.has(opened.id);
   // What to do once the typed amount may be dropped.
   const [leave, setLeave] = useState<{ go: () => void } | null>(null);
   useAskBeforeClosing(isUnsaved ? () => setLeave({ go: onClose }) : null);
@@ -89,18 +90,18 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
   const type = (typed: string) => {
     if (isBusy) return;
     setProblem(null);
-    setDraft((before) => ({ typed, seen: before?.seen ?? food!.grams }));
+    setDraft((before) => ({ typed, seen: before?.seen ?? food! }));
   };
   const save = async (button: AmountButton, grams: number) => {
     if (isBusy) return;
     setDoing(button);
-    const seen = isStoredAfterAll ? food!.grams : (draft?.seen ?? food!.grams);
-    const { error, details } = await stock.save(opened, { grams, seen });
+    const seen: Seen = (isKnownAgain ? null : draft?.seen) ?? food!;
+    const { error, details } = await stock.save(opened, { grams, seen: seen.grams, seenAt: seen.confirmedAt });
     setDoing(null);
     if (details && !error) return onSaved(details);
     setAnswer({ to: button, state: { error, details } });
     // The answer says what is there now, so saving again is a decision.
-    if (details) setDraft((before) => before && { ...before, seen: details.grams });
+    if (details) setDraft((before) => before && { ...before, seen: details });
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -120,7 +121,7 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
     setDoing(kind);
     setAnswer(null);
     setPressed(says);
-    const state: FoodState | "leaving" = await timed(ACTIONS[kind], { food: opened.id, ...fields });
+    const state: FoodState | "leaving" = await timed(ACTIONS[kind], { food: opened.id, person: stock.personId, ...fields });
     if (state === "leaving") return;
     // Whether something is regular says nothing about the stock, and an error leaves open what was open.
     if (state.details) (state.error || kind === "regular" ? stock.learn : stock.settle)(state.details);
@@ -144,11 +145,12 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
   function messageOf() {
     const error = answer?.state.error;
     // The latest comes first, and that is an answer to one of the actions.
-    if (failure && !(answer && error && answer.to in ACTIONS)) return { error: failure.error, text: failureText(failure, food, i18n) };
+    if (failure && !(answer && error && answer.to in ACTIONS)) return { error: failure.error, text: failureText(failure, i18n) };
     if (!answer || isBusy) return null;
     const { to, state } = answer;
     if (!error) return to === "undo" ? { text: fill(t.stock.undone, { stock: stockText(state.details!, i18n) }) } : null;
-    if (isStoredAfterAll) return { text: fill(t.stock.now, { food: opened.name, stock: stockText(food!, i18n) }) };
+    // Whether it is regular can be seen at its switch.
+    if (isKnownAgain) return to === "regular" ? null : { text: fill(t.stock.now, { food: opened.name, stock: stockText(food!, i18n) }) };
     const facts = { stock: state.details ? stockText(state.details, i18n) : "", button: to === "usedUp" ? t.stock.usedUp : submitText };
     return { error, text: fill(t.errors[error], facts) };
   }

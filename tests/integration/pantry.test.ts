@@ -227,39 +227,56 @@ const cookTomorrow = async (amount: number) =>
   plan(home, { date: addDays(TODAY, 1), recipeId: await newDish(home, [grams(amount, rice)]), eaters: [home.personId], servingsToCook: 2 });
 
 describe("saying how much is there", () => {
+  const seenNow = async () => (await getPantryFood(home, rice)).confirmedAt;
+  /** As somebody who has the stock of this moment in front of them. */
+  const say = async (amount: number, seen: number) => checkAmount(home, { foodId: rice, grams: amount, seen, seenAt: await seenNow() });
+
   test("counts from then on, also for the list", async () => {
     await cookTomorrow(300);
     await newList(home, addDays(TODAY, 3));
     await addItem(home, (await shown(home)).id, "Kerzen");
-    await checkAmount(home, { foodId: rice, grams: 100, seen: 0 });
+    await say(100, 0);
     expect(await gramsOf(home, rice)).toBe(100);
     expect(await readList(home)).toEqual(["Reis 200", "Kerzen"]);
-    await checkAmount(home, { foodId: rice, grams: 0, seen: 100 });
+    await say(0, 100);
     expect(await gramsOf(home, rice)).toBe(0);
   });
 
   test("is refused if the amount is not the one that the person has seen", async () => {
     await check(500);
     await cook(300);
-    await expect(checkAmount(home, { foodId: rice, grams: 500, seen: 500 })).rejects.toThrow(ConflictError);
+    await expect(say(500, 500)).rejects.toThrow(ConflictError);
     expect(await gramsOf(home, rice)).toBe(200);
-    await checkAmount(home, { foodId: rice, grams: 500, seen: 200 });
+    await say(500, 200);
     expect(await gramsOf(home, rice)).toBe(500);
   });
 
   test("goes through again if the answer to the first time was lost", async () => {
     await check(500);
-    const said = { foodId: rice, grams: 300, seen: 500 };
+    const said = { foodId: rice, grams: 300, seen: 500, seenAt: await seenNow() };
+    clock(TODAY, "12:30");
     await checkAmount(home, said);
     await checkAmount(home, said);
     expect(await gramsOf(home, rice)).toBe(300);
   });
 
+  test("is refused if somebody has looked since, also if the amount is the same again", async () => {
+    await check(500);
+    const seenAt = await seenNow();
+    clock(TODAY, "12:30");
+    await check(200);
+    await check(500);
+    // A request that was held up on its way.
+    await expect(checkAmount(home, { foodId: rice, grams: 300, seen: 500, seenAt })).rejects.toThrow(ConflictError);
+    expect(await gramsOf(home, rice)).toBe(500);
+  });
+
   test("of two people at once, the second learns of the first", async () => {
     await check(500);
+    const seenAt = await seenNow();
     let results: Promise<unknown>[] = [];
     await whileLocked(sql`select 1 from household where id = ${home.householdId} for update`, async (waiting) => {
-      results = [100, 200].map((amount) => outcome(checkAmount(home, { foodId: rice, grams: amount, seen: 500 })));
+      results = [100, 200].map((amount) => outcome(checkAmount(home, { foodId: rice, grams: amount, seen: 500, seenAt })));
       await waiting(2);
     });
     const ends = await Promise.all(results);
@@ -269,9 +286,9 @@ describe("saying how much is there", () => {
 
   test("needs an amount, and a food that is tracked by amount", async () => {
     for (const amount of [-1, Number.NaN, Infinity]) {
-      await expect(checkAmount(home, { foodId: rice, grams: amount, seen: 0 })).rejects.toThrow(ZodError);
+      await expect(checkAmount(home, { foodId: rice, grams: amount, seen: 0, seenAt: null })).rejects.toThrow(ZodError);
     }
-    await expect(checkAmount(home, { foodId: milk, grams: 100, seen: 0 })).rejects.toThrow(ConflictError);
+    await expect(checkAmount(home, { foodId: milk, grams: 100, seen: 0, seenAt: null })).rejects.toThrow(ConflictError);
   });
 });
 
@@ -321,7 +338,7 @@ describe("saying whether something is there", () => {
 test("foods and changes of another household do not exist", async () => {
   const id = await check(500);
   await expect(getPantryFood(neighbours, rice)).rejects.toThrow(NotFoundError);
-  await expect(checkAmount(neighbours, { foodId: rice, grams: 5, seen: 0 })).rejects.toThrow(NotFoundError);
+  await expect(checkAmount(neighbours, { foodId: rice, grams: 5, seen: 0, seenAt: null })).rejects.toThrow(NotFoundError);
   await expect(undoChange(neighbours, id)).rejects.toThrow(NotFoundError);
   await expect(undoChange(home, crypto.randomUUID())).rejects.toThrow(NotFoundError);
   expect(await gramsOf(home, rice)).toBe(500);

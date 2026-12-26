@@ -1,16 +1,23 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import { failureText } from "./pantry-data";
 import { useStock } from "./stock-provider";
-import { canPass } from "./stock-store";
+import { canPass, needsLogin } from "./stock-store";
 
 /** Says of which foods something is not saved, or may not be, right above the navigation of a phone, until somebody has dealt with them. */
 export function StockNote() {
   const i18n = useI18n();
   const { t } = i18n;
-  const { failures, answers, retry, dismiss } = useStock();
-  const byText = Map.groupBy(failures, (failure) => failureText(failure, answers.get(failure.food.id), i18n));
+  const router = useRouter();
+  const { failures, retry, dismiss } = useStock();
+  const byText = Map.groupBy(failures, (failure) => failureText(failure, i18n));
+  const close = () => {
+    dismiss();
+    // Then it is up to whoever is signed in now, and they need a page of their own.
+    if (failures.some(({ error }) => error === "otherPerson")) router.refresh();
+  };
   const button = "inline-flex min-h-11 items-center rounded-control text-left font-semibold text-enamel underline underline-offset-4";
   return (
     // Always there, so that screen readers notice what appears in it.
@@ -30,7 +37,7 @@ export function StockNote() {
             </p>
           ))}
           <div className="flex flex-wrap items-center gap-x-5">
-            {failures.some(({ error }) => error === "signedOut") && (
+            {failures.some(({ error }) => needsLogin(error)) && (
               <a href="/login" target="_blank" rel="noopener" className={button}>
                 {t.login.newTab}
               </a>
@@ -40,7 +47,7 @@ export function StockNote() {
                 {t.plan.tryAgain}
               </button>
             )}
-            <button type="button" onClick={dismiss} className={`${button} ml-auto`}>
+            <button type="button" onClick={close} className={`${button} ml-auto`}>
               {t.actions.dismiss}
             </button>
           </div>

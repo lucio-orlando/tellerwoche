@@ -718,7 +718,7 @@ export const es: Messages = {
     overtaken: "Ya no cuenta",
     overtakenText: "Después alguien lo revisó, y desde entonces vale eso.",
     unconfirmed: "Puede que lo último no esté guardado",
-    changedMeanwhile: "Mientras tanto algo ha cambiado. Ahora queda así: {stock}.",
+    changedMeanwhile: "Mientras tanto algo ha cambiado, así que tu dato no cuenta. Échale otro vistazo.",
     signedOut: "Ya no tienes la sesión iniciada, así que no está guardado. Iníciala y vuelve a intentarlo.",
   },
   shopSections: {
@@ -942,6 +942,8 @@ export const es: Messages = {
     unavailable: "No ha funcionado. Inténtalo más tarde.",
     noConnection: "Ha fallado la conexión con la app. Compruébala e inténtalo otra vez. Si no funciona, recarga la página, pero copia antes lo que aún no hayas guardado.",
     signedOut: "Ya no tienes la sesión iniciada. Iníciala en una pestaña nueva y vuelve a enviar el formulario. Lo que has escrito se queda aquí.",
+    /** On a page that was made for the person before. */
+    otherPerson: "Ahora hay otra persona con la sesión iniciada, así que no está guardado. Vuelve a iniciar la tuya e inténtalo otra vez.",
     tooManyAttempts: "Demasiados intentos. Vuelve a intentarlo en 15 minutos.",
     loginFailed: "El correo o la contraseña no son correctos.",
     invalidCode: "El código no es correcto o ya se ha usado.",

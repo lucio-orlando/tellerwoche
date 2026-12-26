@@ -708,7 +708,7 @@ export const en: Messages = {
     overtaken: "No longer counts",
     overtakenText: "Somebody checked after this, and that has counted since.",
     unconfirmed: "The last entry may not be saved",
-    changedMeanwhile: "Something has changed in the meantime. Now it is: {stock}.",
+    changedMeanwhile: "Something has changed in the meantime, so your entry doesn’t count. Have another look.",
     signedOut: "You are no longer signed in, so it isn’t saved. Sign in and try again.",
   },
   shopSections: {
@@ -932,6 +932,8 @@ export const en: Messages = {
     unavailable: "That didn’t work just now. Try again later.",
     noConnection: "The connection to the app failed. Check it and try again. If that doesn’t help, reload the page, but first copy anything you haven’t saved yet.",
     signedOut: "You are no longer signed in. Open a new tab to sign in, then send this form again. What you typed stays here.",
+    /** On a page that was made for the person before. */
+    otherPerson: "Somebody else is signed in now, so it isn’t saved. Sign in as yourself again, then try once more.",
     tooManyAttempts: "Too many attempts. Try again in 15 minutes.",
     loginFailed: "The email or password is wrong.",
     invalidCode: "The code is wrong or has already been used.",

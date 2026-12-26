@@ -5,7 +5,7 @@ import { z } from "zod";
 import { TRACKINGS } from "@/domain/food";
 import { answer, errorCodeOf, type FormState, text } from "@/forms/form-state";
 import type { ErrorCode } from "@/messages";
-import { currentMember, type MemberCtx } from "@/server/ctx";
+import { type MemberCtx, memberOfPage } from "@/server/ctx";
 import { ConflictError } from "@/server/errors";
 import { updateFoodPrefs } from "@/server/foods";
 import { getPantryFood, type PantryDetails, undoChange } from "@/server/pantry";
@@ -15,13 +15,13 @@ import { setTracking } from "@/server/stock";
 export type FoodState = FormState & { details?: PantryDetails };
 
 /**
- * Every action sends the ID of its food as `food`. `conflict` says what it means if somebody was faster. The
+ * Every action sends the ID of its food as `food`, and the person of the page as `person`. `conflict` says what it means if somebody was faster. The
  * page behind is out of date then as well as after a success.
  */
 async function change(form: FormData, conflict: ErrorCode, work: (ctx: MemberCtx, foodId: string) => Promise<unknown>): Promise<FoodState> {
-  const ctx = await currentMember();
+  const ctx = await memberOfPage(text(form, "person"));
   // Not to the login at once, or what is typed would be gone.
-  if (!ctx) return { error: "signedOut" };
+  if (typeof ctx === "string") return { error: ctx };
   const foodId = text(form, "food");
   return answer<FoodState>(async () => {
     let error: ErrorCode | undefined;

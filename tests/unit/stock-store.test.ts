@@ -36,7 +36,7 @@ afterEach(() => void vi.useRealTimers());
 const next = () => requests.shift()!;
 const tapped = () => [...store.getNews().taps].map(([id, { said }]) => `${id} ${said.state}`);
 const failed = () => store.getNews().failures.map(({ food, said, error }) => `${food.name} ${"state" in said ? said.state : said.grams}: ${error}`);
-const unsure = () => [...store.getNews().unsure];
+const unsure = () => [...store.getNews().unsure.keys()];
 const shown = (id: string) => store.getNews().answers.get(id);
 
 describe("a tap", () => {
@@ -72,13 +72,21 @@ describe("a tap", () => {
     await next().answer({ error: "trackingChanged", details: food("bread", { grams: 0 }) });
     expect([tapped(), unsure()]).toEqual([[], []]);
     expect(failed()).toEqual(["Milch out: signedOut", "Brot low: trackingChanged"]);
-    // Only what can work the next time.
+    // What can only be wrong again stays as it is.
     store.retry();
     expect(requests).toMatchObject([{ food: "milk", said: { state: "out" } }]);
     expect(failed()).toEqual(["Brot low: trackingChanged"]);
     store.dismiss();
     expect(failed()).toEqual([]);
   });
+});
+
+test("what somebody has said while another person was signed in waits for them", async () => {
+  store.tap(milk, "out");
+  await next().answer({ error: "otherPerson" });
+  expect([tapped(), failed(), unsure(), requests]).toEqual([[], ["Milch out: otherPerson"], [], []]);
+  store.retry();
+  expect(requests).toMatchObject([{ food: "milk", said: { state: "out", seenAt: "monday" } }]);
 });
 
 describe("without an answer", () => {
@@ -98,7 +106,18 @@ describe("without an answer", () => {
     await next().answer({ details: food("milk", { state: "out", confirmedAt: "tuesday" }) });
     expect([failed(), unsure()]).toEqual([[], []]);
     expect(shown("milk")).toMatchObject({ state: "out" });
-    await vi.advanceTimersByTimeAsync(60_000);
+  });
+
+  test("the stock is read once more a while later, as a request can still arrive after that", async () => {
+    await lose();
+    await next().answer({ details: food("milk", { state: "low", confirmedAt: "monday" }) });
+    store.dismiss();
+    await next().answer({ details: food("milk", { state: "low", confirmedAt: "monday" }) });
+    expect([failed(), unsure(), requests]).toEqual([[], [], []]);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await next().answer({ details: food("milk", { state: "out", confirmedAt: "tuesday" }) });
+    expect(shown("milk")).toMatchObject({ state: "out" });
+    await vi.advanceTimersByTimeAsync(600_000);
     expect(requests).toEqual([]);
   });
 
@@ -137,6 +156,14 @@ describe("without an answer", () => {
     expect([tapped(), failed(), unsure(), requests]).toEqual([[], [], [], []]);
   });
 
+  test("the next tap does not take the place of what somebody else has said since", async () => {
+    await lose();
+    await next().answer({ error: "unconfirmed" });
+    store.tap(milk, "have");
+    await next().answer({ details: food("milk", { state: "low", confirmedAt: "tuesday" }) });
+    expect(requests).toMatchObject([{ food: "milk", said: { state: "have", seenAt: "monday" } }]);
+  });
+
   test("what the server has said since is not replaced by something older", async () => {
     const old = food("milk", { state: "low" });
     store.tap(milk, "out");
@@ -148,7 +175,7 @@ describe("without an answer", () => {
 
 describe("an amount", () => {
   test("is answered to whoever has said it, and tells the page", async () => {
-    const saving = store.save(rice, { grams: 200, seen: 500 });
+    const saving = store.save(rice, { grams: 200, seen: 500, seenAt: "monday" });
     await next().answer({ error: "stockChanged", details: food("rice", { grams: 400 }) });
     expect(await saving).toMatchObject({ error: "stockChanged" });
     expect(shown("rice")).toMatchObject({ grams: 400 });
@@ -157,21 +184,42 @@ describe("an amount", () => {
   });
 
   test("without an answer is kept like a tap, and can be tried again", async () => {
-    void store.save(rice, { grams: 0, seen: 500 });
+    void store.save(rice, { grams: 0, seen: 500, seenAt: "monday" });
     await next().answer({ error: "unconfirmed" });
-    await next().answer({ details: food("rice", { grams: 500 }) });
+    await next().answer({ details: food("rice", { grams: 500, confirmedAt: "monday" }) });
     expect([failed(), unsure()]).toEqual([["Reis 0: unconfirmed"], ["rice"]]);
     store.retry();
     expect(failed()).toEqual([]);
-    await next().answer({ error: "stockChanged", details: food("rice", { grams: 400 }) });
+    await next().answer({ details: food("rice", { grams: 400, confirmedAt: "tuesday" }) });
+    expect(requests).toMatchObject([{ said: { grams: 0, seen: 500, seenAt: "monday" } }]);
+    await next().answer({ error: "stockChanged", details: food("rice", { grams: 400, confirmedAt: "tuesday" }) });
     // Nobody else would say so now.
     expect([failed(), unsure()]).toEqual([["Reis 0: stockChanged"], []]);
   });
 
   test("that turns out to be stored is no failure", async () => {
-    void store.save(rice, { grams: 300, seen: 500 });
+    void store.save(rice, { grams: 300, seen: 500, seenAt: "monday" });
     await next().answer({ error: "unconfirmed" });
-    await next().answer({ details: food("rice", { grams: 300 }) });
+    await next().answer({ details: food("rice", { grams: 300, confirmedAt: "tuesday" }) });
+    expect([failed(), unsure()]).toEqual([[], []]);
+  });
+
+  test("that confirms what was there is only stored once somebody has looked since", async () => {
+    void store.save(rice, { grams: 500, seen: 500, seenAt: "monday" });
+    await next().answer({ error: "unconfirmed" });
+    await next().answer({ details: food("rice", { grams: 500, confirmedAt: "monday" }) });
+    expect(failed()).toEqual(["Reis 500: unconfirmed"]);
+  });
+
+  test("that corrects a lost one follows it, if that has arrived", async () => {
+    void store.save(rice, { grams: 300, seen: 500, seenAt: "monday" });
+    await next().answer({ error: "unconfirmed" });
+    await next().answer({ error: "unconfirmed" });
+    const saving = store.save(rice, { grams: 350, seen: 500, seenAt: "monday" });
+    await next().answer({ details: food("rice", { grams: 300, confirmedAt: "tuesday" }) });
+    expect(requests).toMatchObject([{ said: { grams: 350, seen: 300, seenAt: "tuesday" } }]);
+    await next().answer({ details: food("rice", { grams: 350, confirmedAt: "wednesday" }) });
+    expect(await saving).toMatchObject({ details: { grams: 350 } });
     expect([failed(), unsure()]).toEqual([[], []]);
   });
 });

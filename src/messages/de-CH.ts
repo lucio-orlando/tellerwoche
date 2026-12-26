@@ -743,7 +743,7 @@ export const deCH = {
     overtakenText: "Danach hat jemand nachgeschaut, und seither gilt das.",
     /** At a food after that, until the stock has been read again. */
     unconfirmed: "Letzte Angabe vielleicht nicht gespeichert",
-    changedMeanwhile: "Inzwischen hat sich etwas geändert. Jetzt gilt: {stock}.",
+    changedMeanwhile: "Inzwischen hat sich etwas geändert, darum gilt deine Angabe nicht. Schau nochmals nach.",
     signedOut: "Du bist nicht mehr angemeldet, darum ist es nicht gespeichert. Melde dich an und versuch es nochmals.",
   },
   /** For administrators. */
@@ -973,6 +973,8 @@ export const deCH = {
     unavailable: "Das hat gerade nicht geklappt. Versuch es später nochmals.",
     noConnection: "Die Verbindung zur App ist fehlgeschlagen. Prüfe sie und versuch es nochmals. Hilft das nicht, lade die Seite neu. Kopiere vorher, was noch nicht gespeichert ist.",
     signedOut: "Du bist nicht mehr angemeldet. Melde dich in einem neuen Tab an und schick das Formular dann nochmals ab. Was du getippt hast, bleibt hier stehen.",
+    /** On a page that was made for the person before. */
+    otherPerson: "Jetzt ist jemand anderes angemeldet, darum ist es nicht gespeichert. Melde dich selbst wieder an und versuch es dann nochmals.",
     tooManyAttempts: "Zu viele Versuche. Versuch es in 15 Minuten nochmals.",
     loginFailed: "E-Mail oder Passwort ist falsch.",
     invalidCode: "Der Code ist falsch oder wurde bereits verwendet.",
