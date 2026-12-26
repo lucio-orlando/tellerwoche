@@ -173,6 +173,48 @@ test("what was good for another meal is gone at once, and the rows stay where th
   expect((await row.boundingBox())!.y).toBeCloseTo(before!.y, 0);
 });
 
+for (const { what, width, height, text = 100 } of [
+  { what: "a phone on its side", width: 844, height: 390 },
+  { what: "a small phone on its side", width: 667, height: 375 },
+  { what: "a phone with text at 200 %", width: 390, height: 844, text: 200 },
+]) {
+  test(`after a change of meal, a late answer leaves the tiles where they are on ${what}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await fillWithLeek();
+    await openMonday(page);
+    await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), text);
+    await expect(suggested(page)).toHaveCount(2);
+    const answer = await holdBack(page);
+    const tile = sheet(page).getByRole("radio", { name: t.slots.fruehstueck }).locator("..");
+    await tile.click();
+    await expect(heading(page)).toHaveCount(0);
+    await page.waitForTimeout(600);
+    const before = await tile.boundingBox();
+    answer();
+    await expect(suggested(page)).toHaveCount(2);
+    expect((await tile.boundingBox())!.y).toBeCloseTo(before!.y, 0);
+    await expect(tile).toBeInViewport();
+  });
+}
+
+test("whoever has gone on to the rows after a change of meal keeps them in place on a phone on its side", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await fillWithLeek();
+  await openMonday(page);
+  await expect(suggested(page)).toHaveCount(2);
+  const answer = await holdBack(page);
+  await sheet(page).getByRole("radio", { name: t.slots.fruehstueck }).locator("..").click();
+  await expect(heading(page)).toHaveCount(0);
+  await page.mouse.move(400, 250);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(600);
+  const row = inList(page, /Kürbissuppe/);
+  const before = await row.boundingBox();
+  answer();
+  await expect(suggested(page)).toHaveCount(2);
+  expect((await row.boundingBox())!.y).toBeCloseTo(before!.y, 0);
+});
+
 test("the list does without suggestions if they cannot be loaded", async ({ page }) => {
   await fillPantry(kitchen.ctx);
   await page.route(ROUTE, (route) => route.abort());

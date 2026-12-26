@@ -20,6 +20,8 @@ export function useSuggestions(occasion: Occasion, list: RefObject<HTMLElement |
   const [answer, setAnswer] = useState<Answer>();
   /** Since when the rows stand there untouched. */
   const untouchedSince = useRef(0);
+  /** With what somebody has changed the question, until they touch something else. */
+  const changedWith = useRef<HTMLElement>(null);
   const asked = JSON.stringify(occasion);
   const isAnswered = answer?.asked === asked;
   const isAbove = isAnswered && answer.isAbove;
@@ -27,8 +29,10 @@ export function useSuggestions(occasion: Occasion, list: RefObject<HTMLElement |
   useEffect(() => {
     // Whoever has just chosen another meal has the finger there, and not on a row.
     untouchedSince.current = Date.now();
-    const touch = () => {
+    const touch = ({ type }: Event) => {
       untouchedSince.current = 0;
+      // The browser scrolls by itself as well. Whoever does it begins with a finger, the wheel or a key.
+      if (type !== "scroll") changedWith.current = null;
     };
     for (const kind of TOUCHES) addEventListener(kind, touch, { capture: true, passive: true });
     return () => {
@@ -46,7 +50,8 @@ export function useSuggestions(occasion: Occasion, list: RefObject<HTMLElement |
         const suggestions: SuggestedRecipe[] = await response.json();
         const place = (isAbove: boolean) => setAnswer({ asked, suggestions, isAbove });
         const isAimedAt = Date.now() - untouchedSince.current > UNAIMED_MS;
-        if (!isAimedAt || !list.current) return place(false);
+        // The last thing somebody has used would leave the screen if it scrolled together with the rows.
+        if (!isAimedAt || !list.current || scrollsWith(list.current, changedWith.current)) return place(false);
         keepInPlace(list.current, () => place(false));
         if (isOutOfSight(list.current)) place(true);
       } catch {
@@ -69,7 +74,8 @@ export function useSuggestions(occasion: Occasion, list: RefObject<HTMLElement |
 
   /** `control` is what somebody has just used. If it scrolls together with the rows, it is what has to stay. */
   const keepRows = (control: HTMLElement | null, change: () => void) => {
-    if (list.current && !scrollerOf(list.current)?.contains(control)) keepInPlace(list.current, change);
+    changedWith.current = control;
+    if (list.current && !scrollsWith(list.current, control)) keepInPlace(list.current, change);
     else change();
   };
   return { suggestions: isAnswered ? answer.suggestions : [], isAbove, keepRows };
@@ -92,6 +98,9 @@ function isOutOfSight(list: HTMLElement): boolean {
   const [above, scroller] = [list.previousElementSibling, scrollerOf(list)];
   return above !== null && scroller !== null && above.getBoundingClientRect().top < scroller.getBoundingClientRect().top;
 }
+
+const scrollsWith = (list: HTMLElement, control: HTMLElement | null): boolean =>
+  control !== null && scrollerOf(list)?.contains(control) === true;
 
 /** What scrolls differs with the height of the sheet. */
 function scrollerOf(element: HTMLElement): HTMLElement | null {
