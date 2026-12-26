@@ -15,6 +15,9 @@ import { lockedStock, recordChange, restate, takeOut, type TrackedFood } from ".
 // What scanned packages do to the stock and to the shopping list. `countPurchases` decides what counts, from
 // what was ticked and scanned. The ledger follows: a tick has one change, which counts the packages that belong
 // to it, and every other package has a change of its own. Everything here is part of a `changeList`.
+//
+// This file and stock.ts import each other: a package changes the stock, and a change of the stock that is taken
+// back also takes out the packages that it counts.
 
 /**
  * What a package did to the shopping list:
