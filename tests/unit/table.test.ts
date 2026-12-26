@@ -1,6 +1,7 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
-  automaticSplit, cook, invite, leftoverOf, movePortion, newTable, type Table, toggleEater,
+  automaticSplit, cook, divideAutomatically, invite, leastToCook, leftoverOf, movePortion, newTable, reservedOf, splitOf, type Table,
+  takesFromOthers, toggleEater,
 } from "@/app/(app)/plan/table";
 
 const goals = { anna: 2000, beat: 3000, mia: null };
@@ -65,9 +66,67 @@ test("by hand, somebody who joins brings a serving along", () => {
   expect(invite(byHand, 1)).toMatchObject({ cooked: 3, guests: 1, byHand: { guestShare: 3333 } });
 });
 
-test("planned leftovers stay, whatever is changed by hand", () => {
-  const split = { shares: { anna: 5000 }, guestShare: 0, leftoverShare: 5000 };
-  const now = table(["anna"], { cooked: 2, reserved: 4000, stored: { eaters: ["anna"], guests: 0, cooked: 2, split } });
-  expect(movePortion(now, "anna", 1, goals).byHand!.shares.anna).toBe(6000);
-  expect(cook(movePortion(now, "anna", 1, goals), 1).byHand!.leftoverShare).toBe(4000);
+describe("a dish whose leftovers are planned already", () => {
+  const split = { shares: { anna: 2500, beat: 2500 }, guestShare: 0, leftoverShare: 5000 };
+  /** Four servings for two, and the other two are for tomorrow. */
+  const four = table(["anna", "beat"], { cooked: 4, planned: { share: 5000, cooked: 4 }, stored: { eaters: ["anna", "beat"], guests: 0, cooked: 4, split } });
+
+  test("they keep their servings, however much is cooked", () => {
+    expect(reservedOf(four)).toBe(5000);
+    expect(reservedOf(cook(four, 8))).toBe(2500);
+    expect(reservedOf(cook(four, 7))).toBe(2857);
+    expect(cook(cook(four, 7), 4)).toEqual(four);
+  });
+
+  test("a serving that could not be stored exactly is still one", () => {
+    const third = table(["anna"], { cooked: 3, planned: { share: 3333, cooked: 3 } });
+    expect(reservedOf(third)).toBe(3333);
+    expect(reservedOf(cook(third, 2))).toBe(5000);
+    expect(leastToCook(table(["anna"], { cooked: 7, planned: { share: 1429, cooked: 7 } }))).toBe(2);
+  });
+
+  test("whoever joins gets a serving of their own", () => {
+    expect(invite(four, 1)).toMatchObject({ guests: 1, cooked: 5 });
+    expect(toggleEater(four, "mia")).toMatchObject({ cooked: 5 });
+    expect(toggleEater(four, "beat")).toMatchObject({ cooked: 3 });
+    expect(leftoverOf(invite(four, 1), goals)).toBe(4000);
+  });
+
+  test("what is left over beyond them is used first", () => {
+    const six = cook(four, 6);
+    expect(invite(six, 2).cooked).toBe(6);
+    expect(invite(six, 3).cooked).toBe(7);
+  });
+
+  test("less is only cooked as long as they and everybody at the table get their servings", () => {
+    expect(leastToCook(four)).toBe(4);
+    expect(leastToCook(cook(four, 6))).toBe(4);
+    expect(leastToCook(newTable(["anna", "beat"]))).toBe(1);
+    expect(leastToCook(table(["anna"], { cooked: 4, planned: { share: 3500, cooked: 4 } }))).toBe(3);
+  });
+
+  test("divided by hand, the table gives way instead", () => {
+    const byHand = movePortion(four, "anna", 1, goals);
+    expect(byHand.byHand!.leftoverShare).toBe(5000);
+    expect(leastToCook(byHand)).toBe(3);
+    expect(cook(byHand, 3).byHand!.leftoverShare).toBe(6667);
+    expect(divideAutomatically(cook(byHand, 3))).toMatchObject({ byHand: null, cooked: 4 });
+  });
+
+  test("a change by hand never takes from them", () => {
+    for (const cooked of [3, 4, 5, 7, 9]) {
+      let now = cook(movePortion(four, "anna", 1, goals), cooked);
+      for (let i = 0; i < 20; i++) now = movePortion(now, "beat", 1, goals);
+      now = toggleEater(invite(now, 3), "mia");
+      expect(now.byHand!.leftoverShare).toBeGreaterThanOrEqual(reservedOf(now));
+    }
+  });
+});
+
+test("more for one is only taken from the others once nothing is left over", () => {
+  const three = cook(newTable(["anna", "beat"]), 3);
+  const splitNow = splitOf(three, goals)!;
+  expect(takesFromOthers(splitNow, "anna", 3)).toBe(false);
+  expect(takesFromOthers(splitNow, "anna", 3, splitNow.leftoverShare)).toBe(true);
+  expect(takesFromOthers(splitOf(newTable(["anna"]), goals)!, "anna", 1)).toBe(false);
 });

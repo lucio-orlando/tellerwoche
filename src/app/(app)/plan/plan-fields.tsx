@@ -2,15 +2,19 @@
 
 import { type ReactNode, useId } from "react";
 import { giveShare, leaveTable, servingsOf, sitDown, type Split } from "@/domain/dividing";
+import { kcalOfGrams, kcalOfServings } from "@/domain/nutrition";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import { boxClass } from "@/ui/field";
 import { Stepper } from "@/ui/stepper";
 import { TextField } from "@/ui/text-field";
-import { type FoodPlan, goalsOf, type LeftoverPlan, type NotePlan, type Plan, type RecipePlan } from "./draft";
+import { type FoodPlan, goalsOf, type LeftoverPlan, type NotePlan, type Plan, readGrams, type RecipePlan } from "./draft";
 import { type EaterRow, EaterRows } from "./eater-rows";
-import { cook, divideByHand, invite, leftoverOf, movePortion, nextPortion, splitOf, toggleEater } from "./table";
-import { known, portions, whole } from "./texts";
+import {
+  cook, divideAutomatically, divideByHand, invite, leastToCook, leftoverOf, movePortion, nextPortion, plannedServings, reservedOf, splitOf, takesFromOthers,
+  toggleEater,
+} from "./table";
+import { doubtsText, known, portions, whole } from "./texts";
 import type { Person } from "./week-data";
 
 type FieldsProps<T extends Plan> = { plan: T; people: Person[]; isLocked: boolean; onChange: (plan: T) => void };
@@ -29,13 +33,13 @@ export function PlanFields({ plan, ...props }: FieldsProps<Plan>) {
   }
 }
 
-/** Such as "1¼ Portionen · 780 kcal". Without the energy where somebody's day is hidden. */
+/** Such as "1.25 Portionen · 780 kcal". Without the energy where somebody's day is hidden. */
 function usePortionText({ kcalPerServing, missing }: { kcalPerServing: number | null; missing: number }) {
   const i18n = useI18n();
   const { t } = i18n;
   return (person: Person, share: number, cooked: number) => {
     const servings = servingsOf(share, cooked);
-    const kcal = person.goals && kcalPerServing !== null && known(servings * kcalPerServing, missing === 0, i18n);
+    const kcal = person.goals && kcalPerServing !== null && known(kcalOfServings(kcalPerServing, servings), missing === 0, i18n);
     return [portions(t.recipes.servings, servings, i18n), kcal && fill(t.goals.amounts.kcal, { amount: kcal })].filter(Boolean).join(" · ");
   };
 }
@@ -47,7 +51,8 @@ function RecipeFields({ plan, people, isLocked, onChange }: FieldsProps<RecipePl
   const i18n = useI18n();
   const { t, locale } = i18n;
   const { recipe, table } = plan;
-  const { eaters, guests, cooked, byHand, reserved = 0 } = table;
+  const { eaters, guests, cooked, byHand } = table;
+  const reserved = reservedOf(table);
   const portionText = usePortionText(recipe);
   const goals = goalsOf(people);
   const split = splitOf(table, goals);
@@ -59,15 +64,18 @@ function RecipeFields({ plan, people, isLocked, onChange }: FieldsProps<RecipePl
   const rows = people.map((person): EaterRow => {
     const isEating = eaters.includes(person.id);
     if (!isEating || !split) return { person, isEating };
-    const steps = isLocked ? undefined : { onLess: step(person.id, -1), onMore: step(person.id, 1) };
+    const steps = isLocked
+      ? undefined
+      : { onLess: step(person.id, -1), onMore: step(person.id, 1), isMoreFromOthers: takesFromOthers(split, person.id, cooked, reserved) };
     return { person, isEating, portion: portionText(person, split.shares[person.id] ?? 0, cooked), steps };
   });
   const left = servingsOf(leftoverOf(table, goals), cooked);
+  const least = leastToCook(table);
   // The app has nothing to divide for a single person or for guests alone.
   const isDivided = eaters.length > 1;
   const divided = () => {
     if (isLocked || !(isDivided || byHand)) return null;
-    if (byHand) return <TextButton onClick={() => change({ ...table, byHand: null })}>{t.plan.divideAgain}</TextButton>;
+    if (byHand) return <TextButton onClick={() => change(divideAutomatically(table))}>{t.plan.divideAgain}</TextButton>;
     if (!split) return <TextButton onClick={() => change(divideByHand(table))}>{t.plan.divideByHand}</TextButton>;
     return <span className="text-sm text-muted">{t.plan.automatic}</span>;
   };
@@ -76,6 +84,7 @@ function RecipeFields({ plan, people, isLocked, onChange }: FieldsProps<RecipePl
       <div>
         <EaterRows rows={rows} onToggle={isLocked ? undefined : (id) => change(toggleEater(table, id))} aside={divided()} />
         {isDivided && !split && <p className="pt-2 text-sm text-muted">{t.plan.dividedLater}</p>}
+        <Doubts {...recipe} />
       </div>
       {!isLocked && (
         <div className="grid gap-3 border-t-2 border-ground pt-4">
@@ -93,11 +102,11 @@ function RecipeFields({ plan, people, isLocked, onChange }: FieldsProps<RecipePl
               value={whole(cooked, i18n)}
               less={t.plan.cookLess}
               more={t.plan.cookMore}
-              onLess={cooked > 1 ? () => change(cook(table, Math.max(1, Math.ceil(cooked) - 1))) : undefined}
+              onLess={cooked > least ? () => change(cook(table, Math.max(least, Math.ceil(cooked) - 1))) : undefined}
               onMore={cooked < MAX_COOKED ? () => change(cook(table, Math.floor(cooked) + 1)) : undefined}
             />
           </Amount>
-          <Remains servings={left} planned={servingsOf(reserved, cooked)} />
+          <Remains servings={left} planned={plannedServings(table)} isFromOthers={rows.some(({ steps }) => steps?.isMoreFromOthers)} />
         </div>
       )}
     </div>
@@ -116,14 +125,21 @@ function LeftoverFields({ plan, people, isLocked, onChange }: FieldsProps<Leftov
   const rows = people.map((person): EaterRow => {
     const share = split.shares[person.id];
     if (share === undefined) return { person, isEating: false };
-    const steps = isLocked ? undefined : { onLess: step(person.id, -1), onMore: step(person.id, 1) };
+    const steps = isLocked
+      ? undefined
+      : { onLess: step(person.id, -1), onMore: step(person.id, 1), isMoreFromOthers: takesFromOthers(split, person.id, cooked, reserved) };
     return { person, isEating: true, portion: portionText(person, share, cooked), steps };
   });
   const toggle = (id: string) => change(id in split.shares ? leaveTable(split, id) : sitDown(split, id, cooked, reserved));
   return (
     <div className="grid gap-4">
-      <EaterRows rows={rows} onToggle={isLocked ? undefined : toggle} />
-      {!isLocked && <Remains servings={servingsOf(split.leftoverShare - reserved, cooked)} />}
+      <div>
+        <EaterRows rows={rows} onToggle={isLocked ? undefined : toggle} />
+        <Doubts {...source} />
+      </div>
+      {!isLocked && (
+        <Remains servings={servingsOf(split.leftoverShare - reserved, cooked)} isFromOthers={rows.some(({ steps }) => steps?.isMoreFromOthers)} />
+      )}
     </div>
   );
 }
@@ -140,11 +156,12 @@ function FoodFields({ plan, people, isLocked, onChange }: FieldsProps<FoodPlan>)
   const rows = people.map((person): EaterRow => {
     const typed = grams[person.id];
     if (typed === undefined) return { person, isEating: false };
-    const kcal = (Number(typed.replace(",", ".")) * food.kcalPer100g) / 100;
+    const weight = readGrams(typed);
+    const hasEnergy = person.goals && weight !== null;
     return {
       person,
       isEating: true,
-      portion: person.goals && Number.isFinite(kcal) ? fill(t.goals.amounts.kcal, { amount: whole(kcal, i18n) }) : undefined,
+      portion: hasEnergy ? fill(t.goals.amounts.kcal, { amount: whole(kcalOfGrams(food.kcalPer100g, weight), i18n) }) : undefined,
       field: (
         <GramsField label={fill(t.plan.gramsFor, { name: person.name })} value={typed} isLocked={isLocked} onChange={(value) => change({ ...grams, [person.id]: value })} />
       ),
@@ -155,7 +172,7 @@ function FoodFields({ plan, people, isLocked, onChange }: FieldsProps<FoodPlan>)
 
 function GramsField({ label, value, isLocked, onChange }: { label: string; value: string; isLocked: boolean; onChange: (value: string) => void }) {
   return (
-    <div className={`${boxClass} w-28 shrink-0`}>
+    <div className={`${boxClass} ml-auto w-28 shrink-0`}>
       <input
         aria-label={label}
         inputMode="decimal"
@@ -200,28 +217,37 @@ function NoteFields({ plan, people, isLocked, onChange }: FieldsProps<NotePlan>)
 function Amount({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   const id = useId();
   return (
-    <div role="group" aria-labelledby={id} className="flex items-center justify-between gap-3">
-      <span>
+    <div role="group" aria-labelledby={id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+      <span className="min-w-0">
         <span id={id} className="block font-semibold">
           {label}
         </span>
         {hint && <span className="block text-sm text-muted">{hint}</span>}
       </span>
-      {children}
+      <div className="ml-auto">{children}</div>
     </div>
   );
 }
 
+type RemainsProps = { servings: number; planned?: number; isFromOthers: boolean };
+
 /** Always there, so that nothing jumps when something is left over. */
-function Remains({ servings, planned = 0 }: { servings: number; planned?: number }) {
+function Remains({ servings, planned = 0, isFromOthers }: RemainsProps) {
   const i18n = useI18n();
   const { t } = i18n;
   return (
     <p aria-live="polite" className="rounded-control bg-ground px-3.5 py-2.5">
       {servings > 0.05 ? portions(t.plan.remains, servings, i18n) : t.plan.remainsNothing}
       {planned > 0 && <span className="block text-sm text-muted">{portions(t.plan.remainsPlanned, planned, i18n)}</span>}
+      {isFromOthers && <span className="block text-sm text-muted">{t.plan.fromOthers}</span>}
     </p>
   );
+}
+
+/** Why the energy of the portions is not the whole truth. */
+function Doubts(facts: { missing: number; uncertain: number }) {
+  const text = doubtsText(facts, useI18n());
+  return text && <p className="pt-2 text-sm font-medium">{text}</p>;
 }
 
 export function TextButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {

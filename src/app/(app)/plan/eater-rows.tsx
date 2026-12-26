@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { type Steps, Stepper } from "@/ui/stepper";
@@ -10,9 +10,12 @@ import type { Person } from "./week-data";
 export type EaterRow = {
   person: Person;
   isEating: boolean;
-  /** What the person gets, such as "1¼ Portionen · 780 kcal". */
+  /** What the person gets, such as "1.25 Portionen · 780 kcal". */
   portion?: string;
-  steps?: Pick<Steps, "onLess" | "onMore">;
+  steps?: Pick<Steps, "onLess" | "onMore"> & {
+    /** Whether more is a little less for the others. */
+    isMoreFromOthers: boolean;
+  };
   /** Stands there instead of the steps, such as a field for grams. */
   field?: ReactNode;
 };
@@ -26,11 +29,18 @@ type EaterRowsProps = {
 
 /** Who eats, and how much. In a household of one it is only the portion. */
 export function EaterRows({ rows, onToggle, aside }: EaterRowsProps) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const id = useId();
+  // The portion stands beside the buttons, so somebody who does not see it has to hear what a press has done.
+  const [stepped, setStepped] = useState<string>();
+  const changed = rows.find(({ person, portion }) => person.id === stepped && portion);
   return (
     <div role="group" aria-labelledby={id}>
-      <div className="flex min-h-11 items-center justify-between gap-3">
+      <p role="status" className="sr-only">
+        {changed && `${nameOf(changed.person, i18n)}: ${changed.portion}`}
+      </p>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
         <h3 id={id} className="font-semibold">
           {rows.length > 1 ? t.plan.who : t.plan.yours}
         </h3>
@@ -38,21 +48,28 @@ export function EaterRows({ rows, onToggle, aside }: EaterRowsProps) {
       </div>
       <ul className="divide-y-2 divide-ground">
         {rows.map((row) => (
-          <Row key={row.person.id} row={row} onToggle={onToggle} />
+          <Row key={row.person.id} row={row} onToggle={onToggle} onStep={() => setStepped(row.person.id)} />
         ))}
       </ul>
     </div>
   );
 }
 
-function Row({ row: { person, isEating, portion, steps, field }, onToggle }: { row: EaterRow; onToggle?: (id: string) => void }) {
+type RowProps = { row: EaterRow; onToggle?: (id: string) => void; onStep: () => void };
+
+function Row({ row: { person, isEating, portion, steps, field }, onToggle, onStep }: RowProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const id = useId();
   const { name } = person;
+  const stepping = (step?: () => void) =>
+    step && (() => {
+      step();
+      onStep();
+    });
   return (
-    <li className="flex items-center gap-3">
-      <label className="flex min-h-14 min-w-0 grow cursor-pointer items-center gap-3 py-2">
+    <li className="flex flex-wrap items-center gap-x-3 pb-2 @min-[17rem]:pb-0">
+      <label className="flex min-h-14 min-w-0 grow basis-36 cursor-pointer items-center gap-3 py-2">
         <input
           type="checkbox"
           checked={isEating}
@@ -63,7 +80,7 @@ function Row({ row: { person, isEating, portion, steps, field }, onToggle }: { r
           className="size-6 shrink-0 accent-enamel"
         />
         <span className="min-w-0">
-          <span id={`${id}-name`} className={`block font-semibold ${isEating ? "" : "text-muted"}`}>
+          <span id={`${id}-name`} className={`block font-semibold wrap-anywhere ${isEating ? "" : "text-muted"}`}>
             {nameOf(person, i18n)}
           </span>
           {portion && (
@@ -74,7 +91,16 @@ function Row({ row: { person, isEating, portion, steps, field }, onToggle }: { r
         </span>
       </label>
       {isEating && field}
-      {isEating && steps && <Stepper less={fill(t.plan.less, { name })} more={fill(t.plan.more, { name })} {...steps} />}
+      {isEating && steps && (
+        <div className="ml-auto">
+          <Stepper
+            less={fill(t.plan.less, { name })}
+            more={fill(steps.isMoreFromOthers ? t.plan.moreFromOthers : t.plan.more, { name })}
+            onLess={stepping(steps.onLess)}
+            onMore={stepping(steps.onMore)}
+          />
+        </div>
+      )}
     </li>
   );
 }

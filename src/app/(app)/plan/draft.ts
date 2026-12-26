@@ -1,19 +1,20 @@
-import { divideLeftover, type Split } from "@/domain/dividing";
-import type { Slot } from "@/domain/meal";
+import { divideLeftover, leaveTable, type Split } from "@/domain/dividing";
+import { MAX_GRAMS, type Slot } from "@/domain/meal";
 import { leftoverAvailable, WHOLE } from "@/domain/portions";
+import { decimalNumber } from "@/forms/typed-number";
 import type { LeftoverChoice, RecipeChoice } from "@/server/meal-choices";
 import type { FoodOption } from "../rezepte/food-option";
-import { type KcalGoals, newTable, type Table } from "./table";
+import { type KcalGoals, newTable, type Table, toggleEater } from "./table";
 import type { Meal, MealOf, Person } from "./week-data";
 
 // A meal while it is planned or changed. It is only stored when somebody presses the button.
 
 export type When = { date: string; slot: Slot };
-type RecipeFacts = Pick<RecipeChoice, "id" | "title" | "servings" | "kcalPerServing" | "missing">;
+type RecipeFacts = Pick<RecipeChoice, "id" | "title" | "servings" | "kcalPerServing" | "missing" | "uncertain">;
 export type RecipePlan = { type: "recipe"; recipe: RecipeFacts; table: Table };
 export type LeftoverPlan = {
   type: "leftover";
-  source: Pick<LeftoverChoice, "mealId" | "title" | "date" | "kcalPerServing" | "servingsToCook" | "missing"> & { recipeId?: string };
+  source: Pick<LeftoverChoice, "mealId" | "title" | "date" | "kcalPerServing" | "servingsToCook" | "missing" | "uncertain"> & { recipeId?: string };
   /** `leftoverShare` is what is not planned here. */
   split: Split;
   /** So much of the dish has to stay out of it: it is eaten, or planned as another leftover. */
@@ -59,7 +60,7 @@ export function leftoverChoiceOf({ id: mealId, eaters, leftoverShare, leftoverTa
 
 /** A stored meal, ready to be changed. */
 export function planOf(meal: Meal): Plan {
-  const { title, eaters, missing } = meal;
+  const { title, eaters, missing, uncertain } = meal;
   if (meal.type === "note") return { type: "note", text: title, eaters: eaters.map(({ personId }) => personId) };
   if (meal.type === "food") {
     const grams = Object.fromEntries(eaters.map(({ personId, grams }) => [personId, String(grams)]));
@@ -72,20 +73,53 @@ export function planOf(meal: Meal): Plan {
     const { source } = meal;
     const available = leftoverAvailable(source.leftoverShare, [source.leftoverTaken]) + sum(Object.values(shares));
     const { mealId, date, servingsToCook } = source;
-    return leftoverPlan({ mealId, title, date, kcalPerServing, servingsToCook, missing, recipeId }, shares, available);
+    return leftoverPlan({ mealId, title, date, kcalPerServing, servingsToCook, missing, uncertain, recipeId }, shares, available);
   }
   const { guests, guestShare, leftoverShare, servingsToCook: cooked, sharesByHand } = meal;
   const split = { shares, guestShare, leftoverShare };
   const table = { eaters: Object.keys(shares), guests, cooked };
   return {
     type: "recipe",
-    recipe: { id: recipeId, title, servings: meal.recipeServings, kcalPerServing, missing },
-    table: { ...table, byHand: sharesByHand ? split : null, reserved: meal.leftoverTaken, stored: sharesByHand ? undefined : { ...table, split } },
+    recipe: { id: recipeId, title, servings: meal.recipeServings, kcalPerServing, missing, uncertain },
+    table: {
+      ...table,
+      byHand: sharesByHand ? split : null,
+      planned: meal.leftoverTaken > 0 ? { share: meal.leftoverTaken, cooked } : undefined,
+      stored: sharesByHand ? undefined : { ...table, split },
+    },
   };
 }
 
 function leftoverPlan(source: LeftoverPlan["source"], shares: Record<string, number>, available: number): LeftoverPlan {
   return { type: "leftover", source, split: { shares, guestShare: 0, leftoverShare: WHOLE - sum(Object.values(shares)) }, reserved: WHOLE - available };
+}
+
+/** The same plan without those who are not at the table any more. */
+export function presentPlan(plan: Plan, isPresent: (personId: string) => boolean): Plan {
+  const gone = eatersOf(plan).filter((id) => !isPresent(id));
+  if (gone.length === 0) return plan;
+  switch (plan.type) {
+    case "recipe":
+      return { ...plan, table: gone.reduce(toggleEater, plan.table) };
+    case "leftover":
+      return { ...plan, split: gone.reduce(leaveTable, plan.split) };
+    case "food":
+      return { ...plan, grams: Object.fromEntries(Object.entries(plan.grams).filter(([id]) => isPresent(id))) };
+    case "note":
+      return { ...plan, eaters: plan.eaters.filter(isPresent) };
+  }
+}
+
+function eatersOf(plan: Plan): string[] {
+  if (plan.type === "note") return plan.eaters;
+  if (plan.type === "food") return Object.keys(plan.grams);
+  return plan.type === "recipe" ? plan.table.eaters : Object.keys(plan.split.shares);
+}
+
+/** Null for everything that could not be saved either. */
+export function readGrams(typed: string): number | null {
+  const grams = decimalNumber(typed);
+  return grams !== null && grams > 0 && grams <= MAX_GRAMS ? grams : null;
 }
 
 /** What the server gets. It reads the grams itself, as it has to check them anyway. */
@@ -108,6 +142,17 @@ function dishOf(plan: Plan) {
       return { type: plan.type, text: plan.text, eaters: plan.eaters };
   }
 }
+
+/** Whether the same people eat the same of the same thing, on whatever day. */
+export const isSamePlan = (a: Plan, b: Plan): boolean => inOrder(dishOf(a)) === inOrder(dishOf(b));
+
+/** Neither the order in which people were chosen matters, nor that of their shares. */
+const inOrder = (dish: ReturnType<typeof dishOf>) =>
+  JSON.stringify(dish, (_key, value: unknown) => {
+    if (Array.isArray(value)) return value.toSorted();
+    if (typeof value !== "object" || value === null) return value;
+    return Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : 1)));
+  });
 
 /** Hidden goals are undefined, which is not the same as having none. */
 export const goalsOf = (people: Person[]): KcalGoals =>

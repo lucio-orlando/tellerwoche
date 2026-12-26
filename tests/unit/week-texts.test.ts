@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { eatersText, known, portions, whenText } from "@/app/(app)/plan/texts";
+import { doubtsText, eatersText, known, occasionsText, portions, whenText } from "@/app/(app)/plan/texts";
 import type { Meal, Person } from "@/app/(app)/plan/week-data";
 import type { I18n } from "@/i18n/client";
 import { messages } from "@/messages";
@@ -31,18 +31,38 @@ test("whoever has left is named, and not part of everybody", () => {
 
 test("portions read the way people say them", () => {
   const forms = messages["de-CH"].recipes.servings;
-  expect(portions(forms, 0.5, de)).toBe("½ Portion");
-  expect(portions(forms, 1.25, de)).toBe("1¼ Portionen");
-  expect(portions(forms, 1.13, de)).toBe("1.1 Portionen");
+  const read = (servings: number) => portions(forms, servings, de);
+  expect([0.75, 1.25, 0.5, 2.5].map(read)).toEqual(["0.75 Portionen", "1.25 Portionen", "0.5 Portionen", "2.5 Portionen"]);
+  expect([1.13, 0.87, 0.26].map(read)).toEqual(["1.1 Portionen", "0.9 Portionen", "0.3 Portionen"]);
+  expect([1, 0.9999, 2, 0].map(read)).toEqual(["1 Portion", "1 Portion", "2 Portionen", "0 Portionen"]);
+  expect(portions(messages.es.recipes.servings, 0.75, { locale: "es", t: messages.es })).toBe("0,75 raciones");
 });
 
 test("a number that lacks something says so", () => {
   expect(known(1234.4, true, de)).toBe("1’234");
   expect(known(1234.4, false, de)).toBe("mind. 1’234");
+  // Nothing is known, so there is nothing to say.
+  expect(known(0, false, de)).toBeNull();
+  expect(known(0.4, false, de)).toBeNull();
+  expect(known(0, true, de)).toBe("0");
 });
 
 test("only German keeps the capital letter of a meal", () => {
   const when = { date: "2026-12-29", slot: "abendessen" as const };
   expect(whenText(when, de)).toBe("Dienstag, Abendessen");
   expect(whenText(when, en)).toBe("Tuesday, dinner");
+});
+
+test("a day outside the week in view comes with its date", () => {
+  const when = { date: "2027-01-05", slot: "abendessen" as const };
+  expect(whenText(when, de, "2027-01-04")).toBe("Dienstag, Abendessen");
+  expect(whenText(when, de, "2026-12-28")).toBe("Dienstag, 5. Januar, Abendessen");
+  expect(whenText(when, en, "2026-12-28")).toBe("Tuesday 5 January, dinner");
+  expect(occasionsText([when, { ...when, date: "2026-12-30" }], de, "2026-12-28")).toBe("Dienstag, 5. Januar, Abendessen und Mittwoch, Abendessen");
+});
+
+test("everything that makes a number doubtful is said in one line", () => {
+  expect(doubtsText({ missing: 2, uncertain: 1 }, de)).toBe("2 Zutaten fehlen · 1 Zutat ist nur vermutet");
+  expect(doubtsText({ missing: 0, uncertain: 0, uncounted: 1 }, de)).toBe("1 Mahlzeit nicht gezählt");
+  expect(doubtsText({ missing: 0, uncertain: 0 }, de)).toBe("");
 });
