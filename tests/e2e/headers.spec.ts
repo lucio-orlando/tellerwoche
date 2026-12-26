@@ -55,6 +55,7 @@ const ANSWERS: { what: string; path: string; status: number; policy: RegExp | st
   { what: "a page beside the files of Next.js", path: "/_next/nichts", status: 404, policy: PAGE },
   { what: "a change from a foreign page", path: "/login", status: 403, policy: NOTHING, ask: { method: "POST", headers: { origin: "https://evil.example" } } },
   { what: "a route without a session", path: "/plan/auswahl", status: 401, policy: PAGE },
+  { what: "a route that is asked with a body", path: "/plan/vorschlaege", status: 401, policy: PAGE, ask: { method: "POST", headers: { origin: APP_URL } } },
   { what: "a picture that does not exist", path: `/bilder/${randomUUID()}`, status: 404, policy: NOTHING },
   { what: "a page beside the pictures", path: "/bilder/a/b/c", status: 404, policy: PAGE },
   { what: "the health of the app", path: "/api/health", status: 200, policy: NOTHING },
