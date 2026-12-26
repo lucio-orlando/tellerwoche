@@ -191,6 +191,17 @@ describe("renewal", () => {
     expect(forwarded.get("refresh_token")?.value).toBe("");
   });
 
+  test("dead cookies stay while a form is sent, as Next.js would draw the login over it", async () => {
+    const browser = new Browser();
+    await setupAdmin(browser);
+    await db.execute(sql`delete from session`);
+    browser.loseAccessToken();
+    const headers = { origin: "http://localhost:3000", "next-action": "1" };
+    expect((await browser.request("/", { method: "POST", headers })).set).toEqual([]);
+    // Only a form can be lost. Everybody else could send the header for nothing.
+    expect((await browser.request("/", { headers })).set).toContain("refresh_token");
+  });
+
   test("login pages neither renew nor remove anything", async () => {
     const browser = new Browser();
     await setupAdmin(browser);

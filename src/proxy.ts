@@ -48,7 +48,7 @@ async function withFreshSession(request: NextRequest): Promise<NextResponse> {
   const response = NextResponse.next({ request });
   // Changed cookies make Next.js draw the page again after a server action. For somebody who is signed out,
   // that is the login, and what they typed is gone. The next page clears the cookies just as well.
-  if (!tokens && request.headers.has("next-action")) return noStore(response);
+  if (!tokens && request.method === "POST" && request.headers.has("next-action")) return noStore(response);
   for (const cookie of cookies) response.cookies.set(cookie);
   return noStore(response);
 }
