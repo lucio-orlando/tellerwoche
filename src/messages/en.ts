@@ -701,6 +701,7 @@ export const en: Messages = {
     name: "Name",
     nameMissing: "Give the product a name.",
     food: "Food",
+    booked: "This counts from the next package on. What is already booked can be changed in the pantry under “{food}”.",
     saved: "{name} is saved.",
     conflict: "Somebody has changed this product in the meantime. Now it says: {now}. If you save again, what you entered counts.",
   },

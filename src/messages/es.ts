@@ -711,6 +711,7 @@ export const es: Messages = {
     name: "Nombre",
     nameMissing: "Ponle un nombre al producto.",
     food: "Alimento",
+    booked: "Esto vale a partir del próximo envase. Lo que ya está anotado lo cambias en la despensa, en «{food}».",
     saved: "{name} está guardado.",
     conflict: "Alguien ha cambiado este producto mientras tanto. Ahora vale: {now}. Si guardas otra vez, cuentan tus datos.",
   },

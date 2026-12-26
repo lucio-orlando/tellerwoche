@@ -3,7 +3,7 @@ import { expect } from "vitest";
 import { db } from "@/db/client";
 import { foodPref } from "@/db/schema/foods";
 import { plannedMeal } from "@/db/schema/plan";
-import { productScan } from "@/db/schema/products";
+import { product, productScan } from "@/db/schema/products";
 import { recipeIngredient } from "@/db/schema/recipes";
 import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { isNoticeable } from "@/domain/grams";
@@ -93,7 +93,11 @@ async function fromNothing(ctx: MemberCtx, list: { endDate: string; createdAt: D
   const prefs = await db.select().from(foodPref).where(and(eq(foodPref.householdId, ctx.householdId), eq(foodPref.regular, true)));
   const foods = await getFoods(ctx, prefs.map(({ foodId }) => foodId));
   const packages = await db.select().from(productScan).where(eq(productScan.householdId, ctx.householdId)).orderBy(asc(productScan.seq));
-  const scans = packages.filter(({ takenBackAt, grams }) => !takenBackAt && grams);
+  const products = await db.select().from(product);
+  const scans = packages.filter(({ takenBackAt }) => !takenBackAt).flatMap(({ productId, foodId }) => {
+    const grams = products.find((one) => one.id === productId && one.foodId === foodId)?.packageGrams;
+    return grams ? [{ foodId, grams }] : [];
+  });
   const regular = [...foods.values()].map(({ id, name, section, tracking, portions }) => {
     const weights = ["packung", "stueck"].map((unit) => portions.find((portion) => portion.unit === unit)?.grams);
     const usual = [scans.findLast(({ foodId }) => foodId === id)?.grams, ...weights, 500].find(Boolean)!;

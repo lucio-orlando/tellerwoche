@@ -735,6 +735,7 @@ export const deCH = {
     name: "Name",
     nameMissing: "Gib dem Produkt einen Namen.",
     food: "Lebensmittel",
+    booked: "Das gilt ab der nächsten Packung. Was schon gebucht ist, änderst du im Vorrat unter «{food}».",
     saved: "{name} ist gespeichert.",
     conflict: "Jemand hat dieses Produkt inzwischen geändert. Jetzt gilt: {now}. Speicherst du nochmals, zählen deine Angaben.",
   },

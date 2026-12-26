@@ -15,6 +15,7 @@ import { changeList } from "@/server/list-change";
 import { deleteMeal, saveMeal } from "@/server/plan";
 import { takeBackScan } from "@/server/purchases";
 import { changeRange, createList, getActiveList, getClosedLists, getList, getMealDays, OldListError } from "@/server/shopping";
+import { changeProduct, getProducts, type ProductView } from "@/server/products";
 import { answerQuickCheck, getQuickCheck } from "@/server/quick-check";
 import { applyItemOp, ListFullError } from "@/server/shopping-ops";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
@@ -171,6 +172,25 @@ describe("what is on the list", () => {
     expect((await readList(home)).toSorted()).toEqual(["Reis 400 bought", "Reis 720"]);
     await takeBackScan(home, scan);
     expect((await readList(home)).toSorted()).toEqual(["Reis 400", "Reis 400 bought"]);
+  });
+
+  test("a regular food by what its last package weighs now, after somebody has put the product right", async () => {
+    await start();
+    await updateFoodPrefs(home, rice, { regular: true });
+    await scanPackage(home, rice, 50);
+    await check(rice, 0);
+    const listed = async () => (await itemsOn((await activeList(home))!.id)).filter(({ state }) => state === "needed").map(({ grams }) => grams);
+    expect(await listed()).toEqual([50]);
+    const put = async (more: { grams: number; foodId: string }) => {
+      const [{ id, version, name }] = (await getProducts(home)) as [ProductView];
+      await changeProduct(home, { id, version, name, ...more });
+      await check(rice, 0);
+    };
+    await put({ grams: 750, foodId: rice });
+    expect(await listed()).toEqual([750]);
+    // It turned out to be a package of something else, so it says nothing about rice.
+    await put({ grams: 900, foodId: chicken });
+    expect(await listed()).toEqual([500]);
   });
 
   test("lines without a weight, each on its own and as the recipe has them", async () => {

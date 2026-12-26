@@ -105,6 +105,7 @@ function ProductForm({ product, onClose, onSaved }: ProductSheetProps & { produc
             <h3 className="font-semibold">{t.products.food}</h3>
             <FoodPicker chosen={draft.food} onChoose={(food) => change({ food })} />
           </section>
+          <p className="text-sm text-muted">{fill(t.products.booked, { food: product.food.name })}</p>
         </div>
       </SheetBody>
       <SheetFooter>

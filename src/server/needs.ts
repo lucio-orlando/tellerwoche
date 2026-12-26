@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { foodPref } from "@/db/schema/foods";
-import { productScan } from "@/db/schema/products";
+import { product, productScan } from "@/db/schema/products";
 import { todayInZurich } from "@/domain/dates";
 import { type Needs, needsOf } from "@/domain/needs";
 import type { Stock } from "@/domain/stock";
@@ -41,18 +41,22 @@ export async function readNeeds(tx: Transaction, ctx: MemberCtx, endDate: string
   return { needs, regularIds, stocks, now };
 }
 
-/** What the household buys at a time: the last scanned package, or else what a pack or a piece weighs. */
+/**
+ * What the household buys at a time: what the last scanned package weighs by now, as somebody may have put its
+ * product right since, or else what a pack or a piece weighs.
+ */
 async function usualGramsOf(tx: Transaction, ctx: MemberCtx, foodIds: string[]): Promise<Map<string, number>> {
   if (foodIds.length === 0) return new Map();
   const scans = await tx
-    .selectDistinctOn([productScan.foodId], { foodId: productScan.foodId, grams: productScan.grams })
+    .selectDistinctOn([productScan.foodId], { foodId: productScan.foodId, grams: product.packageGrams })
     .from(productScan)
+    .innerJoin(product, and(eq(product.id, productScan.productId), eq(product.foodId, productScan.foodId)))
     .where(
       and(
         eq(productScan.householdId, ctx.householdId),
         inArray(productScan.foodId, foodIds),
         isNull(productScan.takenBackAt),
-        isNotNull(productScan.grams),
+        isNotNull(product.packageGrams),
       ),
     )
     .orderBy(productScan.foodId, desc(productScan.seq));
