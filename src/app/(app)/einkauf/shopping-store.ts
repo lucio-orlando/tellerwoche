@@ -2,7 +2,7 @@ import type { ErrorCode } from "@/messages";
 import type { ListItem, ListView } from "@/server/shopping";
 import type { ItemOp, OpResult, RejectReason } from "@/server/shopping-ops";
 import type { Row } from "./rows";
-import { withUnsaved } from "./unsaved";
+import { aimed, isMade, type Waiting, withUnsaved } from "./unsaved";
 
 /** "already_settled": somebody has ticked the item before, with another amount. */
 type Reason = RejectReason | "already_settled";
@@ -37,8 +37,7 @@ export type ShoppingState = {
   opened: string | null;
 };
 
-/** `foodId` finds the item again if the server has put two of the same food together meanwhile. */
-type Unsaved = { op: ItemOp; text: string; foodId: string | null };
+type Unsaved = Waiting & { text: string };
 
 const SLOW_MS = 4000;
 const LONGEST_PAUSE_MS = 10_000;
@@ -85,6 +84,7 @@ export function createShoppingStore(server: ListServer) {
   async function sendAll() {
     if (isSending) return;
     isSending = true;
+    let attempts = 0;
     let failures = 0;
     while (unsaved.length > 0) {
       const next = unsaved[0]!;
@@ -92,22 +92,35 @@ export function createShoppingStore(server: ListServer) {
         const { list, ...answer } = await noticing(server.send(next.op));
         if (answer.result === "rejected") refuse(next, answer.reason, list);
         finish(list);
-        failures = 0;
+        attempts = failures = 0;
       } catch (error) {
-        failures++;
         const problem = error instanceof ServerProblem ? error : null;
-        if (problem?.kind === "refused" || (problem?.kind === "failed" && failures >= MAX_FAILURES)) {
+        attempts++;
+        if (problem?.kind === "failed") failures++;
+        const isHopeless = problem?.kind === "failed" && failures >= MAX_FAILURES;
+        if (problem?.kind === "refused") {
           refuse(next, problem.code);
           finish(stored);
-          failures = 0;
+          attempts = failures = 0;
+        } else if (isHopeless && (await giveUp(next, problem.code))) {
+          attempts = failures = 0;
         } else {
           trouble = problem?.kind === "signedOut" ? "signedOut" : "unreachable";
           publish();
-          await pause(trouble === "signedOut" ? null : Math.min(LONGEST_PAUSE_MS, 1000 * 2 ** (failures - 1)));
+          await pause(trouble === "signedOut" ? null : Math.min(LONGEST_PAUSE_MS, 1000 * 2 ** (attempts - 1)));
         }
       }
     }
     isSending = false;
+  }
+
+  /** An answer that was lost can have been a good one, so only the list tells. False if that cannot be read either. */
+  async function giveUp(next: Unsaved, code: ErrorCode): Promise<boolean> {
+    const list = await noticing(server.read()).catch(() => undefined);
+    if (list === undefined) return false;
+    if (!isMade(next.op, list)) refuse(next, code);
+    finish(list);
+    return true;
   }
 
   /** Says that it takes long, unless there is worse to say. */
@@ -131,8 +144,7 @@ export function createShoppingStore(server: ListServer) {
     // No screen shows it any more.
     if (stored !== undefined) stored = list;
     unsaved = unsaved.slice(1);
-    // All of them, as somebody can have corrected an amount more than once meanwhile.
-    if (list) unsaved = unsaved.map((next) => aimed(next, list));
+    if (list) unsaved = aimed(unsaved, list);
     publish();
   }
 
@@ -211,12 +223,4 @@ export function createShoppingStore(server: ListServer) {
       void read();
     },
   };
-}
-
-/** Taking a tick back can leave the other open item of the same food, and then that one is meant. */
-function aimed(next: Unsaved, { items }: ListView): Unsaved {
-  const { op, foodId } = next;
-  if (op.kind !== "set_state" || foodId === null || items.some(({ id }) => op.itemIds.includes(id))) return next;
-  const same = items.find((item) => item.foodId === foodId && item.state === "needed");
-  return same ? { ...next, op: { ...op, itemIds: [same.id] } } : next;
 }

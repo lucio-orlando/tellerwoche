@@ -129,6 +129,46 @@ describe("a tick", () => {
     fake.sent[3]!.answer(applied(bought("rest", { foodId: "food of reis", grams: 500 })));
     await settle();
   });
+
+  test("does not take the place of another one of the same food that waits as well", async () => {
+    const rice = (id: string, more: Partial<ListItem> = {}) => itemOf(id, { foodId: "food of reis", ...more });
+    store.enter(listOf([bought("reis"), rice("mehr-reis", { isExtra: true })]));
+    untick("reis");
+    tick("mehr-reis", 100);
+    tick("reis", 500);
+    fake.sent[0]!.answer(applied(rice("mehr-reis")));
+    await settle();
+    fake.sent[1]!.answer(applied(bought("mehr-reis", { foodId: "food of reis", grams: 100 }), rice("rest", { isExtra: true })));
+    await settle();
+    expect(fake.sent.slice(1).map(({ op }) => op)).toMatchObject([
+      { itemIds: ["mehr-reis"], grams: 100 },
+      { itemIds: ["rest"], grams: 500 },
+    ]);
+    fake.sent[2]!.answer(applied(bought("rest")));
+    await settle();
+    expect(store.getState().refusals).toEqual([]);
+  });
+
+  test("trades places with another one of the same food if the server has left that one", async () => {
+    const rice = (id: string, grams: number) => bought(id, { foodId: "food of reis", grams });
+    store.enter(listOf([rice("a", 10), rice("b", 20)]));
+    untick("a");
+    untick("b");
+    tick("a", 1);
+    tick("b", 2);
+    fake.sent[0]!.answer(applied(itemOf("a", { foodId: "food of reis" }), rice("b", 20)));
+    await settle();
+    fake.sent[1]!.answer(applied(itemOf("b", { foodId: "food of reis" })));
+    await settle();
+    fake.sent[2]!.answer(applied(rice("b", 1), itemOf("rest", { foodId: "food of reis" })));
+    await settle();
+    expect(fake.sent.slice(2).map(({ op }) => op)).toMatchObject([
+      { itemIds: ["b"], grams: 1 },
+      { itemIds: ["rest"], grams: 2 },
+    ]);
+    fake.sent[3]!.answer(applied(rice("b", 1), rice("rest", 2)));
+    await settle();
+  });
 });
 
 describe("own items", () => {
@@ -228,17 +268,60 @@ describe("without an answer", () => {
     expect(store.getState()).toMatchObject({ unsaved: 0, trouble: null });
   });
 
-  test("what the server fails at three times is taken back, and the next one goes", async () => {
+  const FAILED = new ServerProblem("failed", "unavailable");
+  /** Everything that is sent from now on fails in this way, one after the other. */
+  const failWith = async (...errors: Error[]) => {
+    for (const [i, error] of errors.entries()) {
+      fake.sent.at(-1)!.fail(error);
+      await vi.advanceTimersByTimeAsync(i < errors.length - 1 ? 10_000 : 0);
+    }
+  };
+
+  test("what the server fails at three times is taken back once the list shows it open, and the next one goes", async () => {
     tick("reis");
     tick("mehl");
-    for (const i of [0, 1, 2]) {
-      fake.sent[i]!.fail(new ServerProblem("failed", "unavailable"));
-      await vi.advanceTimersByTimeAsync(i < 2 ? 4000 : 0);
-    }
+    await failWith(FAILED, FAILED, FAILED);
+    expect(states()).toEqual(["reis bought 200", "mehl bought 200"]);
+    expect(store.getState().refusals).toEqual([]);
+    fake.reads[0]!.answer(listOf([itemOf("reis"), itemOf("mehl")]));
+    await settle();
     expect(states()).toEqual(["reis needed 200", "mehl bought 200"]);
     expect(store.getState()).toMatchObject({ unsaved: 1, refusals: [{ text: "reis", reason: "unavailable" }] });
     fake.sent[3]!.answer(applied(itemOf("reis"), bought("mehl")));
     await settle();
+  });
+
+  test("lost requests are no failures of the server, however many there are", async () => {
+    tick("reis");
+    await failWith(LOST, LOST, FAILED, LOST, FAILED, LOST);
+    expect(fake.reads).toHaveLength(0);
+    expect(store.getState()).toMatchObject({ unsaved: 1, trouble: "unreachable", refusals: [] });
+    store.wake();
+    await settle();
+    fake.sent.at(-1)!.answer(applied(bought("reis")));
+    await settle();
+  });
+
+  test("a change that is on the list after all has not failed", async () => {
+    tick("reis");
+    await failWith(FAILED, FAILED, FAILED);
+    fake.reads[0]!.answer(listOf([bought("reis"), itemOf("mehl")]));
+    await settle();
+    expect(store.getState()).toMatchObject({ unsaved: 0, trouble: null, refusals: [] });
+    expect(states()).toEqual(["reis bought 200", "mehl needed 200"]);
+  });
+
+  test("nobody hears of a failure as long as the list cannot be read either", async () => {
+    tick("reis");
+    await failWith(FAILED, FAILED, FAILED);
+    fake.reads[0]!.fail(LOST);
+    await settle();
+    expect(store.getState()).toMatchObject({ unsaved: 1, trouble: "unreachable", refusals: [] });
+    store.wake();
+    await settle();
+    fake.sent[3]!.answer({ result: "duplicate", list: listOf([bought("reis")]) });
+    await settle();
+    expect(store.getState()).toMatchObject({ unsaved: 0, refusals: [] });
   });
 });
 
