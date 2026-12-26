@@ -21,7 +21,15 @@ describe("larger packages than what is needed", () => {
     const onion = [{ unit: "stueck", grams: 110 }] as const;
     expect(packageSizes(220, onion)).toEqual([330, 440, 550]);
     expect(packageSizes(110, onion)).toEqual([220, 330, 440]);
-    expect(packageSizes(2200, onion)).toEqual([2310, 2420, 2530]);
+    expect(packageSizes(990, onion)).toEqual([1100, 1210, 1320]);
+  });
+
+  test("are the usual sizes for more pieces than anybody counts", () => {
+    expect(packageSizes(450, [{ unit: "stueck", grams: 15 }])).toEqual([500, 1000, 1500]);
+    // Twelve, thirteen and fourteen would be one number and two weights.
+    expect(packageSizes(165, [{ unit: "stueck", grams: 15 }])).toEqual([250, 500, 1000]);
+    expect(packageSizes(660, [{ unit: "stueck", grams: 55, isCounted: true }])).toEqual([715, 770, 825]);
+    expect(packageSizes(450, [{ unit: "stueck", grams: 15 }, { unit: "packung", grams: 300 }])).toEqual([600, 900, 1200]);
   });
 
   test("are packs with a whole number of pieces, and else pieces", () => {

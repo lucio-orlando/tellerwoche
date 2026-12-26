@@ -1,5 +1,6 @@
+import { MOST_PIECES } from "./display";
 import { sumGrams } from "./grams";
-import { pieceWeight, SPARE } from "./shop-amount";
+import { isCounted, pieceWeight, SPARE } from "./shop-amount";
 import type { Portion } from "./units";
 
 const USUAL_GRAMS = [50, 100, 250, 500, 1000, 1500, 2000, 2500, 5000, 10_000];
@@ -11,13 +12,14 @@ const SAME_PACKS = 1.1;
 
 /**
  * What somebody most likely buys who does not find exactly what is needed, in grams and always more: whole
- * packs or pieces if the household knows what one weighs, or else the usual sizes in a shop. What is counted in
- * pieces always comes in whole ones, so its packs only count if they hold whole ones as well.
+ * packs or pieces if the household knows what one weighs, or else the usual sizes in a shop, as for more pieces
+ * than anybody counts. What is counted in pieces always comes in whole ones, so its packs only count if they hold whole ones as well.
  */
 export function packageSizes(needed: number, portions: readonly Portion[]): number[] {
   const piece = pieceWeight(portions);
   const pack = packWeight(portions, piece);
-  if (pack === null && piece === null) return USUAL_GRAMS.filter((size) => size > needed * SAME).slice(0, MAX_OFFERS);
+  const isWeighed = piece === null || (Math.round(needed / piece) + MAX_OFFERS > MOST_PIECES && !isCounted(portions));
+  if (pack === null && isWeighed) return USUAL_GRAMS.filter((size) => size > needed * SAME).slice(0, MAX_OFFERS);
   const [each, next] = pack === null ? [piece!, Math.round(needed / piece!) + 1] : [pack, Math.floor((needed * SAME_PACKS) / pack) + 1];
   return Array.from({ length: MAX_OFFERS }, (_, more) => sumGrams([(next + more) * each]));
 }
