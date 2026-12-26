@@ -112,6 +112,7 @@ test("a recipe that nobody can plan is not offered, and says why", async ({ page
   await expect(link(page)).toHaveCount(0);
 
   await page.goto(`/?planen=${crypto.randomUUID()}`);
+  await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.week.current);
   await expect(sheet(page)).toHaveCount(0);
 });

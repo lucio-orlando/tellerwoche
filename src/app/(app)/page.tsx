@@ -15,6 +15,8 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
   if (await needsWelcome(ctx)) redirect("/willkommen");
   const recipeId = recipeAsked(await searchParams);
   const asked = recipeId ? await recipeToPlan(ctx, recipeId) : null;
+  // Without the recipe there is nothing to plan, and the address should not go on asking for it.
+  if (recipeId && !asked) redirect("/");
   // Its page says what is in the way.
   if (asked === "notReady") redirect(`/rezepte/${recipeId}`);
   return (
