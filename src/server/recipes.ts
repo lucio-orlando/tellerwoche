@@ -4,9 +4,9 @@ import { db } from "@/db/client";
 import { INGREDIENT_STATUSES, recipe, recipeIngredient } from "@/db/schema/recipes";
 import { MAX_AMOUNT } from "@/domain/ingredient-line";
 import { type Line, scale, sumLines, type Total } from "@/domain/nutrition";
-import { GRAMS, type Portion, type Quantity, toGrams, type Unit, UNITS } from "@/domain/units";
+import { GRAMS, isUnusualWeight, type Portion, type Quantity, toGrams, type Unit, UNITS } from "@/domain/units";
 import type { MemberCtx } from "./ctx";
-import { ConflictError, NotFoundError } from "./errors";
+import { ConflictError, NotFoundError, UnusualWeightError } from "./errors";
 import { getFoods, getPortions, savePortion, visibleFood, type WeighedFood } from "./foods";
 import { idInput } from "./ids";
 import { tidyLines } from "./import/html";
@@ -101,6 +101,8 @@ const ingredientInput = z.object({
   unit: z.enum(UNITS).nullable(),
   foodId: idInput.nullable(),
   grams: amount.nullish(),
+  /** After an `UnusualWeightError`, a person has confirmed the weight. */
+  isWeightSure: z.boolean().optional(),
   status: z.enum(INGREDIENT_STATUSES),
 });
 type Answer = z.infer<typeof ingredientInput>;
@@ -285,13 +287,16 @@ async function addLine(tx: Transaction, ctx: MemberCtx, recipeId: string, line: 
 
 /** What one unit weighs, if the answer says something new about it. */
 async function newPortion(ctx: MemberCtx, foodId: string, answer: Answer): Promise<Portion | null> {
-  const { quantity, grams } = answer;
+  const { quantity, grams, isWeightSure } = answer;
   const unit = answer.unit ?? "stueck";
   if (!quantity || !grams || GRAMS[unit] !== undefined) return null;
   // A weight that the app has calculated itself comes back unchanged.
-  const known = toGrams(quantity, unit, await getPortions(ctx, foodId));
+  const portions = await getPortions(ctx, foodId);
+  const known = toGrams(quantity, unit, portions);
   if (known !== null && Math.abs(known - grams) < 0.001) return null;
-  return { unit, grams: grams / ((quantity.min + quantity.max) / 2) };
+  const portion = { unit, grams: grams / ((quantity.min + quantity.max) / 2) };
+  if (!isWeightSure && isUnusualWeight(portion, portions)) throw new UnusualWeightError(unit, portion.grams);
+  return portion;
 }
 
 type LineRow = typeof recipeIngredient.$inferSelect;

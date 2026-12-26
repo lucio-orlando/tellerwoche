@@ -22,6 +22,14 @@ export function toGrams(quantity: Quantity, unit: Unit | null, portions: Portion
   return ((quantity.min + quantity.max) / 2) * each;
 }
 
+/** Whether a weight looks like a slip: over 5 kg for a piece or a pack, or far from the one that is known. */
+export function isUnusualWeight({ unit, grams }: Portion, portions: Portion[]): boolean {
+  const millilitres = MILLILITRES[unit];
+  const known = gramsOf(unit, portions);
+  const isTooHeavy = grams > (millilitres === undefined ? 5000 : 5 * millilitres);
+  return isTooHeavy || (known !== null && (grams > 5 * known || grams < known / 5));
+}
+
 export const isAmount = (amount: number) => Number.isFinite(amount) && amount >= 0;
 
 function gramsOf(unit: Unit, portions: Portion[]): number | null {

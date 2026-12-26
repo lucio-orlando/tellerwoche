@@ -124,6 +124,21 @@ describe("answering a line", () => {
     expect(await getPortions(neighbours, parsley)).not.toContainEqual({ unit: "packung", grams: 30 });
   });
 
+  test.each([
+    ["over 5 kg for one piece", "packung", 6000],
+    ["over 5 g for a millilitre", "dl", 600],
+    ["more than 5 times the stored weight", "bund", 151],
+    ["less than a fifth of it", "bund", 5],
+  ] as const)("a weight %s is asked about once, before it counts in all recipes", async (_name, unit, grams) => {
+    const id = await create([line("1 Petersilie", { quantity: one(1), unit, foodId: parsley, status: "ok" })]);
+    const change = { ...(await only(id)), status: "ok", grams } as const;
+    const before = await getPortions(home, parsley);
+    await expect(saveIngredient(home, id, change)).rejects.toMatchObject({ name: "UnusualWeightError", unit, grams });
+    expect([await getPortions(home, parsley), (await only(id)).version]).toEqual([before, 1]);
+    await saveIngredient(home, id, { ...change, isWeightSure: true });
+    expect((await only(id)).grams).toBeCloseTo(grams);
+  });
+
   test("a weight without an amount becomes the amount", async () => {
     const id = await create([line("Petersilie")]);
     await saveIngredient(home, id, { ...(await only(id)), ...answer, foodId: parsley, grams: 15 });

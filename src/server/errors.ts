@@ -1,3 +1,5 @@
+import type { Unit } from "@/domain/units";
+
 export class ForbiddenError extends Error {
   constructor() {
     super("Only the administrator may do this");
@@ -37,4 +39,16 @@ export function describeError(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
   // Node leaves the message empty when several addresses of a host refuse the connection.
   return error.message || ("code" in error ? String(error.code) : error.name);
+}
+
+/** A weight that would count in all recipes, and looks like a slip. Send it again with `isWeightSure`. */
+export class UnusualWeightError extends Error {
+  override name = "UnusualWeightError";
+  constructor(
+    readonly unit: Unit,
+    /** For one of this unit. */
+    readonly grams: number,
+  ) {
+    super("The weight is far from usual");
+  }
 }
