@@ -129,6 +129,24 @@ test("what was stored although the answer was lost is not added twice by trying 
   expect(await namesIn("food")).toEqual(["Zauberpulver"]);
 });
 
+test("what somebody adds after a lost answer is stored as well", async ({ page }) => {
+  await arrive(page);
+  await page.goto("/rezepte/neu/selbst");
+  await page.getByLabel(t.recipeForm.title).fill("Fladen");
+  await page.getByLabel(t.recipeForm.ingredients).fill("400 g Mehl");
+  await loseNextAnswer(page);
+  await page.getByRole("button", { name: t.recipeForm.submit }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.noConnection);
+  await page.getByLabel(t.recipeForm.ingredients).fill("400 g Mehl\nSalz");
+  await page.getByLabel(t.recipeForm.steps).fill("Kneten.");
+  await page.getByRole("button", { name: t.recipeForm.submit }).click();
+  await expect(page).toHaveURL(/pruefen/);
+  const id = /rezepte\/([^/]+)/.exec(page.url())![1]!;
+  const { ingredients, steps } = await getRecipe(kitchen.ctx, id);
+  expect(ingredients.map(({ originalLine }) => originalLine)).toEqual(["400 g Mehl", "Salz"]);
+  expect(steps).toEqual(["Kneten."]);
+});
+
 test("one's own change whose answer was lost is not called somebody else's", async ({ page }) => {
   const id = await importRecipe(kitchen.ctx, LEEK_PIE);
   await arrive(page);

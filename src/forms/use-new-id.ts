@@ -8,14 +8,14 @@ import type { FormAction, FormState } from "./form-state";
  * For a form that adds something: sends an ID along, as `newId`, under which the server stores it. If an answer
  * is lost, nobody knows whether it was stored. Trying again then sends the same ID, and nothing is added twice.
  *
- * `about` is the field that says what is added. With another text there, such as another link, it is something else,
- * and after a success, the same once more is meant. Both get an ID of their own.
+ * Whatever was changed since gets an ID of its own, or the change would be lost without a word: two of something can
+ * be seen, and one removed. After a success, the same once more is meant, also with its own.
  */
-export function useNewId<S extends FormState>(action: FormAction<S>, about: string): FormAction<S> {
-  const sent = useRef<{ text: unknown; id: string }>(null);
+export function useNewId<S extends FormState>(action: FormAction<S>): FormAction<S> {
+  const sent = useRef<{ typed: string; id: string }>(null);
   return async (previous, form) => {
-    const text = form.get(about);
-    const mine = { text, id: sent.current?.text === text ? sent.current.id : newId() };
+    const typed = typedIn(form);
+    const mine = { typed, id: sent.current?.typed === typed ? sent.current.id : newId() };
     sent.current = mine;
     form.set("newId", mine.id);
     const state = await action(previous, form);
@@ -24,3 +24,6 @@ export function useNewId<S extends FormState>(action: FormAction<S>, about: stri
     return state;
   };
 }
+
+/** Everything in the form but what is added to it on the way, see also `useForPage`. */
+const typedIn = (form: FormData) => JSON.stringify([...form].filter(([name]) => name !== "person" && name !== "newId"));

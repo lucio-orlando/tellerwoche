@@ -8,7 +8,7 @@ import { addPersonAction } from "./actions";
 
 export function AddPersonForm() {
   const { t } = useI18n();
-  const add = useNewId(addPersonAction, "name");
+  const add = useNewId(addPersonAction);
   return (
     <ActionForm action={add} submit={t.people.addSubmit}>
       {/* Not `NameField`, which would suggest one's own name. */}

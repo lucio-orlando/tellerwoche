@@ -14,7 +14,7 @@ export function AddLine({ recipeId, onAdded }: { recipeId: string; onAdded: (id:
     const state = await addIngredientAction(previous, form);
     if (state.id) onAdded(state.id);
     return state;
-  }, "originalLine");
+  });
   return (
     <Section title={t.review.addTitle}>
       <ActionForm action={add} submit={t.review.add}>

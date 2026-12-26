@@ -11,7 +11,7 @@ import { ServingsField, StepsField, TitleField } from "../../recipe-fields";
 
 export function WriteForm() {
   const { t } = useI18n();
-  const [state, write, isPending, isLate] = useFormAction(useNewId(writeRecipeAction, "title"), {});
+  const [state, write, isPending, isLate] = useFormAction(useNewId(writeRecipeAction), {});
   return (
     <form action={write}>
       <FormBody state={state} pending={isPending} isLate={isLate} submit={t.recipeForm.submit}>

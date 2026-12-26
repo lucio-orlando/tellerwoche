@@ -23,8 +23,8 @@ const importShortText: FormAction = async (previous, form) => {
 /** A link first. If a page cannot be read, its text can be pasted below, and the link stays with it. */
 export function ImportForms() {
   const { t } = useI18n();
-  const [linkState, importLink, isOpening, isLinkLate] = useFormAction(useNewId(importLinkAction, "link"), {});
-  const [textState, importText, isReading, isTextLate] = useFormAction(useNewId(importShortText, "text"), {});
+  const [linkState, importLink, isOpening, isLinkLate] = useFormAction(useNewId(importLinkAction), {});
+  const [textState, importText, isReading, isTextLate] = useFormAction(useNewId(importShortText), {});
   const source = linkState.error === "pageUnsafe" ? "" : (linkState.values?.link ?? "");
   return (
     <>
