@@ -6,7 +6,8 @@ import { db } from "@/db/client";
 import { household, person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { addDays, daysOf } from "@/domain/dates";
-import { suggestShares } from "@/domain/portions";
+import { keepLeftovers } from "@/domain/meal";
+import { suggestShares, validateShares } from "@/domain/portions";
 import type { MemberCtx } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { createFood, updateFoodPrefs } from "@/server/foods";
@@ -24,6 +25,7 @@ import {
   RecipeArchivedError,
   saveMeal,
 } from "@/server/plan";
+import { leaveMeals } from "@/server/meal-shares";
 import { archiveRecipe, getRecipe, saveIngredient, saveRecipe } from "@/server/recipes";
 import { seeded } from "../unit/seeded";
 import { startDatabase, whileLocked } from "./auth-helpers";
@@ -363,6 +365,70 @@ describe("leftovers", () => {
   });
 });
 
+describe("a dish that gives way to a planned leftover", () => {
+  let source: string;
+  let rest: string;
+  const shares = () => sharesOf(source);
+
+  // Everybody has less than the app would suggest, as after the removal of a person.
+  beforeEach(async () => {
+    source = await plan(home, { date: TODAY, recipeId: dish, eaters: [anna, beat], servingsToCook: 4, manualShares: byHand({ [anna]: 1000, [beat]: 1000 }, 8000) });
+    rest = await saveMeal(home, leftover(source, { [anna]: 8000 }));
+    await db.update(plannedMeal).set({ sharesByHand: false }).where(eq(plannedMeal.id, source));
+  });
+
+  test("is split again when the leftover is deleted, becomes smaller or comes from another dish", async () => {
+    await saveMeal(home, { ...leftover(source, { [anna]: 6000 }), id: rest, version: 1 });
+    expect(await shares()).toEqual({ [anna]: 2000, [beat]: 2000 });
+    const other = await planWithRest();
+    await saveMeal(home, { ...leftover(other, { [anna]: 5000 }), id: rest, version: 2 });
+    expect(await shares()).toEqual({ [anna]: 2500, [beat]: 2500 });
+    expect(await mealOf(home, source, TODAY)).toMatchObject({ leftoverShare: 5000, leftoverTaken: 0, version: 1 });
+  });
+
+  test("is split again when the leftover is deleted", async () => {
+    await deleteMeal(home, rest, { withLeftovers: false });
+    expect(await shares()).toEqual({ [anna]: 2500, [beat]: 2500 });
+  });
+
+  test.each<[string, () => Promise<unknown>]>([
+    ["split by hand", () => db.update(plannedMeal).set({ sharesByHand: true }).where(eq(plannedMeal.id, source))],
+    ["settled", () => settle(source, {})],
+    ["in the past", () => db.update(plannedMeal).set({ date: YESTERDAY }).where(eq(plannedMeal.id, source))],
+  ])("stays as it is when it is %s", async (_name, prepare) => {
+    await prepare();
+    await deleteMeal(home, rest, { withLeftovers: false });
+    expect(await shares()).toEqual({ [anna]: 1000, [beat]: 1000 });
+  });
+
+  test("two leftovers that change places do not block each other", async () => {
+    const other = await planWithRest();
+    const second = await saveMeal(home, leftover(other, { [beat]: 1000 }));
+    const [first] = [source, other].sort();
+    let results: Promise<unknown>[] = [];
+    await whileLocked(sql`select 1 from planned_meal where id = ${first!} for update`, async (waiting) => {
+      results = [outcome(saveMeal(home, { ...leftover(other, { [anna]: 1000 }), id: rest, version: 1 }))];
+      await waiting(1);
+      results.push(outcome(saveMeal(home, { ...leftover(source, { [beat]: 1000 }), id: second, version: 1 })));
+      await waiting(2);
+    });
+    expect(await Promise.all(results)).toEqual(["done", "done"]);
+    expect(await shares()).toEqual({ [anna]: 2500, [beat]: 2500 });
+  });
+
+  test("a leftover that moves to another dish while somebody deletes it stays", async () => {
+    const other = await planWithRest();
+    let results: Promise<unknown>[] = [];
+    await whileLocked(sql`select 1 from planned_meal where id = ${rest} for update`, async (waiting) => {
+      results = [outcome(saveMeal(home, { ...leftover(other, { [anna]: 1000 }), id: rest, version: 1 }))];
+      await waiting(1);
+      results.push(outcome(deleteMeal(home, rest, { withLeftovers: false })));
+      await waiting(2);
+    });
+    expect(await Promise.all(results)).toEqual(["done", expect.any(ConflictError)]);
+  });
+});
+
 describe("deleting", () => {
   test("a dish with leftovers asks first, and then takes them along", async () => {
     const source = await planWithRest();
@@ -622,6 +688,74 @@ describe("the lines for the shopping list", () => {
       expect(eaten).toBeCloseTo((bought * (10_000 - guestShare - leftoverShare)) / 10_000, 6);
     }
   });
+});
+
+describe("random changes", () => {
+  const STEPS = 250;
+
+  test("never lose a point of a dish, and always leave the split that the goals suggest", async () => {
+    const random = seeded(31);
+    const upTo = (max: number) => Math.floor(random() * (max + 1));
+    const pick = <T>(items: T[]): T => items[upTo(items.length - 1)]!;
+    const people = [anna, beat, await newPerson(home, "Cleo"), await newPerson(home, "Dani")];
+    const some = () => people.filter(() => upTo(2) > 0);
+    const replace = async (i: number) => {
+      const id = people[i]!;
+      await db.transaction(async (tx) => {
+        await tx.update(person).set({ removedAt: new Date() }).where(eq(person.id, id));
+        await leaveMeals(tx, home.householdId, id);
+      });
+      people[i] = await newPerson(home, "Neu", 1000 + upTo(2000));
+    };
+    const days = daysOf(addDays(TODAY, -2), addDays(TODAY, 4));
+    const refusals = [NotEnoughLeftError, LeftoverTooEarlyError, HasLeftoversError];
+    let done = 0;
+    for (let step = 0; step < STEPS; step++) {
+      const rows = await db.select().from(plannedMeal);
+      const [dishes, rests] = [rows.filter(({ type }) => type === "recipe"), rows.filter(({ type }) => type === "leftover")];
+      const planDish = (stored?: { id: string; version: number }) => {
+        const eaters = some();
+        const parts = eaters.map(() => upTo(Math.floor(10_000 / (eaters.length + 1))));
+        const left = 10_000 - parts.reduce((sum, part) => sum + part, 0);
+        const manualShares = upTo(2) ? undefined : byHand(Object.fromEntries(eaters.map((id, i) => [id, parts[i]!])), left);
+        const guests = manualShares ? 0 : upTo(2);
+        return plan(home, { ...stored, date: pick(days), recipeId: dish, eaters, guests, servingsToCook: (1 + upTo(800)) / 100, manualShares });
+      };
+      const planRest = (stored?: { id: string; version: number }) =>
+        saveMeal(home, { ...leftover(pick(dishes).id, { [pick(people)]: 1 + upTo(5000) }, pick(days)), ...stored });
+      const version = ({ id, version }: { id: string; version: number }) => ({ id, version });
+      const moves = [
+        () => planDish(),
+        () => saveGoals(asAdmin(), pick(people), { ...NO_GOALS, kcal: upTo(3) ? 1200 + upTo(2000) : null }),
+        () => replace(upTo(people.length - 1)),
+        ...(dishes.length ? [() => planDish(version(pick(dishes))), () => planRest(), () => planRest()] : []),
+        ...(rests.length ? [() => planRest(version(pick(rests)))] : []),
+        ...(rows.length ? [() => deleteMeal(home, pick(rows).id, { withLeftovers: upTo(1) === 1 })] : []),
+      ];
+      const result = await outcome(pick(moves)());
+      if (result === "done") done++;
+      else expect(refusals.some((refusal) => result instanceof refusal), String(result)).toBe(true);
+      await checkDishes();
+    }
+    expect(done).toBeGreaterThan(STEPS / 2);
+  });
+
+  async function checkDishes() {
+    const goals = new Map((await db.select().from(person)).map(({ id, goalKcal }) => [id, goalKcal]));
+    const [rows, all] = [await db.select().from(plannedMeal), await db.select().from(mealShare)];
+    const of = (mealId: string) => all.filter((row) => row.mealId === mealId);
+    for (const { id, type, date, sharesByHand, guests, servingsToCook, guestShare, leftoverShare } of rows) {
+      if (type !== "recipe") continue;
+      const shares = Object.fromEntries(of(id).map(({ personId, share }) => [personId, share!]));
+      const taken = rows.filter(({ sourceMealId }) => sourceMealId === id).flatMap((rest) => of(rest.id)).reduce((sum, { share }) => sum + share!, 0);
+      const stored = { shares, guestShare: guestShare!, leftoverShare: leftoverShare! };
+      expect(validateShares({ ...stored, shares: Object.values(shares) })).toBe(true);
+      expect(taken).toBeLessThanOrEqual(stored.leftoverShare);
+      if (sharesByHand || date < TODAY) continue;
+      const eaters = Object.keys(shares).map((personId) => ({ personId, kcalGoal: goals.get(personId)! }));
+      expect(stored).toEqual(keepLeftovers(suggestShares({ eaters, guests: guests!, servingsToCook: servingsToCook! }), taken));
+    }
+  }
 });
 
 describe("the day", () => {

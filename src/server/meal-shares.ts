@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { todayInZurich } from "@/domain/dates";
@@ -12,14 +12,19 @@ import type { Transaction } from "./session";
 export type Eater = { personId: string; kcalGoal: number | null };
 
 /**
- * The people of the household among these, with their goals. Until the transaction ends, nobody can
- * change a goal or remove one of them, or their share would be out of date from the start.
+ * The people of the household among these, with their goals, also those who were removed: past meals keep
+ * them. Until the transaction ends, nobody can change a goal or remove one of them, or their share would be
+ * out of date from the start.
  */
-export function lockEaters(tx: Transaction, householdId: string, personIds: string[]): Promise<Eater[]> {
+export function lockEaters(
+  tx: Transaction,
+  householdId: string,
+  personIds: string[],
+): Promise<(Eater & { isRemoved: boolean })[]> {
   return tx
-    .select({ personId: person.id, kcalGoal: person.goalKcal })
+    .select({ personId: person.id, kcalGoal: person.goalKcal, isRemoved: sql<boolean>`${person.removedAt} is not null` })
     .from(person)
-    .where(and(eq(person.householdId, householdId), inArray(person.id, personIds), isNull(person.removedAt)))
+    .where(and(eq(person.householdId, householdId), inArray(person.id, personIds)))
     .orderBy(asc(person.id))
     .for("share");
 }

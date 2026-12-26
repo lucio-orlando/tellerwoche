@@ -1,0 +1,131 @@
+import { and, eq, ne, sql } from "drizzle-orm";
+import { mealShare, plannedMeal } from "@/db/schema/plan";
+import { recipe } from "@/db/schema/recipes";
+import { keepLeftovers } from "@/domain/meal";
+import { leftoverAvailable, suggestShares } from "@/domain/portions";
+import type { MemberCtx } from "./ctx";
+import { NotFoundError } from "./errors";
+import type { MealOf } from "./meal-input";
+import type { Eater } from "./meal-shares";
+import type { EaterView, MealRow } from "./planned-meals";
+import type { Transaction } from "./session";
+
+// The rules for planning a dish and what is left of it. Callers have locked the dish.
+
+/** Leftovers of this dish are planned. They can only go together with it. */
+export class HasLeftoversError extends Error {
+  constructor(readonly count: number) {
+    super("Leftovers of this meal are planned");
+  }
+}
+
+/** Of the dish, `leftoverShare` is left over, and `taken` is planned already. Both are basis points. */
+export class NotEnoughLeftError extends Error {
+  constructor(readonly leftoverShare: number, readonly taken: number) {
+    super("Not enough is left over");
+  }
+}
+
+/** Nothing is left of a dish before the day on which it is cooked. */
+export class LeftoverTooEarlyError extends Error {
+  constructor() {
+    super("The leftover is planned before the dish");
+  }
+}
+
+/** Nobody has said yet for how many people the recipe is. */
+export class NoServingsError extends Error {
+  constructor() {
+    super("The recipe has no servings");
+  }
+}
+
+export class RecipeArchivedError extends Error {
+  constructor() {
+    super("The recipe is archived");
+  }
+}
+
+/** A meal before a change, with whoever eats it. */
+export type StoredMeal = MealRow & { eaters: EaterView[] };
+
+type EaterRow = Pick<typeof mealShare.$inferInsert, "personId" | "share" | "grams">;
+/** What is stored of one type of meal: its own columns, and who eats what. */
+export type Parts = { columns: Partial<typeof plannedMeal.$inferInsert>; eaters: EaterRow[] };
+
+export async function planLeftover(
+  tx: Transaction,
+  { date, sourceMealId, shares }: MealOf<"leftover">,
+  source: MealRow,
+  stored: StoredMeal | undefined,
+): Promise<Parts> {
+  const leftoverShare = source.status === "skipped" ? 0 : source.leftoverShare!;
+  if (date < source.date) throw new LeftoverTooEarlyError();
+  const { taken } = await leftoversOf(tx, sourceMealId, stored?.id);
+  const wanted = Object.values(shares).reduce((sum, part) => sum + part, 0);
+  if (wanted > leftoverAvailable(leftoverShare, [taken])) throw new NotEnoughLeftError(leftoverShare, taken);
+  return { columns: { sourceMealId }, eaters: withShares(shares) };
+}
+
+/** What the people at the table decide about a dish. */
+type Table = Pick<MealOf<"recipe">, "guests" | "servingsToCook" | "manualShares"> & { eaters: Eater[] };
+
+export async function planRecipe(
+  tx: Transaction,
+  ctx: MemberCtx,
+  { date, recipeId, servingsToCook, guests, manualShares }: MealOf<"recipe">,
+  eaters: Eater[],
+  stored: StoredMeal | undefined,
+): Promise<Parts> {
+  const table = { eaters, guests, servingsToCook, manualShares };
+  const [found] = await tx
+    .select({ servings: recipe.servings, archivedAt: recipe.archivedAt })
+    .from(recipe)
+    .where(and(eq(recipe.id, recipeId), eq(recipe.householdId, ctx.householdId)));
+  if (!found) throw new NotFoundError();
+  if (found.archivedAt && stored?.recipeId !== recipeId) throw new RecipeArchivedError();
+  if (!found.servings) throw new NoServingsError();
+  const { taken, firstDate } = stored ? await leftoversOf(tx, stored.id) : NO_LEFTOVERS;
+  if (firstDate && firstDate < date) throw new LeftoverTooEarlyError();
+
+  const portions = manualShares ?? suggestShares(table);
+  const lacking = taken - portions.leftoverShare;
+  if (lacking > 0 && !givesWay(lacking, table, stored)) throw new NotEnoughLeftError(portions.leftoverShare, taken);
+  const { shares, guestShare, leftoverShare } = keepLeftovers(portions, taken);
+  return {
+    columns: { recipeId, servingsToCook, guests, guestShare, leftoverShare, sharesByHand: manualShares !== undefined },
+    eaters: withShares(shares),
+  };
+}
+
+/**
+ * Whether a suggested split gives way to leftovers that are planned already. It can be a point short because
+ * it is rounded. It can also be further off since a person was removed, and that must not keep anybody from
+ * changing the day, as long as the same amount is cooked for as many people.
+ */
+function givesWay(lacking: number, { eaters, guests, servingsToCook, manualShares }: Table, stored: StoredMeal | undefined): boolean {
+  if (manualShares) return false;
+  if (lacking === 1) return true;
+  if (stored?.sharesByHand !== false || stored.servingsToCook !== servingsToCook) return false;
+  return stored.eaters.length + stored.guests! === eaters.length + guests;
+}
+
+type Leftovers = { count: number; taken: number; firstDate: string | null };
+const NO_LEFTOVERS: Leftovers = { count: 0, taken: 0, firstDate: null };
+
+/** What is planned of the leftovers of a dish, without one that is being changed. */
+export async function leftoversOf(tx: Transaction, sourceId: string, exceptId?: string): Promise<Leftovers> {
+  const [found] = await tx
+    .select({
+      count: sql<number>`count(distinct ${plannedMeal.id})::int`,
+      taken: sql<number>`coalesce(sum(${mealShare.share}), 0)::int`,
+      firstDate: sql<string | null>`min(${plannedMeal.date})::text`,
+    })
+    .from(plannedMeal)
+    .leftJoin(mealShare, eq(mealShare.mealId, plannedMeal.id))
+    .where(and(eq(plannedMeal.sourceMealId, sourceId), exceptId ? ne(plannedMeal.id, exceptId) : undefined));
+  return found!;
+}
+
+const withShares = (shares: Record<string, number>): EaterRow[] =>
+  Object.entries(shares).map(([personId, part]) => ({ personId, share: part }));
