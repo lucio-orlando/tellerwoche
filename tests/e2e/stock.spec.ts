@@ -242,6 +242,8 @@ test("a typed amount is not dropped without a word", async ({ page }) => {
 test("the last changes can be taken back, and say why not", async ({ page }) => {
   await check("Teigwaren", 1000);
   await recordChange(kitchen.ctx, { reason: "bought", foodId: await foodNamed("Teigwaren"), grams: 500 });
+  // Dinner ends at nine. Later than that, a check of just now would have seen the stock without it.
+  await db`update stock_change set at = at - interval '1 day'`;
   const recipes = await cookbook(kitchen.ctx);
   const meal = { type: "recipe", date: todayInZurich(), slot: "abendessen", recipeId: recipes.magronen, eaters: [kitchen.anna], guests: 0, servingsToCook: 4 } satisfies MealInput;
   await mark(kitchen.ctx, await saveMeal(kitchen.ctx, meal), "cooked");
