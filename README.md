@@ -363,3 +363,11 @@ docker compose exec app node reset-admin.mjs anna@example.ch
 If the phone with the two-factor codes and the recovery codes are both lost, add `--disable-two-factor`. It also turns two-factor sign-in off and signs out all of this person's devices.
 
 Everyone else gets such a link from an administrator, under Settings → People.
+
+**This means that an administrator can get into any account of the household.** Whoever creates such a link can also open it, set a password and sign in as that person, once they have turned off two-factor sign-in there if it is on. They would then see what the app shows to nobody else, such as hidden goals and weight entries. Give admin rights only to people whom everybody trusts with that.
+
+What the person is told:
+
+- Their old password no longer works, and all their devices are signed out.
+- After the next sign-in, the app says who created the link and when, until somebody presses "Got it". That can also be the administrator, if they sign in first.
+- For 90 days, the link, the new password and the sign-ins are listed under Settings → Activity, for the person and for all administrators. Nobody can remove them there.
