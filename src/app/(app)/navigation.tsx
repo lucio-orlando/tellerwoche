@@ -29,13 +29,13 @@ export function Navigation() {
             <Link
               href={href}
               aria-current={path === href || path === also || path.startsWith(`${href}/`) ? "page" : undefined}
-              className="group grid min-h-16 grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-0.5 py-1 font-medium text-muted hover:text-ink aria-[current]:text-enamel wide:flex wide:min-h-12 wide:items-center wide:justify-start wide:gap-3 wide:rounded-control wide:px-3 wide:aria-[current]:bg-enamel-soft"
+              className="group grid min-h-16 grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-0.5 py-1 font-medium text-muted hover:text-ink aria-[current]:text-ink wide:flex wide:min-h-12 wide:items-center wide:justify-start wide:gap-3 wide:rounded-field wide:px-3 wide:aria-[current]:bg-quiet"
             >
-              <span className="grid w-full max-w-13 place-items-center rounded-full py-1 group-aria-[current]:bg-enamel-soft wide:w-auto wide:p-0">
+              <span className="grid w-full max-w-13 place-items-center rounded-full py-1 group-aria-[current]:bg-quiet wide:w-auto wide:p-0">
                 <Icon className="size-5" aria-hidden="true" />
               </span>
               {/* As large as the longest five words fit beside each other. */}
-              <span className="px-[0.5cqi] text-[min(0.875rem,5.5cqi)] whitespace-nowrap [font-stretch:80%] wide:p-0 wide:text-base wide:[font-stretch:100%]">
+              <span className="px-[0.5cqi] text-[min(var(--text-nav),4.6cqi)] whitespace-nowrap wide:p-0 wide:text-base">
                 {t.navigation[name]}
               </span>
             </Link>

@@ -56,7 +56,7 @@ function ConnectApp({ uri, secret, onCodes }: OnCodes & { uri: string; secret: s
           <dl className="grid gap-1.5">
             <dt className="font-semibold">{t.twoFactor.secret}</dt>
             {/* In groups of four, as it may have to be typed on another device. */}
-            <dd className="rounded-control bg-ground px-4 py-3 font-medium">{secret.match(/.{1,4}/g)?.join(" ")}</dd>
+            <dd className="rounded-field bg-quiet px-4 py-3 font-medium">{secret.match(/.{1,4}/g)?.join(" ")}</dd>
           </dl>
           <CopyButton text={secret} />
         </div>

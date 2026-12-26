@@ -32,14 +32,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
                 {t.actions.skipToContent}
               </a>
             </div>
-            <header className="sticky bottom-0 z-10 order-last border-t-2 border-rim bg-surface pr-safe-0 pb-safe-0 pl-safe-0 wide:top-0 wide:order-first wide:h-dvh wide:border-t-0 wide:border-r-2 wide:pt-safe-0 wide:pr-0">
+            <header className="sticky bottom-0 z-10 order-last border-t-2 border-line bg-ground pr-safe-0 pb-safe-0 pl-safe-0 wide:top-0 wide:order-first wide:h-dvh wide:border-t-0 wide:border-r-2 wide:pt-safe-0 wide:pr-0">
               <Notes>
                 <StockNote />
                 <TroubleNote />
                 <ScanNote />
               </Notes>
               <div className="wide:w-60 wide:p-4">
-                <div className="hidden px-3 pt-2 pb-8 text-enamel wide:block">
+                <div className="hidden px-3 pt-2 pb-8 text-ink wide:block">
                   <Logo />
                 </div>
                 <Navigation />

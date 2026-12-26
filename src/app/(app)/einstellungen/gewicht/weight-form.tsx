@@ -50,7 +50,7 @@ export function WeightForm({ weighings, today, send, onDone }: WeightFormProps) 
               <button
                 type="button"
                 onClick={() => setIsDayOpen(true)}
-                className="inline-flex min-h-11 items-center rounded-control font-semibold text-enamel underline underline-offset-4"
+                className="inline-flex min-h-11 items-center rounded-field font-semibold text-ink underline underline-offset-4"
               >
                 {t.weight.otherDay}
               </button>

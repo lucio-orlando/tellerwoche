@@ -17,7 +17,7 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () =
     <FocusedStep>
       <LeaveGuard />
       <Section title={t.twoFactor.codes} text={t.twoFactor.codesText}>
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-control bg-ground px-4 py-3 font-medium tabular-nums">
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-field bg-quiet px-4 py-3 font-medium tabular-nums">
           {codes.map((code) => (
             <li key={code}>{code}</li>
           ))}

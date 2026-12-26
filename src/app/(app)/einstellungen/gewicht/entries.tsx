@@ -82,7 +82,7 @@ export function Entries({ weighings, today, send, onDone, focusAfter }: EntriesP
                     id={idOf(entry.day)}
                     type="button"
                     onClick={() => setOpened(entry)}
-                    className="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-4 px-4 py-2 text-left -outline-offset-4 hover:bg-enamel-soft wide:px-5"
+                    className="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-4 px-4 py-2 text-left -outline-offset-4 hover:bg-quiet wide:px-5"
                   >
                     <span suppressHydrationWarning className="first-letter:uppercase">
                       {day}

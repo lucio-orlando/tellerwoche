@@ -10,7 +10,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
   const { t } = await getI18n();
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr] wide:grid-cols-2 wide:grid-rows-1">
-      <header className="flex items-center gap-3 bg-panel pt-safe-3 pr-safe-4 pb-3 pl-safe-4 text-plate wide:grid wide:grid-rows-[1fr_auto_1fr] wide:justify-items-center wide:pt-safe-10 wide:pr-10 wide:pb-safe-10 wide:pl-safe-10">
+      <header className="flex items-center gap-3 bg-quiet pt-safe-3 pr-safe-4 pb-3 pl-safe-4 wide:grid wide:grid-rows-[1fr_auto_1fr] wide:justify-items-center wide:pt-safe-10 wide:pr-10 wide:pb-safe-10 wide:pl-safe-10">
         <TodayPlate />
         <p className="text-lg font-bold wide:row-start-1 wide:self-start wide:justify-self-start">{APP_NAME}</p>
       </header>

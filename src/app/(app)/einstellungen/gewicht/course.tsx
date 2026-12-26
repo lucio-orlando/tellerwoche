@@ -30,8 +30,8 @@ export function Course({ weighings, today }: CourseProps) {
           </p>
         ) : (
           <>
-            <p className="flex flex-wrap items-baseline gap-x-2 font-bold tabular-nums [font-stretch:80%]">
-              <span className="text-xl @min-[14rem]:text-display">{kilos(average, locale)}</span>{" "}
+            <p className="flex flex-wrap items-baseline gap-x-2 font-bold tabular-nums">
+              <span className="text-xl">{kilos(average, locale)}</span>{" "}
               <span className="text-lg">{t.weight.kg}</span>
             </p>
             {change !== null && <p className="mt-1 text-muted">{changeText(change, i18n)}</p>}
@@ -80,7 +80,7 @@ function Chart({ chart, period, today }: { chart: WeightChart | null; period: Pe
         <svg role="img" aria-label={text} suppressHydrationWarning className="h-48 w-full overflow-visible">
           {ticks.map((grams, i) => {
             const y = `${(i * 100) / (ticks.length - 1)}%`;
-            return <line key={grams} x1="0" x2="100%" y1={y} y2={y} strokeWidth="2" className="stroke-ground" />;
+            return <line key={grams} x1="0" x2="100%" y1={y} y2={y} strokeWidth="2" className="stroke-line" />;
           })}
           {dots.map(({ x, y }) => (
             <circle key={x} cx={`${x}%`} cy={`${y}%`} r={isYear ? 2.25 : 3} className="fill-outline" />
@@ -94,7 +94,7 @@ function Chart({ chart, period, today }: { chart: WeightChart | null; period: Pe
                 strokeWidth="3"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="fill-none stroke-enamel"
+                className="fill-none stroke-ink"
               />
             ))}
           </svg>
@@ -128,7 +128,7 @@ function Key({ hasLine }: { hasLine: boolean }) {
       </span>
       {hasLine && (
         <span className="flex items-center gap-2">
-          <svg viewBox="0 0 20 3" className="h-[3px] w-5 shrink-0 fill-enamel" aria-hidden="true">
+          <svg viewBox="0 0 20 3" className="h-[3px] w-5 shrink-0 fill-ink" aria-hidden="true">
             <rect width="20" height="3" rx="1.5" />
           </svg>
           {t.weight.line}

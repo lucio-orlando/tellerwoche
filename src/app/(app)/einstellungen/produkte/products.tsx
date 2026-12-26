@@ -68,7 +68,7 @@ function ProductRow({ product, onOpen }: { product: ProductView; onOpen: () => v
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-h-16 w-full items-center gap-4 px-4 py-3 text-left -outline-offset-4 hover:bg-enamel-soft wide:px-5"
+        className="flex min-h-16 w-full items-center gap-4 px-4 py-3 text-left -outline-offset-4 hover:bg-quiet wide:px-5"
       >
         <span className="min-w-0 grow">
           <span className="block font-semibold">{product.name}</span>

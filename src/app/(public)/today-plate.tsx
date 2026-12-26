@@ -8,9 +8,9 @@ export async function TodayPlate() {
   const { locale } = await getI18n();
   const today = new Date();
   return (
-    <div className="grid size-16 shrink-0 place-items-center rounded-full bg-plate p-0.5 text-rim *:col-start-1 *:row-start-1 wide:row-start-2 wide:size-88 wide:p-1.5">
-      <Plate day={weekdayOf(today)} className="size-full" />
-      <p className="font-bold first-letter:uppercase wide:text-display">
+    <div className="grid size-16 shrink-0 place-items-center rounded-full bg-ground p-0.5 *:col-start-1 *:row-start-1 wide:row-start-2 wide:size-88 wide:p-1.5">
+      <Plate day={weekdayOf(today)} className="size-full text-outline" />
+      <p className="font-bold first-letter:uppercase wide:text-xl">
         {formatDate(today, locale, { weekday: "short" })}
       </p>
     </div>
