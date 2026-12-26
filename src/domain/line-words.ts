@@ -22,7 +22,7 @@ const PREPARED = setOf(
   `fein grob dünn dick schräg quer längs weich kalt warm lauwarm heiss flüssig zimmerwarm gekühlt kühlschrankkalt reif
    gehackt geschnitten gewürfelt gerieben geraffelt geraspelt gehobelt geschält gewaschen gerüstet geputzt halbiert
    geviertelt gepresst zerdrückt zerkleinert zerlassen zerpflückt zerzupft gezupft geschmolzen verquirlt verklopft
-   geschlagen gesiebt entkernt entsteint entstielt gemörsert gespült abgespült abgebraust aufgetaut gestrichen getrennt
+   geschlagen gesiebt sieben entkernt entsteint entstielt gemörsert gespült abgespült abgebraust aufgetaut gestrichen getrennt
    festkochend mehligkochend
    finely roughly coarsely thinly freshly lightly softened cold warm melted chopped diced sliced minced crushed grated
    peeled washed trimmed halved quartered cubed shredded beaten sifted pitted deseeded seeded torn rinsed thawed separated cut needed
