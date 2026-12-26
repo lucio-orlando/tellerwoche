@@ -27,5 +27,6 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --start-interval=2s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
-# Needs the migrated database and the foods, which the service "prepare" in compose.yaml takes care of.
-CMD ["node", "server.js"]
+# The service "prepare" in compose.yaml migrates the database and loads the foods. This only checks that
+# it has done so. With exec, the server gets the signals of Docker.
+CMD ["sh", "-c", "node migrate.mjs --check && exec node server.js"]

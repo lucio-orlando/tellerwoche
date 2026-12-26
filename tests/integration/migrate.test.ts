@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { isUpToDate } from "@/db/migrate";
 import { createTestDatabase } from "./database";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -22,6 +23,17 @@ test("nothing is backed up before the very first migration", async () => {
   const fresh = await createTestDatabase("drizzle", { beforeUpdate });
   await fresh.drop();
   expect(beforeUpdate).not.toHaveBeenCalled();
+});
+
+test("the app may only start with all migrations, and checking runs none", async () => {
+  const check = (migrationsSchema: string) => isUpToDate(database.url, { migrationsSchema });
+  expect(await check(database.schema)).toBe(false);
+  expect(await check("missing")).toBe(false);
+  expect(await applied()).toBe(2);
+
+  const complete = await createTestDatabase();
+  expect(await isUpToDate(complete.url, { migrationsSchema: complete.schema })).toBe(true);
+  await complete.drop();
 });
 
 test("no migration runs if the backup before it fails", async () => {
