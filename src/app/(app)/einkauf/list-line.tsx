@@ -9,6 +9,8 @@ import { amountText, doubtText, occasionsText, reasonText, settledText } from ".
 
 type ListLineProps = {
   row: Row;
+  /** What it was when the lines last moved. Its texts stay until the next time, and with them the height. */
+  asPlaced: Row;
   meals: ListMeal[];
   isGone: boolean;
   isLeaving: boolean;
@@ -18,13 +20,13 @@ type ListLineProps = {
 };
 
 /** One tap anywhere on the line ticks it, and one on the amount opens everything else. */
-export function ListLine({ row, meals, isGone, isLeaving, isSettled, onToggle, onOpen }: ListLineProps) {
+export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, onToggle, onOpen }: ListLineProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const isTicked = row.state !== "needed";
   const amount = row.grams === null ? null : amountText(row.grams, row.portions, i18n);
-  const note = isSettled ? settledText(row, i18n) : occasionsText(meals, i18n) || reasonText(row, i18n);
-  const doubt = doubtText(row, i18n);
+  const note = isSettled ? settledText(row, i18n) : occasionsText(meals, i18n) || reasonText(asPlaced, i18n);
+  const doubt = isSettled ? "" : doubtText(asPlaced, i18n);
   return (
     <li
       data-line={row.id}

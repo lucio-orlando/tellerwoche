@@ -4,12 +4,13 @@ import { type ReactNode, useId } from "react";
 import type { ListMeal } from "@/server/shopping";
 import { ListLine } from "./list-line";
 import type { Row } from "./rows";
+import type { PlacedRow } from "./use-steady-layout";
 
 type LineGroupProps = {
   title: string;
   ids: string[];
   meals: ListMeal[];
-  rowOf: (id: string) => { row: Row; isGone: boolean };
+  rowOf: (id: string) => PlacedRow;
   isLeaving: (id: string) => boolean;
   onToggle: (row: Row) => void;
   onOpen: (row: Row) => void;
@@ -30,12 +31,13 @@ export function LineGroup({ title, ids, meals, rowOf, isLeaving, onToggle, onOpe
       </h2>
       <ul className={`divide-y-2 divide-ground overflow-hidden rounded-card border-2 ${isSettled ? "border-outline/50" : "border-rim bg-surface"}`}>
         {ids.map((rowId) => {
-          const { row, isGone } = rowOf(rowId);
+          const { row, asPlaced, isGone } = rowOf(rowId);
           return (
             <ListLine
               key={rowId}
               row={row}
-              meals={meals.filter((meal) => row.mealIds.includes(meal.id))}
+              asPlaced={asPlaced}
+              meals={meals.filter((meal) => asPlaced.mealIds.includes(meal.id))}
               isGone={isGone}
               isLeaving={isLeaving(rowId)}
               isSettled={isSettled}

@@ -38,8 +38,8 @@ export function reasonText({ origin, mealIds, atHome }: Row, { t }: I18n): strin
 }
 
 /** Something was there, but nobody has looked for too long. Empty if nothing speaks for looking. */
-export function doubtText({ state, atHome }: Row, { t, locale }: I18n): string {
-  if (state !== "needed" || !atHome || !mayBeThere(atHome)) return "";
+export function doubtText({ atHome }: Row, { t, locale }: I18n): string {
+  if (!atHome || !mayBeThere(atHome)) return "";
   const days = daysOf(todayInZurich(new Date(atHome.confirmedAt!)), todayInZurich()).length - 1;
   return plural(t.shopping.doubt, days, locale);
 }
