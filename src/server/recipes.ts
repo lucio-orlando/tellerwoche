@@ -12,6 +12,7 @@ import { getFoods, getPortions, savePortion, visibleFood, type WeighedFood } fro
 import { idInput } from "./ids";
 import { tidyLines } from "./import/html";
 import { INGREDIENTS, MAX_TITLE, STEPS } from "./import/json-ld";
+import { oneLine, versioned } from "./input";
 import { rememberFood } from "./recipe-memory";
 import type { Transaction } from "./session";
 
@@ -80,10 +81,6 @@ export type NewLine = {
 
 export type NewRecipe = Pick<RecipeView, "title" | "servings" | "servingsText" | "steps" | "sourceUrl" | "imageId">;
 
-/** What people type is plain text in one line, whatever signs it contains. */
-export const oneLine = (max: number) =>
-  z.string().transform((text) => tidyLines(text).join(" ")).pipe(z.string().min(1).max(max));
-
 const servingsInput = z.int().min(1).max(999).nullable();
 export const recipeInput = z.object({
   title: oneLine(MAX_TITLE),
@@ -93,12 +90,6 @@ export const recipeInput = z.object({
     .transform((steps) => steps.filter(Boolean))
     .pipe(z.array(z.string()).max(STEPS.lines)),
 });
-
-/** A change has to say which version it is based on, or it could undo somebody else's. */
-export const versioned = z.union([
-  z.object({ id: z.undefined().optional() }),
-  z.object({ id: idInput, version: z.int().positive() }),
-]);
 
 const amount = z.number().positive().max(MAX_AMOUNT);
 const ingredientInput = z.object({

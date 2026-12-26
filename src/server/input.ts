@@ -1,0 +1,15 @@
+import { z } from "zod";
+import { idInput } from "./ids";
+import { tidyLines } from "./import/html";
+
+// Rules for input that recipes and planned meals have in common.
+
+/** What people type is plain text in one line, whatever signs it contains. */
+export const oneLine = (max: number) =>
+  z.string().transform((text) => tidyLines(text).join(" ")).pipe(z.string().min(1).max(max));
+
+/** A change has to say which version it is based on, or it could undo somebody else's. */
+export const versioned = z.union([
+  z.object({ id: z.undefined().optional() }),
+  z.object({ id: idInput, version: z.int().positive() }),
+]);

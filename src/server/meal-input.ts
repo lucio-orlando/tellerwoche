@@ -3,7 +3,7 @@ import { addDays, todayInZurich } from "@/domain/dates";
 import { type Slot, SLOTS } from "@/domain/meal";
 import { validateShares, WHOLE } from "@/domain/portions";
 import { idInput } from "./ids";
-import { oneLine } from "./recipes";
+import { oneLine } from "./input";
 
 // What a person can plan. Shares are basis points of everything that is cooked.
 

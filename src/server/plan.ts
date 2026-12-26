@@ -12,11 +12,11 @@ import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import { visibleFood } from "./foods";
 import { idInput } from "./ids";
+import { versioned } from "./input";
 import { dayWithin, type Meal, type MealInput, mealInput, type MealOf } from "./meal-input";
 import { type Eater, lockEaters } from "./meal-shares";
 import { listEveryone, type PersonView } from "./people";
 import { figuresOf, linesOf, loadMeals, type MealRow, type MealView, viewOf } from "./planned-meals";
-import { versioned } from "./recipes";
 import type { Transaction } from "./session";
 
 /** Leftovers of this dish are planned. They can only go together with it. */
@@ -276,9 +276,9 @@ export type WeekView = {
 /** Older weeks stay readable. */
 const SHOWN_DAYS = 20 * 366;
 
-/** The week that a day belongs to. */
-export async function getWeek(ctx: MemberCtx, monday: string): Promise<WeekView> {
-  const from = mondayOf(dayWithin(SHOWN_DAYS).parse(monday));
+/** The week that this day belongs to. */
+export async function getWeek(ctx: MemberCtx, day: string): Promise<WeekView> {
+  const from = mondayOf(dayWithin(SHOWN_DAYS).parse(day));
   const to = addDays(from, 6);
   const meals = await loadMeals(ctx, { from, to });
   // Afterwards, so that whoever eats is among them.
