@@ -54,6 +54,20 @@ const loseAnswers = (page: Page) =>
 const cutConnection = (page: Page) =>
   page.route("**/*", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
 
+test("the settings and the goals lead to it", async ({ page }) => {
+  await signIn({ page, t }, member);
+  await expect(page).toHaveURL("/");
+  for (const from of ["/einstellungen", "/einstellungen/ziele"]) {
+    await page.goto(from);
+    const link = page.locator("main").getByRole("link", { name: t.weight.title });
+    await link.scrollIntoViewIfNeeded();
+    if (process.env.SCREENS) await page.screenshot({ path: `${process.env.SCREENS}/link-${from.split("/").at(-1)}.png` });
+    await link.click();
+    await expect(page).toHaveURL(PATH);
+    await expect(page.getByRole("heading", { level: 1, name: t.weight.title })).toBeVisible();
+  }
+});
+
 test("a weight is entered, replaced and taken back", async ({ page }) => {
   await arrive(page);
   await expect(page.getByText(`${t.weight.needed} Es fehlen noch 3 Messungen.`)).toBeVisible();
