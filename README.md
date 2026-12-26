@@ -195,6 +195,15 @@ With a proxy on another machine, also check from a third device that `curl http:
 
 After `docker compose down`, the next `docker compose up -d` creates a new network, for which the script has to run again. So it does whenever the public address changes. The rules do not cover services on the Docker host itself, nor the way through a proxy's network that the app has joined.
 
+## On the Home Screen
+
+Tellerwoche can be put on the Home Screen of a phone, where it opens like an app of its own:
+
+- iPhone, in Safari: Share, then "Add to Home Screen".
+- Android, in Chrome: the menu, then "Add to Home screen" or "Install". Chrome only offers to install it over https.
+
+It still needs a connection to your server.
+
 ## AI for recipes (optional)
 
 Without AI, you sort the ingredients of imported recipes by hand; everything else works the same. With an API key from Anthropic, Claude reads recipes from pages without structured data and splits ingredient lines into amount, unit and food. A person checks the result.
