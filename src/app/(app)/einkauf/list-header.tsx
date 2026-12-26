@@ -41,9 +41,9 @@ export function ListHeader({ list, rows, onAdd }: ListHeaderProps) {
           </button>
         </div>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-enamel-soft">
-        <div style={{ width: `${share * 100}%` }} className="h-full rounded-full bg-enamel transition-[width] duration-300 ease-out" />
-      </div>
+      <svg className="block h-1.5 w-full rounded-full bg-enamel-soft" aria-hidden="true">
+        <rect width={`${share * 100}%`} height="100%" rx="3" className="fill-enamel transition-[width] duration-300 ease-out" />
+      </svg>
     </header>
   );
 }
