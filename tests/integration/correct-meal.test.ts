@@ -234,9 +234,10 @@ describe("a correction of only the day or the slot", () => {
     await correctMeal(kitchen.home, { ...snack, slot: "abendessen", id: single, version: 1 });
     expect(await Promise.all([eaten, single].map(kcalOfAnna))).toEqual(before);
     expect(await amounts(single)).toEqual([-50]);
+    // Half as much of the same pot, whatever the recipe says by now.
     await correctMeal(kitchen.home, { ...leftover(YESTERDAY, 1000), id: eaten, version: 2 });
     await correctMeal(kitchen.home, { ...snack, slot: "snack", gramsByPerson: { [kitchen.anna]: 100 }, id: single, version: 2 });
-    expect(await Promise.all([eaten, single].map(kcalOfAnna))).toEqual([expect.closeTo(0.1 * 2 * (4 * 700 + 8 * 110)), expect.closeTo(700)]);
+    expect(await Promise.all([eaten, single].map(kcalOfAnna))).toEqual([expect.closeTo(228), expect.closeTo(700)]);
   });
 
   test("is not one if an eaten leftover comes from another dish", async () => {

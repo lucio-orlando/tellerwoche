@@ -14,14 +14,14 @@ import { changeMeal, changePlan, deleteMeal, eatersOf } from "./plan";
  * Changes a meal that may be cooked or skipped already, with the same checks as `saveMeal`. A cooked meal
  * stays cooked, also one that was cooked ahead, unless it moves to a later day: then it is planned again. On a
  * past day every meal counts as cooked afterwards. If only the day or the slot changes, what it used and what
- * everybody got stays. Otherwise both are calculated with the recipe as it is now, and what was eaten of a
- * dish follows if it becomes another recipe.
+ * everybody got stays. Otherwise both are calculated with the recipe as it is now, and what is left of a dish
+ * follows, eaten or not, as it is from the same pot.
  */
 export async function correctMeal(ctx: MemberCtx, input: MealInput & { id: string; version: number }): Promise<void> {
   const meal = mealInput.parse(input);
   const based = existing.parse(input);
   await changePlan(ctx, eatersOf(meal), async (tx, people) => {
-    const { id, stored, leftovers, isSameDish, isOnlyMoved } = await changeMeal(tx, ctx, meal, based, { people, evenIfSettled: true });
+    const { id, stored, leftovers, isOnlyMoved } = await changeMeal(tx, ctx, meal, based, { people, evenIfSettled: true });
     const { cookedAt } = stored!;
     // Moved to a later day, it is cooked anew. Otherwise a check since then has already seen that the food was gone.
     const since = meal.date <= stored!.date ? cookedAt : null;
@@ -35,7 +35,7 @@ export async function correctMeal(ctx: MemberCtx, input: MealInput & { id: strin
       await tx.update(plannedMeal).set({ status: "planned", snapshot: null, cookedAt: null }).where(eq(plannedMeal.id, id));
       if (isCooked) await markCooked(tx, ctx, [id], since ?? new Date());
     }
-    if (!isSameDish) await renewFigures(tx, ctx, leftovers.filter(({ status }) => status === "cooked").map((eaten) => eaten.id));
+    if (!isOnlyMoved) await renewFigures(tx, ctx, leftovers.filter(({ status }) => status === "cooked").map((eaten) => eaten.id));
   });
 }
 

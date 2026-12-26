@@ -59,7 +59,6 @@ type ChangedMeal = {
   stored: StoredMeal | undefined;
   /** What is planned or eaten of it. */
   leftovers: MealRow[];
-  isSameDish: boolean;
   /** Nothing but the day or the slot is different. */
   isOnlyMoved: boolean;
 };
@@ -90,7 +89,7 @@ export async function changeMeal(
   const isSameDish = meal.type !== "recipe" || meal.recipeId === stored?.recipeId;
   if (parts.leftoverShares) await updateShares(tx, parts.leftoverShares);
   if (parts.leftoverShares || !isSameDish) await raiseVersions(tx, leftovers);
-  return { id, stored, leftovers, isSameDish, isOnlyMoved: stored !== undefined && isSameMeal(stored, meal) };
+  return { id, stored, leftovers, isOnlyMoved: stored !== undefined && isSameMeal(stored, meal) };
 }
 
 /** Everybody who gets something of it, guests aside. */

@@ -25,6 +25,13 @@ export type MealStatus = (typeof MEAL_STATUSES)[number];
 /** What each person gets of a meal, by their ID. Whoever eats it without an entry eats something unknown. */
 export type MealFigures = Record<string, Total>;
 
+/**
+ * What is stored of a cooked meal. `pot` is everything in the pot of a dish, so that what is left over keeps its
+ * figures too, however the recipe is cooked the next time. It stands beside the IDs of people, which are UUIDs.
+ * Dishes from before the app kept it have none.
+ */
+export type MealSnapshot = MealFigures & { pot?: Total };
+
 type CountedMeal = { status: MealStatus; eaters: { personId: string }[]; figures: MealFigures };
 
 /** What a person is planned to eat, and how many of their meals nobody knows the values of. */

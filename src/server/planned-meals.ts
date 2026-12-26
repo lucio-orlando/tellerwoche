@@ -5,10 +5,10 @@ import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { stockChange } from "@/db/schema/stock";
 import { servingsOf } from "@/domain/dividing";
 import { sumGrams } from "@/domain/grams";
-import { type MealFigures, type MealStatus, type Slot, SLOTS } from "@/domain/meal";
+import { type MealFigures, type MealSnapshot, type MealStatus, type Slot, SLOTS } from "@/domain/meal";
 import { scale, type Total } from "@/domain/nutrition";
 import type { PlannedLine } from "@/domain/planned";
-import { personTotal } from "@/domain/portions";
+import { personTotal, WHOLE } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { getFoods, type WeighedFood } from "./foods";
 import { getRecipes, type RecipeView } from "./recipes";
@@ -28,6 +28,9 @@ type Leaving = { leftoverShare: number; leftoverTaken: number };
 /** A meal that eats what is left of another one. It can lie in another week. */
 type LeftoverView = { mealId: string; date: string; slot: Slot };
 
+/** What one serving has that is left over: of what was in the pot, or until the dish is cooked, of its recipe. */
+type LeftoverServing = { kcalPerServing: number | null; missing: number };
+
 /** The totals of single people are not here, but in the day, where hidden ones are left out. */
 export type MealView = {
   id: string;
@@ -40,7 +43,7 @@ export type MealView = {
   title: string;
   /** In the order of `WeekView.people`. */
   eaters: EaterView[];
-  /** Ingredients that the recipe, as it is now, has no values for. */
+  /** Ingredients without values: of the recipe as it is now, or for a leftover as in `LeftoverServing`. */
   missing: number;
   /** Ingredients that are only suggested. */
   uncertain: number;
@@ -64,6 +67,7 @@ export type MealView = {
       /** For all guests together. */
       guestShare: number;
       sharesByHand: boolean;
+      leftoverServing: LeftoverServing;
       /** Planned from this dish, by date. Another recipe changes them too. */
       leftovers: LeftoverView[];
     })
@@ -73,7 +77,8 @@ export type MealView = {
       recipeId: string;
       imageId: string | null;
       kcalPerServing: number | null;
-      source: Leaving & { mealId: string; date: string; servingsToCook: number };
+      /** `isPotKnown`: the recipe as it is now does not matter to it any more. */
+      source: Leaving & { mealId: string; date: string; servingsToCook: number; isPotKnown: boolean };
     }
   | { type: "note" }
 );
@@ -148,9 +153,14 @@ const unique = (ids: (string | null)[]) => [...new Set(ids.filter((id) => id !==
 
 /** What everybody gets. Without an entry, nobody knows. */
 export function figuresOf({ row, eaters, dish, food }: LoadedMeal): MealFigures {
-  if (row.snapshot) return row.snapshot;
+  if (row.snapshot) {
+    const { pot: _ofNobody, ...figures } = row.snapshot;
+    return figures;
+  }
+  const pot = row.type === "leftover" ? potOf(dish) : undefined;
   const totalOf = ({ share, grams }: EaterView): Total | null => {
     if (food) return scale({ macros: food.per100g, missing: 0 }, grams! / 100);
+    if (pot) return scale(pot, share! / WHOLE);
     if (!dish?.recipe.servings) return null;
     return personTotal(dish.recipe.total, dish.recipe.servings, dish.row.servingsToCook!, share!);
   };
@@ -160,6 +170,17 @@ export function figuresOf({ row, eaters, dish, food }: LoadedMeal): MealFigures 
       return total ? [[eater.personId, total]] : [];
     }),
   );
+}
+
+/** What was in the pot of a dish that is cooked. */
+const potOf = (dish: LoadedMeal["dish"]): Total | undefined => dish?.row.snapshot?.pot;
+
+/** What to store of a meal that is cooked now, or anew. */
+export function snapshotOf(meal: LoadedMeal): MealSnapshot {
+  const figures = figuresOf({ ...meal, row: { ...meal.row, snapshot: null } });
+  const { row, dish } = meal;
+  if (row.type !== "recipe" || !dish?.recipe.servings) return figures;
+  return { ...figures, pot: scale(dish.recipe.total, row.servingsToCook! / dish.recipe.servings) };
 }
 
 export function linesOf({ row, eaters, dish, food, foods }: LoadedMeal): PlannedLine[] {
@@ -219,13 +240,18 @@ export function viewOf(meal: LoadedMeal): MealView {
   }
   const { id: recipeId, imageId, servings: recipeServings, perServing } = dish.recipe;
   const kcalPerServing = perServing?.macros.kcal ?? null;
+  const pot = potOf(dish);
+  const leftoverServing: LeftoverServing = pot
+    ? { kcalPerServing: pot.macros.kcal / dish.row.servingsToCook!, missing: pot.missing }
+    : { kcalPerServing, missing: dish.recipe.total.missing };
   const leaving = { leftoverShare: dish.row.leftoverShare!, leftoverTaken: dish.taken };
   if (row.type === "leftover") {
-    const source = { mealId: dish.row.id, date: dish.row.date, servingsToCook: dish.row.servingsToCook!, ...leaving };
-    return { ...base, type: "leftover", recipeId, imageId, kcalPerServing, source };
+    const { id: mealId, date, servingsToCook } = dish.row;
+    const source = { mealId, date, servingsToCook: servingsToCook!, isPotKnown: pot !== undefined, ...leaving };
+    return { ...base, type: "leftover", recipeId, imageId, ...leftoverServing, source };
   }
   return {
-    ...base, ...leaving, leftovers, type: "recipe", recipeId, imageId, kcalPerServing, recipeServings,
+    ...base, ...leaving, leftovers, type: "recipe", recipeId, imageId, kcalPerServing, recipeServings, leftoverServing,
     servingsToCook: row.servingsToCook!, guests: row.guests!, guestShare: row.guestShare!, sharesByHand: row.sharesByHand!,
   };
 }

@@ -536,7 +536,7 @@ const EXCEPTIONS = {
   "calculates with what it is given": [
     "cookies challengeCookie", "cookies cookieName", "cookies expiredCookie", "cookies localeCookie", "cookies sessionCookies",
     "dishes isSameMeal", "foods readNewFood", "import/images toWebp", "import/resolve-lines aiProblemOf", "meal-choices choiceOf",
-    "plan eatersOf", "planned-meals figuresOf", "planned-meals linesOf", "planned-meals linesOfRecipe", "planned-meals viewOf",
+    "plan eatersOf", "planned-meals figuresOf", "planned-meals linesOf", "planned-meals linesOfRecipe", "planned-meals snapshotOf", "planned-meals viewOf",
     "rate-limit loginLimits", "recipes summaryOf", "second-factor openTotpSecret", "shopping endFrom", "user-lock assertListLocked",
   ],
   "part of a change, for rows that its caller has found as own ones": [

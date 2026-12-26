@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn, boolean, check, date, doublePrecision, index, integer, jsonb, numeric, pgTable, primaryKey, text, uuid,
 } from "drizzle-orm/pg-core";
-import { MEAL_STATUSES, MEAL_TYPES, type MealFigures, SLOTS } from "../../domain/meal";
+import { MEAL_STATUSES, MEAL_TYPES, type MealSnapshot, SLOTS } from "../../domain/meal";
 import { time } from "./columns";
 import { food } from "./foods";
 import { household, person } from "./people";
@@ -38,7 +38,7 @@ export const plannedMeal = pgTable(
     sourceMealId: uuid("source_meal_id").references((): AnyPgColumn => plannedMeal.id),
     note: text("note"),
     /** What everybody got of a cooked meal, as it was when it was settled. For all others it is calculated. */
-    snapshot: jsonb("snapshot").$type<MealFigures>(),
+    snapshot: jsonb("snapshot").$type<MealSnapshot>(),
     /** When a cooked meal was marked or settled. From its usual end on, its food counts as used at that end. */
     cookedAt: time("cooked_at"),
     /** Counts the changes that people make, but not when a dish is only split again for new goals or leftovers. */

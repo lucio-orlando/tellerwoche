@@ -162,7 +162,7 @@ describe("a day that is over", () => {
     expect(await gramsOf(home, rice)).toBe(600);
     clock(addDays(TODAY, 3), "08:00");
     expect((await mealOf(home, coming, addDays(TODAY, 2))).eaters.map(({ personId }) => personId)).toEqual([anna]);
-    expect(Object.keys((await storedMeal(coming))!.snapshot!)).toEqual([anna]);
+    expect(Object.keys((await storedMeal(coming))!.snapshot!).sort()).toEqual([anna, "pot"].sort());
     // What was planned to be cooked was cooked, whoever is there.
     expect(await gramsOf(home, rice)).toBe(400);
   });

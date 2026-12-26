@@ -54,8 +54,8 @@ export function planFood({ id, name, per100g, portions }: FoodOption, viewerId: 
 export const planNote = (text: string, people: Person[]): NotePlan => ({ type: "note", text, eaters: membersOf(people) });
 
 /** What is left over of a stored dish and still free, to plan it. */
-export function leftoverChoiceOf({ id: mealId, eaters, leftoverShare, leftoverTaken, ...dish }: MealOf<"recipe">): LeftoverChoice {
-  return { ...dish, mealId, shares: sharesOf(eaters), available: leftoverAvailable(leftoverShare, [leftoverTaken]) };
+export function leftoverChoiceOf({ id: mealId, eaters, leftoverShare, leftoverTaken, leftoverServing, ...dish }: MealOf<"recipe">): LeftoverChoice {
+  return { ...dish, ...leftoverServing, mealId, shares: sharesOf(eaters), available: leftoverAvailable(leftoverShare, [leftoverTaken]) };
 }
 
 /** A stored meal, ready to be changed. */

@@ -244,6 +244,7 @@ function effectOf(
   const givesBack = meal.usedStock && correction.givesBack;
   if (isPlannedAgain) return [correction.plannedAgain, givesBack].filter(Boolean).join(" ");
   if (!isOtherPlan) return "";
+  if (meal.type === "leftover" && meal.source.isPotKnown) return "";
   // Nobody knows what is behind a note.
   if (plan.type === "note") return givesBack || "";
   return plan.type === "food" ? correction.recalculatedFood : correction.recalculated;

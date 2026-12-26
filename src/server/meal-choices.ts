@@ -95,9 +95,9 @@ export async function leftoversToPlan(ctx: MemberCtx, date: string): Promise<Lef
       if (dish.type !== "recipe") return [];
       const available = leftoverAvailable(dish.leftoverShare, [dish.leftoverTaken]);
       if (available === 0) return [];
-      const { id: mealId, date, title, imageId, kcalPerServing, servingsToCook, missing, uncertain } = dish;
+      const { id: mealId, date, title, imageId, leftoverServing, servingsToCook, uncertain } = dish;
       const shares = Object.fromEntries(dish.eaters.map(({ personId, share }) => [personId, share!]));
-      return [{ mealId, date, title, imageId, kcalPerServing, servingsToCook, missing, uncertain, shares, available }];
+      return [{ mealId, date, title, imageId, ...leftoverServing, servingsToCook, uncertain, shares, available }];
     })
     .reverse();
 }

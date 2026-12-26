@@ -7,7 +7,7 @@ import { cookedNow } from "@/domain/planned";
 import type { MemberCtx } from "./ctx";
 import { describeError } from "./errors";
 import { lockFoods } from "./foods";
-import { figuresOf, linesOf, type LoadedMeal, loadMeals } from "./planned-meals";
+import { linesOf, type LoadedMeal, loadMeals, snapshotOf } from "./planned-meals";
 import type { Transaction } from "./session";
 import { lockList } from "./user-lock";
 
@@ -93,7 +93,7 @@ export async function markCooked(tx: Transaction, ctx: MemberCtx, mealIds: strin
   if (deductions.length > 0) await tx.insert(stockChange).values(deductions);
   await tx
     .update(plannedMeal)
-    .set({ status: "cooked", cookedAt, snapshot: figuresNow(meals) })
+    .set({ status: "cooked", cookedAt, snapshot: snapshotsOf(meals) })
     .where(areOwn(ctx, mealIds));
 }
 
@@ -101,15 +101,15 @@ export async function markCooked(tx: Transaction, ctx: MemberCtx, mealIds: strin
 export async function renewFigures(tx: Transaction, ctx: MemberCtx, mealIds: string[]): Promise<void> {
   if (mealIds.length === 0) return;
   const meals = await loadMeals(ctx, {}, inArray(plannedMeal.id, mealIds), tx);
-  await tx.update(plannedMeal).set({ snapshot: figuresNow(meals) }).where(areOwn(ctx, mealIds));
+  await tx.update(plannedMeal).set({ snapshot: snapshotsOf(meals) }).where(areOwn(ctx, mealIds));
 }
 
 const areOwn = (ctx: MemberCtx, mealIds: string[]) => and(eq(plannedMeal.householdId, ctx.householdId), inArray(plannedMeal.id, mealIds));
 
 /** In one statement for all of them, as there can be many. */
-function figuresNow(meals: LoadedMeal[]) {
-  const figures = meals.map((meal) => [meal.row.id, figuresOf({ ...meal, row: { ...meal.row, snapshot: null } })]);
-  return sql`${JSON.stringify(Object.fromEntries(figures))}::jsonb -> ${plannedMeal.id}::text`;
+function snapshotsOf(meals: LoadedMeal[]) {
+  const snapshots = meals.map((meal) => [meal.row.id, snapshotOf(meal)]);
+  return sql`${JSON.stringify(Object.fromEntries(snapshots))}::jsonb -> ${plannedMeal.id}::text`;
 }
 
 /** Voids what a locked meal has taken off the stock, as if it had never been cooked. */

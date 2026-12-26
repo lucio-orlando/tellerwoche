@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  factsOf, type FoodPlan, inputOf, isSamePlan, type LeftoverPlan, planNote, planOf, planRecipe, presentPlan, readGrams, type RecipePlan, shownFigures,
+  factsOf, type FoodPlan, inputOf, isSamePlan, leftoverChoiceOf, type LeftoverPlan, planNote, planOf, planRecipe, presentPlan, readGrams, type RecipePlan, shownFigures,
 } from "@/app/(app)/plan/draft";
 import { cook, invite, newTable, toggleEater } from "@/app/(app)/plan/table";
 import type { Meal, MealOf } from "@/app/(app)/plan/week-data";
@@ -61,6 +61,7 @@ const stored: MealOf<"recipe"> = {
   recipeServings: 4, servingsToCook: 3, guests: 0, guestShare: 0, leftoverShare: 3334, leftoverTaken: 0, leftovers: [], sharesByHand: false,
   eaters: [{ personId: "anna", share: 3333, grams: null }, { personId: "beat", share: 3333, grams: null }],
   kcalPerServing: 1176, missing: 0, uncertain: 1, asEaten: { kcal: 588, missing: 2 }, usedStock: true,
+  leftoverServing: { kcalPerServing: 590, missing: 2 },
 };
 const now = (meal: Meal, date: string, plan = planOf(meal)) => factsOf(plan, meal, date, TODAY);
 
@@ -99,10 +100,14 @@ describe("the energy in the sheet", () => {
     expect(shownFigures(plan, { ...stored, asEaten: null }, { isAsEaten: true })).toEqual({ kcal: 1176, missing: 0, uncertain: 1 });
     expect(shownFigures(plan, null, { isAsEaten: false })).toMatchObject({ kcal: 1176 });
   });
+
+  test("of what is left over is that of the pot", () => {
+    expect(leftoverChoiceOf(stored)).toMatchObject({ mealId: "dinner", kcalPerServing: 590, missing: 2, uncertain: 1, available: 3334 });
+  });
 });
 
 describe("a leftover that was skipped", () => {
-  const source = { mealId: "dinner", date: TODAY, servingsToCook: 4, leftoverShare: 5000, leftoverTaken: 0 };
+  const source = { mealId: "dinner", date: TODAY, servingsToCook: 4, isPotKnown: true, leftoverShare: 5000, leftoverTaken: 0 };
   const rest = {
     id: "rest", version: 1, date: TOMORROW, slot: "mittagessen", status: "skipped", type: "leftover", title: "Dal", recipeId: "dal", imageId: null, source,
     eaters: [{ personId: "anna", share: 3000, grams: null }], kcalPerServing: 500, missing: 0, uncertain: 0, asEaten: null, usedStock: false,
