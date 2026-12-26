@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Asap } from "next/font/google";
+import { Gabarito } from "next/font/google";
 import type { ReactNode } from "react";
 import { APP_NAME } from "@/app-name";
 import { I18nProvider } from "@/i18n/client";
@@ -8,7 +8,7 @@ import { GROUND } from "@/theme-colors";
 import "./globals.css";
 
 // Downloaded when the app is built, and served by the app itself.
-const asap = Asap({ subsets: ["latin", "latin-ext"], axes: ["wdth"], variable: "--font-asap" });
+const gabarito = Gabarito({ subsets: ["latin", "latin-ext"], variable: "--font-gabarito" });
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -34,7 +34,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const i18n = await getI18n();
   return (
-    <html lang={i18n.locale} className={asap.variable}>
+    <html lang={i18n.locale} className={gabarito.variable}>
       <body>
         <I18nProvider {...i18n}>{children}</I18nProvider>
       </body>
