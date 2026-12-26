@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { todayInZurich } from "@/domain/dates";
 import { fill } from "@/i18n/format";
 import { saveMeal } from "@/server/plan";
-import { recordChange } from "@/server/stock";
+import { recordChange, setTracking } from "@/server/stock";
 import { mark } from "../integration/plan-helpers";
 import { everywhere } from "./everywhere";
 import { signIn } from "./household";
@@ -64,6 +64,42 @@ test("the stock and everything about a food look right", async ({ browser }) => 
     await page.getByRole("searchbox").fill("Omas Granola");
     await expect(page.getByText(fill(t.stock.nothingFound, { search: "Omas Granola" }))).toBeVisible();
     await check("stock-nothing");
+  });
+});
+
+test("the stock looks right when something is wrong, late, or was switched", async ({ browser }) => {
+  await fillPantry(kitchen.ctx);
+  const pasta = await foodNamed("Teigwaren");
+  await setTracking(kitchen.ctx, pasta, "simple");
+  await setTracking(kitchen.ctx, pasta, "amount");
+  await recordChange(kitchen.ctx, { reason: "check", foodId: pasta, grams: 750 });
+  await everywhere(browser, async (visit) => {
+    const { page, t, check } = visit;
+    await signIn(visit);
+    await expect(page).toHaveURL("/");
+    await page.goto("/vorrat");
+    await openRow(page, "Teigwaren");
+    await sheet(page).getByText(t.stock.noUndo.switched).evaluate((text) => text.scrollIntoView({ block: "end" }));
+    await check("stock-switched");
+    await sheet(page).getByLabel(t.stock.amount).fill("99999999");
+    await sheet(page).getByRole("button", { name: t.actions.save }).click();
+    await expect(sheet(page).getByText(t.stock.amountTooMuch)).toBeVisible();
+    await check("stock-wrong-amount");
+    await page.keyboard.press("Escape");
+    await check("stock-discard");
+    await page.getByRole("alertdialog").getByRole("button", { name: t.stock.discard }).click();
+    await expect(sheet(page)).toHaveCount(0);
+
+    await page.route(/\/vorrat\/[0-9a-f-]{36}$/, (route) => route.abort());
+    for (const name of ["Milch", "Banane"]) {
+      await page.locator("main li").filter({ has: page.getByText(name, { exact: true }) }).getByRole("button", { name: t.stock.states.out, exact: true }).click();
+    }
+    await expect(page.getByRole("banner").getByRole("alert")).toContainText("Milch, Banane");
+    await check("stock-failed");
+    await page.route("**/vorrat/suche?*", () => {});
+    await page.getByRole("searchbox").fill("milch");
+    await expect(page.locator("main").getByText(t.loading)).toBeVisible();
+    await check("stock-loading");
   });
 });
 
