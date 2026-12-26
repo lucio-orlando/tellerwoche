@@ -56,7 +56,7 @@ export const es: Messages = {
     totals: "Planificado",
     atLeast: "mín. {amount}",
     ofGoal: "{amount} / {goal}",
-    missing: { one: "Falta {count} ingrediente", other: "Faltan {count} ingredientes" },
+    missing: { one: "{count} ingrediente sin valores nutricionales", other: "{count} ingredientes sin valores nutricionales" },
     uncounted: { one: "{count} comida sin contar", other: "{count} comidas sin contar" },
     morePeople: { one: "{count} persona más", other: "{count} personas más" },
     emptyTitle: "¿Qué se come esta semana?",
