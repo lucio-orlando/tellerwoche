@@ -26,6 +26,8 @@ async function open(page: Page) {
   await expect(page.getByRole("heading", { name: t.settings.title, level: 1 })).toBeVisible();
 }
 const row = (page: Page) => page.getByRole("listitem").filter({ hasText: texts.title });
+/** The colour alone would not tell everybody. */
+const sign = (page: Page, name: "database-backup" | "triangle-alert" | "circle-question-mark") => row(page).locator(`svg.lucide-${name}`);
 const warning = (page: Page) => page.getByRole("main").getByRole("alert");
 
 test("administrators see when the last backup was made, and are warned once none has been made for two days", async ({ page }) => {
@@ -34,11 +36,13 @@ test("administrators see when the last backup was made, and are warned once none
   await madeAt(Date.now() - 1000);
   await open(page);
   await expect(row(page)).toContainText(/Zuletzt (heute|gestern), \d\d:\d\d/);
+  await expect(sign(page, "database-backup")).toBeVisible();
   await expect(warning(page)).toHaveCount(0);
 
   await madeAt(Date.now() - 121 * HOUR_MS);
   await open(page);
   await expect(row(page)).toContainText(/Zuletzt am \d+\. \p{L}+ \d{4}, \d\d:\d\d/u);
+  await expect(sign(page, "triangle-alert")).toBeVisible();
   await expect(warning(page)).toHaveText(fill(texts.oldWarning, { days: 5 }));
 });
 
@@ -48,11 +52,13 @@ test("no backup yet and not being able to tell are two different things", async 
   await shareLastBackup({ state: "none" }, folder);
   await open(page);
   await expect(row(page)).toContainText(texts.none);
+  await expect(sign(page, "triangle-alert")).toBeVisible();
   await expect(warning(page)).toHaveText(texts.noneWarning);
 
   await rm(folder, { recursive: true });
   await open(page);
   await expect(row(page)).toContainText(texts.unknown);
+  await expect(sign(page, "circle-question-mark")).toBeVisible();
   await expect(row(page)).not.toContainText("Zuletzt");
 });
 

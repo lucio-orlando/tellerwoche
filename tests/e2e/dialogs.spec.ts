@@ -40,3 +40,19 @@ test("on a wide screen, both ways stand side by side, and the focus goes from le
   await page.keyboard.press("Tab");
   await expect(action).toBeFocused();
 });
+
+test("solid red is only inside the question, and what admins will see stands on its own", async ({ page }) => {
+  await page.goto(`/einstellungen/personen/${people.beat}`);
+  const opener = page.getByRole("button", { name: t.person.remove });
+  const colorOf = (button: Locator, property: string) => button.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
+  await expect(opener).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const quiet = await colorOf(opener, "color");
+  await opener.click();
+  const question = page.getByRole("alertdialog");
+  await expect(question.getByRole("button", { name: t.person.remove })).toHaveCSS("background-color", quiet);
+  const paragraphs = fill(t.person.removeWarning, { name: "Beat" }).split("\n\n");
+  expect(paragraphs).toHaveLength(3);
+  expect(paragraphs[1]).toContain("Admin-Rechte");
+  // As it is shown: without the right style, the empty lines are gone here.
+  expect((await question.getByRole("paragraph").innerText()).split("\n\n")).toEqual(paragraphs);
+});
