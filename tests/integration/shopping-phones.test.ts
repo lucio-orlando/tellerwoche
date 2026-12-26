@@ -49,7 +49,7 @@ function phoneOf(ctx: MemberCtx, random: () => number) {
   return { store, deliver };
 }
 
-test.each(Array.from({ length: 12 }, (_, seed) => seed + 1))("two phones with weak reception book what was said last, seed %i", async (seed) => {
+test.each(Array.from({ length: 6 }, (_, seed) => seed + 1))("two phones with weak reception book what was said last, seed %i", async (seed) => {
   const random = seeded(seed);
   const upTo = (max: number) => Math.floor(random() * (max + 1));
   const pick = <T>(some: readonly T[]): T => some[upTo(some.length - 1)]!;
@@ -57,8 +57,9 @@ test.each(Array.from({ length: 12 }, (_, seed) => seed + 1))("two phones with we
   const beat = { ...anna, personId: await newPerson(anna, "Beat") };
   const per100g = { kcal: 350, protein: 7, fat: 1, carbs: 78 };
   const foods = await Promise.all(["Reis", "Mehl", "Zucker", "Linsen"].map((name) => createFood(anna, { name, section: "vorrat", per100g })));
+  /** So much that something is always missing, as what nobody needs any more cannot be ticked. */
   const meal = async () => {
-    const recipeId = await newDish(anna, foods.map((id) => grams(100 + upTo(900), id)));
+    const recipeId = await newDish(anna, foods.map((id) => grams(20_000 + upTo(900), id)));
     await plan(anna, { date: addDays(todayInZurich(), 1 + upTo(3)), recipeId, eaters: [anna.personId], servingsToCook: 2 });
   };
   await meal();

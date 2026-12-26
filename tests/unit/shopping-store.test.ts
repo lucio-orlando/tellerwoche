@@ -169,6 +169,27 @@ describe("a tick", () => {
     fake.sent[3]!.answer(applied(rice("b", 1), rice("rest", 2)));
     await settle();
   });
+
+  test("stays with the changes before it that wait for their item", async () => {
+    const rice = (id: string, more: Partial<ListItem> = {}) => itemOf(id, { foodId: "food of reis", ...more });
+    store.enter(listOf([bought("reis"), rice("mehr-reis", { isExtra: true })]));
+    untick("reis");
+    tick("reis", 10);
+    tick("mehr-reis", 100);
+    untick("reis");
+    untick("mehr-reis");
+    fake.sent[0]!.answer(applied(rice("reis")));
+    await settle();
+    fake.sent[1]!.answer(applied(bought("reis", { foodId: "food of reis" }), rice("rest", { isExtra: true })));
+    await settle();
+    for (const i of [2, 3, 4]) {
+      fake.sent[i]!.answer(applied(bought("reis", { foodId: "food of reis" }), bought("rest", { foodId: "food of reis" })));
+      await settle();
+    }
+    expect(fake.sent.slice(1).map(({ op }) => "itemIds" in op && `${op.itemIds} ${op.state}`)).toEqual([
+      "reis bought", "rest bought", "reis needed", "rest needed",
+    ]);
+  });
 });
 
 describe("own items", () => {

@@ -58,18 +58,20 @@ export function isMade(op: ItemOp, list: ListView | null): boolean {
 /**
  * The same changes for the items that are on the list now. Taking a tick back can leave the other open item of
  * the same food, and then that one is meant, by all changes that follow. The two trade places, as there can be
- * changes of the other one as well.
+ * changes of the other one as well. If there is no such item yet, the answer to an earlier change may bring it.
  */
 export function aimed<T extends Waiting>(waiting: readonly T[], list: ListView): T[] {
   let next = [...waiting];
   let { items } = list;
+  const missing = new Set<string>();
   for (let i = 0; i < next.length; i++) {
     const { op, foodId } = next[i]!;
-    const isThere = op.kind !== "set_state" || foodId === null || items.some(({ id }) => op.itemIds.includes(id));
-    const other = isThere ? undefined : items.find((item) => item.foodId === foodId && item.state === "needed");
-    if (op.kind === "set_state" && other) {
-      const [gone] = op.itemIds;
-      next = [...next.slice(0, i), ...next.slice(i).map((one) => traded(one, gone!, other.id))];
+    // Only lines without a food have several items.
+    const id = op.kind === "set_state" && foodId !== null ? op.itemIds[0]! : null;
+    if (id !== null && !missing.has(id) && !items.some((item) => item.id === id)) {
+      const other = items.find((item) => item.foodId === foodId && item.state === "needed");
+      if (other) next = next.map((one, at) => (at < i ? one : traded(one, id, other.id)));
+      else missing.add(id);
     }
     items = after(items, next[i]!.op, list.id);
   }
