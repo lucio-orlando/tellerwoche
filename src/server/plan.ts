@@ -13,6 +13,7 @@ import { visibleFood } from "./foods";
 import { idInput } from "./ids";
 import { versioned } from "./input";
 import { dayWithin, type Meal, type MealInput, mealInput } from "./meal-input";
+import { settlePastMeals } from "./meal-settling";
 import { type Eater, lockEaters, raiseVersions, splitAutomatic } from "./meal-shares";
 import { listEveryone, type PersonView } from "./people";
 import { figuresOf, linesOf, loadMeals, type MealRow, type MealView, viewOf } from "./planned-meals";
@@ -81,23 +82,39 @@ async function partsOf(
   };
 }
 
-/** Removes a meal for good, with the leftovers of it if that is wanted. */
+/**
+ * Removes a meal for good, with the leftovers of it if that is wanted. A cooked meal was eaten, so what it
+ * used stays off the stock. Whoever wants the food back marks the meal as skipped first.
+ */
 export async function deleteMeal(ctx: MemberCtx, id: string, options: { withLeftovers: boolean }): Promise<void> {
   const { withLeftovers } = z.object({ withLeftovers: z.boolean() }).parse(options);
   const mealId = idInput.parse(id);
   await db.transaction(async (tx) => {
-    const sources = await lockDishes(tx, ctx, isSourceOf(mealId));
-    const meal = await lockMeal(tx, ownMeal(ctx, mealId));
-    if (!meal) throw new NotFoundError();
-    // Somebody has just moved the leftover to another dish, which is not locked.
-    if (meal.sourceMealId && !sources.some((source) => source.id === meal.sourceMealId)) throw new ConflictError();
-    // Whoever plans a leftover holds the lock of the dish, so none can be added from here on.
-    const leftovers = await lockLeftovers(tx, mealId);
-    if (leftovers.length > 0 && !withLeftovers) throw new HasLeftoversError(leftovers.length);
-    await tx.delete(plannedMeal).where(eq(plannedMeal.sourceMealId, mealId));
+    const { sources } = await lockWithSource(tx, ctx, mealId);
+    await deleteLeftovers(tx, mealId, { isWanted: withLeftovers });
     await tx.delete(plannedMeal).where(eq(plannedMeal.id, mealId));
     await splitAutomatic(tx, sources);
   });
+}
+
+/** Locks a meal, and before it the dish that it is a leftover of. */
+export async function lockWithSource(tx: Transaction, ctx: MemberCtx, id: string): Promise<{ meal: MealRow; sources: MealRow[] }> {
+  const sources = await lockDishes(tx, ctx, isSourceOf(id));
+  const meal = await lockMeal(tx, ownMeal(ctx, id));
+  if (!meal) throw new NotFoundError();
+  // Somebody has just moved the leftover to another dish, which is not locked.
+  if (meal.sourceMealId && !sources.some((source) => source.id === meal.sourceMealId)) throw new ConflictError();
+  return { meal, sources };
+}
+
+/**
+ * Removes everything planned from a locked dish, eaten or not. Refused if there is any and that is not
+ * wanted. Whoever plans a leftover holds the lock of the dish, so none can be added from here on.
+ */
+export async function deleteLeftovers(tx: Transaction, dishId: string, { isWanted }: { isWanted: boolean }): Promise<void> {
+  const leftovers = await lockLeftovers(tx, dishId);
+  if (leftovers.length > 0 && !isWanted) throw new HasLeftoversError(leftovers.length);
+  await tx.delete(plannedMeal).where(eq(plannedMeal.sourceMealId, dishId));
 }
 
 const hasId = (id: string) => eq(plannedMeal.id, id);
@@ -197,6 +214,7 @@ const SHOWN_DAYS = 20 * 366;
 export async function getWeek(ctx: MemberCtx, day: string): Promise<WeekView> {
   const from = mondayOf(dayWithin(SHOWN_DAYS).parse(day));
   const to = addDays(from, 6);
+  await settlePastMeals(ctx);
   const meals = await loadMeals(ctx, { from, to });
   // Afterwards, so that whoever eats is among them.
   const people = await listEveryone(ctx);
