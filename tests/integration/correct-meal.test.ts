@@ -8,6 +8,7 @@ import { addDays, timeInZurich } from "@/domain/dates";
 import { correctMeal } from "@/server/correct-meal";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import type { MealInput } from "@/server/meal-input";
+import { settlePastMeals } from "@/server/meal-settling";
 import { leaveMeals } from "@/server/meal-shares";
 import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, getWeek, HasLeftoversError, LeftoverTooEarlyError, NotEnoughLeftError, saveMeal } from "@/server/plan";
@@ -50,6 +51,9 @@ const leftover = (date: string, share = 2000): MealInput => ({
 });
 const stock = async () => [await gramsOf(kitchen.home, kitchen.rice), await gramsOf(kitchen.home, kitchen.chicken)];
 const kcalOfAnna = async (mealId = id) => (await storedMeal(mealId))!.snapshot![kitchen.anna]!.macros.kcal;
+/** When the food of a meal came off the stock. */
+const since = async (mealId: string) =>
+  (await ledgerOf(kitchen.home)).filter((row) => row.mealId === mealId && !row.voidedAt).map(({ at }) => at);
 const everything = async () => ({
   meals: await db.select().from(plannedMeal).orderBy(plannedMeal.id),
   shares: await db.select().from(mealShare).orderBy(mealShare.mealId, mealShare.personId),
@@ -63,8 +67,7 @@ describe("correcting a settled meal", () => {
     expect(await storedMeal(id)).toMatchObject({ status: "cooked", version: 2, servingsToCook: 4, leftoverShare: 5000 });
     expect(await stock()).toEqual([600, 200]);
     expect(await kcalOfAnna()).toBeCloseTo(570);
-    const counting = (await ledgerOf(kitchen.home)).filter(({ mealId, voidedAt }) => mealId && !voidedAt);
-    expect(counting.map(({ at }) => at)).toEqual(Array(2).fill(timeInZurich(YESTERDAY, "21:00")));
+    expect(await since(id)).toEqual(Array(2).fill(timeInZurich(YESTERDAY, "21:00")));
   });
 
   test("into something else changes the foods with it", async () => {
@@ -90,8 +93,25 @@ describe("correcting a settled meal", () => {
   test("that is moved to another past day counts as of that day", async () => {
     clock(addDays(TODAY, 2), "12:00");
     await correct({ date: TODAY, slot: "mittagessen" });
-    const counting = (await ledgerOf(kitchen.home)).filter(({ mealId, voidedAt }) => mealId && !voidedAt);
-    expect(counting.map(({ at }) => at)).toEqual(Array(2).fill(timeInZurich(TODAY, "14:00")));
+    expect(await since(id)).toEqual(Array(2).fill(timeInZurich(TODAY, "14:00")));
+  });
+
+  test("that is moved to another time of a past day counts as of its usual end", async () => {
+    clock(TOMORROW, "12:00");
+    const lunch = await saveMeal(kitchen.home, dinner({ date: TODAY, slot: "mittagessen" }));
+    await getWeek(kitchen.home, TODAY);
+    await correctMeal(kitchen.home, { ...dinner({ date: TODAY }), id: lunch, version: 1 });
+    expect(await since(lunch)).toEqual(Array(2).fill(timeInZurich(TODAY, "21:00")));
+  });
+
+  test("that is moved to today stays cooked, as of now", async () => {
+    await setMealStatus(kitchen.home, id, "planned");
+    clock(YESTERDAY, "18:30");
+    await setMealStatus(kitchen.home, id, "cooked");
+    clock(TODAY, "12:00");
+    await correct({ date: TODAY });
+    expect(await storedMeal(id)).toMatchObject({ status: "cooked", date: TODAY });
+    expect(await since(id)).toEqual(Array(2).fill(timeInZurich(TODAY, "12:00")));
   });
 
   test("that somebody marked as cooked today stays cooked, and since the same moment", async () => {
@@ -282,12 +302,43 @@ describe("a past dish of two", () => {
     expect(await sharesOf(id)).toEqual({ [anna]: 3333, [cleo]: 6667 });
   });
 
-  test("that was split by hand stays as somebody has split it", async () => {
+  test("that nobody ate can still be corrected", async () => {
+    await correct({ eaters: [] }, 3);
+    await correct({ eaters: [], servingsToCook: 5 }, 4);
+    expect(await stored()).toEqual({ shares: {}, leftoverShare: 10_000 });
+  });
+
+  test("that was split by hand stays as somebody has split it, until they want the goals again", async () => {
     const { anna, beat } = kitchen;
     const manualShares = { shares: { [anna]: 1000, [beat]: 6000 }, guestShare: 0, leftoverShare: 3000 };
     await correct({ manualShares }, 3);
     await goal(anna, 9000);
     await correct({ manualShares, servingsToCook: 5 }, 4);
     expect(await stored()).toEqual({ shares: manualShares.shares, leftoverShare: 3000 });
+    await correct({}, 5);
+    expect(await sharesOf(id)).toEqual({ [anna]: 9000, [beat]: 1000 });
   });
+});
+
+test.each(["first", "second"])("correcting a meal into the %s of two foods does not block settling", async (wanted) => {
+  const { home, anna, rice, chicken } = kitchen;
+  const [first, second] = [rice, chicken].sort() as [string, string];
+  const [before, after] = wanted === "first" ? [second, first] : [first, second];
+  const snack = (foodId: string): MealInput => ({ type: "food", date: TODAY, slot: "snack", foodId, gramsByPerson: { [anna]: 50 } });
+  const own = await saveMeal(home, snack(before));
+  await setMealStatus(home, own, "cooked");
+  await setMealStatus(home, id, "planned");
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  let results: Promise<unknown>[] = [];
+  // Settling gets the first food as soon as it is free, and then needs the second.
+  await whileLocked(sql`select 1 from food_pref where food_id = ${first} for update`, async (waiting) => {
+    results = [outcome(settlePastMeals(home))];
+    await waiting(1);
+    results.push(outcome(correctMeal(home, { ...snack(after), id: own, version: 1 })));
+    await waiting(2);
+  });
+  expect(await Promise.all(results)).toEqual(["done", "done"]);
+  expect(log).not.toHaveBeenCalled();
+  log.mockRestore();
+  expect(await storedMeal(id)).toMatchObject({ status: "cooked" });
 });
