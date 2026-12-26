@@ -2,15 +2,25 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, type ReactNode, use, useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, type ReactNode, use, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-const KEY = "cooking-from-inside";
-const LeavingContext = createContext<{ to: string; isFromInside: () => boolean }>({ to: "/", isFromInside: () => false });
+type Leaving = { to: string; goBack: () => boolean };
+const LeavingContext = createContext<Leaving>({ to: "/", goBack: () => false });
 
 /** `to` is where the links in it lead, if there is no way back to where somebody came from. */
 export function LeavingProvider({ to, children }: { to: string; children: ReactNode }) {
+  const router = useRouter();
   const isFromInside = useFromInside();
-  return <LeavingContext value={{ to, isFromInside }}>{children}</LeavingContext>;
+  const isLeaving = useRef(false);
+  useFreshPageBehind();
+  const goBack = () => {
+    if (!isFromInside()) return false;
+    // A second tap would go back once more.
+    if (!isLeaving.current) router.back();
+    isLeaving.current = true;
+    return true;
+  };
+  return <LeavingContext value={{ to, goBack }}>{children}</LeavingContext>;
 }
 
 type LeaveLinkProps = { label?: string; className: string; children: ReactNode };
@@ -20,36 +30,44 @@ type LeaveLinkProps = { label?: string; className: string; children: ReactNode }
  * same page once more.
  */
 export function LeaveLink({ label, className, children }: LeaveLinkProps) {
-  const router = useRouter();
-  const { to, isFromInside } = use(LeavingContext);
+  const { to, goBack } = use(LeavingContext);
   return (
-    <Link
-      href={to}
-      replace
-      aria-label={label}
-      className={className}
-      onNavigate={(event) => {
-        if (!isFromInside()) return;
-        event.preventDefault();
-        router.back();
-      }}
-    >
+    <Link href={to} replace aria-label={label} className={className} onNavigate={(event) => goBack() && event.preventDefault()}>
       {children}
     </Link>
   );
 }
 
+/**
+ * Going back shows a page as it was before the cooking, which can be an hour ago. So the next page is loaded again
+ * as soon as this one is gone, whichever way somebody leaves: a listener for "popstate" would be gone too early.
+ */
+function useFreshPageBehind() {
+  const router = useRouter();
+  const pathname = usePathname();
+  useEffect(
+    () => () => {
+      // Without a connection, the browser would show an error instead of the page.
+      if (location.pathname !== pathname && navigator.onLine) router.refresh();
+    },
+    [router, pathname],
+  );
+}
+
 const never = () => () => {};
 
-/** Whether the entry before this one in the history is a page of the app, also after this one was loaded again. */
+/**
+ * Whether the entry before this one in the history is a page of the app. The entry itself keeps the answer, for
+ * when the page is loaded again.
+ */
 function useFromInside(): () => boolean {
-  const pathname = usePathname();
   // Only a page that the browser has loaded itself starts with what the server drew.
   const isLoaded = useSyncExternalStore(never, () => false, () => true);
   const [isOpenedInside] = useState(!isLoaded);
+  const isFromInside = useRef(false);
   useEffect(() => {
-    if (isOpenedInside) sessionStorage.setItem(KEY, pathname);
-    return () => sessionStorage.removeItem(KEY);
-  }, [isOpenedInside, pathname]);
-  return () => isOpenedInside || sessionStorage.getItem(KEY) === pathname;
+    isFromInside.current = history.state?.isFromInside ?? isOpenedInside;
+    history.replaceState({ ...history.state, isFromInside: isFromInside.current }, "");
+  }, [isOpenedInside]);
+  return () => isFromInside.current;
 }
