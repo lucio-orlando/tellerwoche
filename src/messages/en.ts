@@ -234,7 +234,7 @@ export const en: Messages = {
     },
     refusals: {
       gone: "This is no longer on the list.",
-      not_needed: "There is a new list, and this is no longer open there.",
+      not_needed: "There is a new list. It is already ticked off there, or no longer needed.",
       list_closed: "There is a new list. Put it back there.",
       grams: "This amount doesn’t work. Take another look at the list.",
       from_plan: "This comes from the plan and can’t be deleted.",
@@ -252,7 +252,6 @@ export const en: Messages = {
     nothingPlanned: "Nothing is planned until then.",
     questions: "Do you still have this?",
     questionsText: "Whatever you don’t answer goes on the list if the plan needs it.",
-    noQuestions: "Your stock is all clear.",
     needed: "Needed: {amount}",
     regular: "You buy this regularly",
     known: "Last time it was about {amount}",

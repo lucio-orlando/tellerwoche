@@ -240,7 +240,7 @@ export const deCH = {
     /** Why a change is not on the list, after its name. */
     refusals: {
       gone: "Das steht nicht mehr auf der Liste.",
-      not_needed: "Es gibt eine neue Liste, und dort ist das nicht mehr offen.",
+      not_needed: "Es gibt eine neue Liste. Dort ist das schon abgehakt oder nicht mehr nötig.",
       list_closed: "Es gibt eine neue Liste. Nimm es dort zurück.",
       grams: "Diese Menge geht nicht. Schau nochmals auf die Liste.",
       from_plan: "Das kommt aus dem Plan und lässt sich nicht löschen.",
@@ -260,7 +260,6 @@ export const deCH = {
     nothingPlanned: "Bis dahin ist nichts geplant.",
     questions: "Ist das noch da?",
     questionsText: "Was du nicht beantwortest, kommt auf die Liste, falls der Plan es braucht.",
-    noQuestions: "Beim Vorrat ist alles klar.",
     needed: "Gebraucht: {amount}",
     regular: "Kauft ihr regelmässig",
     known: "Zuletzt waren es ca. {amount}",

@@ -6,9 +6,12 @@ import { fill, formatDate, plural } from "@/i18n/format";
 import type { ListItem, ListMeal } from "@/server/shopping";
 import type { Row } from "./rows";
 
+const NO_BREAK = "\u00a0";
+
 /** Such as "Sonntag, 3. Januar". In two parts, as browsers and the server put them together differently. */
 export function dayText(day: string, { locale }: I18n): string {
-  return `${weekday(day, locale)}, ${formatDate(dateOf(day), locale, { day: "numeric", month: "long" })}`;
+  const date = formatDate(dateOf(day), locale, { day: "numeric", month: "long" });
+  return `${weekday(day, locale)}, ${date.replaceAll(" ", NO_BREAK)}`;
 }
 
 const weekday = (day: string, locale: I18n["locale"]) => formatDate(dateOf(day), locale, { weekday: "long" });
@@ -17,7 +20,7 @@ export function amountText(grams: number, portions: readonly Portion[], { t, loc
   const { one, other } = t.units.stueck;
   const text = displayAmount(grams, portions, { locale, piece: { one: `{count} ${one}`, other: `{count} ${other}` } });
   // A narrow line may only end before the weight in brackets.
-  return text.replaceAll(/ (?!\()/g, "\u00a0");
+  return text.replaceAll(/ (?!\()/g, NO_BREAK);
 }
 
 export const occasionText = ({ title, date }: ListMeal, { t, locale }: I18n) =>

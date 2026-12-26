@@ -2,7 +2,8 @@
 
 import { Check } from "lucide-react";
 import Link from "next/link";
-import { suggestedEnd } from "@/domain/list-days";
+import { todayInZurich } from "@/domain/dates";
+import { isPossibleEnd, suggestedEnd } from "@/domain/list-days";
 import type { FormState } from "@/forms/form-state";
 import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
@@ -111,6 +112,8 @@ function Extend({ list: { uncovered }, isQuiet }: { list: ListView; isQuiet?: bo
     return next;
   }, {});
   const endDate = suggestedEnd(uncovered.map(({ date }) => date), uncovered[0]!.date);
+  // The plan can go further than a list.
+  if (!isPossibleEnd(endDate, todayInZurich())) return null;
   const text = fill(t.shopping.extend, { day: dayText(endDate, i18n) });
   const extend = () => {
     if (!isBusy) run({ endDate });

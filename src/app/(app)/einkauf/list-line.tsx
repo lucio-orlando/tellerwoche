@@ -59,7 +59,7 @@ export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, o
           className="group ml-auto flex min-h-12 min-w-14 shrink-0 items-center justify-end py-2 pr-2.5 pl-1 -outline-offset-4"
         >
           {amount ? (
-            <span className={`grid min-h-11 max-w-28 place-items-center rounded-control px-3 text-center leading-5 font-semibold tabular-nums ${isTicked ? "text-muted" : "bg-ground group-active:bg-enamel-soft"}`}>
+            <span className={`grid min-h-11 max-w-30 place-items-center rounded-control px-3 text-center leading-5 font-semibold tabular-nums [font-stretch:88%] ${isTicked ? "text-muted" : "bg-ground group-active:bg-enamel-soft"}`}>
               {amount}
             </span>
           ) : (

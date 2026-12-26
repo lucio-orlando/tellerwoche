@@ -234,7 +234,7 @@ export const es: Messages = {
     },
     refusals: {
       gone: "Esto ya no está en la lista.",
-      not_needed: "Hay una lista nueva y allí esto ya no está pendiente.",
+      not_needed: "Hay una lista nueva. Allí ya está marcado o ya no hace falta.",
       list_closed: "Hay una lista nueva. Devuélvelo allí.",
       grams: "Esta cantidad no es válida. Vuelve a mirar la lista.",
       from_plan: "Esto viene del plan y no se puede eliminar.",
@@ -252,7 +252,6 @@ export const es: Messages = {
     nothingPlanned: "Hasta entonces no hay nada planificado.",
     questions: "¿Todavía queda?",
     questionsText: "Lo que no respondas irá a la lista si el plan lo necesita.",
-    noQuestions: "Tus existencias están claras.",
     needed: "Hacen falta: {amount}",
     regular: "Lo compras a menudo",
     known: "La última vez había aprox. {amount}",
