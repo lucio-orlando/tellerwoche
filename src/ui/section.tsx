@@ -11,11 +11,11 @@ export function Section({ title, text, icon: Icon, children }: SectionProps) {
     <section aria-labelledby={id}>
       <Card>
         <h2 id={id} className="flex items-center gap-2.5 text-lg">
-          {Icon && <Icon className="size-6 shrink-0 text-enamel" aria-hidden="true" />}
+          {Icon && <Icon className="size-6 max-w-[7.5vw] shrink-0 text-enamel" aria-hidden="true" />}
           {title}
         </h2>
         {text && <p className="mt-1 text-muted">{text}</p>}
-        {children && <div className="mt-5 grid gap-5">{children}</div>}
+        {children && <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5">{children}</div>}
       </Card>
     </section>
   );

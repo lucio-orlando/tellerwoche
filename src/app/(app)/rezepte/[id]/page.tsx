@@ -38,6 +38,7 @@ export default async function RecipePage({ params, searchParams }: Params) {
     <>
       <PageHeader
         title={recipe.title}
+        lang="de"
         text={servings ? plural(t.recipes.servings, servings, locale) : t.recipes.noServings}
         back={{ href: "/rezepte", label: t.recipes.title }}
         action={
@@ -66,14 +67,14 @@ export default async function RecipePage({ params, searchParams }: Params) {
           <DoneMessage success={done} />
         </div>
       )}
-      <div className="grid items-start gap-6 wide:grid-cols-[2fr_3fr]">
-        <div className="grid gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 wide:grid-cols-[2fr_3fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
           {recipe.imageId && (
             <img src={`/bilder/${recipe.imageId}`} alt="" className="aspect-4/3 w-full rounded-card border-2 border-rim object-cover" />
           )}
           <NutritionSection recipe={recipe} i18n={i18n} />
         </div>
-        <div className="grid gap-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
           <Ingredients recipe={recipe} i18n={i18n} />
           <Section title={t.recipe.steps}>
             {recipe.steps.length > 0 ? <Steps steps={recipe.steps} /> : <p className="text-muted">{t.recipe.noSteps}</p>}
@@ -141,7 +142,7 @@ function Around({ recipe: { id, sourceUrl, isArchived }, i18n: { t } }: { recipe
   return (
     <div className="grid gap-4">
       {sourceUrl && (
-        <a href={sourceUrl} rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-2 font-medium text-enamel underline">
+        <a href={sourceUrl} rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-2 font-medium text-enamel underline hyphens-auto">
           <ExternalLink className="size-5 shrink-0" aria-hidden="true" />
           {fill(t.recipe.source, { site: new URL(sourceUrl).hostname.replace(/^www\./, "") })}
         </a>

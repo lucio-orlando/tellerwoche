@@ -22,18 +22,19 @@ type RowProps = {
 };
 
 export function ListRow({ title, text, icon: Icon, isWarning, href, action }: RowProps) {
-  const row = "flex min-h-16 items-center gap-4 px-4 py-3 wide:px-5";
+  const row = "flex min-h-16 items-center gap-4 @max-[12rem]:gap-2 px-4 py-3 wide:px-5";
   const content = (
     <>
-      {Icon && <Icon className={`size-5 shrink-0 ${isWarning ? "text-danger" : "text-enamel"}`} aria-hidden="true" />}
-      <span className="min-w-0 grow">
+      {Icon && <Icon className={`size-5 shrink-0 @max-[12rem]:hidden ${isWarning ? "text-danger" : "text-enamel"}`} aria-hidden="true" />}
+      <span className="min-w-0 grow hyphens-auto">
         <span className="block font-semibold">{title}</span>
         {text && <span className={`block text-sm ${isWarning ? "text-danger" : "text-muted"}`}>{text}</span>}
       </span>
     </>
   );
   return (
-    <li>
+    // With large text on a small phone, the words get the room of the icon.
+    <li className="@container">
       {href ? (
         <Link href={href} className={`${row} -outline-offset-4 hover:bg-enamel-soft`}>
           {content}

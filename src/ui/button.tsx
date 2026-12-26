@@ -10,9 +10,9 @@ const VARIANTS = {
 
 type Variant = keyof typeof VARIANTS;
 
-/** For links that look like a button. */
+/** For links that look like a button. Around the words, nothing grows with large text on a small phone: they need the room. */
 export const buttonClass = (variant: Variant = "primary") =>
-  `inline-flex min-h-12 items-center justify-center gap-2 rounded-control px-[min(1.25rem,5.5vw)] py-2 text-center font-semibold wrap-break-word transition-colors disabled:pointer-events-none disabled:opacity-60 aria-disabled:opacity-60 ${VARIANTS[variant]}`;
+  `inline-flex min-h-12 items-center justify-center gap-[min(0.5rem,2.5vw)] rounded-control px-[min(1.25rem,5.5vw)] py-2 text-center font-semibold wrap-break-word transition-colors disabled:pointer-events-none disabled:opacity-60 aria-disabled:opacity-60 [&>svg]:max-w-[6.25vw] ${VARIANTS[variant]}`;
 
 export function Button({ variant, ...button }: Omit<ComponentProps<"button">, "className"> & { variant?: Variant }) {
   return <button type="button" className={buttonClass(variant)} {...button} />;

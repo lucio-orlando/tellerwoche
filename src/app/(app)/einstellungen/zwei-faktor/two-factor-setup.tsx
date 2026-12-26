@@ -44,7 +44,7 @@ function ConnectApp({ uri, secret, onCodes }: OnCodes & { uri: string; secret: s
     <FocusedStep>
       <Section title={t.twoFactor.scan} text={t.twoFactor.scanText}>
         {/* A phone cannot scan its own screen, so there the app comes first. Only one of the two is ever shown. */}
-        <div className="grid wide:hidden">
+        <div className="grid grid-cols-[minmax(0,1fr)] wide:hidden">
           <OpenApp uri={uri} variant="primary" />
         </div>
         <QrCode text={uri} label={t.twoFactor.qrCode} />
@@ -83,7 +83,8 @@ function OpenApp({ uri, variant }: { uri: string; variant: "primary" | "secondar
   return (
     <a href={uri} className={buttonClass(variant)}>
       <Smartphone className="size-5 shrink-0" aria-hidden="true" />
-      {t.twoFactor.openApp}
+      {/* With large text on a small phone, even one word is too long. */}
+      <span className="min-w-0 wrap-anywhere hyphens-auto">{t.twoFactor.openApp}</span>
     </a>
   );
 }

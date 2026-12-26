@@ -14,8 +14,8 @@ export function Nutrition({ recipe: { ingredients, total, perServing, uncertain 
   if (ingredients.length === 0) return <p className="text-muted">{t.nutrition.needsIngredients}</p>;
   return (
     <div className="grid gap-4">
-      <dl className="grid grid-cols-3 gap-x-4 gap-y-3">
-        <div className="col-span-3 flex flex-row-reverse items-baseline justify-end gap-2">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-x-4 gap-y-3">
+        <div className="col-span-full flex flex-row-reverse items-baseline justify-end gap-2">
           <dt className="text-muted">{t.nutrition.kcal}</dt>
           <dd className="text-xl font-semibold tabular-nums">{whole(macros.kcal)}</dd>
         </div>
