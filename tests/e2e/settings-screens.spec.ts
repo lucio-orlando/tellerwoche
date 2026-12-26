@@ -123,6 +123,7 @@ test("password, devices and activity look right", async ({ browser }) => {
     await check("devices");
     await page.goto("/einstellungen/aktivitaet");
     await expect(page.getByText(t.events.refresh_reused)).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: t.events.reset_link_created })).toContainText(t.activity.byServer);
     await check("activity");
 
     await expireConfirmations();

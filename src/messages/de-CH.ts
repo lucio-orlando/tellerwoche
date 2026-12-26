@@ -607,6 +607,7 @@ export const deCH = {
     newer: "Neuere Einträge",
     older: "Ältere Einträge",
     by: "durch {name}",
+    byServer: "direkt auf dem Server",
     from: "von {address}",
   },
   /** Packages into the stock, one after the other. */

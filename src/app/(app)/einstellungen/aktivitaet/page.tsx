@@ -52,12 +52,15 @@ function PageLink({ page, label }: { page: number; label: string }) {
   );
 }
 
-function factsOf({ person, actor, at, count, address, otherAddresses }: SecurityEvent, { t, locale }: I18n) {
+/** In the app, somebody always creates the link. Without a name, it was the command for whoever cannot get in. */
+const isFromServer = (type: SecurityEvent["type"]) => type === "reset_link_created";
+
+function factsOf({ type, person, actor, at, count, address, otherAddresses }: SecurityEvent, { t, locale }: I18n) {
   const date = formatDate(at, locale, { dateStyle: "medium", timeStyle: "short" });
   const from = address && fill(t.activity.from, { address });
   return [
     person,
-    actor && fill(t.activity.by, { name: actor }),
+    actor ? fill(t.activity.by, { name: actor }) : isFromServer(type) && t.activity.byServer,
     count > 1 ? fill(t.activity.times, { count, date }) : date,
     from && (otherAddresses > 0 ? `${from} ${plural(t.activity.moreAddresses, otherAddresses, locale)}` : from),
   ]

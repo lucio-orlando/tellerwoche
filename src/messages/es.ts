@@ -587,6 +587,7 @@ export const es: Messages = {
     newer: "Entradas más recientes",
     older: "Entradas más antiguas",
     by: "por {name}",
+    byServer: "directamente en el servidor",
     from: "desde {address}",
   },
   scan: {

@@ -577,6 +577,7 @@ export const en: Messages = {
     newer: "Newer entries",
     older: "Older entries",
     by: "by {name}",
+    byServer: "directly on the server",
     from: "from {address}",
   },
   scan: {
