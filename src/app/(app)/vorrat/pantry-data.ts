@@ -1,11 +1,12 @@
 import { daysOf, todayInZurich } from "@/domain/dates";
-import { displayAmount, MOST_PIECES, shownPieces } from "@/domain/display";
 import type { Section } from "@/domain/food";
 import { sumGrams } from "@/domain/grams";
+import { MOST_PIECES, shownPieces } from "@/domain/shop-amount";
 import { isGone, MAX_STOCK_GRAMS } from "@/domain/stock";
 import type { Portion } from "@/domain/units";
 import { decimalNumber, wholeNumber } from "@/forms/typed-number";
 import type { I18n } from "@/i18n/client";
+import { displayAmount } from "@/i18n/display";
 import { fill, formatNumber, plural } from "@/i18n/format";
 import type { Locale } from "@/i18n/locale";
 import type { PantryDetails, PantryFood } from "@/server/pantry";

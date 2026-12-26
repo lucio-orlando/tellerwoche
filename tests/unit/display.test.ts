@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { displayAmount, displayRoughly } from "@/domain/display";
 import type { Portion } from "@/domain/units";
+import { displayAmount, displayRoughly } from "@/i18n/display";
 
 const GERMAN = { locale: "de-CH", piece: { one: "{count} Stück", other: "{count} Stück" } } as const;
 const ENGLISH = { locale: "en", piece: { one: "{count} piece", other: "{count} pieces" } } as const;

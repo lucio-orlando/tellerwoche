@@ -15,7 +15,7 @@ import { TextField } from "@/ui/text-field";
 import { FoodPicker } from "../../vorrat/food-picker";
 import { readGrams, writeWeight } from "../../vorrat/pantry-data";
 import { changeProductAction } from "./actions";
-import { weightText } from "./products";
+import { weightText } from "./weight-text";
 
 type ProductSheetProps = {
   /** As it is stored now, also after somebody else has changed it. */

@@ -3,7 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { type I18n, useI18n } from "@/i18n/client";
+import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import type { ProductView } from "@/server/products";
 import { buttonClass } from "@/ui/button";
@@ -12,8 +12,9 @@ import { EmptyState } from "@/ui/empty-state";
 import { List } from "@/ui/list";
 import { ProductCredit } from "@/ui/product-credit";
 import { SearchField } from "@/ui/search-field";
-import { amountText, NO_PIECES, findKnown } from "../../vorrat/pantry-data";
+import { findKnown } from "../../vorrat/pantry-data";
 import { ProductSheet } from "./product-sheet";
+import { weightText } from "./weight-text";
 
 /** Everything that the household has scanned, by name. */
 export function Products({ products }: { products: ProductView[] }) {
@@ -80,9 +81,6 @@ function ProductRow({ product, onOpen }: { product: ProductView; onOpen: () => v
     </li>
   );
 }
-
-export const weightText = ({ grams }: ProductView, i18n: I18n): string =>
-  grams === null ? i18n.t.products.noWeight : amountText(grams, NO_PIECES, i18n);
 
 /** By its own name first, then by the food in it or the number on the package. */
 function find(products: ProductView[], search: string): ProductView[] {

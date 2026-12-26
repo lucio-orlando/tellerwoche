@@ -1,8 +1,8 @@
 import { dateOf, daysOf, todayInZurich } from "@/domain/dates";
-import { displayAmount, displayRoughly } from "@/domain/display";
 import { isGone } from "@/domain/stock";
 import type { Portion } from "@/domain/units";
 import type { I18n } from "@/i18n/client";
+import { displayAmount, displayRoughly } from "@/i18n/display";
 import { fill, formatDate, plural } from "@/i18n/format";
 import type { ListItem, ListMeal } from "@/server/shopping";
 import type { Row } from "./rows";

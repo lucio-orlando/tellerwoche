@@ -1,6 +1,5 @@
-import { MOST_PIECES } from "./display";
 import { sumGrams } from "./grams";
-import { isCounted, pieceWeight, SPARE } from "./shop-amount";
+import { isCounted, MOST_PIECES, pieceWeight, SPARE } from "./shop-amount";
 import type { Portion } from "./units";
 
 const USUAL_GRAMS = [50, 100, 250, 500, 1000, 1500, 2000, 2500, 5000, 10_000];
