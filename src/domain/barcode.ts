@@ -1,0 +1,31 @@
+export type Barcode = { kind: "product"; code: string } | { kind: "shop_label" };
+
+/** Room for 13 digits and the spaces that people type between them. */
+const MAX_LENGTH = 40;
+
+/**
+ * Reads a scanned or typed EAN-13, EAN-8 or UPC-A. Null if it is none or its check digit is wrong.
+ *
+ * They are one system of numbers, filled up with zeros on the left, and scanners differ in how many of
+ * these they report. So that a product has a single code, it always gets 13 digits, except that five
+ * leading zeros mark an EAN-8, which keeps its 8.
+ */
+export function parseBarcode(raw: string): Barcode | null {
+  if (raw.length > MAX_LENGTH) return null;
+  const digits = raw.replace(/\s/g, "");
+  // Zeros alone would pass the check, and are what people type for "no number".
+  if (!/^(?:\d{8}|\d{12,13})$/.test(digits) || /^0+$/.test(digits) || !isChecked(digits)) return null;
+
+  const filled = digits.padStart(13, "0");
+  const code = filled.startsWith("00000") ? filled.slice(5) : filled;
+  return isShopLabel(code) ? { kind: "shop_label" } : { kind: "product", code };
+}
+
+/** Shops number their own labels from 20 to 29, each as it likes. In a UPC-A, a 0 was put before that. */
+const isShopLabel = (code: string) => (code.length === 13 ? /^0?2/ : /^2/).test(code);
+
+/** From the right, the digits count once and three times in turn, and the total has to end in 0. */
+function isChecked(digits: string): boolean {
+  const total = [...digits].reverse().reduce((sum, digit, i) => sum + Number(digit) * (i % 2 === 0 ? 1 : 3), 0);
+  return total % 10 === 0;
+}
