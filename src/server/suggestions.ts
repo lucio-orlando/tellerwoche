@@ -5,7 +5,7 @@ import { plannedMeal } from "@/db/schema/plan";
 import { type AtHome, atHomeOf, inShort, type Kitchen, leftAfter, type RecipeLine } from "@/domain/at-home";
 import { todayInZurich } from "@/domain/dates";
 import { type DayOf, fitsDay, hasBigMeals, tableOf } from "@/domain/day-fit";
-import { dayTotalOf, PLANNED_DAYS, type Slot, SLOTS } from "@/domain/meal";
+import { dayTotalOf, MAX_PEOPLE, PLANNED_DAYS, type Slot, SLOTS } from "@/domain/meal";
 import { needsOf } from "@/domain/needs";
 import { isOver, type PlannedLine } from "@/domain/planned";
 import { WHOLE } from "@/domain/portions";
@@ -23,8 +23,6 @@ import { readSettled, readStock, stocksOf } from "./stock";
 
 // Recipes seen from the side of the household: what is there, what the day still needs and what was eaten
 // lately. All of it is worked out while somebody waits, and nothing is stored.
-
-const MAX_PEOPLE = 100;
 
 /**
  * The meal that somebody is planning. Without a `table`, everybody in the household eats one serving, as the

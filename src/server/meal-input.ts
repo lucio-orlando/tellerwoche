@@ -1,13 +1,12 @@
 import { z } from "zod";
 import { addDays, todayInZurich } from "@/domain/dates";
-import { MAX_GRAMS, PLANNED_DAYS, type Slot, SLOTS } from "@/domain/meal";
+import { MAX_GRAMS, MAX_PEOPLE, PLANNED_DAYS, type Slot, SLOTS } from "@/domain/meal";
 import { validateShares, WHOLE } from "@/domain/portions";
 import { idInput } from "./ids";
 import { oneLine } from "./input";
 
 // What a person can plan. Shares are basis points of everything that is cooked.
 
-const MAX_PEOPLE = 100;
 const MAX_NOTE = 200;
 
 /** A real day, not further away from today than this. */

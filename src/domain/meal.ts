@@ -13,6 +13,9 @@ export const PLANNED_DAYS = 366;
 export const isPlannable = (date: string, today: string): boolean =>
   date >= addDays(today, -PLANNED_DAYS) && date <= addDays(today, PLANNED_DAYS);
 
+/** Around one table, guests included. The app is for households. */
+export const MAX_PEOPLE = 100;
+
 /** What one person can eat of a single food at once. */
 export const MAX_GRAMS = 10_000;
 
