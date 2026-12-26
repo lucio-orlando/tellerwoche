@@ -52,15 +52,17 @@ async function loseNextAnswer(page: Page) {
   });
 }
 
+/** Presses the button, and again after the answer was lost. */
+async function pressTwice(page: Page, name: string, scope: Locator = page.locator("main")) {
+  await loseNextAnswer(page);
+  const button = scope.getByRole("button", { name, exact: true });
+  await button.click();
+  await expect(scope.getByRole("alert")).toHaveText(t.errors.noConnection);
+  await button.click();
+}
+
 test("what was stored although the answer was lost is not added twice by trying again", async ({ page }) => {
   await arrive(page);
-  const twice = async (name: string, scope: Page | Locator = page.locator("main")) => {
-    await loseNextAnswer(page);
-    const button = scope.getByRole("button", { name, exact: true });
-    await button.click();
-    await expect(scope.getByRole("alert")).toHaveText(t.errors.noConnection);
-    await button.click();
-  };
   const namesIn = async (table: "recipe" | "recipe_ingredient" | "person" | "food") => {
     const column = { recipe: "title", recipe_ingredient: "original_line", person: "name", food: "name" }[table];
     const rows = await db`select ${db(column)} as name from ${db(table)} where household_id = ${kitchen.ctx.householdId}`;
@@ -71,13 +73,13 @@ test("what was stored although the answer was lost is not added twice by trying 
     await page.goto("/rezepte/neu/selbst");
     await page.getByLabel(t.recipeForm.title).fill(title);
     await page.getByLabel(t.recipeForm.ingredients).fill("Salz");
-    await twice(t.recipeForm.submit);
+    await pressTwice(page, t.recipeForm.submit);
     await expect(page).toHaveURL(/pruefen/);
   }
   expect(await namesIn("recipe")).toEqual(["Fladen", "Suppe"]);
   await page.goto("/rezepte/neu");
   await page.getByLabel(t.newRecipe.text).fill("Tee\nZutaten\n1 Prise Salz\nZubereitung\nZiehen lassen.");
-  await twice(t.newRecipe.read);
+  await pressTwice(page, t.newRecipe.read);
   await expect(page).toHaveURL(/pruefen/);
   expect(await namesIn("recipe")).toEqual(["Fladen", "Suppe", "Tee"]);
 
@@ -85,7 +87,7 @@ test("what was stored although the answer was lost is not added twice by trying 
   await page.reload();
   const line = page.getByLabel(t.review.line).last();
   await line.fill("2 Eier");
-  await twice(t.review.add);
+  await pressTwice(page, t.review.add);
   await expect(line).toHaveValue("");
   // The same line once more is meant, and another one after a lost answer is another one.
   await line.fill("2 Eier");
@@ -102,7 +104,7 @@ test("what was stored although the answer was lost is not added twice by trying 
 
   await page.goto("/einstellungen/personen");
   await page.getByLabel(t.fields.name).fill("Nora");
-  await twice(t.people.addSubmit);
+  await pressTwice(page, t.people.addSubmit);
   await expect(page).toHaveURL(/personen\/./);
   expect((await namesIn("person")).filter((name) => name === "Nora")).toHaveLength(1);
 
@@ -115,10 +117,19 @@ test("what was stored although the answer was lost is not added twice by trying 
   for (const [name, value] of Object.entries({ kcal: "170", protein: "10", fat: "10", carbs: "10" })) {
     await dialog.getByLabel(t.goals.fields[name as "kcal"]).fill(value);
   }
-  await twice(t.ownFood.submit, dialog);
+  await pressTwice(page, t.ownFood.submit, dialog);
   await expect(dialog).toHaveCount(0);
   await expect(food).toHaveValue("Zauberpulver");
   expect(await namesIn("food")).toEqual(["Zauberpulver"]);
+});
+
+test("one's own change whose answer was lost is not called somebody else's", async ({ page }) => {
+  const id = await importRecipe(kitchen.ctx, LEEK_PIE);
+  await arrive(page);
+  await page.goto(`/rezepte/${id}/bearbeiten`);
+  await page.getByLabel(t.recipeForm.title).fill("Lauchkuchen");
+  await pressTwice(page, t.actions.save);
+  await expect(page.getByRole("heading", { name: "Lauchkuchen", level: 1 })).toBeVisible();
 });
 
 test("so do a link, a pasted text and one that is far too long to be sent", async ({ page }) => {

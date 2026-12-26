@@ -11,6 +11,12 @@ const STEPS_HEADING =
 const MAX_HEADING = 40;
 export const BULLET = /^[-–•*·▢□☐✓]\s*/;
 const STEP_NUMBER = /^\d{1,2}[.)](?:\s+|$)/;
+/** Little pictures in front of a line, also behind its bullet. The empty box is one for Unicode, but here a bullet. */
+const PICTURES = /^([-–•*·▢□☐✓]\s*)?(?:(?!☐)[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u{FE0F}\u{200D}]\s*)+/u;
+/** How chats write bold and italic. A star with a space behind it is a bullet, and one at the end leads to a footnote. */
+const EMPHASIS = /^([*_]+)(?=\S)([^*_]+)\1/;
+/** The number of a step as a picture, such as 1️⃣. */
+const PICTURED_NUMBER = /^((?:\d\u{FE0F}?\u{20E3})+)[.):]?\s*/u;
 /** Sentences end with a full stop, and few ingredients are this long. */
 const MIN_SENTENCE = 30;
 
@@ -19,7 +25,7 @@ const MIN_SENTENCE = 30;
  * without any ingredients. The title is empty if the text starts with them.
  */
 export function readPlainText(text: string): RawRecipe | null {
-  const lines = tidyLines(text);
+  const lines = tidyLines(text).map(undecorated).filter(Boolean);
   const heading = findHeading(lines, INGREDIENTS_HEADING);
   const stepsHeading = findHeading(lines, STEPS_HEADING);
   // "Für 4 Personen" often stands between the heading and the list.
@@ -49,6 +55,13 @@ export function readPlainText(text: string): RawRecipe | null {
     imageUrl: null,
   };
 }
+
+/** A line of a chat or a post as it would stand in a book. */
+const undecorated = (line: string) =>
+  line
+    .replace(PICTURES, "$1")
+    .replace(EMPHASIS, "$2")
+    .replace(PICTURED_NUMBER, (_all, number: string) => `${number.replace(/\D/g, "")}. `);
 
 const findHeading = (lines: string[], heading: RegExp) =>
   lines.findIndex((line) => line.length <= MAX_HEADING && heading.test(line));

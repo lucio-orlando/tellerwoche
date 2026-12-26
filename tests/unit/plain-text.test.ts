@@ -39,6 +39,57 @@ test.each([
   expect(readPlainText(text)).toMatchObject({ servings, ingredientLines, steps });
 });
 
+describe("a text from a chat or a post", () => {
+  test("with little pictures in front of its lines", () => {
+    const text = `🍞 Bauernbrot 🍞
+      Unser Liebling ❤️
+      🛒 Zutaten:
+      🔸 500 g Mehl
+      ▪️ 3 dl Wasser
+      ☐ 🧂 Salz
+      👩‍🍳 Zubereitung:
+      1️⃣ Kneten
+      👉🏽 2️⃣ Zugedeckt gehen lassen
+      1️⃣0️⃣. Backen 🔥`;
+    expect(readPlainText(text)).toMatchObject({
+      title: "Bauernbrot 🍞",
+      ingredientLines: ["500 g Mehl", "3 dl Wasser", "Salz"],
+      steps: ["Kneten", "Zugedeckt gehen lassen", "Backen 🔥"],
+    });
+  });
+
+  test("without headings, a number in a picture starts the steps too", () => {
+    expect(readPlainText("Brot\n🔸 500 g Mehl\n🔸 Salz\n1️⃣ Kneten\n2️⃣ Backen")).toMatchObject({
+      ingredientLines: ["500 g Mehl", "Salz"], steps: ["Kneten", "Backen"],
+    });
+  });
+
+  test.each([
+    ["*Zutaten*", "*Zubereitung*"], ["**Zutaten:**", "**Zubereitung:**"], ["_Zutaten_", "_Zubereitung_"],
+    ["🛒 *Zutaten:*", "*👩‍🍳 Zubereitung*"], ["*Zutaten* für 4", "*Zubereitung* (30 Minuten)"],
+  ])("with bold headings: %s", (ingredients, steps) => {
+    expect(readPlainText(`*Brot*\n${ingredients}\n*500 g* Mehl\n*Salz*\n${steps}\nKneten`)).toMatchObject({
+      title: "Brot", ingredientLines: ["500 g Mehl", "Salz"], steps: ["Kneten"],
+    });
+  });
+
+  test.each([
+    "500 g Mehl*", "7up", "1001-Nacht-Gewürz", "5-Korn-Flocken", "2 * 250 g Mehl", "1 Prise Salz ❤️", "2 Eier (Grösse *M*)", "Coca-Cola®",
+  ])("leaves %j as it is", (line) => {
+    expect(readPlainText(`Brot\nZutaten\n${line}\nZubereitung\nKneten`)?.ingredientLines).toEqual([line]);
+  });
+
+  test("still takes a star in front of a line for a bullet", () => {
+    expect(readPlainText("Brot\n* 500 g Mehl\n* Salz\n*Hefe\n* oder Dinkelmehl*")?.ingredientLines).toEqual(["500 g Mehl", "Salz", "Hefe", "oder Dinkelmehl*"]);
+  });
+
+  test("is read quickly, however many signs it has", () => {
+    const started = performance.now();
+    for (const sign of ["*", "_", "🔸", "1️⃣", "*a", "🔸 "]) readPlainText(`${sign.repeat(30_000)}\nZutaten\n1 Ei`);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});
+
 describe("the servings", () => {
   const servingsOf = (intro: string, heading = "Zutaten") => readPlainText(`Lauchwähe\n${intro}\n${heading}\n500 g Lauch`)?.servings;
   test.each([
