@@ -129,6 +129,9 @@ test("each package counts once while it is in view, and again after it was away"
   // Two in one picture come in any order.
   expect([...codes.slice(0, 4), ...codes.slice(4, 6).sort(), codes[6]]).toEqual([OATS, GUM, RICE, OATS, RICE, GUM, OATS]);
 
+  // A line is there before the answer that is read out.
+  const countSpoken = () => page.evaluate((counted) => (window as unknown as Watched).spoken.filter((text) => text !== counted).length, t.scanner.counted);
+  await expect.poll(countSpoken).toBe(7);
   const { spoken, signs, vibrations } = await page.evaluate(() => {
     const { spoken, signs, vibrations } = window as unknown as Watched;
     return { spoken, signs, vibrations };
