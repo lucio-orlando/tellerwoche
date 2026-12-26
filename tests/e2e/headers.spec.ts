@@ -153,7 +153,8 @@ test("over http://localhost, the cookies of a login are hidden from scripts and 
   await db`truncate rate_limit`;
   await signIn({ page, t: messages.en }, admin);
   await page.waitForURL((url) => url.pathname !== "/login");
-  const cookies = await page.context().cookies();
+  // `signIn` itself adds the other one.
+  const cookies = (await page.context().cookies()).filter(({ name }) => name !== "two_factor_later");
   expect(cookies.map(({ name }) => name).sort()).toEqual(["access_token", "refresh_token"]);
   for (const cookie of cookies) expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/" });
   expect(await page.evaluate(() => document.cookie)).toBe("");

@@ -36,7 +36,9 @@ export async function signIn({ page, t }: Screen, { email, password } = admin) {
   await failOnViolations(page.context());
   await page.goto("/login");
   const [user] = await db`select id from "user" where email = ${email}`;
-  if (user) await page.context().addCookies([{ name: "two_factor_later", value: user.id as string, url: page.url() }]);
+  if (user) {
+    await page.context().addCookies([{ name: "two_factor_later", value: user.id as string, url: page.url(), httpOnly: true, sameSite: "Lax" }]);
+  }
   await page.getByLabel(t.fields.email).fill(email);
   await page.getByLabel(t.fields.password, { exact: true }).fill(password);
   await page.getByRole("button", { name: t.login.submit }).click();
