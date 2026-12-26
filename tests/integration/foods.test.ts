@@ -93,13 +93,13 @@ describe("matching", () => {
     ["Erdnuss, geröstet, ohne Salz", "Erdnuss, geröstet, ohne Salz", "exact"],
     ["Lyoner Wurst", "Lyoner", "exact"],
     ["Lyonerwurst", "Lyoner", "exact"],
-    ["Sesam-Paste", "Sesam", "fuzzy"],
+    ["Sesam-Paste", "Tahini", "fuzzy"],
     ["Erdnuss-Creme", "Erdnussbutter", "fuzzy"],
   ])("%s is %s, %s", async (name, expected, confidence) => {
     expect(await answer(home, name)).toEqual([expected, confidence]);
   });
 
-  test.each(["xyzabc", "", "  ", "%", "_", "Backpapier", "Amaretto", "Meerrettich", "Couscous",
+  test.each(["xyzabc", "", "  ", "%", "_", "Backpapier", "Amaretto", "Meerrettich",
     "Pouletcurry", "scharfes Pouletcurry", "Pouletcurry mit Reis", "Thai-Curry", "Mango-Curry", "rotes Curry", "Curry-Sauce", "Dillsauce", "Chilisauce", "Pfeffersauce", "Kräutersauce", "Koriandersuppe",
   ])("%j matches nothing", async (name) => {
     expect(await matchFood(home, name)).toBeNull();
@@ -200,7 +200,8 @@ describe("searching", () => {
     expect(await namesOf(home, "gruene erb")).toContain("Erbse, grün");
     expect(await namesOf(home, "trocken", 50)).toContain("Trockenfleisch");
     expect((await namesOf(home, "tomaten trocken"))[0]).toBe("Tomate, getrocknet");
-    expect(await namesOf(home, "couscous")).toContain("Couscous-Körner, gekocht");
+    expect(await namesOf(home, "couscous")).toEqual(expect.arrayContaining(["Couscous", "Couscous-Körner, gekocht"]));
+    expect(await namesOf(home, "bulgur")).toEqual(expect.arrayContaining(["Bulgur", "Taboulé, zubereitet (mit Bulgur)"]));
   });
 
   test("gives each food once and no more than asked for", async () => {

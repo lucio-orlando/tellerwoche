@@ -109,5 +109,8 @@
   {"food": -15, "source": "Lorbeerblatt", "en": ["bay leaf", "bay leaves"], "es": ["laurel"]},
   {"food": -31, "source": "Vanilleschote", "suggest": ["vanilla extract", "esencia de vainilla"]},
   {"food": -44, "source": "Backpulver", "en": ["baking powder"], "es": ["levadura química", "polvo de hornear"]},
-  {"food": -45, "source": "Natron", "en": ["baking soda", "bicarbonate of soda"], "es": ["bicarbonato", "bicarbonato de sodio"]}
+  {"food": -45, "source": "Natron", "en": ["baking soda", "bicarbonate of soda"], "es": ["bicarbonato", "bicarbonato de sodio"]},
+  {"food": -102, "source": "Couscous", "es": ["cuscús"]},
+  {"food": -103, "source": "Bulgur", "en": ["bulgur wheat", "bulgar wheat"], "es": ["trigo bulgur"]},
+  {"food": -104, "source": "Tahini", "en": ["sesame paste"], "es": ["tahín", "pasta de sésamo"]}
 ]

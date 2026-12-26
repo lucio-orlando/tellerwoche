@@ -7,8 +7,11 @@ type Words = Pick<Decision, "same" | "suggest" | "search">;
 export type OwnFoods = {
   /** Spices, dried herbs and raising agents, used in amounts that hold next to no energy. They count as 0. */
   spices: ({ id: number; name: string } & Words)[];
-  /** Foods of the source whose pieces weigh something else. `like` and `source` name the one they are taken from. */
-  varieties: ({ id: number; like: number; source: string; name: string } & Words)[];
+  /**
+   * Foods with the values of one in the source, which `like` and `source` name: they only weigh something else, or
+   * the source has them in another form. A `note` says why they are the same where that is not obvious.
+   */
+  varieties: ({ id: number; like: number; source: string; name: string; note?: string } & Words)[];
 };
 export const NO_OWN_FOODS: OwnFoods = { spices: [], varieties: [] };
 

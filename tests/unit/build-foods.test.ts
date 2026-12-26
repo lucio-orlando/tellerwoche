@@ -352,10 +352,15 @@ describe("the data that the app ships", () => {
 
   test("adds only spices without energy and varieties with the values of the source", async () => {
     const own = data.foods.filter(({ id }) => id < 0);
-    const dates = own.filter(({ section }) => section !== "gewuerze_oel");
-    expect(dates.map(({ name, sourceName }) => [name, sourceName])).toEqual([["Medjool-Dattel", "Dattel, getrocknet"]]);
-    expect(dates[0]!.per100g).toEqual(data.foods.find(({ name }) => name === "Dattel")!.per100g);
-    for (const food of own.filter((one) => !dates.includes(one))) {
+    const varieties = own.filter(({ section }) => section !== "gewuerze_oel");
+    expect(varieties.map(({ name, sourceName }) => [name, sourceName])).toEqual([
+      ["Medjool-Dattel", "Dattel, getrocknet"], ["Couscous", "Hartweizengriess, trocken"],
+      ["Bulgur", "Weizen (Weichweizen), ganzes Korn"], ["Tahini", "Sesamsamen, geschält"],
+    ]);
+    for (const food of varieties) {
+      expect(food.per100g, food.name).toEqual(data.foods.find(({ id, sourceName }) => id > 0 && sourceName === food.sourceName)!.per100g);
+    }
+    for (const food of own.filter((one) => !varieties.includes(one))) {
       expect(food, food.name).toMatchObject({
         sourceName: null, tracking: "simple", per100g: { kcal: 0, protein: 0, fat: 0, carbs: 0 },
       });
@@ -452,8 +457,10 @@ describe("the data that the app ships", () => {
     ["chickpeas", "? Kichererbsen, gekocht"], ["yeast", "? Hefe"], ["nata", "? Vollrahm"], ["limón", "? Zitrone"],
     ["almond milk", "? Milch"], ["garlic powder", "? Knoblauch"], ["rice vinegar", "? Essig"],
     ["Amaretto", null], ["Meerrettich", null], ["Bambussprossen", null],
-    // The source only has it cooked, with half the calories of what is bought.
-    ["Couscous", null], ["Bulgur", null],
+    // The source only has them cooked or in a dish, with half the calories of what is bought.
+    ["Couscous", "= Couscous"], ["trockener Couscous", "= Couscous"], ["gekochter Couscous", "= Couscous-Körner, gekocht"], ["Vollkorncouscous", "? Couscous"],
+    ["Bulgur", "= Bulgur"], ["bulgur wheat", "= Bulgur"], ["cuscús", "= Couscous"], ["Taboulé", "? Taboulé, zubereitet (mit Bulgur)"],
+    ["Tahini", "= Tahini"], ["Tahin", "= Tahini"], ["Sesampaste", "= Tahini"], ["Sesam", "= Sesam"], ["tahín", "= Tahini"],
     // Spices that the source does not have.
     ["Pfeffer", "= Pfeffer"], ["frisch gemahlener schwarzer Pfeffer", "= Pfeffer"], ["Salz und Pfeffer", "? Pfeffer"],
     ["Chiliflocken", "= Chili"], ["Peperoncini", "? Chili"], ["Curry", "= Currypulver"], ["Kreuzkümmel", "= Kreuzkümmel"],
@@ -485,6 +492,7 @@ describe("the data that the app ships", () => {
     ["Reis", "= Reis", 352], ["gekochter Reis", "= Reis, gekocht", 117],
     ["Teigwaren", "= Teigwaren", 353], ["gekochte Teigwaren", "= Teigwaren, gekocht", 158],
     ["Linsen", "= Linsen", 313], ["gekochte Linsen", "= Linsen, gekocht", 111],
+    ["Couscous", "= Couscous", 347], ["gekochter Couscous", "= Couscous-Körner, gekocht", 158], ["Bulgur", "= Bulgur", 327], ["Tahini", "= Tahini", 660],
     ["Quinoa", "= Quinoa", 362], ["Poulet", "? Poulet, ganz", 168],
     // Dry or from the tin, which a recipe often leaves open.
     ["Kichererbsen", "? Kichererbsen, gekocht", 131], ["getrocknete Kichererbsen", "= Kichererbsen, getrocknet", 338],

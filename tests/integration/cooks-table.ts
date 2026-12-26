@@ -191,6 +191,11 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
   ["1 große Dose Pelati (800 g)", [1, "dose", "Pelati"], "800 g Pelati", "sure"],
   ["1 Dose Pelati, groß (800 g)", [1, "dose", "Pelati"], "800 g Pelati", "sure"],
   ["1 lata grande de pelati", [1, "dose", "Pelati"], "1 dose Pelati", "ask"],
+  // Dry, as it is bought, and with the weight of a spoon.
+  ["250 g Couscous", [250, "g", "Couscous"], "250 g Couscous", "sure"],
+  ["2 dl Bulgur", [2, "dl", "Bulgur"], "2 dl Bulgur", "sure"],
+  ["2 EL Tahini", [2, "el", "Tahini"], "2 el Tahini", "sure"],
+  ["200 g gekochter Couscous", [200, "g", "Couscous"], "200 g Couscous-Körner, gekocht", "ask"],
   // A heaped spoon is a spoon, as nobody levels the others either.
   ["1 gehäufter EL Zucker", [1, "el", "Zucker"], "1 el Zucker", "sure"],
   ["1 geh. EL Mehl", [1, "el", "Mehl"], "1 el Mehl", "sure"],
