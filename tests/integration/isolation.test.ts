@@ -52,7 +52,7 @@ import * as twoFactor from "@/server/two-factor";
 import { NEW_PASSWORD, PASSWORD, SETUP_TOKEN, tokenOf } from "./auth-helpers";
 import { COMMON, type Home, type Homes, openHomes } from "./home";
 import {
-  type AnyFunction, type Call, call, expectCovered, expectOutcome, goalsIn, householdTables, outcomeOf, readRows,
+  type AnyFunction, type Call, call, expectCovered, expectOutcome, goalsIn, householdsFromOutside, householdTables, outcomeOf, readersOutside, readRows,
   rowsOutside, serverFunctions, textOf, titled,
 } from "./isolation-checks";
 import { activeList, itemsOn, newList, setItem } from "./list-helpers";
@@ -546,6 +546,15 @@ test("both households have something in every table, and it can be found in an a
 test("every function that can reach the data of a household is in one of these tables", async () => {
   const tested = [...ATTACKS, ...CHANGES, ...READINGS].map(({ fn }) => fn);
   expectCovered(await serverFunctions(), tested, Object.values(EXCEPTIONS).flat());
+});
+
+test("nothing else reads the database", async () => {
+  // The route asks only whether the database answers.
+  expect(await readersOutside()).toEqual(["src/app/api/health/route.ts"]);
+});
+
+test("which household it is about comes from the session, never from whoever asks", async () => {
+  expect(await householdsFromOutside()).toEqual([]);
 });
 
 describe("nobody without the right changes or learns anything within the household", () => {

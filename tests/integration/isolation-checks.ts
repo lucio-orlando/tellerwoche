@@ -1,7 +1,9 @@
+import { statSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
-import { sql } from "drizzle-orm";
+import { dirname, join, resolve, sep } from "node:path";
+import { SQL, sql } from "drizzle-orm";
 import { expect } from "vitest";
+import { z } from "zod";
 import { db } from "@/db/client";
 import { NotFoundError } from "@/server/errors";
 import type { Home } from "./home";
@@ -111,27 +113,45 @@ export const titled = (calls: Call[]) => calls.map((one) => ({ ...one, title: [o
 
 export type AnyFunction = (...args: never[]) => unknown;
 
-const isFunction = (value: unknown): value is AnyFunction =>
-  typeof value === "function" && !Function.prototype.toString.call(value).startsWith("class");
+const CODE = /\.[cm]?[jt]sx?$/;
 
 const filesBelow = async (folder: string) =>
-  (await readdir(folder, { recursive: true })).filter((name) => /\.tsx?$/.test(name)).map((name) => join(folder, name));
+  (await readdir(folder, { recursive: true })).filter((name) => CODE.test(name)).map((name) => join(folder, name));
 
 const IMPORTS = /^(?:import|export)(?! type)[^;]*?from "([^"]+)"|import\("([^"]+)"\)/gm;
+const DATA = resolve("src/db") + sep;
+
+/** The files that a file imports for more than their types, without packages. */
+async function importsOf(file: string): Promise<string[]> {
+  const names = [...(await readFile(file, "utf8")).matchAll(IMPORTS)].map(([, from, late]) => (from ?? late)!);
+  return names.filter((name) => /^(\.|@\/)/.test(name)).map((name) => {
+    const path = name.startsWith(".") ? resolve(dirname(file), name) : resolve("src", name.slice(2));
+    const found = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((end) => path + end).find((one) => statSync(one, { throwIfNoEntry: false })?.isFile());
+    if (!found) throw new Error(`${file} imports "${name}", and nobody knows which file that is`);
+    return found;
+  });
+}
 
 /** Whether a file imports the database, itself or through others. What does not can hold nothing of a household. */
 async function reachesData(file: string, seen = new Set<string>()): Promise<boolean> {
-  if (seen.has(file)) return false;
+  if (file.startsWith(DATA)) return true;
+  if (seen.has(file) || !CODE.test(file)) return false;
   seen.add(file);
-  const imports = [...(await readFile(file, "utf8")).matchAll(IMPORTS)].map(([, from, late]) => (from ?? late)!);
-  if (imports.some((name) => name.startsWith("@/db/"))) return true;
-  const others = imports.flatMap((name) => {
-    if (name.endsWith(".json")) return [];
-    if (name.startsWith(".")) return `${resolve(dirname(file), name)}.ts`;
-    return name.startsWith("@/server/") ? `${resolve("src", name.slice(2))}.ts` : [];
-  });
-  for (const other of others) if (await reachesData(other, seen)) return true;
+  for (const other of await importsOf(file)) if (await reachesData(other, seen)) return true;
   return false;
+}
+
+const isClass = (value: unknown) => typeof value === "function" && Function.prototype.toString.call(value).startsWith("class");
+const hasMethods = (value: object) =>
+  Object.entries(Object.getOwnPropertyDescriptors(value)).some(([name, { value: one }]) => name !== "constructor" && typeof one === "function");
+
+/** Whether there are functions in something that is none itself: an object, or a class. */
+function holdsFunctions(value: unknown): boolean {
+  // The check of an input and a part of a query are no code of the app.
+  if (value instanceof z.ZodType || value instanceof SQL) return false;
+  if (typeof value === "function") return isClass(value) && (hasMethods(value) || hasMethods(value.prototype as object));
+  if (value === null || typeof value !== "object") return false;
+  return isClass(value.constructor) || hasMethods(value) || Object.values(value).some(holdsFunctions);
 }
 
 /** The functions that these files export, by "folder/file name". */
@@ -139,8 +159,11 @@ async function functionsOf(files: string[]): Promise<Map<string, AnyFunction>> {
   const found = new Map<string, AnyFunction>();
   for (const file of files) {
     const exported: Record<string, unknown> = await import(/* @vite-ignore */ resolve(file));
-    const path = file.replace(/^src\/(server\/)?|\.tsx?$/g, "");
-    for (const [name, value] of Object.entries(exported)) if (isFunction(value)) found.set(`${path} ${name}`, value);
+    const path = file.replace(/^src\/(server\/)?/, "").replace(CODE, "");
+    for (const [name, value] of Object.entries(exported)) {
+      if (holdsFunctions(value)) throw new Error(`"${path} ${name}" hides functions from these tests. Export each of them by itself.`);
+      if (typeof value === "function" && !isClass(value)) found.set(`${path} ${name}`, value as AnyFunction);
+    }
   }
   return found;
 }
@@ -151,10 +174,29 @@ async function filter(files: string[], isWanted: (file: string) => Promise<boole
 }
 
 export const serverFunctions = async () => functionsOf(await filter(await filesBelow("src/server"), (file) => reachesData(file)));
-export const routes = async () => functionsOf((await filesBelow("src/app")).filter((file) => /\/route\.tsx?$/.test(file)));
+export const routes = async () => functionsOf((await filesBelow("src/app")).filter((file) => /\/route\.\w+$/.test(file)));
+
 /** Also outside of src/app, as every exported function of such a file can be called over the network. */
-export const actions = async () =>
-  functionsOf(await filter(await filesBelow("src"), async (file) => /^\s*["']use server["']/m.test(await readFile(file, "utf8"))));
+export async function actions(): Promise<Map<string, AnyFunction>> {
+  const files = await filter(await filesBelow("src"), async (file) => /["']use server["']/.test(await readFile(file, "utf8")));
+  const inside = await filter(files, async (file) => !/^\s*["']use server["']/.test(await readFile(file, "utf8")));
+  expect(inside, "These tests see only actions of a file that begins with \"use server\"").toEqual([]);
+  return functionsOf(files);
+}
+
+const isServer = (file: string) => /^src\/(server|db)\//.test(file);
+
+/** Files outside of src/server that read the database themselves, so that no test of its functions covers them. */
+export const readersOutside = async () =>
+  filter((await filesBelow("src")).filter((file) => !isServer(file)), async (file) => (await importsOf(file)).some((name) => name.startsWith(DATA)));
+
+/** Lines that could take the household from whoever asks, instead of from their session. */
+export async function householdsFromOutside(): Promise<string[]> {
+  const input = /household_?id["']?: *(z\.|\w+Input)|\b(get|getAll|has)\(\s*["'`][\w-]*household/i;
+  const lines = await Promise.all((await filesBelow("src")).map(async (file) =>
+    (await readFile(file, "utf8")).split("\n").filter((line) => (isServer(file) ? input : /household[_-]?id/i).test(line)).map((line) => `${file}: ${line.trim()}`)));
+  return lines.flat();
+}
 
 /** Fails for a function that is neither tested nor an exception, and for an exception that is out of date. */
 export function expectCovered(found: Map<string, AnyFunction>, tested: AnyFunction[], exceptions: string[]) {
