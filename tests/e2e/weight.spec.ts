@@ -266,6 +266,33 @@ test("all entries are deleted after one question, and nothing brings them back",
   expect(await storedOf(people.anna)).toHaveLength(1);
   await enter(page, "72");
   await expect(button).toBeVisible();
+  await expect(page.getByText(t.success.weightsDeleted)).toHaveCount(0);
+  // Nor does it come back when the only entry goes.
+  await undo(page).click();
+  await expect(entries(page)).toHaveCount(0);
+  await expect(page.getByText(t.success.weightsDeleted)).toHaveCount(0);
+});
+
+test("a page from yesterday saves nothing for yesterday, and keeps what was typed", async ({ page }) => {
+  const yesterday = addDays(today, -1);
+  await weighed(people.beat, { 1: 71 });
+  // As the server would have sent it a day ago.
+  await page.route(`**${PATH}`, async (route) => {
+    if (route.request().resourceType() !== "document") return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replaceAll(today, yesterday) });
+  });
+  await arrive(page);
+  await expect(field(page)).toHaveAccessibleDescription(fill(t.weight.replaces, { weight: "71.0" }));
+  await enter(page, "72.4");
+  await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.newDay);
+  await expect(page.locator("main").getByRole("alert")).toBeFocused();
+  await expect(field(page)).toHaveValue("72.4");
+  await expect(field(page)).toHaveAccessibleDescription(t.weight.example);
+  expect(await storedOf(people.beat)).toEqual([[yesterday, 71]]);
+  await save(page).click();
+  await expect(undo(page)).toBeVisible();
+  expect(await storedOf(people.beat)).toEqual([[today, 72.4], [yesterday, 71]]);
 });
 
 test("a long list shows two weeks first, and all of it on demand", async ({ page }) => {

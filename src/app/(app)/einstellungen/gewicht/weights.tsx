@@ -73,6 +73,12 @@ function DeleteAll({ personId, hasAny, onDone }: { personId: string; hasAny: boo
   const { t } = useI18n();
   const timed = useTimedAction();
   const [state, setState] = useState<FormState>({});
+  const [hadAny, setHadAny] = useState(hasAny);
+  if (hadAny !== hasAny) {
+    setHadAny(hasAny);
+    // With a new entry, "all are deleted" is over, also for when that one goes.
+    if (hasAny) setState({});
+  }
   const [isBusy, setIsBusy] = useState(false);
   const deleteAll = async () => {
     setIsBusy(true);
@@ -85,7 +91,8 @@ function DeleteAll({ personId, hasAny, onDone }: { personId: string; hasAny: boo
   if (!hasAny && !state.success) return null;
   return (
     <AnswerButton
-      state={state}
+      // Another phone can have added one at the same moment.
+      state={hasAny && state.success ? {} : state}
       pending={isBusy}
       onPress={() => void deleteAll()}
       label={t.weight.removeAll}
