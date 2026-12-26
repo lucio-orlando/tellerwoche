@@ -11,7 +11,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/tellerwoche restore.XXXXXX")
 export BACKUP_DIR="$work/backups"
 export POSTGRES_PASSWORD="database-password-$$" APP_URL="http://localhost:3000" APP_PORT=0
 export AUTH_SECRET="auth-secret-for-this-test-only-$$" SETUP_TOKEN="setup-token-for-this-test-only-$$"
-unset AUTH_SECRET_PREVIOUS TRUSTED_PROXIES ANTHROPIC_API_KEY AI_MODEL APP_BIND COMPOSE_PROFILES
+unset AUTH_SECRET_PREVIOUS TRUSTED_PROXIES ANTHROPIC_API_KEY AI_MODEL AI_MONTHLY_LIMIT_USD AI_DAILY_REQUESTS APP_BIND COMPOSE_PROFILES
 # Not the owner's .env or override file.
 export COMPOSE_DISABLE_ENV_FILE=1 COMPOSE_FILE=compose.yaml
 
