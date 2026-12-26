@@ -15,10 +15,12 @@ export function useNewId<S extends FormState>(action: FormAction<S>, about: stri
   const sent = useRef<{ text: unknown; id: string }>(null);
   return async (previous, form) => {
     const text = form.get(about);
-    if (sent.current?.text !== text) sent.current = { text, id: newId() };
-    form.set("newId", sent.current!.id);
+    const mine = { text, id: sent.current?.text === text ? sent.current.id : newId() };
+    sent.current = mine;
+    form.set("newId", mine.id);
     const state = await action(previous, form);
-    if (!state.error) sent.current = null;
+    // Not if it was sent again meanwhile: that one still needs its ID, should its own answer get lost.
+    if (!state.error && sent.current === mine) sent.current = null;
     return state;
   };
 }

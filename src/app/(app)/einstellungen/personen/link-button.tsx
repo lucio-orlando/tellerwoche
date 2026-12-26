@@ -23,12 +23,12 @@ type LinkButtonProps = {
 /** Creates a link and shows it once. */
 export function LinkButton({ action, fields, label, title, text }: LinkButtonProps) {
   const { t } = useI18n();
-  const [state, create, pending] = useAction(action, {});
+  const [state, create, pending, isLate] = useAction(action, {}, { isOnce: true });
   const [seen, setSeen] = useState<LinkState>();
   const { url = "" } = state;
   return (
     <>
-      <AnswerButton state={state} pending={pending} onPress={() => create(fields)} label={label} />
+      <AnswerButton state={state} pending={pending} isLate={isLate} onPress={() => create(fields)} label={label} />
       <Dialog open={url !== "" && state !== seen} onOpenChange={() => setSeen(state)} title={title} text={text}>
         <TextField label={t.link.label} value={url} readOnly onFocus={(event) => event.target.select()} />
         <ShareButton url={url} />

@@ -15,7 +15,7 @@ import { codeAction, loginAction, type LoginState } from "./actions";
 /** One form for both steps, so that an error in the second can lead back to the first. */
 export function LoginForm({ done }: { done?: keyof Messages["login"]["done"] }) {
   const { t } = useI18n();
-  const [state, dispatch, pending] = useFormAction(
+  const [state, dispatch, pending, isLate] = useFormAction(
     (previous: LoginState, form: FormData) => (form.has("code") ? codeAction : loginAction)(previous, form),
     {},
   );
@@ -24,7 +24,7 @@ export function LoginForm({ done }: { done?: keyof Messages["login"]["done"] }) 
       <>
         <PageHeader title={t.login.codeTitle} />
         <form action={dispatch} key="code" className="grid gap-3">
-          <FormBody state={state} pending={pending} submit={t.login.codeSubmit}>
+          <FormBody state={state} pending={pending} isLate={isLate} submit={t.login.codeSubmit}>
             {(field) => (
               <TextField
                 label={t.fields.code}
@@ -54,7 +54,7 @@ export function LoginForm({ done }: { done?: keyof Messages["login"]["done"] }) 
         </div>
       )}
       <form action={dispatch} key="password">
-        <FormBody state={state} pending={pending} submit={t.login.submit}>
+        <FormBody state={state} pending={pending} isLate={isLate} submit={t.login.submit}>
           {(field) => (
             <>
               <EmailField {...field("email")} />

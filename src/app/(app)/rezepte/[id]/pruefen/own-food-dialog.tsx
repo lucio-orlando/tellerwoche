@@ -46,10 +46,10 @@ function OwnFoodForm({ name = "", onCreated }: { name?: string; onCreated: (food
     if (isQuestion(state.error)) setSure(sureOf(state.values ?? {}));
     return state;
   };
-  const [state, dispatch, isPending] = useFormAction(useNewId(create, "name"), {});
+  const [state, dispatch, isPending, isLate] = useFormAction(useNewId(create, "name"), {});
   return (
     <form action={dispatch}>
-      <FormBody state={state} initial={{ name, section: "sonstiges" }} pending={isPending} submit={t.ownFood.submit}>
+      <FormBody state={state} initial={{ name, section: "sonstiges" }} pending={isPending} isLate={isLate} submit={t.ownFood.submit}>
         {(field) => (
           <>
             <input type="hidden" name="sure" value={sure} />

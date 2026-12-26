@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnswerMessage } from "@/forms/action-button";
 import { useFocusOnAnswer } from "@/forms/action-form";
 import type { FormAction } from "@/forms/form-state";
+import { LateNote } from "@/forms/late-note";
 import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
@@ -53,7 +54,7 @@ export function LineCard(props: LineCardProps) {
     if (!state.error) onDone();
     return state;
   };
-  const [state, run, isPending] = useAction(act, {});
+  const [state, run, isPending, isLate] = useAction(act, {});
   const send = (action: keyof typeof ACTIONS, fields: Record<string, string> = {}) => {
     onSend();
     run({ do: action, recipeId, id: line.id, version: String(line.version), ...fields });
@@ -126,6 +127,7 @@ export function LineCard(props: LineCardProps) {
             </div>
           </>
         )}
+        <LateNote isLate={isLate} about="form" />
         {(onLater || !isSuggestion) && (
           <div className="-mb-2 flex flex-wrap justify-between gap-x-4">
             {onLater && <TextButton label={t.review.later} onClick={onLater} />}

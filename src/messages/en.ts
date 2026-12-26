@@ -11,6 +11,11 @@ export const en: Messages = {
     stock: "Stock",
     settings: "Settings",
   },
+  late: {
+    form: "No answer yet. You can wait or try again. What you entered is still here.",
+    press: "No answer yet. You can wait or try again.",
+    once: "No answer yet. Wait a little longer or reload the page.",
+  },
   actions: {
     back: "Back",
     cancel: "Cancel",
@@ -983,7 +988,6 @@ export const en: Messages = {
     linkHint: "Copied from the browser, for example from a food blog.",
     import: "Get recipe",
     working: "Opening and reading the page. This usually takes a few seconds.",
-    slow: "This is taking longer than usual. Stay here a little longer.",
     paste: "Paste text",
     pasteText: "Copy the whole recipe including the ingredients. The app finds the title, ingredients and steps.",
     text: "Text of the recipe",

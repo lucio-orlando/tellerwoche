@@ -8,6 +8,7 @@ import { buttonClass } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import type { FormAction, FormState } from "./form-state";
+import { LateNote } from "./late-note";
 import { useFormAction } from "./use-form-action";
 
 /** Errors that belong to one field, by the field's name. All others are about the whole form. */
@@ -35,6 +36,7 @@ type FormBodyProps = {
   /** What the fields hold before the first answer. */
   initial?: Record<string, string>;
   pending: boolean;
+  isLate?: boolean;
   submit: string;
   children: Fields;
 };
@@ -50,7 +52,7 @@ export function useFocusOnAnswer<E extends HTMLElement>(state: FormState) {
   return parent;
 }
 
-export function FormBody({ state, initial, pending, submit, children }: FormBodyProps) {
+export function FormBody({ state, initial, pending, isLate = false, submit, children }: FormBodyProps) {
   const { t } = useI18n();
   const { error, success, values } = state;
   const message = error && fill(t.errors[error], state.facts ?? {});
@@ -78,6 +80,7 @@ export function FormBody({ state, initial, pending, submit, children }: FormBody
       <PendingButton type="submit" pending={pending}>
         {submit}
       </PendingButton>
+      <LateNote isLate={isLate} about="form" />
     </div>
   );
 }
@@ -94,10 +97,10 @@ type ActionFormProps = {
  * for the password if the action needs that, and then goes on.
  */
 export function ActionForm({ action, initial, submit, children }: ActionFormProps) {
-  const [state, dispatch, pending] = useFormAction(action, {});
+  const [state, dispatch, pending, isLate] = useFormAction(action, {});
   return (
     <form action={dispatch}>
-      <FormBody state={state} initial={initial} pending={pending} submit={submit}>
+      <FormBody state={state} initial={initial} pending={pending} isLate={isLate} submit={submit}>
         {children}
       </FormBody>
     </form>

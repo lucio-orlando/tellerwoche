@@ -3,6 +3,7 @@
 import { startTransition, useOptimistic } from "react";
 import { AnswerMessage } from "@/forms/action-button";
 import { ActionForm, useFocusOnAnswer } from "@/forms/action-form";
+import { LateNote } from "@/forms/late-note";
 import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
 import type { Goals } from "@/server/person-rows";
@@ -58,7 +59,7 @@ export function GoalsSections({ personId, goals, isVisible, visibleLabel }: Goal
 /** Saves at once. If that fails, it goes back and says so. */
 function VisibilitySwitch({ personId, isVisible, label }: { personId: string; isVisible: boolean; label: string }) {
   const { t } = useI18n();
-  const [state, save] = useAction(setVisibilityAction, {});
+  const [state, save, , isLate] = useAction(setVisibilityAction, {});
   const [isOn, setIsOn] = useOptimistic(isVisible);
   const body = useFocusOnAnswer<HTMLDivElement>(state);
   const change = (next: boolean) =>
@@ -70,6 +71,7 @@ function VisibilitySwitch({ personId, isVisible, label }: { personId: string; is
     <div ref={body} className="grid gap-3">
       <AnswerMessage state={state} />
       <Switch label={label} hint={t.goals.notSecret} checked={isOn} onCheckedChange={change} />
+      <LateNote isLate={isLate} about="press" />
     </div>
   );
 }

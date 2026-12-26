@@ -2,6 +2,7 @@
 
 import { AnswerMessage } from "@/forms/action-button";
 import { useFocusOnAnswer } from "@/forms/action-form";
+import { LateNote } from "@/forms/late-note";
 import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
@@ -14,7 +15,7 @@ type Device = { id: string; name: string; lastSeen: string; current: boolean };
 /** One form state for all rows, as the row of an ended device is gone when the answer arrives. */
 export function DeviceList({ devices }: { devices: Device[] }) {
   const { t } = useI18n();
-  const [state, end, pending] = useAction(endDevicesAction, {});
+  const [state, end, pending, isLate] = useAction(endDevicesAction, {});
   const body = useFocusOnAnswer<HTMLDivElement>(state);
   return (
     <div ref={body} className="grid gap-5">
@@ -45,6 +46,7 @@ export function DeviceList({ devices }: { devices: Device[] }) {
           {t.devices.endOthers}
         </PendingButton>
       )}
+      <LateNote isLate={isLate} about="press" />
     </div>
   );
 }

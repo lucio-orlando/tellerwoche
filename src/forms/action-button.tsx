@@ -9,6 +9,7 @@ import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import { useFocusOnAnswer } from "./action-form";
 import type { FormAction, FormState } from "./form-state";
+import { LateNote } from "./late-note";
 import { useAction } from "./use-action";
 
 type Look = {
@@ -28,14 +29,14 @@ type ActionButtonProps = Look & {
 
 /** A button for one server action. It shows the answer above itself. */
 export function ActionButton({ action, fields, ...look }: ActionButtonProps) {
-  const [state, run, pending] = useAction(action, {});
-  return <AnswerButton {...look} state={state} pending={pending} onPress={() => run(fields)} />;
+  const [state, run, pending, isLate] = useAction(action, {});
+  return <AnswerButton {...look} state={state} pending={pending} isLate={isLate} onPress={() => run(fields)} />;
 }
 
-type AnswerButtonProps = Look & { state: FormState; pending: boolean; onPress: () => void };
+type AnswerButtonProps = Look & { state: FormState; pending: boolean; isLate?: boolean; onPress: () => void };
 
 /** The same for a component that needs the answer itself, and calls `useAction`. */
-export function AnswerButton({ state, pending, onPress, label, variant = "secondary", ask, once }: AnswerButtonProps) {
+export function AnswerButton({ state, pending, isLate = false, onPress, label, variant = "secondary", ask, once }: AnswerButtonProps) {
   const [isAsking, setIsAsking] = useState(false);
   const body = useFocusOnAnswer<HTMLDivElement>(state);
   return (
@@ -46,6 +47,7 @@ export function AnswerButton({ state, pending, onPress, label, variant = "second
           {label}
         </PendingButton>
       )}
+      <LateNote isLate={isLate} about={pending ? "once" : "press"} />
       {ask && <ConfirmDialog open={isAsking} onOpenChange={setIsAsking} {...ask} confirm={label} onConfirm={onPress} />}
     </div>
   );

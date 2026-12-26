@@ -13,6 +13,11 @@ export const deCH = {
     stock: "Vorrat",
     settings: "Einstellungen",
   },
+  late: {
+    form: "Noch keine Antwort. Du kannst warten oder es nochmals versuchen. Was du eingegeben hast, ist noch da.",
+    press: "Noch keine Antwort. Du kannst warten oder es nochmals versuchen.",
+    once: "Noch keine Antwort. Warte noch kurz oder lade die Seite neu.",
+  },
   actions: {
     back: "Zurück",
     cancel: "Abbrechen",
@@ -1035,7 +1040,6 @@ export const deCH = {
     linkHint: "Aus dem Browser kopiert, zum Beispiel von einem Kochblog.",
     import: "Rezept holen",
     working: "Die Seite wird geöffnet und gelesen. Das dauert meist ein paar Sekunden.",
-    slow: "Es dauert länger als sonst. Bleib noch kurz hier.",
     paste: "Text einfügen",
     pasteText: "Kopiere das ganze Rezept samt Zutaten. Titel, Zutaten und Zubereitung erkennt die App.",
     text: "Text des Rezepts",

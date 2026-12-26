@@ -132,6 +132,89 @@ test("one's own change whose answer was lost is not called somebody else's", asy
   await expect(page.getByRole("heading", { name: "Lauchkuchen", level: 1 })).toBeVisible();
 });
 
+/** The server gets what the next press sends, but its answer comes only when it is let go. */
+async function holdNextAnswer(page: Page) {
+  const { promise: isLetGo, resolve: letGo } = Promise.withResolvers<void>();
+  let isHeld = false;
+  await page.route("**/*", async (route) => {
+    if (isHeld || route.request().method() !== "POST") return route.fallback();
+    isHeld = true;
+    const response = await route.fetch({ maxRedirects: 0 });
+    await isLetGo;
+    // The page can be closed by now.
+    await route.fulfill({ response }).catch(() => {});
+  });
+  return letGo;
+}
+
+const LATE = { timeout: 15_000 };
+
+test("a form whose answer does not come says so, and can be sent again or wait on", async ({ page }) => {
+  await arrive(page);
+  await page.goto("/rezepte/neu/selbst");
+  const title = page.getByLabel(t.recipeForm.title);
+  const submit = page.getByRole("button", { name: t.recipeForm.submit });
+  await title.fill("Fladen");
+  await page.getByLabel(t.recipeForm.ingredients).fill("Salz");
+  await holdNextAnswer(page);
+  await submit.click();
+  await expect(submit).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByText(t.late.form)).toBeVisible(LATE);
+  await expect(page.locator("[aria-live=polite]", { hasText: t.late.form })).toHaveCount(1);
+  await expect(title).toHaveValue("Fladen");
+  await submit.click();
+  await expect(page).toHaveURL(/pruefen/);
+  expect(await db`select title from recipe`).toHaveLength(1);
+
+  // A late answer still counts as long as nobody has pressed again.
+  const line = page.getByLabel(t.review.line).last();
+  await line.fill("2 Eier");
+  const letGo = await holdNextAnswer(page);
+  await page.getByRole("button", { name: t.review.add }).click();
+  await expect(page.getByText(t.late.form)).toBeVisible(LATE);
+  await expect(line).toHaveValue("2 Eier");
+  letGo();
+  await expect(line).toHaveValue("");
+  await expect(page.getByText(t.late.form)).toHaveCount(0);
+  expect(await db`select id from recipe_ingredient where original_line = '2 Eier'`).toHaveLength(1);
+});
+
+test("a second try that gets no answer either is waited for like the first, and a third adds nothing", async ({ page }) => {
+  const id = await importRecipe(kitchen.ctx, LEEK_PIE);
+  await arrive(page);
+  await page.goto(`/rezepte/${id}/pruefen`);
+  const line = page.getByLabel(t.review.line).last();
+  const add = page.getByRole("button", { name: t.review.add });
+  const late = page.getByText(t.late.form);
+  await line.fill("2 Eier");
+  const letFirstGo = await holdNextAnswer(page);
+  await add.click();
+  await expect(late).toBeVisible(LATE);
+  await holdNextAnswer(page);
+  await add.click();
+  await expect(late).toHaveCount(0);
+  await expect(add).toHaveAttribute("aria-disabled", "true");
+  // Nobody waits for this one any more.
+  letFirstGo();
+  await expect(late).toBeVisible(LATE);
+  await expect(line).toHaveValue("2 Eier");
+  await add.click();
+  await expect(line).toHaveValue("");
+  expect(await db`select id from recipe_ingredient where original_line = '2 Eier'`).toHaveLength(1);
+});
+
+test("a link that is shown only once is not asked for twice", async ({ page }) => {
+  await arrive(page);
+  await page.goto("/einstellungen/personen");
+  const invite = page.getByRole("button", { name: t.people.inviteSubmit });
+  const letGo = await holdNextAnswer(page);
+  await invite.click();
+  await expect(page.getByText(t.late.once)).toBeVisible(LATE);
+  await expect(invite).toHaveAttribute("aria-disabled", "true");
+  letGo();
+  await expect(page.getByRole("dialog").getByLabel(t.link.label)).toHaveValue(/einladung/);
+});
+
 test("so do a link, a pasted text and one that is far too long to be sent", async ({ page }) => {
   await arrive(page);
   await page.goto("/rezepte/neu");

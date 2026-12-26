@@ -12,13 +12,13 @@ type EditFormProps = { recipe: Pick<RecipeView, "id" | "version" | "title" | "se
 
 export function EditForm({ recipe }: EditFormProps) {
   const { t, locale } = useI18n();
-  const [state, save, isPending] = useFormAction(saveRecipeAction, {});
+  const [state, save, isPending, isLate] = useFormAction(saveRecipeAction, {});
   const { id, version, title, servings, steps } = recipe;
   const initial = { title, servings: servings?.toString() ?? "", steps: steps.join("\n") };
   const stored = [title, servings ? plural(t.recipes.servings, servings, locale) : t.recipes.noServings, ...steps];
   return (
     <form action={save}>
-      <FormBody state={state} initial={initial} pending={isPending} submit={t.actions.save}>
+      <FormBody state={state} initial={initial} pending={isPending} isLate={isLate} submit={t.actions.save}>
         {(field) => (
           <>
             <input type="hidden" name="recipeId" value={id} />

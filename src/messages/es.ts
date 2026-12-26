@@ -11,6 +11,11 @@ export const es: Messages = {
     stock: "Despensa",
     settings: "Ajustes",
   },
+  late: {
+    form: "Aún no hay respuesta. Puedes esperar o intentarlo otra vez. Lo que has escrito sigue aquí.",
+    press: "Aún no hay respuesta. Puedes esperar o intentarlo otra vez.",
+    once: "Aún no hay respuesta. Espera un poco más o recarga la página.",
+  },
   actions: {
     back: "Atrás",
     cancel: "Cancelar",
@@ -993,7 +998,6 @@ export const es: Messages = {
     linkHint: "Copiado del navegador, por ejemplo de un blog de cocina.",
     import: "Traer receta",
     working: "Abriendo y leyendo la página. Suele tardar unos segundos.",
-    slow: "Está tardando más de lo normal. Quédate aquí un momento más.",
     paste: "Pegar texto",
     pasteText: "Copia la receta entera con los ingredientes. La app reconoce el título, los ingredientes y la preparación.",
     text: "Texto de la receta",

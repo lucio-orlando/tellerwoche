@@ -21,7 +21,7 @@ type OnCodes = { onCodes: (codes: string[]) => void };
 /** From the explanation to the authenticator app and a first code. */
 export function TwoFactorSetup({ onCodes }: OnCodes) {
   const { t } = useI18n();
-  const [state, start, pending] = useAction(startTwoFactorAction, {});
+  const [state, start, pending, isLate] = useAction(startTwoFactorAction, {}, { isOnce: true });
   if (state.uri && state.secret) return <ConnectApp uri={state.uri} secret={state.secret} onCodes={onCodes} />;
   return (
     <Card>
@@ -29,6 +29,7 @@ export function TwoFactorSetup({ onCodes }: OnCodes) {
       <AnswerButton
         state={state}
         pending={pending}
+        isLate={isLate}
         onPress={() => start()}
         label={t.twoFactor.start}
         variant="primary"
@@ -39,7 +40,7 @@ export function TwoFactorSetup({ onCodes }: OnCodes) {
 
 function ConnectApp({ uri, secret, onCodes }: OnCodes & { uri: string; secret: string }) {
   const { t } = useI18n();
-  const [state, confirm, pending] = useFormAction(handingOver(confirmTwoFactorAction, onCodes), {});
+  const [state, confirm, pending, isLate] = useFormAction(handingOver(confirmTwoFactorAction, onCodes), {});
   return (
     <FocusedStep>
       <Section title={t.twoFactor.scan} text={t.twoFactor.scanText}>
@@ -60,7 +61,7 @@ function ConnectApp({ uri, secret, onCodes }: OnCodes & { uri: string; secret: s
           <CopyButton text={secret} />
         </div>
         <form action={confirm}>
-          <FormBody state={state} pending={pending} submit={t.twoFactor.confirm}>
+          <FormBody state={state} pending={pending} isLate={isLate} submit={t.twoFactor.confirm}>
             {(field) => (
               <TextField
                 label={t.fields.code}

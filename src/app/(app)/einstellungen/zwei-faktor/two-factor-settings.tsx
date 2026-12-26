@@ -13,13 +13,14 @@ type TwoFactorSettingsProps = { recoveryCodesLeft: number; onCodes: (codes: stri
 /** What can be done once two-factor login is on. */
 export function TwoFactorSettings({ recoveryCodesLeft, onCodes }: TwoFactorSettingsProps) {
   const { t, locale } = useI18n();
-  const [state, renew, pending] = useAction(handingOver(renewCodesAction, onCodes), {});
+  const [state, renew, pending, isLate] = useAction(handingOver(renewCodesAction, onCodes), {}, { isOnce: true });
   return (
     <div className="grid gap-6">
       <Section title={t.twoFactor.codes} text={plural(t.twoFactor.codesLeft, recoveryCodesLeft, locale)}>
         <AnswerButton
           state={state}
           pending={pending}
+          isLate={isLate}
           onPress={() => renew()}
           label={t.twoFactor.renew}
           ask={{ title: t.twoFactor.renewTitle, text: t.twoFactor.renewText, tone: "primary" }}

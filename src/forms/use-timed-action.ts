@@ -1,6 +1,7 @@
-import { unstable_rethrow, useRouter } from "next/navigation";
+import { unstable_rethrow } from "next/navigation";
 import { PATIENCE_MS } from "@/client/patiently";
 import type { FormAction, FormState } from "./form-state";
+import { useFreeRouter } from "./use-free-router";
 
 /**
  * Runs a server action with the given fields, and waits for its answer for ten seconds at most. What was typed
@@ -10,15 +11,14 @@ import type { FormAction, FormState } from "./form-state";
  * Not as an action of React: that would stay pending as long as the router waits for an answer that never comes.
  */
 export function useTimedAction() {
-  const router = useRouter();
+  const freeRouter = useFreeRouter();
   return async <S extends FormState>(action: FormAction<S>, fields: Record<string, string>): Promise<S | FormState | "leaving"> => {
     const form = new FormData();
     for (const [name, value] of Object.entries(fields)) form.set(name, value);
     const answer = await inTime(action({} as S, form));
     if (answer === "leaving") return answer;
     if (answer !== "late") return answer.error === "unavailable" ? { ...answer, error: "unconfirmed" } : answer;
-    // Going to where we are takes the place of what the router is waiting for, or everything else would wait too.
-    router.replace(`${location.pathname}${location.search}`, { scroll: false });
+    freeRouter();
     return { error: "unconfirmed" };
   };
 }
