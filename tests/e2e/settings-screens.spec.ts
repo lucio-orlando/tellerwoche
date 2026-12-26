@@ -113,6 +113,8 @@ test("password, devices and activity look right", async ({ browser }) => {
         ('login_failed', '203.0.113.8', now() - interval '3 seconds'),
         ('reset_link_created', null, now() - interval '2 hours'),
         ('refresh_reused', '203.0.113.7', now() - interval '3 hours'),
+        ('device_changed', '203.0.113.7', now() - interval '4 hours'),
+        ('limit_reached', '203.0.113.7', now() - interval '4 hours'),
         -- With the command on the server.
         ('reset_link_created', null, now() - interval '5 hours'),
         ('two_factor_disabled_on_server', null, now() - interval '5 hours'),
@@ -181,6 +183,29 @@ test("an administrator without two-factor login is encouraged to set it up, unti
     await page.goto("/einstellungen");
     await expect(page.getByRole("heading", { name: t.settings.title })).toBeVisible();
     await expect(notice).toHaveCount(0);
+  });
+});
+
+test("whoever seems to have lost the password to somebody is told so before anything else", async ({ browser }) => {
+  await everywhere(browser, async ({ page, t, check }) => {
+    await db`update "user" set totp_enabled_at = null, totp_removed_at = now(), reset_link_by = null, reset_link_at = null`;
+    await db`
+      insert into rate_limit (key, attempts, expires_at)
+      select 'notice:password-known:' || id, array[now()], now() + interval '1 day' from "user" where email = ${admin.email}`;
+    await arrive(page, t);
+    const notice = page.getByRole("region", { name: t.passwordNotice.title });
+    await expect(page.getByRole("region").filter({ has: page.getByRole("button", { name: t.actions.dismiss }) }).first()).toHaveAccessibleName(t.passwordNotice.title);
+    await db`update "user" set totp_removed_at = null`;
+    await page.goto("/einstellungen");
+    await expect(notice).toBeVisible();
+    await check("password-known");
+    await notice.getByRole("link", { name: t.password.title }).click();
+    await expect(page).toHaveURL("/einstellungen/passwort");
+    await expect(notice).toHaveCount(0);
+    await page.goto("/rezepte");
+    await notice.getByRole("button", { name: t.actions.dismiss }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByRole("main")).toBeFocused();
   });
 });
 

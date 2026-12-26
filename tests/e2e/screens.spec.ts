@@ -92,6 +92,11 @@ test("the second step looks right", async ({ browser }) => {
       await expect(page.getByLabel(t.fields.code)).toBeFocused();
     }
     await check("code-error");
+    await db`update rate_limit set attempts = array_fill(now(), array[30]) where key like 'code:%:day'`;
+    await page.getByLabel(t.fields.code).fill("000000");
+    await page.getByRole("button", { name: t.login.codeSubmit }).click();
+    await expect(page.getByText(t.errors.tooManyCodes)).toBeVisible();
+    await check("code-blocked");
     await page.getByRole("link", { name: t.login.startOver }).click();
     await expect(page.getByLabel(t.fields.email)).toBeVisible();
   });

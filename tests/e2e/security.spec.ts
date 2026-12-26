@@ -3,7 +3,7 @@ import { messages } from "@/messages";
 import { admin, NEW_PASSWORD } from "./app";
 import { totpCode } from "./authenticator";
 import { db } from "./db";
-import { createHousehold, expireConfirmations, signIn } from "./household";
+import { createHousehold, expireConfirmations, signIn, signOut } from "./household";
 
 const t = messages.en;
 test.beforeEach(createHousehold);
@@ -139,6 +139,62 @@ test("two-factor login from setup to turning it off", async ({ page }) => {
   await expect(page.getByRole("status").filter({ hasText: t.success.twoFactorOff })).toBeFocused();
   await expect(page).toHaveURL("/einstellungen");
   await expect(page.getByRole("link", { name: `${t.twoFactor.title} ${t.twoFactor.off}` })).toBeVisible();
+});
+
+test("whoever guesses codes neither keeps the owner out nor stays unnoticed", async ({ page, browser }) => {
+  await arrive(page);
+  await page.goto("/einstellungen/zwei-faktor");
+  await page.getByRole("button", { name: t.twoFactor.start }).click();
+  const secret = await page.getByRole("definition").innerText();
+  await page.getByRole("textbox", { name: t.fields.code }).fill(totpCode(secret));
+  await page.getByRole("button", { name: t.twoFactor.confirm }).click();
+  await expect(page.getByRole("heading", { name: t.twoFactor.codes })).toBeVisible();
+  const codes = await page.getByRole("main").getByRole("listitem").allInnerTexts();
+  await page.getByRole("button", { name: t.twoFactor.codesDone }).click();
+  const enter = async (screen: Page, value: string) => {
+    await screen.getByLabel(t.fields.code).fill(value);
+    await screen.getByRole("button", { name: t.login.codeSubmit }).click();
+  };
+  const comeBack = async (code: string) => {
+    await signOut({ page, t });
+    await signIn({ page, t });
+    await enter(page, code);
+    await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
+  };
+  // From now on this browser is known.
+  await comeBack(codes[0]!);
+
+  const stranger = await (await browser.newContext()).newPage();
+  // Five wrong codes would lead back to the password.
+  for (const tries of [4, 4, 2]) {
+    await signIn({ page: stranger, t });
+    for (let n = 1; n <= tries; n++) {
+      await enter(stranger, "000000");
+      await expect(stranger.getByText(t.errors.invalidCode)).toBeVisible();
+      await expect(stranger.getByLabel(t.fields.code)).toHaveValue("");
+    }
+  }
+  await enter(stranger, "000000");
+  await expect(stranger.getByText(t.errors.tooManyAttempts)).toBeVisible();
+  // As if this had gone on for hours.
+  await db`update rate_limit set attempts = array_fill(now(), array[30]) where key like 'code:%:day'`;
+  await enter(stranger, "000000");
+  await expect(stranger.getByText(t.errors.tooManyCodes)).toBeVisible();
+
+  await comeBack(codes[1]!);
+  const notice = page.getByRole("region", { name: t.passwordNotice.title });
+  await notice.getByRole("link", { name: t.password.title }).click();
+  await page.getByLabel(t.fields.newPassword, { exact: true }).fill(NEW_PASSWORD);
+  await page.getByRole("button", { name: t.password.submit }).click();
+  await expect(page.getByRole("status").filter({ hasText: t.success.passwordChanged })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+
+  await signIn({ page: stranger, t }, { ...admin, password: NEW_PASSWORD });
+  await enter(stranger, codes[2]!);
+  await expect(stranger.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
+  await stranger.context().close();
 });
 
 test("devices can be signed out", async ({ page, browser }) => {
