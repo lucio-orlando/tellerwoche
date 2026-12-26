@@ -50,7 +50,7 @@ import * as twoFactor from "@/server/two-factor";
 import { NEW_PASSWORD, PASSWORD, SETUP_TOKEN } from "./auth-helpers";
 import { COMMON, type Home, type Homes, openHomes } from "./home";
 import {
-  type AnyFunction, type Call, call, expectCovered, expectOutcome, outcomeOf, readRows, rowsOutside, serverFunctions, textOf, titled,
+  type AnyFunction, type Call, call, expectCovered, expectOutcome, householdTables, outcomeOf, readRows, rowsOutside, serverFunctions, textOf, titled,
 } from "./isolation-checks";
 import { grams, newHousehold } from "./plan-helpers";
 import { newCode, scanPackage } from "./scan-helpers";
@@ -484,7 +484,7 @@ const HIDDEN_GOALS: Call[] = [
 test("both households have something in every table, and it can be found in an answer", async () => {
   const rows = await readRows();
   const tablesOf = (home: Home) => new Set(rows.filter(({ owner }) => owner === home.householdId).map(({ table }) => table));
-  const all = new Set(rows.map(({ table }) => table));
+  const all = new Set((await householdTables()).map(({ name }) => name));
   expect([tablesOf(own), tablesOf(foreign)]).toEqual([all, all]);
   expect(all.size).toBeGreaterThan(20);
 });

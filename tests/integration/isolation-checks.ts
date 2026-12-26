@@ -22,18 +22,23 @@ function ownerIn(table: string, columns: string[]): string | null {
 
 type Row = { table: string; owner: string | null; row: Record<string, unknown> };
 
-/** All rows of all tables but the common ones. A new table is found by itself, or fails here if it names no owner. */
-export async function readRows(): Promise<Row[]> {
+/** All tables but the common ones. A new one is found by itself, or fails here if it names no owner. */
+export async function householdTables(): Promise<{ name: string; owner: string }[]> {
   const tables = await db.execute<{ name: string; columns: string[] }>(sql`
     select table_name as name, array_agg(column_name::text) as columns from information_schema.columns
     where table_schema = current_schema() group by table_name order by table_name`);
-  const selects = tables
-    .filter(({ name }) => !COMMON.includes(name))
-    .map(({ name, columns }) => {
-      const owner = ownerIn(name, columns);
-      if (!owner) throw new Error(`Nobody knows which household a row of "${name}" belongs to`);
-      return `select '${name}' as table, ${owner} as owner, to_jsonb(t) as row from "${name}" t`;
-    });
+  return tables.filter(({ name }) => !COMMON.includes(name)).map(({ name, columns }) => {
+    const owner = ownerIn(name, columns);
+    if (!owner) throw new Error(`Nobody knows which household a row of "${name}" belongs to`);
+    return { name, owner };
+  });
+}
+
+/** All rows of these tables. */
+export async function readRows(): Promise<Row[]> {
+  const selects = (await householdTables()).map(
+    ({ name, owner }) => `select '${name}' as table, ${owner} as owner, to_jsonb(t) as row from "${name}" t`,
+  );
   const rows = await db.execute<Row>(sql.raw(`${selects.join(" union all ")} order by 1, 3`));
   return [...rows];
 }
@@ -151,6 +156,6 @@ export function expectCovered(found: Map<string, AnyFunction>, tested: AnyFuncti
   expect(found.size).toBeGreaterThan(5);
   const isTested = new Set<unknown>(tested);
   const open = [...found].filter(([name, value]) => !isTested.has(value) && !exceptions.includes(name)).map(([name]) => name);
-  expect(open, "Add these to a table of isolation.test.ts, or to its exceptions with a reason").toEqual([]);
+  expect(open, "Add these to a table of cases, or to its exceptions with a reason").toEqual([]);
   expect(exceptions.filter((name) => !found.has(name) || isTested.has(found.get(name))), "No exceptions any more").toEqual([]);
 }
