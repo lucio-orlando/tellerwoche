@@ -1,12 +1,12 @@
 import { scale, type Total } from "./nutrition";
 
 /** Shares of a dish are whole basis points. */
-const WHOLE = 10_000;
+export const WHOLE = 10_000;
 
 type Eater = { personId: string; kcalGoal: number | null };
 type Meal = { eaters: Eater[]; guests: number; servingsToCook: number };
 /** `guestShare` is for all guests together. */
-type Portions<Shares> = { shares: Shares; guestShare: number; leftoverShare: number };
+export type Portions<Shares> = { shares: Shares; guestShare: number; leftoverShare: number };
 
 /**
  * `servingsToCook` has at most two decimals and goals are whole kcal. The arithmetic is then exact up to
@@ -56,7 +56,7 @@ function weigh(eaters: Eater[]): { weights: number[]; averageWeight: number } {
 }
 
 /** Largest remainder: points lost by rounding down go to the largest fractions, the earlier part on a tie. */
-function apportion(numerators: number[], denominator: number): number[] {
+export function apportion(numerators: number[], denominator: number): number[] {
   const parts = numerators.map((numerator) => {
     const rest = (numerator * WHOLE) % denominator;
     return { floor: (numerator * WHOLE - rest) / denominator, rest };
