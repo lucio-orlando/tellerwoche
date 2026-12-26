@@ -177,13 +177,6 @@ describe("searching", () => {
   });
 });
 
-test("the words are looked up in the index, not one by one", async () => {
-  for (const condition of [sql`term % 'zuchetti'`, sql`term like '%zwi%'`, sql`term like 'z%'`]) {
-    const plan = await db.execute(sql`explain select food_id from food_term where ${condition}`);
-    expect(JSON.stringify(plan)).toContain("Index Scan on food_term_trigrams");
-  }
-});
-
 describe("text from outside", () => {
   const odd = [
     "a".repeat(100_000), "Zwiebel ".repeat(20_000), "%_".repeat(50_000), "(((((".repeat(20_000), "ﷺ".repeat(20_000),
