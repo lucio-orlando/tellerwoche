@@ -167,7 +167,7 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
     await start();
     const [id, opId] = [await itemOf(second), crypto.randomUUID()];
     const answers: unknown[] = [];
-    const tick = async () => answers.push(await setItem(home, id, "bought", opId));
+    const tick = async () => answers.push(await setItem(home, id, "bought", { opId }));
     await meet(stop, isReversed, tick, tick);
     expect(answers.toSorted()).toEqual(["applied", "duplicate"]);
     expect(await gramsOf(home, second)).toBe(500);
@@ -317,7 +317,7 @@ test("two people who remove the same item at once, and one who ticks it", async 
   const remove = async () => answers.push(await removeItem(home, item!.id));
   await meet("list", false, remove, remove);
   expect(answers).toEqual(["applied", "applied"]);
-  expect(await setItem(home, item!.id, "bought")).toBe("rejected");
+  expect(await setItem(home, item!.id, "bought")).toBe("rejected: gone");
   expect(await itemsOn(listId)).toEqual([]);
 });
 

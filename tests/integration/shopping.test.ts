@@ -332,7 +332,7 @@ describe("ticking", () => {
     await deleteMeal(home, meal!.id, { version: 1, withLeftovers: false });
     await setTracking(home, milk, "amount");
     const before = await ledgerOf(home);
-    expect(await setItem(home, old, "have")).toBe("rejected");
+    expect(await setItem(home, old, "have")).toBe("rejected: grams");
     expect(await ledgerOf(home)).toEqual(before);
   });
 
@@ -350,7 +350,7 @@ describe("ticking", () => {
     const left = await idOf("Reis");
     const listId = (await shown(home)).id;
     const before = await itemsOn(listId);
-    expect(await setItem(home, left === id ? extra : id, "bought")).toBe("rejected");
+    expect(await setItem(home, left === id ? extra : id, "bought")).toBe("rejected: gone");
     expect(await itemsOn(listId)).toEqual(before);
     expect(await setItem(home, left, "bought")).toBe("applied");
     expect(await gramsOf(home, rice)).toBe(600);
@@ -376,7 +376,7 @@ describe("ticking", () => {
     await start(day(8));
     await setTracking(home, milk, "amount");
     const before = await ledgerOf(home);
-    expect(await setItem(home, old, "bought")).toBe("rejected");
+    expect(await setItem(home, old, "bought")).toBe("rejected: grams");
     expect(await ledgerOf(home)).toEqual(before);
     // The plan does, however.
     expect(await setItem(home, old, "have")).toBe("applied");
@@ -392,10 +392,10 @@ describe("a repeated request", () => {
     await eat(rice, 500);
     await start();
     const id = await idOf("Reis");
-    expect(await setItem(home, id, "bought", opId)).toBe("applied");
-    expect(await setItem(home, id, "bought", opId.toUpperCase())).toBe("duplicate");
+    expect(await setItem(home, id, "bought", { opId })).toBe("applied");
+    expect(await setItem(home, id, "bought", { opId: opId.toUpperCase() })).toBe("duplicate");
     await setItem(home, id, "needed");
-    expect(await setItem(home, id, "bought", opId)).toBe("duplicate");
+    expect(await setItem(home, id, "bought", { opId })).toBe("duplicate");
     expect(await readList(home)).toEqual(["Reis 500"]);
     expect(await gramsOf(home, rice)).toBe(0);
   });
@@ -407,21 +407,21 @@ describe("a repeated request", () => {
     const before = await itemsOn(listId);
     // The calculation ends with it, so the purchase and the tick are written by then.
     await db.execute(sql`alter table shopping_list add constraint broken check (false) not valid`);
-    await expect(setItem(home, id, "bought", opId)).rejects.toMatchObject({ constraint: "broken" });
+    await expect(setItem(home, id, "bought", { opId })).rejects.toMatchObject({ constraint: "broken" });
     await expect(check(rice, 5)).rejects.toMatchObject({ constraint: "broken" });
     await expect(eat(rice, 5)).rejects.toMatchObject({ constraint: "broken" });
     await db.execute(sql`alter table shopping_list drop constraint broken`);
     expect([await ledgerOf(home), await itemsOn(listId)]).toEqual([[], before]);
     await expectRight(home);
-    expect(await setItem(home, id, "bought", opId)).toBe("applied");
+    expect(await setItem(home, id, "bought", { opId })).toBe("applied");
     expect(await gramsOf(home, rice)).toBe(500);
   });
 
   test("counts if the first one was rejected", async () => {
     await eat(rice, 500);
     await start();
-    expect(await setItem(home, crypto.randomUUID(), "bought", opId)).toBe("rejected");
-    expect(await setItem(home, await idOf("Reis"), "bought", opId)).toBe("applied");
+    expect(await setItem(home, crypto.randomUUID(), "bought", { opId })).toBe("rejected: gone");
+    expect(await setItem(home, await idOf("Reis"), "bought", { opId })).toBe("applied");
   });
 
   test("is remembered for a week, and not for good", async () => {
@@ -475,7 +475,7 @@ describe("a manual item", () => {
     expect(await readList(home)).toEqual(["Zeitung"]);
     // The answer to the first request was lost, and it comes again.
     expect(await addItem(home, listId, "Kerzen", { itemId, opId })).toBe("duplicate");
-    expect(await setItem(home, itemId, "bought")).toBe("rejected");
+    expect(await setItem(home, itemId, "bought")).toBe("rejected: gone");
     await tick("Zeitung");
     expect(await removeItem(home, await idOf("Zeitung", "bought"))).toBe("applied");
     expect(await readList(home)).toEqual([]);
@@ -495,7 +495,7 @@ describe("a manual item", () => {
     const listId = await start();
     await tick("Reis");
     const before = await itemsOn(listId);
-    for (const { id } of before) expect(await removeItem(home, id)).toBe("rejected");
+    for (const { id } of before) expect(await removeItem(home, id)).toBe("rejected: from_plan");
     expect([await itemsOn(listId), await gramsOf(home, rice)]).toEqual([before, 500]);
   });
 
@@ -737,7 +737,7 @@ test("calculating again changes nothing", async () => {
 
 test("a barcode is refused until there is a scanner", async () => {
   await start();
-  expect(await scanItem(home)).toBe("rejected");
+  expect(await scanItem(home)).toBe("rejected: unknown_product");
 });
 
 test("nobody reaches the list of another household, and all answers look the same", async () => {
@@ -747,11 +747,11 @@ test("nobody reaches the list of another household, and all answers look the sam
   await newList(neighbours, SUNDAY);
   const before = await itemsOn(listId);
   for (const id of [before[0]!.id, before[1]!.id, crypto.randomUUID()]) {
-    expect(await setItem(neighbours, id, "bought")).toBe("rejected");
+    expect(await setItem(neighbours, id, "bought")).toBe("rejected: gone");
   }
   // As if it was gone, which says nothing about it.
   for (const { id } of before) expect(await removeItem(neighbours, id)).toBe("applied");
-  for (const id of [listId, crypto.randomUUID()]) expect(await addItem(neighbours, id, "Fremd")).toBe("rejected");
+  for (const id of [listId, crypto.randomUUID()]) expect(await addItem(neighbours, id, "Fremd")).toBe("rejected: gone");
   expect(await itemsOn(listId)).toEqual(before);
   expect(await readList(neighbours)).toEqual([]);
 });

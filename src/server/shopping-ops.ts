@@ -37,26 +37,40 @@ type Op = z.infer<typeof opInput>;
 /** One change of the list. The browser chooses `opId`, and `itemId` for a new item, and keeps both when it asks again. */
 export type ItemOp = z.input<typeof opInput>;
 
+export type RejectReason =
+  /** The item has left the list, or was never on it. */
+  | "gone"
+  /** The amount is missing or absurd, or the household tracks the food in another way since. */
+  | "grams"
+  /** Items of the plan cannot be removed, only ticked. */
+  | "from_plan"
+  | "unknown_product";
+
 /**
- * "duplicate": it was made before, and nothing happened now. "rejected": it cannot be made any more, for
- * example because the item has left the list. Nothing happened either, and the list has to be read again.
+ * "duplicate": it was made before, and nothing happened now. "rejected": it cannot be made any more. Nothing
+ * happened either, and the list has to be read again.
  */
-export type OpResult = "applied" | "duplicate" | "rejected";
+export type OpResult = { result: "applied" | "duplicate" } | { result: "rejected"; reason: RejectReason };
 
 /** Takes everything back that the transaction has written so far. */
-class Rejected extends Error {}
+class Rejected extends Error {
+  constructor(readonly reason: RejectReason) {
+    super(`Rejected: ${reason}`);
+  }
+}
 
 export async function applyItemOp(ctx: MemberCtx, input: ItemOp): Promise<OpResult> {
   const op = opInput.parse(input);
   try {
     return await changeList(ctx, async (tx) => {
-      if (!(await remember(tx, ctx, op.opId))) return "duplicate";
+      if (!(await remember(tx, ctx, op.opId))) return { result: "duplicate" };
       await apply(tx, ctx, op);
-      return "applied";
+      return { result: "applied" };
     });
   } catch (error) {
-    // Also a purchase that no longer fits how the food is tracked.
-    if (error instanceof Rejected || error instanceof ConflictError) return "rejected";
+    if (error instanceof Rejected) return { result: "rejected", reason: error.reason };
+    // The purchase no longer fits how the food is tracked.
+    if (error instanceof ConflictError) return { result: "rejected", reason: "grams" };
     throw error;
   }
 }
@@ -83,7 +97,7 @@ function apply(tx: Transaction, ctx: MemberCtx, op: Op): Promise<void> {
     case "remove_manual":
       return removeManual(tx, ctx, op);
     case "scan":
-      throw new Rejected();
+      throw new Rejected("unknown_product");
   }
 }
 
@@ -96,7 +110,7 @@ async function setState(tx: Transaction, ctx: MemberCtx, { itemId, state }: Extr
   const isItem = ownItem(ctx, itemId);
   const [item] = await tx.select().from(shoppingItem).where(isItem);
   // Whoever asks cannot tell whether it was never there, or belongs to others.
-  if (!item) throw new Rejected();
+  if (!item) throw new Rejected("gone");
   if (item.state === state) return;
   if (item.stockChangeId) await voidChange(ctx, item.stockChangeId, tx);
   const change = await changeFor(tx, ctx, item, state);
@@ -131,14 +145,14 @@ async function enoughOf(
   // An item of a closed list may be needed no more. Then only what it says itself is known.
   const need = needs.foods.find((some) => some.food.id === foodId) ?? { needed: 0, usualGrams: grams };
   const enough = enoughGrams(need, stock);
-  if (enough === 0) throw new Rejected();
+  if (enough === 0) throw new Rejected("grams");
   return { reason: "check", foodId, grams: enough };
 }
 
 /** A list is only closed by a new one. What somebody adds to it then belongs on that, or nobody would see it. */
 async function addManual(tx: Transaction, ctx: MemberCtx, { itemId, listId, text }: Extract<Op, { kind: "add_manual" }>) {
   const isOwn = and(eq(shoppingList.id, listId), eq(shoppingList.householdId, ctx.householdId));
-  if ((await tx.$count(shoppingList, isOwn)) === 0) throw new Rejected();
+  if ((await tx.$count(shoppingList, isOwn)) === 0) throw new Rejected("gone");
   const active = (await findActiveList(tx, ctx))!;
   const isManual = and(eq(shoppingItem.listId, active.id), eq(shoppingItem.origin, "manual"));
   if ((await tx.$count(shoppingItem, isManual)) >= MAX_MANUAL_ITEMS) throw new ListFullError();
@@ -157,5 +171,5 @@ async function addManual(tx: Transaction, ctx: MemberCtx, { itemId, listId, text
  */
 async function removeManual(tx: Transaction, ctx: MemberCtx, { itemId }: Extract<Op, { kind: "remove_manual" }>) {
   const [removed] = await tx.delete(shoppingItem).where(ownItem(ctx, itemId)).returning({ origin: shoppingItem.origin });
-  if (removed?.origin === "plan") throw new Rejected();
+  if (removed?.origin === "plan") throw new Rejected("from_plan");
 }

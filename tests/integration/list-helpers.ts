@@ -10,7 +10,7 @@ import type { MemberCtx } from "@/server/ctx";
 import { getFoods } from "@/server/foods";
 import { getPlannedLines } from "@/server/plan";
 import { createList, getActiveList } from "@/server/shopping";
-import { applyItemOp } from "@/server/shopping-ops";
+import { applyItemOp, type ItemOp } from "@/server/shopping-ops";
 import { stocksOf } from "@/server/stock";
 import { ledgerOf } from "./stock-helpers";
 
@@ -28,13 +28,18 @@ export const itemsOn = (listId: string) =>
 export const openOf = (items: Item[]) => items.filter(({ state, origin }) => state === "needed" && origin === "plan");
 
 const base = () => ({ opId: crypto.randomUUID(), at: new Date().toISOString() });
-export const setItem = (ctx: MemberCtx, itemId: string, state: Item["state"], opId?: string) =>
-  applyItemOp(ctx, { ...base(), ...(opId && { opId }), kind: "set_state", itemId, state });
+/** The answer in one word, with the reason: "applied" or "rejected: gone". */
+const apply = async (ctx: MemberCtx, op: ItemOp) => {
+  const answer = await applyItemOp(ctx, op);
+  return answer.result === "rejected" ? `rejected: ${answer.reason}` : answer.result;
+};
+export const setItem = (ctx: MemberCtx, itemId: string, state: Item["state"], ids: { opId?: string } = {}) =>
+  apply(ctx, { ...base(), ...ids, kind: "set_state", itemId, state });
 export const addItem = (ctx: MemberCtx, listId: string, text: string, ids: { itemId?: string; opId?: string } = {}) =>
-  applyItemOp(ctx, { ...base(), itemId: crypto.randomUUID(), ...ids, kind: "add_manual", listId, text });
+  apply(ctx, { ...base(), itemId: crypto.randomUUID(), ...ids, kind: "add_manual", listId, text });
 export const removeItem = (ctx: MemberCtx, itemId: string, opId?: string) =>
-  applyItemOp(ctx, { ...base(), ...(opId && { opId }), kind: "remove_manual", itemId });
-export const scanItem = (ctx: MemberCtx, barcode = "7610000000000") => applyItemOp(ctx, { ...base(), kind: "scan", barcode });
+  apply(ctx, { ...base(), ...(opId && { opId }), kind: "remove_manual", itemId });
+export const scanItem = (ctx: MemberCtx, barcode = "7610000000000") => apply(ctx, { ...base(), kind: "scan", barcode });
 
 export async function shown(ctx: MemberCtx) {
   const list = await getActiveList(ctx);
