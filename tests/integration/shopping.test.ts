@@ -15,6 +15,7 @@ import { changeList } from "@/server/list-change";
 import { deleteMeal, saveMeal } from "@/server/plan";
 import { takeBackScan } from "@/server/purchases";
 import { changeRange, createList, getActiveList, getClosedLists, getList, getMealDays, OldListError } from "@/server/shopping";
+import { answerQuickCheck, getQuickCheck } from "@/server/quick-check";
 import { applyItemOp, ListFullError } from "@/server/shopping-ops";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
@@ -1783,5 +1784,78 @@ describe("the database itself refuses", () => {
     await expect(db.insert(shoppingList).values(list)).rejects.toMatchObject({ constraint: "shopping_list_one_active" });
     const reversed = { ...list, endDate: day(-1), closedAt: new Date() };
     await expect(db.insert(shoppingList).values(reversed)).rejects.toMatchObject({ constraint: "shopping_list_dates" });
+  });
+});
+
+describe("doubt is judged at the first meal that needs the food", () => {
+  // Saturday to Saturday: what was bought a week ago is trusted today, but not when the next week begins.
+  const [SATURDAY, WEDNESDAY, NEXT_SUNDAY] = [day(10), day(14), day(18)];
+  beforeEach(async () => {
+    clock(day(3), "10:30");
+    await start(day(11));
+    await updateFoodPrefs(home, milk, { regular: false });
+    await recordChange(home, { reason: "bought", foodId: chicken, grams: 600 });
+    await recordChange(home, { reason: "bought", foodId: milk, grams: null });
+    clock(SATURDAY, "09:00");
+    await cook([grams(400, chicken), grams(100, milk)], WEDNESDAY, "Geschnetzeltes");
+  });
+  const asked = async () => (await getQuickCheck(home, { endDate: NEXT_SUNDAY })).map(({ name }) => name);
+
+  test("so the list shows on Saturday what it would only show after the shop", async () => {
+    expect(await stock(chicken)).toMatchObject({ grams: 600, doubtful: false });
+    expect(await asked()).toEqual(["Poulet", "Milch"]);
+    await start(NEXT_SUNDAY);
+    const { items } = await shown(home);
+    expect(read(items)).toEqual(["Poulet 400", "Milch"]);
+    expect(items.map(({ atHome }) => atHome)).toMatchObject([{ grams: 600, doubtful: true }, { state: "have", doubtful: true }]);
+    await expectRight(home);
+    clock(day(11), "12:00");
+    expect(await readList(home)).toEqual(["Poulet 400", "Milch"]);
+  });
+
+  test("but whoever has looked or bought for this list is not asked again, however late the meal is", async () => {
+    await cook([grams(300, rice), grams(100, milk)], NEXT_SUNDAY, "Milchreis");
+    await answerQuickCheck(home, chicken, { kind: "enough", grams: 400 });
+    // Dairy is trusted for five days after a look, and the second meal is eight days ahead.
+    await answerQuickCheck(home, milk, { kind: "enough", grams: null });
+    expect(await asked()).toEqual(["Reis"]);
+    await start(NEXT_SUNDAY);
+    expect(await readList(home)).toEqual(["Reis 300"]);
+    await tick("Reis");
+    clock(day(12), "12:00");
+    expect(await readList(home)).toEqual(["Reis 300 bought"]);
+    await expectRight(home);
+  });
+
+  test("and a tick is enough, as the row does not come back at once", async () => {
+    const late = await cook([grams(250, chicken)], day(24), "Curry");
+    await start(day(25));
+    await setItem(home, await idOf("Poulet"), "bought", { grams: 650 });
+    await tick("Milch");
+    expect(await readList(home)).toEqual(["Poulet 650 bought", "Milch bought"]);
+    expect((await shown(home)).meals.map(({ id }) => id)).toContain(late);
+    await expectRight(home);
+  });
+
+  test("a meal today is judged now, and a food without a meal as well", async () => {
+    await cook([grams(100, chicken), grams(50, milk)], SATURDAY);
+    await updateFoodPrefs(home, rice, { regular: true });
+    await check(rice, 100);
+    await start(NEXT_SUNDAY);
+    expect(await readList(home)).toEqual([]);
+  });
+
+  test("'have it' says how much there is in all, as the row has counted nothing of it", async () => {
+    await start(NEXT_SUNDAY);
+    const id = await idOf("Poulet");
+    await setItem(home, id, "have");
+    expect(await gramsOf(home, chicken)).toBe(400);
+    await setItem(home, id, "needed");
+    expect(await gramsOf(home, chicken)).toBe(600);
+    // More of the first purchase is no more of what somebody has found since.
+    await setItem(home, id, "have");
+    const [first] = (await ledgerOf(home)).filter(({ foodId }) => foodId === chicken);
+    await voidChange(home, first!.id);
+    expect(await gramsOf(home, chicken)).toBe(400);
   });
 });

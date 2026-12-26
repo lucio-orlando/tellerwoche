@@ -10,7 +10,7 @@ import { addDays, todayInZurich } from "@/domain/dates";
 import type { Section } from "@/domain/food";
 import { isExtendable, isPossibleEnd } from "@/domain/list-days";
 import { type Slot, SLOTS } from "@/domain/meal";
-import { isOver } from "@/domain/planned";
+import { isOver, neededAt } from "@/domain/planned";
 import { amountToBuy } from "@/domain/shop-amount";
 import type { Item } from "@/domain/shopping-merge";
 import type { Stock } from "@/domain/stock";
@@ -152,8 +152,9 @@ const isOld = (list: ListRow | undefined) =>
 async function viewOf(reader: Reader, ctx: MemberCtx, list: ListRow): Promise<ListView> {
   const { id, startDate, endDate } = list;
   const isClosed = list.closedAt !== null;
-  const items = await itemsOf(reader, ctx, list);
-  const meals = await mealsOf(reader, ctx, items.flatMap(({ mealIds }) => mealIds));
+  const rows = await rowsOf(reader, list);
+  const meals = await mealsOf(reader, ctx, rows.flatMap(({ item }) => item.mealIds));
+  const items = await itemsOf(reader, ctx, list, rows, meals);
   const uncovered = isClosed ? [] : await mealsAfter(reader, ctx, endDate);
   return {
     id, startDate, endDate, isClosed, uncovered, items, meals,
@@ -163,14 +164,23 @@ async function viewOf(reader: Reader, ctx: MemberCtx, list: ListRow): Promise<Li
 
 const canGrow = ({ createdAt }: ListRow) => isExtendable(todayInZurich(createdAt), todayInZurich());
 
-async function itemsOf(reader: Reader, ctx: MemberCtx, { id: listId, closedAt }: ListRow): Promise<ListItem[]> {
-  const rows = await reader
+type ItemRow = { item: typeof shoppingItem.$inferSelect; by: string | null };
+
+const rowsOf = (reader: Reader, { id }: ListRow): Promise<ItemRow[]> =>
+  reader
     .select({ item: shoppingItem, by: person.name })
     .from(shoppingItem)
     .leftJoin(person, and(eq(person.id, shoppingItem.settledBy), isNull(person.removedAt)))
-    .where(eq(shoppingItem.listId, listId));
+    .where(eq(shoppingItem.listId, id));
+
+async function itemsOf(reader: Reader, ctx: MemberCtx, list: ListRow, rows: ItemRow[], meals: ListMeal[]): Promise<ListItem[]> {
+  const now = new Date();
   const foods = await getFoods(ctx, [...new Set(rows.flatMap(({ item }) => item.foodId ?? []))], reader);
-  const stocks = closedAt ? new Map<string, Stock>() : await stocksAt(reader, ctx, [...foods.values()], new Date());
+  const open = rows.map(({ item }) => item).filter(({ foodId, state }) => foodId !== null && state === "needed");
+  const forLists = new Map(
+    open.map(({ foodId, mealIds }) => [foodId!, { neededAt: neededAt(meals.filter(({ id }) => mealIds.includes(id)), now), madeAt: list.createdAt }]),
+  );
+  const stocks = list.closedAt ? new Map<string, Stock>() : await stocksAt(reader, ctx, [...foods.values()], now, forLists);
   const order = (await getSections(ctx, reader)).map(({ section }) => section);
   const settledFoods = new Set(rows.flatMap(({ item }) => (item.state === "needed" ? [] : item.foodId)));
   return rows

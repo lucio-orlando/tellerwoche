@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SECTIONS, type Tracking } from "@/domain/food";
 import type { Need } from "@/domain/needs";
-import { knownGrams, type Stock } from "@/domain/stock";
+import { knownGrams, type Stock, SURE_FOR_MS } from "@/domain/stock";
 import type { Portion } from "@/domain/units";
 import type { MemberCtx } from "./ctx";
 import { ConflictError } from "./errors";
@@ -30,8 +30,6 @@ export type Question = {
 
 /** The rest stays in doubt, and goes on the list if a meal needs it. */
 const MAX_QUESTIONS = 15;
-/** Whoever comes back after an answer, or after shopping, is not asked again. */
-const SURE_FOR_MS = 12 * 3_600_000;
 
 const rangeInput = z.object({ endDate: endFrom() });
 const answerInput = z.discriminatedUnion("kind", [

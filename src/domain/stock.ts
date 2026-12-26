@@ -63,17 +63,32 @@ type Trust = { at: Date; until: number };
 /** What the ledger says at one moment. `grams` is null for a simply tracked food, and may be below 0. */
 type Balance = { grams: number | null; state: StockState | null; trust: Trust | null };
 
+/** Whoever comes back after an answer, or after shopping, is not asked again. */
+export const SURE_FOR_MS = 12 * 3_600_000;
+
+/** What a list needs of a food: `neededAt` is when the first meal does, and `madeAt` when the list was made. */
+export type ForList = { neededAt: Date | null; madeAt: Date };
+
 /**
  * What is there according to all changes of one food, in any order: the last `set` and the deltas after it.
  * Without a `set`, the ledger starts at 0. Voided rows count as if they had never been written. A `set` for
  * the other way of tracking, or without any content, makes the stock unknown.
+ *
+ * A list is for the days ahead, so with `forList`, stock is also doubtful if it will be when it is first needed.
+ * What somebody has looked at or bought for that list is left alone until its time is up, or it would be back on
+ * the list right after the tick.
  */
 export function currentStock(
   changes: readonly LedgerEntry[],
   { section, tracking }: { section: Section; tracking: Tracking },
   now: Date,
+  forList?: ForList,
 ): Stock {
-  return stockAt(inOrder(changes).reduce((before, change) => after(before, change, section), unknownBalance(tracking)), now);
+  const balance = inOrder(changes).reduce((before, change) => after(before, change, section), unknownBalance(tracking));
+  const stock = stockAt(balance, now);
+  if (stock.doubtful || !forList?.neededAt) return stock;
+  const isForThisList = forList.madeAt.getTime() - balance.trust!.at.getTime() <= SURE_FOR_MS;
+  return isForThisList ? stock : stockAt(balance, forList.neededAt);
 }
 
 const unknownBalance = (tracking: Tracking): Balance => ({ grams: tracking === "amount" ? 0 : null, state: null, trust: null });
@@ -186,6 +201,8 @@ export function saidInstead(
       else if (stockWas.doubtful) says.mode = "delta";
     } else if (row.mode === "set") {
       if (own === undefined || row.grams === null) break;
+      // The list has counted on nothing beside it, as that would have been doubtful by the first meal.
+      if (own === row.grams && knownGrams(stockWas) > 0) break;
       says.grams = Math.max(own, sumGrams([row.grams, knownGrams(stockIs), -knownGrams(stockWas)]));
     }
     if (says.mode !== row.mode || says.grams !== row.grams) anew.push({ id: row.id!, mode: says.mode, grams: says.grams! });

@@ -279,6 +279,32 @@ describe("doubt", () => {
   });
 });
 
+describe("for a list, stock", () => {
+  const inDays = (days: number) => new Date(NOW.getTime() + days * DAY);
+  const isDoubtful = (row: StockChange, neededAt: Date | null, madeAt = NOW) =>
+    currentStock([row], RICE, NOW, { neededAt, madeAt }).doubtful;
+
+  test("is in doubt if it will be at the first meal", () => {
+    // Rice is trusted for two weeks.
+    const looked = set(500, { at: daysAgo(10) });
+    expect([3.9, 4, 10].map((days) => isDoubtful(looked, inDays(days)))).toEqual([false, true, true]);
+    expect(isDoubtful(looked, null)).toBe(false);
+    expect(currentStock([looked], RICE, NOW, { neededAt: inDays(10), madeAt: NOW })).toEqual({ ...currentStock([looked], RICE, NOW), doubtful: true });
+  });
+
+  test("is left alone if somebody has looked for this list, until its time is up", () => {
+    const looked = set(500, { at: daysAgo(10) });
+    expect(isDoubtful(looked, inDays(20), daysAgo(10))).toBe(false);
+    expect(isDoubtful(looked, inDays(20), daysAgo(9.5))).toBe(false);
+    expect(isDoubtful(looked, inDays(20), daysAgo(9.4))).toBe(true);
+    expect(isDoubtful(set(500, { at: daysAgo(14) }), inDays(1), daysAgo(14))).toBe(true);
+  });
+
+  test("that is gone stays gone, whenever it is needed", () => {
+    expect(isDoubtful(set(0, { at: daysAgo(10) }), inDays(20))).toBe(false);
+  });
+});
+
 describe("a food that is known to be gone", () => {
   const LONG_AGO = { at: daysAgo(300) };
   const BREAD = { section: "brot", tracking: "amount" } as const;
@@ -390,6 +416,11 @@ describe("what items of the list have booked after a change that is taken back",
 
 describe("what later changes say after a purchase that was another amount", () => {
   const [at3, at2, at1] = [3, 2, 1].map((days) => ({ at: daysAgo(days) }));
+
+  test("a find stays that says the whole amount, as the list was for days on which the rest would be in doubt", () => {
+    const [first, found] = [set(300, { ...at3, reason: "bought" }), set(400, at1)];
+    expect(instead(first, 900, [first, found], [[first, 300], [found, 400]]).anew).toEqual([]);
+  });
 
   test("a find goes up and down with it", () => {
     const [known, first, found] = [set(100, at3), buy(300, at2), set(600, at1)];

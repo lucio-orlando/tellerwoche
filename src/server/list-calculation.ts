@@ -10,7 +10,7 @@ import type { Transaction } from "./session";
 
 /** Brings the open items of the active list in line with the plan and the stock. Only `changeList` calls it. */
 export async function recalculate(tx: Transaction, ctx: MemberCtx, list: ListRow): Promise<void> {
-  const { needs, stocks, now } = await readNeeds(tx, ctx, list.endDate);
+  const { needs, stocks, now } = await readNeeds(tx, ctx, list.endDate, list.createdAt);
   const foods = await getFoods(ctx, needs.foods.map(({ food }) => food.id), tx);
   const portions = new Map([...foods.values()].map((food) => [food.id, food.portions]));
   const items = await tx.select().from(shoppingItem).where(eq(shoppingItem.listId, list.id));

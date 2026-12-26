@@ -3,7 +3,8 @@ import { foodPref } from "@/db/schema/foods";
 import { productScan } from "@/db/schema/products";
 import { todayInZurich } from "@/domain/dates";
 import { type Needs, needsOf } from "@/domain/needs";
-import type { Stock } from "@/domain/stock";
+import { neededAt } from "@/domain/planned";
+import type { ForList, Stock } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
 import { getFoods, lockFoods } from "./foods";
 import { getPlannedLines } from "./plan";
@@ -16,10 +17,11 @@ const USUAL_GRAMS = 500;
 export type CurrentNeeds = { needs: Needs; regularIds: string[]; stocks: Map<string, Stock>; now: Date };
 
 /**
- * What the household needs from now to the last day, and what is there of it. Part of a `changeList`, so
- * nobody else changes the plan or the stock until the transaction ends.
+ * What the household needs from now to the last day, and what is there of it for a list that was made at
+ * `madeAt`, or is about to be made. Part of a `changeList`, so nobody else changes the plan or the stock until
+ * the transaction ends.
  */
-export async function readNeeds(tx: Transaction, ctx: MemberCtx, endDate: string): Promise<CurrentNeeds> {
+export async function readNeeds(tx: Transaction, ctx: MemberCtx, endDate: string, madeAt?: Date): Promise<CurrentNeeds> {
   const today = todayInZurich();
   // Today as well after the last day, as what a meal has used is gone before it is settled.
   const planned = await getPlannedLines(ctx, { to: endDate > today ? endDate : today }, tx);
@@ -35,7 +37,11 @@ export async function readNeeds(tx: Transaction, ctx: MemberCtx, endDate: string
   // Not before, or a stock change of this transaction could be later than now.
   const now = new Date();
   const needs = needsOf(planned, regularFoods, { endDate, now });
-  const stocks = await stocksOf(tx, ctx, needs.foods.map(({ food }) => food), planned, now);
+  const forLists = needs.foods.map(({ food, mealIds }): [string, ForList] => {
+    const meals = planned.filter(({ mealId }) => mealIds.includes(mealId));
+    return [food.id, { neededAt: neededAt(meals, now), madeAt: madeAt ?? now }];
+  });
+  const stocks = await stocksOf(tx, ctx, needs.foods.map(({ food }) => food), planned, now, new Map(forLists));
   return { needs, regularIds, stocks, now };
 }
 

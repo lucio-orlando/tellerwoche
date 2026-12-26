@@ -30,6 +30,12 @@ export const isOver = (meal: MealTime, now: Date): boolean => endOf(meal) <= now
 
 const endOf = ({ date, slot }: MealTime) => timeInZurich(date, MEAL_ENDS[slot]);
 
+/** When the first of these meals that is not over yet needs its food. Null without any. */
+export function neededAt(meals: readonly MealTime[], now: Date): Date | null {
+  const ends = meals.map((meal) => endOf(meal).getTime()).filter((end) => end > now.getTime());
+  return ends.length > 0 ? new Date(Math.min(...ends)) : null;
+}
+
 /** When a meal has used its food that is marked as cooked at this moment: at its usual end, or now if that is still to come. */
 export const usedAt = (meal: MealTime, cookedAt: Date): Date => (isOver(meal, cookedAt) ? endOf(meal) : cookedAt);
 

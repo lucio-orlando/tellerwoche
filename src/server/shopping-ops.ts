@@ -2,6 +2,7 @@ import { and, asc, eq, gt, isNull, lt, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { ITEM_STATES, REOPENED, shoppingItem, shoppingList, shoppingOp } from "@/db/schema/shopping";
 import { sumGrams } from "@/domain/grams";
+import { neededAt } from "@/domain/planned";
 import { amountToBuy } from "@/domain/shop-amount";
 import { knownGrams, MAX_STOCK_GRAMS } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
@@ -12,6 +13,7 @@ import { oneLine } from "./input";
 import { changeList, findActiveList, type ListRow } from "./list-change";
 import { correctTick, lastScan } from "./purchases";
 import type { Transaction } from "./session";
+import { mealsOf } from "./shopping";
 import { lockedStock, type NewChange, recordChange, restate, type TrackedFood, voidChange } from "./stock";
 
 /** There are so many manual items on the list that it can take no more. */
@@ -150,7 +152,7 @@ async function setState(tx: Transaction, ctx: MemberCtx, op: SetState) {
     }
     if (item.state === state) await sayAmount(tx, ctx, item, op);
     else if (state === "needed") await untick(tx, ctx, active, item);
-    else await tick(tx, ctx, item, { ...op, state, now });
+    else await tick(tx, ctx, active, item, { ...op, state, now });
     done.add(item.id);
   }
   // Nobody may think that a row is taken back of which one line is still ticked on another list.
@@ -227,9 +229,9 @@ async function sameSince(
 
 type Tick = Pick<SetState, "grams" | "isAssumed"> & { state: "bought" | "have"; now: Date };
 
-async function tick(tx: Transaction, ctx: MemberCtx, item: ItemRow, { state, grams, isAssumed, now }: Tick) {
+async function tick(tx: Transaction, ctx: MemberCtx, active: ListRow, item: ItemRow, { state, grams, isAssumed, now }: Tick) {
   if (item.stockChangeId) await voidChange(ctx, item.stockChangeId, tx);
-  const booked = item.foodId ? await book(tx, ctx, item.foodId, state, grams ?? (await amountOnList(tx, ctx, item))) : NOTHING_BOOKED;
+  const booked = item.foodId ? await book(tx, ctx, active, item, state, grams ?? (await amountOnList(tx, ctx, item))) : NOTHING_BOOKED;
   const said = state === "bought" && booked.grams !== null
     ? { tickedGrams: booked.grams, isAssumed: isAssumed || grams === null, afterScan: await lastScan(tx, ctx) }
     : {};
@@ -273,17 +275,24 @@ type Booked = Pick<ItemRow, "grams" | "stockChangeId">;
 const NOTHING_BOOKED: Booked = { grams: null, stockChangeId: null };
 
 /** Writes to the stock what somebody has bought or found, which can be more or less than what is needed. */
-async function book(tx: Transaction, ctx: MemberCtx, foodId: string, state: "bought" | "have", grams: number | null): Promise<Booked> {
+async function book(
+  tx: Transaction, ctx: MemberCtx, active: ListRow, item: ItemRow, state: "bought" | "have", grams: number | null,
+): Promise<Booked> {
+  const foodId = item.foodId!;
   const food = (await lockFoods(tx, ctx, [foodId])).get(foodId)!;
   const amount = food.tracking === "amount" ? possible(grams) : null;
-  const change: NewChange = state === "bought" ? { reason: "bought", foodId, grams: amount } : await found(tx, ctx, food, amount);
+  const change: NewChange = state === "bought" ? { reason: "bought", foodId, grams: amount } : await found(tx, ctx, active, item, food, amount);
   return { grams: amount, stockChangeId: await recordChange(ctx, change, tx) };
 }
 
-/** The list shows what is missing beside the known stock, so "have it" means that there is as much more. */
-async function found(tx: Transaction, ctx: MemberCtx, food: TrackedFood, amount: number | null): Promise<NewChange> {
+/** The list shows what is missing beside the stock that it counts on, so "have it" means that there is as much more. */
+async function found(
+  tx: Transaction, ctx: MemberCtx, active: ListRow, item: ItemRow, food: TrackedFood, amount: number | null,
+): Promise<NewChange> {
   if (amount === null) return { reason: "check", foodId: food.id, state: "have" };
-  const known = knownGrams(await lockedStock(tx, ctx, food, new Date()));
+  const now = new Date();
+  const forList = { neededAt: neededAt(await mealsOf(tx, ctx, item.mealIds), now), madeAt: active.createdAt };
+  const known = knownGrams(await lockedStock(tx, ctx, food, now, forList));
   return { reason: "check", foodId: food.id, grams: possible(sumGrams([amount, known])) };
 }
 

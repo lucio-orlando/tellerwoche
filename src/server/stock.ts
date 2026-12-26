@@ -8,7 +8,7 @@ import { todayInZurich } from "@/domain/dates";
 import { type Tracking, TRACKINGS } from "@/domain/food";
 import { sumGrams } from "@/domain/grams";
 import { deductionsOf, type PlannedLine } from "@/domain/planned";
-import { currentStock, type LedgerEntry, MAX_STOCK_GRAMS, saidInstead, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
+import { currentStock, type ForList, type LedgerEntry, MAX_STOCK_GRAMS, saidInstead, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
 import { changeContents } from "./change-contents";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -81,6 +81,7 @@ export async function knownFoods(reader: Reader, ctx: MemberCtx, planned: Planne
 /**
  * The stock as part of a larger transaction. Lock the foods with `lockFoods` first and read `planned` after
  * that, so that no meal is settled in between. `planned` holds at least the lines of all meals up to today.
+ * `forLists` says for what a list needs a food, see `currentStock`.
  */
 export async function stocksOf(
   reader: Reader,
@@ -88,9 +89,10 @@ export async function stocksOf(
   foods: TrackedFood[],
   planned: PlannedLine[],
   now: Date,
+  forLists?: ReadonlyMap<string, ForList>,
 ): Promise<Map<string, Stock>> {
   const ledgers = await ledgersOf(reader, ctx, foods.map(({ id }) => id), planned, now);
-  return new Map(foods.map((food) => [food.id, currentStock(ledgers.get(food.id) ?? [], food, now)]));
+  return new Map(foods.map((food) => [food.id, currentStock(ledgers.get(food.id) ?? [], food, now, forLists?.get(food.id))]));
 }
 
 /** A row that is stored, or what a meal has used that is over but not settled yet, which has no ID. */
@@ -147,13 +149,14 @@ async function purchased(tx: Transaction, ctx: MemberCtx, food: TrackedFood, amo
 }
 
 /** The stock of a food that is locked. */
-export async function lockedStock(tx: Transaction, ctx: MemberCtx, food: TrackedFood, now: Date): Promise<Stock> {
-  return (await stocksAt(tx, ctx, [food], now)).get(food.id)!;
+export async function lockedStock(tx: Transaction, ctx: MemberCtx, food: TrackedFood, now: Date, forList?: ForList): Promise<Stock> {
+  return (await stocksAt(tx, ctx, [food], now, forList && new Map([[food.id, forList]]))).get(food.id)!;
 }
 
 /** `stocksOf` with the meals that it needs. Both have to be read as of one moment. */
-export const stocksAt = async (reader: Reader, ctx: MemberCtx, foods: TrackedFood[], now: Date) =>
-  stocksOf(reader, ctx, foods, await plannedUntil(reader, ctx, now), now);
+export const stocksAt = async (
+  reader: Reader, ctx: MemberCtx, foods: TrackedFood[], now: Date, forLists?: ReadonlyMap<string, ForList>,
+) => stocksOf(reader, ctx, foods, await plannedUntil(reader, ctx, now), now, forLists);
 
 async function write(tx: Transaction, { householdId }: MemberCtx, row: Omit<typeof stockChange.$inferInsert, "householdId">) {
   const [written] = await tx.insert(stockChange).values({ householdId, ...row }).returning({ id: stockChange.id });

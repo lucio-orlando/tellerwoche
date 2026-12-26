@@ -8,6 +8,8 @@ import { isNoticeable } from "@/domain/grams";
 import { needsOf, wantedItems } from "@/domain/needs";
 import { amountToBuy } from "@/domain/shop-amount";
 import { type Item, mergeItems } from "@/domain/shopping-merge";
+import { neededAt } from "@/domain/planned";
+import type { ForList } from "@/domain/stock";
 import type { MemberCtx } from "@/server/ctx";
 import { getFoods, getPortions } from "@/server/foods";
 import { getPlannedLines } from "@/server/plan";
@@ -68,7 +70,7 @@ export const read = (items: Shown[]) =>
 export const readList = async (ctx: MemberCtx) => read((await shown(ctx)).items);
 
 /** The open items of the plan, from all plans, settings and changes there are, without looking at the open items. */
-async function fromNothing(ctx: MemberCtx, list: { endDate: string }) {
+async function fromNothing(ctx: MemberCtx, list: { endDate: string; createdAt: Date }) {
   const now = new Date();
   const planned = await getPlannedLines(ctx, {});
   const prefs = await db.select().from(foodPref).where(and(eq(foodPref.householdId, ctx.householdId), eq(foodPref.regular, true)));
@@ -81,7 +83,10 @@ async function fromNothing(ctx: MemberCtx, list: { endDate: string }) {
     return { id, name, section, tracking, usualGrams: tracking === "simple" ? null : usual };
   });
   const needs = needsOf(planned, regular, { endDate: list.endDate, now });
-  const stocks = await stocksOf(db, ctx, needs.foods.map(({ food }) => food), planned, now);
+  const forLists = needs.foods.map(({ food, mealIds }): [string, ForList] => [
+    food.id, { neededAt: neededAt(planned.filter(({ mealId }) => mealIds.includes(mealId)), now), madeAt: list.createdAt },
+  ]);
+  const stocks = await stocksOf(db, ctx, needs.foods.map(({ food }) => food), planned, now, new Map(forLists));
   const portions = new Map([...(await getFoods(ctx, needs.foods.map(({ food }) => food.id))).values()].map((food) => [food.id, food.portions]));
   const settled = await db.select().from(shoppingItem).where(and(eq(shoppingItem.householdId, ctx.householdId), ne(shoppingItem.state, "needed")));
   return mergeItems([], wantedItems(needs, stocks, portions), settled).create;
