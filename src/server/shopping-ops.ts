@@ -42,9 +42,12 @@ const opInput = z.discriminatedUnion("kind", [
 ]);
 type Op = z.infer<typeof opInput>;
 /**
- * One change of the list. The browser chooses `opId`, and `itemId` for a new item, and keeps both when it asks
- * again. `itemIds` are all items of one row, see `ListItem`, of which only a food has an amount. `grams` is what was bought, or found at home beside the known stock: the amount that the person saw,
- * or has entered for a larger package. It is null for an item without an amount, and says nothing for "needed".
+ * One change of the list. The browser chooses `opId`, and `itemId` for a new item, and keeps both when it
+ * asks again.
+ *
+ * `itemIds` are all items of one row, see `ListItem`, of which only a food has an amount. `grams` is what was
+ * bought, or found at home beside the known stock: the amount that the person saw, or has entered for a
+ * larger package. It is null for an item without an amount, and says nothing for "needed".
  */
 export type ItemOp = z.input<typeof opInput>;
 
