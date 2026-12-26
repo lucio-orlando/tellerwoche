@@ -186,6 +186,9 @@ export const en: Messages = {
     doubtAtHome: "There may be about {amount} left at home. That isn’t certain, so all of it is on the list.",
     /** The same for a food that is only there or not. */
     someAtHome: "There may be some left at home. That isn’t certain, so it is on the list.",
+    lastSeenToday: "Last seen today.",
+    lastSeenYesterday: "Last seen yesterday.",
+    usedSince: "Some of it has been used since.",
     lastSeen: { one: "Last seen {count} day ago.", other: "Last seen {count} days ago." },
     lowAtHome: "There is only a little left at home.",
     larger: "Bought more?",

@@ -190,6 +190,9 @@ export const deCH = {
     doubtAtHome: "Vielleicht sind zu Hause noch ca. {amount}. Sicher ist das nicht, darum steht alles auf der Liste.",
     /** The same for a food that is only there or not. */
     someAtHome: "Vielleicht ist zu Hause noch etwas davon da. Sicher ist das nicht, darum steht es auf der Liste.",
+    lastSeenToday: "Zuletzt heute gesehen.",
+    lastSeenYesterday: "Zuletzt gestern gesehen.",
+    usedSince: "Seither wurde etwas davon gebraucht.",
     lastSeen: { one: "Zuletzt gesehen vor {count} Tag.", other: "Zuletzt gesehen vor {count} Tagen." },
     lowAtHome: "Zu Hause ist nur noch wenig.",
     larger: "Mehr gekauft?",

@@ -65,13 +65,17 @@ export function reasonText({ origin, mealIds, atHome }: Row, { t }: I18n): strin
   return atHome?.state === "low" ? t.shopping.low : t.shopping.restock;
 }
 
-/** What may still be there, for the sheet: how much, and when somebody has last seen it. Null if nothing speaks for looking. */
+/**
+ * What may still be there, for the sheet: how much, when somebody has last seen it, and whether it was used since.
+ * Null if nothing speaks for looking.
+ */
 export function doubtText({ atHome, portions }: Row, i18n: I18n): string | null {
   if (!atHome || !mayBeThere(atHome)) return null;
-  const { doubtAtHome, someAtHome, lastSeen } = i18n.t.shopping;
+  const { doubtAtHome, someAtHome, lastSeen, lastSeenToday, lastSeenYesterday, usedSince } = i18n.t.shopping;
   const what = atHome.state === null ? fill(doubtAtHome, { amount: amountText(atHome.grams, portions, i18n) }) : someAtHome;
   const days = daysOf(todayInZurich(new Date(atHome.confirmedAt!)), todayInZurich()).length - 1;
-  return days > 0 ? `${what} ${plural(lastSeen, days, i18n.locale)}` : what;
+  const seen = days < 1 ? lastSeenToday : days === 1 ? lastSeenYesterday : plural(lastSeen, days, i18n.locale);
+  return [what, seen, atHome.isUsed && usedSince].filter(Boolean).join(" ");
 }
 
 /** Something was there, but nobody has looked for too long. */

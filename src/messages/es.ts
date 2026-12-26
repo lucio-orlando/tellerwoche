@@ -186,6 +186,9 @@ export const es: Messages = {
     doubtAtHome: "Puede que en casa queden aprox. {amount}. No es seguro, por eso está todo en la lista.",
     /** The same for a food that is only there or not. */
     someAtHome: "Puede que en casa quede algo. No es seguro, por eso está en la lista.",
+    lastSeenToday: "Visto por última vez hoy.",
+    lastSeenYesterday: "Visto por última vez ayer.",
+    usedSince: "Desde entonces se ha usado algo.",
     lastSeen: { one: "Visto por última vez hace {count} día.", other: "Visto por última vez hace {count} días." },
     lowAtHome: "En casa queda muy poco.",
     larger: "¿Has comprado más?",

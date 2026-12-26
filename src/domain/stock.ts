@@ -43,6 +43,8 @@ export type Stock = {
    * that is known to be gone is not doubtful.
    */
   doubtful: boolean;
+  /** Only for a list, see `currentStock`: a meal has used some of it since `confirmedAt`, which is the only reason for the doubt. */
+  isUsed?: true;
 };
 
 /** Whether nothing is left, if anybody has ever said. Of a food without an amount, `state` tells. */
@@ -103,7 +105,7 @@ export function currentStock(
   const isForThisList = forList.madeAt.getTime() - balance.trust!.at.getTime() <= SURE_FOR_MS;
   if (isForThisList) return stock;
   const isUsed = forList.usedAt !== null && forList.usedAt > balance.trust!.at;
-  if (tracking === "simple" && section !== LASTING && isUsed && balance.state !== "out") return { ...stock, doubtful: true };
+  if (tracking === "simple" && section !== LASTING && isUsed && balance.state !== "out") return { ...stock, doubtful: true, isUsed: true };
   return stockAt(balance, forList.neededAt);
 }
 

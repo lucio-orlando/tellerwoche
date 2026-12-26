@@ -45,9 +45,17 @@ describe("what may still be at home", () => {
     );
   });
 
-  test("is explained without an amount as well, and on the same day without the days", () => {
-    const today = { grams: 0, state: "have", doubtful: true, confirmedAt: "2026-12-30T08:00:00Z" } as const;
-    expect(doubtText(row({ atHome: today }), de)).toBe("Vielleicht ist zu Hause noch etwas davon da. Sicher ist das nicht, darum steht es auf der Liste.");
+  test("is explained without an amount as well, with words for today and yesterday, and with what has used it since", () => {
+    const says = (confirmedAt: string, isUsed?: true, language: Parameters<typeof doubtText>[1] = de) =>
+      doubtText(row({ atHome: { grams: 0, state: "have", doubtful: true, confirmedAt, isUsed } }), language);
+    const why = "Vielleicht ist zu Hause noch etwas davon da. Sicher ist das nicht, darum steht es auf der Liste.";
+    expect(says("2026-12-30T08:00:00Z")).toBe(`${why} Zuletzt heute gesehen.`);
+    expect(says("2026-12-29T08:00:00Z")).toBe(`${why} Zuletzt gestern gesehen.`);
+    expect(says("2026-12-28T08:00:00Z")).toBe(`${why} Zuletzt gesehen vor 2 Tagen.`);
+    expect(says("2026-12-30T08:00:00Z", true)).toBe(`${why} Zuletzt heute gesehen. Seither wurde etwas davon gebraucht.`);
+    expect(says("2026-12-27T08:00:00Z", true)).toBe(`${why} Zuletzt gesehen vor 3 Tagen. Seither wurde etwas davon gebraucht.`);
+    expect(says("2026-12-29T08:00:00Z", true, { locale: "en", t: messages.en })).toMatch(/ Last seen yesterday\. Some of it has been used since\.$/);
+    expect(says("2026-12-30T08:00:00Z", true, { locale: "es", t: messages.es })).toMatch(/ Visto por última vez hoy\. Desde entonces se ha usado algo\.$/);
   });
 
   test("is nothing if nobody doubts it, or if it is gone", () => {

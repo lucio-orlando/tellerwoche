@@ -73,7 +73,7 @@ describe("a food without an amount that a meal has used since somebody looked", 
       expect(await asked(), `day ${days}`).toEqual(["Reis"]);
     }
     await newList(home, SUNDAY);
-    expect((await shown(home)).items).toMatchObject([{ text: "Reis", atHome: { state: "have", doubtful: true } }]);
+    expect((await shown(home)).items).toMatchObject([{ text: "Reis", atHome: { state: "have", doubtful: true, isUsed: true } }]);
     await expectRight(home);
     await answerQuickCheck(home, rice, { kind: "enough", grams: null });
     expect(await readList(home)).toEqual([]);

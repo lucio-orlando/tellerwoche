@@ -45,7 +45,7 @@ export type ListItem = Omit<Item, "stockChangeId"> & {
    * reason why something comes back that was bought a while ago. `confirmedAt` is when somebody last checked or
    * bought it, as an ISO time. Null without a food, and on a closed list.
    */
-  atHome: (Pick<Stock, "grams" | "state" | "doubtful"> & { confirmedAt: string | null }) | null;
+  atHome: (Pick<Stock, "grams" | "state" | "doubtful" | "isUsed"> & { confirmedAt: string | null }) | null;
   /** Needed on top of what was already settled of the same food on this list. */
   isExtra: boolean;
   /** Who has ticked it and when, as an ISO time. `by` is a name, or null for somebody who has left the household. */
@@ -202,8 +202,8 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, list: ListRow, rows: Item
 
 function atHomeOf(stock: Stock | undefined): ListItem["atHome"] {
   if (!stock) return null;
-  const { grams, state, doubtful, confirmedAt } = stock;
-  return { grams, state, doubtful, confirmedAt: confirmedAt?.toISOString() ?? null };
+  const { confirmedAt, ...rest } = stock;
+  return { ...rest, confirmedAt: confirmedAt?.toISOString() ?? null };
 }
 
 const inShopOrder = (sections: Section[]) => (a: ListItem, b: ListItem) =>
