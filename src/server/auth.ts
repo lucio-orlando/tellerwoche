@@ -9,7 +9,8 @@ import { describeError, InvalidCodeError } from "./errors";
 import { sha256 } from "./hash";
 import { knownDevice, rememberDevice } from "./known-devices";
 import { hashPassword, needsRehash, verifyPassword } from "./password";
-import { codeLimits, isWithinLimit, loginLimits, reserveAttempt } from "./rate-limit";
+import { notePasswordKnown } from "./password-notice";
+import { codeLimits, isUsedUp, isWithinLimit, loginLimits, reserveAttempt } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
 import { CHALLENGE_SEC, createSession, type Tokens, type Transaction } from "./session";
@@ -159,6 +160,8 @@ export async function completeLogin(
   });
   if (!tokens) {
     await recordEvent(db, "second_factor_failed", event);
+    // On a known device, ten in a row are more likely a clock that is wrong than a thief. Thirty in a day are not.
+    if (await isUsedUp(deviceId ? limits.slice(0, 1) : limits)) await notePasswordKnown(userId, tokenHash);
     throw new InvalidCodeError();
   }
   await release();

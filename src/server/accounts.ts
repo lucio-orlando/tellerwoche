@@ -12,6 +12,7 @@ import { emailInput, nameInput, passwordInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { sha256 } from "./hash";
 import { assertStrongPassword, hashPassword } from "./password";
+import { forgetPasswordNotice } from "./password-notice";
 import { forgetGuesses } from "./rate-limit";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
@@ -148,7 +149,7 @@ export async function changePassword(ctx: MemberCtx, input: { password: string }
 
 /**
  * Also voids what may come from someone who knew the old password: logins that wait for a code, and a
- * two-factor setup that was not confirmed yet. Their wrong codes are forgotten. The callers
+ * two-factor setup that was not confirmed yet. Their wrong codes and the notice about them are forgotten. The callers
  * void open links.
  */
 async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: LockedUser, password: string): Promise<void> {
@@ -164,6 +165,7 @@ async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: Locked
     .where(eq(user.id, id));
   await tx.delete(loginChallenge).where(eq(loginChallenge.userId, id));
   await forgetGuesses(tx, id);
+  await forgetPasswordNotice(tx, id);
 }
 
 async function createUser(tx: Transaction, { email, password }: { email: string; password: string }): Promise<string> {

@@ -583,6 +583,10 @@ export const en: Messages = {
       "With admin rights, you can reset every account in the household. With two-factor sign-in, nobody gets in who only knows your password.",
     later: "Later",
   },
+  passwordNotice: {
+    title: "Someone seems to know your password",
+    text: "When signing in, the password was right, but many wrong codes followed. It’s best to change it right away. If that was you, everything is fine.",
+  },
   resetNotice: {
     title: "Your password was reset",
     byPerson: "{name} created the link for it on {date}.",

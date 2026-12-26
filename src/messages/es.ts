@@ -593,6 +593,10 @@ export const es: Messages = {
       "Con permisos de admin puedes restablecer cualquier cuenta del hogar. Con la verificación en dos pasos no entra nadie que solo sepa tu contraseña.",
     later: "Más tarde",
   },
+  passwordNotice: {
+    title: "Parece que alguien sabe tu contraseña",
+    text: "Al iniciar sesión, la contraseña era correcta, pero después hubo muchos códigos incorrectos. Lo mejor es que la cambies enseguida. Si fuiste tú, todo está en orden.",
+  },
   resetNotice: {
     title: "Tu contraseña se ha restablecido",
     byPerson: "{name} creó el enlace el {date}.",

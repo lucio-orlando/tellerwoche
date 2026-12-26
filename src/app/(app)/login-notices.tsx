@@ -6,23 +6,27 @@ import { getResetNotice, type ResetNotice } from "@/server/accounts";
 import { cookieName, isPutAway } from "@/server/cookies";
 import type { MemberCtx } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
+import { getPasswordNotice } from "@/server/password-notice";
 import { getTwoFactor } from "@/server/two-factor";
 import { buttonClass } from "@/ui/button";
 import { Section } from "@/ui/section";
 import { DismissForm } from "./dismiss-form";
-import { dismissResetNoticeAction } from "./einstellungen/passwort/actions";
+import { dismissPasswordNoticeAction, dismissResetNoticeAction } from "./einstellungen/passwort/actions";
 import { dismissTwoFactorNoticeAction, postponeTwoFactorAction } from "./einstellungen/zwei-faktor/actions";
 import { NotOn } from "./not-on";
 
 const TWO_FACTOR = "/einstellungen/zwei-faktor";
+const PASSWORD = "/einstellungen/passwort";
 
 /**
- * Tells members what others did to their login, on every page until they have seen it. Administrators can reset every
- * login, so without two-factor login they are asked to turn it on.
+ * Tells members what others did to their login or are trying to, on every page until they have seen it. Administrators
+ * can reset every login, so without two-factor login they are asked to turn it on.
  */
 export async function LoginNotices({ ctx }: { ctx: MemberCtx }) {
   const { t, locale } = await getI18n();
-  const [{ isOn, wasRemoved }, reset] = await Promise.all([getTwoFactor(ctx), getResetNotice(ctx)]);
+  const [isPasswordKnown, { isOn, wasRemoved }, reset] = await Promise.all([
+    getPasswordNotice(ctx), getTwoFactor(ctx), getResetNotice(ctx),
+  ]);
   const isLater = isPutAway((await cookies()).get(cookieName("two_factor_later"))?.value, ctx.userId);
   const textOf = ({ createdBy, createdAt }: ResetNotice) => {
     const date = formatDate(createdAt, locale, { dateStyle: "medium", timeStyle: "short" });
@@ -31,14 +35,35 @@ export async function LoginNotices({ ctx }: { ctx: MemberCtx }) {
       : fill(t.resetNotice.byServer, { date });
     return `${origin} ${t.resetNotice.advice}`;
   };
+  // The most urgent comes first.
   return (
     <>
+      {isPasswordKnown && (
+        <NotOn paths={[PASSWORD]}>
+          <Notice
+            title={t.passwordNotice.title}
+            text={t.passwordNotice.text}
+            next={{ href: PASSWORD, label: t.password.title }}
+            dismiss={dismissPasswordNoticeAction}
+            dismissLabel={t.actions.dismiss}
+          />
+        </NotOn>
+      )}
       {wasRemoved && (
         <Notice
           title={t.twoFactor.removed}
           text={t.twoFactor.removedText}
           next={{ href: TWO_FACTOR, label: t.twoFactor.setUpAgain }}
           dismiss={dismissTwoFactorNoticeAction}
+          dismissLabel={t.actions.dismiss}
+        />
+      )}
+      {reset && (
+        <Notice
+          title={t.resetNotice.title}
+          text={textOf(reset)}
+          next={{ href: PASSWORD, label: t.password.title }}
+          dismiss={dismissResetNoticeAction}
           dismissLabel={t.actions.dismiss}
         />
       )}
@@ -53,15 +78,6 @@ export async function LoginNotices({ ctx }: { ctx: MemberCtx }) {
             dismissLabel={t.twoFactor.later}
           />
         </NotOn>
-      )}
-      {reset && (
-        <Notice
-          title={t.resetNotice.title}
-          text={textOf(reset)}
-          next={{ href: "/einstellungen/passwort", label: t.password.title }}
-          dismiss={dismissResetNoticeAction}
-          dismissLabel={t.actions.dismiss}
-        />
       )}
     </>
   );

@@ -615,6 +615,11 @@ export const deCH = {
       "Mit Admin-Rechten kannst du jedes Login im Haushalt zurücksetzen. Mit der Zwei-Faktor-Anmeldung kommt niemand hinein, der nur dein Passwort kennt.",
     later: "Später",
   },
+  /** After many wrong codes behind the right password. */
+  passwordNotice: {
+    title: "Jemand scheint dein Passwort zu kennen",
+    text: "Beim Anmelden stimmte das Passwort, aber danach kamen viele falsche Codes. Ändere es am besten gleich. Falls du das selbst warst, ist alles in Ordnung.",
+  },
   /** For someone whose password was set with a link that they did not create. */
   resetNotice: {
     title: "Dein Passwort wurde neu gesetzt",

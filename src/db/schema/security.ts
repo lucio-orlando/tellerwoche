@@ -2,7 +2,7 @@ import { index, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { time } from "./columns";
 import { household, person } from "./people";
 
-/** See src/server/rate-limit.ts. */
+/** See src/server/rate-limit.ts, and src/server/password-notice.ts for the one notice that is kept here. */
 export const rateLimit = pgTable(
   "rate_limit",
   {

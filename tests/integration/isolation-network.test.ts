@@ -268,7 +268,8 @@ const FOR_VISITORS: Call[] = [
 const WITHOUT_IDS = {
   "takes no ID, and passes on what isolation.test.ts tests": [
     "app/(app)/einkauf/actions changeRangeAction", "app/(app)/einstellungen/abteilungen/actions saveSectionsAction",
-    "app/(app)/einstellungen/passwort/actions changePasswordAction", "app/(app)/einstellungen/passwort/actions dismissResetNoticeAction",
+    "app/(app)/einstellungen/passwort/actions changePasswordAction", "app/(app)/einstellungen/passwort/actions dismissPasswordNoticeAction",
+    "app/(app)/einstellungen/passwort/actions dismissResetNoticeAction",
     "app/(app)/einstellungen/personen/actions addPersonAction", "app/(app)/einstellungen/profil/actions saveLanguageAction",
     "app/(app)/einstellungen/zwei-faktor/actions confirmTwoFactorAction", "app/(app)/einstellungen/zwei-faktor/actions disableTwoFactorAction",
     "app/(app)/einstellungen/zwei-faktor/actions dismissTwoFactorNoticeAction", "app/(app)/einstellungen/zwei-faktor/actions postponeTwoFactorAction",

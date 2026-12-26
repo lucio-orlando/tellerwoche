@@ -1,13 +1,16 @@
+import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { codeAction, loginAction } from "@/app/(public)/login/actions";
+import { db } from "@/db/client";
 import { createAdminResetLink } from "@/server/access-tokens";
 import { changePassword, resetPassword } from "@/server/accounts";
 import { confirmIdentity } from "@/server/confirmation";
 import type { MemberCtx } from "@/server/ctx";
+import { dismissPasswordNotice, getPasswordNotice } from "@/server/password-notice";
 import { RateLimitedError } from "@/server/rate-limit";
 import { confirmTwoFactor, disableTwoFactor, startTwoFactor } from "@/server/two-factor";
 import {
-  admin, codeFor, emptyDatabase, formOf, NEW_PASSWORD, PASSWORD, redirectTo, setupAdmin, startDatabase, tokenOf,
+  admin, codeFor, emptyDatabase, formOf, LOCK_USERS, NEW_PASSWORD, PASSWORD, redirectTo, setupAdmin, startDatabase, tokenOf, whileLocked,
 } from "./auth-helpers";
 import { Browser } from "./browser";
 
@@ -193,5 +196,91 @@ describe("wrong confirmations", () => {
     await enter(owner);
     expect(await enterCode(owner, code())).toBe("in");
     await changePassword(await owner.member(), { password: NEW_PASSWORD });
+  });
+});
+
+describe("the notice that somebody seems to know the password", () => {
+  test("appears with the tenth wrong code in 15 minutes, not before, and not for wrong passwords", async () => {
+    const guesser = stranger();
+    for (let n = 1; n <= 9; n++) await guesser.run(() => loginAction({}, formOf({ email: admin.email, password: "wrong password" })));
+    await guess(9);
+    expect(await getPasswordNotice(ctx)).toBe(false);
+    await guess(1);
+    expect(await getPasswordNotice(ctx)).toBe(true);
+    pass(80 * 24 * HOUR);
+    expect(await getPasswordNotice(ctx)).toBe(true);
+  });
+
+  test("appears with the thirtieth in a day, for whoever stays below ten in 15 minutes", async () => {
+    for (let round = 1; round <= 5; round++) {
+      await guess(round === 5 ? 1 : 7);
+      pass(15 * MINUTE + 1000);
+    }
+    expect(await getPasswordNotice(ctx)).toBe(false);
+    await guess(1);
+    expect(await getPasswordNotice(ctx)).toBe(true);
+  });
+
+  test("does not appear for mistakes of one's own", async () => {
+    const elsewhere = stranger();
+    await enter(elsewhere);
+    for (let n = 1; n <= 4; n++) await enterCode(elsewhere, wrongCode());
+    expect(await enterCode(elsewhere, code())).toBe("in");
+    // On a known device, even ten are more likely a clock that is wrong.
+    await guess(10, () => owner);
+    expect(await getPasswordNotice(ctx)).toBe(false);
+    pass(15 * MINUTE + 1000);
+    await guess(10, () => owner);
+    pass(15 * MINUTE + 1000);
+    // Thirty are not.
+    await guess(10, () => owner);
+    expect(await getPasswordNotice(ctx)).toBe(true);
+  });
+
+  test("goes when it is put away, and comes back if it goes on", async () => {
+    await guess(10);
+    await dismissPasswordNotice(ctx);
+    expect(await getPasswordNotice(ctx)).toBe(false);
+    await guess(1);
+    expect(await getPasswordNotice(ctx)).toBe(false);
+    pass(15 * MINUTE + 1000);
+    await guess(10);
+    expect(await getPasswordNotice(ctx)).toBe(true);
+  });
+
+  test("goes with a new password", async () => {
+    await guess(10);
+    await changePassword(ctx, { password: NEW_PASSWORD });
+    expect(await getPasswordNotice(ctx)).toBe(false);
+  });
+
+  test("goes with a reset, but not with turning two-factor login off, which makes it worse", async () => {
+    await guess(10);
+    await disableTwoFactor(ctx);
+    expect(await getPasswordNotice(ctx)).toBe(true);
+    await resetPassword({ token: tokenOf((await createAdminResetLink(admin.email)).url), password: NEW_PASSWORD });
+    expect(await getPasswordNotice(ctx)).toBe(false);
+  });
+
+  test("does not come from a guess that a new password has overtaken", async () => {
+    await guess(9);
+    const guesser = stranger();
+    await enter(guesser);
+    let last: Promise<string>;
+    // As a change of the password does it: it holds the lock, and voids the login that waits for its code.
+    await whileLocked(LOCK_USERS, async (waiting, tx) => {
+      last = enterCode(guesser, "aaaaa-bbbbb");
+      await waiting(1);
+      await tx.execute(sql`delete from login_challenge`);
+    });
+    expect(await last!).toBe("invalidCode");
+    expect(await getPasswordNotice(ctx)).toBe(false);
+  });
+
+  test("is only for the login it is about", async () => {
+    await guess(10);
+    expect(await getPasswordNotice({ ...ctx, userId: crypto.randomUUID() })).toBe(false);
+    await dismissPasswordNotice({ ...ctx, userId: crypto.randomUUID() });
+    expect(await getPasswordNotice(ctx)).toBe(true);
   });
 });

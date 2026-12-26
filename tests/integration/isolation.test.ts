@@ -7,7 +7,7 @@ import { food } from "@/db/schema/foods";
 import { household, person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
-import { securityEvent } from "@/db/schema/security";
+import { rateLimit, securityEvent } from "@/db/schema/security";
 import { weight } from "@/db/schema/weight";
 import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { readLine } from "@/domain/ingredient-line";
@@ -35,6 +35,7 @@ import { setMealStatus } from "@/server/meal-status";
 import { readNeeds } from "@/server/needs";
 import * as ownFoods from "@/server/own-foods";
 import * as pantry from "@/server/pantry";
+import { dismissPasswordNotice, getPasswordNotice } from "@/server/password-notice";
 import * as people from "@/server/people";
 import * as plan from "@/server/plan";
 import { loadMeals } from "@/server/planned-meals";
@@ -447,6 +448,7 @@ const READINGS: Reading[] = [
   reading(listSecurityEvents, (f, me) => f(me)),
   reading(twoFactor.getTwoFactor, (f, me) => f(me), aboutNobody),
   reading(accounts.getResetNotice, (f, me) => f(me), aboutNobody),
+  reading(getPasswordNotice, (f, me) => f(me), aboutNobody),
   reading(getEmail, (f, me) => f(me)),
   reading(getAiUsage, (f, me) => f(me), aboutNobody),
   reading(weights.getWeights, (f, me) => f(me)),
@@ -502,6 +504,7 @@ const CHANGES: Call[] = [
   call(getAi, "", (f) => f(own.anna), null),
   call(saveLocale, "", (f) => f(own.anna, "es"), nothing),
   call(accounts.dismissResetNotice, "", (f) => f(own.anna), nothing),
+  call(dismissPasswordNotice, "", (f) => f(own.anna), nothing),
   call(confirmation.confirmIdentity, "", (f) => f(own.anna, { password: PASSWORD }), nothing),
   call(confirmation.whenConfirmed, "", (f) => f(own.anna, async (_tx, { id }) => id), expect.toSatisfy((id) => id === own.anna.userId)),
   // Before the others that end these sessions.
@@ -558,7 +561,7 @@ const EXCEPTIONS = {
   "part of a change, for rows that its caller has found as own ones": [
     "access-tokens lockLinks", "access-tokens voidLinks", "dishes leftoversOf", "dishes planLeftover", "dishes takeBack",
     "list-calculation recalculate", "meal-shares leaveRemoved", "meal-shares raiseVersions", "meal-shares sharesInServings",
-    "meal-shares splitAutomatic", "meal-shares updateShares",
+    "meal-shares splitAutomatic", "meal-shares updateShares", "password-notice forgetPasswordNotice", "password-notice notePasswordKnown",
     "plan deleteLeftovers", "purchases bookPackage", "security-events recordEvent",
     "user-lock lockList", "user-lock lockPerson", "user-lock lockUser", "user-lock lockUsers",
   ],
@@ -639,6 +642,11 @@ const FOR_THEMSELVES: Personal[] = [
   }),
   personal(accounts.getResetNotice, { change: changeLogin({ resetLinkBy: "Neu", resetLinkAt: new Date() }) }),
   personal(accounts.dismissResetNotice),
+  personal(getPasswordNotice, {
+    change: ({ userId }) =>
+      db.insert(rateLimit).values({ key: `notice:password-known:${userId}`, attempts: [new Date()], expiresAt: new Date(Date.now() + 60_000) }),
+  }),
+  personal(dismissPasswordNotice),
   personal(accounts.changePassword),
   personal(confirmation.confirmIdentity),
   personal(confirmation.whenConfirmed),
