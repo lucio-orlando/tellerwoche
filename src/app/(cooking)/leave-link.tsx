@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, type ReactNode, use, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ComponentProps, createContext, type ReactNode, use, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { lookAgainAction } from "./actions";
 
 type Leaving = { to: string; goBack: () => boolean };
@@ -24,18 +24,16 @@ export function LeavingProvider({ to, children }: { to: string; children: ReactN
   return <LeavingContext value={{ to, goBack }}>{children}</LeavingContext>;
 }
 
-type LeaveLinkProps = { label?: string; className: string; children: ReactNode };
+type LeaveLinkProps = Pick<ComponentProps<typeof Link>, "className" | "children" | "onMouseDown" | "onClick"> & { label?: string };
 
 /**
  * Ends the cooking. It goes back rather than on, so that the next press of the back button does not lead to the
  * same page once more.
  */
-export function LeaveLink({ label, className, children }: LeaveLinkProps) {
+export function LeaveLink({ label, ...link }: LeaveLinkProps) {
   const { to, goBack } = use(LeavingContext);
   return (
-    <Link href={to} replace aria-label={label} className={className} onNavigate={(event) => goBack() && event.preventDefault()}>
-      {children}
-    </Link>
+    <Link {...link} href={to} replace aria-label={label} onNavigate={(event) => goBack() && event.preventDefault()} />
   );
 }
 

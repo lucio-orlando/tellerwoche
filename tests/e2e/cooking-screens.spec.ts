@@ -4,7 +4,7 @@ import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
 import type { MemberCtx } from "@/server/ctx";
 import { setMealStatus } from "@/server/meal-status";
-import { createDal, DAL_STEPS, planDinner } from "./dal";
+import { createDal, DAL_STEPS, lookAtIt, planDinner } from "./dal";
 import { db } from "./db";
 import { everywhere, type Visit } from "./everywhere";
 import { signIn } from "./household";
@@ -77,6 +77,7 @@ test("cooking looks right", async ({ browser }) => {
     await check("cook-end-wrong");
     await page.getByLabel(t.cooking.pot).fill("850");
     await check("cook-end-grams");
+    await lookAtIt(page);
     await turn(page, t.week.cooked);
     await expect(page.getByRole("link", { name: t.cooking.toWeek })).toBeVisible();
     await check("cook-end-cooked");
@@ -154,7 +155,7 @@ for (const view of VIEWS) {
       await page.getByLabel(t.cooking.pot).blur();
       await page.evaluate(() => scrollTo(0, 0));
       await check("end");
-      await page.getByRole("button", { name: t.week.cooked }).scrollIntoViewIfNeeded();
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
       await check("end-below");
       await context.close();
     }

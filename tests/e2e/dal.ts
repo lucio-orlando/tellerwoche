@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import type { Unit } from "@/domain/units";
 import type { MemberCtx } from "@/server/ctx";
 import { saveMeal } from "@/server/plan";
@@ -41,3 +42,6 @@ type Meal = { id?: string; version?: number; date: string; recipeId: string; eat
 
 export const planDinner = (ctx: MemberCtx, { eaters, guests = 0, servingsToCook = eaters.length + guests, ...meal }: Meal) =>
   saveMeal(ctx, { type: "recipe", slot: "abendessen", eaters, guests, servingsToCook, ...meal });
+
+/** Longer than the button at the bottom ignores taps after it has become another one. */
+export const lookAtIt = (page: Page) => page.waitForTimeout(600);

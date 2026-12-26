@@ -1,5 +1,6 @@
 "use client";
 
+import { CalendarDays, Check, ChevronRight, CookingPot } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useComingBack } from "@/client/use-fresh-page";
 import { useI18n } from "@/i18n/client";
@@ -15,8 +16,9 @@ import type { Dish, MealToCook } from "./load-dish";
 import { addressOf, MAX_SERVINGS, type Place, placeIn, turned } from "./place";
 import { Step } from "./step";
 import { StepList } from "./step-list";
-import { TurnButtons } from "./turn-buttons";
+import { type Next, TurnButtons } from "./turn-buttons";
 import { useAddress } from "./use-address";
+import { useMarking } from "./use-marking";
 import { useScreenOn } from "./use-screen-on";
 import { useTurning } from "./use-turning";
 
@@ -59,11 +61,21 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
   const step = isAtEnd || place === 0 ? undefined : place;
   const goTo = (next: Place) => {
     setChosen(next);
+    marking.forget();
     // The portions have to be right now, and a screen that stays on never comes back.
     if (meal && next === "end" && !isAtEnd) void lookAgain();
   };
   const turn = (direction: 1 | -1) => goTo(turned(place, direction, steps));
   const swiping = useTurning(turn, sheet !== null);
+  const marking = useMarking(meal, isGone);
+  const { outcome, doubt, mark, isBusy } = marking;
+  const next: Next = !isAtEnd
+    ? { icon: ChevronRight, label: place === steps ? t.cooking.dishUp : t.cooking.next, onPress: () => turn(1), isTurning: true }
+    : !meal
+      ? { icon: CookingPot, label: t.review.back }
+      : outcome === "planned"
+        ? { icon: Check, label: doubt ? t.cooking.markAnyway : t.week.cooked, onPress: () => void mark(), isBusy, seen: String(meal.version) }
+        : { icon: CalendarDays, label: t.cooking.toWeek };
   const pot: Pot = {
     servings,
     ticked,
@@ -124,14 +136,13 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
           {isAtEnd && (
             <div className="grid max-w-5xl gap-5">
               {meal && <When meal={meal} />}
-              <DishUp meal={meal} servings={servings} recipeId={dish.recipeId} weights={weights} onWeights={setWeights} isGone={isGone} />
+              <DishUp meal={meal} servings={servings} recipeId={dish.recipeId} weights={weights} onWeights={setWeights} marking={meal && marking} />
             </div>
           )}
         </main>
         <TurnButtons
           onBack={place !== 0 ? () => turn(-1) : undefined}
-          onNext={isAtEnd ? undefined : () => turn(1)}
-          next={place === steps ? t.cooking.dishUp : undefined}
+          next={next}
           onIngredients={step ? () => setSheet("ingredients") : undefined}
         />
         <Sheet open={sheet !== null} onClose={() => setSheet(null)}>
