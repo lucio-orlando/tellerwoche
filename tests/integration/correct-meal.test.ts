@@ -2,17 +2,18 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { ZodError } from "zod";
 import { db } from "@/db/client";
-import { household } from "@/db/schema/people";
+import { household, person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { addDays, timeInZurich } from "@/domain/dates";
 import { correctMeal } from "@/server/correct-meal";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import type { MealInput } from "@/server/meal-input";
+import { leaveMeals } from "@/server/meal-shares";
 import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, getWeek, HasLeftoversError, LeftoverTooEarlyError, NotEnoughLeftError, saveMeal } from "@/server/plan";
 import { getStock, recordChange } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
-import { grams, newDish, newHousehold, outcome } from "./plan-helpers";
+import { grams, newDish, newHousehold, outcome, sharesOf } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf, newKitchen, storedMeal } from "./stock-helpers";
 
 const TODAY = "2026-12-30";
@@ -211,4 +212,44 @@ test("correcting and deleting at once leave one of the two", async () => {
   expect(await Promise.all(results)).toEqual(["done", expect.any(NotFoundError)]);
   expect(await getStock(kitchen.home)).toEqual(before);
   expect(await db.select().from(plannedMeal).where(eq(plannedMeal.id, id))).toEqual([]);
+});
+
+describe("a past dish of two", () => {
+  const goal = (id: string, goalKcal: number) => db.update(person).set({ goalKcal }).where(eq(person.id, id));
+  const stored = async () => ({ shares: await sharesOf(id), leftoverShare: (await storedMeal(id))!.leftoverShare });
+  let leave: () => Promise<unknown>;
+
+  /** Anna has eaten twice as much as Beat. */
+  beforeEach(async () => {
+    const { home, anna, beat } = kitchen;
+    leave = () =>
+      db.transaction(async (tx) => {
+        await tx.update(person).set({ removedAt: new Date() }).where(eq(person.id, beat));
+        await leaveMeals(tx, home.householdId, beat);
+      });
+    await goal(anna, 2000);
+    await goal(beat, 1000);
+    await setMealStatus(home, id, "planned");
+    await correct({ servingsToCook: 3, eaters: [anna] });
+    await correct({ servingsToCook: 2 }, 2);
+    expect(await stored()).toEqual({ shares: { [anna]: 6667, [beat]: 3333 }, leftoverShare: 0 });
+  });
+
+  test("keeps a person who was removed since, but only on past days", async () => {
+    const { home, anna, beat } = kitchen;
+    await leave();
+    const before = await everything();
+    for (const date of [TODAY, TOMORROW]) await expect(correct({ date }, 3), date).rejects.toThrow(NotFoundError);
+    await setMealStatus(home, id, "planned");
+    const planned = await everything();
+    for (const date of [TODAY, TOMORROW]) await expect(saveMeal(home, { ...dinner({ date }), id, version: 3 }), date).rejects.toThrow(NotFoundError);
+    expect([planned.meals.length, await everything()]).toEqual([before.meals.length, planned]);
+    await correct({ date: addDays(YESTERDAY, -1) }, 3);
+    expect(Object.keys(await sharesOf(id)).sort()).toEqual([anna, beat].sort());
+    // Without them it can move on.
+    await correct({ date: TOMORROW, eaters: [anna], servingsToCook: 1 }, 4);
+    expect(await stored()).toMatchObject({ shares: { [anna]: 10_000 } });
+    // Whoever did not eat it cannot be added any more, on no day.
+    await expect(correct({}, 5)).rejects.toThrow(NotFoundError);
+  });
 });

@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, ne, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
-import { addDays, daysOf, mondayOf } from "@/domain/dates";
+import { addDays, daysOf, mondayOf, todayInZurich } from "@/domain/dates";
 import { dayTotalOf } from "@/domain/meal";
 import type { Total } from "@/domain/nutrition";
 import type { PlannedLine } from "@/domain/planned";
@@ -31,7 +31,8 @@ export class MealSettledError extends Error {
 /**
  * Plans a meal, or changes one. Any member may do that for everybody. Another recipe also changes the
  * leftovers that are planned of the dish, which `MealView.leftovers` lists. For settled meals there is
- * `correctMeal`.
+ * `correctMeal`. Whoever was removed from the household can stay with a meal on a past day. Moved to today or
+ * later, it is a `NotFoundError` with them, so the screen has to leave them out then.
  */
 export async function saveMeal(ctx: MemberCtx, input: MealInput): Promise<string> {
   const meal = mealInput.parse(input);
@@ -56,7 +57,8 @@ export async function changeMeal(
   const sources = meal.type === "leftover" ? await lockDishes(tx, ctx, either(hasId(meal.sourceMealId), based.id)) : [];
   const stored = based.id ? await lockStored(tx, ctx, based, meal.type === "leftover") : undefined;
   if (stored && stored.status !== "planned" && !evenIfSettled) throw new MealSettledError();
-  const ateBefore = new Set(stored?.eaters.map(({ personId }) => personId));
+  // Whoever was removed since stays with what they ate, but nothing is planned for them any more.
+  const ateBefore = new Set(meal.date < todayInZurich() ? stored?.eaters.map(({ personId }) => personId) : []);
   const canEat = ({ personId, isRemoved }: { personId: string; isRemoved: boolean }) => !isRemoved || ateBefore.has(personId);
   if (people.length < personIds.length || !people.every(canEat)) throw new NotFoundError();
   const id = await writeMeal(tx, ctx, meal, await partsOf(tx, ctx, meal, { people, sources, stored }), stored);
