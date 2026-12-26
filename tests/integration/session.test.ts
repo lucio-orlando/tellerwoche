@@ -6,9 +6,11 @@ import { person } from "@/db/schema/people";
 import { messages } from "@/messages";
 import { endDevice, endOtherDevices, listDevices } from "@/server/devices";
 import { keysFor } from "@/server/keys";
+import { listSecurityEvents } from "@/server/security-events";
 import { endPresentedSession, refreshSession, verifyAccessToken } from "@/server/session";
 import {
   admin,
+  breakInserts,
   countRows,
   emptyDatabase,
   eventTypes,
@@ -288,6 +290,17 @@ describe("foreign websites", () => {
   });
 });
 
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+const FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:150.0) Gecko/20100101 Firefox/150.0";
+
+/** Loads a page after the access token has expired. */
+async function renew(browser: Browser, userAgent = browser.userAgent) {
+  browser.loseAccessToken();
+  const headers = { "x-forwarded-for": browser.address, "user-agent": userAgent };
+  expect((await browser.request("/", { headers })).set).toContain("refresh_token");
+  pass(MINUTE);
+}
+
 describe("devices", () => {
   test("a person sees and ends their own sessions", async () => {
     await setup();
@@ -310,6 +323,55 @@ describe("devices", () => {
     await endOtherDevices(onLaptop);
     await expect(tablet.member()).rejects.toEqual(redirectTo("/login"));
     expect(await laptop.member()).toEqual(onLaptop);
+  });
+
+  test("the list shows with which browser and system a session was last renewed", async () => {
+    const phone = new Browser(undefined, IPHONE);
+    const ctx = await setupAdmin(phone);
+    const thief = new Browser("203.0.113.66", FIREFOX);
+    thief.jar = new Map(phone.jar);
+    await renew(thief);
+    expect((await listDevices(ctx)).map(({ userAgent }) => userAgent)).toEqual([FIREFOX]);
+  });
+
+  test("another kind of browser or system is recorded with its address, and a new version is not", async () => {
+    const phone = new Browser("203.0.113.7", IPHONE);
+    const ctx = await setupAdmin(phone);
+    const changes = async () => (await listSecurityEvents(ctx)).events.filter(({ type }) => type === "device_changed");
+    await renew(phone);
+    await renew(phone, IPHONE.replaceAll("26", "27"));
+    expect(await changes()).toEqual([]);
+    const thief = new Browser("203.0.113.66", FIREFOX);
+    thief.jar = new Map(phone.jar);
+    await renew(thief);
+    expect(await changes()).toMatchObject([{ person: "Anna", address: "203.0.113.66" }]);
+    await renew(thief);
+    expect(await changes()).toHaveLength(1);
+    // Whoever hides what they use is no known kind either.
+    await renew(thief, "");
+    expect(await changes()).toHaveLength(2);
+  });
+
+  test("of simultaneous requests, only the one that renews the session records it", async () => {
+    const phone = new Browser(undefined, IPHONE);
+    await setupAdmin(phone);
+    const token = refreshToken(phone);
+    await Promise.all(Array.from({ length: 10 }, () => refreshSession(token, { address: null, userAgent: FIREFOX })));
+    expect((await eventTypes()).filter((type) => type === "device_changed")).toHaveLength(1);
+  });
+
+  test("a session is not renewed if the change cannot be recorded, and nothing is lost", async () => {
+    const phone = new Browser(undefined, IPHONE);
+    const ctx = await setupAdmin(phone);
+    const token = refreshToken(phone);
+    const repair = await breakInserts("security_event");
+    try {
+      await expect(refreshSession(token, { address: null, userAgent: FIREFOX })).rejects.toThrow();
+    } finally {
+      await repair();
+    }
+    expect((await listDevices(ctx))[0]!.userAgent).toBe(IPHONE);
+    expect((await refreshSession(token, { address: null, userAgent: IPHONE }))?.refresh).toBeDefined();
   });
 
   test("nobody can end another person's session", async () => {

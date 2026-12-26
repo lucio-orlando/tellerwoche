@@ -797,6 +797,7 @@ export const en: Messages = {
     confirmation_failed: "Wrong password or code when confirming",
     limit_reached: "Blocked for a while after too many attempts",
     refresh_reused: "Device signed out: the connection dropped, or someone copied the sign-in. If in doubt, set a new password.",
+    device_changed: "A signed-in device now uses a different browser or system. If it isn’t one of yours, sign it out and change your password.",
     device_ended: "One device signed out",
     other_devices_ended: "All other devices signed out",
     two_factor_enabled: "Two-factor sign-in turned on",

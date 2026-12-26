@@ -9,7 +9,10 @@ import { lockUser } from "./user-lock";
 
 export type Device = { id: string; userAgent: string | null; signedInAt: Date; lastSeenAt: Date; current: boolean };
 
-/** The devices on which this person is signed in. `lastSeenAt` is accurate to about 15 minutes. */
+/**
+ * The devices on which this person is signed in, each with the browser that last renewed the session. `lastSeenAt` is
+ * accurate to about 15 minutes.
+ */
 export async function listDevices(ctx: MemberCtx): Promise<Device[]> {
   const sessions = await db
     .select()

@@ -70,7 +70,8 @@ export const from = (address: string): Client => ({ address, userAgent: "Test br
 
 /** Logs in without two-factor and returns the member. */
 export async function signIn(email = admin.email, password = PASSWORD, browser = new Browser()): Promise<MemberCtx> {
-  const result = await login({ email, password }, from(browser.address));
+  const { address, userAgent } = browser;
+  const result = await login({ email, password }, { address, userAgent });
   if (!("tokens" in result)) throw new Error("Expected a session");
   return browser.signIn(result.tokens);
 }

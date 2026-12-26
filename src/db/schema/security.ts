@@ -22,6 +22,7 @@ export const SECURITY_EVENTS = [
   "confirmation_failed",
   "limit_reached",
   "refresh_reused",
+  "device_changed",
   "device_ended",
   "other_devices_ended",
   "two_factor_enabled",

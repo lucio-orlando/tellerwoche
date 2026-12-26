@@ -4,6 +4,7 @@ import { errors, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { session } from "@/db/schema/auth";
+import { deviceName } from "@/domain/device-name";
 import { type Client, UNKNOWN_CLIENT } from "./client";
 import { sha256 } from "./hash";
 import { idInput } from "./ids";
@@ -69,18 +70,7 @@ export async function refreshSession(token: string, client: Client = UNKNOWN_CLI
   const now = new Date();
   const verifier = newVerifier();
 
-  // Of several simultaneous requests, only one finds the token still current.
-  const idleEnd = sql`${new Date(now.getTime() + IDLE_MS).toISOString()}::timestamptz`;
-  const [rotated] = await db
-    .update(session)
-    .set({
-      verifierHash: sha256(verifier),
-      previousVerifierHash: verifierHash,
-      rotatedAt: now,
-      expiresAt: sql`least(${idleEnd}, ${session.createdAt} + ${`${ABSOLUTE_MS} milliseconds`}::interval)`,
-    })
-    .where(and(eq(session.id, sessionId), eq(session.verifierHash, verifierHash), gt(session.expiresAt, now)))
-    .returning();
+  const rotated = await rotate(presented, sha256(verifier), client, now);
   if (rotated) {
     return {
       access: await signAccessToken(rotated.userId, sessionId),
@@ -100,6 +90,35 @@ export async function refreshSession(token: string, client: Client = UNKNOWN_CLI
   await db.delete(session).where(eq(session.id, sessionId));
   await recordEvent(db, "refresh_reused", { userId: known.userId, address: client.address });
   return null;
+}
+
+/**
+ * Replaces the token, if it is still the current one. Of several simultaneous requests, only one finds it so. Whoever
+ * uses a copied cookie of a device that lies in a drawer would otherwise look like that device for months.
+ */
+async function rotate({ sessionId, verifierHash }: PresentedToken, nextHash: string, client: Client, now: Date) {
+  const isCurrent = and(eq(session.id, sessionId), eq(session.verifierHash, verifierHash), gt(session.expiresAt, now));
+  const idleEnd = sql`${new Date(now.getTime() + IDLE_MS).toISOString()}::timestamptz`;
+  return db.transaction(async (tx) => {
+    const [before] = await tx.select({ userAgent: session.userAgent }).from(session).where(isCurrent);
+    if (!before) return undefined;
+    const [rotated] = await tx
+      .update(session)
+      .set({
+        verifierHash: nextHash,
+        previousVerifierHash: verifierHash,
+        rotatedAt: now,
+        expiresAt: sql`least(${idleEnd}, ${session.createdAt} + ${`${ABSOLUTE_MS} milliseconds`}::interval)`,
+        userAgent: client.userAgent,
+      })
+      .where(isCurrent)
+      .returning();
+    // The name has no version in it, or every update of a browser would be news.
+    if (rotated && deviceName(before.userAgent) !== deviceName(client.userAgent)) {
+      await recordEvent(tx, "device_changed", { userId: rotated.userId, address: client.address });
+    }
+    return rotated;
+  });
 }
 
 /** Ends the session a refresh token belongs to, for signing out. */
@@ -168,8 +187,10 @@ const refreshToken = (sessionId: string, verifier: string) =>
 const signatureOf = (sessionId: string, verifier: string, key: Buffer) =>
   createHmac("sha256", key).update(`${sessionId}:${verifier}`).digest("base64url");
 
+type PresentedToken = { sessionId: string; verifierHash: string };
+
 /** Null for tokens this app never issued. Knowing a session's ID is thus not enough to end it. */
-function parseRefreshToken(token: string) {
+function parseRefreshToken(token: string): PresentedToken | null {
   const [, sessionId, verifier, signature] = /^([0-9a-f-]{36}):([\w-]{43}):([\w-]{43})$/.exec(token) ?? [];
   if (!sessionId || !verifier || !signature) return null;
   const genuine = keysFor("refresh-token").some((key) =>
