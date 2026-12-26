@@ -2,8 +2,8 @@ import { sumGrams } from "@/domain/grams";
 
 // How typed numbers are read, in the browser and on the server alike.
 
-/** Complete groups of thousands with one kind of separator, as in 2’600, 2'600, 2.600, 2,600 and 2 600. */
-const GROUPED = /^\d{1,3}(?=([\s.,'’]))(?:\1\d{3})+$/;
+/** Complete groups of thousands with one kind of separator, as in 2’600, 2'600, 2.600, 2,600 and 2 600, but not 0.125. */
+const GROUPED = /^[1-9]\d{0,2}(?=([\s.,'’]))(?:\1\d{3})+$/;
 
 /**
  * Null for an empty field, and NaN for anything that is not a whole number. "2.6" stays wrong, as

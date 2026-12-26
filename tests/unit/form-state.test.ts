@@ -104,6 +104,10 @@ describe("a weight in a field", () => {
     expect(["", " ", "viel", "-3", "g"].map(readGrams)).toEqual([null, null, Number.NaN, Number.NaN, Number.NaN]);
   });
 
+  test("that starts with a zero is less than one gram", () => {
+    expect(["0.125", "0,125"].map(readGrams)).toEqual([0.125, 0.125]);
+  });
+
   test("can have a unit, and three digits after the point are no thousands in kilos", () => {
     expect(["250 g", "250g", "2 kg", "1.5KG", "0,3 kg", "1.250 kg", "1.1 kg"].map(readGrams)).toEqual([250, 250, 2000, 1500, 300, 1250, 1100]);
     expect(["kg", "2 l", "2 kg kg"].map(readGrams)).toEqual([Number.NaN, Number.NaN, Number.NaN]);
