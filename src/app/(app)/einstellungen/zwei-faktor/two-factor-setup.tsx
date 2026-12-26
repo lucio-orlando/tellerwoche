@@ -1,11 +1,10 @@
 "use client";
 
 import { Smartphone } from "lucide-react";
-import { useActionState } from "react";
 import { AnswerButton } from "@/forms/action-button";
 import { FormBody } from "@/forms/action-form";
 import { useAction } from "@/forms/use-action";
-import { useConfirmed } from "@/forms/use-confirmed";
+import { useFormAction } from "@/forms/use-form-action";
 import { useI18n } from "@/i18n/client";
 import { buttonClass } from "@/ui/button";
 import { Card } from "@/ui/card";
@@ -40,7 +39,7 @@ export function TwoFactorSetup({ onCodes }: OnCodes) {
 
 function ConnectApp({ uri, secret, onCodes }: OnCodes & { uri: string; secret: string }) {
   const { t } = useI18n();
-  const [state, confirm, pending] = useActionState(useConfirmed(handingOver(confirmTwoFactorAction, onCodes)), {});
+  const [state, confirm, pending] = useFormAction(handingOver(confirmTwoFactorAction, onCodes), {});
   return (
     <FocusedStep>
       <Section title={t.twoFactor.scan} text={t.twoFactor.scanText}>

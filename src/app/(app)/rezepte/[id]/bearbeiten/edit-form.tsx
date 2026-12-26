@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
 import { FormBody } from "@/forms/action-form";
+import { useFormAction } from "@/forms/use-form-action";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import type { RecipeView } from "@/server/recipes";
@@ -12,7 +12,7 @@ type EditFormProps = { recipe: Pick<RecipeView, "id" | "version" | "title" | "se
 
 export function EditForm({ recipe }: EditFormProps) {
   const { t, locale } = useI18n();
-  const [state, save, isPending] = useActionState(saveRecipeAction, {});
+  const [state, save, isPending] = useFormAction(saveRecipeAction, {});
   const { id, version, title, servings, steps } = recipe;
   const initial = { title, servings: servings?.toString() ?? "", steps: steps.join("\n") };
   const stored = [title, servings ? plural(t.recipes.servings, servings, locale) : t.recipes.noServings, ...steps];

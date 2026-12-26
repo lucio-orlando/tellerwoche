@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
 import { FormBody } from "@/forms/action-form";
 import { EmailField } from "@/forms/fields";
+import { useFormAction } from "@/forms/use-form-action";
 import { useI18n } from "@/i18n/client";
 import type { Messages } from "@/messages";
 import { buttonClass } from "@/ui/button";
@@ -15,7 +15,7 @@ import { codeAction, loginAction, type LoginState } from "./actions";
 /** One form for both steps, so that an error in the second can lead back to the first. */
 export function LoginForm({ done }: { done?: keyof Messages["login"]["done"] }) {
   const { t } = useI18n();
-  const [state, dispatch, pending] = useActionState(
+  const [state, dispatch, pending] = useFormAction(
     (previous: LoginState, form: FormData) => (form.has("code") ? codeAction : loginAction)(previous, form),
     {},
   );

@@ -1,13 +1,13 @@
 "use client";
 
-import { type ReactNode, useActionState, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { ErrorCode } from "@/messages";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import type { FormAction, FormState } from "./form-state";
-import { useConfirmed } from "./use-confirmed";
+import { useFormAction } from "./use-form-action";
 
 /** Errors that belong to one field, by the field's name. All others are about the whole form. */
 const FIELD_OF: Partial<Record<ErrorCode, string>> = {
@@ -88,7 +88,7 @@ type ActionFormProps = {
  * for the password if the action needs that, and then goes on.
  */
 export function ActionForm({ action, initial, submit, children }: ActionFormProps) {
-  const [state, dispatch, pending] = useActionState(useConfirmed(action), {});
+  const [state, dispatch, pending] = useFormAction(action, {});
   return (
     <form action={dispatch}>
       <FormBody state={state} initial={initial} pending={pending} submit={submit}>

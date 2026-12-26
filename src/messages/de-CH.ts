@@ -505,6 +505,7 @@ export const deCH = {
   },
   errors: {
     unavailable: "Das hat gerade nicht geklappt. Versuch es später nochmals.",
+    noConnection: "Die Verbindung zur App ist fehlgeschlagen. Prüfe sie und versuch es nochmals. Hilft das nicht, lade die Seite neu. Kopiere vorher, was noch nicht gespeichert ist.",
     tooManyAttempts: "Zu viele Versuche. Versuch es in 15 Minuten nochmals.",
     loginFailed: "E-Mail oder Passwort ist falsch.",
     invalidCode: "Der Code ist falsch oder wurde bereits verwendet.",

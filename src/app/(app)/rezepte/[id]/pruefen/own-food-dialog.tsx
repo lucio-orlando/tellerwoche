@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
 import { SECTIONS } from "@/domain/food";
 import { FormBody } from "@/forms/action-form";
+import { useFormAction } from "@/forms/use-form-action";
 import { useI18n } from "@/i18n/client";
 import { Dialog } from "@/ui/dialog";
 import { SelectField } from "@/ui/select-field";
@@ -39,7 +39,7 @@ function OwnFoodForm({ name = "", onCreated }: { name?: string; onCreated: (food
     if (state.food) onCreated(state.food);
     return state;
   };
-  const [state, dispatch, isPending] = useActionState(create, {});
+  const [state, dispatch, isPending] = useFormAction(create, {});
   return (
     <form action={dispatch}>
       <FormBody state={state} initial={{ name, section: "sonstiges" }} pending={isPending} submit={t.ownFood.submit}>

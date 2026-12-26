@@ -1,8 +1,10 @@
 "use client";
 
 import { ClipboardPaste } from "lucide-react";
-import { useActionState } from "react";
+import { MAX_TEXT_LENGTH } from "@/domain/recipe-text";
 import { FormBody } from "@/forms/action-form";
+import type { FormAction } from "@/forms/form-state";
+import { useFormAction } from "@/forms/use-form-action";
 import { useI18n } from "@/i18n/client";
 import { Card } from "@/ui/card";
 import { Section } from "@/ui/section";
@@ -11,11 +13,17 @@ import { TextField } from "@/ui/text-field";
 import { importLinkAction, importTextAction } from "../actions";
 import { Progress } from "../progress";
 
+/** A text far beyond the limit would not even reach the server. */
+const importShortText: FormAction = async (previous, form) => {
+  const text = String(form.get("text"));
+  return text.length > MAX_TEXT_LENGTH ? { error: "textTooLong", values: { text } } : importTextAction(previous, form);
+};
+
 /** A link first. If a page cannot be read, its text can be pasted below, and the link stays with it. */
 export function ImportForms() {
   const { t } = useI18n();
-  const [linkState, importLink, isOpening] = useActionState(importLinkAction, {});
-  const [textState, importText, isReading] = useActionState(importTextAction, {});
+  const [linkState, importLink, isOpening] = useFormAction(importLinkAction, {});
+  const [textState, importText, isReading] = useFormAction(importShortText, {});
   const source = linkState.error === "pageUnsafe" ? "" : (linkState.values?.link ?? "");
   return (
     <>

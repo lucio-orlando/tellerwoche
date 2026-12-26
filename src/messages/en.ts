@@ -486,6 +486,7 @@ export const en: Messages = {
   },
   errors: {
     unavailable: "That didn’t work just now. Try again later.",
+    noConnection: "The connection to the app failed. Check it and try again. If that doesn’t help, reload the page, but first copy anything you haven’t saved yet.",
     tooManyAttempts: "Too many attempts. Try again in 15 minutes.",
     loginFailed: "The email or password is wrong.",
     invalidCode: "The code is wrong or has already been used.",
