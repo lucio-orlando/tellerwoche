@@ -93,12 +93,12 @@ type Rounded = { points: number; portions: number; servings: number };
 /**
  * Whether planned leftovers fit into what is left over now, but for rounding. The share of every planned
  * portion was rounded to a whole point of the dish as it was then, so it is off by less than one. What is left
- * over now is off by less than one as well if the whole dish was divided at once, or by up to half a point for
- * every portion at the table if each was rounded by itself.
+ * over now is off by up to half a point for every portion at the table, if each was rounded by itself. If the
+ * dish was divided at once, it is not more than that either.
  */
 export function fitsRounded(planned: Rounded, leftOver: Rounded): boolean {
   const least = (planned.points - planned.portions) * Math.round(planned.servings * 100);
-  const most = Math.min(leftOver.points + Math.max(1, leftOver.portions / 2), WHOLE) * Math.round(leftOver.servings * 100);
+  const most = Math.min(leftOver.points + leftOver.portions / 2, WHOLE) * Math.round(leftOver.servings * 100);
   return least < most;
 }
 

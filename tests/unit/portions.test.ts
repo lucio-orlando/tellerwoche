@@ -288,6 +288,9 @@ describe("planned leftovers fit, but for rounding,", () => {
     // A point of 8 servings is four of 2 servings.
     expect(fits([2001], 8, 8000, 2)).toBe(true);
     expect(fits([2002], 8, 8000, 2)).toBe(false);
+    // Half a serving each of 3.5 for five people is 1429 points each, and 2855 are left instead of 2857.
+    expect(fits([2500], 4, 2855, 3.5, 5)).toBe(true);
+    expect(fits([2500], 4, 2853, 3.5, 5)).toBe(false);
     // Nothing is more than the whole dish.
     expect(fits([5001], 4, WHOLE, 2)).toBe(false);
   });
