@@ -64,6 +64,13 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
   ["1 Dose Thon in Öl (200 g)", [1, "dose", "Thon in Öl"], "110 g Thon in Öl", "ask"],
   ["1 Dose Thon in Öl (110 g)", [1, "dose", "Thon in Öl"], "110 g Thon in Öl", "sure"],
   ["1 Dose Mais (425 g)", [1, "dose", "Mais"], "285 g Zuckermais (Konserve)", "ask"],
+  // A spice fills no can. These are dishes.
+  ["1 can chili (15 oz)", [1, "dose", "Chili"], "420 g Chili", "ask"],
+  ["1 Dose Chili (400 g)", [1, "dose", "Chili"], "400 g Chili", "ask"],
+  ["1 jar curry (400 g)", [1, null, "Curry"], "400 g Currypulver", "ask"],
+  ["2 Dosen Curry à 400 g", [2, "dose", "Curry"], "800 g Currypulver", "ask"],
+  ["1 Glas Paprika (300 g)", [1, null, "Paprika"], "300 g Paprikapulver", "ask"],
+  ["1 Dose Wasser (330 ml)", [1, "dose", "Wasser"], "330 ml Wasser", "sure"],
   // Without a weight for its can, the canned or cooked food is still nearer than the raw one.
   ["1 Dose Erbsen (400 g)", [1, "dose", "Erbsen"], "400 g Erbse (Konserve)", "ask"],
   ["1 Büchse Champignons (200 g)", [1, "dose", "Champignons"], "200 g Champignon (Konserve)", "ask"],
@@ -190,5 +197,11 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
   ["2 red peppers", [2, null, "rote Peperoni"], "2 Peperoni, rot", "ask"],
   ["1 can lentils", [1, "dose", "Linsen"], "1 dose Linsen, gekocht", "ask"],
   ["200 ml almond milk", [200, "ml", "Milch"], "200 ml Milch", "ask"],
+  ["200 ml ginger ale", [200, "ml", "Ingwer"], "200 ml Ingwer", "ask"],
+  ["200 ml ginger ale", [200, "ml", "Ginger Ale"], "200 ml Limonade, mit Aroma, gezuckert", "ask"],
+  ["1 can ginger ale (330 ml)", [1, "dose", "Ginger Ale"], "330 ml Limonade, mit Aroma, gezuckert", "ask"],
+  ["1 tsp ginger", [1, "tl", "Ingwer"], "1 tl Ingwer", "sure"],
+  ["1 cdta de pimentón", [1, "tl", "Paprikapulver"], "1 tl Paprikapulver", "ask"],
+  ["1 cdta de pimentón dulce", [1, "tl", "Paprikapulver"], "1 tl Paprikapulver", "sure"],
   ["papel de horno", [null, null, null, null, "not_food"], "ignored", "sure"],
 ];

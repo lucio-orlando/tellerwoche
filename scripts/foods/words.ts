@@ -88,8 +88,8 @@ export function termsOf(foods: SourceFood[], names: Map<number, string>, decisio
 
 /** What goes without saying for a food, and what makes it another one, in the way it is kept. */
 function impliedBy({ name, category, per100g }: SourceFood, isCanned: boolean): Record<string, TermUse> {
-  // A spice weighs so little that its form makes no difference.
-  if (category === SPICE_CATEGORY) return { getrocknet: "same", gemahlen: "same", gerieben: "same", ganz: "same", konserve: "same" };
+  // A spice weighs so little that its form makes no difference. But it fills no can: "1 can chili" is a dish.
+  if (category === SPICE_CATEGORY) return { getrocknet: "same", gemahlen: "same", gerieben: "same", ganz: "same" };
   // Neither does a glass or a can of what counts as nothing, such as water.
   const isInCan = isCanned || Object.values(per100g).every((value) => value === 0);
   const isDry = /, (?:trocken|getrocknet)\b/.test(name);

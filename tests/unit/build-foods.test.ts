@@ -192,13 +192,19 @@ test("what is sold in cans is the same with the word for it, and so is what coun
   const rows = sheet(
     { id: 1, name: "Pelati" }, { id: 2, name: "Linse, getrocknet" }, { id: 3, name: "Wasser", values: [0, 0, 0, 0] },
   );
+  const own = { spices: [{ id: -1, name: "Chili" }], varieties: [] };
   const can: Piece = { food: 1, source: "Pelati", unit: "dose", grams: 400, basis: "whole" };
-  const [tomatoes, lentils, water] = convertFoods(rows, { 1: { source: "Pelati", suggest: ["Passata"] } }, [can]).data.foods;
+  const [tomatoes, lentils, water, chili] = convertFoods(
+    rows, { 1: { source: "Pelati", suggest: ["Passata"] } }, [can], own,
+  ).data.foods;
   expect(tomatoes).toMatchObject({
     portions: [{ unit: "dose", grams: 400 }], terms: { "pelati konserve": "same", "passata konserve": "suggest" },
   });
   expect(water!.terms).toMatchObject({ "wasser konserve": "same" });
-  expect(Object.keys(lentils!.terms).filter((term) => term.includes("konserve"))).toEqual([]);
+  // Nobody buys a can of a spice. A can of chili is a dish.
+  for (const { terms } of [lentils!, chili!]) {
+    expect(Object.keys(terms).filter((term) => term.includes("konserve"))).toEqual([]);
+  }
 });
 
 test("translations are added to the other words of a food, also of our own ones", () => {

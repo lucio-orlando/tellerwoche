@@ -100,7 +100,7 @@
   {"food": 509, "source": "Wein rot, 12 vol%", "en": ["red wine"], "es": ["vino tinto"]},
   {"food": 408, "source": "Sesamsamen, geschält", "en": ["sesame seeds"], "es": ["semillas de sésamo"]},
   {"food": 911, "source": "Zimt", "en": ["cinnamon", "ground cinnamon"], "es": ["canela", "canela en polvo"]},
-  {"food": 663, "source": "Paprika (Gewürz)", "en": ["sweet paprika"], "es": ["pimentón", "pimentón dulce"]},
+  {"food": 663, "source": "Paprika (Gewürz)", "en": ["sweet paprika"], "es": ["pimentón dulce"], "suggest": ["pimentón"]},
   {"food": -1, "source": "Pfeffer", "en": ["black pepper", "ground black pepper"], "es": ["pimienta", "pimienta negra"], "suggest": ["pepper"]},
   {"food": -3, "source": "Currypulver", "en": ["curry powder"], "es": ["curry en polvo"]},
   {"food": -4, "source": "Kreuzkümmel", "en": ["ground cumin"], "es": ["comino", "comino molido"]},

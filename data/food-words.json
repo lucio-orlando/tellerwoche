@@ -172,6 +172,7 @@
   "585": {"source": "Vollmilchpulver", "suggest": ["Milchpulver"], "section": "vorrat"},
   "591": {"source": "Olivenöl", "same": ["natives Olivenöl"]},
   "594": {"source": "Schweineschmalz", "same": ["Schmalz"], "section": "gewuerze_oel"},
+  "595": {"source": "Limonade, mit Aroma, gezuckert", "suggest": ["Ginger Ale", "Ginger Beer"], "note": "They are no ginger."},
   "598": {"source": "Sonnenblumenöl", "suggest": ["Bratöl"]},
   "600": {"source": "Rapsöl", "same": ["Rapskernöl"], "suggest": ["Öl", "Pflanzenöl", "Speiseöl", "Frittieröl", "neutrales Öl", "HOLL-Rapsöl"]},
   "601": {"source": "Kokosfett", "same": ["Kokosöl"], "section": "gewuerze_oel"},
