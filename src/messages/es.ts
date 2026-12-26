@@ -157,7 +157,7 @@ export const es: Messages = {
     done: {
       planned: "Planificada: {when}", saved: "Guardada: {when}", removed: "Eliminada: {title}",
       cooked: "Cocinada: {when}", eaten: "Consumida: {when}", skipped: "Cancelada: {when}",
-      usedStock: "{done}. Lo que se usó está descontado de tus existencias.",
+      usedStock: "{done}. Lo que se usó está descontado de la despensa.",
     },
   },
   shopping: {
@@ -824,7 +824,7 @@ export const es: Messages = {
     recalculated: "Al guardar se vuelve a calcular todo, con la receta tal como está ahora.",
     recalculatedFood: "Al guardar se vuelve a calcular todo, con los valores nutricionales tal como están ahora.",
     plannedAgain: "En el nuevo día, la comida vuelve a estar solo planificada.",
-    givesBack: "Lo que se descontó vuelve a tus existencias.",
+    givesBack: "Lo que se descontó vuelve a la despensa.",
     countsAgain: "Si guardas, esta comida vuelve a contar.",
   },
   success: {
