@@ -1,0 +1,25 @@
+import { expect, test } from "vitest";
+import { sumGrams } from "@/domain/grams";
+
+test("decimals add up as on paper", () => {
+  expect(sumGrams([0.1, 0.2])).toBe(0.3);
+  expect(sumGrams([0.3, -0.1, -0.2])).toBe(0);
+  expect(sumGrams([500, -500 / 3, -500 / 3, -500 / 3])).toBe(0);
+  expect(sumGrams([])).toBe(0);
+});
+
+test("keeps thousandths of a gram", () => {
+  expect(sumGrams([0.0014])).toBe(0.001);
+  expect(sumGrams([1.0006])).toBe(1.001);
+});
+
+test("a tiny negative rest is a plain 0", () => {
+  expect(Object.is(sumGrams([-0.0001]), 0)).toBe(true);
+});
+
+test("the order does not matter, not even for halves of a thousandth", () => {
+  const grams = [0.0001, 0.0002, 0.0002, 0.1, 0.7];
+  expect(sumGrams([0.7, 0.0002, 0.1, 0.0001, 0.0002])).toBe(sumGrams(grams));
+  expect(sumGrams([...grams].reverse())).toBe(sumGrams(grams));
+  expect(sumGrams(Object.freeze(grams))).toBe(0.801);
+});
