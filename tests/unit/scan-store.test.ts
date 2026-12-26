@@ -369,6 +369,50 @@ describe("a new product", () => {
   });
 });
 
+describe("a new product without a weight", () => {
+  const LIGHT = { barcode: OATS, name: null, grams: null, food: { id: "oats" } };
+  const needsWeight = { result: "needs_weight" as const, code: OATS, product: { id: "product", name: "Haferflocken fein" }, food: { id: "oats", name: "Haferflocken" } };
+  const questions = () => store.getEntries().map(({ missing }) => missing?.result);
+
+  test("only lacks that on every line, once somebody has said what it is", async () => {
+    for (let i = 0; i < 3; i++) {
+      store.add(OATS);
+      await next("scan").answer(needsFood(OATS));
+    }
+    void store.link(entry(1).id, LIGHT);
+    await next("link").answer(needsWeight);
+    // The line itself knows already, and its sheet stays open.
+    expect(lines()).toEqual([`${OATS} waiting 1`, `${OATS} open 1`, `${OATS} waiting 1`]);
+    await next("scan").answer(needsWeight);
+    await next("scan").answer(needsWeight);
+    expect(questions()).toEqual(["needs_weight", "needs_weight", "needs_weight"]);
+    expect(requests).toEqual([]);
+
+    void store.link(entry(1).id, LINK);
+    await next("link").answer(booked(entry(1).id));
+    for (let i = 0; i < 2; i++) {
+      const { opId, answer } = next("scan");
+      await answer(booked(opId));
+    }
+    expect(lines()).toEqual([`${OATS} booked 1`, `${OATS} booked 1`, `${OATS} booked 1`]);
+  });
+
+  test("is also known to a package that was looked up before", async () => {
+    store.add(OATS);
+    await next("scan").answer(needsFood(OATS));
+    store.add(OATS);
+    const late = next("scan");
+    void store.link(entry(1).id, LIGHT);
+    await next("link").answer(needsWeight);
+    await late.answer(needsFood(OATS));
+    const again = next("scan");
+    expect(again.opId).toBe(late.opId);
+    await again.answer(needsWeight);
+    expect(questions()).toEqual(["needs_weight", "needs_weight"]);
+    expect(requests).toEqual([]);
+  });
+});
+
 describe("an answer that cannot be read", () => {
   test("is none, and does not hold up the next one", async () => {
     store.add(RICE);

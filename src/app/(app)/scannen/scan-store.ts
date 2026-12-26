@@ -23,6 +23,8 @@ export type ScanServer = {
 /** What has to be said before the package can be booked. */
 export type Missing = Exclude<ScanAnswer, Booked | { result: "shop_label" }>;
 
+/** What somebody has said about a code: all of it, or all but the weight. */
+type Learned = "booked" | "needs_weight";
 type Doing = "booking" | "takingBack";
 /** One package in somebody's hand, with one request that counts once, however often it is sent. */
 type Package = {
@@ -106,8 +108,8 @@ export function createScanStore(server: ScanServer) {
   const listeners = new Set<() => void>();
   const stockListeners = new Set<(stock: PantryDetails) => void>();
   const queue: string[] = [];
-  /** The codes that were booked since the last scan was sent, whose answer may not know of them yet. */
-  const justBooked = new Set<string>();
+  /** What is known about codes since the last scan was sent, whose answer may not know of it yet. */
+  const justLearned = new Map<string, Learned>();
   let isSending = false;
 
   const set = (next: readonly ScanEntry[]) => {
@@ -157,19 +159,28 @@ export function createScanStore(server: ScanServer) {
   }
 
   async function send(opId: string, code: string) {
-    justBooked.clear();
+    justLearned.clear();
     try {
       receive(opId, await server.scan(opId, code));
     } catch {
       // What cannot be read is no answer.
       fail(opId, "booking", "unconfirmed");
     }
-    if (justBooked.has(code)) lookUpAgain(code);
+    lookUpAgain(code);
   }
 
   /** Once the household has said what a product is, nobody has to say it again for the next package. */
+  function learn(code: string, learned: Learned) {
+    justLearned.set(code, learned);
+    lookUpAgain(code);
+  }
+
   function lookUpAgain(code: string) {
-    for (const entry of entries) if (entry.code === code && entry.missing && !isBusy(entry)) retry(entry);
+    const learned = justLearned.get(code);
+    if (!learned) return;
+    for (const entry of entries) {
+      if (entry.code === code && entry.missing && entry.missing.result !== learned && !isBusy(entry)) retry(entry);
+    }
   }
 
   function receive(opId: string, answer: ScanResult | LinkResult) {
@@ -196,8 +207,7 @@ export function createScanStore(server: ScanServer) {
     );
     tellStock(stock);
     if (one.isUnwanted) void sendBack(opId);
-    justBooked.add(entry.code!);
-    lookUpAgain(entry.code!);
+    learn(entry.code!, "booked");
   }
 
   function fail(opId: string, doing: Doing, error: ScanError) {
@@ -295,6 +305,7 @@ export function createScanStore(server: ScanServer) {
       try {
         answer = await server.link(id, link);
         if (!("error" in answer)) receive(id, answer);
+        if ("result" in answer && answer.result === "needs_weight") learn(answer.code, "needs_weight");
       } catch {
         answer = { error: "unconfirmed" };
       }
