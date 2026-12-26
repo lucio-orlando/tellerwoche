@@ -75,13 +75,15 @@ export async function loadMealToCook(ctx: MemberCtx, mealId: string, i18n: I18n)
   };
 }
 
-function lineOf({ id, originalLine: text, foodName: food, quantity, unit, grams, status, uncertain }: IngredientView): DishLine {
+function lineOf({ id, originalLine: text, foodName, quantity, unit, grams, status, uncertain }: IngredientView): DishLine {
   const read = readLine(text);
-  const isCertain = status === "ok" && !uncertain && quantity !== null;
-  return {
-    id, text, food,
-    amount: isCertain ? { quantity, unit, grams } : null,
-    isAsWritten: isCertain && isSameAmount(read, { quantity, unit }),
-    hasAmount: read.hasAmount && !read.isNoFood,
-  };
+  const written = { quantity: read.quantity, unit: read.unit };
+  const hasAmount = read.hasAmount && !read.isNoFood;
+  if (status === "ok" && !uncertain && quantity) {
+    return { id, text, hasAmount, food: foodName, amount: { quantity, unit, grams }, isAsWritten: isSameAmount(written, { quantity, unit }) };
+  }
+  // Often only the food is not certain. Then the amount counts all the same, with the food as the recipe calls it.
+  const isClear = hasAmount && read.isClear && (!quantity || isSameAmount(written, { quantity, unit }));
+  if (!isClear || !read.quantity) return { id, text, hasAmount, food: foodName, amount: null, isAsWritten: false };
+  return { id, text, hasAmount, food: read.name || foodName, amount: { quantity: read.quantity, unit: read.unit, grams: null }, isAsWritten: true };
 }
