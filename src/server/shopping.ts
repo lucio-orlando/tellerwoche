@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { food, foodPref } from "@/db/schema/foods";
@@ -13,6 +13,7 @@ import type { Portion } from "@/domain/units";
 import type { MemberCtx } from "./ctx";
 import { describeError, NotFoundError } from "./errors";
 import { getFoods } from "./foods";
+import { idInput } from "./ids";
 import { changeList, findActiveList, type ListRow } from "./list-change";
 import { settlePastMeals } from "./meal-settling";
 import type { Reader, Transaction } from "./session";
@@ -31,12 +32,18 @@ export type ListView = {
   /** Only to show it. Everything that is missing from today on is on the list. */
   startDate: string;
   endDate: string;
+  /** There is a newer one. Nothing on it changes any more, unless somebody corrects a tick. */
+  isClosed: boolean;
   /** In the order of the shop sections, and by name within one. */
   items: ListItem[];
   /** Those named by `mealIds`, in the order of time. One that was deleted is missing. */
   meals: ListMeal[];
 };
 
+/** `counts` says how many items are in each state. Those still needed were never bought with this list. */
+export type ClosedList = Pick<ListView, "id" | "startDate" | "endDate"> & { counts: Record<Item["state"], number> };
+
+const MAX_CLOSED_LISTS = 10;
 /** A list further ahead is a typing mistake, and nobody buys food for so long. */
 const MAX_DAYS_AHEAD = 56;
 /** Nobody sees a difference sooner, and phones ask every few seconds. */
@@ -48,21 +55,45 @@ const endFrom = (first = "") =>
     const today = todayInZurich();
     return date >= today && date >= first && date <= addDays(today, MAX_DAYS_AHEAD);
   });
-const newListInput = z.object({ endDate: endFrom(), carryOver: z.boolean() });
+const newListInput = z.object({ endDate: endFrom(), carryOver: z.boolean(), replaces: idInput.nullable() });
 
 /** The list that people shop with, or null if there has never been one. */
 export async function getActiveList(ctx: MemberCtx): Promise<ListView | null> {
   await settlePastMeals(ctx);
   await renew(ctx);
-  // As of one moment, or the items could be those of a list that has just been closed.
-  return db.transaction(
-    async (tx) => {
-      const list = await findActiveList(tx, ctx);
-      return list ? viewOf(tx, ctx, list) : null;
-    },
-    { isolationLevel: "repeatable read", accessMode: "read only" },
-  );
+  return inOneMoment(async (tx) => {
+    const list = await findActiveList(tx, ctx);
+    return list ? viewOf(tx, ctx, list) : null;
+  });
 }
+
+/** One list of the household, for looking back at a closed one. */
+export async function getList(ctx: MemberCtx, id: string): Promise<ListView> {
+  const isOwn = and(eq(shoppingList.id, idInput.parse(id)), eq(shoppingList.householdId, ctx.householdId));
+  return inOneMoment(async (tx) => {
+    const [list] = await tx.select().from(shoppingList).where(isOwn);
+    if (!list) throw new NotFoundError();
+    return viewOf(tx, ctx, list);
+  });
+}
+
+/** The latest closed lists, the last one first. One that nobody has used is left out. */
+export async function getClosedLists(ctx: MemberCtx): Promise<ClosedList[]> {
+  const { id, startDate, endDate, closedAt } = shoppingList;
+  const count = (state: Item["state"]) => sql<number>`count(*) filter (where ${shoppingItem.state} = ${state})::int`;
+  return db
+    .select({ id, startDate, endDate, counts: { needed: count("needed"), have: count("have"), bought: count("bought") } })
+    .from(shoppingList)
+    .innerJoin(shoppingItem, eq(shoppingItem.listId, id))
+    .where(and(eq(shoppingList.householdId, ctx.householdId), isNotNull(closedAt)))
+    .groupBy(id)
+    .orderBy(desc(closedAt))
+    .limit(MAX_CLOSED_LISTS);
+}
+
+/** Or the items could be those of a list that has just been closed. */
+const inOneMoment = <T>(read: (tx: Transaction) => Promise<T>): Promise<T> =>
+  db.transaction(read, { isolationLevel: "repeatable read", accessMode: "read only" });
 
 /**
  * Time alone changes the list as well: meals are over, and old stock becomes doubtful. A failure is logged
@@ -78,7 +109,7 @@ async function renew(ctx: MemberCtx): Promise<void> {
   }
 }
 
-async function viewOf(reader: Reader, ctx: MemberCtx, { id, startDate, endDate }: ListRow): Promise<ListView> {
+async function viewOf(reader: Reader, ctx: MemberCtx, { id, startDate, endDate, closedAt }: ListRow): Promise<ListView> {
   const rows = await reader.select().from(shoppingItem).where(eq(shoppingItem.listId, id));
   const foods = await getFoods(ctx, [...new Set(rows.flatMap(({ foodId }) => foodId ?? []))], reader);
   const items = rows
@@ -86,7 +117,8 @@ async function viewOf(reader: Reader, ctx: MemberCtx, { id, startDate, endDate }
       id, foodId, text, grams, section, state, origin, mealIds, portions: foods.get(foodId ?? "")?.portions ?? [],
     }))
     .sort(inShopOrder);
-  return { id, startDate, endDate, items, meals: await mealsOf(reader, ctx, rows.flatMap(({ mealIds }) => mealIds)) };
+  const meals = await mealsOf(reader, ctx, rows.flatMap(({ mealIds }) => mealIds));
+  return { id, startDate, endDate, isClosed: closedAt !== null, items, meals };
 }
 
 const inShopOrder = (a: ListItem, b: ListItem) =>
@@ -114,11 +146,19 @@ async function mealsOf(reader: Reader, ctx: MemberCtx, ids: string[]): Promise<L
 /**
  * Starts a new list and closes the active one, which keeps what was settled on it. With `carryOver`, manual
  * items that are still open move to the new list. Those of the plan are calculated anew either way.
+ *
+ * `replaces` is the active list that the person sees, or null if there is none. If somebody has started
+ * another one since, or the same tap comes twice, that one stays. Returns the ID of the list that is active then.
  */
-export async function createList(ctx: MemberCtx, input: { endDate: string; carryOver: boolean }): Promise<string> {
-  const { endDate, carryOver } = newListInput.parse(input);
+export async function createList(
+  ctx: MemberCtx,
+  input: { endDate: string; carryOver: boolean; replaces: string | null },
+): Promise<string> {
+  const { endDate, carryOver, replaces } = newListInput.parse(input);
   return changeList(ctx, async (tx) => {
     const previous = await findActiveList(tx, ctx);
+    if (previous && previous.id !== replaces) return previous.id;
+    if (!previous && replaces) throw new NotFoundError();
     if (previous) await tx.update(shoppingList).set({ closedAt: new Date() }).where(eq(shoppingList.id, previous.id));
     const startDate = startAfter(previous, endDate);
     const [added] = await tx
