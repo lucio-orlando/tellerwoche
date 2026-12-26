@@ -261,8 +261,11 @@ test("the last changes can be taken back, and say why not", async ({ page }) => 
   await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.undoneAlready);
   await sheet(page).getByRole("link", { name: t.stock.toMeal }).click();
   await expect(page).toHaveURL(`/?woche=${todayInZurich()}`);
+  // The page that the browser has kept is read again. The next test empties the database, which must not happen meanwhile.
+  const readAgain = page.waitForResponse((response) => new URL(response.url()).pathname === "/vorrat");
   await page.goBack();
   await expect(page).toHaveURL("/vorrat");
+  await (await readAgain).finished();
 });
 
 test("how a food is counted and whether it is regular", async ({ page }) => {
