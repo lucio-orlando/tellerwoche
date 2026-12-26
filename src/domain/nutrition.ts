@@ -6,7 +6,10 @@ export type Macros = { kcal: number; protein: number; fat: number; carbs: number
 /** One ingredient. Null stands for what is not known yet. */
 export type Line = { status: "ok" | "to_taste" | "ignored"; grams: number | null; per100g: Macros | null };
 
-/** With `missing` above 0, the macros are too low, and every screen has to say so. */
+/**
+ * With `missing` above 0, the macros are too low, and every screen has to say so. A food whose values are
+ * all 0, such as salt or oregano, adds nothing in any amount and so is never missing.
+ */
 export type Total = { macros: Macros; missing: number };
 
 const NOTHING: Total = { macros: { kcal: 0, protein: 0, fat: 0, carbs: 0 }, missing: 0 };
@@ -17,6 +20,7 @@ export function sumLines(lines: Line[]): Total {
 }
 
 function totalOf({ grams, per100g }: Line): Total {
+  if (per100g !== null && Object.values(per100g).every((value) => value === 0)) return NOTHING;
   if (grams === null || !isAmount(grams) || per100g === null) return { ...NOTHING, missing: 1 };
   return { macros: times(per100g, grams / 100), missing: 0 };
 }

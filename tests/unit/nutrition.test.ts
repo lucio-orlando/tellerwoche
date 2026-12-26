@@ -33,8 +33,14 @@ test("an impossible weight is missing and does not spoil the others", () => {
   expect(sumLines(lines)).toEqual({ macros: POULET, missing: 3 });
 });
 
-test("a food without calories is complete", () => {
-  expect(sumLines([{ status: "ok", grams: 500, per100g: NOTHING }])).toEqual({ macros: NOTHING, missing: 0 });
+test.each([500, null, -5, Number.NaN, Infinity])("a food without any values adds nothing and is complete, with %s grams", (grams) => {
+  expect(sumLines([{ status: "ok", grams, per100g: NOTHING }])).toEqual({ macros: NOTHING, missing: 0 });
+});
+
+test("a food with a single value is still missing without a weight", () => {
+  for (const value of ["kcal", "protein", "fat", "carbs"]) {
+    expect(sumLines([{ status: "ok", grams: null, per100g: { ...NOTHING, [value]: 0.1 } }]).missing, value).toBe(1);
+  }
 });
 
 test("scaling changes the amounts and never what is missing", () => {
