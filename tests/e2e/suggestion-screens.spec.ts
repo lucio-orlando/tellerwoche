@@ -9,7 +9,7 @@ import { everywhere, type Visit } from "./everywhere";
 import { signIn } from "./household";
 import { fillPantry } from "./pantry";
 import { createKitchen } from "./recipes";
-import { cookbook } from "./swiss-week";
+import { cookbook, foodNamed } from "./swiss-week";
 import { isInside, lookThrough, VIEWS } from "./views";
 
 test.describe.configure({ timeout: 300_000 });
@@ -23,10 +23,20 @@ test.beforeEach(async () => {
   const { ctx, anna, beat, mia } = await createKitchen();
   const recipes = await cookbook(ctx);
   await fillPantry(ctx);
-  await fillPantry(ctx, { Lauch: { is: 900 }, "Kuchenteig, Vollkorn (mit Butter), ungebacken": { is: 270 } });
+  await fillPantry(ctx, { Zwiebel: { is: 0 }, Lauch: { is: 900 }, "Kuchenteig, Vollkorn (mit Butter), ungebacken": { is: 270 } });
   await db`update person set goal_kcal = 700, goals_visible = true`;
-  await saveMeal(ctx, { type: "recipe", date: addDays(todayInZurich(), -40), slot: "abendessen", recipeId: recipes.suppe, eaters: [anna, beat, mia], guests: 0, servingsToCook: 3 });
+  await saveMeal(ctx, { type: "recipe", date: addDays(todayInZurich(), -40), slot: "abendessen", recipeId: recipes.waehe, eaters: [anna, beat, mia], guests: 0, servingsToCook: 3 });
+  // Without lunch, nobody can say how the day will end.
+  const gramsByPerson = { [anna]: 100, [beat]: 100, [mia]: 100 };
+  await saveMeal(ctx, { type: "food", date: monday, slot: "mittagessen", foodId: await foodNamed("Apfel"), gramsByPerson });
 });
+
+/** The usual case, also on a busy machine: the suggestions are not later than the list. */
+const holdListBack = (page: Page) =>
+  page.route("**/plan/auswahl*", async (route) => {
+    await page.waitForResponse("**/plan/vorschlaege").catch(() => {});
+    await route.continue().catch(() => {});
+  });
 
 async function openMonday({ page, t }: Pick<Visit, "page" | "t">) {
   const locale = LOCALES.find((known) => messages[known] === t)!;
@@ -40,10 +50,14 @@ test("suggestions and the recipes with what is at home look right", async ({ bro
     const { page, t, check } = visit;
     await signIn(visit);
     await expect(page).toHaveURL("/");
+    await holdListBack(page);
     await openMonday(visit);
     await expect(heading(visit).locator("..").getByRole("button")).toHaveCount(3);
+    await expect(sheet(page).getByRole("list")).toHaveCount(2);
+    await expect(heading(visit)).toBeInViewport();
     await page.waitForLoadState("networkidle");
     await check("suggestions");
+    await page.unroute("**/plan/auswahl*");
 
     let answer = () => {};
     const isAsked = new Promise<void>((resolve) => (answer = resolve));
@@ -55,7 +69,7 @@ test("suggestions and the recipes with what is at home look right", async ({ bro
     await expect(sheet(page).getByRole("listitem").first()).toBeVisible();
     await page.waitForTimeout(500);
     answer();
-    await expect(sheet(page).locator("[aria-hidden=true]").getByText(t.suggestions.title)).toBeInViewport();
+    await expect(sheet(page).getByRole("button", { name: t.suggestions.title, exact: true })).toBeInViewport();
     await page.waitForLoadState("networkidle");
     await check("suggestions-late");
 
@@ -63,6 +77,8 @@ test("suggestions and the recipes with what is at home look right", async ({ bro
     await expect(page.getByText(t.recipes.atHomeHint)).toBeVisible();
     await page.waitForLoadState("networkidle");
     await check("recipes-at-home");
+    await page.getByText(t.recipes.leftOut.split("{")[0]!).scrollIntoViewIfNeeded();
+    await check("recipes-left-out");
   });
 });
 
@@ -90,6 +106,7 @@ test.describe("on small screens and with large text", () => {
       await signIn({ page, t });
       await expect(page).toHaveURL("/");
       await lookThrough(page, view);
+      await holdListBack(page);
       await openMonday({ page, t });
       await expect(heading({ page, t }).locator("..").getByRole("button")).toHaveCount(3);
       await isInside(page, "[role=dialog]");
