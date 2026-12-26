@@ -1,18 +1,14 @@
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
-import { z } from "zod";
 import { db } from "@/db/client";
-import { person } from "@/db/schema/people";
-import { mealShare, plannedMeal } from "@/db/schema/plan";
+import { plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { addDays, todayInZurich } from "@/domain/dates";
-import type { Split } from "@/domain/dividing";
-import { keepLeftovers, type Slot, SLOTS } from "@/domain/meal";
-import { leftoverAvailable, suggestShares } from "@/domain/portions";
+import { type Slot, SLOTS } from "@/domain/meal";
+import { leftoverAvailable } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
-import { NotFoundError } from "./errors";
 import { idInput } from "./ids";
-import { dayWithin, tableInput } from "./meal-input";
-import { loadMeals, viewOf } from "./planned-meals";
+import { dayWithin } from "./meal-input";
+import { loadMeals, type MealView, viewOf } from "./planned-meals";
 import { listRecipes } from "./recipes";
 
 // What the week offers to somebody who plans a meal. Nothing here changes anything.
@@ -117,29 +113,8 @@ export async function plannedLeftovers(ctx: MemberCtx, mealIds: string[]): Promi
   return new Map([...byDish].map(([id, leftovers]) => [id, leftovers.map(({ date, slot }) => ({ date, slot }))]));
 }
 
-/**
- * How `saveMeal` would divide a dish now, to show it beforehand. It tells no goals, but the split depends
- * on them, like that of every planned dish. `mealId` is a dish whose planned leftovers have to stay.
- */
-export async function suggestSplit(ctx: MemberCtx, table: z.input<typeof splitInput>): Promise<Split> {
-  const { eaters: ids, guests, servingsToCook, mealId } = splitInput.parse(table);
-  const isAtTable = and(eq(person.householdId, ctx.householdId), inArray(person.id, ids), isNull(person.removedAt));
-  const [eaters, taken] = await Promise.all([
-    db.select({ personId: person.id, kcalGoal: person.goalKcal }).from(person).where(isAtTable),
-    mealId ? takenOf(ctx, mealId) : 0,
-  ]);
-  if (eaters.length < ids.length) throw new NotFoundError();
-  return keepLeftovers(suggestShares({ eaters, guests, servingsToCook }), taken);
-}
-
-const splitInput = tableInput.extend({ mealId: idInput.optional() });
-
-/** How much of a dish is planned as leftovers. Nothing for a dish of others. */
-async function takenOf(ctx: MemberCtx, dishId: string): Promise<number> {
-  const [found] = await db
-    .select({ taken: sql<number>`coalesce(sum(${mealShare.share}), 0)::int` })
-    .from(mealShare)
-    .innerJoin(plannedMeal, eq(plannedMeal.id, mealShare.mealId))
-    .where(and(eq(plannedMeal.sourceMealId, dishId), eq(plannedMeal.householdId, ctx.householdId)));
-  return found!.taken;
+/** A single meal, wherever it is planned. Nothing if it is gone. */
+export async function findMeal(ctx: MemberCtx, id: string): Promise<MealView | undefined> {
+  const [found] = await loadMeals(ctx, {}, eq(plannedMeal.id, idInput.parse(id)));
+  return found && viewOf(found);
 }

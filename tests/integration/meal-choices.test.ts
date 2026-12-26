@@ -6,13 +6,12 @@ import { plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { addDays } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
-import { NotFoundError } from "@/server/errors";
 import { createFood } from "@/server/foods";
-import { hasRecipes, leftoversToPlan, plannedLeftovers, suggestRecipes, suggestSplit } from "@/server/meal-choices";
+import { findMeal, hasRecipes, leftoversToPlan, plannedLeftovers, suggestRecipes } from "@/server/meal-choices";
 import { saveMeal } from "@/server/plan";
 import { archiveRecipe } from "@/server/recipes";
 import { startDatabase } from "./auth-helpers";
-import { grams, line, newDish, newHousehold, newPerson, plan, settle, sharesOf } from "./plan-helpers";
+import { grams, line, newDish, newHousehold, newPerson, plan, settle } from "./plan-helpers";
 
 // A Wednesday.
 const TODAY = "2026-12-30";
@@ -128,29 +127,8 @@ test("names the leftovers of dishes, also those in another week", async () => {
   expect(await plannedLeftovers(home, [])).toEqual(new Map());
 });
 
-test("suggests the split that saving will store", async () => {
-  const mia = await newPerson(home, "Mia", 1500);
-  const recipeId = await oldDish("Reispfanne", 1);
-  const table = { eaters: [anna, beat, mia], guests: 1, servingsToCook: 6 };
-  const split = await suggestSplit(home, table);
-  const id = await plan(home, { recipeId, date: TODAY, ...table });
-  expect(split.shares).toEqual(await sharesOf(id));
-  const [stored] = await db.select().from(plannedMeal).where(eq(plannedMeal.id, id));
-  expect(split).toMatchObject({ guestShare: stored!.guestShare, leftoverShare: stored!.leftoverShare });
-});
-
-test("a suggestion leaves over what is planned already", async () => {
-  const recipeId = await oldDish("Reispfanne", 1);
-  const id = await plan(home, { recipeId, date: TODAY, eaters: [anna], servingsToCook: 2 });
-  await saveMeal(home, { type: "leftover", date: day(1), slot: "mittagessen", sourceMealId: id, shares: { [beat]: 4000 } });
-  const table = { eaters: [anna, beat], guests: 0, servingsToCook: 2 };
-  expect((await suggestSplit(home, table)).leftoverShare).toBe(0);
-  expect((await suggestSplit(home, { ...table, mealId: id })).leftoverShare).toBe(4000);
-  expect((await suggestSplit(neighbours, { ...table, eaters: [neighbours.personId], mealId: id })).leftoverShare).toBe(5000);
-});
-
-test("no suggestion for people of others or for nonsense", async () => {
-  await expect(suggestSplit(neighbours, { eaters: [anna], guests: 0, servingsToCook: 1 })).rejects.toThrow(NotFoundError);
-  await expect(suggestSplit(home, { eaters: [anna], guests: -1, servingsToCook: 1 })).rejects.toThrow();
-  await expect(suggestSplit(home, { eaters: [anna], guests: 0, servingsToCook: 0 })).rejects.toThrow();
+test("finds one meal wherever it is, but not for others", async () => {
+  const id = await plan(home, { recipeId: await oldDish("Reispfanne", 1), date: day(90), eaters: [anna] });
+  expect(await findMeal(home, id)).toMatchObject({ id, version: 1, date: day(90), title: "Reispfanne" });
+  expect(await findMeal(neighbours, id)).toBeUndefined();
 });

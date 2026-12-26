@@ -24,19 +24,15 @@ const eatersInput = z.array(idInput).max(MAX_PEOPLE).transform((ids) => [...new 
 const share = z.int().min(0).max(WHOLE);
 const somebody = (byPerson: Record<string, number>) => Object.keys(byPerson).length > 0;
 
-/** Who eats a dish, and how much of it is cooked. */
-export const tableInput = z.object({
-  // The shares are calculated in hundredths of a serving.
-  servingsToCook: z.number().positive().max(1000).multipleOf(0.01),
-  eaters: eatersInput,
-  guests: z.int().min(0).max(MAX_PEOPLE),
-});
 const recipeInput = z
   .object({
     ...place,
-    ...tableInput.shape,
     type: z.literal("recipe"),
     recipeId: idInput,
+    // The shares are calculated in hundredths of a serving.
+    servingsToCook: z.number().positive().max(1000).multipleOf(0.01),
+    eaters: eatersInput,
+    guests: z.int().min(0).max(MAX_PEOPLE),
     manualShares: z.object({ shares: z.record(idInput, share), guestShare: share, leftoverShare: share }).optional(),
   })
   .refine(({ eaters, guests }) => eaters.length + guests <= MAX_PEOPLE, { path: ["guests"] })
