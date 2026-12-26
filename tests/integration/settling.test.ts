@@ -268,6 +268,34 @@ describe("settling", () => {
     expect(one).toBeLessThanOrEqual(15);
   });
 
+  test("that fails for one meal settles the others, and tries that one again only after a while", async () => {
+    await check(rice, 5000);
+    const bad = await dinner(TODAY, { servingsToCook: 20 });
+    const good = [await dinner(), await dinner(), await saveMeal(home, note())];
+    clock(TOMORROW, "08:00");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await db.execute(sql`alter table stock_change add constraint broken check (grams > -1000) not valid`);
+    try {
+      await settlePastMeals(home);
+      expect(await storedMeal(bad)).toMatchObject({ status: "planned" });
+      for (const id of good) expect(await storedMeal(id)).toMatchObject({ status: "cooked" });
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(await gramsOf(home, rice)).toBe(5000 - 2000 - 400);
+      // New ones are not held up by it.
+      const late = await dinner();
+      await settlePastMeals(home);
+      expect(await storedMeal(late)).toMatchObject({ status: "cooked" });
+      expect(await countQueries(() => settlePastMeals(home))).toBe(1);
+      expect(log).toHaveBeenCalledTimes(1);
+    } finally {
+      await db.execute(sql`alter table stock_change drop constraint broken`);
+      log.mockRestore();
+    }
+    clock(TOMORROW, "08:11");
+    expect(await gramsOf(home, rice)).toBe(5000 - 2000 - 600);
+    expect(await storedMeal(bad)).toMatchObject({ status: "cooked" });
+  });
+
   test("that fails is logged without personal data, and the week and the stock are shown", async () => {
     await check(rice, 500);
     const id = await dinner(TODAY);
@@ -277,13 +305,14 @@ describe("settling", () => {
     try {
       expect(await mealOf(home, id, TODAY)).toMatchObject({ status: "planned" });
       expect(await gramsOf(home, rice)).toBe(300);
-      expect(log).toHaveBeenCalledTimes(2);
+      expect(log).toHaveBeenCalledTimes(1);
       expect(log.mock.calls.flat().join(" ")).toContain("broken");
       for (const secret of [id, anna, rice, home.householdId, "Reis", "Anna"]) expect(log.mock.calls.flat().join(" ")).not.toContain(secret);
     } finally {
       await db.execute(sql`alter table stock_change drop constraint broken`);
       log.mockRestore();
     }
+    clock(TOMORROW, "09:00");
     expect(await mealOf(home, id, TODAY)).toMatchObject({ status: "cooked" });
     expect(await gramsOf(home, rice)).toBe(300);
   });

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { plannedMeal } from "@/db/schema/plan";
 import { stockChange } from "@/db/schema/stock";
@@ -15,37 +15,62 @@ import type { Transaction } from "./session";
 /** A recipe can have 200 lines, and one statement takes 65,535 values. */
 const BATCH = 25;
 
+/** Meals that could not be settled, and until when they are left alone. Every read comes by here. */
+const postponed = new Map<string, number>();
+const RETRY_MS = 10 * 60 * 1000;
+
 /**
  * Counts all meals of past days as cooked. Call it before reading a week, the stock or a list, which then
  * need no scheduler. It never fails, as they can be shown without it: a meal that is over counts as eaten
  * even before it is settled, see `deductionsOf`.
  */
 export async function settlePastMeals(ctx: MemberCtx, now: Date = new Date()): Promise<void> {
-  const isDue = and(
+  try {
+    for (let due = await findDue(ctx, now); due.length > 0; due = await findDue(ctx, now)) await settle(ctx, due, now);
+  } catch (error) {
+    logUnsettled(error);
+  }
+}
+
+const isDue = (ctx: MemberCtx, now: Date) =>
+  and(
     eq(plannedMeal.householdId, ctx.householdId),
     // Written out, so that the index of the meals that are still planned is used.
     sql`${plannedMeal.status} = 'planned'`,
     lt(plannedMeal.date, todayInZurich(now)),
   );
-  const findDue = () => db.select({ id: plannedMeal.id }).from(plannedMeal).where(isDue).limit(1);
+
+async function findDue(ctx: MemberCtx, now: Date): Promise<string[]> {
+  for (const [id, until] of postponed) if (until <= now.getTime()) postponed.delete(id);
+  const isWaiting = postponed.size > 0 ? notInArray(plannedMeal.id, [...postponed.keys()]) : undefined;
+  const due = await db.select({ id: plannedMeal.id }).from(plannedMeal).where(and(isDue(ctx, now), isWaiting)).limit(BATCH);
+  return due.map(({ id }) => id);
+}
+
+/** Together, or one by one if that fails, so that one bad meal does not keep the others back. */
+async function settle(ctx: MemberCtx, mealIds: string[], now: Date): Promise<void> {
   try {
-    while ((await findDue()).length > 0) {
-      await db.transaction(async (tx) => {
-        // Those that another request has settled while this one waited are no longer among them.
-        const due = await tx
-          .select({ id: plannedMeal.id })
-          .from(plannedMeal)
-          .where(isDue)
-          .orderBy(sql`${plannedMeal.type} = 'leftover'`, asc(plannedMeal.id))
-          .limit(BATCH)
-          .for("no key update");
-        await markCooked(tx, ctx, due.map(({ id }) => id), now);
-      });
-    }
+    await db.transaction(async (tx) => {
+      // Those that another request has settled while this one waited are no longer among them.
+      const due = await tx
+        .select({ id: plannedMeal.id })
+        .from(plannedMeal)
+        .where(and(isDue(ctx, now), inArray(plannedMeal.id, mealIds)))
+        .orderBy(sql`${plannedMeal.type} = 'leftover'`, asc(plannedMeal.id))
+        .for("no key update");
+      await markCooked(tx, ctx, due.map(({ id }) => id), now);
+    });
   } catch (error) {
-    console.error("Past meals are not settled yet:", describeError(error));
+    if (mealIds.length > 1) {
+      for (const id of mealIds) await settle(ctx, [id], now);
+      return;
+    }
+    for (const id of mealIds) postponed.set(id, now.getTime() + RETRY_MS);
+    logUnsettled(error);
   }
 }
+
+const logUnsettled = (error: unknown) => console.error("Past meals are not settled yet:", describeError(error));
 
 /** For meals that the caller has locked and that are not cooked yet. Without `now`, it is when the foods are locked. */
 export async function markCooked(tx: Transaction, ctx: MemberCtx, mealIds: string[], now?: Date): Promise<void> {
