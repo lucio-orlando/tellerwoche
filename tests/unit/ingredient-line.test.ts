@@ -186,6 +186,18 @@ test("a small word of another language is no other word with an ending", () => {
   expect(readLine("200 ml ginger ale")).toMatchObject({ name: "ginger ale", plainName: "ginger ale" });
 });
 
+describe("oil for frying", () => {
+  test.each([
+    "Öl zum Frittieren", "Öl fürs Frittieren", "Öl zum Ausbacken", "Öl zum schwimmend Backen", "Öl zum schwimmend Ausbacken",
+    "Öl zum Schwimmendbacken", "Öl für die Fritteuse", "oil for frying", "oil for deep frying", "oil for deep-frying", "oil to deep-fry",
+    "oil for shallow-frying", "oil to fry", "aceite para freír", "aceite para freir", "aceite para fre\u0069\u0301r",
+  ])("%j", (line) => expect(readLine(`2 dl ${line}`)).toMatchObject({ isForFrying: true, plainName: line.split(" ")[0] }));
+
+  test.each(["Öl zum Backen", "Öl zum Braten", "Kartoffeln, frittiert", "frying oil", "oil for the pan"])(
+    "but not %j", (line) => expect(readLine(line).isForFrying).toBe(false),
+  );
+});
+
 /** As recipe sites in Germany, Austria, Switzerland, Britain, the United States, Spain and Latin America write. */
 const ABBREVIATIONS: [text: string, amount: number, unit: Unit][] = [
   ...["200 g", "200 g.", "200 gr", "200 gr.", "200 G", "200 Gramm", "200 grs", "200 gms", "200 gramos", "20 dag", "20 dkg"].map(

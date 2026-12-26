@@ -141,11 +141,14 @@ function toIngredient(originalLine: string, found: Found, food: WeighedFood | un
   return { ...open, quantity, unit, foodId, status: isCounted ? "ok" : "to_taste", uncertain: !isCertain };
 }
 
+/** More than this stays in the pan. */
+const MAX_EATEN_FRYING_FAT = 50;
+
 /** A litre of oil for frying is not eaten, but three spoons of it are. */
 function isFryingBath({ isForFrying }: ReadLine, { quantity, unit }: Amount, food: WeighedFood | undefined): boolean {
   if (!isForFrying || !food || food.per100g.fat < 80) return false;
   const grams = toGrams(quantity, unit, food.portions);
-  return grams === null || grams >= 200;
+  return grams === null || grams > MAX_EATEN_FRYING_FAT;
 }
 
 /** The amount of the line itself. What the AI read is only taken where the line can be understood in several ways. */

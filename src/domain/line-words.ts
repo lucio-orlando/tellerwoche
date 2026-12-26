@@ -1,4 +1,4 @@
-import { plainWords, withoutUmlauts } from "./food-words";
+import { plainWords, withoutUmlauts, wordingOf } from "./food-words";
 
 // Which words of an ingredient line matter. A word that is missing in these lists costs one question.
 // One that does not belong here can hide a wrong value: "gekocht", "ohne" and "Öl" tell of another food.
@@ -7,8 +7,8 @@ const inPlainLetters = (word: string) => withoutUmlauts(plainWords(word).join(""
 const setOf = (names: string) => new Set(names.split(/\s+/).map(inPlainLetters));
 
 /** They lead to a place, a purpose or a shape. "Mit" is none of them, as "Quark mit Früchten" is another food. */
-const PREPOSITIONS = setOf("in im ins an am auf aus zu zum zur für nach bei bis to at into a al en for para");
-const PURPOSE = setOf("zum zur für for para");
+const PREPOSITIONS = setOf("in im ins an am auf aus zu zum zur für fürs nach bei bis to at into a al en for para");
+const PURPOSE = setOf("zum zur für fürs for para");
 /** Articles, sizes and vague amounts. */
 const SMALL_WORDS = setOf(
   `der die das den dem des ein eine einen einem einer von vom oder und sowie je à ca circa etwa ungefähr knapp gut wenig
@@ -33,10 +33,10 @@ const PREPARED = setOf(
 /** Only after a preposition: "Mehl für den Teig" is flour, but "Pizza Teig" no pizza. */
 const PLACES = setOf(
   `ringe ringen streifen würfel würfeln würfeli würfelchen scheiben stücke stücken stückchen rädchen spalten schnitze
-   garnieren garnitur dekoration dekorieren bestäuben bestreuen anbraten braten frittieren ausbacken andünsten dämpfen backen einfetten
+   garnieren garnitur dekoration dekorieren bestäuben bestreuen anbraten braten frittieren fritteuse schwimmend schwimmendbacken ausbacken andünsten dämpfen backen einfetten
    ausbuttern bestreichen servieren kochen form blech arbeitsfläche pfanne mühle belieben bedarf geschmack wahl
    zimmertemperatur raumtemperatur
-   taste serve serving garnish dusting greasing frying deep tin pan room temperature pieces chunks strips rings slices cubes
+   taste serve serving garnish dusting greasing fry frying deep deepfry deepfrying shallow shallowfrying tin pan room temperature pieces chunks strips rings slices cubes
    gusto trozos rodajas tiras dados cubos molde decorar servir freír espolvorear untar temperatura ambiente`,
 );
 /** Parts of a dish. They are harmless as a purpose only, and titles of a part of the list with a colon: "Teig:" */
@@ -75,9 +75,10 @@ export function kindsOf(words: string[]): WordKind[] {
   });
 }
 
-const FRYING = /(?<!\p{L})(?:zum|fürs|for|to|para) (?:frittieren|ausbacken|(?:deep[- ]?)?fry(?:ing)?|freír)(?!\p{L})/iu;
+const FRYING =
+  /(?:^| )(?:(?:zum|fürs|for|to|para) (?:(?:deep|shallow) ?)?(?:frittieren|ausbacken|fry(?:ing)?|freir)|für die fritteuse|schwimmend(?:en)? ?(?:\p{L}+ ){0,2}(?:aus)?backen)(?: |$)/u;
 /** Most of the oil for this stays in the pan. */
-export const isForFrying = (line: string) => FRYING.test(line);
+export const isForFrying = (line: string) => FRYING.test(wordingOf(line));
 
 /** Lines consisting only of these need no food: "1 Bogen Backpapier", "baking paper". */
 const NO_FOOD = setOf(
