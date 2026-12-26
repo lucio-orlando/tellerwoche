@@ -35,8 +35,9 @@ function measuredText({ count, lowest, highest }: WeightChart, from: string, to:
 
 function lineText({ averages }: WeightChart, { t, locale }: I18n): string {
   if (!averages) return t.weight.chartNoLine;
-  const written = (day: string) => formatDate(dateOf(day), locale, { day: "numeric", month: "long" });
   const { first, last } = averages;
+  const isOneYear = first.day.slice(0, 4) === last.day.slice(0, 4);
+  const written = (day: string) => formatDate(dateOf(day), locale, { day: "numeric", month: "long", ...(!isOneYear && { year: "numeric" }) });
   if (first.day === last.day) return fill(t.weight.chartPoint, { day: written(first.day), average: kilos(first.average, locale) });
   return fill(t.weight.chartLine, {
     from: written(first.day), first: kilos(first.average, locale), to: written(last.day), last: kilos(last.average, locale),

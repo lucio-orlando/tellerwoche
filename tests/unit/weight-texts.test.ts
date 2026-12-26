@@ -50,6 +50,14 @@ describe("the chart in words", () => {
     expect(textOf(course)).toBe(text);
   });
 
+  test("says of which years the averages are if they are not from the same one", () => {
+    const course = measured({ 0: 72.6, 1: 72.6, 2: 72.6, 362: 74.8, 363: 74.8, 364: 74.8 });
+    expect(chartText(chartOf(course, TODAY, 365)!, addDays(TODAY, -364), TODAY, german)).toBe(
+      "6 Messungen vom 27. Dezember 2025 bis 26. Dezember 2026, zwischen 72.6 und 74.8 kg. " +
+        "Der 7-Tage-Durchschnitt liegt am 29. Dezember 2025 bei 74.8 kg und am 26. Dezember 2026 bei 72.6 kg.",
+    );
+  });
+
   test.each(LOCALES)("leaves no placeholder in %s", (locale) => {
     for (const kilos of [[72], [72, 72], [72, 73, 74], [72, 73, 74, 75]]) {
       const text = chartText(chartOf(measured({ ...kilos }), TODAY, 31)!, addDays(TODAY, -30), TODAY, { t: messages[locale], locale });
