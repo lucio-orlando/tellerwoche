@@ -114,6 +114,29 @@ sql "insert into household (id, name) values ('00000000-0000-4000-8000-000000000
     values ('00000000-0000-4000-8000-000000000001', 'invite', 'x', now() + interval '7 days');"
 docker compose run --rm --no-deps -T app sh -c 'mkdir -p "/data/images/a folder" && echo image > "/data/images/a folder/ä.txt"'
 
+step "The database user of the app is no superuser, and there is no other way in"
+# As the containers sign in: over the network and with a password.
+as_app() { docker compose run --rm --no-deps -T backup psql --no-psqlrc -qAt -v ON_ERROR_STOP=1 "$@" 2>&1; }
+denied() {
+  local reason=$1 output
+  shift
+  if output=$(as_app "$@"); then fail "the user of the app may: $*"; fi
+  [[ $output == *"$reason"* ]] || fail "expected '$reason', got: $output"
+  echo "denied: ${*: -1}"
+}
+[[ $(as_app -c 'select current_user, rolsuper, rolcreaterole, rolreplication, rolbypassrls from pg_roles where rolname = current_user') == "meal|f|f|f|f" ]] ||
+  fail "the user of the app has more rights than needed"
+[[ $(as_app -c 'select count(*) from pg_auth_members where member = current_user::regrole') == 0 ]] || fail "the user of the app is in a group"
+denied "permission denied to COPY to or from an external program" -c "copy (select 1) to program 'touch /tmp/ran'"
+denied "permission denied to COPY to or from an external program" -c "create temp table t (line text); copy t from program 'id'"
+denied "permission denied to COPY from a file" -c "create temp table t (line text); copy t from '/etc/passwd'"
+denied "permission denied to COPY to a file" -c "copy (select 1) to '/tmp/written'"
+denied "permission denied for function pg_read_file" -c "select pg_read_file('/etc/passwd')"
+denied "permission denied for function lo_import" -c "select lo_import('/etc/passwd')"
+denied "permission denied to set role" -c 'set role postgres'
+denied "permission denied to alter role" -c 'alter role meal superuser'
+denied "password authentication failed" -U postgres -d postgres -c 'select 1'
+
 step "No migration without its backup"
 if output=$(docker compose run --rm -T -v "$work/backups:/backups:ro" prepare node migrate.mjs 2>&1); then
   fail "the update went on without a backup"

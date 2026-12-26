@@ -109,9 +109,10 @@ services:
     shm_size: 128m
     restart: unless-stopped
     environment:
-      POSTGRES_USER: meal
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
-      POSTGRES_DB: meal
+    configs:
+      - source: database-user
+        target: /docker-entrypoint-initdb.d/database-user.sql
     volumes:
       - db:/var/lib/postgresql/data
     # No published port, and no route to or from the outside.
@@ -193,6 +194,19 @@ services:
       - NET_BIND_SERVICE
     depends_on:
       - app
+
+configs:
+  # PostgreSQL runs this once, when its data folder is still empty. The app, its preparation, backup and
+  # restore all use "meal", who owns the app's database. As no superuser, "meal" cannot run programs or
+  # read files of the database server. A restore needs the right to create a database.
+  # The superuser "postgres" is left without a password, so nobody can sign in as "postgres" over the
+  # network. On the server: docker compose exec db psql -U postgres
+  database-user:
+    content: |
+      \getenv password POSTGRES_PASSWORD
+      create role meal login createdb password :'password';
+      create database meal owner meal;
+      alter role postgres password null;
 
 networks:
   database:
