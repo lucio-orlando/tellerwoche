@@ -12,7 +12,7 @@
     "build": "next build",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "db:prepare": "npm run build:commands && node --env-file=.env dist/migrate.mjs && node --env-file=.env dist/seed-foods.mjs",
+    "db:prepare": "node --env-file=.env node_modules/drizzle-kit/bin.cjs migrate && npm run build:commands && node --env-file=.env dist/seed-foods.mjs",
     "build:commands": "esbuild src/db/migrate.ts scripts/reset-admin.ts scripts/seed-foods.ts scripts/nightly-backup.ts --bundle --platform=node --target=node24 --format=esm --external:@node-rs/argon2 --outdir=dist --entry-names=[name] --out-extension:.js=.mjs",
     "foods:build": "esbuild scripts/build-foods.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/build-foods.mjs && node dist/build-foods.mjs",
     "foods:sample": "esbuild scripts/sample-foods.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/sample-foods.mjs && node dist/sample-foods.mjs",
