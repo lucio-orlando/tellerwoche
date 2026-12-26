@@ -22,10 +22,11 @@ const SECRET = "x".repeat(43);
 
 let kitchen: Awaited<ReturnType<typeof createKitchen>>;
 let recipe: string;
+let planned: string;
 test.beforeEach(async ({ context }) => {
   kitchen = await createKitchen();
   recipe = (await cookbook(kitchen.ctx)).magronen;
-  await saveMeal(kitchen.ctx, {
+  planned = await saveMeal(kitchen.ctx, {
     type: "recipe", date: monday, slot: "abendessen", recipeId: recipe, eaters: [kitchen.anna, kitchen.beat], guests: 0, servingsToCook: 2,
   });
   await failOnViolations(context);
@@ -50,8 +51,10 @@ test("every page keeps to its policy and works", async ({ page }) => {
     "/einladung/[token]": `/einladung/${SECRET}`,
     "/passwort/[token]": `/passwort/${SECRET}`,
     "/einstellungen/personen/[id]": `/einstellungen/personen/${kitchen.beat}`,
+    "/plan/[id]/kochen": `/plan/${planned}/kochen`,
     "/rezepte/[id]": `/rezepte/${recipe}`,
     "/rezepte/[id]/bearbeiten": `/rezepte/${recipe}/bearbeiten`,
+    "/rezepte/[id]/kochen": `/rezepte/${recipe}/kochen`,
     "/rezepte/[id]/pruefen": `/rezepte/${await importRecipe(kitchen.ctx, LEEK_PIE)}/pruefen`,
   };
   // The second list closes the first one.

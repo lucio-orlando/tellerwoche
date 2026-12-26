@@ -9,7 +9,7 @@ import { CookingHeader } from "./cooking-header";
 import { DishUp } from "./dish-up";
 import { IngredientList, type Pot, ServingsText } from "./ingredients";
 import type { Dish, MealToCook } from "./load-dish";
-import { addressOf, lastPlace, MAX_SERVINGS } from "./place";
+import { addressOf, MAX_SERVINGS, type Place, placeIn, turned } from "./place";
 import { Step } from "./step";
 import { StepList } from "./step-list";
 import { TurnButtons } from "./turn-buttons";
@@ -21,7 +21,7 @@ type CookingProps = {
   dish: Dish;
   /** What it is cooked for. Without a meal, the servings can be chosen. */
   meal?: MealToCook;
-  startPlace: number;
+  startPlace: Place;
   startServings?: number;
   leaveTo: string;
 };
@@ -34,19 +34,18 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
   const { t } = useI18n();
   const steps = dish.steps.length;
   const [chosen, setChosen] = useState(startPlace);
-  // The recipe can lose steps while somebody cooks, when the page is loaded again after a conflict.
-  const place = Math.min(chosen, lastPlace(steps));
+  const place = placeIn(chosen, steps);
   const [ownServings, setOwnServings] = useState(startServings);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [weights, setWeights] = useState({ total: "", pot: "" });
   const [sheet, setSheet] = useState<"steps" | "ingredients" | null>(null);
   const servings = meal ? meal.servings : dish.servings && (ownServings ?? dish.servings);
   useScreenOn();
-  useAddress(addressOf({ place, steps, servings: meal ? undefined : ownServings }), sheet !== null);
+  useAddress(addressOf(place, meal ? undefined : ownServings), sheet !== null);
   const heading = useStartOfPage(place);
-  const isAtEnd = place === lastPlace(steps);
-  const isStep = place > 0 && !isAtEnd;
-  const turn = (direction: 1 | -1) => setChosen(Math.max(0, Math.min(place + direction, lastPlace(steps))));
+  const isAtEnd = place === "end";
+  const step = isAtEnd || place === 0 ? undefined : place;
+  const turn = (direction: 1 | -1) => setChosen(turned(place, direction, steps));
   const swiping = useTurning(turn, sheet !== null);
   const pot: Pot = {
     servings,
@@ -61,15 +60,15 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
       <CookingHeader
         title={dish.title}
         steps={steps}
-        step={isStep ? place : undefined}
-        done={Math.min(place, steps)}
+        step={step}
+        done={isAtEnd ? steps : place}
         leaveTo={leaveTo}
         onSteps={() => setSheet("steps")}
         onIngredients={() => setSheet("ingredients")}
       />
       <main className="@container min-w-0 grow px-5 pt-5 pb-8 landscape:col-start-2 landscape:row-start-2 wide:px-8 wide:pt-8">
-        <h2 ref={heading} tabIndex={-1} className={isStep ? "sr-only" : "mb-4 text-xl outline-none @max-[14rem]:text-lg"}>
-          {isStep ? fill(t.cooking.step, { number: place, count: steps }) : isAtEnd ? t.cooking.dishUp : t.recipe.ingredients}
+        <h2 ref={heading} tabIndex={-1} className={step ? "sr-only" : "mb-4 text-xl outline-none @max-[14rem]:text-lg"}>
+          {step ? fill(t.cooking.step, { number: step, count: steps }) : isAtEnd ? t.cooking.dishUp : t.recipe.ingredients}
         </h2>
         {place === 0 && (
           <div className="grid max-w-5xl gap-3">
@@ -93,12 +92,12 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
             </div>
           </div>
         )}
-        <div className={isStep ? "grid items-start gap-10 wide:screen-high:landscape:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
+        <div className={step ? "grid items-start gap-10 wide:screen-high:landscape:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
           {/* Read out when it changes, as the focus stays on the button. */}
           <div aria-live="polite" className="@container">
-            {isStep && <Step key={place} step={dish.steps[place - 1]!} isScaled={servings !== dish.servings} recipeServings={dish.servings} />}
+            {step && <Step key={step} step={dish.steps[step - 1]!} isScaled={servings !== dish.servings} recipeServings={dish.servings} />}
           </div>
-          {isStep && (
+          {step && (
             <aside aria-label={t.recipe.ingredients} className="hidden wide:screen-high:landscape:block">
               <ServingsText dish={dish} servings={servings} />
               <IngredientList dish={dish} pot={pot} />
@@ -112,10 +111,10 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
         )}
       </main>
       <TurnButtons
-        onBack={place > 0 ? () => turn(-1) : undefined}
+        onBack={place !== 0 ? () => turn(-1) : undefined}
         onNext={isAtEnd ? undefined : () => turn(1)}
         next={place === steps ? t.cooking.dishUp : undefined}
-        onIngredients={isStep ? () => setSheet("ingredients") : undefined}
+        onIngredients={step ? () => setSheet("ingredients") : undefined}
       />
       <Sheet open={sheet !== null} onClose={() => setSheet(null)}>
         {sheet === "steps" && (
@@ -152,7 +151,7 @@ function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
 }
 
 /** Every step starts at its top. The focus stays on the button that was pressed, unless that one is gone now. */
-function useStartOfPage(place: number) {
+function useStartOfPage(place: Place) {
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(place);
   useLayoutEffect(() => {

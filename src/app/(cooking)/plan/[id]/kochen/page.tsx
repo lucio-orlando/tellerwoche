@@ -4,7 +4,7 @@ import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { Cooking } from "../../../cooking";
 import { loadMealToCook } from "../../../load-dish";
-import { startOf } from "../../../place";
+import { startOf } from "../../../start-of";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.cooking.title });
 
@@ -16,6 +16,6 @@ export default async function CookMealPage({ params, searchParams }: Props) {
   if (!loaded) notFound();
   const { meal, dish } = loaded;
   const isThisWeek = mondayOf(meal.date) === mondayOf(todayInZurich());
-  const { place } = startOf(await searchParams, dish.steps.length);
+  const { place } = startOf(await searchParams);
   return <Cooking dish={dish} meal={meal} startPlace={place} leaveTo={isThisWeek ? "/" : `/?woche=${meal.date}`} />;
 }
