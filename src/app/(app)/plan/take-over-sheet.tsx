@@ -10,6 +10,7 @@ import { fill, formatDays, plural } from "@/i18n/format";
 import type { ErrorCode } from "@/messages";
 import type { EarlierWeek, OfferedMeal, TakeOverInput } from "@/server/take-over";
 import { Button } from "@/ui/button";
+import { checkboxClass } from "@/ui/checkbox";
 import { FormMessage } from "@/ui/form-message";
 import { LoadingState } from "@/ui/loading-state";
 import { PendingButton } from "@/ui/pending-button";
@@ -189,14 +190,6 @@ function pastText(monday: string, today: string, i18n: I18n): string | null {
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/**
- * One that cannot be ticked is dashed and see-through. Browsers only make it a little paler, which nobody notices in
- * the dark. With a tick or a line in it, it stays theirs, as nothing is unclear then.
- */
-const boxClass =
-  "size-6 shrink-0 accent-enamel disabled:not-checked:not-indeterminate:appearance-none disabled:not-checked:not-indeterminate:rounded-sm " +
-  "disabled:not-checked:not-indeterminate:border-2 disabled:not-checked:not-indeterminate:border-dashed disabled:not-checked:not-indeterminate:border-outline";
-
 /** A day, which can be ticked as a whole, and its meals. */
 function DayChoice({ name, meals, chosen, isLocked, onTick }: ChoiceProps & { name: string; meals: OfferedMeal[] }) {
   const id = useId();
@@ -213,7 +206,7 @@ function DayChoice({ name, meals, chosen, isLocked, onTick }: ChoiceProps & { na
             checked={state === "all"}
             disabled={isLocked || state === "nothing"}
             onChange={() => onTick(meals, state !== "all")}
-            className={boxClass}
+            className={checkboxClass}
           />
           <span id={id} className="inline-block first-letter:uppercase">
             {name}
@@ -244,7 +237,7 @@ function MealChoice({ meal, chosen, isLocked, onTick }: ChoiceProps & { meal: Of
           onChange={() => onTick([meal], !isChosen)}
           aria-labelledby={`${id}-title`}
           aria-describedby={`${id}-facts`}
-          className={boxClass}
+          className={checkboxClass}
         />
         <span className="min-w-0">
           <span id={`${id}-title`} lang="de" className={`block font-semibold hyphens-auto [font-stretch:88%] ${isChosen ? "" : "text-muted"}`}>

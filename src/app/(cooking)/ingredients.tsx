@@ -6,6 +6,7 @@ import { type I18n, useI18n } from "@/i18n/client";
 import { fill, formatNumber, plural } from "@/i18n/format";
 import type { Amount } from "@/domain/cooking";
 import type { Unit } from "@/domain/units";
+import { checkboxClass } from "@/ui/checkbox";
 import type { Dish, DishLine } from "./load-dish";
 
 /** How much is cooked, and which ingredients are ready. Nothing of it is stored. */
@@ -42,7 +43,7 @@ export function IngredientList({ dish, pot, isWide }: { dish: Dish; pot: Pot; is
               type="checkbox"
               checked={pot.ticked.has(line.id)}
               onChange={() => pot.onTick(line.id)}
-              className="mt-0.5 size-6 shrink-0 accent-enamel"
+              className={`mt-0.5 ${checkboxClass}`}
             />
             <span className="min-w-0 group-has-checked:text-muted group-has-checked:line-through">
               <LineText line={line} factor={factor} />

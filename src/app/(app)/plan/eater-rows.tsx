@@ -3,6 +3,7 @@
 import { type ReactNode, useId, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
+import { checkboxClass } from "@/ui/checkbox";
 import { type Steps, Stepper } from "@/ui/stepper";
 import { nameOf } from "./texts";
 import type { Person } from "./week-data";
@@ -79,7 +80,7 @@ function Row({ row: { person, isEating, portion, steps, field }, onToggle, onSte
           onChange={() => onToggle?.(person.id)}
           aria-labelledby={`${id}-name`}
           aria-describedby={portion ? `${id}-portion` : undefined}
-          className="size-6 shrink-0 accent-enamel"
+          className={checkboxClass}
         />
         <span className="min-w-0">
           <span id={`${id}-name`} className={`block font-semibold wrap-anywhere ${isEating ? "" : "text-muted"}`}>
