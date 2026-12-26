@@ -38,11 +38,11 @@ export function detailsOf(entry: ScanEntry, stock: PantryDetails | undefined, i1
 
 const takenBackText = ({ hasTicked }: ScanEntry, { scan }: Messages) => (hasTicked ? `${scan.takenBack}, ${scan.reopened}` : scan.takenBack);
 
-/** Where the list says nothing, the stock does, above all if it has not gone up. */
+/** Where the list says nothing, the amount at home does, above all if it has not gone up. */
 function effectText(entry: ScanEntry, stock: PantryDetails | undefined, i18n: I18n): string {
   const { effects } = i18n.t.scan;
   const effect = effectOf(entry);
-  if (effect === "ticked" || effect === "counted" || !stock) return effects[effect];
+  if (effect === "ticked" || effect === "counted" || stock?.tracking !== "amount") return effects[effect];
   return fill(effects[`${effect}WithStock`], { stock: stockText(stock, i18n) });
 }
 

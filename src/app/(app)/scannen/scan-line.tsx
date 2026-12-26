@@ -45,14 +45,14 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
   const details = entry.booked && detailsOf(entry, answers.get(entry.booked.food.id), i18n);
   const isDone = status === "booked" || status === "takenBack";
   const isFoldable = status === "booked" && !isLatest;
-  // Long names of strangers would fill the screen.
-  const size = isLatest && title.length <= 24 ? "text-xl" : "text-lg";
+  // Long names of strangers would fill the screen, and with large text the words would not fit.
+  const size = isLatest && title.length <= 24 ? "text-lg @min-[15rem]:text-xl" : "text-lg";
   return (
     <li
       id={lineId(entry.id)}
       data-scan={entry.id}
       tabIndex={-1}
-      className={`rounded-card border-2 px-4 py-3 ${isLatest ? "animate-rise" : ""} ${card}`}
+      className={`@container rounded-card border-2 px-4 py-3 ${isLatest ? "animate-rise" : ""} ${card}`}
     >
       <div className="flex items-start gap-3">
         <Icon className={`mt-0.5 shrink-0 ${isLatest ? "size-7" : "size-6"} ${sign}`} strokeWidth={status === "booked" ? 3 : 2} aria-hidden="true" />
@@ -61,8 +61,8 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
           {status === "waiting" && <p className={`text-muted ${isLatest ? "text-lg" : ""}`}>{t.scan.waiting} …</p>}
           {details && (
             <p className={isLatest ? "text-lg" : ""}>
-              {status !== "takenBack" && details.amount && <strong className="font-semibold">{details.amount}, </strong>}
-              {details.effect}
+              {status !== "takenBack" && details.amount && <strong className="font-semibold">{withoutBreaks(details.amount)}, </strong>}
+              {withoutBreaks(details.effect)}
             </p>
           )}
           {details?.food && status !== "takenBack" && (
@@ -89,6 +89,9 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
     </li>
   );
 }
+
+/** A number stays on the same line as its unit. */
+const withoutBreaks = (text: string) => text.replace(/(\d) (?=k?g\b|×)|(×) /g, "$1$2\u00a0");
 
 /** The name of a food is German in every language. */
 function FoodName({ text, food }: { text: string; food: string }) {

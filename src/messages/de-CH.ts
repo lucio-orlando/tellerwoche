@@ -561,6 +561,7 @@ export const deCH = {
   /** Until a scan changes the stock, this page only lists the numbers. */
   scan: {
     title: "Scannen",
+    latest: "Zuletzt gescannt",
     list: "Gescannt",
     empty: "Was du scannst, kommt in den Vorrat und erscheint hier.",
     open: "Noch offen ({count})",

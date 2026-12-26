@@ -536,6 +536,7 @@ export const en: Messages = {
   },
   scan: {
     title: "Scan",
+    latest: "Last scanned",
     list: "Scanned",
     empty: "What you scan goes into your stock and shows up here.",
     open: "Still open ({count})",

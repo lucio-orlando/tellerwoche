@@ -35,8 +35,8 @@ export function OwnFoodFields({ food, problems, onChange }: OwnFoodFieldsProps) 
         onChange={(event) => onChange({ ...food, section: event.target.value as Section })}
       />
       <fieldset className="grid grid-cols-2 items-start gap-x-4 gap-y-5">
-        <legend className="font-semibold">{texts.perHundred}</legend>
-        <p className="col-span-2 -mt-1 text-sm text-muted">{texts.nutrientsHint}</p>
+        <legend className="mb-1 font-semibold">{texts.perHundred}</legend>
+        <p className="col-span-2 text-sm text-muted">{texts.nutrientsHint}</p>
         {NUTRIENTS.map((nutrient) => (
           <TextField
             key={nutrient}

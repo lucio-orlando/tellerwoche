@@ -46,7 +46,7 @@ export function ScanScreen() {
     <div onFocus={keepFocus} className="grid items-start gap-6 wide:grid-cols-2 wide:gap-8">
       <Scanner onCode={add} onShopLabel={store.addLabel} isPaused={assigning !== null}>
         {latest && (
-          <section aria-label={t.scan.list} onClickCapture={ignoreMistaps}>
+          <section aria-label={t.scan.latest} onClickCapture={ignoreMistaps}>
             <ul>
               <ScanLine key={latest.id} entry={latest} isLatest onAssign={() => setAssigning(latest.id)} />
             </ul>
@@ -55,10 +55,10 @@ export function ScanScreen() {
       </Scanner>
       <div className="grid gap-6" onClickCapture={ignoreMistaps}>
         {!latest && <p className="px-1 text-muted">{t.scan.empty}</p>}
-        {(open.length > 0 || lost.length > 1) && (
+        {open.length > 0 && (
           <section aria-labelledby="open-scans" className="grid gap-3">
             <h2 id="open-scans" className="text-lg">
-              {fill(t.scan.open, { count: entries.filter((entry) => !DONE.includes(statusOf(entry))).length })}
+              {fill(t.scan.open, { count: open.length })}
             </h2>
             {lost.length > 1 && (
               <Button variant="secondary" onClick={() => lost.forEach(({ id }) => store.retry(id))}>
