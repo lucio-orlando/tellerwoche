@@ -40,35 +40,39 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
   const isThere = !isNew && stateOfStock(food) !== "unclear";
   const doubt = !isNew && !said && doubtText(food, i18n);
   return (
-    <li className="flex flex-wrap items-center has-aria-pressed:pr-2">
+    <li className="flex flex-wrap items-center">
       <button
         type="button"
         id={rowId(food.id)}
         onClick={onOpen}
-        className="flex min-h-14 min-w-0 grow basis-32 items-center gap-3 px-4 py-2 text-left -outline-offset-4 hover:bg-enamel-soft wide:px-5"
+        className="flex min-h-14 w-32 min-w-0 grow items-center gap-3 px-4 py-2 text-left -outline-offset-4 hover:bg-enamel-soft wide:px-5"
       >
         <span className="min-w-0 grow">
-          <span lang="de" className="font-semibold hyphens-auto [font-stretch:88%]">
-            {food.name}
-          </span>
-          {food.regular && (
-            <span className="ml-1.5 inline-block align-[-0.15em] text-muted">
-              <Repeat className="size-4" aria-hidden="true" />
-              <span className="sr-only">{t.stock.regular}</span>
+          <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span>
+              <span lang="de" className="font-semibold hyphens-auto [font-stretch:88%]">
+                {food.name}
+              </span>
+              {food.regular && (
+                <span className="ml-1.5 inline-block align-[-0.15em] text-muted">
+                  <Repeat className="size-4" aria-hidden="true" />
+                  <span className="sr-only">{t.stock.regular}</span>
+                </span>
+              )}
             </span>
-          )}
+            {!isSimple && (
+              <span className={isThere ? "tabular-nums" : "font-semibold text-enamel"}>{isThere ? stockText(food, i18n) : t.stock.enter}</span>
+            )}
+          </span>
           {doubt && <span className="block text-sm text-pretty text-muted">{doubt}</span>}
         </span>
-        {!isSimple && (
-          <>
-            <span className={isThere ? "text-right tabular-nums" : "text-right font-semibold text-enamel"}>
-              {isThere ? stockText(food, i18n) : t.stock.enter}
-            </span>
-            <ChevronRight className="-ml-1 size-5 shrink-0 text-muted" aria-hidden="true" />
-          </>
-        )}
+        {!isSimple && <ChevronRight className="-ml-1 size-5 shrink-0 text-muted" aria-hidden="true" />}
       </button>
-      {isSimple && <StateButtons food={food.name} state={said ?? food.state} isDoubtful={!said && food.isDoubtful} onPress={press} />}
+      {isSimple && (
+        <div className="px-2 py-1.5">
+          <StateButtons food={food.name} state={said ?? food.state} isDoubtful={!said && food.isDoubtful} onPress={press} />
+        </div>
+      )}
       {answer.error && !isBusy && (
         <p role="alert" className="basis-full px-4 pb-2 text-sm font-medium text-danger wide:px-5">
           {answer.error === "noConnection" ? t.stock.noAnswer : t.errors[answer.error]}

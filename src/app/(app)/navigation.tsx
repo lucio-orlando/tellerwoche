@@ -34,7 +34,7 @@ export function Navigation() {
               <span className="grid w-full max-w-13 place-items-center rounded-full py-1 group-aria-[current]:bg-enamel-soft wide:w-auto wide:p-0">
                 <Icon className="size-5" aria-hidden="true" />
               </span>
-              <span className="max-w-full text-center wrap-anywhere hyphens-auto">{t.navigation[name]}</span>
+              <span className="max-w-full text-center wrap-anywhere hyphens-auto [font-stretch:80%] wide:[font-stretch:100%]">{t.navigation[name]}</span>
             </Link>
           </li>
         ))}

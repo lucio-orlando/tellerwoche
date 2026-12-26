@@ -81,7 +81,7 @@ function Shelves({ foods, onOpen }: { foods: PantryFood[]; onOpen: (food: Pantry
   return (
     <div className="grid gap-6">
       {groups.length === 0 && <p className="px-1 text-muted">{t.stock.nothingLeft}</p>}
-      <div className="gap-6 wide:columns-2">
+      <div className="gap-6 *:mb-6 *:break-inside-avoid *:last:mb-0 wide:columns-2">
         {groups.map((group) => (
           <Shelf key={group.section} title={sections.find(({ section }) => section === group.section)!.name}>
             {group.foods.map(row)}
@@ -101,7 +101,7 @@ function Shelves({ foods, onOpen }: { foods: PantryFood[]; onOpen: (food: Pantry
 function Shelf({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="mb-6 break-inside-avoid last:mb-0">
+    <section aria-labelledby={id}>
       <h2 id={id} className="mb-2 px-1 text-base">
         {title}
       </h2>

@@ -942,7 +942,6 @@ export const deCH = {
     stockChanged: "Inzwischen hat sich etwas geändert. Jetzt gilt: {stock}. Stimmt deine Zahl trotzdem, speichere nochmals.",
     trackingChanged: "Jemand hat inzwischen umgestellt, was hier gezählt wird. Schau nochmals hin.",
     undoneAlready: "Das hat sich inzwischen geändert. Hier ist der neue Stand.",
-    invalidLabel: "Höchstens 40 Zeichen.",
   },
 };
 

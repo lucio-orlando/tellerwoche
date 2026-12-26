@@ -5,7 +5,7 @@ import { type Tracking, TRACKINGS } from "@/domain/food";
 import { useAction } from "@/forms/use-action";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill, formatDate } from "@/i18n/format";
-import type { PantryDetails, PantryFood } from "@/server/pantry";
+import type { PantryFood } from "@/server/pantry";
 import { Button, buttonClass } from "@/ui/button";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { FormMessage } from "@/ui/form-message";
@@ -78,7 +78,8 @@ function FoodStep({ opened, onSaved }: { opened: Opened; onSaved: FoodSheetProps
     // What only stands there may be rounded.
     saveAmount(isUntouched ? food.grams : readGrams(shown));
   };
-  const message = !isBusy && <Answer answer={answer} doing={doing} i18n={i18n} />;
+  const isUndone = doing === "undo" && !answer.error && answer.details !== undefined;
+  const isAnswered = !isBusy && (answer.error !== undefined || isUndone);
 
   return (
     <form onSubmit={submit} className="contents" noValidate>
@@ -122,9 +123,9 @@ function FoodStep({ opened, onSaved }: { opened: Opened; onSaved: FoodSheetProps
           )}
         </div>
       </SheetBody>
-      {(isAmount || message) && (
+      {(isAmount || isAnswered) && (
         <SheetFooter>
-          {message}
+          {isAnswered && <Answer answer={answer} />}
           {isAmount && (
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3">
               {stateOfStock(food) !== "gone" && (
@@ -148,19 +149,18 @@ function checkedText({ confirmedAt }: PantryFood, { t, locale }: I18n): string {
   return fill(t.stock.lastChecked, { when: formatDate(new Date(confirmedAt), locale, { day: "numeric", month: "long" }) });
 }
 
-/** What went wrong, or what is true after an undo, whose button is gone. All else can be seen where it was pressed. */
-function Answer({ answer: { error, details }, doing, i18n }: { answer: FoodState & { details?: PantryDetails }; doing: Act; i18n: I18n }) {
+/** What went wrong, or else what is true after an undo, whose button is gone. All else can be seen where it was pressed. */
+function Answer({ answer }: { answer: FoodState }) {
+  const i18n = useI18n();
   const { t } = i18n;
+  const { error, details } = answer;
   const message = useRef<HTMLDivElement>(null);
-  const isUndone = doing === "undo" && details !== undefined;
-  useEffect(() => {
-    if (isUndone || error) message.current?.querySelector<HTMLElement>("[role]")?.focus();
-  }, [details, error, isUndone]);
-  if (!error && !isUndone) return null;
-  const stock = details ? stockText(details, i18n) : "";
+  useEffect(() => message.current?.querySelector<HTMLElement>("[role]")?.focus(), [answer]);
   return (
     <div ref={message} className="grid gap-3">
-      <FormMessage tone={error ? "error" : "success"}>{fill(error ? t.errors[error] : t.stock.undone, { stock })}</FormMessage>
+      <FormMessage tone={error ? "error" : "success"}>
+        {fill(error ? t.errors[error] : t.stock.undone, { stock: details ? stockText(details, i18n) : "" })}
+      </FormMessage>
       {error === "signedOut" && (
         <a href="/login" target="_blank" rel="noopener" className={buttonClass("secondary")}>
           {t.login.newTab}

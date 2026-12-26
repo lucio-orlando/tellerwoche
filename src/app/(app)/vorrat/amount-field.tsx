@@ -18,8 +18,8 @@ export function AmountField({ food, typed, isWrong, onType }: AmountFieldProps) 
   const meaning = amountText(grams, food, i18n);
   const isTelling = grams > 0 && meaning !== `${typed.trim()} g`;
   return (
-    <div className="flex items-start gap-3">
-      <div className="min-w-0 grow">
+    <div className="flex flex-wrap items-start gap-3 @min-[18rem]:flex-nowrap">
+      <div className="min-w-0 grow basis-40">
         <TextField
           label={t.stock.amount}
           inputMode="decimal"
@@ -33,7 +33,7 @@ export function AmountField({ food, typed, isWrong, onType }: AmountFieldProps) 
           error={isWrong ? t.errors.invalidStock : undefined}
         />
       </div>
-      <div className="mt-7.5">
+      <div className="@min-[18rem]:mt-7.5">
         <Stepper
           less={fill(t.stock.less, { food: food.name })}
           more={fill(t.stock.more, { food: food.name })}

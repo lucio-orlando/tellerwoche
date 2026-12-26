@@ -14,7 +14,7 @@ type StateButtonsProps = {
 export function StateButtons({ food, state, isDoubtful, onPress }: StateButtonsProps) {
   const { t } = useI18n();
   return (
-    <div role="group" aria-label={fill(t.stock.howMuch, { food })} className="flex gap-1">
+    <div role="group" aria-label={fill(t.stock.howMuch, { food })} className="flex flex-wrap rounded-control bg-ground">
       {STOCK_STATES.map((one) => (
         <button
           key={one}
@@ -22,7 +22,7 @@ export function StateButtons({ food, state, isDoubtful, onPress }: StateButtonsP
           aria-pressed={one === state}
           data-doubtful={isDoubtful || undefined}
           onClick={() => (one !== state || isDoubtful) && onPress(one)}
-          className="min-h-11 min-w-13 grow rounded-control border-2 border-transparent px-1.5 text-sm font-semibold text-muted [font-stretch:88%] hover:bg-enamel-soft aria-pressed:border-enamel aria-pressed:bg-enamel-soft aria-pressed:text-ink data-doubtful:aria-pressed:border-dashed data-doubtful:aria-pressed:bg-transparent"
+          className="min-h-11 min-w-13 grow rounded-control border-2 border-transparent px-1.5 text-sm font-semibold whitespace-nowrap text-muted [font-stretch:88%] hover:text-ink aria-pressed:border-enamel aria-pressed:bg-enamel-soft aria-pressed:text-ink data-doubtful:aria-pressed:border-dashed data-doubtful:aria-pressed:bg-surface"
         >
           {t.stock.states[one]}
         </button>

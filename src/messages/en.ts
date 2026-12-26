@@ -908,6 +908,5 @@ export const en: Messages = {
     stockChanged: "Something has changed in the meantime. Now it is: {stock}. If your number is still right, save again.",
     trackingChanged: "Somebody has switched what is counted here. Have another look.",
     undoneAlready: "This has changed in the meantime. Here is how it is now.",
-    invalidLabel: "At most 40 characters.",
   },
 };

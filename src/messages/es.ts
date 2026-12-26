@@ -918,6 +918,5 @@ export const es: Messages = {
     stockChanged: "Mientras tanto algo ha cambiado. Ahora queda así: {stock}. Si tu número sigue siendo correcto, guarda de nuevo.",
     trackingChanged: "Alguien ha cambiado lo que se cuenta aquí. Échale otro vistazo.",
     undoneAlready: "Esto ha cambiado mientras tanto. Así está ahora.",
-    invalidLabel: "Como máximo 40 caracteres.",
   },
 };

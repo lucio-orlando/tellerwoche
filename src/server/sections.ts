@@ -2,7 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { shopSection } from "@/db/schema/sections";
-import { type Section, SECTIONS } from "@/domain/food";
+import { MAX_SECTION_NAME_LENGTH, type Section, SECTIONS } from "@/domain/food";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, ForbiddenError } from "./errors";
 import { tidyLines } from "./import/html";
@@ -12,13 +12,11 @@ import { lockList } from "./user-lock";
 /** A section of the shop. `label` is what the household has typed, or null while it has the usual name. */
 export type ShopSection = { section: Section; label: string | null };
 
-export const MAX_LABEL_LENGTH = 40;
-
 const labelInput = z
   .string()
   .max(1000)
   .transform((typed) => tidyLines(typed).join(" ") || null)
-  .pipe(z.string().max(MAX_LABEL_LENGTH).nullable());
+  .pipe(z.string().max(MAX_SECTION_NAME_LENGTH).nullable());
 const sectionsInput = z
   .array(z.object({ section: z.enum(SECTIONS), label: labelInput.nullable() }))
   .length(SECTIONS.length)

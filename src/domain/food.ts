@@ -4,6 +4,8 @@ export const SECTIONS = [
   "gewuerze_oel", "tiefkuehl", "getraenke", "snacks", "sonstiges",
 ] as const;
 export type Section = (typeof SECTIONS)[number];
+/** For the names that a household gives them. */
+export const MAX_SECTION_NAME_LENGTH = 40;
 
 /** How the stock is kept: as an estimated amount, or only as there, low or out. */
 export const TRACKINGS = ["amount", "simple"] as const;

@@ -1,4 +1,4 @@
-import { History, KeyRound, MonitorSmartphone, ShieldCheck, Sparkles, Target, User, Users } from "lucide-react";
+import { History, KeyRound, MonitorSmartphone, ShieldCheck, Sparkles, Store, Target, User, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 import { FOOD_SOURCE } from "@/domain/food-source";
@@ -33,6 +33,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </Group>
         <Group title={t.settings.household}>
           <ListRow href="/einstellungen/personen" icon={Users} title={t.people.title} />
+          {ctx.role === "admin" && <ListRow href="/einstellungen/abteilungen" icon={Store} title={t.shopSections.title} />}
           {ai && (
             <ListRow href="/einstellungen/ki" icon={Sparkles} title={t.ai.title} text={ai.isOn ? t.ai.on : t.ai.off} />
           )}
