@@ -16,7 +16,8 @@ export function useTurning(turn: (direction: 1 | -1) => void, isOff: boolean) {
   const press = useEffectEvent((event: KeyboardEvent) => {
     const direction = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : null;
     const isOther = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented;
-    if (!direction || isOff || isOther || isField(event.target)) return;
+    // Somebody who holds the key would run through the whole recipe.
+    if (!direction || event.repeat || isOff || isOther || isField(event.target)) return;
     event.preventDefault();
     turn(direction);
   });
