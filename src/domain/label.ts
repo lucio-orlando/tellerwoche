@@ -1,0 +1,61 @@
+import type { Macros } from "./nutrition";
+
+// What a package says about itself, entered by strangers. Whatever is not clear counts as unknown.
+
+const MAX_TEXT_LENGTH = 60;
+/** The most that a household carries home as one package. */
+const MAX_PACKAGE_GRAMS = 50_000;
+
+/** Millilitres count as grams. */
+const UNIT_GRAMS: Record<string, number> = { g: 1, kg: 1000, ml: 1, cl: 10, dl: 100, l: 1000 };
+
+const COUNT = String.raw`(\d{1,3})`;
+const SIZE = String.raw`(\d{1,3}['’]\d{3}|\d{1,5})(?:[.,](\d{1,3}))? ?(g|kg|ml|cl|dl|l)`;
+const SINGLE = new RegExp(`^(?:${COUNT} ?[x×*] ?)?${SIZE}$`);
+const SINGLE_FIRST = new RegExp(`^${SIZE} ?[x×*] ?${COUNT}$`);
+
+/**
+ * The weight of a package from texts such as "500 g", "6 x 125 g" or "500 g (4 x 125 g)". Null if it is
+ * not clear, for example with a second, different weight, which is often the one without the liquid.
+ */
+export function packageGrams(text: string): number | null {
+  if (text.length > MAX_TEXT_LENGTH) return null;
+  const plain = text.toLowerCase().replace(/\s+/g, " ").trim();
+  // The mark for packages that are filled by EU rules, often typed as an "e".
+  const unmarked = plain.replace(/ ?℮$| e$/, "");
+  const sizes = unmarked.split(/[(=/)]/).map((part) => part.trim()).filter(Boolean).map(gramsOf);
+  const [grams] = sizes;
+  if (!grams || sizes.some((other) => other !== grams)) return null;
+  return grams >= 1 && grams <= MAX_PACKAGE_GRAMS ? grams : null;
+}
+
+function gramsOf(size: string): number | null {
+  const [, count, whole, decimals, unit] = SINGLE.exec(size) ?? reordered(SINGLE_FIRST.exec(size)) ?? [];
+  if (!whole || !unit) return null;
+  const factor = UNIT_GRAMS[unit]!;
+  // "1.000 g" is a thousand grams for some people and one for others.
+  if (factor === 1 && decimals?.length === 3) return null;
+  const amount = Number(`${whole.replace(/['’]/, "")}.${decimals ?? 0}`);
+  return Math.round(Number(count ?? 1) * amount * factor * 1000) / 1000;
+}
+
+const reordered = (match: RegExpExecArray | null) => match && [match[0], match[4], match[1], match[2], match[3]];
+
+const MAX_KCAL = 900;
+/** The energy of 1 g of protein, fat and carbohydrates, and of one percent of alcohol by volume, in kcal. */
+const ENERGY = { protein: 4, fat: 9, carbs: 4, alcohol: 5.5 };
+
+/** The values per 100 g without those that cannot be true. */
+export function plausibleValues(values: Partial<Macros>, alcoholPercent = 0): Partial<Macros> {
+  const possible: Partial<Macros> = Object.fromEntries(
+    Object.entries(values).filter(([name, value]) => value >= 0 && value <= (name === "kcal" ? MAX_KCAL : 100)),
+  );
+  const { kcal, protein, fat, carbs } = possible;
+  if (protein === undefined || fat === undefined || carbs === undefined) return possible;
+  if (protein + fat + carbs > 100.001) return kcal === undefined ? {} : { kcal };
+  if (kcal === undefined) return possible;
+  const expected =
+    protein * ENERGY.protein + fat * ENERGY.fat + carbs * ENERGY.carbs + alcoholPercent * ENERGY.alcohol;
+  // Fibre adds energy and sweeteners lack it. Kilojoules in place of kilocalories are four times too much.
+  return kcal > 2 * expected + 20 || kcal < expected / 2 - 20 ? {} : possible;
+}
