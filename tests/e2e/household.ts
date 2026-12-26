@@ -3,6 +3,7 @@ import { expect } from "@playwright/test";
 import { admin, member } from "./app";
 import { db, emptyDatabase } from "./db";
 import type { Visit } from "./everywhere";
+import { failOnViolations } from "./policy";
 
 /** Anna, who is the administrator, Beat, and Mia, who has no login. Returns the ids of the people. */
 export async function createHousehold() {
@@ -27,8 +28,9 @@ export async function createHousehold() {
 
 type Screen = Pick<Visit, "page" | "t">;
 
-/** Fills in the login. Where it leads differs, so the test waits for that itself. */
+/** Fills in the login. Where it leads differs, so the test waits for that itself. From here on, pages must keep to their policy. */
 export async function signIn({ page, t }: Screen, { email, password } = admin) {
+  await failOnViolations(page.context());
   await page.goto("/login");
   await page.getByLabel(t.fields.email).fill(email);
   await page.getByLabel(t.fields.password, { exact: true }).fill(password);

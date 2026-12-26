@@ -10,6 +10,7 @@ import { type Scene, writeFilm } from "./camera-film";
 import { db } from "./db";
 import { everywhere } from "./everywhere";
 import { createHousehold, signIn } from "./household";
+import { allowViolations } from "./policy";
 
 const t = messages.en;
 const OATS = "7610200337450";
@@ -148,64 +149,47 @@ test("a fault in what the page does with a code does not end the scan", async ({
   expect(await cameras(page)).toEqual(["live"]);
 });
 
-test.describe("under a strict policy", () => {
-  /** What Next.js finds in the request, it writes into its own scripts. */
-  async function enforce(page: Page, scripts: string) {
-    const policy = [
-      "default-src 'self'", `script-src 'self' 'nonce-dGVzdA==' ${scripts}`, "style-src 'self' 'nonce-dGVzdA=='",
-      "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'",
-    ].join("; ");
-    await page.route("**/scannen", async (route) => {
-      const response = await route.fetch({
-        headers: { ...route.request().headers(), "content-security-policy": policy },
-      });
-      await route.fulfill({ response, headers: { ...response.headers(), "content-security-policy": policy } });
-    });
-    await page.addInitScript(() => {
-      const refused: string[] = ((window as unknown as { refused: string[] }).refused = []);
-      document.addEventListener("securitypolicyviolation", ({ violatedDirective, blockedURI }) =>
-        refused.push(`${violatedDirective} ${blockedURI}`),
-      );
-    });
-  }
-  const refused = (page: Page) => page.evaluate(() => (window as unknown as { refused: string[] }).refused);
+test("the scanner reads with a decoder from this app", async ({ page, context }) => {
+  await context.grantPermissions(["camera"]);
+  const requests: string[] = [];
+  const problems: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  page.on("console", (message) => ["warning", "error"].includes(message.type()) && problems.push(message.text()));
+  await openScanner(page);
+  expect(requests.filter((url) => url.endsWith(".wasm"))).toEqual([]);
+  const decoder = page.waitForResponse((response) => response.url().endsWith(".wasm"));
+  await start(page);
+  await expect.poll(() => scans(page)).toEqual([OATS]);
 
-  test("the scanner reads with a decoder from this app", async ({ page, context }) => {
-    await context.grantPermissions(["camera"]);
-    const requests: string[] = [];
-    const problems: string[] = [];
-    page.on("request", (request) => requests.push(request.url()));
-    page.on("console", (message) => ["warning", "error"].includes(message.type()) && problems.push(message.text()));
-    await enforce(page, "'wasm-unsafe-eval'");
-    await openScanner(page);
-    expect(requests.filter((url) => url.endsWith(".wasm"))).toEqual([]);
-    const decoder = page.waitForResponse((response) => response.url().endsWith(".wasm"));
-    await start(page);
-    await expect.poll(() => scans(page)).toEqual([OATS]);
-
-    const response = await decoder;
-    expect(response.headers()).toMatchObject({
-      "content-type": "application/wasm",
-      "cache-control": "public, max-age=31536000, immutable",
-    });
-    expect(createHash("sha256").update(await response.body()).digest("hex")).toBe(ZXING_WASM_SHA256);
-    expect(requests.filter((url) => new URL(url).origin !== APP_URL)).toEqual([]);
-    expect(await refused(page)).toEqual([]);
-    expect(problems).toEqual([]);
+  const response = await decoder;
+  expect(response.headers()).toMatchObject({
+    "content-type": "application/wasm",
+    "cache-control": "public, max-age=31536000, immutable",
   });
+  expect(createHash("sha256").update(await response.body()).digest("hex")).toBe(ZXING_WASM_SHA256);
+  expect(requests.filter((url) => new URL(url).origin !== APP_URL)).toEqual([]);
+  // Among them would be anything that the content policy refuses.
+  expect(problems).toEqual([]);
+});
 
-  test("the scanner says so if the policy forbids the decoder, and numbers can still be typed", async ({ page, context }) => {
-    await context.grantPermissions(["camera"]);
-    await enforce(page, "");
-    await openScanner(page);
-    await start(page);
-    await expect(page.getByRole("heading", { name: t.scanner.problems.broken.title })).toBeVisible();
-    expect(await refused(page)).toContain("script-src wasm-eval");
-    expect(await cameras(page)).toEqual(["ended"]);
-    await page.getByLabel(t.scanner.number).fill(OATS);
-    await page.getByRole("button", { name: t.scanner.enter }).click();
-    expect(await scans(page)).toEqual([OATS]);
+test("the scanner says so if the policy forbids the decoder, and numbers can still be typed", async ({ page, context }) => {
+  allowViolations(context);
+  await context.grantPermissions(["camera"]);
+  const problems: string[] = [];
+  page.on("console", (message) => problems.push(message.text()));
+  await page.route("**/scannen", async (route) => {
+    const response = await route.fetch();
+    const policy = response.headers()["content-security-policy"]!.replace(" 'wasm-unsafe-eval'", "");
+    await route.fulfill({ response, headers: { ...response.headers(), "content-security-policy": policy } });
   });
+  await openScanner(page);
+  await start(page);
+  await expect(page.getByRole("heading", { name: t.scanner.problems.broken.title })).toBeVisible();
+  expect(problems.join()).toMatch(/WebAssembly.*Content Security Policy/);
+  expect(await cameras(page)).toEqual(["ended"]);
+  await page.getByLabel(t.scanner.number).fill(OATS);
+  await page.getByRole("button", { name: t.scanner.enter }).click();
+  expect(await scans(page)).toEqual([OATS]);
 });
 
 test("only the app itself may use the camera, and nothing may listen or locate", async ({ page }) => {

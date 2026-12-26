@@ -4,6 +4,7 @@ import { LOCALES, type Locale } from "@/i18n/locale";
 import { type Messages, messages } from "@/messages";
 import { APP_URL } from "./app";
 import { db } from "./db";
+import { failOnViolations } from "./policy";
 
 const BROWSER_LANGUAGES: Record<Locale, string> = { "de-CH": "de-DE", en: "en-US", es: "es-MX" };
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } };
@@ -30,6 +31,7 @@ export async function everywhere(browser: Browser, visit: (visit: Visit) => Prom
           // Colours are measured at once, not halfway through a transition.
           reducedMotion: "reduce",
         });
+        await failOnViolations(context);
         const page = await context.newPage();
         const foreign: string[] = [];
         page.on("request", (request) => {
