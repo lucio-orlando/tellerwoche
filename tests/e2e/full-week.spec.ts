@@ -119,7 +119,7 @@ const SOON = { timeout: 15_000 };
 
 /** A phone of somebody, with everything that goes wrong on it and everything it is sent. */
 async function phoneOf(browser: Browser, locale: string, time: string) {
-  const context = await browser.newContext({ locale, permissions: ["camera"] });
+  const context = await browser.newContext({ locale });
   await context.clock.install({ time });
   const page = await context.newPage();
   const problems: string[] = [];
@@ -450,10 +450,14 @@ test("a household lives through a whole week", async ({ browser, week }) => {
     const scan = scanPage(anna, t);
     /** Holds a package of each in front of the camera, one after the other. */
     const scanBoth = async (lines: number) => {
+      await expect(anna.getByRole("button", { name: t.scanner.start })).toBeVisible();
+      await anna.context().grantPermissions(["camera"]);
       await press(anna, t.scanner.start);
       await expect(anna.getByRole("main").getByRole("heading", { level: 3 })).toHaveCount(lines, { timeout: 20_000 });
       await anna.getByRole("navigation").getByRole("link", { name: t.navigation.stock, exact: true }).click();
       await expect(anna.getByRole("heading", { level: 1, name: t.stock.title })).toBeVisible();
+      // Or else the camera would start by itself and count both once more.
+      await anna.context().clearPermissions();
       await anna.getByRole("link", { name: t.scan.title, exact: true }).click();
     };
     await anna.getByRole("link", { name: t.scan.title, exact: true }).click();
