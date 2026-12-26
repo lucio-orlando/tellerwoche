@@ -1,10 +1,10 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-async function loadFor(appUrl: string) {
+async function loadFor(appUrl: string, secrets: { AUTH_SECRET: string; AUTH_SECRET_PREVIOUS?: string } = { AUTH_SECRET: "a".repeat(32) }) {
   vi.resetModules();
   vi.stubEnv("DATABASE_URL", "postgres://user:password@localhost:5432/meal");
   vi.stubEnv("APP_URL", appUrl);
-  vi.stubEnv("AUTH_SECRET", "a".repeat(32));
+  for (const [name, value] of Object.entries(secrets)) vi.stubEnv(name, value);
   vi.stubEnv("SETUP_TOKEN", "s".repeat(32));
   return import("@/server/cookies");
 }
@@ -47,6 +47,19 @@ test("on http://localhost they work without Secure", async () => {
     ["access_token", false, true],
     ["refresh_token", false, true],
   ]);
+});
+
+test("what is put away for a login says nothing about it, and counts for nobody else", async () => {
+  const [anna, beat] = ["5f0c9f0e-0d3c-4d7b-9a53-0d6f3c1b2a10", "0a4e5b60-93a7-4a53-8b8e-6f1f5f9d7c21"];
+  const [old, next] = ["a".repeat(32), "b".repeat(32)];
+  const { laterCookie, isPutAway } = await loadFor("http://localhost:3000", { AUTH_SECRET: old });
+  const { value } = laterCookie(anna);
+  expect(value).toMatch(/^[\w-]{43}$/);
+  expect(value).not.toContain(anna.slice(0, 8));
+  expect([anna, beat].map((id) => isPutAway(value, id))).toEqual([true, false]);
+  expect([undefined, "", anna].map((other) => isPutAway(other, anna))).toEqual([false, false, false]);
+  // Still after the secret was replaced, as long as the previous one counts.
+  expect((await loadFor("http://localhost:3000", { AUTH_SECRET: next, AUTH_SECRET_PREVIOUS: old })).isPutAway(value, anna)).toBe(true);
 });
 
 test("removed cookies also carry a past date, because Next.js can lose Max-Age=0", async () => {

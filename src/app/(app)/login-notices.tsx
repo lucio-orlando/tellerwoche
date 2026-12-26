@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { fill, formatDate } from "@/i18n/format";
 import { getResetNotice, type ResetNotice } from "@/server/accounts";
-import { cookieName } from "@/server/cookies";
+import { cookieName, isPutAway } from "@/server/cookies";
 import type { MemberCtx } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { getTwoFactor } from "@/server/two-factor";
@@ -23,7 +23,7 @@ const TWO_FACTOR = "/einstellungen/zwei-faktor";
 export async function LoginNotices({ ctx }: { ctx: MemberCtx }) {
   const { t, locale } = await getI18n();
   const [{ isOn, wasRemoved }, reset] = await Promise.all([getTwoFactor(ctx), getResetNotice(ctx)]);
-  const isLater = (await cookies()).get(cookieName("two_factor_later"))?.value === ctx.userId;
+  const isLater = isPutAway((await cookies()).get(cookieName("two_factor_later"))?.value, ctx.userId);
   const textOf = ({ createdBy, createdAt }: ResetNotice) => {
     const date = formatDate(createdAt, locale, { dateStyle: "medium", timeStyle: "short" });
     const origin = createdBy

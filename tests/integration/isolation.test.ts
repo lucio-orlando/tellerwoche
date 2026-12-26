@@ -536,7 +536,7 @@ const CHANGES: Call[] = [
 /** Exported functions that no table above calls, by the reason why that is enough. */
 const EXCEPTIONS = {
   "calculates with what it is given": [
-    "cookies challengeCookie", "cookies cookieName", "cookies expiredCookie", "cookies laterCookie", "cookies localeCookie",
+    "cookies challengeCookie", "cookies cookieName", "cookies expiredCookie", "cookies isPutAway", "cookies laterCookie", "cookies localeCookie",
     "cookies sessionCookies", "dishes isSameMeal", "foods readNewFood", "import/images toWebp", "import/resolve-lines aiProblemOf",
     "meal-choices choiceOf", "person-rows columnsOf", "person-rows goalsOf", "person-rows inHousehold",
     "plan eatersOf", "planned-meals figuresOf", "planned-meals linesOf", "planned-meals linesOfRecipe", "planned-meals snapshotOf", "planned-meals viewOf",

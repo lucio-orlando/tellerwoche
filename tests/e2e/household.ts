@@ -1,9 +1,13 @@
 import { hash } from "@node-rs/argon2";
 import { expect } from "@playwright/test";
-import { admin, member } from "./app";
+import { laterCookie } from "@/server/cookies";
+import { admin, APP_URL, AUTH_SECRET, member, SETUP_TOKEN } from "./app";
 import { db, emptyDatabase } from "./db";
 import type { Visit } from "./everywhere";
 import { failOnViolations } from "./policy";
+
+// The functions of the app run in this process too, and want to see complete settings.
+Object.assign(process.env, { APP_URL, SETUP_TOKEN, AUTH_SECRET });
 
 /** Anna, who is the administrator, Beat, and Mia, who has no login. Returns the ids of the people. */
 export async function createHousehold() {
@@ -37,7 +41,8 @@ export async function signIn({ page, t }: Screen, { email, password } = admin) {
   await page.goto("/login");
   const [user] = await db`select id from "user" where email = ${email}`;
   if (user) {
-    await page.context().addCookies([{ name: "two_factor_later", value: user.id as string, url: page.url(), httpOnly: true, sameSite: "Lax" }]);
+    const { name, value } = laterCookie(user.id as string);
+    await page.context().addCookies([{ name, value, url: page.url(), httpOnly: true, sameSite: "Lax" }]);
   }
   await page.getByLabel(t.fields.email).fill(email);
   await page.getByLabel(t.fields.password, { exact: true }).fill(password);

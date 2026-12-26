@@ -1,5 +1,7 @@
+import { createHmac } from "node:crypto";
 import { env } from "@/env";
 import type { Locale } from "@/i18n/locale";
+import { keysFor } from "./keys";
 import { ACCESS_TOKEN_SEC, CHALLENGE_SEC, type Tokens } from "./session";
 
 // Over https, the __Host- prefix keeps other subdomains from planting these cookies. Browsers only
@@ -36,8 +38,16 @@ export function sessionCookies({ access, refresh }: Tokens) {
 
 export const challengeCookie = (challenge: string) => cookie("login_challenge", challenge, CHALLENGE_SEC);
 
-/** Puts away the advice to turn on two-factor login, for this login in this browser and for three months. */
-export const laterCookie = (userId: string) => cookie("two_factor_later", userId, 90 * DAY_SEC);
+/**
+ * Puts away the advice to turn on two-factor login, for this login in this browser and for three months. It stays
+ * after signing out, so it does not say whose it is.
+ */
+export const laterCookie = (userId: string) => cookie("two_factor_later", laterMarks(userId)[0]!, 90 * DAY_SEC);
+
+export const isPutAway = (value: string | undefined, userId: string) => value !== undefined && laterMarks(userId).includes(value);
+
+const laterMarks = (userId: string) =>
+  keysFor("two-factor-later").map((key) => createHmac("sha256", key).update(userId).digest("base64url"));
 
 export const localeCookie = (locale: Locale) => cookie("locale", locale, YEAR_SEC);
 
