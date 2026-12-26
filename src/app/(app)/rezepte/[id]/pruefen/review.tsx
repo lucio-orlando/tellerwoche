@@ -73,16 +73,19 @@ export function Review({ recipe, foods, notice, nutrition }: ReviewProps) {
         ) : (
           ingredients.length > 0 && (
             <Section title={t.review.allDone} text={t.review.allDoneText} icon={CircleCheck}>
-              <div className="flex flex-wrap gap-3 *:grow">
-                {isPlannable && (
-                  <Link href={planHref(recipe.id)} className={buttonClass()}>
-                    <CalendarPlus className="size-5" aria-hidden="true" />
-                    {t.recipe.plan}
+              <div className="@container">
+                {/* With very large text, the words need all the room on a small phone. */}
+                <div className="flex flex-wrap gap-3 *:grow @max-[8rem]:[&_svg]:hidden">
+                  {isPlannable && (
+                    <Link href={planHref(recipe.id)} className={buttonClass()}>
+                      <CalendarPlus className="size-5" aria-hidden="true" />
+                      {t.recipe.plan}
+                    </Link>
+                  )}
+                  <Link href={`/rezepte/${recipe.id}`} className={buttonClass(isPlannable ? "secondary" : "primary")}>
+                    {t.review.toRecipe}
                   </Link>
-                )}
-                <Link href={`/rezepte/${recipe.id}`} className={buttonClass(isPlannable ? "secondary" : "primary")}>
-                  {t.review.toRecipe}
-                </Link>
+                </div>
               </div>
             </Section>
           )

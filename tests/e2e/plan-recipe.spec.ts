@@ -7,6 +7,7 @@ import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { cookbook, type RecipeName } from "./swiss-week";
+import { lookThrough } from "./views";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH" });
@@ -123,4 +124,15 @@ test("once all ingredients are checked, the recipe can be planned", async ({ pag
   await expect(page.getByRole("link", { name: t.review.toRecipe })).toHaveAttribute("href", recipeUrl);
   await link(page).click();
   await expect(sheet(page)).toHaveAccessibleName(/Älplermagronen/);
+});
+
+test("the end of the check stays inside a small phone with large text", async ({ page }) => {
+  await lookThrough(page, { name: "a very small phone with text at 200 %", width: 320, height: 568, text: 200 });
+  await page.goto(`${recipeUrl}/pruefen`);
+  await expect(link(page)).toBeVisible();
+  const edges = (name: string) => page.getByRole("link", { name, exact: true }).evaluate((button) => {
+    const [own, card] = [button.getBoundingClientRect(), button.closest("section")!.getBoundingClientRect()];
+    return own.left > card.left && own.right < card.right && card.right <= innerWidth;
+  });
+  for (const name of [t.recipe.plan, t.review.toRecipe]) expect(await edges(name)).toBe(true);
 });
