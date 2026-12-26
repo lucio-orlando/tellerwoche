@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { Answer, Question as QuestionData } from "@/server/quick-check";
 import { TextField } from "@/ui/text-field";
-import { amountText, occasionsText, roughText } from "../texts";
+import { amountText, occasionsText } from "../texts";
 import type { Given } from "./use-answers";
 
 type QuestionProps = { question: QuestionData; given: Given | undefined; onAnswer: (answer: Answer) => void };
@@ -47,7 +47,7 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
   const facts = [
     needed ? fill(texts.needed, { amount: amountText(needed, portions, i18n) }) : null,
     meals.length === 0 ? texts.regular : null,
-    last === null ? null : fill(texts.known, { amount: roughText(last, portions, i18n) }),
+    last === null ? null : fill(texts.known, { amount: amountText(last, portions, i18n) }),
   ].filter((fact) => fact !== null);
   // Without any amount, the meal is all that helps to judge what is enough.
   if (facts.length === 0) facts.push(occasionsText(meals, i18n));

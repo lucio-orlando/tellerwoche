@@ -56,7 +56,7 @@ export function plannedText({ plannedGrams, portions }: Row, i18n: I18n): string
 }
 
 /** Only the pieces, or else only the weight. */
-export const roughText = (grams: number, portions: readonly Portion[], i18n: I18n): string =>
+const roughText = (grams: number, portions: readonly Portion[], i18n: I18n): string =>
   displayRoughly(grams, portions, languageOf(i18n)).replaceAll(" ", NO_BREAK);
 
 /** Why something is on the list that no meal needs. */

@@ -467,6 +467,13 @@ test.describe("before a new list", () => {
     await expect(line(page, "Kartoffel")).not.toContainText("nachschauen");
   });
 
+  test("what is needed and what was there last can be compared", async ({ page }) => {
+    await page.goto("/einkauf/check");
+    const question = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Kartoffel", exact: true }) });
+    await expect(question).toContainText(/Gebraucht: \d+\sStück \(\d+\sg\)/);
+    await expect(question).toContainText(/Zuletzt ca\. \d+\sStück \(600\sg\)/);
+  });
+
   test("an earlier last day asks less, and an answer stays", async ({ page }) => {
     await page.goto("/einkauf/check");
     await say(page, "Kürbis", t.newList.none);
