@@ -30,6 +30,7 @@ const opBase = { opId: idInput, at: z.iso.datetime({ offset: true }) };
 const opInput = z.discriminatedUnion("kind", [
   z.object({ ...opBase, kind: z.literal("set_state"), itemId: idInput, state: z.enum(ITEM_STATES) }),
   z.object({ ...opBase, kind: z.literal("add_manual"), itemId: idInput, listId: idInput, text: oneLine(MAX_ITEM_TEXT) }),
+  z.object({ ...opBase, kind: z.literal("remove_manual"), itemId: idInput }),
   z.object({ ...opBase, kind: z.literal("scan"), barcode: z.string().max(MAX_BARCODE) }),
 ]);
 type Op = z.infer<typeof opInput>;
@@ -79,6 +80,8 @@ function apply(tx: Transaction, ctx: MemberCtx, op: Op): Promise<void> {
       return setState(tx, ctx, op);
     case "add_manual":
       return addManual(tx, ctx, op);
+    case "remove_manual":
+      return removeManual(tx, ctx, op);
     case "scan":
       throw new Rejected();
   }
@@ -86,9 +89,11 @@ function apply(tx: Transaction, ctx: MemberCtx, op: Op): Promise<void> {
 
 type ItemRow = typeof shoppingItem.$inferSelect;
 
+const ownItem = (ctx: MemberCtx, id: string) => and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, id));
+
 /** The item can be on a closed list, on a phone that has not noticed yet. */
 async function setState(tx: Transaction, ctx: MemberCtx, { itemId, state }: Extract<Op, { kind: "set_state" }>) {
-  const isItem = and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, itemId));
+  const isItem = ownItem(ctx, itemId);
   const [item] = await tx.select().from(shoppingItem).where(isItem);
   // Whoever asks cannot tell whether it was never there, or belongs to others.
   if (!item) throw new Rejected();
@@ -144,4 +149,13 @@ async function addManual(tx: Transaction, ctx: MemberCtx, { itemId, listId, text
       section: "sonstiges", state: "needed", origin: "manual", mealIds: [],
     })
     .onConflictDoNothing();
+}
+
+/**
+ * Of any list, ticked or not. One that is gone already is what was asked for. An item of the plan would only
+ * come back with the next calculation.
+ */
+async function removeManual(tx: Transaction, ctx: MemberCtx, { itemId }: Extract<Op, { kind: "remove_manual" }>) {
+  const [removed] = await tx.delete(shoppingItem).where(ownItem(ctx, itemId)).returning({ origin: shoppingItem.origin });
+  if (removed?.origin === "plan") throw new Rejected();
 }
