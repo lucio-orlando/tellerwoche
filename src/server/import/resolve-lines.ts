@@ -1,9 +1,12 @@
-import { isBackedBy } from "@/domain/ingredient-line";
+import { type Amount, isSameAmount, type ReadLine, readLine } from "@/domain/ingredient-line";
+import { hasNoValues } from "@/domain/nutrition";
+import { isShortName } from "@/domain/food-words";
 import { AiLimitError, AiUnavailableError } from "../ai/errors";
 import type { RecipeAi, SplitLine } from "../ai/provider";
 import type { MemberCtx } from "../ctx";
-import { type Match, matchFood } from "../foods";
-import { findAnswers, type NewLine } from "../recipes";
+import { getFoods, type Match, matchFood, type WeighedFood } from "../foods";
+import { type Memory, recall } from "../recipe-memory";
+import type { NewLine } from "../recipes";
 import { createQueue } from "./queue";
 
 /** Why the AI did not help: there is no key, it gave no answer, or what is allowed is used up. */
@@ -29,21 +32,29 @@ export type KnownParts = Map<number, SplitLine>;
 /** A long recipe must not take all connections to the database. */
 const inTurn = createQueue({ atOnce: 4, waiting: 1000 });
 
+type Options = {
+  /** Without them, the AI is asked. */
+  known?: KnownParts;
+  /** Lines that may not stand like this in the recipe, by their index. They are never certain. */
+  doubted?: ReadonlySet<number>;
+};
+
 /**
- * Turns the lines of a recipe into ingredients, in their order: with what the household has answered for
- * the same line before, then with the parts that are known, and the rest with one request to the AI.
- * If that fails, `error` says why, and the lines stay open for a person.
+ * Turns the lines of a recipe into ingredients, in their order: those that the household has answered
+ * without AI, then those whose parts are known, and the rest with one request. If that fails, `error`
+ * says why, and the lines stay open for a person.
  */
 export async function resolveLines(
   ctx: MemberCtx,
   originalLines: string[],
   ai: RecipeAi | null,
-  known: KnownParts = new Map(),
+  { known = new Map(), doubted }: Options = {},
 ): Promise<{ lines: NewLine[]; error?: unknown }> {
-  const answers = await findAnswers(ctx, [...new Set(originalLines)]);
+  const read = new Map(originalLines.map((text) => [text, readLine(text)]));
+  const memory = await recall(ctx, read);
   const unread = originalLines
     .map((text, index) => ({ index, text }))
-    .filter(({ index, text }) => !answers.has(text) && !known.has(index));
+    .filter(({ index, text }) => !known.has(index) && !isAnswered(text, read.get(text)!, memory));
   const parts = new Map(known);
   let error: unknown;
   try {
@@ -53,30 +64,82 @@ export async function resolveLines(
     aiProblemOf(reason);
     error = reason;
   }
-  const lines = await Promise.all(
-    originalLines.map(async (text, index) => answers.get(text) ?? (await toLine(ctx, text, parts.get(index)))),
+  const matched = await Promise.all(
+    originalLines.map((text, index) => matchLine(ctx, read.get(text)!, parts.get(index), memory)),
   );
+  const foods = await getFoods(ctx, [...new Set(matched.flatMap(({ match }) => match?.foodId ?? []))]);
+  const lines = matched.map((found, index) => {
+    const originalLine = originalLines[index]!;
+    const line = toIngredient(originalLine, found, foods.get(found.match?.foodId ?? ""), memory);
+    return doubted?.has(index) && line.status !== "unresolved" ? { ...line, uncertain: true } : line;
+  });
   return { lines, error };
 }
 
-async function toLine(ctx: MemberCtx, originalLine: string, parts: SplitLine | undefined): Promise<NewLine> {
-  const { quantity = null, unit = null, foodName = null, note = null, kind = "food" } = parts ?? {};
-  const line = { originalLine, quantity, unit, foodWord: foodName, note };
-  if (kind === "not_food") {
-    return { ...line, foodWord: null, foodId: null, status: "ignored", uncertain: isDoubtful(line, null) };
-  }
-  const match = foodName ? await inTurn(() => matchFood(ctx, foodName)) : null;
-  if (!match && kind === "food") return { ...line, foodId: null, status: "unresolved", uncertain: false };
-  const status = kind === "food" ? "ok" : "to_taste";
-  return { ...line, foodId: match?.foodId ?? null, status, uncertain: isDoubtful(line, match) };
+/** Whether nobody has to be asked: the household knows the food, and the amount stands in the line. */
+const isAnswered = (text: string, line: ReadLine, memory: Memory): boolean =>
+  memory.answerOf(text) !== undefined || (memory.foodOf(line) !== undefined && line.hasAmount && line.isClear);
+
+type Found = {
+  line: ReadLine;
+  parts: SplitLine | undefined;
+  match: Match;
+  /** Whether everything that the line says about the food is part of what we or the household know. */
+  isFoodSure: boolean;
+};
+
+async function matchLine(ctx: MemberCtx, line: ReadLine, parts: SplitLine | undefined, memory: Memory): Promise<Found> {
+  const confirmed = memory.foodOf(line);
+  if (confirmed) return { line, parts, match: { foodId: confirmed, confidence: "confirmed" }, isFoodSure: true };
+  if (!parts) return { line, parts, match: null, isFoodSure: false };
+  const [own, guess] = await inTurn(async () => [
+    await exactMatch(ctx, line),
+    parts.foodName ? await matchFood(ctx, parts.foodName) : null,
+  ]);
+  return { line, parts, match: own ?? guess, isFoodSure: own !== null && own.foodId === guess?.foodId };
 }
 
+async function exactMatch(ctx: MemberCtx, { name, plainName }: ReadLine): Promise<Match> {
+  for (const words of new Set([name, plainName])) {
+    const match = isShortName(words) ? await matchFood(ctx, words) : null;
+    if (isKnown(match)) return match;
+  }
+  return null;
+}
+
+const isKnown = (match: Match) => match !== null && match.confidence !== "fuzzy";
+
 /**
- * Whether a person has to look at it: if the food is only similar, or the AI read something that does
- * not stand in the line. Leaving out a line with an amount is doubtful too, as nobody would miss it.
+ * Certain is only what a person has confirmed, or a reading that leaves out nothing in the line. All
+ * else is a suggestion, as one question too many does less harm than one wrong value.
  */
-function isDoubtful(line: Pick<NewLine, "originalLine" | "quantity" | "unit" | "foodWord">, match: Match): boolean {
-  if (match?.confidence === "fuzzy") return true;
-  const foodName = match?.confidence === "exact" ? (line.foodWord ?? "") : "";
-  return !isBackedBy(line.originalLine, { ...line, foodName });
+function toIngredient(originalLine: string, found: Found, food: WeighedFood | undefined, memory: Memory): NewLine {
+  const { line, parts, match, isFoodSure } = found;
+  const { foodName = null, note = null, kind = "food" } = parts ?? {};
+  const open = { originalLine, quantity: null, unit: null, foodWord: foodName, foodId: null, note, uncertain: false };
+  const foodId = match?.foodId ?? null;
+
+  const answer = memory.answerOf(originalLine);
+  if (answer) return { ...open, status: answer.status, foodId: answer.status === "ignored" ? null : (foodId ?? answer.foodId) };
+  if (kind === "not_food" && (line.isNoFood || !isKnown(match))) {
+    return { ...open, foodWord: null, status: "ignored", uncertain: !line.isNoFood };
+  }
+  const { quantity, unit, isSure } = amountOf(line, parts, isKnown(match));
+  const isRead = foodName !== null || match?.confidence === "confirmed";
+  if (kind === "food" && !(match && isRead)) return { ...open, quantity, unit, status: "unresolved" };
+
+  const isNothing = food !== undefined && hasNoValues(food.per100g);
+  // Whoever adds 20 g of butter "to taste" still adds butter.
+  const isCounted = kind === "food" || (line.hasAmount && match !== null);
+  const isCertain = isFoodSure && (isCounted ? kind === "food" && (isSure || isNothing) : kind === "to_taste" && isNothing);
+  return { ...open, quantity, unit, foodId, status: isCounted ? "ok" : "to_taste", uncertain: !isCertain };
+}
+
+/** The amount of the line itself. What the AI read is only taken where the line can be understood in several ways. */
+function amountOf(line: ReadLine, parts: SplitLine | undefined, isKnownFood: boolean): Amount & { isSure: boolean } {
+  const { quantity, unit } = line;
+  if (!line.hasAmount) return { quantity: null, unit: null, isSure: true };
+  const isBacked = !parts || line.amounts.some((amount) => isSameAmount(amount, parts));
+  if (line.isClear && (isKnownFood || isBacked)) return { quantity, unit, isSure: isBacked };
+  return parts?.quantity ? { quantity: parts.quantity, unit: parts.unit, isSure: false } : { quantity, unit, isSure: false };
 }

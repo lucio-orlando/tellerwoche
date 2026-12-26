@@ -19,8 +19,11 @@ export function sumLines(lines: Line[]): Total {
   return addTotals(lines.filter(({ status }) => status === "ok").map(totalOf));
 }
 
+/** Such as salt. However much of it there is, it adds nothing, so nobody has to weigh it. */
+export const hasNoValues = (per100g: Macros): boolean => Object.values(per100g).every((value) => value === 0);
+
 function totalOf({ grams, per100g }: Line): Total {
-  if (per100g !== null && Object.values(per100g).every((value) => value === 0)) return NOTHING;
+  if (per100g !== null && hasNoValues(per100g)) return NOTHING;
   if (grams === null || !isAmount(grams) || per100g === null) return { ...NOTHING, missing: 1 };
   return { macros: times(per100g, grams / 100), missing: 0 };
 }

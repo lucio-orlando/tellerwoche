@@ -98,12 +98,20 @@ export async function matchFood(ctx: MemberCtx, name: string): Promise<Match> {
 }
 
 async function confirmedMatch(ctx: MemberCtx, name: string): Promise<Match> {
-  if (name.length > MAX_WORDING_LENGTH) return null;
-  const [found] = await db
-    .select({ foodId: foodName.foodId })
+  const foodId = (await findConfirmedNames(ctx, [name])).get(name);
+  return foodId ? { foodId, confidence: "confirmed" } : null;
+}
+
+/** What the household has confirmed for these names, by name. */
+export async function findConfirmedNames(ctx: MemberCtx, names: string[]): Promise<Map<string, string>> {
+  const wordings = new Map(names.filter((name) => name.length <= MAX_WORDING_LENGTH).map((name) => [name, wordingOf(name)]));
+  if (wordings.size === 0) return new Map();
+  const rows = await db
+    .select()
     .from(foodName)
-    .where(and(eq(foodName.householdId, ctx.householdId), eq(foodName.wording, wordingOf(name))));
-  return found ? { ...found, confidence: "confirmed" } : null;
+    .where(and(eq(foodName.householdId, ctx.householdId), inArray(foodName.wording, [...wordings.values()])));
+  const foodOf = new Map(rows.map(({ wording, foodId }) => [wording, foodId]));
+  return new Map([...wordings].flatMap(([name, wording]) => (foodOf.has(wording) ? [[name, foodOf.get(wording)!]] : [])));
 }
 
 /** Null if the word is known to mean no food that we have, and undefined if nobody knows it. */

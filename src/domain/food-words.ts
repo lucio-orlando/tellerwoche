@@ -72,6 +72,9 @@ export const plainWords = (text: string) =>
 export const MAX_WORDING_LENGTH = MAX_LENGTH;
 export const wordingOf = (name: string) => allWords(name).join(" ");
 
+/** Whether a name is compared as a whole. Of a longer one, only the first words are. */
+export const isShortName = (name: string) => name.length <= MAX_LENGTH && allWords(name).length <= MAX_WORDS;
+
 /**
  * Ends of names that make them a dish, whatever stands before. "Dill-Sauce" is no dill, which would even
  * count as nothing.

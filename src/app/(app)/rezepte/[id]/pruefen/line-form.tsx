@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { readAmount, readLine } from "@/domain/ingredient-line";
+import { hasNoValues } from "@/domain/nutrition";
 import { GRAMS, type Quantity, toGrams, type Unit, UNITS } from "@/domain/units";
 import type { FormState } from "@/forms/form-state";
 import { amountText, writeAmount } from "@/i18n/amount";
@@ -39,7 +40,7 @@ export function LineForm({ line, food, onFood, canRename, state, isPending, onSu
   const [isWeighing, setIsWeighing] = useState(false);
   const amount = readAmount(quantity) ?? null;
   const known = food && toGrams(amount, unit, food.portions);
-  const needsWeight = food !== null && !isWithoutValues(food) && (isWeighing || known === null) && !isMetric(amount, unit);
+  const needsWeight = food !== null && !hasNoValues(food.per100g) && (isWeighing || known === null) && !isMetric(amount, unit);
 
   const message = state.error && t.errors[state.error];
   const wrong = state.fields ?? (state.error === "foodMissing" ? ["food"] : []);
@@ -126,6 +127,3 @@ export function LineForm({ line, food, onFood, canRename, state, isPending, onSu
 }
 
 const isMetric = (amount: Quantity, unit: Unit | null) => amount !== null && GRAMS[unit ?? "stueck"] !== undefined;
-
-/** Such as salt. However much of it there is, it adds nothing, so nobody has to weigh it. */
-const isWithoutValues = ({ per100g }: FoodOption) => Object.values(per100g).every((value) => value === 0);

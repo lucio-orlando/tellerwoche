@@ -1,17 +1,17 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { INGREDIENT_STATUSES, recipe, recipeIngredient } from "@/db/schema/recipes";
-import { MAX_WORDING_LENGTH, wordingOf } from "@/domain/food-words";
-import { MAX_AMOUNT, readLine } from "@/domain/ingredient-line";
+import { MAX_AMOUNT } from "@/domain/ingredient-line";
 import { type Line, scale, sumLines, type Total } from "@/domain/nutrition";
 import { GRAMS, type Portion, type Quantity, toGrams, type Unit, UNITS } from "@/domain/units";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
-import { confirmFoodName, getFoods, getPortions, savePortion, visibleFood, type WeighedFood } from "./foods";
+import { getFoods, getPortions, savePortion, visibleFood, type WeighedFood } from "./foods";
 import { idInput } from "./ids";
 import { tidyLines } from "./import/html";
 import { INGREDIENTS, MAX_TITLE, STEPS } from "./import/json-ld";
+import { rememberFood } from "./recipe-memory";
 import type { Transaction } from "./session";
 
 export type IngredientStatus = (typeof INGREDIENT_STATUSES)[number];
@@ -171,7 +171,7 @@ async function setArchived(ctx: MemberCtx, id: string, archivedAt: Date | null) 
 
 /**
  * A person's answer to a line, or a new line at the end. The answer is certain from then on, and
- * the household remembers it: the food for the word in the line, and `grams`, the weight of the whole
+ * the household remembers it: the food for its name in the line, and `grams`, the weight of the whole
  * amount, for one unit of the food. New recipes use the food, and all recipes the weight. Lines of other
  * recipes keep their food.
  */
@@ -188,9 +188,8 @@ export async function saveIngredient(ctx: MemberCtx, recipeId: string, input: In
     const line = { quantity, unit, foodId, status, uncertain: false };
     const saved = based.id
       ? await changeLine(tx, ctx, ownId, based, { ...line, originalLine })
-      : await addLine(tx, ctx, ownId, { ...line, originalLine, foodWord: nameIn(originalLine), note: null });
-    const word = saved.foodWord?.slice(0, MAX_WORDING_LENGTH) ?? "";
-    if (foodId && wordingOf(word)) await confirmFoodName(ctx, word, foodId, tx);
+      : await addLine(tx, ctx, ownId, { ...line, originalLine, foodWord: null, note: null });
+    if (foodId) await rememberFood(ctx, saved.originalLine, foodId, tx);
     if (foodId && portion) await savePortion(ctx, foodId, portion.unit, portion.grams, tx);
     return saved.id;
   });
@@ -209,24 +208,6 @@ export async function removeIngredient(
     .where(and(target, eq(recipeIngredient.version, based.version)))
     .returning({ id: recipeIngredient.id });
   if (removed.length === 0) await refuseLine(db, target);
-}
-
-/** What people of this household have answered before, by the wording of the line. The last answer counts. */
-export async function findAnswers(ctx: MemberCtx, originalLines: string[]): Promise<Map<string, NewLine>> {
-  if (originalLines.length === 0) return new Map();
-  const rows = await db
-    .selectDistinctOn([recipeIngredient.originalLine])
-    .from(recipeIngredient)
-    .where(
-      and(
-        eq(recipeIngredient.householdId, ctx.householdId),
-        inArray(recipeIngredient.originalLine, originalLines),
-        isNotNull(recipeIngredient.editedAt),
-        ne(recipeIngredient.status, "unresolved"),
-      ),
-    )
-    .orderBy(recipeIngredient.originalLine, desc(recipeIngredient.editedAt), recipeIngredient.id);
-  return new Map(rows.map((row) => [row.originalLine, lineOf(row)]));
 }
 
 /** Lines that are still open and that no person has touched, by their ID. */
@@ -264,7 +245,7 @@ function withWeight(answer: Answer): Answer {
 }
 
 type LineChange = Omit<NewLine, "note" | "foodWord">;
-type SavedLine = { id: string; foodWord: string | null };
+type SavedLine = { id: string; originalLine: string };
 
 async function changeLine(
   tx: Transaction,
@@ -280,16 +261,14 @@ async function changeLine(
     .where(and(target, eq(recipeIngredient.version, version)))
     .returning();
   if (!changed) return refuseLine(tx, target);
-  const foodWord = changed.foodWord ?? nameIn(changed.originalLine);
   // What a website wrote stays for good. In a recipe of one's own, a typing error may go.
   const [own] = await tx
     .select({ id: recipe.id })
     .from(recipe)
     .where(and(eq(recipe.id, recipeId), isNull(recipe.sourceUrl)));
-  if (!own || originalLine === changed.originalLine) return { id, foodWord };
-  const renamed = { originalLine, foodWord: nameIn(originalLine) };
-  await tx.update(recipeIngredient).set(renamed).where(target);
-  return { id, foodWord: renamed.foodWord };
+  if (!own || originalLine === changed.originalLine) return changed;
+  await tx.update(recipeIngredient).set({ originalLine, foodWord: null, note: null }).where(target);
+  return { id, originalLine };
 }
 
 async function addLine(tx: Transaction, ctx: MemberCtx, recipeId: string, line: NewLine): Promise<SavedLine> {
@@ -301,7 +280,7 @@ async function addLine(tx: Transaction, ctx: MemberCtx, recipeId: string, line: 
     .insert(recipeIngredient)
     .values({ householdId: ctx.householdId, recipeId, position: next, ...columnsOf(line), editedAt: new Date() })
     .returning({ id: recipeIngredient.id });
-  return { id: added!.id, foodWord: line.foodWord };
+  return { id: added!.id, originalLine: line.originalLine };
 }
 
 /** What one unit weighs, if the answer says something new about it. */
@@ -314,8 +293,6 @@ async function newPortion(ctx: MemberCtx, foodId: string, answer: Answer): Promi
   if (known !== null && Math.abs(known - grams) < 0.001) return null;
   return { unit, grams: grams / ((quantity.min + quantity.max) / 2) };
 }
-
-const nameIn = (line: string) => readLine(line).name || null;
 
 type LineRow = typeof recipeIngredient.$inferSelect;
 

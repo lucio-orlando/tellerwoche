@@ -161,18 +161,18 @@ describe("a page with recipe data", () => {
     expect(recipe.total).toEqual({ macros: { kcal: 0, protein: 0, fat: 0, carbs: 0 }, missing: 5 });
   });
 
-  test("lines that the household has answered need no AI", async () => {
+  test("lines whose food the household has confirmed need no AI, and keep their own amount", async () => {
     const first = await imported(importPage());
     const [leek, mince] = first.recipe.ingredients;
-    await saveIngredient(home, first.recipeId as string, { ...mince!, foodId: await idOf("Rindshackfleisch"), quantity: one(250), unit: "g" });
-    await saveIngredient(home, first.recipeId as string, { ...leek!, status: "ok" });
+    await saveIngredient(home, first.recipe.id, { ...mince!, foodId: await idOf("Rindshackfleisch"), quantity: one(250), unit: "g" });
+    await saveIngredient(home, first.recipe.id, { ...leek!, status: "ok" });
 
     const ai = listening(fakeAi({ lines: LINES }));
     const second = await imported(importPage(ai));
     expect(ai.asked).toEqual(["2 dl Rahm", "Salz", "Backpapier"]);
     expect(second.recipe.ingredients).toMatchObject([
-      { foodName: "Lauch", note: "in Ringen", uncertain: false },
-      { foodName: "Rindshackfleisch", quantity: one(250), uncertain: false },
+      { foodName: "Lauch", quantity: one(500), uncertain: false },
+      { foodName: "Rindshackfleisch", quantity: one(300), uncertain: false },
       {}, {}, {},
     ]);
     const others = listening(fakeAi({ lines: LINES }));

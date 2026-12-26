@@ -105,7 +105,7 @@ export async function retrySplit(ctx: MemberCtx, recipeId: string, ai = getAi(ct
   );
   const work = async () => {
     const texts = open.map(([, { originalLine }]) => originalLine);
-    const { lines, error } = await resolveLines(ctx, texts, ai, known);
+    const { lines, error } = await resolveLines(ctx, texts, ai, { known });
     const read = lines.flatMap((line, index) =>
       line.status === "unresolved" && !line.foodWord ? [] : [[open[index]![0], line] as const],
     );
@@ -189,7 +189,7 @@ async function store(
 ): Promise<ImportResult> {
   const picture = imageUrl ? keepPicture(ctx, imageUrl, fetch) : null;
   try {
-    const { lines, error } = await resolveLines(ctx, ingredientLines, ai, known);
+    const { lines, error } = await resolveLines(ctx, ingredientLines, ai, { known });
     const recipeId = await createRecipe(ctx, { ...recipe, imageId: await picture }, lines);
     return { recipeId, ...(error !== undefined && { ai: aiProblemOf(error) }) };
   } catch (error) {

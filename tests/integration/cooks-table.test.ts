@@ -1,0 +1,147 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { and, eq, isNull } from "drizzle-orm";
+import foods from "../../data/foods.json";
+import { db } from "@/db/client";
+import { food } from "@/db/schema/foods";
+import { household } from "@/db/schema/people";
+import { type FoodData, seedFoods } from "@/db/seed-foods";
+import type { Quantity } from "@/domain/units";
+import { fakeAi } from "@/server/ai/fake";
+import type { SplitLine } from "@/server/ai/provider";
+import type { MemberCtx } from "@/server/ctx";
+import { writeRecipe } from "@/server/import/import-recipe";
+import { getRecipe, type IngredientView, saveIngredient } from "@/server/recipes";
+import { startDatabase } from "./auth-helpers";
+import { COOKS_TABLE, type Reading } from "./cooks-table";
+
+const NOBODY = "00000000-0000-4000-8000-000000000000";
+let database: Awaited<ReturnType<typeof startDatabase>>;
+let home: MemberCtx;
+
+beforeAll(async () => {
+  database = await startDatabase();
+  await seedFoods(foods as FoodData);
+});
+afterAll(() => database.stop());
+beforeEach(async () => {
+  await db.delete(household);
+  const [added] = await db.insert(household).values({ name: "Zuhause" }).returning();
+  home = { userId: NOBODY, personId: NOBODY, sessionId: NOBODY, role: "member", locale: null, householdId: added!.id };
+});
+
+const toQuantity = (amount: Reading[0]): Quantity => {
+  const [min, max = min] = [amount].flat();
+  return min == null ? null : { min, max: max! };
+};
+const partsOf = ([amount, unit, foodName, note = null, kind = "food"]: Reading): Omit<SplitLine, "index"> => ({
+  quantity: toQuantity(amount), unit, foodName, note, kind,
+});
+
+/** The recipe that a household gets for these lines, if the AI answers like this. */
+async function read(...lines: [line: string, ai: Reading][]) {
+  const ai = fakeAi({ lines: Object.fromEntries(lines.map(([line, reading]) => [line, partsOf(reading)])) });
+  const input = { title: "Rezept", servings: 4, ingredientLines: lines.map(([line]) => line), steps: [] };
+  const result = await writeRecipe(home, input, { fetch: () => Promise.reject(new Error("No page here")), ai });
+  if (!("recipeId" in result)) throw new Error(JSON.stringify(result));
+  return getRecipe(home, result.recipeId);
+}
+const readOne = async (line: string, ai: Reading) => (await read([line, ai])).ingredients[0]!;
+
+function stored({ status, quantity, unit, foodName }: IngredientView): string {
+  if (status === "ignored" || status === "unresolved") return status;
+  if (status === "to_taste") return `to taste: ${foodName}`;
+  const amount = quantity && [...new Set([quantity.min, quantity.max])].join("-");
+  return [amount, unit !== "stueck" || foodName === "Butter" ? unit : null, foodName].filter((part) => part !== null).join(" ");
+}
+
+const idOf = async (name: string) =>
+  (await db.select({ id: food.id }).from(food).where(and(eq(food.name, name), isNull(food.householdId))))[0]!.id;
+
+test.each(COOKS_TABLE)("%j, read as %j, is %j: %s", async (line, ai, expected, answer) => {
+  const found = await readOne(line, ai);
+  expect([stored(found), found.uncertain ? "ask" : "sure"]).toEqual([expected, answer]);
+});
+
+describe("what a household has answered", () => {
+  type Answer = Partial<{ food: string; amount: number; unit: IngredientView["unit"]; status: IngredientView["status"]; grams: number }>;
+  /** Reads a line in a recipe of its own and answers it, by default by accepting the suggestion. */
+  async function answered(line: string, ai: Reading, { food: name, amount, status = "ok", ...change }: Answer = {}) {
+    const recipe = await read([line, ai]);
+    const found = recipe.ingredients[0]!;
+    await saveIngredient(home, recipe.id, {
+      ...found, ...change, status,
+      grams: change.grams ?? null,
+      foodId: name ? await idOf(name) : found.foodId,
+      quantity: amount === undefined ? found.quantity : toQuantity(amount),
+    });
+  }
+  const next = async (line: string, ai: Reading) => {
+    const found = await readOne(line, ai);
+    return `${stored(found)}, ${found.uncertain ? "ask" : "sure"}`;
+  };
+
+  test("a changed amount was a wish for one recipe", async () => {
+    await answered("4 EL Olivenöl", [4, "el", "Olivenöl"], { amount: 2 });
+    await answered("200 g Butter", [200, "g", "Butter"], { amount: 100 });
+    expect(await next("4 EL Olivenöl", [4, "el", "Olivenöl"])).toBe("4 el Olivenöl, sure");
+    expect(await next("200 g Butter", [200, "g", "Butter"])).toBe("200 g Butter, sure");
+  });
+
+  test("the weight of one pack is not that of another", async () => {
+    await answered("1 Packung Mehl (1 kg)", [1, "packung", "Mehl"], { amount: 1, unit: "packung", grams: 1000 });
+    expect(await next("1 Packung Mehl (500 g)", [1, "packung", "Mehl"])).toBe("500 g Mehl, sure");
+    expect(await next("1 Packung Mehl (1 kg)", [1, "packung", "Mehl"])).toBe("1 kg Mehl, sure");
+  });
+
+  test("not to count something with an amount is no rule for other recipes", async () => {
+    await answered("2 dl Rahm", [2, "dl", "Rahm"], { status: "ignored" });
+    await answered("30 g Butter", [30, "g", "Butter"], { status: "to_taste" });
+    expect(await next("2 dl Rahm", [2, "dl", "Rahm"])).toBe("2 dl Vollrahm, sure");
+    expect(await next("30 g Butter", [30, "g", "Butter"])).toBe("30 g Butter, sure");
+  });
+
+  test("without an amount, the same line keeps its answer until somebody changes it", async () => {
+    const butter: Reading = [null, null, "Butter", null, "to_taste"];
+    await answered("Butter für die Form", butter, { status: "to_taste" });
+    await answered("Deko nach Wahl", [null, null, null, null, "not_food"], { status: "ignored" });
+    expect(await next("Butter für die Form", [null, null, null])).toBe("to taste: Butter, sure");
+    expect(await next("Deko nach Wahl", [null, null, null])).toBe("ignored, sure");
+    expect(await next("Butter zum Bestreichen", butter)).toBe("to taste: Butter, ask");
+    await answered("Butter für die Form", butter, { amount: 10, unit: "g" });
+    expect(await next("Butter für die Form", butter)).toBe("to taste: Butter, ask");
+  });
+
+  test("a corrected food is remembered for the name in the line, not for what the AI called it", async () => {
+    await answered("400 g Butternuss", [400, "g", "Butter"], { food: "Kürbis" });
+    expect(await next("250 g Butter", [250, "g", "Butter"])).toBe("250 g Butter, sure");
+    expect(await next("1 kg Butternuss, gewürfelt", [1, "kg", "Butter"])).toBe("1 kg Kürbis, sure");
+  });
+
+  test("the last answer counts everywhere", async () => {
+    const mince = (grams: number): Reading => [grams, "g", "Hackfleisch"];
+    await answered("300 g Hackfleisch", mince(300));
+    expect(await next("800 g Hackfleisch", mince(800))).toBe("800 g Rindshackfleisch, sure");
+    await answered("500 g Hackfleisch", mince(500), { food: "Linsen" });
+    expect(await next("300 g Hackfleisch", mince(300))).toBe("300 g Linsen, sure");
+  });
+
+  test("a confirmed food is still only suggested where the line calls it differently", async () => {
+    await answered("1 dl Rahm", [1, "dl", "Rahm"]);
+    await answered("1 Knoblauch", [1, null, "Knoblauch"]);
+    expect(await next("2 dl Soja Cuisine", [2, "dl", "Rahm"])).toBe("2 dl Vollrahm, ask");
+    expect(await next("2 cloves garlic", [2, "zehe", "Knoblauch"])).toBe("2 zehe Knoblauch, ask");
+  });
+
+  test("a word in another language is certain once it is confirmed itself", async () => {
+    await answered("2 cloves garlic, minced", [2, "zehe", "Knoblauch"]);
+    expect(await next("4 garlic cloves", [4, "stueck", "Knoblauch"])).toBe("4 zehe Knoblauch, sure");
+    expect(await next("4 dientes de ajo", [4, "zehe", "Knoblauch"])).toBe("4 zehe Knoblauch, ask");
+  });
+
+  test("a second amount stays a question, even if the food is known", async () => {
+    await answered("100 g Butter und 200 g Zucker", [100, "g", "Butter"]);
+    expect(await next("100 g Butter und 200 g Zucker", [100, "g", "Butter"])).toBe("100 g Butter, ask");
+    await answered("2 Dosen Pelati (400 g)", [2, "dose", "Pelati"], { amount: 800, unit: "g" });
+    expect(await next("2 Dosen Pelati (400 g)", [2, "dose", "Pelati"])).toBe("2 dose Pelati, ask");
+  });
+});

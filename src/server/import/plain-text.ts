@@ -1,4 +1,4 @@
-import { readLine } from "@/domain/ingredient-line";
+import { startsWithAmount } from "@/domain/ingredient-line";
 import { cut, tidyLines } from "./html";
 import { INGREDIENTS, MAX_TITLE, type RawRecipe, STEPS } from "./json-ld";
 import { parseServings } from "./servings";
@@ -49,7 +49,7 @@ export function readPlainText(text: string): RawRecipe | null {
 const findHeading = (lines: string[], heading: RegExp) =>
   lines.findIndex((line) => line.length <= MAX_HEADING && heading.test(line));
 
-const isIngredient = (line: string) => !isStep(line) && (BULLET.test(line) || readLine(line).quantity !== null);
+const isIngredient = (line: string) => !isStep(line) && (BULLET.test(line) || startsWithAmount(line));
 
 const isStep = (line: string) => STEP_NUMBER.test(line) || (line.length >= MIN_SENTENCE && /[.!]$/.test(line));
 

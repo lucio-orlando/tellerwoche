@@ -50,11 +50,11 @@ export const recipeIngredient = pgTable(
     position: integer("position").notNull(),
     /** As the recipe has it. Everything below is what the app or a person makes of it. */
     originalLine: text("original_line").notNull(),
-    /** The amount as given, never converted or rounded. A single amount has the same number twice. */
+    /** What the line says all in all: 800 g for "2 Dosen à 400 g". A single amount has the same number twice. */
     quantityMin: doublePrecision("quantity_min"),
     quantityMax: doublePrecision("quantity_max"),
     unit: text("unit", { enum: UNITS }),
-    /** What the line calls the food. An answer is remembered for this word. */
+    /** What the AI called the food. Empty as long as nobody has read the line. */
     foodWord: text("food_word"),
     foodId: uuid("food_id").references(() => food.id, { onDelete: "set null" }),
     note: text("note"),
@@ -67,7 +67,7 @@ export const recipeIngredient = pgTable(
   },
   (table) => [
     index().on(table.recipeId, table.position),
-    // To find what was answered for the same line in another recipe.
+    // To find how the same line was answered in another recipe.
     index().on(table.householdId, table.originalLine),
     index().on(table.foodId),
     check("recipe_ingredient_quantity", sql`(${table.quantityMin} is null) = (${table.quantityMax} is null)`),

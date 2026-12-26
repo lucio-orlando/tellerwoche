@@ -1,8 +1,9 @@
-import { plainWords, withoutUmlauts } from "./food-words";
-import type { Quantity, Unit } from "./units";
+import { isNoFood, kindsOf } from "./line-words";
+import { type Measure, isMeasureWord, measureOf } from "./measures";
+import { GRAMS, MILLILITRES, type Quantity, type Unit } from "./units";
 
-// Reads the plain part of an ingredient line without AI: an amount at its start, a unit and a name. It
-// fills in what a person then checks, and tells whether a line really says what the AI read in it.
+// Reads an ingredient line without AI: every amount in it, and all words that matter. What the app may
+// take for certain depends on that, as only a reading that leaves nothing out can be.
 
 const MAX_LENGTH = 500;
 export const MAX_AMOUNT = 100_000;
@@ -19,32 +20,10 @@ const SIGNS = Object.keys(FRACTIONS).join("");
 const NUMBER = String.raw`(?:\d{1,3} \d{1,2}[/⁄]\d{1,2}|\d{1,2}[/⁄]\d{1,2}|(?:\d{1,3}(?:[’']\d{3})+|\d{1,6})(?:[.,]\d{1,2}| ?[${SIGNS}])?|[${SIGNS}])(?![.,’'/⁄]?[\d${SIGNS}])`;
 const AMOUNT = String.raw`(${NUMBER})(?: ?(?:[-‐-―−]|bis|oder|to|or|a|à|o) ?(${NUMBER}))?`;
 const TYPED = new RegExp(`^${AMOUNT}$`, "iu");
-/** With the word after it. "2 x 200 g" is no "2". */
-const START = new RegExp(String.raw`^(?:(?:ca\.?|circa|etwa|about|unos|unas) )?${AMOUNT}(?! ?[x×] ?\d)(?: ?(\p{L}+)(?:\.|(?!\p{L})))?`, "iu");
-const ANYWHERE = new RegExp(String.raw`(?<![\d.,’'/⁄${SIGNS}])${AMOUNT}(?! ?[x×] ?\d)(?: ?(\p{L}+))?`, "giu");
-
-const words = (unit: Unit, names: string) => names.split(" ").map((name) => [name, unit] as const);
-const UNIT_WORDS = new Map<string, Unit>([
-  ...words("g", "g gr gramm gram grams gramo gramos"),
-  ...words("kg", "kg kilo kilos kilogramm"),
-  ...words("ml", "ml milliliter mililitros"),
-  ...words("dl", "dl deziliter"),
-  ...words("l", "l liter litre litres litro litros"),
-  ...words("el", "el esslöffel tbsp tablespoon tablespoons cucharada cucharadas cda cdas"),
-  ...words("tl", "tl teelöffel kaffeelöffel kl tsp teaspoon teaspoons cucharadita cucharaditas cdta cdtas"),
-  ...words("prise", "prise prisen pinch pinches pizca pizcas"),
-  ...words("stueck", "stück stücke stk piece pieces unidad unidades"),
-  ...words("zehe", "zehe zehen clove cloves diente dientes"),
-  ...words("bund", "bund bunch bunches manojo manojos"),
-  ...words("dose", "dose dosen büchse büchsen can cans tin tins lata latas"),
-  ...words("packung", "packung packungen pack päckchen pkg packet packets paquete paquetes beutel"),
-]);
-
-/** Measures that we have no unit for. Without this, "2 cups flour" would be two pieces. */
-const OTHER_MEASURES = new Set(
-  ("cup cups oz ounce ounces lb lbs pound pounds pint quart taza tazas vaso vasos tasse tassen glas gläser " +
-    "becher handvoll handful puñado cm mm scheibe scheiben slice slices rebanada rebanadas zweig zweige sprig sprigs " +
-    "rama ramas blatt blätter stange stangen cl msp messerspitze würfel tropfen schuss spritzer").split(" "),
+/** An amount anywhere in a line, or two that are multiplied, as in "2 x 250 g", and the word after it. No "70 %", "180 °C" or "200-g-Packung". */
+const WRITTEN = new RegExp(
+  String.raw`(?<![\d.,’'/⁄${SIGNS}\p{L}])${AMOUNT}(?! ?[%°]|-\p{L})(?: ?[x×](?= ?\d) ?${AMOUNT})?(?: ?[x×](?!\p{L}))?(?: (?:gestr\p{L}*|level|rasa?s?)\.?)?(?: ?(\p{L}+)(\.?))?`,
+  "giu",
 );
 
 /** What somebody typed as an amount. Null if the field is empty, undefined if it makes no sense. */
@@ -55,60 +34,228 @@ export function readAmount(typed: string): Quantity | undefined {
   return from === undefined ? undefined : (toQuantity(from, to) ?? undefined);
 }
 
-export type ReadLine = { quantity: Quantity; unit: Unit | null; name: string };
+export type Amount = { quantity: Quantity; unit: Unit | null };
 
-/** The amount and unit at the start of a line, if they are certain, and what is left as the name of the food. */
+export type ReadLine = Amount & {
+  /** What the line calls its food, with all other words that matter. */
+  name: string;
+  /** The same without how it is prepared, if that is something else. */
+  plainName: string;
+  /** Whether the amount is the only way to understand the line. Then no number is left out. */
+  isClear: boolean;
+  hasAmount: boolean;
+  /** Every amount in the line, also as part of another: 2 packs, 150 g and 300 g. */
+  amounts: Amount[];
+  /** Baking paper, or the title of a part of the list. */
+  isNoFood: boolean;
+};
+
 export function readLine(line: string): ReadLine {
-  const text = tidy(line);
-  const [start = "", from, to, word] = START.exec(text) ?? [];
-  const quantity = from === undefined ? null : toQuantity(from, to);
-  if (!quantity) return { quantity: null, unit: null, name: nameIn(text) };
-  const { unit, isMeasure } = measureOf(word);
-  const rest = text.slice(isMeasure ? start.length : start.length - (word?.length ?? 0));
-  return { quantity: unit === undefined ? null : quantity, unit: unit ?? null, name: nameIn(rest) };
+  const text = withDigits(tidy(line).replace(/(\p{L})\((?:n|en|e|er|s|es)\)/gu, "$1"));
+  // How much fat or cocoa it has belongs to the name of the food.
+  const { found, rest } = findAmounts(text.replace(/(\d) %/g, "$1%"));
+  const { name, plainName, count } = namesIn(rest);
+  if (count && found.length === 1 && !found[0]!.measure) found[0]!.measure = { unit: count, factor: 1, clear: true };
+  // What is no part of an amount stands for something that is not understood.
+  const isRead = !UNREAD.test(rest.replace(PERCENT, ""));
+  const meant = isRead ? meaningOf(joinSame(found)) : undefined;
+  const first = found[0] && partOf(found[0]);
+  const { quantity, unit } = meant ?? first ?? NOTHING;
+  return {
+    quantity, unit, name, plainName,
+    isClear: meant !== undefined,
+    hasAmount: found.length > 0 || !isRead,
+    amounts: [...found.flatMap(allOf), ...(meant ? [meant] : [])],
+    isNoFood: isNoFood(line),
+  };
+}
+
+/** Whether a line starts like most ingredients do. */
+export const startsWithAmount = (line: string): boolean => START.test(tidy(line));
+
+const NOTHING: Amount = { quantity: null, unit: null };
+
+/** Whether two amounts say the same, such as 0.5 kg and 500 g. Without a unit, pieces are meant. */
+export function isSameAmount(a: Amount, b: Amount): boolean {
+  const [one, other] = [inSmallUnit(a), inSmallUnit(b)];
+  if (!one || !other) return one === other;
+  const isClose = (x: number, y: number) => Math.abs(x - y) <= 0.005 * y;
+  return one.unit === other.unit && isClose(one.min, other.min) && isClose(one.max, other.max);
+}
+
+function inSmallUnit({ quantity, unit }: Amount) {
+  if (!quantity) return null;
+  const [grams, millilitres] = [GRAMS[unit ?? "stueck"], unit && isVolume(unit) ? MILLILITRES[unit] : undefined];
+  const factor = grams ?? millilitres ?? 1;
+  return { min: quantity.min * factor, max: quantity.max * factor, unit: grams ? "g" : millilitres ? "ml" : (unit ?? "stueck") };
+}
+
+const isVolume = (unit: Unit) => unit === "ml" || unit === "dl" || unit === "l";
+
+/** An amount of a line. `before` and `after` are the texts up to the next one. */
+type Found = {
+  /** The first number of a product. */
+  count: Quantity;
+  each: NonNullable<Quantity>;
+  measure: Measure | undefined;
+  before: string;
+  after: string;
+};
+
+/** All amounts, and the line without them. "|" stands where one was. */
+function findAmounts(text: string): { found: Found[]; rest: string } {
+  const found: Found[] = [];
+  const pieces: string[] = [];
+  let end = 0;
+  for (const match of text.matchAll(WRITTEN)) {
+    const [all, from, to, eachFrom, eachTo, word, stop] = match;
+    const count = eachFrom === undefined ? null : toQuantity(from!, to);
+    const each = eachFrom === undefined ? toQuantity(from!, to) : toQuantity(eachFrom, eachTo);
+    if (!each || (eachFrom !== undefined && !count)) continue;
+    const measure = word === undefined ? undefined : measureOf(word, stop !== "", each.max);
+    pieces.push(text.slice(end, match.index));
+    end = match.index + all.length - (word !== undefined && !measure ? word.length + stop!.length : 0);
+    found.push({ count, each, measure, before: "", after: "" });
+  }
+  pieces.push(text.slice(end));
+  found.forEach((amount, index) => Object.assign(amount, { before: pieces[index], after: pieces[index + 1] }));
+  return { found, rest: pieces.join("|") };
+}
+
+/** The amount in one of our units, if it has one. */
+function partOf({ count, each, measure }: Found): Amount | undefined {
+  if (measure?.unit === null) return undefined;
+  return { quantity: times(times(each, count ?? ONE), one(measure?.factor ?? 1)), unit: measure?.unit ?? null };
+}
+
+/** With the parts of a product, and the bare number of a measure that is none of our units. */
+function allOf(found: Found): Amount[] {
+  const { count, each, measure } = found;
+  const isOurs = measure === undefined || (measure.unit !== null && measure.factor === 1);
+  const bare = [...(count ? [count] : []), ...(isOurs ? [] : [each])].map((quantity) => ({ quantity, unit: null }));
+  return [partOf(found), partOf({ ...found, count: null }), ...bare].filter((amount) => amount !== undefined);
+}
+
+/** Amounts that say the same twice become one, as in "225g/8oz" or "1 Pfund (500 g)". */
+function joinSame(found: Found[]): Found[] {
+  return found.reduce<Found[]>((joined, amount) => {
+    const last = joined.at(-1);
+    if (!last || !isAttached(amount) || !weighSame(last, amount)) return [...joined, amount];
+    // Rather what the line says itself than what we converted.
+    const isConverted = last.measure?.unit && last.measure.factor !== 1;
+    const kept = isConverted ? amount : last;
+    return [...joined.slice(0, -1), { ...kept, before: last.before, after: amount.after }];
+  }, []);
+}
+
+function weighSame(a: Found, b: Found): boolean {
+  const [one, other] = [weightOf(a), weightOf(b)];
+  return one !== null && other !== null && [one.min / other.min, one.max / other.max].every((ratio) => Math.abs(ratio - 1) < 0.06);
+}
+
+/** In grams or millilitres, which are close enough to recognise the same amount. */
+function weightOf(found: Found): Quantity {
+  const amount = isWeight(found) ? inSmallUnit(partOf(found)!) : null;
+  return amount && { min: amount.min, max: amount.max };
+}
+
+/** What a line with one amount says, or with two that explain each other. All else is up to a person. */
+function meaningOf(found: Found[]): Amount | undefined {
+  const [first, second] = found;
+  if (!first) return NOTHING;
+  if (found.some(({ measure }) => measure?.unit && !measure.clear) || found.length > 2) return undefined;
+  if (!second) return partOf(first);
+  const [weight, other] = isWeight(second) ? [second, first] : [first, second];
+  if (!isWeight(weight) || isWeight(other)) return undefined;
+  const isEach = EACH_BEFORE.test(second.before) || EACH_AFTER.test(second.after);
+  if (isEach) {
+    const { quantity, unit } = partOf(second) ?? NOTHING;
+    return weight === second ? { quantity: times(quantity, times(first.each, first.count ?? ONE)), unit } : undefined;
+  }
+  if (!isAttached(second)) return undefined;
+  // "2 Dosen (400 g)" can mean each or both, but nobody weighs every single spoon.
+  const isOne = !first.count && first.each.min === 1 && first.each.max === 1;
+  const isTotal = weight === first || isOne || isSpoonOrCup(first) || TOTAL.test(second.before) || TOTAL.test(second.after);
+  return isTotal ? partOf(weight) : undefined;
+}
+
+const isWeight = ({ measure }: Found) => measure?.unit != null && (GRAMS[measure.unit] !== undefined || isVolume(measure.unit));
+const isSpoonOrCup = ({ measure }: Found) =>
+  measure !== undefined && (measure.unit === null ? measure.isCup : measure.unit === "el" || measure.unit === "tl");
+
+const ABOUT = String.raw`(?:(?:ca|circa|etwa|about|approx|aprox)\.? ?)?`;
+const START = new RegExp(`^${ABOUT}${AMOUNT}`, "iu");
+const EACH_BEFORE = new RegExp(String.raw`(?:^|[ (,])(?:à|a|á|je|jeweils|zu|de|of) ?(?:je |jeweils )?${ABOUT}$`, "iu");
+const EACH_AFTER = /^ ?(?:each|jeweils|pro|cada un[ao]|c\/u)(?!\p{L})/iu;
+const TOTAL = /(?:^|[ (,])(?:insgesamt|total|zusammen|gesamt)(?!\p{L})/iu;
+const ATTACHED_BEFORE = new RegExp(String.raw`[(/=,] ?${ABOUT}(?:(?:insgesamt|total|zusammen) ?${ABOUT})?$`, "iu");
+
+/** Whether an amount explains the one before it: in brackets, after a slash, or after a comma. */
+function isAttached({ before, after }: Found): boolean {
+  if (!ATTACHED_BEFORE.test(before)) return false;
+  // "1 cup/125g flour" and "1 Dose/400 g Pelati" go on with the food.
+  if (/\/ ?$/.test(before)) return true;
+  // In "1 Ei, 200 g Mehl" and "200 g Butter (2 EL für die Form)", it is about something else.
+  const own = after.split(/[),/;]/)[0]!.replace(TOTAL, "");
+  return !/\p{L}/u.test(own);
 }
 
 /**
- * Whether a line contains exactly this amount, unit and name. A correct translation or conversion does
- * not pass either: it may be right, but only a person can say so.
+ * The words that matter: those of the first part that has any, up to a comma or a bracket, and all that
+ * stand further on. So "Linsen, gekocht" are no "Linsen".
  */
-export function isBackedBy(line: string, read: { quantity: Quantity; unit: Unit | null; foodName: string }): boolean {
-  const text = tidy(line);
-  const written = plainWords(text).map(withoutUmlauts);
-  const isWritten = (word: string) => written.some((other) => isSameWord(word, other));
-  if (!plainWords(read.foodName).map(withoutUmlauts).every(isWritten)) return false;
-  if (!read.quantity) return !new RegExp(`[\\d${SIGNS}]`).test(text);
-  const { min, max } = read.quantity;
-  const isSame = (amount: string, to: string | undefined, word: string | undefined) => {
-    const quantity = toQuantity(amount, to);
-    const { unit } = measureOf(word);
-    return quantity?.min === min && quantity.max === max && unit !== undefined && orPieces(unit) === orPieces(read.unit);
+function namesIn(rest: string): { name: string; plainName: string; count?: Unit } {
+  const parts = rest
+    .split(/[|,;:()[\]+&/–—]| [-*•] /)
+    .map((part) => part.replace(/^[^\p{L}\d]+|[^\p{L}%]+$/gu, "").split(/ +/).filter(Boolean))
+    .filter((words) => words.length > 0)
+    .map((words) => ({ words, kinds: kindsOf(words) }));
+  const place = Math.max(parts.findIndex(({ kinds }) => kinds.includes("telling")), 0);
+  const { words = [], kinds = [] } = parts[place] ?? {};
+  const others = parts.flatMap((part, index) => (index === place ? [] : part.words.filter((_word, at) => part.kinds[at] === "telling")));
+  const between = (isKept: (index: number) => boolean) => {
+    const kept = words.map((_word, index) => index).filter(isKept);
+    return kept.length > 0 ? words.slice(kept[0], kept.at(-1)! + 1) : words;
   };
-  // What a line starts with counts: in "2 Dosen à 400 g", 400 g is only half of it.
-  const start = START.exec(text);
-  if (start) return isSame(start[1]!, start[2], start[3]);
-  return [...text.matchAll(ANYWHERE)].some(([, from, to, word]) => isSame(from!, to, word));
+  const own = between((index) => kinds[index] !== "small");
+  const plain = between((index) => kinds[index] === "telling");
+  // "2 Knoblauchzehen" and "2 garlic cloves" are counted like "2 Zehen Knoblauch".
+  const joined = (name: string[]) => [...name, ...others].join(" ");
+  const cloves = /^(\p{L}{3,}?)(?:zehen?| cloves?)$/iu.exec(joined(plain));
+  if (cloves) return { name: cloves[1]!, plainName: cloves[1]!, count: "zehe" };
+  return { name: joined(own), plainName: joined(plain) };
 }
 
-/** Apart from its ending, as in "Zwiebel" and "Zwiebeln". "Butter" is not in "Butternuss". */
-const isSameWord = (a: string, b: string) => (a.startsWith(b) || b.startsWith(a)) && Math.abs(a.length - b.length) <= 2;
+const DIGITS: Record<string, number> = {
+  ein: 1, eine: 1, einen: 1, einem: 1, einer: 1, eins: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, acht: 8, zehn: 10, zwölf: 12,
+  a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8, ten: 10, twelve: 12,
+  un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, ocho: 8, diez: 10, doce: 12,
+};
+const COUNTED = Object.keys(DIGITS).join("|");
+const HALF = "halbe[rsn]?|half(?: an?)?|medi[ao]";
+const START_HALF = new RegExp(String.raw`^(?:(?:eine?|einen|an?|one|una?) )?(?:${HALF}) `, "iu");
+const START_COUNT = new RegExp(String.raw`^(${COUNTED}) (?:(bis|oder|to|or|o|a) (${COUNTED}) )?(?!(?:paar|wenig|bisschen|few|little|bit|poco|${HALF})(?!\p{L}))`, "iu");
+const PERCENT = /\d{1,3}(?:[.,]\d{1,2})?%/g;
+/** Numbers that are left over, as in "1 halbe Zwiebel", which is not one. */
+const UNREAD = /[\d½¼¾⅓⅔⅛⅜⅝⅞]|(?<!\p{L})(?:zwei|drei|vier|fünf|sechs|acht|zehn|zwölf|two|three|four|five|six|eight|ten|twelve|dos|tres|cuatro|cinco|seis|ocho|diez|doce|halbe[rsn]?|half|medi[ao]|anderthalb|eineinhalb|viertel|quarter|cuarto|dutzend|dozen|docena|paar)(?!\p{L})/iu;
 
-const orPieces = (unit: Unit | null): Unit => unit ?? "stueck";
-
-/** `unit` is undefined for a measure that we cannot weigh. */
-function measureOf(word = ""): { unit: Unit | null | undefined; isMeasure: boolean } {
-  const known = word.toLowerCase();
-  const unit = UNIT_WORDS.get(known);
-  if (unit) return { unit, isMeasure: true };
-  return OTHER_MEASURES.has(known) ? { unit: undefined, isMeasure: true } : { unit: null, isMeasure: false };
+/** With digits for a number that is written out at the start, and one before "Prise Salz". */
+function withDigits(text: string): string {
+  const spaced = text.replace(/(?<=\p{L})\/(?=\d)/gu, " / ").replace(/\bfl\.? ?oz\b/gi, "floz");
+  if (START_HALF.test(spaced)) return spaced.replace(START_HALF, "½ ");
+  const counted = START_COUNT.exec(spaced);
+  if (counted) {
+    const [all, from, joint, to] = counted;
+    const digit = (word: string) => DIGITS[word.toLowerCase()];
+    return `${digit(from!)} ${joint ? `${joint} ${digit(to!)} ` : ""}${spaced.slice(all.length)}`;
+  }
+  const [first = ""] = /^\p{L}+/u.exec(spaced) ?? [];
+  return isMeasureWord(first) && /^\p{L}+\.? \p{L}/u.test(spaced) ? `1 ${spaced}` : spaced;
 }
 
-/** Up to the first comma, without what stands in brackets before it. */
-const nameIn = (rest: string) =>
-  rest
-    .replace(/^[. ]*(?:\([^)]*\) *)?(?:(?:of|de|von) |d['’])?/i, "")
-    .replace(/ ?[,;(].*$/, "")
-    .trim();
+const one = (amount: number) => ({ min: amount, max: amount });
+const ONE = one(1);
+const times = (a: Quantity, b: Quantity): Quantity => a && b && { min: a.min * b.min, max: a.max * b.max };
 
 function toQuantity(from: string, to = from): Quantity {
   const [min, max] = [valueOf(from), valueOf(to)];
