@@ -56,7 +56,9 @@ test.describe("signing out", () => {
     await toSignOut(page);
     await expect(question(page)).toBeVisible();
     await expect(question(page).getByRole("button", { name: texts.leaving.wait })).toBeFocused();
-    await expect(question(page).getByRole("button")).toHaveText([texts.leaving.wait, texts.leaving.confirm]);
+    // As in every question, it is at the bottom, where the thumb is.
+    const topOf = async (name: string) => (await question(page).getByRole("button", { name }).boundingBox())!.y;
+    expect(await topOf(texts.leaving.confirm)).toBeLessThan(await topOf(texts.leaving.wait));
     await picture(page, "sign-out-question-de");
     await question(page).getByRole("button", { name: texts.leaving.wait }).click();
     await expect(question(page)).toHaveCount(0);

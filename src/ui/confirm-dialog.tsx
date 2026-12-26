@@ -14,7 +14,7 @@ type ConfirmDialogProps = {
   text: string;
   /** Names the action, such as "Remove person". */
   confirm: string;
-  /** What is better to do instead, if that is more than to cancel. It comes first then. */
+  /** The safe way out, if that is more than to cancel. */
   cancel?: string;
   /** "danger" where something is lost, "primary" where it is only worth a second thought. */
   tone: "danger" | "primary";
@@ -33,22 +33,16 @@ export function ConfirmDialog({ open, onOpenChange, title, text, confirm, cancel
         <AlertDialog.Content className={contentClass} onCloseAutoFocus={returnFocus}>
           <AlertDialog.Title className="text-lg">{title}</AlertDialog.Title>
           <AlertDialog.Description className="text-muted">{text}</AlertDialog.Description>
-          <div className="mt-2 grid gap-3">
-            {cancel && (
-              <AlertDialog.Cancel asChild>
-                <Button variant="secondary">{cancel}</Button>
-              </AlertDialog.Cancel>
-            )}
+          {/* The safe one is where the thumb is, and where a second, hasty tap lands. */}
+          <div className="mt-2 flex flex-col-reverse gap-3 wide:grid wide:grid-cols-2">
+            <AlertDialog.Cancel asChild>
+              <Button variant="secondary">{cancel ?? t.actions.cancel}</Button>
+            </AlertDialog.Cancel>
             <AlertDialog.Action asChild>
               <Button variant={tone} onClick={onConfirm}>
                 {confirm}
               </Button>
             </AlertDialog.Action>
-            {!cancel && (
-              <AlertDialog.Cancel asChild>
-                <Button variant="secondary">{t.actions.cancel}</Button>
-              </AlertDialog.Cancel>
-            )}
           </div>
         </AlertDialog.Content>
       </AlertDialog.Portal>
