@@ -14,7 +14,10 @@ export type RegularFood = ListedFood & { usualGrams: number | null };
 /** What the household needs of one food, whatever is in stock. */
 export type Need = {
   food: ListedFood;
-  /** For all planned meals together. 0 for a simply tracked food, and for one that is only regular. */
+  /**
+   * For all planned meals together. 0 for a food that is only regular, and for a simply tracked one if a line
+   * says no weight. What is known would then look like all that is needed.
+   */
   needed: number;
   /** Null for a food that is not regular, or simply tracked. */
   usualGrams: number | null;
@@ -44,7 +47,7 @@ export function addUp(ahead: readonly PlannedLine[], regular: readonly RegularFo
       const lines = counted.filter((line) => line.food.id === food.id);
       return {
         food,
-        needed: food.tracking === "simple" ? 0 : sumGrams(lines.map(({ grams }) => grams ?? 0)),
+        needed: lines.every(({ grams }) => grams !== null) ? sumGrams(lines.map(({ grams }) => grams!)) : 0,
         usualGrams: usual.get(food.id)?.usualGrams ?? null,
         mealIds: [...new Set(lines.map(({ mealId }) => mealId))].sort(),
       };
@@ -62,6 +65,7 @@ const asWritten = ({ food, text, mealId }: PlannedLine): Wanted => ({
   foodId: null,
   text,
   grams: null,
+  plannedGrams: null,
   section: food?.section ?? "sonstiges",
   mealIds: [mealId],
 });
@@ -90,12 +94,12 @@ function wantedFood({ food, needed, usualGrams, mealIds }: Need, stock: Stock | 
   const { grams: there, state, doubtful, confirmedAt } = stock ?? UNKNOWN;
   if (food.tracking === "simple") {
     const isGone = state === "low" || state === "out";
-    return isGone || (doubtful && mealIds.length > 0) ? { ...wanted, grams: null } : null;
+    return isGone || (doubtful && mealIds.length > 0) ? { ...wanted, grams: null, plannedGrams: needed || null } : null;
   }
   const missing = toBuy({ needed, stock: there, doubtful });
   if (needed > 0 && (!isNoticeable(missing, needed) || isEnough({ missing, needed }, portions))) return null;
   // Also if more was used than there was. Doubt about an old rest lists nothing, the quick check asks.
   const isUsedUp = confirmedAt !== null && there < 1;
   const grams = Math.max(missing, isUsedUp ? (usualGrams ?? 0) : 0);
-  return grams > 0 ? { ...wanted, grams } : null;
+  return grams > 0 ? { ...wanted, grams, plannedGrams: null } : null;
 }

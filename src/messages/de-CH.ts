@@ -179,6 +179,9 @@ export const deCH = {
     /** What a line is needed for. */
     occasion: "{title}, {day}",
     moreOccasions: { one: "{first} und {count} weitere Mahlzeit", other: "{first} und {count} weitere Mahlzeiten" },
+    /** For a food that is only there or not: "4 Stück" or "Ca. 250 g". */
+    about: "Ca. {amount}",
+    amountFor: "{amount} für {occasions}",
     restock: "Für den Vorrat",
     low: "Fast aufgebraucht",
     extra: "zusätzlich",

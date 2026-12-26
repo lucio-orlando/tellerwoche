@@ -87,7 +87,7 @@ describe("what is on the list", () => {
     expect(list).toMatchObject({ startDate: TODAY, endDate: SUNDAY });
     expect(list.items).toEqual([
       {
-        id: expect.any(String), row: expect.any(String), foodId: rice, text: "Reis", grams: 500, section: "vorrat", state: "needed", origin: "plan",
+        id: expect.any(String), row: expect.any(String), foodId: rice, text: "Reis", grams: 500, plannedGrams: null, section: "vorrat", state: "needed", origin: "plan",
         mealIds: meals.toSorted(), portions: [], atHome: { grams: 0, state: null, doubtful: true, confirmedAt: null }, isExtra: false, settled: null, isCorrected: false,
       },
     ]);
@@ -133,6 +133,22 @@ describe("what is on the list", () => {
     expect(await readList(home)).toEqual([]);
     await updateFoodPrefs(home, milk, { regular: true });
     expect((await shown(home)).items).toMatchObject([{ text: "Milch", grams: null, mealIds: [] }]);
+  });
+
+  test("how much the plan needs of a food without an amount, in whole pieces if it has any", async () => {
+    await setTracking(home, chicken, "simple");
+    await savePortion(home, chicken, "stueck", 150);
+    await cook([grams(200, chicken), grams(100, milk)], day(1));
+    await cook([grams(250, milk)], day(2));
+    await start();
+    const { items } = await shown(home);
+    expect(items).toMatchObject([
+      { text: "Poulet", grams: null, plannedGrams: 300 }, { text: "Milch", grams: null, plannedGrams: 350 },
+    ]);
+    await setItem(home, await idOf("Milch"), "bought");
+    expect(await stock(milk)).toMatchObject({ state: "have", grams: 0 });
+    await cook([grams(700, milk)], day(3));
+    expect((await shown(home)).items).toMatchObject([{ text: "Poulet" }, { text: "Milch", state: "bought", plannedGrams: 350 }]);
   });
 
   test("a regular food that is used up, by its last package, its pack, its piece or 500 g", async () => {

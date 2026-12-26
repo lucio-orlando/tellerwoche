@@ -63,7 +63,7 @@ describe("the quick check asks about", () => {
     await plan(home, { date: day(2), recipeId: dish, eaters: [anna] });
     const meals = [1, 2].map((days) => ({ id: expect.any(String), date: day(days), slot: "abendessen", title: "Milchreis" }));
     expect(await getQuickCheck(home, { endDate: SUNDAY })).toEqual([
-      { foodId: milk, name: "Milch", tracking: "simple", needed: null, enough: null, portions: [], known: null, meals },
+      { foodId: milk, name: "Milch", tracking: "simple", needed: 10, enough: null, portions: [], known: null, meals },
       { foodId: rice, name: "Reis", tracking: "amount", needed: 400, enough: 400, portions: [], known: null, meals },
     ]);
     await check(rice, 300);

@@ -3,10 +3,10 @@ import { type Item, type Merge, mergeItems as merge, type Wanted } from "@/domai
 import { seeded } from "./seeded";
 
 const rice = (grams: number | null, mealIds = ["m1"]): Wanted => ({
-  foodId: "rice", text: "Reis", grams, section: "vorrat", mealIds,
+  foodId: "rice", text: "Reis", grams, plannedGrams: null, section: "vorrat", mealIds,
 });
 const line = (text: string, mealId: string): Wanted => ({
-  foodId: null, text, grams: null, section: "sonstiges", mealIds: [mealId],
+  foodId: null, text, grams: null, plannedGrams: null, section: "sonstiges", mealIds: [mealId],
 });
 const item = (id: string, wanted: Wanted, more: Partial<Item> = {}): Item => ({
   ...wanted, id, state: "needed", origin: "plan", stockChangeId: null, ...more,
@@ -18,12 +18,24 @@ const mergeItems = (existing: Item[], wanted: Wanted[], settledEarlier: Item[] =
 
 const NOTHING: Merge = { create: [], update: [], remove: [] };
 
+describe("a food without an amount", () => {
+  const milk = (plannedGrams: number | null): Wanted => ({ ...rice(null), plannedGrams });
+
+  test("follows what the plan needs of it, and a settled one does not", () => {
+    const open = item("i1", milk(200));
+    expect(mergeItems([open], [milk(350)])).toEqual({ ...NOTHING, update: [{ ...open, plannedGrams: 350 }] });
+    expect(mergeItems([open], [milk(null)])).toEqual({ ...NOTHING, update: [{ ...open, plannedGrams: null }] });
+    expect(mergeItems([open], [milk(200.4)])).toEqual(NOTHING);
+    expect(mergeItems([{ ...open, state: "have" }], [])).toEqual(NOTHING);
+  });
+});
+
 describe("a food", () => {
   test("gets one open item with everything that is missing", () => {
     expect(mergeItems([], [rice(500, ["m2", "m1"])])).toEqual({
       ...NOTHING,
       create: [{
-        foodId: "rice", text: "Reis", grams: 500, section: "vorrat", state: "needed", origin: "plan",
+        foodId: "rice", text: "Reis", grams: 500, plannedGrams: null, section: "vorrat", state: "needed", origin: "plan",
         stockChangeId: null, mealIds: ["m1", "m2"],
       }],
     });

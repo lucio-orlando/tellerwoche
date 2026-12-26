@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { displayAmount } from "@/domain/display";
+import { displayAmount, displayRoughly } from "@/domain/display";
 import type { Portion } from "@/domain/units";
 
 const GERMAN = { locale: "de-CH", piece: { one: "{count} Stück", other: "{count} Stück" } } as const;
@@ -33,6 +33,12 @@ describe("a weight", () => {
     expect(displayAmount(1500, [], SPANISH)).toBe("1,5 kg");
     expect(displayAmount(0.04, [], SPANISH)).toBe("< 0,1 g");
   });
+});
+
+test("roughly, only one of the two is said", () => {
+  expect(displayRoughly(400, ONION, { ...GERMAN, about: "Ca. {amount}" })).toBe("4 Stück");
+  expect(displayRoughly(250, [], { ...ENGLISH, about: "About {amount}" })).toBe("About 250 g");
+  expect(displayRoughly(10, ONION, { ...GERMAN, about: "Ca. {amount}" })).toBe("Ca. 10 g");
 });
 
 describe("pieces", () => {

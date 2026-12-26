@@ -175,6 +175,9 @@ export const en: Messages = {
     addSubmit: "Add",
     occasion: "{title}, {day}",
     moreOccasions: { one: "{first} and {count} more meal", other: "{first} and {count} more meals" },
+    /** For a food that is only there or not: "4 pieces" or "About 250 g". */
+    about: "About {amount}",
+    amountFor: "{amount} for {occasions}",
     restock: "To restock",
     low: "Almost used up",
     extra: "extra",

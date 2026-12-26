@@ -1,4 +1,4 @@
-import { formatNumber, plural } from "@/i18n/format";
+import { fill, formatNumber, plural } from "@/i18n/format";
 import type { Locale } from "@/i18n/locale";
 import type { Portion } from "./units";
 
@@ -11,9 +11,19 @@ type Language = { locale: Locale; piece: { one: string; other: string } };
  */
 export function displayAmount(grams: number, portions: readonly Portion[], { locale, piece }: Language): string {
   const weight = displayWeight(grams, locale);
-  const gramsPerPiece = portions.find(({ unit }) => unit === "stueck")?.grams ?? 0;
-  const pieces = gramsPerPiece > 0 ? Math.round((grams / gramsPerPiece) * 2) / 2 : 0;
+  const pieces = piecesOf(grams, portions);
   return pieces > 0 ? `${plural(piece, pieces, locale)} (${weight})` : weight;
+}
+
+/** The same in a few words, for an amount that nobody has to know exactly: `about` holds the text for a weight. */
+export function displayRoughly(grams: number, portions: readonly Portion[], { about, ...language }: Language & { about: string }): string {
+  const pieces = piecesOf(grams, portions);
+  return pieces > 0 ? plural(language.piece, pieces, language.locale) : fill(about, { amount: displayWeight(grams, language.locale) });
+}
+
+function piecesOf(grams: number, portions: readonly Portion[]): number {
+  const gramsPerPiece = portions.find(({ unit }) => unit === "stueck")?.grams ?? 0;
+  return gramsPerPiece > 0 ? Math.round((grams / gramsPerPiece) * 2) / 2 : 0;
 }
 
 // The signs for grams and kilograms are the same in every language.

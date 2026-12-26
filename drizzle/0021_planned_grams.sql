@@ -1,0 +1,2 @@
+ALTER TABLE "shopping_item" ADD COLUMN "planned_grams" double precision;--> statement-breakpoint
+ALTER TABLE "shopping_item" ADD CONSTRAINT "shopping_item_planned_grams" CHECK ("shopping_item"."planned_grams" > 0 and "shopping_item"."planned_grams" < 'Infinity');

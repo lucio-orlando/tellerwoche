@@ -55,6 +55,7 @@ export const shoppingItem = pgTable(
     foodId: uuid("food_id").references(() => food.id),
     text: text("text").notNull(),
     grams: doublePrecision("grams"),
+    plannedGrams: doublePrecision("planned_grams"),
     section: text("section", { enum: SECTIONS }).notNull(),
     state: text("state", { enum: ITEM_STATES }).notNull(),
     origin: text("origin", { enum: ITEM_ORIGINS }).notNull(),
@@ -97,6 +98,7 @@ export const shoppingItem = pgTable(
       "shopping_item_grams",
       sql`${table.grams} is null or (${table.grams} > 0 and ${table.grams} < 'Infinity' and ${table.foodId} is not null)`,
     ),
+    check("shopping_item_planned_grams", sql`${table.plannedGrams} > 0 and ${table.plannedGrams} < 'Infinity'`),
     // A change belongs to one item only, and the stock looks it up.
     uniqueIndex("shopping_item_one_change").on(table.stockChangeId),
     check(

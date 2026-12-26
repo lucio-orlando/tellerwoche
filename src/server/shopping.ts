@@ -30,6 +30,7 @@ import { lockList } from "./user-lock";
  * `grams` is what to buy of an open item, see `amountToBuy`, and what was booked of a settled one. Round it only
  * to show it, with `displayAmount` and `portions`. An open item of a closed list is still what is missing, in
  * whole pieces of now, as `portions` weigh now as well: the old weight would make 2.7 onions of three.
+ * `plannedGrams` is in whole pieces too.
  */
 export type ListItem = Omit<Item, "stockChangeId"> & {
   /**
@@ -185,11 +186,12 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, list: ListRow, rows: Item
   const settledFoods = new Set(rows.flatMap(({ item }) => (item.state === "needed" ? [] : item.foodId)));
   return rows
     .map(({ item, by }): ListItem => {
-      const { id, foodId, text, grams, section, state, origin, mealIds, settledAt, tickedGrams } = item;
+      const { id, foodId, text, grams, plannedGrams, section, state, origin, mealIds, settledAt, tickedGrams } = item;
       const portions = foods.get(foodId ?? "")?.portions ?? [];
       return {
         id, foodId, text, section, state, origin, mealIds, portions,
         grams: state === "needed" && grams !== null ? amountToBuy(grams, portions) : grams,
+        plannedGrams: plannedGrams && amountToBuy(plannedGrams, portions),
         row: foodId === null && origin === "plan" ? JSON.stringify([text, section, state, by, settledAt]) : id,
         atHome: atHomeOf(stocks.get(foodId ?? "")),
         isExtra: state === "needed" && foodId !== null && settledFoods.has(foodId),

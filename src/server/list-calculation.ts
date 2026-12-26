@@ -25,7 +25,8 @@ export async function recalculate(tx: Transaction, ctx: MemberCtx, list: ListRow
       .onConflictDoUpdate({
         target: [shoppingItem.householdId, shoppingItem.id],
         set: {
-          text: sql`excluded.text`, grams: sql`excluded.grams`, section: sql`excluded.section`, mealIds: sql`excluded.meal_ids`,
+          text: sql`excluded.text`, grams: sql`excluded.grams`, plannedGrams: sql`excluded.planned_grams`,
+          section: sql`excluded.section`, mealIds: sql`excluded.meal_ids`,
         },
       });
   }

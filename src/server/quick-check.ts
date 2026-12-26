@@ -18,7 +18,7 @@ export type Question = {
   foodId: string;
   name: string;
   tracking: Tracking;
-  /** For all planned meals together. Null for a simply tracked food, and for one that no meal needs. */
+  /** For all planned meals together. Null if no meal needs it, or if nobody can say how much, see `Need`. */
   needed: number | null;
   /** What to send with the answer "enough". Null for a simply tracked food. */
   enough: number | null;
@@ -75,7 +75,7 @@ export async function getQuickCheck(ctx: MemberCtx, range: { endDate: string }):
       name: need.food.name,
       tracking: need.food.tracking,
       needed: need.needed || null,
-      enough: need.needed || need.usualGrams,
+      enough: need.food.tracking === "simple" ? null : need.needed || need.usualGrams,
       portions: foods.get(need.food.id)!.portions,
       known: knownOf(stockOf(need)),
       meals: meals.filter(({ id }) => need.mealIds.includes(id)),

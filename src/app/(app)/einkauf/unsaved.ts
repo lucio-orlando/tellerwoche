@@ -35,7 +35,7 @@ function after(items: ListItem[], op: ItemOp, listId: string): ListItem[] {
 }
 
 const ownItem = (id: string, text: string): ListItem => ({
-  id, row: id, foodId: null, text, grams: null, section: "sonstiges", state: "needed", origin: "manual", mealIds: [], portions: [],
+  id, row: id, foodId: null, text, grams: null, plannedGrams: null, section: "sonstiges", state: "needed", origin: "manual", mealIds: [], portions: [],
   atHome: null, isExtra: false, settled: null, isCorrected: false,
 });
 

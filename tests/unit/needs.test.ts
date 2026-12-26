@@ -71,9 +71,9 @@ describe("needsOf", () => {
     expect(needsOf([...loose, planned({ grams: null, date: "2027-01-11" })], [], UNTIL)).toEqual({
       foods: [],
       lines: [
-        { foodId: null, text: "etwas Reis", grams: null, section: "vorrat", mealIds: ["m1"] },
-        { foodId: null, text: "Zauberpulver", grams: null, section: "sonstiges", mealIds: ["m2"] },
-        { foodId: null, text: "20 g Feenstaub", grams: null, section: "sonstiges", mealIds: ["m2"] },
+        { foodId: null, text: "etwas Reis", grams: null, plannedGrams: null, section: "vorrat", mealIds: ["m1"] },
+        { foodId: null, text: "Zauberpulver", grams: null, plannedGrams: null, section: "sonstiges", mealIds: ["m2"] },
+        { foodId: null, text: "20 g Feenstaub", grams: null, plannedGrams: null, section: "sonstiges", mealIds: ["m2"] },
       ],
     });
   });
@@ -84,6 +84,13 @@ describe("needsOf", () => {
       foods: [{ food: MILK, needed: 0, usualGrams: null, mealIds: ["m1", "m2"] }],
       lines: [],
     });
+  });
+
+  test("adds up a simply tracked food as well, to say how much the plan needs", () => {
+    const lines = [planned({ food: MILK, grams: 150 }), planned({ food: MILK, grams: 200, mealId: "m2" })];
+    expect(needsOf(lines, [], UNTIL).foods).toEqual([{ food: MILK, needed: 350, usualGrams: null, mealIds: ["m1", "m2"] }]);
+    expect(wantedFor(lines)).toMatchObject([{ foodId: "milk", grams: null, plannedGrams: 350 }]);
+    expect(wantedFor([planned()])).toMatchObject([{ foodId: "rice", grams: 200, plannedGrams: null }]);
   });
 
   test("lists regular foods once, planned or not", () => {
@@ -97,7 +104,7 @@ describe("needsOf", () => {
 describe("wantedItems", () => {
   test("two recipes with 200 g and 300 g become one item of 500 g for both meals", () => {
     const lines = [planned(), planned({ mealId: "m2", grams: 300, text: "Reis" })];
-    const wanted = [{ foodId: "rice", text: "Reis", grams: 500, section: "vorrat", mealIds: ["m1", "m2"] }];
+    const wanted = [{ foodId: "rice", text: "Reis", grams: 500, plannedGrams: null, section: "vorrat", mealIds: ["m1", "m2"] }];
     expect(wantedFor(lines, { rice: stock() })).toEqual(wanted);
     expect(wantedFor(lines, { rice: stock({ grams: 120 }) })).toEqual([{ ...wanted[0], grams: 380 }]);
     expect(wantedFor(lines, { rice: stock({ grams: 500 }) })).toEqual([]);
@@ -135,11 +142,11 @@ describe("wantedItems", () => {
     ["out", true, true, true],
     [null, true, true, false],
   ] as const)("milk that is %s, doubtful %s: %s if planned, %s if regular", (state, doubtful, ifPlanned, ifRegular) => {
-    const milk = [{ foodId: "milk", text: "Milch", grams: null, section: "milch_eier" }];
+    const milk = [{ foodId: "milk", text: "Milch", grams: null, plannedGrams: 200, section: "milch_eier" }];
     const stocks = { milk: stock({ state, doubtful }) };
     const lines = [planned({ food: MILK })];
     expect(wantedFor(lines, stocks)).toEqual(ifPlanned ? [{ ...milk[0], mealIds: ["m1"] }] : []);
-    expect(wantedFor([], stocks, [REGULAR_MILK])).toEqual(ifRegular ? [{ ...milk[0], mealIds: [] }] : []);
+    expect(wantedFor([], stocks, [REGULAR_MILK])).toEqual(ifRegular ? [{ ...milk[0], plannedGrams: null, mealIds: [] }] : []);
   });
 
   test("leaves out a bit of a piece that is missing, unless less than a whole one is needed", () => {

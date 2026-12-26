@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { ListItem, ListMeal } from "@/server/shopping";
 import type { Row } from "./rows";
-import { amountText, doubtText, occasionsText, reasonText, settledText } from "./texts";
+import { amountText, doubtText, purposeText, reasonText, settledText } from "./texts";
 
 type ListLineProps = {
   row: Row;
@@ -25,7 +25,7 @@ export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, o
   const { t } = i18n;
   const isTicked = row.state !== "needed";
   const amount = row.grams === null ? null : amountText(row.grams, row.portions, i18n);
-  const note = isSettled ? settledText(row, i18n) : occasionsText(meals, i18n) || reasonText(asPlaced, i18n);
+  const note = isSettled ? settledText(row, i18n) : purposeText(row, meals, i18n) || reasonText(asPlaced, i18n);
   const doubt = isSettled ? "" : doubtText(asPlaced, i18n);
   return (
     <li

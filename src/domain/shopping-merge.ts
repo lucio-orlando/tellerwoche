@@ -8,6 +8,11 @@ export type Item = {
   text: string;
   /** Null for simply tracked foods and for lines without a weight. */
   grams: number | null;
+  /**
+   * What the planned meals need of a simply tracked food, whatever is at home. Only to show it: a tick says that
+   * the food is there, and no amount. Null for any other item, and if a recipe says no weight.
+   */
+  plannedGrams: number | null;
   section: Section;
   /** `have` and `bought` are settled: somebody has decided, and no plan changes that. */
   state: "needed" | "have" | "bought";
@@ -26,7 +31,7 @@ export type Item = {
  * A line without a food or weight has `foodId` null, `grams` null and exactly one meal, and appears as
  * often as it is planned.
  */
-export type Wanted = Pick<Item, "foodId" | "text" | "grams" | "section" | "mealIds">;
+export type Wanted = Pick<Item, "foodId" | "text" | "grams" | "plannedGrams" | "section" | "mealIds">;
 
 /** `update` holds whole items as they are afterwards, `remove` holds IDs. */
 export type Merge = { create: Omit<Item, "id">[]; update: Item[]; remove: string[] };
@@ -96,12 +101,14 @@ function adjust(merge: Merge, item: Item, want: Wanted | undefined): void {
     return;
   }
   const grams = isSameAmount(item.grams, want.grams) ? item.grams : want.grams;
+  const plannedGrams = isSameAmount(item.plannedGrams, want.plannedGrams) ? item.plannedGrams : want.plannedGrams;
   const isSame =
     item.grams === grams &&
+    item.plannedGrams === plannedGrams &&
     item.text === want.text &&
     item.section === want.section &&
     String(idsOf(item)) === String(want.mealIds);
-  if (!isSame) merge.update.push({ ...item, ...want, grams });
+  if (!isSame) merge.update.push({ ...item, ...want, grams, plannedGrams });
 }
 
 const isSameAmount = (listed: number | null, wanted: number | null): boolean =>
@@ -119,6 +126,7 @@ function inOrder(wanted: readonly Wanted[]): Wanted[] {
       foodId: want.foodId,
       text: want.text,
       grams: want.grams,
+      plannedGrams: want.plannedGrams,
       section: want.section,
       mealIds: idsOf(want),
     }))

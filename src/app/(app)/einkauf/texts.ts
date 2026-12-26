@@ -1,5 +1,5 @@
 import { dateOf, daysOf, todayInZurich } from "@/domain/dates";
-import { displayAmount } from "@/domain/display";
+import { displayAmount, displayRoughly } from "@/domain/display";
 import type { Portion } from "@/domain/units";
 import type { I18n } from "@/i18n/client";
 import { fill, formatDate, plural } from "@/i18n/format";
@@ -16,12 +16,15 @@ export function dayText(day: string, { locale }: I18n): string {
 
 const weekday = (day: string, locale: I18n["locale"]) => formatDate(dateOf(day), locale, { weekday: "long" });
 
-export function amountText(grams: number, portions: readonly Portion[], { t, locale }: I18n): string {
-  const { one, other } = t.units.stueck;
-  const text = displayAmount(grams, portions, { locale, piece: { one: `{count} ${one}`, other: `{count} ${other}` } });
+export function amountText(grams: number, portions: readonly Portion[], i18n: I18n): string {
   // A narrow line may only end before the weight in brackets.
-  return text.replaceAll(/ (?!\()/g, NO_BREAK);
+  return displayAmount(grams, portions, languageOf(i18n)).replaceAll(/ (?!\()/g, NO_BREAK);
 }
+
+const languageOf = ({ t, locale }: I18n) => {
+  const { one, other } = t.units.stueck;
+  return { locale, piece: { one: `{count} ${one}`, other: `{count} ${other}` } };
+};
 
 export const occasionText = ({ title, date }: ListMeal, { t, locale }: I18n) =>
   fill(t.shopping.occasion, { title, day: weekday(date, locale) });
@@ -32,6 +35,15 @@ export function occasionsText(meals: readonly ListMeal[], i18n: I18n): string {
   if (!first) return "";
   const named = occasionText(first, i18n);
   return more.length === 0 ? named : fill(plural(i18n.t.shopping.moreOccasions, more.length, i18n.locale), { first: named });
+}
+
+/** What an open item is for, and how much of it if the item itself has no amount. Empty without any meal. */
+export function purposeText({ plannedGrams, portions }: Row, meals: readonly ListMeal[], i18n: I18n): string {
+  const occasions = occasionsText(meals, i18n);
+  if (!occasions || plannedGrams === null) return occasions;
+  const { about, amountFor } = i18n.t.shopping;
+  const amount = displayRoughly(plannedGrams, portions, { ...languageOf(i18n), about }).replaceAll(" ", NO_BREAK);
+  return fill(amountFor, { amount, occasions });
 }
 
 /** Why something is on the list that no meal needs. */
