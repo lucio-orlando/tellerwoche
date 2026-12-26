@@ -6,5 +6,5 @@ export default async function CookingLayout({ children }: { children: ReactNode 
   // Sends visitors to the login before any of the page appears. Every page still checks for itself.
   await requireMember();
   // Isolated, so that sheets beside it lie above everything in it.
-  return <div className="isolate min-h-dvh bg-surface">{children}</div>;
+  return <div className="isolate min-h-dvh bg-ground">{children}</div>;
 }

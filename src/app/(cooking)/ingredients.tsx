@@ -37,7 +37,7 @@ export function IngredientList({ dish, pot, isWide }: { dish: Dish; pot: Pot; is
   return (
     <ul className={isWide ? "gap-x-10 @min-[44rem]:columns-2" : undefined}>
       {dish.lines.map((line) => (
-        <li key={line.id} className="break-inside-avoid border-b-2 border-ground">
+        <li key={line.id} className="break-inside-avoid border-b-2 border-line">
           <label className="group flex min-h-14 cursor-pointer items-start gap-3.5 py-3">
             <input
               type="checkbox"
@@ -66,7 +66,7 @@ function LineText({ line, factor }: { line: DishLine; factor: number }) {
   if (!amount) {
     return (
       <>
-        <span lang="de" className="block text-lg leading-7">{line.text}</span>
+        <span lang="de" className="block text-row leading-7">{line.text}</span>
         {timesText}
       </>
     );
@@ -78,7 +78,7 @@ function LineText({ line, factor }: { line: DishLine; factor: number }) {
   const weight = COUNTED.has(unit) && grams !== null && grams >= 1 ? ` (${gramsText(grams, i18n)})` : "";
   return (
     <>
-      <span lang="de" className="block text-lg leading-7">
+      <span lang="de" className="block text-row leading-7">
         {pieces ? (
           <>
             <strong className="font-bold">{writeAmount(quantity, locale)}</strong> {pieces}

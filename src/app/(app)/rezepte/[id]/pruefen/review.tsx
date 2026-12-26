@@ -116,7 +116,7 @@ function LineList({ title, lines, onChoose }: LineListProps) {
             <button
               type="button"
               onClick={() => onChoose(line.id)}
-              className="flex min-h-16 w-full items-start gap-3 px-4 py-2.5 text-left -outline-offset-4 hover:bg-enamel-soft wide:px-5"
+              className="flex min-h-16 w-full items-start gap-3 px-4 py-2.5 text-left -outline-offset-4 hover:bg-quiet wide:px-5"
             >
               <LineSummary line={line} i18n={i18n} />
               <ChevronRight className="size-5 shrink-0 self-center text-muted" aria-hidden="true" />

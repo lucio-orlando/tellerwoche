@@ -117,7 +117,7 @@ export function LineForm({ line, food, onFood, canRename, state, isPending, onSu
             <button
               type="button"
               onClick={() => setGrams(formatNumber(known, locale, { useGrouping: false, maximumFractionDigits: 1 }))}
-              className="min-h-11 font-medium text-enamel underline-offset-4 hover:underline"
+              className="min-h-11 font-medium text-ink underline-offset-4 hover:underline"
             >
               {t.review.changeWeight}
             </button>

@@ -23,7 +23,7 @@ export function Step({ step: { text, hasAmounts }, isScaled, recipeServings }: S
   return (
     <div className="grid animate-fade gap-5">
       {hasAmounts && isScaled && recipeServings !== null && (
-        <p className="justify-self-start rounded-control bg-ground px-3.5 py-2.5 font-medium">{plural(t.cooking.amountsInText, recipeServings, locale)}</p>
+        <p className="justify-self-start rounded-field bg-quiet px-3.5 py-2.5 font-medium">{plural(t.cooking.amountsInText, recipeServings, locale)}</p>
       )}
       <p lang="de" className={`font-medium hyphens-auto @min-[14rem]:[hyphenate-limit-chars:10_4_4] ${className}`}>
         {text}

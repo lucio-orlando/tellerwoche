@@ -68,9 +68,9 @@ export function RecipeSearch({ search, isAtHome }: Wanted) {
           filter();
         }}
         aria-current={isAtHome || undefined}
-        className="flex min-h-11 items-center gap-2 rounded-control border-2 border-outline px-3 py-1 font-semibold hover:bg-enamel-soft aria-[current]:border-enamel aria-[current]:bg-enamel-soft"
+        className="flex min-h-11 items-center gap-2 rounded-field border-2 border-outline px-3 py-1 font-semibold hover:bg-quiet aria-[current]:border-ink aria-[current]:bg-quiet"
       >
-        <Icon className="size-5 shrink-0 text-enamel" aria-hidden="true" />
+        <Icon className="size-5 shrink-0 text-ink" aria-hidden="true" />
         {t.recipes.atHome}
       </Link>
       {isAtHome && <p className="text-sm text-muted">{t.recipes.atHomeHint}</p>}

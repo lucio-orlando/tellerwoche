@@ -12,7 +12,7 @@ export function LineSummary({ line, i18n }: LineProps) {
   const Icon = isOpen(line) ? CircleDashed : CircleCheck;
   return (
     <>
-      <Icon className={`mt-0.5 size-5 shrink-0 ${isOpen(line) ? "text-muted" : "text-enamel"}`} aria-hidden="true" />
+      <Icon className={`mt-0.5 size-5 shrink-0 ${isOpen(line) ? "text-muted" : "text-ink"}`} aria-hidden="true" />
       <span className="min-w-0 grow">
         <span className="block font-medium">{line.originalLine}</span>
         <span className="block text-sm text-muted">

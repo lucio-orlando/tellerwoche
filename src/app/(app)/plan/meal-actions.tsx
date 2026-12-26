@@ -51,7 +51,7 @@ export function StatusField({ meal, leftovers, monday, isPast, onMark }: StatusF
             type="button"
             aria-pressed={status === meal.status}
             onClick={() => press(status)}
-            className="min-h-11 rounded-control border-2 border-outline px-1 text-sm font-semibold [font-stretch:88%] hover:bg-enamel-soft aria-pressed:border-enamel aria-pressed:bg-enamel-soft forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-pressed:forced-color-adjust-none"
+            className="min-h-11 rounded-field border-2 border-outline px-1 text-sm font-semibold hover:bg-quiet aria-pressed:border-ink aria-pressed:bg-quiet forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-pressed:forced-color-adjust-none"
           >
             {statusText(status, meal, i18n)}
           </button>
@@ -88,7 +88,7 @@ export function Remove({ meal, leftovers, monday, onRemove }: RemoveProps) {
       <button
         type="button"
         onClick={() => setIsAsking(true)}
-        className="ml-auto flex min-h-11 items-center gap-2 rounded-control font-semibold text-danger"
+        className="ml-auto flex min-h-11 items-center gap-2 rounded-field font-semibold text-danger"
       >
         <Trash2 className="size-5 shrink-0" aria-hidden="true" />
         {t.plan.remove}
@@ -115,7 +115,7 @@ type LeaveLinkProps = {
   children: ReactNode;
 };
 
-const TEXT_LINK = "inline-flex min-h-11 items-center font-semibold text-enamel underline underline-offset-4";
+const TEXT_LINK = "inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4";
 
 /** Leads out of the sheet, and asks before that drops what is not saved yet. */
 export function LeaveLink({ href, isUnsaved, confirm, className = TEXT_LINK, children }: LeaveLinkProps) {

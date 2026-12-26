@@ -9,7 +9,7 @@ export function Progress({ isRunning, text }: { isRunning: boolean; text: string
     <div aria-live="polite" className="empty:absolute">
       {isRunning && (
         <p className="flex items-center gap-3 text-muted">
-          <Plate day={0} className="size-8 shrink-0 animate-days text-enamel" />
+          <Plate day={0} className="size-8 shrink-0 animate-days text-outline" />
           {text}
         </p>
       )}

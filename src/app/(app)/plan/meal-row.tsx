@@ -29,7 +29,7 @@ export function MealRow({ meal, week, isPast }: MealRowProps) {
         type="button"
         onClick={() => open({ meal })}
         title={isBig ? undefined : [meal.title, ...facts].join(" · ")}
-        className={`flex w-full min-w-0 gap-3 px-4 text-left -outline-offset-4 hover:bg-enamel-soft week:flex-col week:items-stretch week:gap-1 week:px-2 week:py-1.5 ${isPast ? "min-h-11 items-baseline py-2" : "items-center py-3"}`}
+        className={`flex w-full min-w-0 gap-3 px-4 text-left -outline-offset-4 hover:bg-quiet week:flex-col week:items-stretch week:gap-1 week:px-2 week:py-1.5 ${isPast ? "min-h-11 items-baseline py-2" : "items-center py-3"}`}
       >
         <Picture meal={meal} isPast={isPast} />
         <span className="min-w-0 grow week:w-full">
@@ -39,7 +39,7 @@ export function MealRow({ meal, week, isPast }: MealRowProps) {
           </span>
           <span
             lang="de"
-            className={`block font-semibold hyphens-auto [font-stretch:88%] week:leading-5 ${isBig ? "" : "week:truncate"} ${isSkipped ? "text-muted line-through" : ""}`}
+            className={`block font-semibold hyphens-auto week:leading-5 ${isBig ? "" : "week:truncate"} ${isSkipped ? "text-muted line-through" : ""}`}
           >
             {meal.title}
           </span>
@@ -58,7 +58,7 @@ export function MealRow({ meal, week, isPast }: MealRowProps) {
         <Link
           href={`/plan/${meal.id}/kochen`}
           aria-label={fill(t.cooking.of, { title: meal.title })}
-          className="flex min-h-11 shrink-0 flex-col items-center justify-center gap-0.5 px-4 @max-[11rem]:w-full @max-[11rem]:flex-row @max-[11rem]:justify-start text-sm font-semibold text-enamel -outline-offset-4 hover:bg-enamel-soft week:flex-row week:justify-start week:gap-1.5 week:px-2"
+          className="flex min-h-11 shrink-0 flex-col items-center justify-center gap-0.5 px-4 @max-[11rem]:w-full @max-[11rem]:flex-row @max-[11rem]:justify-start text-sm font-semibold text-ink -outline-offset-4 hover:bg-quiet week:flex-row week:justify-start week:gap-1.5 week:px-2"
         >
           <CookingPot className="size-6 week:size-5" aria-hidden="true" />
           {t.cooking.title}
@@ -89,11 +89,11 @@ const ICONS = { food: Apple, note: NotebookPen };
 
 /** In the columns there is only room for real pictures of the two big meals. */
 function Picture({ meal, isPast }: { meal: Meal; isPast: boolean }) {
-  const place = `size-16 shrink-0 rounded-control week:h-14 week:w-full ${isPast ? "hidden week:block" : ""}`;
+  const place = `size-16 shrink-0 rounded-field week:h-14 week:w-full ${isPast ? "hidden week:block" : ""}`;
   if (meal.type === "food" || meal.type === "note") {
     const Icon = ICONS[meal.type];
     return (
-      <span className={`${isPast ? "hidden" : "grid"} size-16 shrink-0 place-items-center rounded-control bg-enamel-soft text-enamel week:hidden @max-[16rem]:hidden`}>
+      <span className={`${isPast ? "hidden" : "grid"} size-16 shrink-0 place-items-center rounded-field bg-quiet text-ink week:hidden @max-[16rem]:hidden`}>
         <Icon className="size-6" aria-hidden="true" />
       </span>
     );
@@ -102,7 +102,7 @@ function Picture({ meal, isPast }: { meal: Meal; isPast: boolean }) {
     <span className={`relative shrink-0 ${isPast ? "hidden week:block" : ""} ${meal.imageId && isBigMeal(meal) ? "" : "week:hidden"} week:w-full @max-[16rem]:hidden`}>
       <RecipePicture imageId={meal.imageId} isSmall className={place} />
       {meal.type === "leftover" && (
-        <span className="absolute -right-1.5 -bottom-1.5 grid size-7 place-items-center rounded-full border-2 border-surface bg-enamel text-on-enamel week:right-1 week:bottom-1">
+        <span className="absolute -right-1.5 -bottom-1.5 grid size-7 place-items-center rounded-full border-2 border-ground bg-ink text-ground week:right-1 week:bottom-1">
           <Soup className="size-4" aria-hidden="true" />
         </span>
       )}

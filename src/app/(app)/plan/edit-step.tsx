@@ -202,7 +202,7 @@ export function EditStep({
             </div>
           )}
           {isWithoutServings && (
-            <div className="rounded-control bg-ground px-3.5 pt-2.5">
+            <div className="rounded-field bg-quiet px-3.5 pt-2.5">
               <p>{t.plan.servingsGone}</p>
               <LeaveLink href={`/rezepte/${plan.recipe.id}/pruefen`} isUnsaved={isUnsaved} confirm={t.plan.leave}>
                 {t.plan.enterServings}
@@ -210,7 +210,7 @@ export function EditStep({
             </div>
           )}
           {isOtherRecipe && leftovers.length > 0 && (
-            <p className="rounded-control bg-ground px-3.5 py-2.5">{fill(t.plan.leftoversFollow, { when: occasionsText(leftovers, i18n, monday) })}</p>
+            <p className="rounded-field bg-quiet px-3.5 py-2.5">{fill(t.plan.leftoversFollow, { when: occasionsText(leftovers, i18n, monday) })}</p>
           )}
           <PlanFields
             plan={plan}
@@ -220,7 +220,7 @@ export function EditStep({
             isLocked={isWithoutServings}
             onChange={unlessBusy(onPlan)}
           />
-          <div className="flex flex-wrap items-center gap-x-6 border-t-2 border-ground pt-2">
+          <div className="flex flex-wrap items-center gap-x-6 border-t-2 border-line pt-2">
             {meal?.type !== "leftover" && <TextButton onClick={() => !isBusy && onChooseAgain()}>{t.plan.chooseAgain}</TextButton>}
             {/* A stored meal has a button for it further up. */}
             {!meal && recipeId && (

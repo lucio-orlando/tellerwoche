@@ -84,8 +84,8 @@ function RecipeRow({ recipe, i18n }: { recipe: RecipeSummary | RecipeAtHome; i18
   const whole = (value: number) => formatNumber(value, locale, { maximumFractionDigits: 0 });
   return (
     <li className="@container">
-      <Link href={`/rezepte/${id}`} className="flex items-center gap-4 p-3 -outline-offset-4 hover:bg-enamel-soft wide:p-4">
-        <RecipePicture imageId={imageId} className="size-18 shrink-0 rounded-control @max-[16rem]:hidden" isSmall />
+      <Link href={`/rezepte/${id}`} className="flex items-center gap-4 p-3 -outline-offset-4 hover:bg-quiet wide:p-4">
+        <RecipePicture imageId={imageId} className="size-18 shrink-0 rounded-field @max-[16rem]:hidden" isSmall />
         <span className="grid min-w-0 grow gap-0.5">
           <span lang="de" className="font-semibold hyphens-auto">{title}</span>
           {"atHome" in recipe ? (
@@ -115,7 +115,7 @@ function WhatIsThere({ atHome, i18n }: { atHome: RecipeAtHome["atHome"]; i18n: I
   const { summary, gaps } = atHomeText(atHome, i18n);
   return (
     <span className="text-sm">
-      {summary && <span className="block font-semibold text-enamel">{summary}</span>}
+      {summary && <span className="block font-semibold text-ink">{summary}</span>}
       {gaps && <span className="block text-muted">{gaps}</span>}
     </span>
   );

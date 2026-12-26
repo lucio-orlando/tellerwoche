@@ -58,7 +58,7 @@ export function DishUp({ meal, servings, recipeId, weights, onWeights, marking }
       </div>
       <div className="grid gap-6">
         {marking && <Messages marking={marking} />}
-        <ul className="divide-y-2 divide-ground">{meal ? <MealPlates meal={meal} grams={grams} /> : <ServingPlate servings={servings} grams={grams} />}</ul>
+        <ul className="divide-y-2 divide-line">{meal ? <MealPlates meal={meal} grams={grams} /> : <ServingPlate servings={servings} grams={grams} />}</ul>
       </div>
     </div>
   );
@@ -70,7 +70,7 @@ function Messages({ marking: { success, error, doubt, doubtId, messages } }: { m
     <div ref={messages} className="grid gap-3 empty:hidden *:scroll-mt-4 *:scroll-mb-28">
       {success && <FormMessage tone="success">{success}</FormMessage>}
       {error && <FormMessage tone="error">{error}</FormMessage>}
-      {doubt && <p id={doubtId} className="rounded-control bg-ground px-3.5 py-2.5">{doubt}</p>}
+      {doubt && <p id={doubtId} className="rounded-field bg-quiet px-3.5 py-2.5">{doubt}</p>}
     </div>
   );
 }
@@ -161,13 +161,13 @@ type PlateRowProps = {
 function PlateRow({ rim, name, amount, details, isWeighed }: PlateRowProps) {
   return (
     <li className="flex items-center gap-4 py-3.5">
-      <Rim {...rim} className="size-14 shrink-0 rounded-full bg-plate p-0.5 text-rim @max-[16rem]:hidden" />
+      <Rim {...rim} className="size-14 shrink-0 p-0.5 @max-[16rem]:hidden" />
       <div className="flex min-w-0 grow flex-wrap items-center justify-between gap-x-4">
         <span className="min-w-0">
-          <span className="block text-lg font-semibold">{name}</span>
+          <span className="block text-row font-semibold">{name}</span>
           {details && <span className="block text-muted">{details}</span>}
         </span>
-        <span className={isWeighed ? "text-[clamp(2rem,8cqi,3.5rem)] leading-tight font-bold tabular-nums [font-stretch:88%]" : "text-lg font-semibold tabular-nums"}>
+        <span className={isWeighed ? "text-[clamp(2rem,8cqi,3.5rem)] leading-tight font-bold tabular-nums" : "text-row font-semibold tabular-nums"}>
           {amount}
         </span>
       </div>

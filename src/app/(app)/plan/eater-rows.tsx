@@ -49,7 +49,7 @@ export function EaterRows({ rows, onToggle, isPast, aside }: EaterRowsProps) {
         </h3>
         {aside}
       </div>
-      <ul className="divide-y-2 divide-ground">
+      <ul className="divide-y-2 divide-line">
         {rows.map((row) => (
           <Row key={row.person.id} row={row} onToggle={onToggle} onStep={() => setStepped(row.person.id)} />
         ))}

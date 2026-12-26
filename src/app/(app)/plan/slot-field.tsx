@@ -16,7 +16,7 @@ export function SlotField({ when, onChange }: SlotFieldProps) {
       <div className="grid grid-cols-2 gap-1.5 @min-[22rem]:grid-cols-4">
         {SLOTS.map((slot) => (
           <ChoiceTile key={slot} name="slot" isChecked={slot === when.slot} onChoose={() => onChange({ ...when, slot })}>
-            <span className="text-sm font-semibold [font-stretch:80%]">{t.slots[slot]}</span>
+            <span className="text-sm font-semibold">{t.slots[slot]}</span>
           </ChoiceTile>
         ))}
       </div>

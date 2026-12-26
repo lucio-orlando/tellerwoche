@@ -35,7 +35,7 @@ export function DayTotals({ totals, week, isPast }: { totals: PersonTotal[]; wee
   const heading = isPast ? t.week.totalsPast : t.week.totals;
   const doubts = doubtsOfDay(rows, i18n);
   return (
-    <div className="grid content-start gap-2 border-t-2 border-ground px-4 pt-2.5 pb-3.5 week:px-2">
+    <div className="grid content-start gap-2 border-t-2 border-line px-4 pt-2.5 pb-3.5 week:px-2">
       <h3 className="text-sm text-muted">
         <span className="week:hidden">{heading}</span>
         <span className="hidden week:inline">{fill(t.goals.amounts.kcal, { amount: `${heading},` })}</span>
@@ -43,7 +43,7 @@ export function DayTotals({ totals, week, isPast }: { totals: PersonTotal[]; wee
       {list(shown)}
       {more.length > 0 && (
         <details>
-          <summary className="-my-1 flex min-h-11 cursor-pointer items-center font-medium text-enamel">
+          <summary className="-my-1 flex min-h-11 cursor-pointer items-center font-medium text-ink">
             {plural(t.week.morePeople, more.length, locale)}
           </summary>
           <div className="pt-1">{list(more)}</div>
@@ -72,8 +72,8 @@ function TotalRow({ row, hasName, isPast, isViewer }: { row: Row; hasName: boole
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 week:gap-x-1.5">
       {name}
       <dd className="contents">
-        <span className="tabular-nums [font-stretch:92%] week:hidden">{fill(i18n.t.goals.amounts.kcal, { amount: energy })}</span>
-        <span className="hidden text-sm tabular-nums [font-stretch:85%] week:inline">{energy}</span>
+        <span className="tabular-nums week:hidden">{fill(i18n.t.goals.amounts.kcal, { amount: energy })}</span>
+        <span className="hidden text-sm tabular-nums week:inline">{energy}</span>
         {goals?.kcal && !isPast ? <Bar value={macros.kcal} goal={goals.kcal} /> : null}
         {/* A space, so that nothing reads the end of one number and the start of the next as a single one. */}{" "}
         <span className={`block w-full text-sm text-muted tabular-nums ${isViewer ? "" : "week:hidden"}`}>{nutrientsText(row, goals, i18n)}</span>
@@ -88,9 +88,9 @@ function Bar({ value, goal }: { value: number; goal: number }) {
   const at = (amount: number) => `${(amount / end) * 100}%`;
   return (
     <svg className="my-1 h-2 w-full overflow-visible px-[3px]" aria-hidden="true">
-      <line x1="0" x2="100%" y1="4" y2="4" strokeWidth="6" strokeLinecap="round" className="stroke-enamel-soft" />
-      {value > 0 && <line x1="0" x2={at(value)} y1="4" y2="4" strokeWidth="6" strokeLinecap="round" className="stroke-enamel" />}
-      {value > goal && <line x1={at(goal)} x2={at(goal)} y1="0" y2="8" strokeWidth="2" className="stroke-surface" />}
+      <line x1="0" x2="100%" y1="4" y2="4" strokeWidth="6" strokeLinecap="round" className="stroke-line" />
+      {value > 0 && <line x1="0" x2={at(value)} y1="4" y2="4" strokeWidth="6" strokeLinecap="round" className="stroke-ink" />}
+      {value > goal && <line x1={at(goal)} x2={at(goal)} y1="0" y2="8" strokeWidth="2" className="stroke-ground" />}
     </svg>
   );
 }

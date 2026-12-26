@@ -101,7 +101,7 @@ export function FoodField({ label, initialQuery, food, onChange, onOwnFood, erro
         onBlur={() => setIsOpen(false)}
         onKeyDown={press}
       />
-      <div className={isShown ? "absolute inset-x-0 top-20 z-10 overflow-hidden rounded-control border-2 border-rim bg-surface" : "sr-only"}>
+      <div className={isShown ? "absolute inset-x-0 top-20 z-10 overflow-hidden rounded-field border-2 border-outline bg-ground" : "sr-only"}>
         <p aria-live="polite" className={foods.length > 0 ? "sr-only" : "px-3.5 py-3 text-muted"}>
           {isShown && (results.hasFailed ? t.review.searchFailed : foods.length > 0 ? plural(t.review.results, foods.length, locale) : t.review.noFood)}
         </p>
@@ -119,7 +119,7 @@ export function FoodField({ label, initialQuery, food, onChange, onOwnFood, erro
           ))}
           {isShown && (
             <Entry id={`${id}-${foods.length}`} isActive={active === foods.length} isPinned onChoose={() => choosePlace(foods.length)}>
-              <span className="flex min-h-8 items-center gap-2 font-medium text-enamel">
+              <span className="flex min-h-8 items-center gap-2 font-medium text-ink">
                 <Plus className="size-5 shrink-0" aria-hidden="true" />
                 {t.review.ownFood}
               </span>
@@ -149,7 +149,7 @@ function Entry({ id, isActive, isPinned, onChoose, children }: EntryProps) {
       // Before the field loses the focus, which would close the list.
       onPointerDown={(event) => event.preventDefault()}
       onClick={onChoose}
-      className={`min-h-12 cursor-pointer px-3.5 py-2 hover:bg-enamel-soft aria-selected:bg-enamel-soft ${isPinned ? "sticky bottom-0 border-t-2 border-ground bg-surface" : ""}`}
+      className={`min-h-12 cursor-pointer px-3.5 py-2 hover:bg-quiet aria-selected:bg-quiet ${isPinned ? "sticky bottom-0 border-t-2 border-line bg-ground" : ""}`}
     >
       {children}
     </li>

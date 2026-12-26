@@ -153,7 +153,7 @@ function Arrow({ label, icon: Icon, onPress }: { label: string; icon: LucideIcon
       aria-label={label}
       aria-disabled={!onPress || undefined}
       onClick={onPress}
-      className="grid size-11 shrink-0 place-items-center rounded-control text-enamel hover:bg-enamel-soft aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent"
+      className="grid size-11 shrink-0 place-items-center rounded-field text-ink hover:bg-quiet aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent"
     >
       <Icon className="size-5" aria-hidden="true" />
     </button>
@@ -171,7 +171,7 @@ function Meals({ meals, monday, today, ...choice }: ChoiceProps & { meals: Offer
   const past = pastText(monday, today, i18n);
   return (
     <div className="grid gap-4">
-      {past && <p className="rounded-control bg-ground px-3.5 py-2.5">{past}</p>}
+      {past && <p className="rounded-field bg-quiet px-3.5 py-2.5">{past}</p>}
       {days.length === 0 && <p className="text-muted">{t.takeOver.nothing}</p>}
       {days.map((day) => (
         <DayChoice key={day} name={dayName(day, i18n)} meals={coming.filter(({ date }) => date === day)} {...choice} />
@@ -195,8 +195,8 @@ function DayChoice({ name, meals, chosen, isLocked, onTick }: ChoiceProps & { na
   const id = useId();
   const state = dayState(meals, chosen);
   return (
-    <section aria-labelledby={id} className="overflow-hidden rounded-control border-2 border-ground">
-      <h3 className="bg-ground font-semibold">
+    <section aria-labelledby={id} className="overflow-hidden rounded-field border-2 border-line">
+      <h3 className="bg-quiet font-semibold">
         <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 has-disabled:cursor-default">
           <input
             type="checkbox"
@@ -213,7 +213,7 @@ function DayChoice({ name, meals, chosen, isLocked, onTick }: ChoiceProps & { na
           </span>
         </label>
       </h3>
-      <ul className="divide-y-2 divide-ground">
+      <ul className="divide-y-2 divide-line">
         {meals.map((meal) => (
           <MealChoice key={meal.id} meal={meal} chosen={chosen} isLocked={isLocked} onTick={onTick} />
         ))}
@@ -240,7 +240,7 @@ function MealChoice({ meal, chosen, isLocked, onTick }: ChoiceProps & { meal: Of
           className={checkboxClass}
         />
         <span className="min-w-0">
-          <span id={`${id}-title`} lang="de" className={`block font-semibold hyphens-auto [font-stretch:88%] ${isChosen ? "" : "text-muted"}`}>
+          <span id={`${id}-title`} lang="de" className={`block font-semibold hyphens-auto ${isChosen ? "" : "text-muted"}`}>
             {meal.title}
           </span>
           <span id={`${id}-facts`} className="block text-sm text-muted">

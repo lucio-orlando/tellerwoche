@@ -101,7 +101,7 @@ function RecipeFields({ plan, figures, people, isPast, isLocked, onChange }: Fie
         <Doubts {...figures} />
       </div>
       {!isLocked && (
-        <div className="grid gap-3 border-t-2 border-ground pt-4">
+        <div className="grid gap-3 border-t-2 border-line pt-4">
           <Amount label={t.plan.guests}>
             <Stepper
               value={String(guests)}
@@ -256,7 +256,7 @@ function Remains({ servings, planned = 0, isFromOthers }: RemainsProps) {
   const i18n = useI18n();
   const { t } = i18n;
   return (
-    <p aria-live="polite" className="rounded-control bg-ground px-3.5 py-2.5">
+    <p aria-live="polite" className="rounded-field bg-quiet px-3.5 py-2.5">
       {servings > 0.05 ? portions(t.plan.remains, servings, i18n) : t.plan.remainsNothing}
       {planned > 0 && <span className="block text-sm text-muted">{portions(t.plan.remainsPlanned, planned, i18n)}</span>}
       {isFromOthers && <span className="block text-sm text-muted">{t.plan.fromOthers}</span>}
@@ -283,7 +283,7 @@ export function TextButton({ onClick, isExpanded, children }: TextButtonProps) {
       type="button"
       onClick={onClick}
       aria-expanded={isExpanded}
-      className="group inline-flex min-h-11 items-center gap-1 rounded-control text-left font-semibold text-enamel underline underline-offset-4"
+      className="group inline-flex min-h-11 items-center gap-1 rounded-field text-left font-semibold text-ink underline underline-offset-4"
     >
       {children}
       {isExpanded !== undefined && <ChevronDown className="size-5 shrink-0 group-aria-expanded:rotate-180" aria-hidden="true" />}

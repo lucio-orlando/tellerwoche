@@ -11,8 +11,8 @@ type RecipePictureProps = {
 export function RecipePicture({ imageId, className, isSmall }: RecipePictureProps) {
   if (!imageId) {
     return (
-      <span className={`grid place-items-center bg-enamel-soft ${className}`}>
-        <Plate className="size-10 rounded-full bg-plate text-rim" />
+      <span className={`grid place-items-center bg-quiet ${className}`}>
+        <Plate className="size-10 text-outline" />
       </span>
     );
   }

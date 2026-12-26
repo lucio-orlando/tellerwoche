@@ -70,7 +70,7 @@ export default async function RecipePage({ params, searchParams }: Params) {
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 wide:grid-cols-[2fr_3fr]">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
           {recipe.imageId && (
-            <img src={`/bilder/${recipe.imageId}`} alt="" className="aspect-4/3 w-full rounded-card border-2 border-rim object-cover" />
+            <img src={`/bilder/${recipe.imageId}`} alt="" className="aspect-4/3 w-full rounded-field border-2 border-line object-cover" />
           )}
           <NutritionSection recipe={recipe} i18n={i18n} />
         </div>
@@ -127,7 +127,7 @@ function Steps({ steps }: { steps: string[] }) {
     <ol className="grid gap-4">
       {steps.map((step, index) => (
         <li key={index} className="flex gap-3">
-          <span className="w-6 shrink-0 font-semibold text-enamel tabular-nums" aria-hidden="true">
+          <span className="w-6 shrink-0 font-semibold text-ink tabular-nums" aria-hidden="true">
             {index + 1}
           </span>
           <span className="min-w-0">{step}</span>
@@ -142,7 +142,7 @@ function Around({ recipe: { id, sourceUrl, isArchived }, i18n: { t } }: { recipe
   return (
     <div className="grid gap-4">
       {sourceUrl && (
-        <a href={sourceUrl} rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-2 font-medium text-enamel underline hyphens-auto">
+        <a href={sourceUrl} rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-2 font-medium text-ink underline hyphens-auto">
           <ExternalLink className="size-5 shrink-0" aria-hidden="true" />
           {fill(t.recipe.source, { site: new URL(sourceUrl).hostname.replace(/^www\./, "") })}
         </a>

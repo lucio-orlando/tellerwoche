@@ -176,7 +176,7 @@ function MarkAbove({ text, onShow }: { text: string; onShow: () => void }) {
     <button
       type="button"
       onClick={onShow}
-      className="flex min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-control bg-enamel px-3 font-semibold whitespace-nowrap text-on-enamel hover:bg-enamel-strong"
+      className="flex min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-field bg-ink px-3 font-semibold whitespace-nowrap text-ground hover:bg-ink/85"
     >
       <ArrowUp className="size-5 shrink-0" aria-hidden="true" />
       <span className="@max-[22rem]:sr-only">{text}</span>
@@ -212,15 +212,15 @@ function Offers({ title, headingRef, children }: { title?: string; headingRef?: 
 type OfferProps = { title: string; imageId: string | null; reasons?: string; text: string; onChoose?: () => void; href?: string };
 
 function Offer({ title, imageId, reasons, text, onChoose, href }: OfferProps) {
-  const className = "flex w-full items-center gap-3 rounded-control px-2 py-2 text-left hover:bg-enamel-soft active:bg-enamel-soft";
+  const className = "flex w-full items-center gap-3 rounded-field px-2 py-2 text-left hover:bg-quiet active:bg-quiet";
   const content = (
     <>
-      <RecipePicture imageId={imageId} isSmall className="size-14 shrink-0 rounded-control @max-[14rem]:hidden" />
+      <RecipePicture imageId={imageId} isSmall className="size-14 shrink-0 rounded-field @max-[14rem]:hidden" />
       <span className="min-w-0">
-        <span lang="de" className="block font-semibold hyphens-auto [font-stretch:88%]">
+        <span lang="de" className="block font-semibold hyphens-auto">
           {title}
         </span>
-        {reasons && <span className="block text-sm font-semibold text-enamel">{reasons}</span>}
+        {reasons && <span className="block text-sm font-semibold text-ink">{reasons}</span>}
         {text && <span className="block text-sm text-muted">{text}</span>}
       </span>
     </>

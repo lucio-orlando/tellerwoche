@@ -37,7 +37,7 @@ export function TurnButtons({ onBack, next, onIngredients }: TurnButtonsProps) {
   return (
     <nav
       aria-label={t.cooking.title}
-      className="@container bottom-0 z-1 flex border-t-2 border-rim bg-surface screen-high:sticky landscape:contents"
+      className="@container bottom-0 z-1 flex border-t-2 border-line bg-ground screen-high:sticky landscape:contents"
     >
       {onBack ? (
         <Edge className="landscape:col-start-1 landscape:border-r-2 landscape:pl-[env(safe-area-inset-left)]">
@@ -47,7 +47,7 @@ export function TurnButtons({ onBack, next, onIngredients }: TurnButtonsProps) {
         <div className="landscape:col-start-1 landscape:w-[env(safe-area-inset-left)]" />
       )}
       {onIngredients && (
-        <div className="flex min-w-0 grow basis-0 border-x-2 border-ground landscape:hidden">
+        <div className="flex min-w-0 grow basis-0 border-x-2 border-line landscape:hidden">
           <TurnButton icon={Carrot} label={t.recipe.ingredients} onPress={onIngredients} />
         </div>
       )}
@@ -62,7 +62,7 @@ export function TurnButtons({ onBack, next, onIngredients }: TurnButtonsProps) {
 function Edge({ className, children }: { className: string; children: ReactNode }) {
   return (
     <div
-      className={`flex min-w-0 grow basis-0 landscape:sticky landscape:top-0 landscape:row-span-2 landscape:row-start-1 landscape:h-dvh landscape:border-ground ${className}`}
+      className={`flex min-w-0 grow basis-0 landscape:sticky landscape:top-0 landscape:row-span-2 landscape:row-start-1 landscape:h-dvh landscape:border-line ${className}`}
     >
       {children}
     </div>
@@ -135,9 +135,9 @@ function TurnButton({ describedBy, shortcut, isPrimary, isBusy, onMouseDown, onP
 }
 
 const turnClass = (isPrimary = false) =>
-  "flex min-h-20 w-full min-w-0 touch-manipulation flex-col items-center justify-center gap-1 px-1 pt-2 pb-safe-2 text-center font-semibold [font-stretch:88%] " +
-  "-outline-offset-6 select-none aria-disabled:opacity-60 landscape:w-24 landscape:pb-2 wide:text-lg landscape:wide:w-32 " +
-  (isPrimary ? "bg-enamel text-on-enamel outline-on-enamel hover:bg-enamel-strong" : "text-enamel hover:bg-enamel-soft");
+  "flex min-h-20 w-full min-w-0 touch-manipulation flex-col items-center justify-center gap-1 px-1 pt-2 pb-safe-2 text-center font-semibold " +
+  "-outline-offset-6 select-none aria-disabled:opacity-60 landscape:w-24 landscape:pb-2 wide:text-row landscape:wide:w-32 " +
+  (isPrimary ? "bg-ink text-ground outline-ground hover:bg-ink/85" : "text-ink hover:bg-quiet");
 
 const Face = ({ icon: Icon, label, isWordFirst }: FaceProps) => (
   <>

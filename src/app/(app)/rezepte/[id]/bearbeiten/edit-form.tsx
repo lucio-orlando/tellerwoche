@@ -25,7 +25,7 @@ export function EditForm({ recipe }: EditFormProps) {
             {/* After a conflict, the version that is shown below. Saving again then replaces it knowingly. */}
             <input type="hidden" name="version" value={version} />
             {state.error === "conflict" && (
-              <p className="max-h-60 overflow-y-auto rounded-control bg-ground px-3.5 py-3 text-sm whitespace-pre-line" tabIndex={0}>
+              <p className="max-h-60 overflow-y-auto rounded-field bg-quiet px-3.5 py-3 text-sm whitespace-pre-line" tabIndex={0}>
                 {fill(t.review.storedNow, { text: stored.join("\n") })}
               </p>
             )}

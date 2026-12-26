@@ -28,9 +28,9 @@ export function StepList({ dish, place, onJump }: StepListProps) {
                   type="button"
                   aria-current={target === place ? "step" : undefined}
                   onClick={() => onJump(target)}
-                  className="flex min-h-13 w-full items-baseline gap-3 rounded-control px-3 py-3 text-left -outline-offset-4 hover:bg-enamel-soft aria-[current]:bg-enamel-soft"
+                  className="flex min-h-13 w-full items-baseline gap-3 rounded-field px-3 py-3 text-left -outline-offset-4 hover:bg-quiet aria-[current]:bg-quiet"
                 >
-                  <span className="w-7 shrink-0 text-lg font-bold text-enamel tabular-nums" aria-hidden="true">
+                  <span className="w-7 shrink-0 text-row font-bold text-ink tabular-nums" aria-hidden="true">
                     {isStep && target}
                   </span>
                   <span lang={isStep ? "de" : undefined} className={isStep ? "line-clamp-2 min-w-0" : "min-w-0 font-semibold"}>
