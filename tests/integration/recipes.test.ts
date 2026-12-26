@@ -1,5 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { ZodError } from "zod";
 import foods from "../../data/foods.json";
 import { db } from "@/db/client";
 import { food, foodName, foodPortion } from "@/db/schema/foods";
@@ -273,6 +274,8 @@ describe("the list", () => {
     expect(await titles("%")).toEqual(["Lauchwähe 100%"]);
     expect(await titles("_")).toEqual([]);
     expect(await titles("x".repeat(100_000))).toEqual([]);
+    // The database cannot compare it, and the page never sends it.
+    await expect(listRecipes(home, "Lauch\u0000")).rejects.toThrow(ZodError);
   });
 
   test("an archived recipe leaves it, but stays readable and can come back", async () => {

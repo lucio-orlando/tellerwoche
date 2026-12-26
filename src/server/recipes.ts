@@ -13,7 +13,7 @@ import { ConflictError, NotFoundError, UnusualWeightError } from "./errors";
 import { getFoods, getPortions, savePortion, visibleFood, type WeighedFood } from "./foods";
 import { idInput } from "./ids";
 import { INGREDIENTS, MAX_TITLE, STEPS } from "./import/json-ld";
-import { oneLine, versioned } from "./input";
+import { oneLine, searchText, versioned } from "./input";
 import { rememberFood } from "./recipe-memory";
 import type { Reader, Transaction } from "./session";
 
@@ -125,8 +125,8 @@ export async function listRecipes(ctx: MemberCtx, search = ""): Promise<RecipeSu
 }
 
 /** The same with their ingredients. */
-export function findRecipes(ctx: MemberCtx, search = "", reader?: Reader): Promise<RecipeView[]> {
-  const words = search.slice(0, MAX_TITLE).toLowerCase().split(/\s+/).filter(Boolean);
+export async function findRecipes(ctx: MemberCtx, search = "", reader?: Reader): Promise<RecipeView[]> {
+  const words = searchText.parse(search.slice(0, MAX_TITLE)).toLowerCase().split(/\s+/).filter(Boolean);
   const isFound = words.map((word) => sql`strpos(lower(${recipe.title}), ${word}) > 0`);
   return loadRecipes(ctx, and(isNull(recipe.archivedAt), ...isFound), reader);
 }
