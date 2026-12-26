@@ -138,7 +138,7 @@ describe("the question", () => {
 
   test.each([
     ["a wrong check digit", "7610200337451"],
-    ["a label of the shop", "2100000012345"],
+    ["a label of the shop", "2100000012343"],
     ["a path", "../../cgi/user.pl"],
     ["nothing", ""],
   ])("is not asked for %s", async (_what, code) => {
