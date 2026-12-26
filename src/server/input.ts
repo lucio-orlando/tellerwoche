@@ -9,7 +9,6 @@ export const oneLine = (max: number) =>
   z.string().transform((text) => tidyLines(text).join(" ")).pipe(z.string().min(1).max(max));
 
 /** A change has to say which version it is based on, or it could undo somebody else's. */
-export const versioned = z.union([
-  z.object({ id: z.undefined().optional() }),
-  z.object({ id: idInput, version: z.int().positive() }),
-]);
+export const existing = z.object({ id: idInput, version: z.int().positive() });
+/** Something new, or a change. */
+export const versioned = z.union([z.object({ id: z.undefined().optional() }), existing]);

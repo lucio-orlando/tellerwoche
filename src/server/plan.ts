@@ -30,28 +30,40 @@ export class MealSettledError extends Error {
 
 /**
  * Plans a meal, or changes one. Any member may do that for everybody. Another recipe also changes the
- * leftovers that are planned of the dish, which `MealView.leftovers` lists.
+ * leftovers that are planned of the dish, which `MealView.leftovers` lists. For settled meals there is
+ * `correctMeal`.
  */
 export async function saveMeal(ctx: MemberCtx, input: MealInput): Promise<string> {
   const meal = mealInput.parse(input);
   const based = versioned.parse(input);
+  return db.transaction(async (tx) => (await changeMeal(tx, ctx, meal, based, { evenIfSettled: false })).id);
+}
+
+/**
+ * Everything about saving a meal but its status, and what comes off the stock. Returns the meal as it was
+ * before, and what is planned or eaten of it, all locked. The order of the locks is that of user-lock.ts.
+ */
+export async function changeMeal(
+  tx: Transaction,
+  ctx: MemberCtx,
+  meal: Meal,
+  based: z.infer<typeof versioned>,
+  { evenIfSettled }: { evenIfSettled: boolean },
+): Promise<{ id: string; stored: StoredMeal | undefined; leftovers: MealRow[] }> {
   const personIds = eatersOf(meal);
-  // The order of the locks is that of user-lock.ts.
-  return db.transaction(async (tx) => {
-    const people = await lockEaters(tx, ctx.householdId, personIds);
-    // Also the dish that the leftover was from: more is left of that one now.
-    const sources = meal.type === "leftover" ? await lockDishes(tx, ctx, either(hasId(meal.sourceMealId), based.id)) : [];
-    const stored = based.id ? await lockStored(tx, ctx, based, meal.type === "leftover") : undefined;
-    const ateBefore = new Set(stored?.eaters.map(({ personId }) => personId));
-    const canEat = ({ personId, isRemoved }: { personId: string; isRemoved: boolean }) => !isRemoved || ateBefore.has(personId);
-    if (people.length < personIds.length || !people.every(canEat)) throw new NotFoundError();
-    const mealId = await writeMeal(tx, ctx, meal, await partsOf(tx, ctx, meal, { people, sources, stored }), stored);
-    await splitAutomatic(tx, sources);
-    if (stored && meal.type === "recipe" && meal.recipeId !== stored.recipeId) {
-      await raiseVersions(tx, await lockLeftovers(tx, mealId));
-    }
-    return mealId;
-  });
+  const people = await lockEaters(tx, ctx.householdId, personIds);
+  // Also the dish that the leftover was from: more is left of that one now.
+  const sources = meal.type === "leftover" ? await lockDishes(tx, ctx, either(hasId(meal.sourceMealId), based.id)) : [];
+  const stored = based.id ? await lockStored(tx, ctx, based, meal.type === "leftover") : undefined;
+  if (stored && stored.status !== "planned" && !evenIfSettled) throw new MealSettledError();
+  const ateBefore = new Set(stored?.eaters.map(({ personId }) => personId));
+  const canEat = ({ personId, isRemoved }: { personId: string; isRemoved: boolean }) => !isRemoved || ateBefore.has(personId);
+  if (people.length < personIds.length || !people.every(canEat)) throw new NotFoundError();
+  const id = await writeMeal(tx, ctx, meal, await partsOf(tx, ctx, meal, { people, sources, stored }), stored);
+  await splitAutomatic(tx, sources);
+  const leftovers = stored ? await lockLeftovers(tx, id) : [];
+  if (stored && meal.type === "recipe" && meal.recipeId !== stored.recipeId) await raiseVersions(tx, leftovers);
+  return { id, stored, leftovers };
 }
 
 function eatersOf(meal: Meal): string[] {
@@ -161,7 +173,6 @@ async function lockStored(
   const stored = await lockMeal(tx, and(ownMeal(ctx, id), isSameKind));
   if (!stored) throw new NotFoundError();
   if (stored.version !== version) throw new ConflictError();
-  if (stored.status !== "planned") throw new MealSettledError();
   const { personId, share, grams } = mealShare;
   const eaters = await tx.select({ personId, share, grams }).from(mealShare).where(eq(mealShare.mealId, id));
   return { ...stored, eaters };
