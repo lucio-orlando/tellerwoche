@@ -171,6 +171,16 @@
 }
 
 /* Padding of at least the given step that also clears the notch and the home bar. */
+/* A phone on its side is too low for anything that stays in sight. */
+@custom-variant screen-high (@media (min-height: 30rem));
+
+/* Room for a header and a footer that stay in sight. It counts in letters, so it depends on their size too. */
+@custom-variant sheet-high {
+  @container sheet (min-height: 28rem) {
+    @slot;
+  }
+}
+
 @utility pt-safe-* {
   padding-top: max(--spacing(--value(integer)), env(safe-area-inset-top));
 }

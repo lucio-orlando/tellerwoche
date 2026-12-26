@@ -2,7 +2,9 @@
 
 import { X } from "lucide-react";
 import { Dialog as Radix } from "radix-ui";
-import { type ReactNode, type Ref, useCallback } from "react";
+import {
+  createContext, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useEffectEvent, useId, useRef,
+} from "react";
 import { useI18n } from "@/i18n/client";
 import { overlayClass } from "./dialog-styles";
 import { IconButton } from "./icon-button";
@@ -10,15 +12,26 @@ import { useReturnFocus } from "./use-return-focus";
 
 type SheetProps = { open: boolean; onClose: () => void; children: ReactNode };
 
+const LockContext = createContext<RefObject<boolean> | null>(null);
+
 /**
  * For work that takes more than one answer. Nearly the whole screen on a phone, where it stays above the
  * keyboard, and in the middle on wide screens. It holds a `SheetHeader`, a `SheetBody`, and a `SheetFooter`
  * that is always in reach.
+ *
+ * The back button closes it, for which it has an entry of its own in the history. So links inside need
+ * `replace`: they take the place of that entry, and going back leads to the page again. Only one sheet can
+ * be open at a time.
  */
 export function Sheet({ open, onClose, children }: SheetProps) {
   const returnFocus = useReturnFocus(open);
+  const isLocked = useRef(false);
+  const close = () => {
+    if (!isLocked.current) onClose();
+  };
+  useBackButton(open, isLocked, onClose);
   return (
-    <Radix.Root open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+    <Radix.Root open={open} onOpenChange={(isOpen) => !isOpen && close()}>
       <Radix.Portal>
         <Radix.Overlay className={overlayClass} />
         <Radix.Content
@@ -31,13 +44,70 @@ export function Sheet({ open, onClose, children }: SheetProps) {
             (event.currentTarget as HTMLElement).focus();
           }}
           onCloseAutoFocus={returnFocus}
-          className="fixed inset-x-0 bottom-(--keyboard,0px) mx-auto flex h-[calc(100dvh-var(--keyboard,0px)-max(0.75rem,env(safe-area-inset-top)))] animate-rise flex-col overflow-hidden rounded-t-card bg-surface outline-none wide:inset-y-0 wide:my-auto wide:h-[min(46rem,calc(100dvh-3rem))] wide:max-w-lg wide:rounded-card"
+          className="@container-size/sheet fixed inset-x-0 bottom-(--keyboard,0px) mx-auto h-[calc(100dvh-var(--keyboard,0px)-max(0.75rem,env(safe-area-inset-top)))] animate-rise overflow-hidden rounded-t-card bg-surface outline-none wide:inset-y-0 wide:my-auto wide:h-[min(46rem,calc(100dvh-3rem))] wide:max-w-lg wide:rounded-card"
         >
-          {children}
+          {/* With large text or on a low screen, header and footer would leave no room. Then all of it scrolls. */}
+          <div className="h-full overflow-y-auto overscroll-contain sheet-high:flex sheet-high:flex-col sheet-high:overflow-hidden">
+            <LockContext value={isLocked}>{children}</LockContext>
+          </div>
         </Radix.Content>
       </Radix.Portal>
     </Radix.Root>
   );
+}
+
+/**
+ * While something is saved, nothing closes the sheet around this component, so that the answer still finds
+ * what it belongs to.
+ */
+export function useSheetLock(isBusy: boolean) {
+  const lock = useContext(LockContext);
+  useEffect(() => {
+    if (!lock) return;
+    lock.current = isBusy;
+    return () => {
+      lock.current = false;
+    };
+  }, [lock, isBusy]);
+}
+
+/** Gives the open sheet an entry in the history, and takes it back when the sheet is closed in another way. */
+function useBackButton(open: boolean, isLocked: RefObject<boolean>, onClose: () => void) {
+  const id = useId();
+  const entry = useRef<"none" | "there" | "leaving">("none");
+  const push = useEffectEvent(() => {
+    history.pushState({ sheet: id }, "");
+    entry.current = "there";
+  });
+  const leave = useEffectEvent(() => {
+    entry.current = "leaving";
+    history.back();
+  });
+  // Left from a sheet that is closed: the page was loaded again, or somebody goes forward.
+  const isStale = useEffectEvent(() => history.state?.sheet === id);
+  useEffect(() => {
+    if (entry.current === "leaving") return;
+    if (open && entry.current === "none") push();
+    if (!open && (entry.current === "there" || isStale())) leave();
+  }, [open]);
+  const move = useEffectEvent(() => {
+    const before = entry.current;
+    entry.current = "none";
+    if (before === "there") {
+      if (isLocked.current) push();
+      else onClose();
+    } else if (open) {
+      // Opened again before the entry of the last time was gone.
+      push();
+    } else if (isStale()) {
+      leave();
+    }
+  });
+  useEffect(() => {
+    const onMove = () => move();
+    addEventListener("popstate", onMove);
+    return () => removeEventListener("popstate", onMove);
+  }, []);
 }
 
 /** The keyboard of a phone lies over the page without changing its size. This tells how much it covers. */
@@ -66,7 +136,7 @@ export function SheetHeader({ title, lang, children }: { title: string; lang?: s
   return (
     <div className="grid gap-3 border-b-2 border-ground px-4 pt-3 pb-3 wide:px-6 wide:pt-5">
       <div className="flex items-start justify-between gap-2">
-        <Radix.Title lang={lang} className="py-2 text-lg">
+        <Radix.Title lang={lang} className="min-w-0 py-2 text-lg wrap-anywhere hyphens-auto">
           {title}
         </Radix.Title>
         <div className="-mr-2">
@@ -81,7 +151,7 @@ export function SheetHeader({ title, lang, children }: { title: string; lang?: s
 }
 
 export function SheetBody({ children }: { children: ReactNode }) {
-  return <div className="min-h-0 grow overflow-y-auto overscroll-contain px-4 py-4 wide:px-6">{children}</div>;
+  return <div className="px-4 py-4 sheet-high:min-h-0 sheet-high:grow sheet-high:overflow-y-auto sheet-high:overscroll-contain wide:px-6">{children}</div>;
 }
 
 export function SheetFooter({ children }: { children: ReactNode }) {
