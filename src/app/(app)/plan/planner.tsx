@@ -115,8 +115,10 @@ function useAskedRecipe(asked: RecipeToPlan | null, { monday, today }: WeekData,
     } else if (waiting.current) {
       const recipe = waiting.current;
       waiting.current = null;
-      // Closing the sheet brings the week back to where it was.
-      document.getElementById(addButtonId(recipe.date))?.scrollIntoView({ block: "center" });
+      // Closing the sheet brings the week back to where it was, and the focus as well.
+      const day = document.getElementById(addButtonId(recipe.date));
+      day?.scrollIntoView({ block: "center" });
+      day?.focus({ preventScroll: true });
       open(recipe);
     }
   });

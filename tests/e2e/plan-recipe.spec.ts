@@ -95,6 +95,7 @@ test("going back leads from the sheet to the week and then to the recipe", async
   await sheet(page).getByRole("button", { name: t.actions.close }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(page).toHaveURL(weekUrl);
+  await expect(page.getByRole("button", { name: fill(t.week.add, { day: "Dienstag" }) })).toBeFocused();
 });
 
 test("a recipe that nobody can plan is not offered, and says why", async ({ page }) => {
