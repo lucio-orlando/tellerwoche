@@ -143,6 +143,7 @@ describe("what a household has answered", () => {
     await answered("1 Dose Linsen (400 g)", canned);
     expect(await next("250 g Linsen", dry)).toBe("250 g Linsen, sure");
     expect(await next("1 Büchse Linsen", canned)).toBe("1 dose Linsen, gekocht, sure");
+    expect(await next("250 g Linsen aus der Dose", dry)).toBe("250 g Linsen, gekocht, sure");
     await answered("250 g Linsen", dry, { food: "Rote Linsen" });
     expect(await next("250 g Linsen", dry)).toBe("250 g Rote Linsen, sure");
     expect(await next("1 Glas Linsen (250 g)", canned)).toBe("250 g Linsen, gekocht, sure");

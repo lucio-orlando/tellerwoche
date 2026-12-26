@@ -49,6 +49,8 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
   // What is drained weighs less than what stands on the can, and lentils from a can are cooked.
   ["1 Dose Linsen (400 g)", [1, "dose", "Linsen"], "250 g Linsen, gekocht", "ask"],
   ["2 Dosen Linsen à 400 g", [2, "dose", "Linsen"], "500 g Linsen, gekocht", "ask"],
+  ["250 g Linsen aus der Dose", [250, "g", "Linsen"], "250 g Linsen, gekocht", "ask"],
+  ["250 g canned lentils", [250, "g", "Linsen"], "250 g Linsen, gekocht", "ask"],
   ["1 Glas Linsen (400 g)", [1, null, "Linsen"], "250 g Linsen, gekocht", "ask"],
   ["1 Dose Linsen", [1, "dose", "Linsen"], "1 dose Linsen, gekocht", "ask"],
   ["1 Dose Kichererbsen (400 g)", [1, "dose", "Kichererbsen"], "250 g Kichererbsen, gekocht", "ask"],

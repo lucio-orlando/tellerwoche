@@ -66,7 +66,7 @@ export function readLine(line: string): ReadLine {
   const text = withDigits(tidy(line).replace(PLURAL, "$1").replace(FLOUR_TYPE, "Typ$1"));
   // How much fat or cocoa it has belongs to the name of the food.
   const { found, rest: written } = findAmounts(text.replace(/(\d) %/g, "$1%"));
-  const isCanned = found.some(isInContainer);
+  const isCanned = found.some(isInContainer) || FROM_CAN.test(written);
   const rest = isCanned ? withoutContainer(written) : written;
   const { name, plainName, count } = namesIn(rest);
   const [only] = found;
@@ -244,8 +244,13 @@ const NEXT_WORD = /^[) ]*(\p{L}+)/u;
 const WORD_AFTER_AMOUNT = /\|([) ]*)(\p{L}+)/gu;
 /** What is drained is what counts of a can anyway. Without a can, drained lentils are cooked ones. */
 const DRAINED = /(?<!\p{L})(?:abgetropft\p{L}*|drained|escurrid[oa]s?)(?!\p{L})/giu;
+/** Not every "tin", as that can be one for baking. */
+const FROM_CAN = /(?<!\p{L})(?:(?:aus (?:der|dem|einer|einem)|from (?:a|the)|de|en) (?:dose|büchse|glas|konserve|can|tin|jar|lata|bote)|canned|tinned)(?!\p{L})|\((?:dose|büchse|glas|konserve|can|tin|jar|lata|bote)\)/iu;
 const withoutContainer = (rest: string) =>
-  rest.replace(WORD_AFTER_AMOUNT, (all, between: string, word: string) => (isContainer(word) ? `|${between}` : all)).replace(DRAINED, "");
+  rest
+    .replace(WORD_AFTER_AMOUNT, (all, between: string, word: string) => (isContainer(word) ? `|${between}` : all))
+    .replace(FROM_CAN, "")
+    .replace(DRAINED, "");
 
 const ABOUT = String.raw`(?:(?:ca|circa|etwa|about|approx|aprox)\.? ?)?`;
 const START = new RegExp(`^${ABOUT}${AMOUNT}`, "iu");

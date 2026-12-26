@@ -165,10 +165,17 @@ describe("cans and jars", () => {
 
   test.each<[string, boolean]>([
     ["1 Dose Linsen", true], ["1 Glas Linsen", true], ["2 Dosen Linsen (400 g)", true],
-    ["250 g Linsen", false], ["1 Packung Linsen (400 g)", false], ["250 g Linsen aus der Dose", false],
+    ["250 g Linsen", false], ["1 Packung Linsen (400 g)", false], ["250 g Linsen aus der Dose", true],
+    ["250 g Linsen (Dose)", true], ["250 g Linsen aus dem Glas", true], ["250 g canned lentils", true],
+    ["250 g lentils from a tin", true], ["250 g lentejas de lata", true], ["Butter for the tin", false],
   ])("%j does not say what stands on a can: %s", (line, isCanned) => {
     expect(readLine(line)).toMatchObject({ isCanned, can: null });
   });
+
+  test.each([
+    ["250 g Linsen aus der Dose", "Linsen"], ["250 g Linsen (Dose), abgetropft", "Linsen"], ["250 g canned lentils", "lentils"],
+    ["250 g lentils from a tin", "lentils"], ["250 g lentejas de lata", "lentejas"], ["Dosentomaten", "Dosentomaten"],
+  ])("without the word for the can, %j is %s", (line, name) => expect(readLine(line).name).toBe(name));
 
   test("drained lentils without a can are not the dry ones", () => {
     expect(readLine("200 g Linsen, abgetropft").plainName).toBe("Linsen abgetropft");
