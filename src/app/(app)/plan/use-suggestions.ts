@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { askServer } from "@/client/ask-server";
 import type { Occasion, SuggestedRecipe } from "@/server/suggestions";
 
 /** So soon after the rows have appeared, nobody can have aimed at one of them. */
@@ -41,13 +42,14 @@ export function useSuggestions(occasion: Occasion, list: RefObject<HTMLElement |
   }, [isListThere, asked]);
 
   useEffect(() => {
-    const request = new AbortController();
+    let isStopped = false;
     const load = async () => {
       try {
-        const response = await fetch("/plan/vorschlaege", { method: "POST", body: asked, signal: request.signal });
+        const response = await askServer("/plan/vorschlaege", { method: "POST", body: asked });
         // Signed out meanwhile: the list notices that as well, and leads to the login.
         if (!response.ok) return;
         const suggestions: SuggestedRecipe[] = await response.json();
+        if (isStopped) return;
         const place = (isAbove: boolean) => setAnswer({ asked, suggestions, isAbove });
         const isAimedAt = Date.now() - untouchedSince.current > UNAIMED_MS;
         // The last thing somebody has used would leave the screen if it scrolled together with the rows.
@@ -59,7 +61,9 @@ export function useSuggestions(occasion: Occasion, list: RefObject<HTMLElement |
       }
     };
     void load();
-    return () => request.abort();
+    return () => {
+      isStopped = true;
+    };
   }, [asked, list]);
 
   useEffect(() => {

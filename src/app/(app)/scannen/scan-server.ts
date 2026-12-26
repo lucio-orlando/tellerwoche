@@ -1,4 +1,5 @@
 import type { Refusal } from "@/app/api/scan/handle";
+import { askServer } from "@/client/ask-server";
 import { patiently } from "@/client/patiently";
 import { PERSON_HEADER } from "@/person-header";
 import type { Failed, ScanServer } from "./scan-store";
@@ -8,8 +9,7 @@ export function scanServerFor(personId: string): ScanServer {
   async function ask<T extends object>(method: string, path: string, body?: object): Promise<T | Failed> {
     const headers = { [PERSON_HEADER]: personId, "Content-Type": "application/json" };
     try {
-      // Whoever closes the app right after a scan has still scanned.
-      const sent = fetch(`/api/scan${path}`, { method, headers, body: body && JSON.stringify(body), keepalive: true });
+      const sent = askServer(`/api/scan${path}`, { method, headers, body: body && JSON.stringify(body) });
       return await patiently(sent.then(answerOf<T>));
     } catch {
       return { error: "unconfirmed" };

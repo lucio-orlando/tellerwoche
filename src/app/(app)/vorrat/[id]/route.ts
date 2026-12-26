@@ -32,8 +32,8 @@ const seenAt = z.string().nullable();
 const saidInput = z.union([z.strictObject({ state: z.enum(STOCK_STATES), seenAt }), z.strictObject({ grams: z.number(), seen: z.number(), seenAt })]);
 
 /**
- * Says what is there of a food. A route, as the browser can give up on it. Server actions run one after the
- * other, so that one without an answer would hold up all others and the way to the next page.
+ * Says what is there of a food. A route and no server action, as those run one after the other: one without an
+ * answer would hold up all the others and the way to the next page.
  */
 export async function PUT(request: Request, { params }: Context): Promise<Response> {
   const ctx = await askingMember(request);

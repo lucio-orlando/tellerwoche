@@ -11,12 +11,10 @@ export function useEarlierWeek(monday: string, weeksAgo: number | undefined): { 
   const wanted = `${monday} ${weeksAgo} ${attempt}`;
   const [loaded, setLoaded] = useState<{ wanted: string; result: Result }>();
   useEffect(() => {
-    const request = new AbortController();
     const search = new URLSearchParams({ woche: monday, ...(weeksAgo && { vor: String(weeksAgo) }) });
-    void load<{ week: EarlierWeek | null }>(`/plan/uebernehmen?${search}`, request).then((answer) => {
-      if (answer) setLoaded({ wanted, result: answer === "failed" ? answer : answer.week });
-    });
-    return () => request.abort();
+    return load<{ week: EarlierWeek | null }>(`/plan/uebernehmen?${search}`, (answer) =>
+      setLoaded({ wanted, result: answer === "failed" ? answer : answer.week }),
+    );
   }, [monday, weeksAgo, wanted]);
   return { result: loaded?.wanted === wanted ? loaded.result : undefined, reload: () => setAttempt((count) => count + 1) };
 }

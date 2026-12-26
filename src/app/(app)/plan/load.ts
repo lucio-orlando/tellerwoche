@@ -1,24 +1,26 @@
-import { PATIENCE_MS } from "@/forms/use-timed-action";
+import { askServer } from "@/client/ask-server";
+import { patiently } from "@/client/patiently";
 
 /**
  * Loads what one of our routes has to say, but does not wait for ever: "failed" if there is no connection, no
- * answer in time or an error. Undefined if nobody needs it any more, as `request` was aborted or as somebody who
- * was signed out is on the way to the login.
+ * answer in time or an error. Whoever was signed out meanwhile gets to the login instead. After the returned
+ * function was called, nothing comes any more.
  */
-export async function load<T>(url: string, request: AbortController): Promise<T | "failed" | undefined> {
-  let isLate = false;
-  const timer = setTimeout(() => {
-    isLate = true;
-    request.abort();
-  }, PATIENCE_MS);
-  try {
-    const response = await fetch(url, { signal: request.signal });
-    // Signed out meanwhile, on this device or from another one.
-    if (response.status === 401) return void location.assign("/login");
-    return response.ok ? ((await response.json()) as T) : "failed";
-  } catch {
-    return request.signal.aborted && !isLate ? undefined : "failed";
-  } finally {
-    clearTimeout(timer);
-  }
+export function load<T>(url: string, onEnd: (answer: T | "failed") => void): () => void {
+  let isStopped = false;
+  const get = async () => {
+    const response = await askServer(url);
+    return { status: response.status, answer: response.ok ? ((await response.json()) as T) : ("failed" as const) };
+  };
+  void patiently(get())
+    .catch(() => ({ status: null, answer: "failed" as const }))
+    .then(({ status, answer }) => {
+      if (isStopped) return;
+      // On this device or from another one.
+      if (status === 401) return location.assign("/login");
+      onEnd(answer);
+    });
+  return () => {
+    isStopped = true;
+  };
 }

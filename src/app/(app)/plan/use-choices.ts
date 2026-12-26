@@ -14,16 +14,16 @@ export function useChoices(day: string, search: string): { results: Results | un
   const [results, setResults] = useState<Results>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    const request = new AbortController();
-    const ask = async () => {
-      const choices = await load<Choices>(`/plan/auswahl?${new URLSearchParams({ tag: day, suche: search })}`, request);
-      if (choices) setResults({ search, choices: choices === "failed" ? null : choices });
+    let stop: (() => void) | undefined;
+    const ask = () => {
+      const path = `/plan/auswahl?${new URLSearchParams({ tag: day, suche: search })}`;
+      stop = load<Choices>(path, (choices) => setResults({ search, choices: choices === "failed" ? null : choices }));
     };
     // The first list comes at once, and only typing waits for the next letter.
     const timer = setTimeout(ask, search ? PAUSE_MS : 0);
     return () => {
       clearTimeout(timer);
-      request.abort();
+      stop?.();
     };
   }, [day, search, attempt]);
   const retry = () => {

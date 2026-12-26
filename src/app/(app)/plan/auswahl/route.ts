@@ -9,7 +9,7 @@ export type Choices = { recipes: RecipeChoice[]; leftovers: LeftoverChoice[] };
 
 const query = z.object({ tag: dayWithin(PLANNED_DAYS), suche: searchText.default("") });
 
-/** What can be planned on a day. A route, as the browser can give up on an old search. */
+/** What can be planned on a day. A route, as an old search must not hold up the next one. */
 export async function GET(request: Request): Promise<Response> {
   const ctx = await currentMember();
   if (!ctx) return Response.json(null, { status: 401 });

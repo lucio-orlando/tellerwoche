@@ -1,4 +1,5 @@
-import { PATIENCE_MS } from "@/forms/use-timed-action";
+import { askServer } from "@/client/ask-server";
+import { patiently } from "@/client/patiently";
 import { PERSON_HEADER } from "@/person-header";
 import type { StockAnswer, StockServer } from "./stock-store";
 
@@ -7,9 +8,7 @@ export function stockServerFor(personId: string): StockServer {
   const ask = async (foodId: string, request: RequestInit = {}): Promise<StockAnswer> => {
     const headers = { ...request.headers, [PERSON_HEADER]: personId };
     try {
-      const response = await fetch(`/vorrat/${foodId}`, { ...request, headers, signal: AbortSignal.timeout(PATIENCE_MS) });
-      // It can have failed after the change was stored.
-      return response.status >= 500 ? { error: "unconfirmed" } : ((await response.json()) as StockAnswer);
+      return await patiently(askServer(`/vorrat/${foodId}`, { ...request, headers }).then(answerOf));
     } catch {
       return { error: "unconfirmed" };
     }
@@ -19,3 +18,6 @@ export function stockServerFor(personId: string): StockServer {
     read: (foodId) => ask(foodId),
   };
 }
+
+// It can have failed after the change was stored.
+const answerOf = async (response: Response): Promise<StockAnswer> => (response.status >= 500 ? { error: "unconfirmed" } : response.json());

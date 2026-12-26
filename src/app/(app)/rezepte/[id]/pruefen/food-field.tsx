@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { askServer } from "@/client/ask-server";
 import { useI18n } from "@/i18n/client";
 import { fill, formatNumber, plural } from "@/i18n/format";
 import { TextField } from "@/ui/text-field";
@@ -155,19 +156,20 @@ function useFoods(query: string): Results | undefined {
   const [results, setResults] = useState<Results>();
   useEffect(() => {
     if (!query) return setResults(undefined);
-    const search = new AbortController();
+    let isStopped = false;
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`/rezepte/lebensmittel?${new URLSearchParams({ q: query })}`, { signal: search.signal });
+        const response = await askServer(`/rezepte/lebensmittel?${new URLSearchParams({ q: query })}`);
         if (!response.ok) throw new Error(String(response.status));
-        setResults({ query, foods: await response.json() });
+        const foods = await response.json();
+        if (!isStopped) setResults({ query, foods });
       } catch {
-        if (!search.signal.aborted) setResults({ query, foods: [], hasFailed: true });
+        if (!isStopped) setResults({ query, foods: [], hasFailed: true });
       }
     }, PAUSE_MS);
     return () => {
       clearTimeout(timer);
-      search.abort();
+      isStopped = true;
     };
   }, [query]);
   return results;

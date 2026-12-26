@@ -4,7 +4,7 @@ import { type EarlierWeek, getEarlierWeek } from "@/server/take-over";
 
 const query = z.object({ woche: z.string(), vor: z.coerce.number().optional() });
 
-/** The meals of an earlier week, to choose from. A route, as the browser can give up on a week that somebody has paged past. */
+/** The meals of an earlier week, to choose from. A route, as a week that somebody has paged past must not hold up the next one. */
 export async function GET(request: Request): Promise<Response> {
   const ctx = await currentMember();
   if (!ctx) return Response.json(null, { status: 401 });

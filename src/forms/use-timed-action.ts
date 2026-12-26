@@ -1,8 +1,6 @@
 import { unstable_rethrow, useRouter } from "next/navigation";
+import { PATIENCE_MS } from "@/client/patiently";
 import type { FormAction, FormState } from "./form-state";
-
-/** After that, somebody in front of a phone thinks that nothing happens any more. */
-export const PATIENCE_MS = 10_000;
 
 /**
  * Runs a server action with the given fields, and waits for its answer for ten seconds at most. What was typed

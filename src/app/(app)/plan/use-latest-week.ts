@@ -1,6 +1,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { askServer } from "@/client/ask-server";
 import { patiently } from "@/client/patiently";
 import { useCalm } from "@/client/use-calm";
 import { useComingBack } from "@/client/use-fresh-page";
@@ -51,7 +52,7 @@ export function useLatestWeek(read: WeekData, isSheetOpen: boolean): WeekData {
 
 /** As text, to compare it. "notTheirs" if the session has ended or somebody else has signed in: the page then says so. */
 async function readWeek(viewerId: string): Promise<string | "notTheirs" | null> {
-  const response = await fetch(`/plan/woche${location.search}`, { cache: "no-store", headers: { [PERSON_HEADER]: viewerId } });
+  const response = await askServer(`/plan/woche${location.search}`, { cache: "no-store", headers: { [PERSON_HEADER]: viewerId } });
   if (response.status === 401 || response.status === 409) return "notTheirs";
   return response.ok ? response.text() : null;
 }

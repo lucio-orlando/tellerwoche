@@ -1,6 +1,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { PATIENCE_MS } from "@/forms/use-timed-action";
+import { askServer } from "@/client/ask-server";
+import { patiently } from "@/client/patiently";
 import { PERSON_HEADER } from "@/person-header";
 import type { PantryFood } from "@/server/pantry";
 import { useStock } from "./stock-provider";
@@ -19,25 +20,22 @@ function useLoad(): Load {
   const { personId } = useStock();
   return useCallback<Load>(
     <T>(path: string, onEnd: (answer: T | null) => void) => {
-      const request = new AbortController();
       let isStopped = false;
-      const timer = setTimeout(() => request.abort(), PATIENCE_MS);
-      const get = async (): Promise<T | null> => {
-        const response = await fetch(path, { headers: { [PERSON_HEADER]: personId }, signal: request.signal });
-        if (response.status === 401) location.assign("/login");
-        if (response.status === 409) router.refresh();
-        return response.ok ? ((await response.json()) as T) : null;
+      const get = async () => {
+        const response = await askServer(path, { headers: { [PERSON_HEADER]: personId } });
+        return { status: response.status, answer: response.ok ? ((await response.json()) as T) : null };
       };
-      void get()
-        .catch(() => null)
-        .then((answer) => {
-          clearTimeout(timer);
-          if (!isStopped) onEnd(answer);
+      void patiently(get())
+        .catch(() => ({ status: null, answer: null }))
+        .then(({ status, answer }) => {
+          if (isStopped) return;
+          if (status === 401) location.assign("/login");
+          if (status === 409) router.refresh();
+          onEnd(answer);
         });
       return {
         stop: () => {
           isStopped = true;
-          request.abort();
         },
       };
     },

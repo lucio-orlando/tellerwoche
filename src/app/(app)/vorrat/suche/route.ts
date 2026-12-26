@@ -6,7 +6,7 @@ import { type PantryFood, searchPantry } from "@/server/pantry";
 
 const query = z.object({ suche: searchText });
 
-/** Foods by their name, also those without any stock. A route, as the browser can give up on an old search. */
+/** Foods by their name, also those without any stock. A route, as an old search must not hold up the next one. */
 export async function GET(request: Request): Promise<Response> {
   const ctx = await memberOfPage(request.headers.get(PERSON_HEADER));
   if (typeof ctx === "string") return Response.json(null, { status: ctx === "signedOut" ? 401 : 409 });

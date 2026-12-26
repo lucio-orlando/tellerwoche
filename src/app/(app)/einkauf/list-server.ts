@@ -1,3 +1,4 @@
+import { askServer } from "@/client/ask-server";
 import { patiently } from "@/client/patiently";
 import type { ErrorCode } from "@/messages";
 import { PERSON_HEADER } from "@/person-header";
@@ -10,11 +11,10 @@ const URL = "/api/shopping";
 export function listServerFor(personId: string): ListServer {
   const headers = { [PERSON_HEADER]: personId };
   return {
-    read: () => patiently(fetch(URL, { cache: "no-store", headers }).then(answerOf<ListView | null>)),
+    read: () => patiently(askServer(URL, { cache: "no-store", headers }).then(answerOf<ListView | null>)),
     send: (op) => {
-      // Whoever closes the app right after a tick has still made it.
-      const request = { method: "POST", body: JSON.stringify(op), headers: { ...headers, "Content-Type": "application/json" }, keepalive: true };
-      return patiently(fetch(URL, request).then(answerOf<SentAnswer>));
+      const request = { method: "POST", body: JSON.stringify(op), headers: { ...headers, "Content-Type": "application/json" } };
+      return patiently(askServer(URL, request).then(answerOf<SentAnswer>));
     },
   };
 }
