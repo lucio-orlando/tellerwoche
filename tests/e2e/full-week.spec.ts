@@ -5,7 +5,7 @@ import { test as base, type Browser, expect, type Page, type Request } from "@pl
 import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
 import { admin, member, SETUP_TOKEN } from "./app";
-import { lookAtIt } from "./dal";
+import { lookAtIt } from "./lentil-dal";
 import { totpCode } from "./authenticator";
 import { writeFilm } from "./camera-film";
 import { emptyDatabase } from "./db";

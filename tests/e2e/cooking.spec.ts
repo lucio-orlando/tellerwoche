@@ -5,7 +5,7 @@ import { fill, formatDate, plural } from "@/i18n/format";
 import { messages } from "@/messages";
 import { setMealStatus } from "@/server/meal-status";
 import { createRecipe } from "@/server/recipes";
-import { createDal, DAL_STEPS, lookAtIt, planDinner } from "./dal";
+import { createDal, DAL_STEPS, lookAtIt, planDinner } from "./lentil-dal";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";

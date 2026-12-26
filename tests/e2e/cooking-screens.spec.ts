@@ -4,7 +4,7 @@ import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
 import type { MemberCtx } from "@/server/ctx";
 import { setMealStatus } from "@/server/meal-status";
-import { createDal, DAL_STEPS, lookAtIt, planDinner } from "./dal";
+import { createDal, DAL_STEPS, lookAtIt, planDinner } from "./lentil-dal";
 import { db } from "./db";
 import { everywhere, type Visit } from "./everywhere";
 import { signIn } from "./household";
