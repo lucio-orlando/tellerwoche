@@ -17,7 +17,7 @@ import { deleteMeal, saveMeal } from "@/server/plan";
 import { changeRange, createList, getActiveList, getClosedLists, getList } from "@/server/shopping";
 import { applyItemOp, ListFullError } from "@/server/shopping-ops";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
-import { startDatabase } from "./auth-helpers";
+import { startDatabase, whileLocked } from "./auth-helpers";
 import { activeList, addItem, expectRight, itemsOn, newList, read, readList, removeItem, scanItem, setItem, shown } from "./list-helpers";
 import { grams, line, newDish, newHousehold, newPerson, plan } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf } from "./stock-helpers";
@@ -1082,6 +1082,52 @@ describe("time passing", () => {
       log.mockRestore();
     }
   });
+});
+
+test("four phones that ask at once cause one calculation", async () => {
+  await eat(rice, 500);
+  await start();
+  clock(TODAY, "12:02");
+  const queries = vi.spyOn(PostgresJsPreparedQuery.prototype, "execute");
+  const calculations = () =>
+    (queries.mock.contexts as PostgresJsPreparedQuery<never>[]).filter((query) => query.getQuery().sql.startsWith(`update "shopping_list" set "calculated_at"`));
+  let phones: Promise<string[]>[] = [];
+  try {
+    await whileLocked(sql`select 1 from household where id = ${home.householdId} for update`, async (waiting) => {
+      phones = [1, 2, 3, 4].map(() => readList(home));
+      await waiting(4);
+    });
+    expect(await Promise.all(phones)).toEqual(Array(4).fill(["Reis 500"]));
+    expect(calculations()).toHaveLength(1);
+  } finally {
+    queries.mockRestore();
+  }
+});
+
+test("a list that cannot be calculated is left alone for a minute", async () => {
+  await eat(rice, 500);
+  await start();
+  await newList(neighbours, SUNDAY);
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const failures = async (ctx: MemberCtx, seconds: number) => {
+    log.mockClear();
+    vi.setSystemTime(timeInZurich(TODAY, "12:02").getTime() + seconds * 1000);
+    await shown(ctx);
+    return log.mock.calls.length;
+  };
+  await db.execute(sql`alter table shopping_list add constraint broken check (false) not valid`);
+  try {
+    expect(await failures(home, 0)).toBe(1);
+    expect(await failures(home, 59)).toBe(0);
+    expect(await failures(neighbours, 59)).toBe(1);
+    expect(await failures(home, 61)).toBe(1);
+  } finally {
+    await db.execute(sql`alter table shopping_list drop constraint broken`);
+    log.mockRestore();
+  }
+  clock(TODAY, "12:05");
+  await shown(home);
+  expect((await activeList(home))!.calculatedAt).toEqual(new Date());
 });
 
 test("without a list, a change costs two short queries more", async () => {

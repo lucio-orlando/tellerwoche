@@ -21,6 +21,7 @@ import { changeList, findActiveList, type ListRow } from "./list-change";
 import { settlePastMeals } from "./meal-settling";
 import type { Reader, Transaction } from "./session";
 import { stocksAt } from "./stock";
+import { lockList } from "./user-lock";
 
 /** `grams` is exact. Round it only to show it, with `displayAmount` and `portions`. */
 export type ListItem = Omit<Item, "stockChangeId"> & {
@@ -70,6 +71,8 @@ const MAX_CLOSED_LISTS = 10;
 const MAX_DAYS_AHEAD = 56;
 /** Nobody sees a difference sooner, and phones ask every few seconds. */
 const RENEW_AFTER_MS = 60_000;
+/** Households whose list could not be calculated, and until when it is left alone. */
+const postponed = new Map<string, number>();
 
 /** Not before today, and not before `first`. */
 const endFrom = (first = "") =>
@@ -122,14 +125,23 @@ const inOneMoment = <T>(read: (tx: Transaction) => Promise<T>): Promise<T> =>
  * and the list shown as it is, as somebody may be standing in the shop with it.
  */
 async function renew(ctx: MemberCtx): Promise<void> {
+  if (Date.now() < (postponed.get(ctx.householdId) ?? 0)) return;
   try {
-    const list = await findActiveList(db, ctx);
-    if (!list || Math.abs(Date.now() - list.calculatedAt.getTime()) < RENEW_AFTER_MS) return;
-    await changeList(ctx, async () => {});
+    if (!isOld(await findActiveList(db, ctx))) return;
+    await db.transaction(async (tx) => {
+      await lockList(tx, ctx.householdId);
+      // Another phone may have asked first, while this one waited.
+      if (isOld(await findActiveList(tx, ctx))) await changeList(ctx, async () => {}, tx);
+    });
+    postponed.delete(ctx.householdId);
   } catch (error) {
+    postponed.set(ctx.householdId, Date.now() + RENEW_AFTER_MS);
     console.error("The shopping list is not up to date:", describeError(error));
   }
 }
+
+const isOld = (list: ListRow | undefined) =>
+  list !== undefined && Math.abs(Date.now() - list.calculatedAt.getTime()) >= RENEW_AFTER_MS;
 
 async function viewOf(reader: Reader, ctx: MemberCtx, list: ListRow): Promise<ListView> {
   const { id, startDate, endDate } = list;
