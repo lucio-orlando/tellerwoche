@@ -29,7 +29,7 @@ export function TwoFactorSettings({ recoveryCodesLeft, onCodes }: TwoFactorSetti
         <ActionButton
           action={disableTwoFactorAction}
           label={t.twoFactor.turnOff}
-          variant="danger"
+          variant="dangerQuiet"
           ask={{ title: t.twoFactor.turnOffTitle, text: t.twoFactor.turnOffWarning, tone: "danger" }}
         />
       </Section>

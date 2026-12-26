@@ -76,7 +76,7 @@ function LeaveSection({ person: { id, name, hasLogin }, t }: { person: PersonVie
         action={removePersonAction}
         fields={{ personId: id }}
         label={t.person.leave}
-        variant="danger"
+        variant="dangerQuiet"
         ask={{ title: fill(t.person.leaveTitle, { name }), text: fill(t.person.leaveWarning, { name, gone }), tone: "danger" }}
       />
     </Section>
@@ -126,7 +126,7 @@ function LoginSections({ login, name, t }: { login: Login; name: string; t: I18n
           action={removeLoginAction}
           fields={{ userId }}
           label={t.person.remove}
-          variant="danger"
+          variant="dangerQuiet"
           ask={{ title: say(t.person.removeTitle), text: say(t.person.removeWarning), tone: "danger" }}
         />
       </Section>

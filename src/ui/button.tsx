@@ -3,7 +3,9 @@ import type { ComponentProps } from "react";
 const VARIANTS = {
   primary: "bg-enamel text-on-enamel hover:bg-enamel-strong",
   secondary: "border-2 border-enamel text-enamel hover:bg-enamel-soft",
+  /** Only inside a question. What opens it on an ordinary page is `dangerQuiet`. */
   danger: "bg-danger text-on-danger hover:bg-danger-strong",
+  dangerQuiet: "border-2 border-danger text-danger hover:bg-danger-soft",
 };
 
 type Variant = keyof typeof VARIANTS;
