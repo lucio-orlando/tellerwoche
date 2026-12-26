@@ -232,9 +232,13 @@ describe("renewal", () => {
       browser.loseAccessToken();
       await browser.request();
     }
+    pass(DAY - 5 * MINUTE);
+    browser.loseAccessToken();
+    await browser.request();
     expect((await browser.member()).role).toBe("admin");
-    pass(DAY + MINUTE);
-    // Not even the last access token outlives the session.
+    pass(6 * MINUTE);
+    // The last access token would still be valid, but does not outlive the session.
+    expect(await verifyAccessToken(browser.jar.get("access_token")!)).not.toBeNull();
     await expect(browser.member()).rejects.toEqual(redirectTo("/login"));
     browser.loseAccessToken();
     await browser.request();
