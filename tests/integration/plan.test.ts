@@ -109,7 +109,7 @@ describe("the week", () => {
       {
         id, version: 1, date: TODAY, slot: "abendessen", status: "planned", type: "recipe", title: "Reispfanne",
         recipeId: dish, imageId: null, kcalPerServing: 570, recipeServings: 2, servingsToCook: 4, guests: 1, guestShare: 1000,
-        leftoverShare: 4000, leftoverTaken: 0, leftovers: [], sharesByHand: true, missing: 0, uncertain: 0,
+        leftoverShare: 4000, leftoverTaken: 0, leftovers: [], sharesByHand: true, missing: 0, uncertain: 0, asEaten: null, usedStock: false,
         eaters: [{ personId: anna, share: 3000, grams: null }, { personId: beat, share: 2000, grams: null }],
       },
     ]);
@@ -701,7 +701,7 @@ describe("recipes", () => {
     const [first] = (await getRecipe(home, dish)).ingredients;
     await saveIngredient(home, dish, { ...first!, quantity: { min: 400, max: 400 } });
     expect((await totalsOf(YESTERDAY))[anna]).toEqual({ total: figures[anna], uncounted: 0 });
-    expect(await mealOf(home, ids[0]!, YESTERDAY)).toMatchObject({ status: "cooked", missing: 1 });
+    expect(await mealOf(home, ids[0]!, YESTERDAY)).toMatchObject({ status: "cooked", asEaten: { kcal: 570, missing: 1 }, missing: 0 });
     expect(await kcalOf(TODAY, anna)).toBeCloseTo((1400 + 440) / 2);
   });
 

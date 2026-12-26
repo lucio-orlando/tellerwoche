@@ -2,6 +2,8 @@ import { and, asc, eq, gte, lte, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
+import { stockChange } from "@/db/schema/stock";
+import { servingsOf } from "@/domain/dividing";
 import { sumGrams } from "@/domain/grams";
 import { type MealFigures, type MealStatus, type Slot, SLOTS } from "@/domain/meal";
 import { scale, type Total } from "@/domain/nutrition";
@@ -38,10 +40,17 @@ export type MealView = {
   title: string;
   /** In the order of `WeekView.people`. */
   eaters: EaterView[];
-  /** Ingredients that the totals lack. */
+  /** Ingredients that the recipe, as it is now, has no values for. */
   missing: number;
   /** Ingredients that are only suggested. */
   uncertain: number;
+  /**
+   * Of a cooked meal: the energy of one serving, or of 100 g of a food, and what was missing, as everybody got
+   * it. `kcal` is null if nobody knew. The rest of this view is as of now.
+   */
+  asEaten: { kcal: number | null; missing: number } | null;
+  /** Whether food is off the stock for it. */
+  usedStock: boolean;
 } & (
   | (Leaving & {
       type: "recipe";
@@ -79,6 +88,7 @@ export type LoadedMeal = {
   leftovers: LeftoverView[];
   food: WeighedFood | null;
   foods: Map<string, WeighedFood>;
+  usedStock: boolean;
 };
 
 /** One query for each kind of data, however many meals there are. */
@@ -103,6 +113,8 @@ export async function loadMeals(
       leftovers: sql<LeftoverView[]>`(
         select coalesce(json_agg(json_build_object('mealId', id, 'date', date, 'slot', slot) order by date, created_at, id), '[]')
         from ${plannedMeal} as leftover where leftover.source_meal_id = ${plannedMeal.id})`,
+      usedStock: sql<boolean>`exists (
+        select from ${stockChange} where meal_id = ${plannedMeal.id} and voided_at is null and grams <> 0)`,
     })
     .from(plannedMeal)
     .leftJoin(source, eq(source.id, plannedMeal.sourceMealId))
@@ -120,11 +132,11 @@ export async function loadMeals(
   const foodIds = unique([...rows.map(({ row }) => row.foodId), ...ingredients.map(({ foodId }) => foodId)]);
   const foods = await getFoods(ctx, foodIds, reader);
   return rows
-    .map(({ row, source, eaters, taken, leftovers }) => {
+    .map(({ row, source, eaters, taken, leftovers, usedStock }) => {
       const cooked = source ?? row;
       const found = recipes.get(cooked.recipeId ?? "");
       return {
-        row, eaters, leftovers, foods,
+        row, eaters, leftovers, foods, usedStock,
         food: foods.get(row.foodId ?? "") ?? null,
         dish: found ? { row: cooked, taken, recipe: found } : null,
       };
@@ -172,16 +184,26 @@ export function linesOf({ row, eaters, dish, food, foods }: LoadedMeal): Planned
 
 const listed = ({ id, name, section, tracking }: WeighedFood) => ({ id, name, section, tracking });
 
+/** Tells nothing about single people: every serving has the same, and everybody's part lacks the same lines. */
+function asEatenOf({ row: { snapshot }, eaters, dish }: LoadedMeal): MealView["asEaten"] {
+  if (!snapshot) return null;
+  const unitsOf = ({ share, grams }: EaterView) => (grams ?? 0) / 100 || (servingsOf(share ?? 0, dish?.row.servingsToCook ?? 0));
+  // The largest part is the least affected by rounding.
+  const [most] = eaters.toSorted((a, b) => unitsOf(b) - unitsOf(a));
+  if (!most || unitsOf(most) === 0) return null;
+  const eaten = snapshot[most.personId];
+  return { kcal: eaten ? eaten.macros.kcal / unitsOf(most) : null, missing: eaten?.missing ?? 0 };
+}
+
 export function viewOf(meal: LoadedMeal): MealView {
-  const { row, eaters, dish, food, leftovers } = meal;
+  const { row, eaters, dish, food, leftovers, usedStock } = meal;
   const { id, version, date, slot, status } = row;
-  // Everybody's part lacks the same lines. A settled meal keeps their number too.
-  const settled = Object.values(row.snapshot ?? {}).at(0);
   const base = {
-    id, version, date, slot, status, eaters,
+    id, version, date, slot, status, eaters, usedStock,
     title: dish?.recipe.title ?? food?.name ?? row.note ?? "",
-    missing: settled?.missing ?? dish?.recipe.total.missing ?? 0,
+    missing: dish?.recipe.total.missing ?? 0,
     uncertain: dish?.recipe.uncertain ?? 0,
+    asEaten: asEatenOf(meal),
   };
   if (!dish) {
     return food
