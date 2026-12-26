@@ -106,6 +106,13 @@
       "when": 1798272051303,
       "tag": "0014_products",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798279018246,
+      "tag": "0015_fixed_parts",
+      "breakpoints": true
     }
   ]
 }

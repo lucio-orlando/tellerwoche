@@ -1,0 +1,1 @@
+ALTER TABLE "product_scan" ADD COLUMN "fixed_parts" jsonb;

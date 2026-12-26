@@ -1,8 +1,8 @@
-import { and, eq, inArray, isNotNull, max } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
 import { type LIST_EFFECTS, type product, productScan } from "@/db/schema/products";
 import { REOPENED, shoppingItem } from "@/db/schema/shopping";
 import { stockChange } from "@/db/schema/stock";
-import { type Counted, countPurchases } from "@/domain/purchase";
+import { correctPurchase, type Counted, countPurchases, type Parts, type Scan } from "@/domain/purchase";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import { lockFoods } from "./foods";
@@ -37,7 +37,7 @@ export async function bookPackage(
   const now = new Date();
   await tx.insert(productScan).values({ householdId, opId, productId, foodId: food.id, grams, effect: "none", at: now });
   const { counted } = await purchasesOf(tx, ctx, food.id);
-  const isPartOfTick = (counted.partOf.get(opId) ?? []).length > 0;
+  const isPartOfTick = (counted.partOf.get(opId)?.size ?? 0) > 0;
   const result = isPartOfTick ? await bookWithTick(tx, ctx, food, now) : await bookAlone(tx, ctx, food.id, grams);
   await tx.update(productScan).set(result).where(ownScan(ctx, opId));
 }
@@ -84,7 +84,7 @@ export async function takeOutScans(tx: Transaction, ctx: MemberCtx, food: Tracke
   if (opIds.length === 0) return;
   const isAmong = and(eq(productScan.householdId, ctx.householdId), inArray(productScan.opId, opIds));
   const scans = await tx.select().from(productScan).where(isAmong);
-  await tx.update(productScan).set({ takenBackAt: new Date(), stockChangeId: null }).where(isAmong);
+  await tx.update(productScan).set({ takenBackAt: new Date(), stockChangeId: null, fixedParts: null }).where(isAmong);
   for (const { stockChangeId } of scans) if (stockChangeId) await takeOut(tx, ctx, food, stockChangeId);
   await recount(tx, ctx, food);
 }
@@ -98,12 +98,11 @@ export async function scansIn(tx: Transaction, ctx: MemberCtx, { id, foodId }: {
   return [...alone.map(({ opId }) => opId), ...(ticked ? partsOf(counted, ticked.id) : [])];
 }
 
-const partsOf = ({ partOf }: Counted, tickId: string) => [...partOf].filter(([, ticks]) => ticks.includes(tickId)).map(([opId]) => opId);
+const partsOf = ({ partOf }: Counted, tickId: string) => [...partOf].filter(([, parts]) => parts.has(tickId)).map(([opId]) => opId);
 
 /**
- * Somebody says how much a ticked item of a locked food really was. It stays the purchase of that time, with its
- * packages, as if they had said so from the start. Only whoever says less than what is in the packages means that
- * these are wrong, so they are taken back.
+ * Somebody says how much a ticked item of a locked food really was. It stays the purchase of that time.
+ * `correctPurchase` says what that means for the packages, and no other item changes.
  */
 export async function correctTick(
   tx: Transaction,
@@ -112,21 +111,55 @@ export async function correctTick(
   item: typeof shoppingItem.$inferSelect,
   grams: number,
 ): Promise<void> {
-  const { scans } = await purchasesOf(tx, ctx, food.id);
+  const { scans, packages, counted } = await purchasesOf(tx, ctx, food.id);
   const tickedBy = scans.find(({ stockChangeId }) => stockChangeId === item.stockChangeId);
   // From before the tracking was switched, so no package has to do with it any more.
   if (!tickedBy && item.tickedGrams === null) return restate(tx, ctx, food, item, grams);
   // What a package has ticked becomes a tick from right before it, to which the package then belongs.
+  const afterScan = tickedBy ? tickedBy.seq - 1 : item.afterScan;
+  const partOf = new Map<string, Parts>(counted.partOf);
+  if (tickedBy) partOf.set(tickedBy.opId, new Map([[item.id, item.grams!]]));
+  const { says, fixed, takenBack } = correctPurchase(
+    { id: item.id, at: item.settledAt!, afterScan },
+    { was: item.grams!, is: grams },
+    packages,
+    partOf,
+    await freeAfter(tx, ctx, food.id, item.stockChangeId!, scans),
+  );
   if (tickedBy) await tx.update(productScan).set({ stockChangeId: null }).where(ownScan(ctx, tickedBy.opId));
-  const said = { tickedGrams: grams, isAssumed: false, ...(tickedBy && { afterScan: tickedBy.seq - 1 }) };
-  await tx.update(shoppingItem).set(said).where(and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, item.id)));
+  for (const [opId, parts] of fixed) {
+    const takenBackAt = takenBack.includes(opId) ? new Date() : null;
+    await tx.update(productScan).set({ fixedParts: Object.fromEntries(parts), takenBackAt }).where(ownScan(ctx, opId));
+  }
+  await tx
+    .update(shoppingItem)
+    .set({ tickedGrams: says, isAssumed: false, afterScan })
+    .where(and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, item.id)));
   await recount(tx, ctx, food);
   if (tickedBy) await tx.update(stockChange).set({ reason: "bought" }).where(eq(stockChange.id, item.stockChangeId!));
-  for (;;) {
-    const { counted } = await purchasesOf(tx, ctx, food.id);
-    if (counted.ticks.get(item.id)! <= grams) return;
-    await takeOutScans(tx, ctx, food, partsOf(counted, item.id));
-  }
+}
+
+/**
+ * The packages that count by themselves, have ticked nothing, and only add to what this purchase was. If the stock
+ * starts anew in between, as somebody has looked, they would be lost with the purchase.
+ */
+async function freeAfter(
+  tx: Transaction,
+  { householdId }: MemberCtx,
+  foodId: string,
+  changeId: string,
+  scans: Purchases["scans"],
+): Promise<Set<string>> {
+  const rows = await tx
+    .select({ id: stockChange.id, mode: stockChange.mode, itemId: shoppingItem.id })
+    .from(stockChange)
+    .leftJoin(shoppingItem, eq(shoppingItem.stockChangeId, stockChange.id))
+    .where(and(eq(stockChange.householdId, householdId), eq(stockChange.foodId, foodId), isNull(stockChange.voidedAt)))
+    .orderBy(asc(stockChange.at), asc(stockChange.seq));
+  const later = rows.slice(rows.findIndex(({ id }) => id === changeId) + 1);
+  const anew = later.findIndex(({ mode }) => mode === "set");
+  const adding = later.slice(0, anew < 0 ? undefined : anew).filter(({ itemId }) => itemId === null);
+  return new Set(scans.filter(({ stockChangeId }) => adding.some(({ id }) => id === stockChangeId)).map(({ opId }) => opId));
 }
 
 /** The number of the last package, for a tick that comes after it. */
@@ -154,6 +187,8 @@ type Purchases = {
   ticks: (typeof shoppingItem.$inferSelect)[];
   /** Without those that were taken back. */
   scans: (typeof productScan.$inferSelect)[];
+  /** All of them, as `countPurchases` takes them. */
+  packages: Scan[];
   counted: Counted;
 };
 
@@ -171,15 +206,16 @@ async function purchasesOf(tx: Transaction, { householdId }: MemberCtx, foodId: 
         eq(productScan.isClosed, false),
       ),
     );
+  const packages = scans.map(({ opId, at, grams, seq, takenBackAt, fixedParts }) => ({
+    id: opId, at, grams: grams!, seq, isTakenBack: takenBackAt !== null, fixed: fixedParts && new Map(Object.entries(fixedParts)),
+  }));
   const counted = countPurchases(
     ticks.map(({ id, settledAt, tickedGrams, isAssumed, afterScan }) => ({
       id, at: settledAt!, grams: tickedGrams!, isAssumed, afterScan,
     })),
-    scans.map(({ opId, at, grams, seq, takenBackAt }) => ({
-      id: opId, at, grams: grams!, seq, isTakenBack: takenBackAt !== null,
-    })),
+    packages,
   );
-  return { ticks, scans: scans.filter(({ takenBackAt }) => !takenBackAt), counted };
+  return { ticks, scans: scans.filter(({ takenBackAt }) => !takenBackAt), packages, counted };
 }
 
 /**
@@ -189,7 +225,7 @@ async function purchasesOf(tx: Transaction, { householdId }: MemberCtx, foodId: 
 async function recount(tx: Transaction, ctx: MemberCtx, food: TrackedFood): Promise<void> {
   const { ticks, scans, counted } = await purchasesOf(tx, ctx, food.id);
   for (const { opId, stockChangeId } of scans) {
-    const isPartOfTick = counted.partOf.get(opId)!.length > 0;
+    const isPartOfTick = counted.partOf.get(opId)!.size > 0;
     if (!stockChangeId && !isPartOfTick) throw new Error("A scanned package no longer belongs to its tick");
     if (!stockChangeId || !isPartOfTick) continue;
     await tx.update(productScan).set({ stockChangeId: null }).where(ownScan(ctx, opId));

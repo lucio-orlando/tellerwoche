@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, check, doublePrecision, index, integer, pgTable, primaryKey, text, unique, uniqueIndex, uuid,
+  bigint, boolean, check, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 import { time } from "./columns";
 import { food } from "./foods";
@@ -60,6 +60,11 @@ export const productScan = pgTable(
     grams: doublePrecision("grams"),
     /** Null if it belongs to something that was ticked before, whose change then counts it. */
     stockChangeId: uuid("stock_change_id").references(() => stockChange.id),
+    /**
+     * What of it belongs to which item of a list since an amount beside it was corrected, by the ID of the item.
+     * Null as long as `countPurchases` decides. See `correctPurchase` in src/domain/purchase.ts.
+     */
+    fixedParts: jsonb("fixed_parts").$type<Record<string, number>>(),
     effect: text("effect", { enum: LIST_EFFECTS }).notNull(),
     at: time("at").notNull(),
     takenBackAt: time("taken_back_at"),

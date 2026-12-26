@@ -717,7 +717,7 @@ describe("a corrected amount", () => {
     await expectRight(home);
   });
 
-  test.each([1000, 750])("of what a package has ticked counts %d g for all packages of that unpacking", async (grams) => {
+  test.each([1000, 1200])("of what a package has ticked counts %d g for all packages of that unpacking", async (grams) => {
     await eat(rice, 300);
     await start();
     const packages = [await packageOf(rice, 500), await packageOf(rice, 500)];
@@ -728,7 +728,7 @@ describe("a corrected amount", () => {
     const counting = (await ledgerOf(home)).filter(({ voidedAt }) => !voidedAt);
     expect(counting).toMatchObject([{ reason: "bought", grams }]);
     for (const scanned of packages) {
-      expect(await isTakenBack(scanned)).toBe(grams < 1000);
+      expect(await isTakenBack(scanned)).toBe(false);
       await takeBack(scanned);
     }
     expect(await gramsOf(home, rice)).toBe(grams);
@@ -778,6 +778,108 @@ describe("a corrected amount", () => {
     await correct(id, 500, 500);
     await takeBack(scanned);
     expect(await gramsOf(home, rice)).toBe(500);
+  });
+});
+
+describe("a correction speaks about the line as the person saw it", () => {
+  const booked = async () => Object.fromEntries((await itemsOn((await activeList(home))!.id)).flatMap(({ id, state, grams }) => (state === "needed" ? [] : [[id, grams]])));
+  const correct = async (id: string, grams: number) => {
+    later();
+    const { [id]: corrects, ...others } = await booked();
+    expect(await setItem(home, id, "bought", { grams, corrects: corrects! })).toBe("applied");
+    const { [id]: _corrected, ...after } = await booked();
+    expect(after, "the other lines").toEqual(others);
+    await expectRight(home);
+  };
+  /** Two packages of 500 g. The second one ticks another line if so much is needed. */
+  const scanTwice = async (needed: number) => {
+    await eat(rice, needed);
+    await start();
+    const packages = [await packageOf(rice, 500)];
+    const id = Object.keys(await booked())[0]!;
+    packages.push(await packageOf(rice, 500));
+    return { id, packages };
+  };
+
+  test.each([[450, 950], [600, 1100], [1000, 1500]])("two packages have ticked two lines, and the first is %d g: %d g", async (grams, stock) => {
+    const { id, packages } = await scanTwice(900);
+    expect(Object.values(await booked())).toEqual([500, 500]);
+    await correct(id, grams);
+    expect(await gramsOf(home, rice)).toBe(stock);
+    // Whatever comes next, the second package is that of the second line.
+    await packageOf(rice, 50);
+    expect(await gramsOf(home, rice)).toBeGreaterThanOrEqual(stock);
+    await takeBack(packages[1]!);
+    expect(Object.keys(await booked())).toEqual([id]);
+  });
+
+  test.each([[450, 950], [600, 1000], [1000, 1000], [1200, 1200]])("the second package has ticked nothing, and the line is %d g: %d g", async (grams, stock) => {
+    const { id } = await scanTwice(400);
+    expect(Object.values(await booked())).toEqual([500]);
+    await correct(id, grams);
+    expect(await gramsOf(home, rice)).toBe(stock);
+  });
+
+  test("two lines share one package, and one of them is less", async () => {
+    await eat(rice, 300);
+    await start();
+    const first = await tick(rice, 300);
+    await eat(rice, 500, day(2));
+    const second = await tick(rice, 500);
+    const shared = await packageOf(rice, 800);
+    await correct(first, 200);
+    expect(await booked()).toEqual({ [first]: 200, [second]: 500 });
+    expect(await gramsOf(home, rice)).toBe(700);
+    await takeBack(shared);
+    expect(await booked()).toEqual({ [first]: 200, [second]: 500 });
+  });
+
+  test.each([[true, 400], [true, 100], [false, 400], [false, 100]])("two lines share more than they asked for (assumed: %s), and one of them is %d g", async (isAssumed, grams) => {
+    await eat(rice, 300);
+    await start();
+    const first = await tick(rice, isAssumed ? undefined : 300);
+    await eat(rice, 500, day(2));
+    const second = await tick(rice, isAssumed ? undefined : 500);
+    await packageOf(rice, 1000);
+    const { [second]: other } = await booked();
+    await correct(first, grams);
+    expect(await booked()).toEqual({ [first]: grams, [second]: other });
+    expect(await gramsOf(home, rice)).toBe(grams + other!);
+  });
+
+  test("a line keeps the unpacking that it belongs to, also if nothing is left of it", async () => {
+    await eat(rice, 300);
+    await start();
+    const first = await tick(rice, 300);
+    await eat(rice, 500, day(2));
+    await tick(rice, 500);
+    await packageOf(rice, 300);
+    later(5 * 60);
+    await packageOf(rice, 400);
+    expect(await gramsOf(home, rice)).toBe(1200);
+    await correct(first, 200);
+    expect(await gramsOf(home, rice)).toBe(1100);
+  });
+
+  test("more never takes away what was looked at before the next package", async () => {
+    await eat(rice, 400);
+    await start();
+    await packageOf(rice, 500);
+    later();
+    await recordChange(home, { reason: "check", foodId: rice, grams: 500 });
+    await packageOf(rice, 500);
+    const [id] = Object.keys(await booked());
+    await correct(id!, 1000);
+    expect(await gramsOf(home, rice)).toBe(1000);
+  });
+
+  test("less and then more counts the package that has ticked nothing, and never less than there was", async () => {
+    const { id } = await scanTwice(400);
+    await correct(id, 450);
+    await correct(id, 900);
+    expect(await gramsOf(home, rice)).toBe(950);
+    await correct(id, 1000);
+    expect(await gramsOf(home, rice)).toBe(1000);
   });
 });
 

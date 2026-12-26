@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { sumGrams } from "@/domain/grams";
-import { countPurchases, type Scan, type Tick } from "@/domain/purchase";
+import { correctPurchase, countPurchases, type Parts, type Scan, type Tick } from "@/domain/purchase";
 import { seeded } from "./seeded";
 
 const SATURDAY = new Date("2026-12-26T14:00:00Z");
@@ -11,7 +11,7 @@ const tick = (grams: number, more: Partial<Tick> = {}): Tick => ({
 });
 const assumed = (grams: number, more: Partial<Tick> = {}) => tick(grams, { isAssumed: true, ...more });
 const scans = (...packages: number[]): Scan[] =>
-  packages.map((grams, i) => ({ id: `scan ${i + 1}`, at: later(1), grams, seq: i + 1, isTakenBack: false }));
+  packages.map((grams, i) => ({ id: `scan ${i + 1}`, at: later(1), grams, seq: i + 1, isTakenBack: false, fixed: null }));
 /** Packages of 500 g, that many hours after the tick. */
 const at = (...hours: number[]): Scan[] => hours.map((hour, i) => ({ ...scans(500)[0]!, id: `scan ${i + 1}`, at: later(hour), seq: i + 1 }));
 const without = (packages: Scan[], ...taken: number[]) => packages.map((scan) => ({ ...scan, isTakenBack: taken.includes(scan.seq) }));
@@ -19,7 +19,7 @@ const without = (packages: Scan[], ...taken: number[]) => packages.map((scan) =>
 /** What each tick counts for, and the scans that count by themselves. */
 function count(ticks: Tick[], packages: Scan[]) {
   const { ticks: amounts, partOf } = countPurchases(ticks, packages);
-  const alone = packages.filter(({ id, isTakenBack }) => !isTakenBack && partOf.get(id)!.length === 0).map(({ grams }) => grams);
+  const alone = packages.filter(({ id, isTakenBack }) => !isTakenBack && partOf.get(id)!.size === 0).map(({ grams }) => grams);
   return { ticks: ticks.map(({ id }) => amounts.get(id)), alone };
 }
 
@@ -95,10 +95,44 @@ describe("one unpacking is one purchase", () => {
   });
 });
 
-test("says which ticks a package belongs to", () => {
+test("says what of a package belongs to which tick", () => {
   const [one, two] = [tick(300, { at: later(0.5) }), assumed(200)];
   const { partOf } = countPurchases([two, one], scans(200, 200, 50));
-  expect(partOf).toEqual(new Map([["scan 1", [one.id]], ["scan 2", [one.id, two.id]], ["scan 3", [one.id]]]));
+  expect(partOf).toEqual(new Map([
+    ["scan 1", new Map([[one.id, 200]])], ["scan 2", new Map([[one.id, 100], [two.id, 100]])], ["scan 3", new Map([[one.id, 50]])],
+  ]));
+});
+
+describe("a corrected amount", () => {
+  /** What the corrected tick, all others and the packages that count by themselves are afterwards. */
+  function correct(ticks: Tick[], packages: Scan[], is: number, { free = [] as string[] } = {}) {
+    const { ticks: amounts, partOf } = countPurchases(ticks, packages);
+    const [first, ...others] = ticks as [Tick, ...Tick[]];
+    const { says, fixed, takenBack } = correctPurchase(first, { was: amounts.get(first.id)!, is }, packages, partOf, new Set(free));
+    const after = packages.map((scan) => ({ ...scan, isTakenBack: takenBack.includes(scan.id), fixed: fixed.get(scan.id) ?? null }));
+    return { ...count([{ ...first, grams: says, isAssumed: false }, ...others], after), takenBack };
+  }
+  const alone: Parts = new Map();
+
+  test("of less takes back the packages of this tick, and no others", () => {
+    expect(correct([assumed(300)], scans(500, 500), 600)).toEqual({ ticks: [600], alone: [], takenBack: ["scan 1", "scan 2"] });
+    const [own, other] = scans(500, 500) as [Scan, Scan];
+    expect(correct([tick(500)], [own, { ...other, fixed: alone }], 450, { free: ["scan 2"] })).toEqual({ ticks: [450], alone: [500], takenBack: ["scan 1"] });
+  });
+
+  test("of more counts at least what is in the packages that may belong to it", () => {
+    const [own, other] = scans(500, 500) as [Scan, Scan];
+    const packages = [own, { ...other, fixed: alone }];
+    for (const [is, counts] of [[600, 1000], [1000, 1000], [1200, 1200]] as const) {
+      expect(correct([tick(500)], packages, is, { free: ["scan 2"] })).toEqual({ ticks: [counts], alone: [], takenBack: [] });
+      expect(correct([tick(500)], packages, is)).toEqual({ ticks: [is], alone: [500], takenBack: [] });
+    }
+  });
+
+  test("leaves the other tick of a shared package what it had", () => {
+    expect(correct([tick(300), tick(500, { afterScan: 0, at: later(0.1) })], scans(800), 200)).toEqual({ ticks: [200, 500], alone: [], takenBack: [] });
+    expect(correct([assumed(300), assumed(500, { at: later(0.1) })], scans(1600), 100)).toEqual({ ticks: [100, 1000], alone: [], takenBack: [] });
+  });
 });
 
 describe("any household", () => {
@@ -122,12 +156,12 @@ describe("any household", () => {
   function byRule(steps: Step[]): number {
     const [ticks, packages]: [Tick[], Scan[]] = [[], []];
     for (const step of steps) {
-      if ("scanned" in step) packages.push({ id: `${packages.length}`, at: SATURDAY, grams: step.scanned, seq: packages.length + 1, isTakenBack: false });
+      if ("scanned" in step) packages.push({ id: `${packages.length}`, at: SATURDAY, grams: step.scanned, seq: packages.length + 1, isTakenBack: false, fixed: null });
       else ticks.push(tick("said" in step ? step.said : step.assumed, { isAssumed: "assumed" in step, afterScan: packages.length }));
     }
     const { ticks: amounts, partOf } = countPurchases(ticks, packages);
     expect([...amounts.values()].every((grams) => grams > 0)).toBe(true);
-    return sumGrams([...amounts.values(), ...packages.filter(({ id }) => partOf.get(id)!.length === 0).map(({ grams }) => grams)]);
+    return sumGrams([...amounts.values(), ...packages.filter(({ id }) => partOf.get(id)!.size === 0).map(({ grams }) => grams)]);
   }
 
   test("counts each purchase once, also without any one of the packages", () => {
@@ -153,7 +187,7 @@ describe("any household", () => {
     const upTo = (max: number) => Math.floor(random() * (max + 1));
     const counting = (ticks: Tick[], packages: Scan[]) => {
       const { partOf } = countPurchases(ticks, packages);
-      return packages.filter(({ id, isTakenBack }) => !isTakenBack && partOf.get(id)!.length > 0).map(({ id }) => id);
+      return packages.filter(({ id, isTakenBack }) => !isTakenBack && partOf.get(id)!.size > 0).map(({ id }) => id);
     };
     let moved = 0;
     for (let run = 0; run < 3000; run++) {
@@ -163,13 +197,13 @@ describe("any household", () => {
         hour += [0.1, 1, 2.5, 4, 30, 50, -1][upTo(6)]!;
         const grams = 1 + upTo(900);
         if (random() < 0.4) ticks.push(tick(grams, { at: later(hour), isAssumed: random() < 0.5, afterScan: packages.length }));
-        else packages.push({ id: `${packages.length}`, at: later(hour), grams, seq: packages.length + 1, isTakenBack: false });
+        else packages.push({ id: `${packages.length}`, at: later(hour), grams, seq: packages.length + 1, isTakenBack: false, fixed: null });
       }
       while (packages.some(({ isTakenBack }) => !isTakenBack)) {
         const before = counting(ticks, packages);
         const gone = ticks.length > 0 && random() < 0.3 ? ticks[upTo(ticks.length - 1)]! : null;
         const { partOf } = countPurchases(ticks, packages);
-        const taken = gone ? packages.filter(({ id }) => partOf.get(id)!.includes(gone.id)) : [packages[upTo(packages.length - 1)]!];
+        const taken = gone ? packages.filter(({ id }) => partOf.get(id)!.has(gone.id)) : [packages[upTo(packages.length - 1)]!];
         ticks = ticks.filter((one) => one !== gone);
         packages = packages.map((scan) => (taken.includes(scan) ? { ...scan, isTakenBack: true } : scan));
         const after = counting(ticks, packages);
