@@ -1,0 +1,263 @@
+import { createServer, type RequestListener, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { resolve } from "node:path";
+import { expect, type Page, test } from "@playwright/test";
+import { fill, plural } from "@/i18n/format";
+import { messages } from "@/messages";
+import { getRecipe, saveIngredient } from "@/server/recipes";
+import { picture } from "../pictures";
+import { db } from "./db";
+import { signIn } from "./household";
+import { createKitchen, importRecipe, LEEK_PIE } from "./recipes";
+import { startServer } from "./server";
+
+test.describe.configure({ timeout: 60_000 });
+test.use({ locale: "de-CH" });
+
+const t = messages["de-CH"];
+let kitchen: Awaited<ReturnType<typeof createKitchen>>;
+
+test.beforeEach(async ({ page }) => {
+  kitchen = await createKitchen();
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+});
+
+const card = (page: Page, line: string) => page.getByRole("heading", { name: line, level: 2 });
+/** Without the element in which Next.js announces a new page. */
+const alertOf = (page: Page) => page.locator("main").getByRole("alert");
+async function chooseFood(page: Page, typed: string, name: string) {
+  await page.getByRole("combobox", { name: t.review.food }).fill(typed);
+  await page.getByRole("option", { name }).first().click();
+}
+
+test("paste a recipe, sort its lines and see the macros", async ({ page }) => {
+  await page.getByRole("link", { name: t.navigation.recipes }).click();
+  await expect(page.getByRole("heading", { name: t.recipes.emptyTitle })).toBeVisible();
+  await page.getByRole("link", { name: t.recipes.add }).click();
+  await page.getByLabel(t.newRecipe.text).fill("Rührei\nZutaten für 2 Personen\n200 g Mehl\n1 Packung Petersilie\nSalz\nZubereitung\nAlles braten.");
+  await page.getByRole("button", { name: t.newRecipe.read }).click();
+
+  await expect(page).toHaveURL(/\/pruefen\?ai=off$/);
+  await expect(page.getByText(t.review.aiOff)).toBeVisible();
+  await expect(page.getByText("Unvollständig: 3 Zutaten fehlen")).toBeVisible();
+
+  await expect(card(page, "200 g Mehl")).toBeVisible();
+  await expect(page.getByLabel(t.review.amount)).toHaveValue("200");
+  // The typed word alone is no answer.
+  await page.getByRole("button", { name: t.review.save }).click();
+  await expect(page.getByRole("combobox", { name: t.review.food })).toHaveAccessibleDescription(new RegExp(t.errors.foodMissing));
+  await chooseFood(page, "mehl", "Mehl");
+  await page.getByRole("button", { name: t.review.save }).click();
+
+  // The next line comes by itself, takes the focus and asks for the weight that nobody knows.
+  await expect(card(page, "1 Packung Petersilie")).toBeFocused();
+  await chooseFood(page, "petersilie", "Petersilie");
+  await page.getByLabel("Was wiegt 1 Packung in g?").fill("viel");
+  await page.getByRole("button", { name: t.review.save }).click();
+  await expect(page.getByLabel("Was wiegt 1 Packung in g?")).toHaveAccessibleDescription(new RegExp(t.errors.invalidWeight));
+  await page.getByLabel("Was wiegt 1 Packung in g?").fill("30");
+  await page.getByRole("button", { name: t.review.save }).click();
+  await expect(card(page, "Salz")).toBeFocused();
+  await expect(page.getByText("Unvollständig: 1 Zutat fehlt")).toBeVisible();
+  await page.getByRole("button", { name: t.review.noAmount }).click();
+
+  await expect(page.getByRole("heading", { name: t.review.allDone })).toBeVisible();
+  await page.getByRole("link", { name: t.review.toRecipe }).click();
+  await expect(page.getByRole("heading", { name: "Rührei", level: 1 })).toBeVisible();
+  const [recipe] = await db`select id from recipe`;
+  const { perServing } = await getRecipe(kitchen.ctx, recipe!.id);
+  expect(perServing!.macros.kcal).toBeGreaterThan(300);
+  await expect(page.getByRole("definition").first()).toHaveText(String(Math.round(perServing!.macros.kcal)));
+  await expect(page.getByText(/Unvollständig/)).toHaveCount(0);
+
+  await page.getByRole("link", { name: t.recipes.title, exact: true }).first().click();
+  await expect(page.getByRole("link", { name: /Rührei.*kcal.*Protein/ })).toBeVisible();
+  await page.getByLabel(t.recipes.search).fill("kuchen");
+  await expect(page.getByRole("heading", { name: t.recipes.nothingTitle })).toBeVisible();
+});
+
+test("a suggestion is accepted with one tap, and only then counts as certain", async ({ page }) => {
+  const id = await importRecipe(kitchen.ctx, LEEK_PIE);
+  await page.goto(`/rezepte/${id}`);
+  await expect(page.getByText(plural(t.nutrition.uncertain, 1, "de-CH"))).toBeVisible();
+  await expect(page.getByText(plural(t.nutrition.missing, 2, "de-CH"))).toBeVisible();
+  const source = page.getByRole("link", { name: fill(t.recipe.source, { site: "kueche.example" }) });
+  await expect(source).toHaveAttribute("rel", "noreferrer noopener");
+  await page.getByRole("link", { name: plural(t.recipe.review, 3, "de-CH") }).click();
+  await expect(card(page, "300 g Hackfleisch")).toBeVisible();
+  await page.getByRole("button", { name: t.review.accept }).click();
+  await expect(card(page, "1 Packung Petersilie")).toBeFocused();
+  const { ingredients, uncertain } = await getRecipe(kitchen.ctx, id);
+  expect(uncertain).toBe(0);
+  expect(ingredients[1]).toMatchObject({ foodName: "Rindshackfleisch", uncertain: false, grams: 300 });
+});
+
+test("a food of one's own needs all values, and a second look if they are all 0", async ({ page }) => {
+  const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, lines: { "2 EL Zauberpulver": LEEK_PIE.lines["2 EL Zauberpulver"] } });
+  await page.goto(`/rezepte/${id}/pruefen`);
+  await page.getByRole("combobox", { name: t.review.food }).fill("zauberpulver");
+  await page.getByRole("option", { name: t.review.ownFood }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel(t.ownFood.name)).toHaveValue("zauberpulver");
+  await dialog.getByLabel(t.ownFood.name).fill("Zauberpulver");
+  for (const name of ["kcal", "protein", "fat"] as const) await dialog.getByLabel(t.goals.fields[name]).fill("0");
+  await dialog.getByRole("button", { name: t.ownFood.submit }).click();
+  // The browser itself asks for the empty field.
+  await expect(dialog.getByLabel(t.goals.fields.carbs)).toBeFocused();
+  await dialog.getByLabel(t.goals.fields.carbs).fill("0");
+  await dialog.getByRole("button", { name: t.ownFood.submit }).click();
+  await expect(dialog.getByText(t.errors.zeroNutrients)).toBeVisible();
+  await dialog.getByRole("button", { name: t.ownFood.submit }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: t.review.food })).toHaveValue("Zauberpulver");
+  // Nothing to weigh, as it adds nothing.
+  await page.getByRole("button", { name: t.review.save }).click();
+  await expect(page.getByRole("heading", { name: t.review.allDone })).toBeVisible();
+});
+
+test("two people at the same line: nothing is overwritten without being seen", async ({ page }) => {
+  const id = await importRecipe(kitchen.ctx, LEEK_PIE);
+  await page.goto(`/rezepte/${id}/pruefen`);
+  await expect(card(page, "300 g Hackfleisch")).toBeVisible();
+  await page.getByRole("button", { name: t.review.change }).click();
+  await page.getByLabel(t.review.amount).fill("250");
+  const line = (await getRecipe(kitchen.ctx, id)).ingredients[1]!;
+  await saveIngredient(kitchen.ctx, id, { ...line, quantity: { min: 400, max: 400 } });
+  await page.getByRole("button", { name: t.review.save }).click();
+  await expect(alertOf(page)).toHaveText(t.errors.conflict);
+  await expect(page.getByText("Jetzt gespeichert: Rindshackfleisch · 400 g")).toBeVisible();
+  await expect(page.getByLabel(t.review.amount)).toHaveValue("250");
+  await page.getByRole("button", { name: t.review.save }).click();
+  await expect(card(page, "1 Packung Petersilie")).toBeFocused();
+  expect((await getRecipe(kitchen.ctx, id)).ingredients[1]).toMatchObject({ quantity: { min: 250, max: 250 } });
+});
+
+test("lines can be added, postponed and removed", async ({ page }) => {
+  const id = await importRecipe(kitchen.ctx, LEEK_PIE);
+  await page.goto(`/rezepte/${id}/pruefen`);
+  await page.getByRole("button", { name: t.review.later }).click();
+  await expect(card(page, "1 Packung Petersilie")).toBeFocused();
+  await page.getByRole("button", { name: t.review.remove }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: t.review.remove }).click();
+  await expect(card(page, "2 EL Zauberpulver")).toBeFocused();
+  await page.getByLabel(t.review.line).fill("3 EL Olivenöl");
+  await page.getByRole("button", { name: t.review.add }).click();
+  await expect(card(page, "3 EL Olivenöl")).toBeFocused();
+  await expect(page.getByLabel(t.review.amount)).toHaveValue("3");
+  await expect(page.getByLabel(t.review.unit)).toHaveValue("el");
+  // The keyboard alone is enough.
+  const field = page.getByRole("combobox", { name: t.review.food });
+  await field.fill("olivenöl");
+  await expect(page.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+  await field.press("Enter");
+  await page.getByRole("button", { name: t.review.save }).click();
+  await expect(card(page, "2 EL Zauberpulver")).toBeFocused();
+  const { ingredients } = await getRecipe(kitchen.ctx, id);
+  expect(ingredients.map(({ originalLine }) => originalLine)).not.toContain("1 Packung Petersilie");
+  expect(ingredients.at(-1)).toMatchObject({ originalLine: "3 EL Olivenöl", status: "ok", isMissing: false });
+});
+
+test("a recipe is written by hand, changed, archived and brought back", async ({ page }) => {
+  await page.goto("/rezepte/neu");
+  await page.getByRole("link", { name: t.newRecipe.write }).click();
+  await page.getByLabel(t.recipeForm.title).fill("Fladen");
+  await page.getByLabel(t.recipeForm.ingredients).fill("400 g Mehl\nSalz");
+  await page.getByRole("button", { name: t.recipeForm.submit }).click();
+  // Without servings, that is the first question.
+  await expect(page.getByRole("heading", { name: t.review.servingsTitle })).toBeVisible();
+  await page.getByLabel(t.recipeForm.servings).fill("zwei");
+  await page.getByRole("button", { name: t.actions.save }).click();
+  await expect(page.getByLabel(t.recipeForm.servings)).toHaveAccessibleDescription(t.errors.invalidServings);
+  await page.getByLabel(t.recipeForm.servings).fill("4");
+  await page.getByRole("button", { name: t.actions.save }).click();
+  await expect(page.getByRole("heading", { name: t.review.servingsTitle })).toHaveCount(0);
+
+  await page.getByRole("link", { name: t.review.back }).click();
+  await expect(page.getByText(t.recipe.noSteps)).toBeVisible();
+  await page.getByRole("link", { name: t.actions.edit }).click();
+  await page.getByLabel(t.recipeForm.title).fill("Fladenbrot");
+  await db`update recipe set title = 'Von Beat', version = version + 1`;
+  await page.getByRole("button", { name: t.actions.save }).click();
+  await expect(alertOf(page)).toHaveText(t.errors.conflict);
+  await expect(page.getByText("Jetzt gespeichert: Von Beat")).toBeVisible();
+  await expect(page.getByLabel(t.recipeForm.title)).toHaveValue("Fladenbrot");
+  await page.getByRole("button", { name: t.actions.save }).click();
+  await expect(page.getByRole("status").filter({ hasText: t.success.recipeSaved })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Fladenbrot", level: 1 })).toBeVisible();
+
+  await page.getByRole("button", { name: t.recipe.archive }).click();
+  await expect(page.getByText(t.recipe.archived)).toBeVisible();
+  const address = page.url();
+  await page.goto("/rezepte");
+  await expect(page.getByRole("heading", { name: t.recipes.emptyTitle })).toBeVisible();
+  await page.goto(address);
+  await page.getByRole("button", { name: t.recipe.restore }).click();
+  await expect(page.getByText(t.recipe.archiveText)).toBeVisible();
+});
+
+test("nobody reaches the recipes of another household", async ({ page }) => {
+  const [other] = await db`insert into household (name) values ('Nebenan') returning id`;
+  const id = await importRecipe({ ...kitchen.ctx, householdId: other!.id, personId: kitchen.beat }, LEEK_PIE);
+  for (const path of ["", "/pruefen", "/bearbeiten"]) {
+    await page.goto(`/rezepte/${id}${path}`);
+    await expect(page.getByRole("heading", { name: t.notFound.title })).toBeVisible();
+  }
+  await page.goto("/rezepte");
+  await expect(page.getByText(LEEK_PIE.title)).toHaveCount(0);
+});
+
+test.describe("links", () => {
+  const APP = "http://localhost:3101";
+  test.use({ baseURL: APP });
+  let web: Server;
+  let respond: RequestListener;
+  let stopServer = () => {};
+  test.beforeAll(async () => {
+    web = createServer((request, response) => respond(request, response));
+    await new Promise<void>((listening) => web.listen(0, "127.0.0.1", listening));
+    stopServer = await startServer(APP, {
+      NODE_OPTIONS: `--import ${JSON.stringify(resolve("tests/e2e/pretend-web.mjs"))}`,
+      PRETENDED_WEB_PORT: String((web.address() as AddressInfo).port),
+    });
+  });
+  test.afterAll(() => {
+    stopServer();
+    web.closeAllConnections();
+    web.close();
+  });
+
+  test("a page becomes a recipe with its picture, and one that fails can be pasted", async ({ page }) => {
+    const jpeg = await picture(800, 600).jpeg().toBuffer();
+    const recipe = {
+      "@type": "Recipe", name: "Zopf", image: "/zopf.jpg", recipeYield: "1 Zopf", recipeIngredient: ["1 kg Mehl", "Salz"],
+    };
+    let isBlocked = true;
+    respond = (request, response) => {
+      if (isBlocked) return void response.writeHead(403).end();
+      if (request.url === "/zopf.jpg") return void response.setHeader("content-type", "image/jpeg").end(jpeg);
+      response.setHeader("content-type", "text/html");
+      response.end(`<script type="application/ld+json">${JSON.stringify(recipe)}</script>`);
+    };
+    await page.goto("/rezepte/neu");
+    const link = page.getByLabel(t.newRecipe.link);
+    await link.fill("http://backen.example/zopf");
+    await page.getByRole("button", { name: t.newRecipe.import }).click();
+    await expect(alertOf(page)).toHaveText(t.errors.pageBlocked);
+    await expect(link).toHaveValue("http://backen.example/zopf");
+    await page.getByLabel(t.newRecipe.text).fill("Zopf von Hand\n1 kg Mehl");
+    await page.getByRole("button", { name: t.newRecipe.read }).click();
+    await expect(page).toHaveURL(/pruefen/);
+    expect(await db`select source_url from recipe`).toMatchObject([{ source_url: "http://backen.example/zopf" }]);
+
+    isBlocked = false;
+    await page.goto("/rezepte/neu");
+    await link.fill("http://backen.example/zopf");
+    await page.getByRole("button", { name: t.newRecipe.import }).click();
+    await expect(page.getByLabel(t.recipeForm.servings)).toHaveAccessibleDescription("Im Rezept steht «1 Zopf».");
+    await page.getByRole("link", { name: t.review.back }).click();
+    const image = page.locator("main img");
+    await expect(image).toBeVisible();
+    expect(await image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(100);
+  });
+});

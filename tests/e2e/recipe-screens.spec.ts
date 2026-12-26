@@ -1,0 +1,140 @@
+import { join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { plural } from "@/i18n/format";
+import type { Locale } from "@/i18n/locale";
+import { picture } from "../pictures";
+import { db } from "./db";
+import { everywhere, type Visit } from "./everywhere";
+import { signIn } from "./household";
+import { createKitchen, importRecipe, LEEK_PIE } from "./recipes";
+
+test.describe.configure({ timeout: 300_000 });
+
+let kitchen: Awaited<ReturnType<typeof createKitchen>>;
+test.beforeEach(async () => {
+  kitchen = await createKitchen();
+});
+
+const localeOf = async ({ page }: Visit) => (await page.locator("html").getAttribute("lang")) as Locale;
+
+test("the list and the ways to a new recipe look right", async ({ browser }) => {
+  await everywhere(browser, async ({ page, t, check }) => {
+    await db`truncate recipe cascade`;
+    await signIn({ page, t });
+    await expect(page).toHaveURL("/");
+    await page.goto("/rezepte");
+    await expect(page.getByRole("heading", { name: t.recipes.emptyTitle })).toBeVisible();
+    await check("recipes-empty");
+
+    await page.getByRole("link", { name: t.recipes.add }).click();
+    await expect(page.getByLabel(t.newRecipe.link)).toBeVisible();
+    await check("new-recipe");
+    await page.getByLabel(t.newRecipe.link).fill("lauchwaehe");
+    await page.getByRole("button", { name: t.newRecipe.import }).click();
+    await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.pageUnsafe);
+    await expect(page.getByLabel(t.newRecipe.link)).toHaveValue("lauchwaehe");
+    await check("new-recipe-error");
+    await page.getByRole("link", { name: t.newRecipe.write }).click();
+    await expect(page.getByLabel(t.recipeForm.title)).toBeVisible();
+    await check("write-recipe");
+
+    const id = await importRecipe(kitchen.ctx, LEEK_PIE);
+    await importRecipe(kitchen.ctx, { ...LEEK_PIE, title: "Omas Zwiebelkuchen mit Speck und Kümmel vom Blech", servings: null });
+    await addPicture(id);
+    await page.goto("/rezepte");
+    await expect(page.getByRole("link", { name: LEEK_PIE.title })).toBeVisible();
+    await check("recipes");
+    await page.goto("/rezepte?suche=kuchenblech");
+    await expect(page.getByRole("heading", { name: t.recipes.nothingTitle })).toBeVisible();
+    await check("recipes-nothing");
+    await page.goto(`/rezepte/${id}`);
+    await expect(page.getByRole("heading", { name: LEEK_PIE.title, level: 1 })).toBeVisible();
+    await check("recipe");
+    await page.goto(`/rezepte/${id}/bearbeiten`);
+    await expect(page.getByRole("heading", { name: t.recipeForm.edit, level: 1 })).toBeVisible();
+    await check("edit-recipe");
+  });
+});
+
+async function addPicture(recipeId: string) {
+  const image = randomUUID();
+  await db`insert into image (id, household_id) values (${image}, ${kitchen.ctx.householdId})`;
+  await db`update recipe set image_id = ${image} where id = ${recipeId}`;
+  const folder = join(process.env.DATA_DIR!, "images");
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, `${image}.webp`), await picture(800, 600).webp().toBuffer());
+}
+
+test("the review looks right from the first question to the end", async ({ browser }) => {
+  await everywhere(browser, async (visit) => {
+    const { page, t, check } = visit;
+    const locale = await signedIn(visit);
+    await db`truncate recipe, food_name cascade`;
+    await db`delete from food_portion where household_id is not null`;
+    const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, servings: null });
+    await db`update recipe set servings_text = '1 Blech (ca. 4 Stück)' where id = ${id}`;
+    await page.goto(`/rezepte/${id}/pruefen`);
+    await expect(page.getByRole("heading", { name: t.review.servingsTitle })).toBeVisible();
+    await check("review-servings");
+    await page.getByLabel(t.recipeForm.servings).fill("4");
+    await page.getByRole("button", { name: t.actions.save }).click();
+    await expect(page.getByRole("heading", { name: t.review.servingsTitle })).toHaveCount(0);
+    await expect(page.getByText(plural(t.review.open, 3, locale))).toBeVisible();
+    await check("review-suggestion");
+    await page.getByRole("button", { name: t.review.accept }).click();
+    await expect(page.getByRole("heading", { name: "1 Packung Petersilie", level: 2 })).toBeFocused();
+    await check("review-weight");
+    await page.getByRole("button", { name: t.review.ignore }).click();
+    await expect(page.getByRole("heading", { name: "2 EL Zauberpulver", level: 2 })).toBeFocused();
+    await page.getByRole("combobox", { name: t.review.food }).fill("mehl");
+    await expect(page.getByRole("option").first()).toBeVisible();
+    await check("review-search");
+    await page.getByRole("combobox", { name: t.review.food }).fill("xyzxyz");
+    await expect(page.getByText(t.review.noFood).first()).toBeVisible();
+    await check("review-search-nothing");
+    await page.getByRole("option", { name: t.review.ownFood }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel(t.ownFood.name).fill("Zauberpulver");
+    for (const name of ["kcal", "protein", "fat", "carbs"] as const) await dialog.getByLabel(t.goals.fields[name]).fill("0");
+    await dialog.getByRole("button", { name: t.ownFood.submit }).click();
+    await expect(dialog.getByText(t.errors.zeroNutrients)).toBeVisible();
+    await check("review-own-food");
+    await dialog.getByRole("button", { name: t.actions.close }).click();
+    await page.getByRole("button", { name: t.review.noAmount }).click();
+    await expect(page.getByRole("heading", { name: t.review.allDone })).toBeVisible();
+    await check("review-done");
+  });
+});
+
+async function signedIn(visit: Visit) {
+  await signIn(visit);
+  await expect(visit.page).toHaveURL("/");
+  return localeOf(visit);
+}
+
+test("60 lines on a phone: every answer brings the next line to the same place", async ({ browser }) => {
+  const lines = Object.fromEntries(
+    Array.from({ length: 60 }, (_, index) => [`${index + 1} g Hackfleisch, Beutel ${index}`, { ...LEEK_PIE.lines["300 g Hackfleisch"] }]),
+  );
+  const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, lines });
+  await everywhere(browser, async (visit) => {
+    const { page, t, check } = visit;
+    await signedIn(visit);
+    await page.goto(`/rezepte/${id}/pruefen`);
+    const accept = page.getByRole("button", { name: t.review.accept });
+    await accept.scrollIntoViewIfNeeded();
+    const top = async () => Math.round((await accept.boundingBox())!.y);
+    let before: number | undefined;
+    for (let count = 0; count < 3; count++) {
+      const line = await page.locator("main h2").first().textContent();
+      await accept.click();
+      await expect(page.locator("main h2").first()).not.toHaveText(line!);
+      await expect(page.locator("main h2").first()).toBeFocused();
+      if (before !== undefined) expect(Math.abs((await top()) - before)).toBeLessThan(4);
+      before = await top();
+    }
+    await check("review-60-lines");
+  });
+});
