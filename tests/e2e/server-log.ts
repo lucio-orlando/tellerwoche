@@ -14,6 +14,10 @@ export function keepLog({ stdout, stderr }: ChildProcess): void {
 
 /** Goals that nothing else in the log can be mistaken for. For tests about what must not get out. */
 export const HIDDEN_GOALS = { kcal: 13471, protein: 1733, fat: 911, carbs: 3557 };
+/** In kilos, for the same tests. */
+export const HIDDEN_WEIGHT = 317.9;
+/** In kilos as people type or read it, or in grams. */
+export const HIDDEN_WEIGHT_FORM = /(?<![\w.-])317([.,]9|900)(?![\w-])/;
 
 /**
  * The settings that nobody may see, with what they are in these tests. The database is new in every run, and its
@@ -31,6 +35,11 @@ const FORMS: Record<string, RegExp> = {
   "an email address": /[\w.+-]+@[\w-]+\.[\w.]+/,
   "a hidden goal": new RegExp(`(?<![\\w-])(${Object.values(HIDDEN_GOALS).join("|")})(?![\\w-])`),
   "a goal beside its name": /(goal_?|\b)(kcal|protein|fat|carbs)\W{1,4}\d/i,
+  "a hidden weight": HIDDEN_WEIGHT_FORM,
+  // Not that of a font.
+  "a weight beside its name": /(?<!font-)\bweight\W{1,4}\d/i,
+  // As the database quotes the row that it refuses, and as the parameters of a query.
+  "a weight beside its day": /\b\d{4}-\d\d-\d\d\W{1,4}[1-9]\d{2,3}00\b/,
   "a cookie": /(access_token|refresh_token|login_challenge)=/,
   "an access token": /\beyJ[\w-]+\.[\w-]+\.[\w-]+/,
   // Of a session, an invitation or a link for a password.

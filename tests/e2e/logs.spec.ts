@@ -4,7 +4,7 @@ import { admin, AUTH_SECRET, member, NEW_PASSWORD } from "./app";
 import { totpCode } from "./authenticator";
 import { db } from "./db";
 import { createHousehold, signIn } from "./household";
-import { HIDDEN_GOALS, secretsIn, serverLog } from "./server-log";
+import { HIDDEN_GOALS, HIDDEN_WEIGHT, secretsIn, serverLog } from "./server-log";
 
 // global-setup.ts looks for secrets in what the server writes during all browser tests. Here it gets every reason
 // to write some: the database refuses what people enter, and its error quotes the whole row.
@@ -52,6 +52,17 @@ test("goals that cannot be saved are not in the log", async ({ page }) => {
   const log = await whileRefusing("person", async () => {
     await page.getByRole("button", { name: t.actions.save }).click();
     await refused(page);
+  });
+  expect(secretsIn(log)).toEqual([]);
+});
+
+test("a weight that cannot be saved is not in the log", async ({ page }) => {
+  await arrive(page);
+  await page.goto("/einstellungen/gewicht");
+  await page.getByLabel(t.weight.field).fill(String(HIDDEN_WEIGHT));
+  const log = await whileRefusing("weight", async () => {
+    await page.getByRole("main").getByRole("button", { name: t.actions.save }).click();
+    await expect(page.getByText(t.errors.unconfirmed)).toBeVisible();
   });
   expect(secretsIn(log)).toEqual([]);
 });
@@ -116,6 +127,11 @@ const EXAMPLES = {
   goal: `Failing row contains (Beat, ${HIDDEN_GOALS.kcal}, null)`,
   "goal beside its name": '{"goalKcal":2100}',
   "goal without that word": "{ kcal: 2100 }",
+  "weight in kilos": `Form failed: ${HIDDEN_WEIGHT} is too much`,
+  "weight in grams": `Failing row contains (Beat, ${HIDDEN_WEIGHT * 1000})`,
+  "weight beside its name": '{"day":"today","weight":"72400"}',
+  "weight in a row of the database": "Failing row contains (Beat, 2026-12-26, 72400).",
+  "weight in a query": "Failed query: insert into weight params: Beat,2026-12-26,72400",
   cookie: "cookie: refresh_token=x",
   "access token": "eyJhbGciOi.eyJzdWIi.c2ln",
   "address of an invitation": `GET /einladung/${TOKEN} 500`,
@@ -134,6 +150,6 @@ for (const [what, line] of Object.entries(EXAMPLES)) {
   test(`the check notices a ${what}`, () => expect(secretsIn(`Ready\n${line}\n`)).not.toEqual([]));
 }
 test("the check lets ordinary lines pass", () => {
-  const lines = ['Form failed: relation "session" does not exist', "    at a (/app/.next/server/chunks/1.js:1:123456)", "digest: '1234567890'"];
+  const lines = ['Form failed: relation "session" does not exist', "    at a (/app/.next/server/chunks/1.js:1:123456)", "digest: '1234567890'", "2026-12-26 10:00:00 Ready in 317ms"];
   expect(secretsIn(lines.join("\n"))).toEqual([]);
 });
