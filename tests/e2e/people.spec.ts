@@ -149,6 +149,8 @@ test("removing a login asks, wants the password and then goes back to the people
   await expireConfirmations();
   await page.goto(`/einstellungen/personen/${people.beat}`);
   await page.getByRole("button", { name: t.person.remove }).click();
+  // Without a login, nobody decides any more who sees them.
+  await expect(page.getByRole("alertdialog")).toContainText("anyone with admin rights can see the daily totals of Beat");
   await page.getByRole("alertdialog").getByRole("button", { name: t.person.remove }).click();
   const dialog = page.getByRole("dialog", { name: t.confirmation.title });
   await expect(dialog.getByLabel(t.fields.password, { exact: true })).toBeFocused();
@@ -167,6 +169,8 @@ test("removing a person says what goes and what stays, and wants the password", 
   await page.getByRole("button", { name: t.person.leave }).click();
   const question = page.getByRole("alertdialog");
   await expect(question).toContainText("Past meals keep the name and the values.");
+  // She never had one.
+  await expect(question).not.toContainText("account");
   await question.getByRole("button", { name: t.person.leave }).click();
   const dialog = page.getByRole("dialog", { name: t.confirmation.title });
   await dialog.getByLabel(t.fields.password, { exact: true }).fill(admin.password);

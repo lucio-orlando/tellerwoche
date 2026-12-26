@@ -3,6 +3,8 @@ import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { fill, formatDate } from "@/i18n/format";
 import { LOCALES } from "@/i18n/locale";
 import { messages } from "@/messages";
+import { correctMeal } from "@/server/correct-meal";
+import { setMealStatus } from "@/server/meal-status";
 import { db } from "./db";
 import { everywhere, type Visit } from "./everywhere";
 import { signIn } from "./household";
@@ -35,7 +37,11 @@ const close = async ({ page, t }: Visit) => {
 };
 
 test("the week and everything that plans a meal look right", async ({ browser }) => {
-  await planWeek(kitchen, await cookbook(kitchen.ctx), monday);
+  const recipes = await cookbook(kitchen.ctx);
+  await planWeek(kitchen, recipes, monday);
+  const [waehe] = await db`select id from planned_meal where recipe_id = ${recipes.waehe}`;
+  const cooked = waehe!.id as string;
+  await setMealStatus(kitchen.ctx, cooked, "cooked");
   await everywhere(browser, async (visit) => {
     const { page, t, check } = visit;
     await signIn(visit);
@@ -80,6 +86,27 @@ test("the week and everything that plans a meal look right", async ({ browser })
     await sheet(page).getByRole("button", { name: t.plan.remove }).click();
     await expect(page.getByRole("alertdialog")).toBeVisible();
     await check("plan-remove");
+    await page.getByRole("alertdialog").getByRole("button", { name: t.actions.cancel }).click();
+    // It has a leftover on the next day.
+    await sheet(page).getByRole("button", { name: t.week.skipped }).click();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await check("plan-skip");
+    await page.getByRole("alertdialog").getByRole("button", { name: t.actions.cancel }).click();
+    await close(visit);
+
+    // Cooked already, and changed again.
+    await page.getByRole("button", { name: /Lauchwähe/ }).click();
+    await sheet(page).getByRole("button", { name: t.plan.moreGuests }).click();
+    await expect(sheet(page).getByText(t.correction.recalculated)).toBeVisible();
+    await check("plan-cooked");
+    const [now] = await db`select version, servings_to_cook::float as servings from planned_meal where id = ${cooked}`;
+    await correctMeal(kitchen.ctx, {
+      id: cooked, version: now!.version, type: "recipe", date: addDays(monday, 2), slot: "abendessen", recipeId: recipes.waehe, eaters: [kitchen.anna],
+      guests: 0, servingsToCook: now!.servings === 4 ? 6 : 4,
+    });
+    await sheet(page).getByRole("button", { name: t.actions.save }).click();
+    await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.mealConflict);
+    await check("plan-conflict");
   });
 });
 
