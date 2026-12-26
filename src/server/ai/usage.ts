@@ -8,7 +8,7 @@ import type { MemberCtx } from "../ctx";
 import { describeError, ForbiddenError } from "../errors";
 import { AiLimitError } from "./errors";
 
-/** Replaces what was reserved for a request by what it cost, in millionths of a dollar. */
+/** Replaces what was reserved for a request by what it cost, in millionths of a dollar. Only the first call counts. */
 export type Settle = (microUsd: number) => Promise<void>;
 
 const monthOf = (date: Date) => dayOf(date).slice(0, 7);
@@ -46,11 +46,15 @@ export async function reserve({ personId }: MemberCtx, microUsd: number): Promis
     if (!passed.day) throw new AiLimitError("day", startOfNextDay(now));
   });
 
+  let isSettled = false;
   return async (actual) => {
+    if (isSettled) return;
+    isSettled = true;
     if (actual > microUsd) {
       console.error(`An AI request cost ${actual} millionths of a dollar, but only ${microUsd} were reserved`);
     }
     try {
+      if (!(actual >= 0)) throw new Error("its real cost is unknown");
       // The month of the reservation, which may be over by now.
       await db
         .update(aiUsage)

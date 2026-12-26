@@ -60,6 +60,22 @@ describe("the limit of a month", () => {
     expect(await used()).toBe(420);
   });
 
+  test("a second settlement changes nothing, not even at the same moment", async () => {
+    await reserve(beat, 13_000);
+    const settle = await reserve(anna, 13_000);
+    await Promise.all([settle(420), settle(420), settle(0)]);
+    await settle(1);
+    expect(await used()).toBe(13_420);
+  });
+
+  test.each([-1, -1e9, NaN])("a cost of %s is none, and the reservation stays", async (cost) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await reserve(beat, 13_000);
+    await (await reserve(anna, 13_000))(cost);
+    expect(await used()).toBe(26_000);
+    expect(log.mock.calls).toEqual([["An AI request stays counted with its highest cost:", "its real cost is unknown"]]);
+  });
+
   test("a reservation that is never settled stays counted, as after a crash", async () => {
     await reserve(anna, 13_000);
     await (await reserve(anna, 13_000))(1);
