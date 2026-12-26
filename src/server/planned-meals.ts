@@ -1,0 +1,171 @@
+import { and, asc, eq, gte, lte, type SQL, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { db } from "@/db/client";
+import { mealShare, plannedMeal } from "@/db/schema/plan";
+import { sumGrams } from "@/domain/grams";
+import { type MealFigures, type MealStatus, type Slot, SLOTS } from "@/domain/meal";
+import { scale, type Total } from "@/domain/nutrition";
+import type { PlannedLine } from "@/domain/planned";
+import { personTotal } from "@/domain/portions";
+import type { MemberCtx } from "./ctx";
+import { getFoods, type WeighedFood } from "./foods";
+import { getRecipes, type RecipeView } from "./recipes";
+
+// Reads planned meals. Amounts and values are always calculated from the recipes and foods as they are
+// now, and the week and the shopping list both start from the same `LoadedMeal`.
+
+export type MealRow = typeof plannedMeal.$inferSelect;
+
+/** Of a dish somebody eats a `share`, of a single food `grams`, and of a note neither. */
+export type EaterView = { personId: string; share: number | null; grams: number | null };
+
+/** How much of a dish is left over, and how much of that is planned already. */
+type Leaving = { leftoverShare: number; leftoverTaken: number };
+
+/** The totals of single people are not here, but in the day, where hidden ones are left out. */
+export type MealView = {
+  id: string;
+  /** Send it back with a change. */
+  version: number;
+  date: string;
+  slot: Slot;
+  status: MealStatus;
+  /** Of the recipe or the food, or the text of a note. */
+  title: string;
+  /** In the order of `WeekView.people`. */
+  eaters: EaterView[];
+  /** Ingredients that the totals lack. */
+  missing: number;
+  /** Ingredients that are only suggested. */
+  uncertain: number;
+} & (
+  | (Leaving & {
+      type: "recipe";
+      recipeId: string;
+      imageId: string | null;
+      /** Null if somebody has taken them out since. Then nobody knows what one serving is. */
+      recipeServings: number | null;
+      servingsToCook: number;
+      guests: number;
+      /** For all guests together. */
+      guestShare: number;
+      sharesByHand: boolean;
+    })
+  | { type: "food"; foodId: string }
+  | { type: "leftover"; recipeId: string; imageId: string | null; source: Leaving & { mealId: string; date: string } }
+  | { type: "note" }
+);
+
+/** A meal with everything that its values depend on. */
+export type LoadedMeal = {
+  row: MealRow;
+  eaters: EaterView[];
+  /** What is cooked: the meal itself, or the one that a leftover is from. */
+  dish: { row: MealRow; taken: number; recipe: RecipeView } | null;
+  food: WeighedFood | null;
+  foods: Map<string, WeighedFood>;
+};
+
+/** One query for each kind of data, however many meals there are. */
+export async function loadMeals(ctx: MemberCtx, { from, to }: { from?: string; to?: string }, where?: SQL): Promise<LoadedMeal[]> {
+  const source = alias(plannedMeal, "source");
+  const rows = await db
+    .select({
+      row: plannedMeal,
+      source,
+      // Together with the meal, so that a change in between cannot mix two versions of it.
+      eaters: sql<EaterView[]>`(
+        select coalesce(json_agg(json_build_object('personId', person_id, 'share', share, 'grams', grams)), '[]')
+        from ${mealShare} where meal_id = ${plannedMeal.id})`,
+      taken: sql<number>`(
+        select coalesce(sum(share), 0)::int from ${mealShare} join ${plannedMeal} as leftover on leftover.id = meal_id
+        where leftover.source_meal_id = coalesce(${plannedMeal.sourceMealId}, ${plannedMeal.id}))`,
+    })
+    .from(plannedMeal)
+    .leftJoin(source, eq(source.id, plannedMeal.sourceMealId))
+    .where(
+      and(
+        eq(plannedMeal.householdId, ctx.householdId),
+        from ? gte(plannedMeal.date, from) : undefined,
+        to ? lte(plannedMeal.date, to) : undefined,
+        where,
+      ),
+    )
+    .orderBy(asc(plannedMeal.date), asc(plannedMeal.createdAt), asc(plannedMeal.id));
+  const recipes = await getRecipes(ctx, unique(rows.map(({ row, source }) => (source ?? row).recipeId)));
+  const ingredients = [...recipes.values()].flatMap((found) => found.ingredients);
+  const foods = await getFoods(ctx, unique([...rows.map(({ row }) => row.foodId), ...ingredients.map(({ foodId }) => foodId)]));
+  return rows
+    .map(({ row, source, eaters, taken }) => {
+      const cooked = source ?? row;
+      const found = recipes.get(cooked.recipeId ?? "");
+      return {
+        row, eaters, foods, food: foods.get(row.foodId ?? "") ?? null, dish: found ? { row: cooked, taken, recipe: found } : null,
+      };
+    })
+    .sort((a, b) => (a.row.date === b.row.date ? SLOTS.indexOf(a.row.slot) - SLOTS.indexOf(b.row.slot) : 0));
+}
+
+const unique = (ids: (string | null)[]) => [...new Set(ids.filter((id) => id !== null))];
+
+/** What everybody gets. Without an entry, nobody knows. */
+export function figuresOf({ row, eaters, dish, food }: LoadedMeal): MealFigures {
+  if (row.snapshot) return row.snapshot;
+  const totalOf = ({ share, grams }: EaterView): Total | null => {
+    if (food) return scale({ macros: food.per100g, missing: 0 }, grams! / 100);
+    if (!dish?.recipe.servings) return null;
+    return personTotal(dish.recipe.total, dish.recipe.servings, dish.row.servingsToCook!, share!);
+  };
+  return Object.fromEntries(
+    eaters.flatMap((eater) => {
+      const total = totalOf(eater);
+      return total ? [[eater.personId, total]] : [];
+    }),
+  );
+}
+
+export function linesOf({ row, eaters, dish, food, foods }: LoadedMeal): PlannedLine[] {
+  const meal = { mealId: row.id, date: row.date, slot: row.slot };
+  if (food) return [{ ...meal, food: listed(food), text: food.name, grams: sumGrams(eaters.map(({ grams }) => grams!)) }];
+  if (!dish || row.type === "leftover") return [];
+  const { servings, ingredients } = dish.recipe;
+  return ingredients
+    .filter(({ status }) => status !== "ignored")
+    .map(({ status, foodId, originalLine, grams }) => {
+      // Nobody has said yet what an unresolved line is.
+      const known = status === "unresolved" ? undefined : foods.get(foodId ?? "");
+      const isWeighed = status === "ok" && grams !== null && servings !== null;
+      return {
+        ...meal,
+        food: known ? listed(known) : null,
+        text: originalLine,
+        grams: isWeighed ? (grams * row.servingsToCook!) / servings : null,
+      };
+    });
+}
+
+const listed = ({ id, name, section, tracking }: WeighedFood) => ({ id, name, section, tracking });
+
+export function viewOf(meal: LoadedMeal): MealView {
+  const { row, eaters, dish, food } = meal;
+  const { id, version, date, slot, status } = row;
+  // Everybody's part lacks the same lines. A settled meal keeps their number too.
+  const settled = Object.values(row.snapshot ?? {}).at(0);
+  const base = {
+    id, version, date, slot, status, eaters,
+    title: dish?.recipe.title ?? food?.name ?? row.note ?? "",
+    missing: settled?.missing ?? dish?.recipe.total.missing ?? 0,
+    uncertain: dish?.recipe.uncertain ?? 0,
+  };
+  if (!dish) return food ? { ...base, type: "food", foodId: food.id } : { ...base, type: "note" };
+  const { id: recipeId, imageId, servings: recipeServings } = dish.recipe;
+  const leaving = { leftoverShare: dish.row.leftoverShare!, leftoverTaken: dish.taken };
+  if (row.type === "leftover") {
+    const source = { mealId: dish.row.id, date: dish.row.date, ...leaving };
+    return { ...base, type: "leftover", recipeId, imageId, source };
+  }
+  return {
+    ...base, ...leaving, type: "recipe", recipeId, imageId, recipeServings,
+    servingsToCook: row.servingsToCook!, guests: row.guests!, guestShare: row.guestShare!, sharesByHand: row.sharesByHand!,
+  };
+}

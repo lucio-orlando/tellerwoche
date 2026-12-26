@@ -7,6 +7,7 @@ import { nameInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { ForbiddenError, NotFoundError } from "./errors";
 import { idInput } from "./ids";
+import { splitAgain } from "./meal-shares";
 
 /** What a person aims for each day. Every goal can be left out. */
 export type Goals = { [K in keyof Macros]: number | null };
@@ -29,6 +30,12 @@ const goalsInput = z.object({ kcal: goal, protein: goal, fat: goal, carbs: goal 
  * no page can pass them on by mistake. Without a choice, goals are hidden.
  */
 export async function listPeople(ctx: MemberCtx): Promise<PersonView[]> {
+  const people = await listEveryone(ctx);
+  return people.filter(({ isRemoved }) => !isRemoved).map(({ isRemoved: _no, ...view }) => view);
+}
+
+/** Also those who were removed, as past meals still name them. */
+export async function listEveryone(ctx: MemberCtx): Promise<(PersonView & { isRemoved: boolean })[]> {
   const people = await db
     .select()
     .from(person)
@@ -37,9 +44,10 @@ export async function listPeople(ctx: MemberCtx): Promise<PersonView[]> {
   return people.map((row) => {
     const { id, name } = row;
     const hasLogin = row.userId !== null;
-    const isManaged = id === ctx.personId || (ctx.role === "admin" && !hasLogin);
+    const isRemoved = row.removedAt !== null;
+    const isManaged = id === ctx.personId || (ctx.role === "admin" && !hasLogin && !isRemoved);
     const goalsHidden = !row.goalsVisible && !isManaged;
-    return { id, name, hasLogin, goals: goalsHidden ? null : goalsOf(row), goalsHidden };
+    return { id, name, hasLogin, isRemoved, goals: goalsHidden ? null : goalsOf(row), goalsHidden };
   });
 }
 
@@ -70,14 +78,18 @@ export async function getManagedGoals(
   return { goals: goalsOf(found), isVisible: found.goalsVisible };
 }
 
+/** Dishes from today on that are split automatically follow the new goals. */
 export async function saveGoals(ctx: MemberCtx, personId: string, goals: Goals): Promise<void> {
-  const { kcal, protein, fat, carbs } = goalsInput.parse(goals);
-  await changeGoals(ctx, personId, { goalKcal: kcal, goalProtein: protein, goalFat: fat, goalCarbs: carbs });
+  const change = columnsOf(goalsInput.parse(goals));
+  await db.transaction(async (tx) => {
+    const id = await changeGoals(tx, ctx, personId, change);
+    await splitAgain(tx, ctx.householdId, id);
+  });
 }
 
 /** Whether the household sees the goals and daily totals of this person. */
 export async function setGoalVisibility(ctx: MemberCtx, personId: string, visible: boolean): Promise<void> {
-  await changeGoals(ctx, personId, { goalsVisible: z.boolean().parse(visible) });
+  await changeGoals(db, ctx, personId, { goalsVisible: z.boolean().parse(visible) });
 }
 
 /** Whether the member has not yet chosen who sees their goals. */
@@ -85,15 +97,23 @@ export async function needsWelcome(ctx: MemberCtx): Promise<boolean> {
   return (await getManagedGoals(ctx, ctx.personId)).isVisible === null;
 }
 
+type Executor = Pick<typeof db, "select" | "update">;
+
 /** The update checks for itself who may do this, as someone may get a login at the same moment. */
-async function changeGoals(ctx: MemberCtx, personId: string, change: Partial<typeof person.$inferInsert>) {
+async function changeGoals(
+  executor: Executor,
+  ctx: MemberCtx,
+  personId: string,
+  change: Partial<typeof person.$inferInsert>,
+): Promise<string> {
   const target = inHousehold(ctx, idInput.parse(personId));
-  const changed = await db
+  const [changed] = await executor
     .update(person)
     .set(change)
     .where(and(target, isManagedBy(ctx)))
     .returning({ id: person.id });
-  if (changed.length === 0) throw await refusal(target);
+  if (!changed) throw await refusal(target, executor);
+  return changed.id;
 }
 
 /** People decide about their own goals, and administrators about those of people without a login. */
@@ -104,8 +124,8 @@ const isManagedBy = (ctx: MemberCtx) =>
     ctx.role === "admin" ? isNull(person.userId) : undefined,
   );
 
-async function refusal(target: SQL | undefined): Promise<Error> {
-  const exists = (await db.select({ id: person.id }).from(person).where(target)).length > 0;
+async function refusal(target: SQL | undefined, executor: Pick<Executor, "select"> = db): Promise<Error> {
+  const exists = (await executor.select({ id: person.id }).from(person).where(target)).length > 0;
   return exists ? new ForbiddenError() : new NotFoundError();
 }
 
@@ -116,5 +136,12 @@ const goalsOf = ({ goalKcal, goalProtein, goalFat, goalCarbs }: typeof person.$i
   carbs: goalCarbs,
 });
 
+const columnsOf = ({ kcal, protein, fat, carbs }: Goals) => ({
+  goalKcal: kcal,
+  goalProtein: protein,
+  goalFat: fat,
+  goalCarbs: carbs,
+});
+
 const inHousehold = (ctx: MemberCtx, personId: string) =>
-  and(eq(person.id, personId), eq(person.householdId, ctx.householdId));
+  and(eq(person.id, personId), eq(person.householdId, ctx.householdId), isNull(person.removedAt));

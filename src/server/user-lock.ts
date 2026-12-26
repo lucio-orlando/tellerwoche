@@ -4,8 +4,9 @@ import { person } from "@/db/schema/people";
 import { idInput } from "./ids";
 import type { Transaction } from "./session";
 
-// To rule out deadlocks, every transaction locks in this order: users (by ID), a person, links (by
-// ID, with `lockLinks`), then sessions and challenges. Events come last.
+// To rule out deadlocks, every transaction locks in this order: users (by ID), people (by ID), links (by
+// ID, with `lockLinks`), sessions and challenges, then planned meals: first all that are no leftovers,
+// then the leftovers, each by ID. Events come last.
 
 export type LockedUser = typeof user.$inferSelect;
 export type LockedPerson = typeof person.$inferSelect;
