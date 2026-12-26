@@ -1,6 +1,7 @@
 "use client";
 
-import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { type FormEvent, useState, useSyncExternalStore } from "react";
 import type { FormState } from "@/forms/form-state";
 import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
@@ -18,19 +19,16 @@ export function SignOut() {
   const { unsaved } = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const [isAsking, setIsAsking] = useState(false);
   const [state, signOut, isBusy] = useAction<FormState>(async () => {
-    await signOutAction();
+    try {
+      await signOutAction();
+    } catch (error) {
+      // Not before it has worked. Without a connection, nobody is signed out, and the ticks can still be saved.
+      if (isRedirect(error)) store.stop();
+      throw error;
+    }
     return {};
   }, {});
   const texts = t.shopping.leaving;
-
-  // Not before it has worked. Without a connection, nobody is signed out, and the ticks can still be saved.
-  const isGivingUp = useRef(false);
-  useEffect(() => {
-    if (state.error) isGivingUp.current = false;
-  }, [state]);
-  useEffect(() => () => {
-    if (isGivingUp.current) store.stop();
-  }, [store]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -38,10 +36,6 @@ export function SignOut() {
     if (unsaved === 0) return signOut();
     setIsAsking(true);
     store.wake();
-  };
-  const signOutAnyway = () => {
-    isGivingUp.current = true;
-    signOut();
   };
   return (
     <form action={signOutAction} onSubmit={submit} className="grid gap-3">
@@ -57,8 +51,18 @@ export function SignOut() {
         confirm={texts.confirm}
         cancel={texts.wait}
         tone="danger"
-        onConfirm={signOutAnyway}
+        onConfirm={() => signOut()}
       />
     </form>
   );
+}
+
+/** Next.js opens another page after an action by throwing. Here, that is the login, once nobody is signed in. */
+function isRedirect(error: unknown): boolean {
+  try {
+    unstable_rethrow(error);
+    return false;
+  } catch {
+    return true;
+  }
 }
