@@ -89,3 +89,22 @@ test("what was ticked before there were packages counts with the amount that som
     await older.drop();
   }
 });
+
+test("foods that were remembered under a cut percentage are forgotten, and nothing else", async () => {
+  const older = await createTestDatabase("drizzle", { steps: 18 });
+  const sql = postgres(older.url, { max: 1 });
+  try {
+    await sql`insert into household (id, name) values (${ID}, 'Zuhause')`;
+    await sql`insert into food (id, household_id, name, section, tracking, kcal, protein, fat, carbs) values (${ID}, ${ID}, 'Vollmilch', 'milch_eier', 'simple', 1, 1, 1, 1)`;
+    // "3,5 %" was read as "5%", and "3.5 %" as it is.
+    const cut = ["milch 5 fett", "joghurt 5", "magerquark 3", "milch 15 fett dose", "5 milch"];
+    const whole = ["milch 3 5 fett", "milch", "mehl typ 405", "mehl typ 00", "milch 3 5 fett as written"];
+    await sql`insert into food_name ${sql([...cut, ...whole].map((wording) => ({ household_id: ID, wording, food_id: ID })))}`;
+    await older.migrateFully();
+    const left = await sql<{ wording: string }[]>`select wording from food_name`;
+    expect(left.map(({ wording }) => wording).sort()).toEqual(whole.sort());
+  } finally {
+    await sql.end();
+    await older.drop();
+  }
+});

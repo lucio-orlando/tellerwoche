@@ -143,6 +143,9 @@ describe("the name holds every word that matters", () => {
     ["sal al gusto", "sal"],
     // In the words of the line, as the cooking mode shows it.
     ["200 g uncooked prawns", "uncooked prawns"], ["200 g de gambas sin cocer", "gambas sin cocer"], ["200 g prawns, to be cooked", "prawns"],
+    // Two kinds of milk, whichever way the number is written.
+    ["500 ml Milch (3,5 % Fett)", "Milch 3,5% Fett"], ["500 ml Milch (1,5 % Fett)", "Milch 1,5% Fett"], ["500 ml Milch (1.5 % Fett)", "Milch 1.5% Fett"],
+    ["250 g Magerquark, 0,3 %", "Magerquark 0,3%"], ["2 dl Milch 3,5%, lauwarm", "Milch 3,5%"], ["500 g Joghurt,3,5%", "Joghurt 3,5%"],
   ])("%j is %j", (line, name) => expect(readLine(line).name).toBe(name));
 
   test("how it is prepared stays in the name, and is left out in the plain one", () => {

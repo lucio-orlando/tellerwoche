@@ -467,6 +467,10 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
 
 /** The same once the household has said what a word means: first a line it has answered, and the food it chose. */
 export const KNOWN_TABLE: [answered: string, food: string, line: string, ai: Reading, stored: string, answer: "sure" | "ask"][] = [
+  // A comma in a number separates nothing: 3,5 % and 1,5 % are two kinds of milk.
+  ["500 ml Milch (3,5 % Fett)", "Vollmilch, pasteurisiert", "500 ml Milch (1,5 % Fett)", [500, "ml", "Halbentrahmte Milch 1.5% Fett"], "500 ml Halbentrahmte Milch 1.5% Fett, UHT", "ask"],
+  ["500 ml Milch (3,5 % Fett)", "Vollmilch, pasteurisiert", "3 dl Milch (3.5 % Fett)", [3, "dl", "Milch"], "3 dl Vollmilch, pasteurisiert", "sure"],
+  ["500 g Joghurt (3,5 %)", "Joghurt", "500 g Joghurt (1,5 %)", [500, "g", "Joghurt"], "500 g Joghurt", "ask"],
   ["5 EL Öl", "Rapsöl", "500 ml Öl zum Herausbacken", [500, "ml", "Öl"], "to taste: Rapsöl", "ask"],
   ["5 EL Öl", "Rapsöl", "500 ml Öl zum Rausbacken", [500, "ml", "Öl"], "to taste: Rapsöl", "ask"],
   ["5 EL Öl", "Rapsöl", "500 ml Öl für den Wok", [500, "ml", "Öl"], "to taste: Rapsöl", "ask"],

@@ -338,7 +338,8 @@ function isAttached({ before, after }: Found): boolean {
  */
 function namesIn(rest: string): { name: string; plainName: string; count?: Unit } {
   const parts = rest
-    .split(/[|,;:()[\]+&/–—]| [-*•] /)
+    // "3,5 %" is one number, and the only thing that tells two kinds of milk apart.
+    .split(/[|;:()[\]+&/–—]|(?<!\d),|,(?!\d)| [-*•] /)
     .map((part) => part.replace(/^[^\p{L}\d]+|(?<!Typ\d{0,3})[^\p{L}%]+$/gu, "").split(/ +/).filter(Boolean))
     .filter((words) => words.length > 0)
     .map((words) => ({ words, kinds: kindsOf(words) }));

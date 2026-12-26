@@ -127,6 +127,13 @@
       "when": 1798284812358,
       "tag": "0017_weight",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798293271835,
+      "tag": "0018_cut_percentages",
+      "breakpoints": true
     }
   ]
 }
