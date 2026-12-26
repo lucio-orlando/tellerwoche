@@ -1,6 +1,47 @@
-import { wordingOf } from "./food-words";
+import { withoutUmlauts, wordingOf } from "./food-words";
+import { EATEN_PARTS, isIn, isSmallWord, PLACES, setOf } from "./line-words";
 
-// What a line says beside its food and its amount, and what can make either mean something else.
+// What a line says beside its food and its amount, and what can make either mean something else. Whether it
+// does depends on the food, see doubts.ts. A word that is in no list here or in line-words.ts belongs to the
+// name of the food, which nobody knows then, so it leads to a question as well.
+
+/** The words between commas and brackets, each part on its own. */
+const partsOf = (line: string) =>
+  line.split(/[,;:()[\]]/).map((part) => withoutUmlauts(wordingOf(part)).split(" ").filter(Boolean));
+
+/** What a food is for: a bath in the pan, or anything else that need not end up on the plate. */
+export type Purpose = "frying" | "other";
+
+/** Also what is taken as needed, or is hot. */
+const LEADS_TO_PURPOSE = setOf("zum zur z für fürs f for to para needed required necesario heiss hot caliente");
+/** Only for a better suggestion. "el pan" is bread. */
+const FRYING = new RegExp(
+  String.raw`frit+ier|frit+eu|fritur|ausback|rausback|schwimmend|brat|pfanne|fry|fried|sofre|(?:^| )(?:frei[rd]|frit[ao]s?(?: |$)|wok|fondu|skillet|sarten)|(?<!(?:^| )el)(?:^| )pan(?: |$)`,
+);
+/** "200 g butter, plus extra for the pan": the amount is about the rest. */
+const MORE = /(?:^| )(?:plus|more|mehr|etwas|mas|extra(?! (?:virgin|virgen|vergine|nativ)))(?: |$)/;
+
+/** Null if the line names no purpose and no place, or only a part of the dish. */
+export function purposeOf(line: string): Purpose | null {
+  const parts = partsOf(line);
+  const text = parts.flat().join(" ");
+  const frying = FRYING.exec(text);
+  if (frying) return MORE.test(text.slice(0, frying.index + 1)) ? "other" : "frying";
+  const isOpen = parts.some((words) => {
+    if (words.some((word) => isIn(PLACES, word))) return true;
+    const start = words.findIndex((word, index) => isIn(LEADS_TO_PURPOSE, word) && !NO_PURPOSE.test(`${word} ${words[index + 1]}`));
+    return start >= 0 && !isEatenPart(words.slice(start + 1));
+  });
+  return isOpen ? "other" : null;
+}
+
+/** "100 to 150 g", "softened to room temperature" and "z. B. Rapsöl" */
+const NO_PURPOSE = /^(?:to (?:\d|room$)|z b$)/;
+
+function isEatenPart(words: string[]): boolean {
+  const telling = words.filter((word) => !isSmallWord(word));
+  return telling.length === 1 && isIn(EATEN_PARTS, telling[0]!);
+}
 
 const SMALL = /(?:^| )(?:klein(?:e[nmrs]?)?|kl|mini|döschen|small|little|pequen[ao]s?)(?: |$)/;
 /** Whether something in the line is small. The word may stand far from what it is about. */

@@ -1,5 +1,5 @@
-import { saysDrained, saysSmall } from "./line-hints";
-import { isForFrying, isNoFood, kindsOf } from "./line-words";
+import { type Purpose, purposeOf, saysDrained, saysSmall } from "./line-hints";
+import { isNoFood, kindsOf } from "./line-words";
 import { CONTAINER_NAMES, isContainer, isMeasureWord, type Measure, measureOf } from "./measures";
 import { GRAMS, MILLILITRES, type Quantity, type Unit } from "./units";
 
@@ -59,7 +59,8 @@ export type ReadLine = Amount & {
   isDrained: boolean;
   /** Several pieces with a weight, as in "4 Pouletbrüstchen (600 g)". It can be that of all of them, or of each. */
   pieces: { count: NonNullable<Quantity>; written: Amount } | null;
-  isForFrying: boolean;
+  /** What can turn the food or its amount into something else. That depends on the food, see doubts.ts. */
+  purpose: Purpose | null;
 };
 
 const PLURAL = /(\p{L}{3}|\bei)(?:\((?:n|en|e|er|s|es)\)|\/-?(?:n|en|e|er|s|es)(?!\p{L}))/giu;
@@ -101,7 +102,7 @@ export function readLine(line: string): ReadLine {
     can,
     isDrained,
     pieces: isRead && !meant ? piecesIn(joined) : null,
-    isForFrying: isForFrying(line),
+    purpose: purposeOf(line),
   };
 }
 

@@ -1,10 +1,10 @@
-import { plainWords, withoutUmlauts, wordingOf } from "./food-words";
+import { plainWords, withoutUmlauts } from "./food-words";
 
 // Which words of an ingredient line matter. A word that is missing in these lists costs one question.
 // One that does not belong here can hide a wrong value: "gekocht", "ohne" and "Öl" tell of another food.
 
 const inPlainLetters = (word: string) => withoutUmlauts(plainWords(word).join(""));
-const setOf = (names: string) => new Set(names.split(/\s+/).map(inPlainLetters));
+export const setOf = (names: string) => new Set(names.split(/\s+/).map(inPlainLetters));
 
 /** They lead to a place, a purpose or a shape. "Mit" is none of them, as "Quark mit Früchten" is another food. */
 const PREPOSITIONS = setOf("in im ins an am auf aus zu zum zur für fürs nach bei bis to at into a al en for para");
@@ -30,31 +30,45 @@ const PREPARED = setOf(
    pelado pelada pelados peladas lavado lavada lavados lavadas troceado troceada troceados troceadas batido batida batidos
    batidas derretido derretida machacado machacada machacados machacadas tamizado tamizada separado separada separados separadas blando blanda frío fría`,
 );
-/** Only after a preposition: "Mehl für den Teig" is flour, but "Pizza Teig" no pizza. */
-const PLACES = setOf(
+/** Shapes to cut something into. */
+const SHAPES = setOf(
   `ringe ringen streifen würfel würfeln würfeli würfelchen scheiben stücke stücken stückchen rädchen spalten schnitze
-   garnieren garnitur dekoration dekorieren bestäuben bestreuen anbraten braten frittieren fritteuse schwimmend schwimmendbacken ausbacken andünsten dämpfen backen einfetten
-   ausbuttern bestreichen servieren kochen form blech arbeitsfläche pfanne mühle belieben bedarf geschmack wahl
-   zimmertemperatur raumtemperatur
-   taste serve serving garnish dusting greasing fry frying deep deepfry deepfrying shallow shallowfrying tin pan room temperature pieces chunks strips rings slices cubes
-   gusto trozos rodajas tiras dados cubos molde decorar servir freír espolvorear untar temperatura ambiente`,
+   pieces chunks strips rings slices cubes trozos rodajas tiras dados cubos`,
+);
+const AT_ROOM_TEMPERATURE = setOf("zimmertemperatur raumtemperatur room temperature temperatura ambiente");
+/** Where a food goes, or what is done with it there. It need not end up on the plate. */
+export const PLACES = setOf(
+  `garnieren garnitur dekoration dekorieren bestäuben bestreuen anbraten braten frittieren fritteuse wok schwimmend
+   schwimmendbacken ausbacken herausbacken rausbacken andünsten dämpfen backen einfetten ausbuttern bestreichen servieren
+   kochen form blech arbeitsfläche pfanne mühle belieben bedarf geschmack wahl
+   taste serve serving garnish dusting greasing fry frying fryer wok skillet fat deep deepfry deepfrying shallow shallowfrying
+   tin pan gusto molde decorar servir freír fritura freidora sartén espolvorear untar`,
+);
+/** Only after a preposition: "Mehl für den Teig" is flour, but "Pizza Teig" no pizza. */
+const AFTER_PREPOSITION = [SHAPES, AT_ROOM_TEMPERATURE, PLACES];
+/** Parts of a dish that are eaten whole. Not so a marinade, or a side dish that may be fried. */
+export const EATEN_PARTS = setOf(
+  `teig sauce füllung belag guss dressing topping boden streusel glasur
+   dough filling base icing glaze salsa masa relleno cobertura`,
 );
 /** Parts of a dish. They are harmless as a purpose only, and titles of a part of the list with a colon: "Teig:" */
-const PARTS = setOf(
-  `teig sauce füllung belag guss garnitur marinade dressing dekoration topping boden streusel glasur ausserdem sonstiges
-   zutaten beilage dough filling base icing glaze salsa masa relleno cobertura guarnición`,
-);
+const PARTS = new Set([
+  ...EATEN_PARTS,
+  ...setOf("garnitur marinade dekoration ausserdem sonstiges zutaten beilage guarnición"),
+]);
 /** White flour in Switzerland, Germany and Italy. More of the grain in it makes it another one. */
 const WHITE_FLOUR = /^typ(?:00?|400|405|550|630|720|812)$/;
 const ENDINGS = ["", "e", "er", "es", "en", "em"];
 
-function isIn(words: Set<string>, word: string): boolean {
+export function isIn(words: Set<string>, word: string): boolean {
   const plain = withoutUmlauts(word);
   // Short words would become others: "ale" is no "al" with an ending.
   return ENDINGS.some(
     (ending) => plain.endsWith(ending) && (!ending || plain.length - ending.length >= 3) && words.has(plain.slice(0, plain.length - ending.length)),
   );
 }
+
+export const isSmallWord = (word: string) => isIn(SMALL_WORDS, word);
 
 /** "small" and "prepared" words change nothing, but only the first are never part of a name. */
 export type WordKind = "small" | "prepared" | "telling";
@@ -65,20 +79,15 @@ export function kindsOf(words: string[]): WordKind[] {
   return words.map((written) => {
     const word = plainWords(written).join("");
     if (isIn(PREPOSITIONS, word)) [isInPhrase, isPurpose] = [true, isIn(PURPOSE, word)];
-    else if (isInPhrase && (isIn(PLACES, word) || (isPurpose && isIn(PARTS, word)))) return "small";
+    else if (isInPhrase && (AFTER_PREPOSITION.some((names) => isIn(names, word)) || (isPurpose && isIn(PARTS, word)))) return "small";
     else if (isIn(PREPARED, word) || WHITE_FLOUR.test(word)) return "prepared";
-    else if (word && !isIn(SMALL_WORDS, word)) {
+    else if (word && !isSmallWord(word)) {
       isInPhrase = false;
       return "telling";
     }
     return "small";
   });
 }
-
-const FRYING =
-  /(?:^| )(?:(?:zum|fürs|for|to|para) (?:(?:deep|shallow) ?)?(?:frittieren|ausbacken|fry(?:ing)?|freir)|für die fritteuse|schwimmend(?:en)? ?(?:\p{L}+ ){0,2}(?:aus)?backen)(?: |$)/u;
-/** Most of the oil for this stays in the pan. */
-export const isForFrying = (line: string) => FRYING.test(wordingOf(line));
 
 /** Lines consisting only of these need no food: "1 Bogen Backpapier", "baking paper". */
 const NO_FOOD = setOf(

@@ -1,6 +1,6 @@
+import { doubtOf } from "@/domain/doubts";
 import { type Amount, isSameAmount, type ReadLine, readLine } from "@/domain/ingredient-line";
 import { hasNoValues } from "@/domain/nutrition";
-import { toGrams } from "@/domain/units";
 import { weighWritten } from "@/domain/written-weight";
 import { isShortName } from "@/domain/food-words";
 import { AiLimitError, AiUnavailableError } from "../ai/errors";
@@ -134,21 +134,11 @@ function toIngredient(originalLine: string, found: Found, food: WeighedFood | un
   if (kind === "food" && !(match && isRead)) return { ...open, quantity, unit, status: "unresolved" };
 
   const isNothing = food !== undefined && hasNoValues(food.per100g);
+  const doubt = food ? doubtOf(line, { quantity, unit }, food) : null;
   // Whoever adds 20 g of butter "to taste" still adds butter.
-  const isBath = isFryingBath(line, { quantity, unit }, food);
-  const isCounted = !isBath && (kind === "food" || (line.hasAmount && match !== null));
-  const isCertain = isFoodSure && (isCounted ? kind === "food" && (isSure || isNothing) : kind === "to_taste" && isNothing);
+  const isCounted = doubt !== "frying" && (kind === "food" || (line.hasAmount && match !== null));
+  const isCertain = isFoodSure && !doubt && (isCounted ? kind === "food" && (isSure || isNothing) : kind === "to_taste" && isNothing);
   return { ...open, quantity, unit, foodId, status: isCounted ? "ok" : "to_taste", uncertain: !isCertain };
-}
-
-/** More than this stays in the pan. */
-const MAX_EATEN_FRYING_FAT = 50;
-
-/** A litre of oil for frying is not eaten, but three spoons of it are. */
-function isFryingBath({ isForFrying }: ReadLine, { quantity, unit }: Amount, food: WeighedFood | undefined): boolean {
-  if (!isForFrying || !food || food.per100g.fat < 80) return false;
-  const grams = toGrams(quantity, unit, food.portions);
-  return grams === null || grams > MAX_EATEN_FRYING_FAT;
 }
 
 /** The amount of the line itself. What the AI read is only taken where the line can be understood in several ways. */
