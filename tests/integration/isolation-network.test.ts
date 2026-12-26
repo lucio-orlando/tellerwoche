@@ -175,12 +175,13 @@ const action = (fn: (previous: never, form: FormData) => unknown, as: string, fi
 
 const meal = (changes: object) => ({ meal: JSON.stringify({ ...own.dishFor(tomorrow), ...changes }) });
 const newMeal = (changes: object) => meal({ newId: crypto.randomUUID(), ...changes });
+const food = { name: "X", section: "vorrat", kcal: 100, protein: 5, fat: 5, carbs: 5 };
 const line = (home: Home, whose: Home) => ({ recipeId: home.recipe, id: whose.ingredient.id, version: 1, originalLine: "X" });
 
 /** On a page that is still that of somebody else, although Anna has signed in since. */
 const weightsOf = (whose: string, page: () => string): Call[] => [
-  action(weight.setWeightAction, `as ${whose}`, () => ({ person: page(), day: todayInZurich(), weight: 88_100 }), "otherPerson"),
-  action(weight.setWeightAction, `none, as ${whose}`, () => ({ person: page(), day: todayInZurich(), weight: "none" }), "otherPerson"),
+  action(weight.setWeightAction, `as ${whose}`, () => ({ person: page(), day: todayInZurich(), weight: 88_100, seen: "none" }), "otherPerson"),
+  action(weight.setWeightAction, `none, as ${whose}`, () => ({ person: page(), day: todayInZurich(), weight: "none", seen: "none" }), "otherPerson"),
   action(weight.deleteAllWeightsAction, `as ${whose}`, () => ({ person: page() }), "otherPerson"),
 ];
 
@@ -218,7 +219,12 @@ const ACTIONS: Call[] = [
   action(review.saveIngredientAction, "own line, their food", () => ({ ...line(own, own), quantity: 1, unit: "g", foodId: foreign.lentils })),
   action(review.answerIngredientAction, "their line", () => ({ ...line(foreign, foreign), status: "ignored" })),
   action(review.answerIngredientAction, "own line, their food", () => ({ ...line(own, own), foodId: foreign.lentils, status: "ok" })),
-  action(review.addIngredientAction, "their recipe", () => ({ recipeId: foreign.recipe, originalLine: "X" })),
+  action(review.addIngredientAction, "their recipe", () => ({ recipeId: foreign.recipe, originalLine: "X", newId: crypto.randomUUID() })),
+  action(review.addIngredientAction, "a new line with the ID of theirs", () => ({ recipeId: own.recipe, originalLine: "X", newId: foreign.ingredient.id })),
+  action(review.createFoodAction, "a new food with the ID of theirs", () => ({ ...food, newId: foreign.lentils })),
+  action(newRecipe.importLinkAction, "a new recipe with the ID of theirs", () => ({ link: "https://kueche.example/", newId: foreign.recipe })),
+  action(newRecipe.importTextAction, "a new recipe with the ID of theirs", () => ({ text: "Tee\nZutaten\n1 Prise Salz", newId: foreign.recipe })),
+  action(newRecipe.writeRecipeAction, "a new recipe with the ID of theirs", () => ({ title: "X", servings: 1, ingredientLines: "", steps: "", newId: foreign.recipe })),
   action(review.removeIngredientAction, "their line", () => line(foreign, foreign)),
   action(review.removeIngredientAction, "their line, own recipe", () => line(own, foreign)),
   action(pantry.undoAction, "their change", () => ({ person: own.anna.personId, food: rice, change: foreign.change })),
@@ -230,8 +236,9 @@ const ACTIONS: Call[] = [
   call(shopping.createListAction, "in place of their list", (f) => f(...form({ endDate: tomorrow, replaces: foreign.list })), redirectTo("/einkauf")),
   action(products.changeProductAction, "their product", () => ({ id: foreign.product.id, version: 1, name: "X", grams: 1, food: rice })),
   action(products.changeProductAction, "own product, their food", () => ({ id: own.product.id, version: 1, name: "X", grams: 1, food: foreign.lentils })),
-  action(ownFoods.changeOwnFoodAction, "their food", () => ({ id: foreign.lentils, version: 1, name: "X", section: "vorrat", kcal: 100, protein: 5, fat: 5, carbs: 5 })),
+  action(ownFoods.changeOwnFoodAction, "their food", () => ({ id: foreign.lentils, version: 1, ...food })),
   action(ownFoods.removeOwnFoodAction, "their food", () => ({ id: foreign.lentils })),
+  action(people.addPersonAction, "a new person with the ID of theirs", () => ({ name: "X", newId: foreign.mia })),
   action(settings.saveNameAction, "their person", () => ({ personId: foreign.mia, name: "X" })),
   action(settings.saveGoalsAction, "their person", () => ({ personId: foreign.mia, kcal: 1 })),
   action(settings.setVisibilityAction, "their person", () => ({ personId: foreign.mia, visible: "yes" })),
@@ -270,13 +277,11 @@ const WITHOUT_IDS = {
     "app/(app)/einkauf/actions changeRangeAction", "app/(app)/einstellungen/abteilungen/actions saveSectionsAction",
     "app/(app)/einstellungen/passwort/actions changePasswordAction", "app/(app)/einstellungen/passwort/actions dismissPasswordNoticeAction",
     "app/(app)/einstellungen/passwort/actions dismissResetNoticeAction",
-    "app/(app)/einstellungen/personen/actions addPersonAction", "app/(app)/einstellungen/profil/actions saveLanguageAction",
+    "app/(app)/einstellungen/profil/actions saveLanguageAction",
     "app/(app)/einstellungen/zwei-faktor/actions confirmTwoFactorAction", "app/(app)/einstellungen/zwei-faktor/actions disableTwoFactorAction",
     "app/(app)/einstellungen/zwei-faktor/actions dismissTwoFactorNoticeAction", "app/(app)/einstellungen/zwei-faktor/actions postponeTwoFactorAction",
     "app/(app)/einstellungen/zwei-faktor/actions renewCodesAction",
-    "app/(app)/einstellungen/zwei-faktor/actions startTwoFactorAction", "app/(app)/rezepte/[id]/pruefen/actions createFoodAction",
-    "app/(app)/rezepte/neu/actions importLinkAction", "app/(app)/rezepte/neu/actions importTextAction",
-    "app/(app)/rezepte/neu/actions writeRecipeAction", "app/(app)/willkommen/actions chooseVisibilityAction",
+    "app/(app)/einstellungen/zwei-faktor/actions startTwoFactorAction", "app/(app)/willkommen/actions chooseVisibilityAction",
     "forms/confirmation-action confirmIdentityAction",
   ],
   "ends the session of whoever asks": ["app/(app)/actions signOutAction"],
