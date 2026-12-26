@@ -1,7 +1,8 @@
 "use client";
 
-import { CookingPot } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { BookOpen, CookingPot } from "lucide-react";
+import { type FormEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { isPlannable, type MealStatus } from "@/domain/meal";
 import { leftoverAvailable } from "@/domain/portions";
 import { useTimedAction } from "@/forms/use-timed-action";
@@ -54,7 +55,14 @@ export function EditStep({
   const { monday, today } = week;
   // What the next save replaces. Somebody else may have changed or deleted the meal since it was opened.
   const [based, setBased] = useState(meal && { id: meal.id, version: meal.version });
-  const [isWhenOpen, setIsWhenOpen] = useState(meal !== null || chosen.type === "leftover");
+  // Seldom needed, except for a leftover that is new: nobody has chosen a day for that one yet.
+  const [isWhenOpen, setIsWhenOpen] = useState(meal === null && chosen.type === "leftover");
+  const whenFields = useRef<HTMLDivElement>(null);
+  const toggleWhen = () => {
+    flushSync(() => setIsWhenOpen(!isWhenOpen));
+    // They open below the button, which stays in view while everything else scrolls.
+    whenFields.current?.scrollIntoView({ block: "nearest" });
+  };
 
   // Whoever has left stays in a meal of the past, but never comes back into one.
   const isPast = when.date < today;
@@ -111,7 +119,7 @@ export function EditStep({
   const leftovers = leftoversOf(week.days.flatMap(({ meals }) => meals).find(({ id }) => id === meal?.id) ?? meal);
   const isOtherRecipe = meal?.type === "recipe" && plan.type === "recipe" && plan.recipe.id !== meal.recipeId;
   const recipeId = plan.type === "recipe" ? plan.recipe.id : plan.type === "leftover" ? plan.source.recipeId : undefined;
-  const canCook = meal?.type === "recipe" && meal.status !== "skipped" && meal.date >= today;
+  const canCook = meal?.type === "recipe" && meal.status === "planned" && meal.date >= today;
   const canPlanRest = meal?.type === "recipe" && meal.status !== "skipped" && !isUnsaved && hasRest(meal);
 
   return (
@@ -121,9 +129,25 @@ export function EditStep({
           {whenText(when, i18n, monday)}
           {plan.type === "leftover" && ` · ${fill(t.week.leftoverOf, { day: dayName(plan.source.date, i18n) })}`}
         </p>
+        <div className="-mt-3 -mb-2">
+          <TextButton isExpanded={isWhenOpen} onClick={toggleWhen}>
+            {t.plan.changeWhen}
+          </TextButton>
+        </div>
       </SheetHeader>
       <SheetBody>
         <div aria-busy={isBusy} className="grid gap-5 aria-busy:pointer-events-none">
+          {isWhenOpen && (
+            <div ref={whenFields} className="grid scroll-mt-4 gap-3">
+              <DayField
+                date={when.date}
+                today={today}
+                isPossible={(date) => isPlannable(date, today)}
+                onChange={unlessBusy((date) => onWhen({ ...when, date }))}
+              />
+              <SlotField when={when} onChange={unlessBusy(onWhen)} />
+            </div>
+          )}
           {meal && (
             <div className="grid gap-2">
               <StatusField
@@ -137,28 +161,22 @@ export function EditStep({
               />
               {meal.status === "skipped" && <p className="text-sm text-muted">{t.plan.settled.skipped}</p>}
               {staysCooked && meal.usedStock && <p className="text-sm text-muted">{t.plan.settled.cooked}</p>}
-              {canCook && (
-                <LeaveLink
-                  href={`/plan/${meal.id}/kochen`}
-                  isUnsaved={isUnsaved}
-                  confirm={t.cooking.leavePlan}
-                  className={buttonClass("secondary")}
-                >
-                  <CookingPot className="size-5 shrink-0" aria-hidden="true" />
-                  {t.cooking.title}
-                </LeaveLink>
+              {(canCook || recipeId) && (
+                <div className="flex flex-wrap gap-3 *:grow">
+                  {canCook && (
+                    <LeaveLink href={`/plan/${meal.id}/kochen`} isUnsaved={isUnsaved} confirm={t.cooking.leavePlan} className={buttonClass("secondary")}>
+                      <CookingPot className="size-5 shrink-0" aria-hidden="true" />
+                      {t.cooking.title}
+                    </LeaveLink>
+                  )}
+                  {recipeId && (
+                    <LeaveLink href={`/rezepte/${recipeId}`} isUnsaved={isUnsaved} confirm={t.plan.leave} className={buttonClass("secondary")}>
+                      <BookOpen className="size-5 shrink-0" aria-hidden="true" />
+                      {t.plan.viewRecipe}
+                    </LeaveLink>
+                  )}
+                </div>
               )}
-            </div>
-          )}
-          {isWhenOpen && (
-            <div className="grid gap-3">
-              <DayField
-                date={when.date}
-                today={today}
-                isPossible={(date) => isPlannable(date, today)}
-                onChange={unlessBusy((date) => onWhen({ ...when, date }))}
-              />
-              <SlotField when={when} onChange={unlessBusy(onWhen)} />
             </div>
           )}
           {isWithoutServings && (
@@ -181,9 +199,9 @@ export function EditStep({
             onChange={unlessBusy(onPlan)}
           />
           <div className="flex flex-wrap items-center gap-x-6 border-t-2 border-ground pt-2">
-            {!isWhenOpen && <TextButton onClick={() => setIsWhenOpen(true)}>{t.plan.changeWhen}</TextButton>}
             {meal?.type !== "leftover" && <TextButton onClick={() => !isBusy && onChooseAgain()}>{t.plan.chooseAgain}</TextButton>}
-            {recipeId && (
+            {/* A stored meal has a button for it further up. */}
+            {!meal && recipeId && (
               <LeaveLink href={`/rezepte/${recipeId}`} isUnsaved={isUnsaved} confirm={t.plan.leave}>
                 {t.plan.viewRecipe}
               </LeaveLink>

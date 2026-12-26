@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { giveShare, leaveTable, servingsOf, sitDown, type Split } from "@/domain/dividing";
 import { kcalOfGrams, kcalOfServings } from "@/domain/nutrition";
@@ -269,10 +270,23 @@ function Doubts(facts: { missing: number; uncertain: number }) {
   return text && <p className="pt-2 text-sm font-medium">{text}</p>;
 }
 
-export function TextButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+type TextButtonProps = {
+  onClick: () => void;
+  /** For one that opens and closes what stands below it. */
+  isExpanded?: boolean;
+  children: ReactNode;
+};
+
+export function TextButton({ onClick, isExpanded, children }: TextButtonProps) {
   return (
-    <button type="button" onClick={onClick} className="min-h-11 rounded-control text-left font-semibold text-enamel underline underline-offset-4">
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={isExpanded}
+      className="group inline-flex min-h-11 items-center gap-1 rounded-control text-left font-semibold text-enamel underline underline-offset-4"
+    >
       {children}
+      {isExpanded !== undefined && <ChevronDown className="size-5 shrink-0 group-aria-expanded:rotate-180" aria-hidden="true" />}
     </button>
   );
 }

@@ -60,6 +60,7 @@ test("a recipe without servings says what is missing and where to enter it", asy
   await expect(sheet(page).getByRole("checkbox", { name: "Anna" })).toBeDisabled();
   await expect(sheet(page).getByRole("group", { name: t.plan.cook })).toHaveCount(0);
   // Moving and deleting stay possible.
+  await sheet(page).getByRole("button", { name: t.plan.changeWhen }).click();
   await expect(sheet(page).getByRole("radio", { name: /Dienstag/ })).toBeEnabled();
   await expect(sheet(page).getByRole("button", { name: t.plan.remove })).toBeVisible();
 });

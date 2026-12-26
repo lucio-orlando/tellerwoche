@@ -141,6 +141,7 @@ test("a meal moves to another day and slot with the keyboard alone", async ({ pa
   await planTuesday();
   await page.goto(weekUrl);
   await day(page, "Dienstag").getByRole("button", { name: /Älplermagronen/ }).press("Enter");
+  await editor(page).getByRole("button", { name: t.plan.changeWhen }).press("Enter");
   await editor(page).getByRole("radio", { name: /Dienstag/ }).press("ArrowRight");
   await expect(editor(page).getByRole("radio", { name: /Mittwoch/ })).toBeChecked();
   await editor(page).getByRole("radio", { name: t.slots.abendessen }).press("ArrowLeft");
