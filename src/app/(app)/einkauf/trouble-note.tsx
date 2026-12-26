@@ -6,13 +6,20 @@ import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import { NOTE, NOTE_REGION } from "@/ui/notes";
+import { useScans } from "../scannen/scan-provider";
+import { waitingAmong } from "../scannen/scan-store";
+import { useStock } from "../vorrat/stock-provider";
+import { countWaiting } from "../vorrat/stock-store";
 import { useShoppingStore } from "./shopping-provider";
 import type { Refusal, Trouble } from "./shopping-store";
 import { amountText, NO_BREAK } from "./texts";
 
 const ICONS = { slow: Hourglass, unreachable: CloudOff, signedOut: LogIn, otherPerson: UserRound } satisfies Record<Trouble, unknown>;
 
-/** One of the `Notes`: says what is not saved yet and why, and which changes were refused. */
+/**
+ * One of the `Notes`: says what is not saved yet and why, and which changes were refused. Without a connection, it
+ * speaks for the stock and the scans as well, so that one thing is told once.
+ */
 export function TroubleNote() {
   const store = useShoppingStore();
   const i18n = useI18n();
@@ -20,6 +27,11 @@ export function TroubleNote() {
   const router = useRouter();
   const path = usePathname();
   const { trouble, unsaved, refusals } = useSyncExternalStore(store.subscribe, store.getState, store.getState);
+  const stock = useStock();
+  const scans = useScans();
+  const isOffline = trouble === "unreachable";
+  const isOnList = path === "/einkauf";
+  const waiting = unsaved + (isOffline ? countWaiting(stock) + waitingAmong(scans.entries).length : 0);
   const texts = t.shopping.trouble;
   const Icon = trouble && ICONS[trouble];
   const button = "ml-auto min-h-11 shrink-0 rounded-control font-semibold underline underline-offset-4 outline-ground";
@@ -34,10 +46,15 @@ export function TroubleNote() {
   };
   // A tick and its corrections can all be refused for one reason, which is told once.
   const told = refusals.filter((one, i) => refusals.findIndex(({ text, reason }) => text === one.text && reason === one.reason) === i);
+  const retry = () => {
+    store.wake();
+    stock.retry();
+    scans.store.retryLost();
+  };
   const change = (id: string) => {
     store.dismiss();
     store.open(id);
-    if (path !== "/einkauf") router.push("/einkauf");
+    if (!isOnList) router.push("/einkauf");
   };
   return (
     <>
@@ -68,20 +85,20 @@ export function TroubleNote() {
       <div role="status" className={NOTE_REGION}>
         {trouble && Icon && (
           <div className={`${NOTE} flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 bg-ink px-4 py-1.5 text-ground @max-[15rem]:px-3 @max-[15rem]:py-0.5 @max-[15rem]:text-sm`}>
-            <p className="flex min-w-0 grow basis-72 items-start gap-2.5 py-1">
+            <p className={`flex min-w-0 grow ${isOffline ? "basis-40" : "basis-72"} items-start gap-2.5 py-1`}>
               <Icon className="mt-0.5 size-5 shrink-0 @max-[15rem]:hidden" aria-hidden="true" />
               <span>
                 <strong className="font-semibold">{texts[trouble]}</strong>{" "}
                 <span className="@max-[15rem]:hidden">
-                  {unsaved > 0 && plural(texts.unsaved, unsaved, locale).replace(" ", NO_BREAK)}{" "}
-                  {trouble === "unreachable" && (unsaved > 0 ? texts.keepOpen : texts.old)}
+                  {waiting > 0 && plural(isOffline ? texts.waiting : texts.unsaved, waiting, locale).replace(" ", NO_BREAK)}{" "}
+                  {isOffline && isOnList && (waiting > 0 ? texts.keepOpen : texts.old)}
                 </span>
                 {/* With large text, the sentences would leave little of the list. */}
-                {unsaved > 0 && <span className="@min-[15rem]:hidden">{fill(texts.unsavedShort, { count: unsaved })}</span>}
+                {waiting > 0 && <span className="@min-[15rem]:hidden">{fill(texts.unsavedShort, { count: waiting })}</span>}
               </span>
             </p>
-            {trouble === "unreachable" && (
-              <button type="button" onClick={store.wake} className={button}>
+            {isOffline && (
+              <button type="button" onClick={retry} className={button}>
                 {texts.retry}
               </button>
             )}

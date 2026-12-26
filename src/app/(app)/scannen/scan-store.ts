@@ -100,6 +100,13 @@ export const canDismiss = ({ packages }: ScanEntry): boolean =>
 export const openAmong = (entries: readonly ScanEntry[]): ScanEntry[] =>
   entries.filter((entry) => ["open", "failed", "label"].includes(statusOf(entry)));
 
+/** The scans that only wait for the server, so that nobody has to look at them before it can be reached again. */
+export const waitingAmong = (entries: readonly ScanEntry[]): ScanEntry[] =>
+  entries.filter((entry) => {
+    const status = statusOf(entry);
+    return status === "failed" ? entry.packages.every(({ failure }) => !failure || failure.error === "unconfirmed") : status === "waiting" || status === "takingBack";
+  });
+
 const isUnfinished = (entry: ScanEntry) => isBusy(entry) || ["waiting", "open", "failed"].includes(statusOf(entry));
 /** How many lines would be lost with the page. */
 export const countUnfinished = (entries: readonly ScanEntry[]): number => entries.filter(isUnfinished).length;

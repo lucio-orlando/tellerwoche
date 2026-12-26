@@ -243,6 +243,7 @@ export const es: Messages = {
       otherPerson: "Ahora hay otra persona con la sesión iniciada.",
       unsaved: { one: "{count} cambio aún no se ha guardado.", other: "{count} cambios aún no se han guardado." },
       unsavedShort: "{count} sin guardar.",
+      waiting: { one: "{count} cambio está pendiente.", other: "{count} cambios están pendientes." },
       keepOpen: "Deja la app abierta y seguirá sola.",
       old: "Puede que la lista no esté al día.",
       retry: "Intentar ahora",

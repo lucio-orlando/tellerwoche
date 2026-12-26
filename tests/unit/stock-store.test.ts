@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { StockState } from "@/domain/stock";
-import { countUnsaved, createStockStore, type Said, type StockAnswer, type StockStore } from "@/app/(app)/vorrat/stock-store";
+import { countUnsaved, countWaiting, createStockStore, type Said, type StockAnswer, type StockStore } from "@/app/(app)/vorrat/stock-store";
 import type { PantryDetails } from "@/server/pantry";
 
 const milk = { id: "milk", name: "Milch", confirmedAt: "monday" };
@@ -87,6 +87,16 @@ test("what somebody has said while another person was signed in waits for them",
   expect([tapped(), failed(), unsure(), requests]).toEqual([[], ["Milch out: otherPerson"], [], []]);
   store.retry();
   expect(requests).toMatchObject([{ food: "milk", said: { state: "out", seenAt: "monday" } }]);
+});
+
+test("only what got no answer waits for the connection, not what somebody has to deal with", async () => {
+  const waiting = () => countWaiting(store.getNews());
+  store.tap(milk, "out");
+  store.tap(bread, "low");
+  expect(waiting()).toBe(2);
+  await next().answer({ error: "unconfirmed" });
+  await next().answer({ error: "signedOut" });
+  expect(waiting()).toBe(1);
 });
 
 describe("without an answer", () => {

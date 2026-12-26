@@ -243,6 +243,7 @@ export const en: Messages = {
       otherPerson: "Somebody else is signed in now.",
       unsaved: { one: "{count} change isn’t saved yet.", other: "{count} changes aren’t saved yet." },
       unsavedShort: "{count} not saved.",
+      waiting: { one: "{count} change is waiting.", other: "{count} changes are waiting." },
       keepOpen: "Keep the app open and it will carry on by itself.",
       old: "The list may be out of date.",
       retry: "Try now",

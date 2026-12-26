@@ -67,8 +67,16 @@ for (const view of PHONES) {
     await expect(aboutList(page)).toBeVisible();
     await go("stock");
     await page.route(SAID, (route) => route.abort());
-    const empty = row(page, "Milch").getByRole("button", { name: "Leer", exact: true });
-    await empty.click();
+    await row(page, "Milch").getByRole("button", { name: "Leer", exact: true }).click();
+    // One thing is wrong, so one note tells it, with one number and one way to try again.
+    await expect(aboutList(page).getByText("2", { exact: false }).filter({ visible: true }).first()).toBeVisible();
+    await expect(aboutStock(page)).toHaveCount(0);
+    await standStill();
+    await picture("offline");
+    // Whatever needs somebody has a note of its own.
+    await page.unroute(SAID);
+    await page.route(SAID, (route) => route.fulfill({ status: 401, json: { error: "signedOut" } }));
+    await notes(page).getByRole("button", { name: t.shopping.trouble.retry, exact: true }).click();
     // What is new can be seen at once, even if older notes need all the room.
     await expect(aboutStock(page)).toBeVisible();
     expect(await isOnTop(page, aboutStock)).toBe(true);
@@ -137,12 +145,40 @@ for (const view of PHONES) {
     // Without notes, their room is gone too.
     await page.unroute(API);
     await notes(page).getByRole("button", { name: t.shopping.trouble.retry, exact: true }).click();
-    await notes(page).getByRole("button", { name: t.actions.dismiss }).click();
+    await expect(aboutStock(page)).toHaveCount(0);
     await notes(page).getByRole("link", { name: t.scan.toScans }).click();
     await expect(notes(page).locator("> * > *")).toHaveCount(0, { timeout: 8000 });
     await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--notes"))).toBe("0px");
   });
 }
+
+test("without a connection, nothing is told twice, and what is still open then is told again", async ({ page }) => {
+  const kitchen = await createKitchen();
+  await fillPantry(kitchen.ctx);
+  await planShopping(kitchen);
+  await startList(kitchen.ctx);
+  await signIn({ page, t });
+  await page.getByRole("link", { name: t.navigation.shopping, exact: true }).click();
+  await page.route(API, (route) => route.abort());
+  await line(page, "Kürbis").click();
+  await expect(aboutList(page)).toContainText("1 Änderung wartet.");
+  await expect(aboutList(page)).toContainText(t.shopping.trouble.keepOpen);
+  await page.getByRole("link", { name: t.navigation.stock, exact: true }).click();
+  await page.route(SAID, (route) => route.abort());
+  await row(page, "Milch").getByRole("button", { name: "Leer", exact: true }).click();
+  await expect(aboutList(page)).toContainText("2 Änderungen warten.");
+  await expect(aboutList(page)).not.toContainText(t.shopping.trouble.keepOpen);
+  await expect(aboutStock(page)).toHaveCount(0);
+
+  // The list is reached again, the stock is not.
+  await page.unroute(API);
+  await notes(page).getByRole("button", { name: t.shopping.trouble.retry, exact: true }).click();
+  await expect(aboutList(page)).toHaveCount(0);
+  await expect(aboutStock(page)).toBeVisible();
+  await page.unroute(SAID);
+  await notes(page).getByRole("button", { name: t.plan.tryAgain, exact: true }).click();
+  await expect(aboutStock(page)).toHaveCount(0);
+});
 
 for (const view of PHONES) {
   test(`the offer to undo a week stands in the same column on ${view.name}, and nothing covers it`, async ({ page }) => {

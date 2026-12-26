@@ -1,18 +1,24 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import { NOTE, NOTE_REGION } from "@/ui/notes";
+import { useShoppingStore } from "../einkauf/shopping-provider";
 import { failureText } from "./pantry-data";
 import { useStock } from "./stock-provider";
-import { canPass, needsLogin } from "./stock-store";
+import { canPass, isLost, needsLogin } from "./stock-store";
 
 /** One of the `Notes`: says of which foods something is not saved, or may not be, until somebody has dealt with them. */
 export function StockNote() {
   const i18n = useI18n();
   const { t } = i18n;
   const router = useRouter();
-  const { failures, retry, dismiss } = useStock();
+  const { failures: all, retry, dismiss } = useStock();
+  const shopping = useShoppingStore();
+  const { trouble } = useSyncExternalStore(shopping.subscribe, shopping.getState, shopping.getState);
+  // Without a connection, `TroubleNote` counts those that got no answer.
+  const failures = trouble === "unreachable" ? all.filter((failure) => !isLost(failure)) : all;
   const byText = Map.groupBy(failures, (failure) => failureText(failure, i18n));
   const close = () => {
     dismiss();

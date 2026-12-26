@@ -46,6 +46,10 @@ export const needsLogin = (error: ErrorCode | undefined): boolean => error === "
 /** How much would be lost if nobody tried again. */
 export const countUnsaved = ({ taps, amounts, failures }: News): number => taps.size + amounts.size + failures.filter(canPass).length;
 
+/** What got no answer, so that only a connection is missing. */
+export const isLost = ({ error }: Failure): boolean => error === "unconfirmed";
+export const countWaiting = ({ taps, amounts, failures }: News): number => taps.size + amounts.size + failures.filter(isLost).length;
+
 const READ_AGAIN_MS = 5000;
 /** So long after a lost answer, a request that was held up on its way has arrived, or never will. */
 const READ_LATE_MS = 30_000;

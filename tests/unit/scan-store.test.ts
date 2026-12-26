@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   type CheckResult, canDismiss, countOf, countUnfinished, createScanStore, effectOf, failureOf, type LinkResult, openAmong, type ScanResult, type ScanStore,
-  statusOf, type TakeBackResult,
+  statusOf, type TakeBackResult, waitingAmong,
 } from "@/app/(app)/scannen/scan-store";
 import type { PantryDetails } from "@/server/pantry";
 import type { ListEffect } from "@/server/purchases";
@@ -699,4 +699,17 @@ test("what is done and long ago goes, and what is open stays", async () => {
   vi.setSystemTime(Date.now() + 2 * 3_600_000);
   store.tidy();
   expect(lines()).toEqual([`${OATS} open 1`]);
+});
+
+test("only what got no answer waits for the connection, not what somebody has to say", async () => {
+  store.add(RICE);
+  store.add(OATS);
+  expect(waitingAmong(store.getEntries())).toHaveLength(2);
+  await next("scan").answer({ error: "unconfirmed" });
+  await next("scan").answer(needsFood(OATS));
+  expect(waitingAmong(store.getEntries()).map(({ code }) => code)).toEqual([RICE]);
+  expect(openAmong(store.getEntries())).toHaveLength(2);
+  store.retryLost();
+  await next("scan").answer({ error: "refused" });
+  expect(waitingAmong(store.getEntries())).toEqual([]);
 });

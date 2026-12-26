@@ -250,6 +250,8 @@ export const deCH = {
       unsaved: { one: "{count} Änderung ist noch nicht gespeichert.", other: "{count} Änderungen sind noch nicht gespeichert." },
       /** Where large text leaves little room */
       unsavedShort: "{count} ungespeichert.",
+      /** Without a connection, on the list, in the stock and among the scans together */
+      waiting: { one: "{count} Änderung wartet.", other: "{count} Änderungen warten." },
       keepOpen: "Lass die App offen, dann geht es von selbst weiter.",
       old: "Die Liste ist vielleicht nicht auf dem neusten Stand.",
       retry: "Jetzt versuchen",

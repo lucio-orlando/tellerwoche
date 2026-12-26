@@ -355,10 +355,10 @@ test.describe("with weak reception", () => {
     await page.route(API, (route) => route.abort());
     await line(page, "Kürbis").click();
     await line(page, "Lauch").click();
-    await expect(page.getByText(plural(texts.trouble.unsaved, 2, "de-CH"))).toBeVisible();
+    await expect(page.getByText(plural(texts.trouble.waiting, 2, "de-CH"))).toBeVisible();
     await page.getByRole("link", { name: t.navigation.recipes }).click();
     await expect(page).toHaveURL("/rezepte");
-    await expect(page.getByText(plural(texts.trouble.unsaved, 2, "de-CH"))).toBeVisible();
+    await expect(page.getByText(plural(texts.trouble.waiting, 2, "de-CH"))).toBeVisible();
     await page.unroute(API);
     await page.getByRole("button", { name: texts.trouble.retry }).click();
     await saved("Lauch", "bought");
