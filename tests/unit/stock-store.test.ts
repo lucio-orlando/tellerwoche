@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { StockState } from "@/domain/stock";
-import { createStockStore, type Said, type StockAnswer, type StockStore } from "@/app/(app)/vorrat/stock-store";
+import { countUnsaved, createStockStore, type Said, type StockAnswer, type StockStore } from "@/app/(app)/vorrat/stock-store";
 import type { PantryDetails } from "@/server/pantry";
 
 const milk = { id: "milk", name: "Milch", confirmedAt: "monday" };
@@ -235,6 +235,42 @@ test("whatever else is saved about a food settles what was open", async () => {
   requests.shift();
   await next().answer({ details: food("milk", { grams: 0 }) });
   expect(unsure()).toEqual([]);
+});
+
+describe("whoever leaves", () => {
+  const unsaved = () => countUnsaved(store.getNews());
+
+  test("learns how much is not saved for sure, but not of what can never be", async () => {
+    store.tap(milk, "out");
+    store.tap(bread, "low");
+    expect(unsaved()).toBe(2);
+    await next().answer({ error: "signedOut" });
+    await next().answer({ error: "trackingChanged", details: food("bread", { grams: 0 }) });
+    expect(unsaved()).toBe(1);
+    store.retry();
+    await next().answer({ details: food("milk", { state: "out", confirmedAt: "tuesday" }) });
+    expect(unsaved()).toBe(0);
+  });
+
+  test("gives up what is open, and nothing more is sent or read", async () => {
+    store.tap(bread, "low");
+    await next().answer({ error: "unconfirmed" });
+    store.tap(milk, "out");
+    store.tap(milk, "low");
+    store.stop();
+    expect([tapped(), failed(), unsure(), unsaved()]).toEqual([[], [], [], 0]);
+    next();
+    await next().answer({ details: food("milk", { state: "out", confirmedAt: "tuesday" }) });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect([failed(), unsure(), requests]).toEqual([[], [], []]);
+  });
+
+  test("hears nothing of a tap that fails afterwards", async () => {
+    store.tap(milk, "out");
+    store.stop();
+    await next().answer({ error: "signedOut" });
+    expect([tapped(), failed()]).toEqual([[], []]);
+  });
 });
 
 test("nobody is told once they have stopped listening", () => {

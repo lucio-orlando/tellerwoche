@@ -41,6 +41,9 @@ export const canPass = ({ error }: Failure): boolean => error === "unconfirmed" 
 /** Whoever has said it is not signed in any more. */
 export const needsLogin = (error: ErrorCode | undefined): boolean => error === "signedOut" || error === "otherPerson";
 
+/** How much would be lost if nobody tried again. */
+export const countUnsaved = ({ taps, failures }: News): number => taps.size + failures.filter(canPass).length;
+
 const READ_AGAIN_MS = 5000;
 /** So long after a lost answer, a request that was held up on its way has arrived, or never will. */
 const READ_LATE_MS = 30_000;
@@ -115,7 +118,9 @@ export function createStockStore({ say, read }: StockServer) {
       const sent = news.taps.get(foodId)!;
       const { error, details } = await send(foodId, sent.said);
       const taps = new Map(news.taps);
-      const latest = taps.get(foodId)!;
+      const latest = taps.get(foodId);
+      // See `stop`.
+      if (!latest) return;
       if (latest !== sent) {
         // Of what the first one has changed, nobody has to be told.
         if (details && !error) taps.set(foodId, { ...latest, said: { ...latest.said, seenAt: details.confirmedAt } });
@@ -176,6 +181,11 @@ export function createStockStore({ say, read }: StockServer) {
         if ("state" in said) tap({ ...food, confirmedAt: said.seenAt }, said.state);
         else void saveAgain(food, said);
       }
+    },
+    /** Gives up what is open. One request can be on its way to the server already. */
+    stop: () => {
+      for (const timer of [...timers.values(), ...lateTimers.values()]) clearTimeout(timer);
+      change({ taps: new Map(), failures: [], unsure: new Map() });
     },
     dismiss: () => {
       change({ failures: [] });

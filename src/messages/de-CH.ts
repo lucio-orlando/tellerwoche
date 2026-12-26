@@ -247,7 +247,7 @@ export const deCH = {
     /** Before somebody signs out whose changes have not reached the server. */
     leaving: {
       title: { one: "{count} Änderung ist noch nicht gespeichert", other: "{count} Änderungen sind noch nicht gespeichert" },
-      text: "Wenn du dich jetzt abmeldest, geht verloren, was du zuletzt auf der Einkaufsliste geändert hast.",
+      text: "Wenn du dich jetzt abmeldest, geht verloren, was du zuletzt auf der Einkaufsliste oder im Vorrat geändert hast.",
       wait: "Warten",
       confirm: "Trotzdem abmelden",
     },

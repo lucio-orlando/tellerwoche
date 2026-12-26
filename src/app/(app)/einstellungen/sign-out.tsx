@@ -11,19 +11,25 @@ import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import { signOutAction } from "../actions";
 import { useShoppingStore } from "../einkauf/shopping-provider";
+import { useStock } from "../vorrat/stock-provider";
+import { countUnsaved } from "../vorrat/stock-store";
 
-/** Asks first if there are ticks that would be lost. */
+/** Asks first if there are ticks or entries of the stock that would be lost. */
 export function SignOut() {
   const { t, locale } = useI18n();
   const store = useShoppingStore();
-  const { unsaved } = useSyncExternalStore(store.subscribe, store.getState, store.getState);
+  const stock = useStock();
+  const unsaved = useSyncExternalStore(store.subscribe, store.getState, store.getState).unsaved + countUnsaved(stock);
   const [isAsking, setIsAsking] = useState(false);
   const [state, signOut, isBusy] = useAction<FormState>(async () => {
     try {
       await signOutAction();
     } catch (error) {
-      // Not before it has worked. Without a connection, nobody is signed out, and the ticks can still be saved.
-      if (isRedirect(error)) store.stop();
+      // Not before it has worked. Without a connection, nobody is signed out, and everything can still be saved.
+      if (isRedirect(error)) {
+        store.stop();
+        stock.stop();
+      }
       throw error;
     }
     return {};
@@ -36,6 +42,7 @@ export function SignOut() {
     if (unsaved === 0) return signOut();
     setIsAsking(true);
     store.wake();
+    stock.retry();
   };
   return (
     <form action={signOutAction} onSubmit={submit} className="grid gap-3">

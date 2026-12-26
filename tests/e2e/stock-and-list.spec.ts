@@ -1,4 +1,5 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
+import { plural } from "@/i18n/format";
 import { messages } from "@/messages";
 import { updateFoodPrefs } from "@/server/foods";
 import { getStock, recordChange } from "@/server/stock";
@@ -122,4 +123,32 @@ test.describe("after somebody else has signed in beside it", () => {
       await expect.poll(() => stateOf("Milch"), { timeout: 1000 }).toBe("low");
     }).toPass();
   });
+});
+
+test("signing out asks once about everything that is not saved, and then drops it", async ({ page }) => {
+  const question = (count: number) => page.getByRole("alertdialog", { name: plural(t.shopping.leaving.title, count, "de-CH") });
+  const signOut = page.getByRole("button", { name: t.actions.signOut });
+  await go(page, "stock");
+  await page.route(SAID, (route) => route.abort());
+  await state(page, "Milch", "Leer").click();
+  await expect(page.getByRole("banner").getByRole("alert").filter({ hasText: "Milch" })).toBeVisible();
+  await go(page, "shopping");
+  await page.route(API, (route) => route.abort());
+  await line(page, "Kürbis").click();
+  await page.getByRole("link", { name: t.navigation.settings, exact: true }).click();
+  await signOut.click();
+  await expect(question(2)).toBeVisible();
+  await question(2).getByRole("button", { name: t.shopping.leaving.wait }).click();
+  // Asking tries everything again.
+  await page.unroute(API);
+  await signOut.click();
+  await expect(question(1)).toBeVisible();
+  await saved(kitchen.ctx, "Kürbis", "bought");
+  await question(1).getByRole("button", { name: t.shopping.leaving.confirm }).click();
+  await expect(page).toHaveURL("/login");
+  await page.unroute(SAID);
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("banner").getByRole("alert").filter({ hasText: "Milch" })).toHaveCount(0);
+  expect(await stateOf("Milch")).toBe("have");
 });
