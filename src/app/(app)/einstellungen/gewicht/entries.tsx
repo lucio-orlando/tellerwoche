@@ -80,15 +80,16 @@ export function Entries({ weighings, today, send, onDone, focusAfter }: EntriesP
                   <button
                     id={idOf(entry.day)}
                     type="button"
-                    aria-label={fill(t.weight.change, { day, weight })}
-                    suppressHydrationWarning
                     onClick={() => setOpened(entry)}
                     className="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-4 px-4 py-2 text-left -outline-offset-4 hover:bg-enamel-soft wide:px-5"
                   >
                     <span suppressHydrationWarning className="first-letter:uppercase">
                       {day}
                     </span>
-                    <span className="font-semibold tabular-nums">{fill(t.weight.entry, { weight })}</span>
+                    <span className="font-semibold tabular-nums">
+                      {fill(t.weight.entry, { weight })}
+                      <span className="sr-only">{t.weight.change}</span>
+                    </span>
                   </button>
                 </li>
               );
@@ -124,13 +125,14 @@ function EntryForm({ entry: { day, weight }, send, onDone }: { entry: Weighing; 
   const { t, locale } = useI18n();
   const { typed, type, save, remove, isBusy, isWrong, failure, body } = useTypedWeight(kilos(weight, locale), send, onDone);
   useSheetLock(isBusy);
+  const date = formatDate(dateOf(day), locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save(day);
   };
   return (
     <form ref={body} onSubmit={submit} noValidate className="contents">
-      <SheetHeader title={formatDate(dateOf(day), locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} />
+      <SheetHeader title={date.charAt(0).toUpperCase() + date.slice(1)} />
       <SheetBody>
         <div className="grid gap-4">
           {failure && <FormMessage tone="error">{t.errors[failure]}</FormMessage>}

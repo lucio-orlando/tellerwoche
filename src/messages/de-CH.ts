@@ -436,7 +436,8 @@ export const deCH = {
     chartLine: "Der 7-Tage-Durchschnitt liegt am Anfang bei {first} kg und am Ende bei {last} kg.",
     entries: "Einträge",
     entry: "{weight} kg",
-    change: "{day}, {weight} kg, ändern",
+    /** After an entry, for screen readers. */
+    change: "ändern",
     showAll: "Alle {count} Einträge zeigen",
     remove: "Löschen",
     saved: "Gespeichert: {day}, {weight} kg",

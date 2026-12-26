@@ -412,7 +412,7 @@ export const en: Messages = {
     chartLine: "The 7-day average is {first} kg at the start and {last} kg at the end.",
     entries: "Entries",
     entry: "{weight} kg",
-    change: "{day}, {weight} kg, change",
+    change: "change",
     showAll: "Show all {count} entries",
     remove: "Delete",
     saved: "Saved: {day}, {weight} kg",

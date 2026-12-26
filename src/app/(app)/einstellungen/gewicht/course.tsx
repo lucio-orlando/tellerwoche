@@ -88,7 +88,7 @@ function Chart({ chart, period, today }: { chart: WeightChart | null; period: Pe
             return <line key={grams} x1="0" x2="100%" y1={y} y2={y} strokeWidth="2" className="stroke-ground" />;
           })}
           {dots.map(({ x, y }) => (
-            <circle key={x} cx={`${x}%`} cy={`${y}%`} r={isYear ? 1.75 : 3} className="fill-outline" />
+            <circle key={x} cx={`${x}%`} cy={`${y}%`} r={isYear ? 2.25 : 3} className="fill-outline" />
           ))}
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="overflow-visible">
             {lines.map((line) => (

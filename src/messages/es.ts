@@ -422,7 +422,7 @@ export const es: Messages = {
     chartLine: "La media de 7 días es de {first} kg al principio y de {last} kg al final.",
     entries: "Registros",
     entry: "{weight} kg",
-    change: "{day}, {weight} kg, cambiar",
+    change: "cambiar",
     showAll: "Mostrar los {count} registros",
     remove: "Borrar",
     saved: "Guardado: {day}, {weight} kg",
