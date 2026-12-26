@@ -198,6 +198,16 @@ describe("oil for frying", () => {
   );
 });
 
+test.each<[string, count: number, grams: number]>([
+  ["2 Kugeln Mozzarella (250 g)", 2, 250], ["2 Stangen Lauch (300 g)", 2, 300], ["3 Knollen Fenchel (ca. 900 g)", 3, 900],
+])("%j are pieces with a weight", (line, count, grams) => {
+  expect(readLine(line).pieces).toEqual({ count: one(count), written: { quantity: one(grams), unit: "g" } });
+});
+
+test("slices of a food are none of its usual pieces", () => {
+  expect(readLine("2 Scheiben Mozzarella (50 g)").pieces).toBeNull();
+});
+
 /** As recipe sites in Germany, Austria, Switzerland, Britain, the United States, Spain and Latin America write. */
 const ABBREVIATIONS: [text: string, amount: number, unit: Unit][] = [
   ...["200 g", "200 g.", "200 gr", "200 gr.", "200 G", "200 Gramm", "200 grs", "200 gms", "200 gramos", "20 dag", "20 dkg"].map(

@@ -70,9 +70,9 @@ export function readLine(line: string): ReadLine {
   const rest = isCanned ? withoutContainer(written) : written;
   const { name, plainName, count } = namesIn(rest);
   const [only] = found;
-  if (only && found.length === 1) {
-    if (count && !only.measure) only.measure = { unit: count, factor: 1, clear: true };
-    if (only.measure?.pieceOf?.test(plainName)) only.measure = { unit: "stueck", factor: 1, clear: true };
+  if (only && found.length === 1 && count && !only.measure) only.measure = { unit: count, factor: 1, clear: true };
+  for (const amount of found) {
+    if (amount.measure?.pieceOf?.test(plainName)) amount.measure = { unit: "stueck", factor: 1, clear: true };
   }
   // What is no part of an amount stands for something that is not understood.
   const isRead = !UNREAD.test(rest.replace(PERCENT, "").replace(JOINED_TYPE, ""));

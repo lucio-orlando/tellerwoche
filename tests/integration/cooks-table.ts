@@ -111,6 +111,11 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
   ["1 Würfel Hefe", [1, "stueck", "Hefe"], "1 Hefe", "sure"],
   ["1 Stange Zimt", [1, "stueck", "Zimt"], "1 Zimt", "ask"],
   ["1 Würfel Butter", [1, "stueck", "Butter"], "1 stueck Butter", "ask"],
+  ["2 Kugeln Mozzarella (250 g)", [2, "stueck", "Mozzarella"], "250 g Mozzarella", "sure"],
+  ["2 Kugeln Mozzarella (à 125 g)", [2, "stueck", "Mozzarella"], "250 g Mozzarella", "sure"],
+  ["2 Kugeln Mozzarella (125 g)", [2, "stueck", "Mozzarella"], "250 g Mozzarella", "ask"],
+  ["2 Stangen Lauch (300 g)", [2, "stueck", "Lauch"], "300 g Lauch", "ask"],
+  ["3 Stangen Lauch (600 g)", [3, "stueck", "Lauch"], "600 g Lauch", "sure"],
   // Together or each? What one piece weighs tells.
   ["4 Pouletbrüstchen (600 g)", [4, "stueck", "Pouletbrust"], "600 g Pouletbrust", "sure"],
   ["2 Zwiebeln (200 g)", [2, null, "Zwiebel"], "200 g Zwiebel", "sure"],
