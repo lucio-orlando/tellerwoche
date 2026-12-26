@@ -6,15 +6,17 @@ import { food } from "@/db/schema/foods";
 import { household } from "@/db/schema/people";
 import { product, productScan } from "@/db/schema/products";
 import { rateLimit } from "@/db/schema/security";
-import { addDays, timeInZurich } from "@/domain/dates";
+import { shoppingItem } from "@/db/schema/shopping";
+import { addDays, timeInZurich, todayInZurich } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
-import { createFood, getFoods, savePortion, updateFoodPrefs } from "@/server/foods";
+import { createFood, getFoods, updateFoodPrefs } from "@/server/foods";
 import { changeList } from "@/server/list-change";
 import { type Asker, type Lookup, lookupOpenFoodFacts } from "@/server/open-food-facts";
 import { saveMeal } from "@/server/plan";
 import { changeProduct, getProducts, handleScan } from "@/server/products";
 import { takeBackScan } from "@/server/purchases";
+import { applyItemOp } from "@/server/shopping-ops";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
 import { startDatabase, untilBlocked, whileLocked } from "./auth-helpers";
 import { activeList, addItem, expectRight, itemsOn, newList, readList, setItem } from "./list-helpers";
@@ -52,9 +54,13 @@ beforeEach(async () => {
   return () => void vi.useRealTimers();
 });
 
+const SILENT = { product: null, answered: false, reason: "service", retryAfterSec: 10 } as const;
 /** What the service says, if it may be asked. */
 const answers = (answer: Lookup) =>
-  lookup.mockImplementation(async (_code: string, { mayAsk }: Asker) => ((await mayAsk()) ? answer : { product: null, answered: false }));
+  lookup.mockImplementation(async (_code: string, { mayAsk }: Asker) => {
+    const permit = await mayAsk();
+    return "retryAfterSec" in permit ? { product: null, answered: false, reason: "limit", ...permit } : answer;
+  });
 /** Time passes between what people do. */
 const later = (minutes = 1) => vi.setSystemTime(Date.now() + minutes * 60_000);
 const scan = (barcode: string, opId: string = crypto.randomUUID(), ctx = home) => {
@@ -169,8 +175,8 @@ describe("a new product", () => {
   test("that nobody knows is told apart from a service that cannot be reached", async () => {
     const barcode = newCode();
     expect(await scan(barcode)).toEqual({ result: "unknown", code: barcode });
-    answers({ product: null, answered: false });
-    expect(await scan(barcode)).toEqual({ result: "not_reached", code: barcode });
+    answers(SILENT);
+    expect(await scan(barcode)).toEqual({ result: "not_reached", code: barcode, reason: "service", retryAfterSec: 10 });
   });
 
   test("is no label of the shop, which nobody is asked about, and a wrong number is refused", async () => {
@@ -180,16 +186,20 @@ describe("a new product", () => {
     expect(lookup).not.toHaveBeenCalled();
   });
 
-  test("is asked for at most ten times a minute by one person, and by the others all the same", async () => {
+  test("is asked for at most ten times a minute by one household, and by others all the same", async () => {
     vi.setSystemTime(Date.now());
     const beat = { ...home, personId: await newPerson(home, "Beat") };
     const ask = (ctx = home) => handleScan(ctx, { opId: crypto.randomUUID(), barcode: newCode() });
-    for (let i = 0; i < 10; i++) expect(await ask()).toMatchObject({ result: "unknown" });
-    expect(await ask()).toMatchObject({ result: "not_reached" });
-    expect(await ask(beat)).toMatchObject({ result: "unknown" });
+    for (let i = 0; i < 10; i++) {
+      expect(await ask(i % 2 ? home : beat)).toMatchObject({ result: "unknown" });
+      vi.setSystemTime(Date.now() + 1000);
+    }
+    // The first question was ten seconds ago.
+    for (const ctx of [home, beat]) expect(await ask(ctx)).toMatchObject({ result: "not_reached", reason: "limit", retryAfterSec: 50 });
+    expect(await ask(neighbours)).toMatchObject({ result: "unknown" });
     // What is known needs no question.
     expect(await handleScan(home, { opId: crypto.randomUUID(), barcode: await newProduct(home, rice, 500) })).toMatchObject({ result: "booked" });
-    later(2);
+    vi.setSystemTime(Date.now() + 50_000);
     expect(await ask()).toMatchObject({ result: "unknown" });
   });
 
@@ -200,7 +210,8 @@ describe("a new product", () => {
       expect(await ask()).toMatchObject({ result: "unknown" });
     }
     later(1);
-    expect(await ask()).toMatchObject({ result: "not_reached" });
+    expect(await ask()).toMatchObject({ result: "not_reached", reason: "limit", retryAfterSec: (24 * 60 - 300) * 60 });
+    expect(await handleScan({ ...home, personId: await newPerson(home, "Beat") }, { opId: crypto.randomUUID(), barcode: newCode() })).toMatchObject({ result: "unknown" });
     later(20 * 60);
     expect(await ask()).toMatchObject({ result: "unknown" });
   });
@@ -225,7 +236,7 @@ describe("a new product", () => {
     const waiting = scan(barcode);
     await vi.waitUntil(() => lookup.mock.calls.length === 1);
     await link(home, { barcode, food: { id: rice } });
-    answer({ product: null, answered: false });
+    answer(SILENT);
     expect(await waiting).toMatchObject({ result: "booked", grams: 500 });
     expect(await gramsOf(home, rice)).toBe(1000);
   });
@@ -305,6 +316,17 @@ describe("linking a product", () => {
     expect(await getProducts(home)).toHaveLength(1);
   });
 
+  test("is refused for a request that has booked another package, and saves nothing", async () => {
+    const [barcode, opId] = [newCode(), crypto.randomUUID()];
+    await link(home, { opId, barcode, food: { id: rice } });
+    const [foods, own] = [await db.$count(food), { name: "Risotto", section: "vorrat", per100g: OATS.per100g } as const];
+    for (const chosen of [{ id: rice }, own]) await expect(link(home, { opId, food: chosen })).rejects.toThrow(ConflictError);
+    await expect(scan(await newProduct(home, rice, 900), opId)).rejects.toThrow(ConflictError);
+    await expect(scan(newCode(), opId)).rejects.toThrow(ConflictError);
+    expect([await db.$count(food), await db.$count(product), await gramsOf(home, rice)]).toEqual([foods, 2, 500]);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
   test("two people at once make one product and two packages", async () => {
     const barcode = newCode();
     const foods = [{ id: rice }, { name: "Risotto", section: "vorrat" as const, per100g: OATS.per100g }];
@@ -331,7 +353,8 @@ describe("a food that was ticked on the active list", () => {
     expect(await itemOf(rice)).toMatchObject({ id, state: "bought", grams: 500, settledBy: home.personId });
     const second = await packageOf(rice, 500);
     expect(await gramsOf(home, rice)).toBe(1000);
-    expect([await effectOf(first), await effectOf(second)]).toEqual(["counted", "none"]);
+    expect([await effectOf(first), await effectOf(second)]).toEqual(["counted", "counted"]);
+    expect(await readList(home)).toEqual(["Reis 1000 bought"]);
     await expectRight(home);
   });
 
@@ -354,17 +377,21 @@ describe("a food that was ticked on the active list", () => {
       amounts.push(await gramsOf(home, rice));
     }
     expect(amounts).toEqual([1000, 1200, 1800]);
-    expect(effects).toEqual(["included", "counted", "none"]);
+    expect(effects).toEqual(["included", "counted", "counted"]);
     await expectRight(home);
   });
 
-  test("in whole pieces counts as said, as somebody has confirmed these", async () => {
-    await savePortion(home, rice, "stueck", 100);
-    await eat(rice, 300);
-    await start();
-    await tick(rice);
-    await packageOf(rice, 200);
-    expect(await gramsOf(home, rice)).toBe(300);
+  test("with the amount that is shown counts as said, unless the screen says that nobody has", async () => {
+    for (const isAssumed of [undefined, false, true]) {
+      later(7 * 24 * 60);
+      await recordChange(home, { reason: "check", foodId: rice, grams: 0 });
+      await eat(rice, 300, addDays(todayInZurich(), 1));
+      await newList(home, addDays(todayInZurich(), 1));
+      const { id } = await itemOf(rice);
+      await applyItemOp(home, { opId: crypto.randomUUID(), at: new Date().toISOString(), kind: "set_state", itemIds: [id], state: "bought", grams: 300, isAssumed });
+      await packageOf(rice, 200);
+      expect(await gramsOf(home, rice), String(isAssumed)).toBe(isAssumed ? 200 : 300);
+    }
   });
 
   test("twice counts the packages for both", async () => {
@@ -401,12 +428,9 @@ describe("a food that was ticked on the active list", () => {
     const packages = [await packageOf(rice, 500), await packageOf(rice, 500)];
     expect(await gramsOf(home, rice)).toBe(500);
     expect(await itemOf(rice)).toMatchObject({ grams: 1000 });
-    for (const id of packages) await takeBack(id);
-    expect(await gramsOf(home, rice)).toBe(500);
-    expect(await itemOf(rice)).toMatchObject({ grams: 300 });
-    // What is scanned the next day was not there yet when somebody looked.
-    await packageOf(rice, 500);
-    later(24 * 60);
+    // The stock is as somebody has seen it, whatever is in the packages.
+    for (const id of packages) expect(await effectOf(id)).toBe("included");
+    later(3 * 60);
     await packageOf(rice, 400);
     expect(await gramsOf(home, rice)).toBe(900);
   });
@@ -434,17 +458,57 @@ describe("a food that was ticked on the active list", () => {
     expect(await gramsOf(home, rice)).toBe(800);
   });
 
-  test("on the list before counts for a day, if the next list was started before unpacking", async () => {
+  test("is unpacked on the next evening, with another list by then", async () => {
     await eat(rice, 300);
     await start();
     await tick(rice);
     await start();
+    later(28 * 60);
     await packageOf(rice, 500);
     expect(await gramsOf(home, rice)).toBe(500);
     await expectRight(home);
-    later(24 * 60);
+  });
+
+  test("is bought again on a second trip after eight hours", async () => {
+    await eat(rice, 300);
+    await start();
+    await tick(rice);
     await packageOf(rice, 500);
-    expect(await gramsOf(home, rice)).toBe(1000);
+    later();
+    await recordChange(home, { reason: "check", foodId: rice, grams: 500 });
+    await eat(rice, 1200, day(2));
+    expect((await readList(home)).toSorted()).toEqual(["Reis 1000", "Reis 500 bought"]);
+    later(8 * 60);
+    const second = await packageOf(rice, 1000);
+    expect(await gramsOf(home, rice)).toBe(1500);
+    expect(await effectOf(second)).toBe("ticked");
+    expect((await readList(home)).toSorted()).toEqual(["Reis 1000 bought", "Reis 500 bought"]);
+    await expectRight(home);
+  });
+
+  test("keeps waiting for its packages if the only one was scanned by mistake", async () => {
+    await eat(rice, 300);
+    await start();
+    await tick(rice);
+    const mistake = await packageOf(rice, 900);
+    await takeBack(mistake);
+    later(5 * 60);
+    await packageOf(rice, 500);
+    expect(await gramsOf(home, rice)).toBe(500);
+  });
+
+  test("gets the packages of another unpacking once nothing is left of the first", async () => {
+    await eat(rice, 300);
+    await start();
+    await tick(rice);
+    const mistake = await packageOf(rice, 900);
+    later(5 * 60);
+    await packageOf(rice, 500);
+    expect(await gramsOf(home, rice)).toBe(1400);
+    await takeBack(mistake);
+    expect(await gramsOf(home, rice)).toBe(500);
+    expect(await readList(home)).toEqual(["Reis 500 bought"]);
+    await expectRight(home);
   });
 
   test("before the tracking was switched, there and back, takes no package of today", async () => {
@@ -516,14 +580,13 @@ describe("taking a package back", () => {
     expect(await ledgerOf(home)).toEqual(before);
   });
 
-  test("that is not the last one leaves the others, which can then belong to the tick", async () => {
+  test("that is not the last one leaves the others", async () => {
     await eat(rice, 1000);
     await start();
     await tick(rice, 300);
     const first = await packageOf(rice, 500);
     const second = await packageOf(rice, 400);
-    expect(await gramsOf(home, rice)).toBe(900);
-    expect((await readList(home)).toSorted()).toEqual(["Reis 100", "Reis 400 bought", "Reis 500 bought"]);
+    expect((await readList(home)).toSorted()).toEqual(["Reis 100", "Reis 900 bought"]);
     await takeBack(first);
     expect(await gramsOf(home, rice)).toBe(400);
     expect((await readList(home)).toSorted()).toEqual(["Reis 400 bought", "Reis 600"]);
@@ -564,6 +627,7 @@ describe("an item that is unticked, or undone with the stock", () => {
     await start();
     const id = await tick(rice);
     const mine = await packageOf(rice, 500);
+    later(4 * 60);
     const other = await packageOf(rice, 400);
     later();
     if (where === "list") expect(await setItem(home, id, "needed")).toBe("applied");
@@ -631,6 +695,19 @@ describe("the products of a household", () => {
     expect(await link(neighbours, { opId, barcode, food: { id: millet } })).toMatchObject({ result: "booked", scanId: opId });
     expect(await gramsOf(home, rice)).toBe(500);
   });
+});
+
+test("a package that no tick counts any more is never lost without a word", async () => {
+  await eat(rice, 300);
+  await start();
+  const id = await tick(rice);
+  await packageOf(rice, 500);
+  const second = await packageOf(rice, 400);
+  const before = await ledgerOf(home);
+  // Nothing in the app does this.
+  await db.update(shoppingItem).set({ settledAt: new Date(0) }).where(eq(shoppingItem.id, id));
+  await expect(takeBack(second)).rejects.toThrow(/no longer/);
+  expect(await ledgerOf(home)).toEqual(before);
 });
 
 test("the same request twice at once counts once, and both get the same answer", async () => {

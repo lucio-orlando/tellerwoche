@@ -1,7 +1,6 @@
-import { and, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, max } from "drizzle-orm";
 import { type LIST_EFFECTS, type product, productScan } from "@/db/schema/products";
 import { REOPENED, shoppingItem } from "@/db/schema/shopping";
-import { stockChange } from "@/db/schema/stock";
 import { type Counted, countPurchases } from "@/domain/purchase";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -9,7 +8,7 @@ import { lockFoods } from "./foods";
 import { idInput } from "./ids";
 import { changeList, findActiveList } from "./list-change";
 import type { Reader, Transaction } from "./session";
-import { recordChange, restate, takeOut, type TrackedFood } from "./stock";
+import { lockedStock, recordChange, restate, takeOut, type TrackedFood } from "./stock";
 
 // What scanned packages do to the stock and to the shopping list. `countPurchases` decides what counts, from
 // what was ticked and scanned. The ledger follows: a tick has one change, which counts the packages that belong
@@ -19,8 +18,9 @@ import { recordChange, restate, takeOut, type TrackedFood } from "./stock";
  * What a package did to the shopping list:
  * - "none": the food was not on it.
  * - "ticked": it ticked the open item.
- * - "counted": the item was ticked before, and now counts what is in the packages.
- * - "included": the item was ticked before, with an amount that this package is part of.
+ * - "counted": the item was ticked before, and the stock has changed to what is in the packages.
+ * - "included": the item was ticked before, and the stock is the same. The package is part of the amount that
+ *   somebody has said, or of what somebody has seen since.
  */
 export type ListEffect = (typeof LIST_EFFECTS)[number];
 
@@ -32,26 +32,30 @@ export async function bookPackage(
   { opId, id: productId, packageGrams }: Pick<typeof product.$inferSelect, "id" | "packageGrams"> & { opId: string },
 ): Promise<void> {
   const { householdId } = ctx;
-  const active = await findActiveList(tx, ctx);
   const grams = food.tracking === "amount" ? packageGrams : null;
-  await tx.insert(productScan).values({
-    householdId, opId, productId, foodId: food.id, grams, listId: active?.id, effect: "none", at: new Date(),
-  });
+  const now = new Date();
+  await tx.insert(productScan).values({ householdId, opId, productId, foodId: food.id, grams, effect: "none", at: now });
   const { counted } = await purchasesOf(tx, ctx, food.id);
   const isPartOfTick = (counted.partOf.get(opId) ?? []).length > 0;
-  const result = isPartOfTick
-    ? { effect: (await recount(tx, ctx, food)) ? "counted" : "included" } as const
-    : await bookAlone(tx, ctx, food.id, grams, active?.id);
+  const result = isPartOfTick ? await bookWithTick(tx, ctx, food, now) : await bookAlone(tx, ctx, food.id, grams);
   await tx.update(productScan).set(result).where(ownScan(ctx, opId));
 }
 
-async function bookAlone(tx: Transaction, ctx: MemberCtx, foodId: string, grams: number | null, listId: string | undefined) {
+async function bookWithTick(tx: Transaction, ctx: MemberCtx, food: TrackedFood, now: Date) {
+  const before = await lockedStock(tx, ctx, food, now);
+  await recount(tx, ctx, food);
+  const after = await lockedStock(tx, ctx, food, now);
+  return { effect: before.grams === after.grams ? "included" : "counted" } as const;
+}
+
+async function bookAlone(tx: Transaction, ctx: MemberCtx, foodId: string, grams: number | null) {
+  const active = await findActiveList(tx, ctx);
   const stockChangeId = await recordChange(ctx, { reason: "scan", foodId, grams }, tx);
-  const ticked = listId
+  const ticked = active
     ? await tx
         .update(shoppingItem)
         .set({ ...REOPENED, state: "bought", grams, stockChangeId, settledBy: ctx.personId, settledAt: new Date() })
-        .where(and(eq(shoppingItem.listId, listId), eq(shoppingItem.foodId, foodId), eq(shoppingItem.state, "needed")))
+        .where(and(eq(shoppingItem.listId, active.id), eq(shoppingItem.foodId, foodId), eq(shoppingItem.state, "needed")))
         .returning({ id: shoppingItem.id })
     : [];
   return { stockChangeId, effect: ticked.length > 0 ? "ticked" : "none" } as const;
@@ -117,6 +121,7 @@ const ownScan = (ctx: MemberCtx, opId: string) => and(eq(productScan.householdId
 
 type Purchases = {
   ticks: (typeof shoppingItem.$inferSelect)[];
+  /** Without those that were taken back. */
   scans: (typeof productScan.$inferSelect)[];
   counted: Counted;
 };
@@ -132,31 +137,33 @@ async function purchasesOf(tx: Transaction, { householdId }: MemberCtx, foodId: 
         eq(productScan.householdId, householdId),
         eq(productScan.foodId, foodId),
         isNotNull(productScan.grams),
-        isNull(productScan.takenBackAt),
         eq(productScan.isClosed, false),
       ),
     );
-  const isLook = and(eq(stockChange.householdId, householdId), eq(stockChange.foodId, foodId), eq(stockChange.reason, "check"));
-  const looks = await tx.select({ at: stockChange.at }).from(stockChange).where(isLook);
   const counted = countPurchases(
-    ticks.map(({ id, listId, settledAt, tickedGrams, isAssumed, afterScan }) => ({
-      id, listId, at: settledAt!, grams: tickedGrams!, isAssumed, afterScan,
+    ticks.map(({ id, settledAt, tickedGrams, isAssumed, afterScan }) => ({
+      id, at: settledAt!, grams: tickedGrams!, isAssumed, afterScan,
     })),
-    scans.map(({ opId, listId, at, grams, seq }) => ({ id: opId, listId, at, grams: grams!, seq })),
-    looks.map(({ at }) => at),
+    scans.map(({ opId, at, grams, seq, takenBackAt }) => ({
+      id: opId, at, grams: grams!, seq, isTakenBack: takenBackAt !== null,
+    })),
   );
-  return { ticks, scans, counted };
+  return { ticks, scans: scans.filter(({ takenBackAt }) => !takenBackAt), counted };
 }
 
-/** Brings the ledger in line with what counts. Says whether a tick counts for another amount now. */
-async function recount(tx: Transaction, ctx: MemberCtx, food: TrackedFood): Promise<boolean> {
+/**
+ * Brings the ledger in line with what counts. A package can only move from its own change to a tick, never back,
+ * see `countPurchases`. Should that ever be wrong, nothing is written, or the package would be lost.
+ */
+async function recount(tx: Transaction, ctx: MemberCtx, food: TrackedFood): Promise<void> {
   const { ticks, scans, counted } = await purchasesOf(tx, ctx, food.id);
   for (const { opId, stockChangeId } of scans) {
-    if (!stockChangeId || counted.partOf.get(opId)!.length === 0) continue;
+    const isPartOfTick = counted.partOf.get(opId)!.length > 0;
+    if (!stockChangeId && !isPartOfTick) throw new Error("A scanned package no longer belongs to its tick");
+    if (!stockChangeId || !isPartOfTick) continue;
     await tx.update(productScan).set({ stockChangeId: null }).where(ownScan(ctx, opId));
     await takeOut(tx, ctx, food, stockChangeId);
   }
   const changed = ticks.filter(({ id, grams }) => counted.ticks.get(id) !== grams);
   for (const { id, stockChangeId } of changed) await restate(tx, ctx, food, stockChangeId!, counted.ticks.get(id)!);
-  return changed.length > 0;
 }

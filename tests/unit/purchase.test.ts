@@ -7,16 +7,19 @@ const SATURDAY = new Date("2026-12-26T14:00:00Z");
 const later = (hours: number) => new Date(SATURDAY.getTime() + hours * 3_600_000);
 
 const tick = (grams: number, more: Partial<Tick> = {}): Tick => ({
-  id: crypto.randomUUID(), listId: "list", at: SATURDAY, grams, isAssumed: false, afterScan: 0, ...more,
+  id: crypto.randomUUID(), at: SATURDAY, grams, isAssumed: false, afterScan: 0, ...more,
 });
 const assumed = (grams: number, more: Partial<Tick> = {}) => tick(grams, { isAssumed: true, ...more });
 const scans = (...packages: number[]): Scan[] =>
-  packages.map((grams, i) => ({ id: `scan ${i + 1}`, listId: "list", at: later(1), grams, seq: i + 1 }));
+  packages.map((grams, i) => ({ id: `scan ${i + 1}`, at: later(1), grams, seq: i + 1, isTakenBack: false }));
+/** Packages of 500 g, that many hours after the tick. */
+const at = (...hours: number[]): Scan[] => hours.map((hour, i) => ({ ...scans(500)[0]!, id: `scan ${i + 1}`, at: later(hour), seq: i + 1 }));
+const without = (packages: Scan[], ...taken: number[]) => packages.map((scan) => ({ ...scan, isTakenBack: taken.includes(scan.seq) }));
 
 /** What each tick counts for, and the scans that count by themselves. */
-function count(ticks: Tick[], packages: Scan[], looks: Date[] = []) {
-  const { ticks: amounts, partOf } = countPurchases(ticks, packages, looks);
-  const alone = packages.filter(({ id }) => partOf.get(id)!.length === 0).map(({ grams }) => grams);
+function count(ticks: Tick[], packages: Scan[]) {
+  const { ticks: amounts, partOf } = countPurchases(ticks, packages);
+  const alone = packages.filter(({ id, isTakenBack }) => !isTakenBack && partOf.get(id)!.length === 0).map(({ grams }) => grams);
   return { ticks: ticks.map(({ id }) => amounts.get(id)), alone };
 }
 
@@ -28,7 +31,7 @@ describe("a tick whose amount nobody said", () => {
   test("is replaced by the first package, larger or smaller, and the next ones add up", () => {
     expect(count([assumed(300)], scans(500))).toEqual({ ticks: [500], alone: [] });
     expect(count([assumed(300)], scans(200))).toEqual({ ticks: [200], alone: [] });
-    expect(count([assumed(300)], scans(500, 500))).toEqual({ ticks: [500], alone: [500] });
+    expect(count([assumed(300)], scans(500, 500))).toEqual({ ticks: [1000], alone: [] });
   });
 
   test("is replaced together with others, as nobody knows which package is for which", () => {
@@ -48,7 +51,7 @@ describe("a tick with an amount that somebody said", () => {
     expect(count([tick(1000)], scans(500))).toEqual({ ticks: [1000], alone: [] });
     expect(count([tick(1000)], scans(500, 500))).toEqual({ ticks: [1000], alone: [] });
     expect(count([tick(1000)], scans(500, 600))).toEqual({ ticks: [1100], alone: [] });
-    expect(count([tick(1000)], scans(500, 500, 400))).toEqual({ ticks: [1000], alone: [400] });
+    expect(count([tick(1000)], scans(500, 500, 400))).toEqual({ ticks: [1400], alone: [] });
   });
 
   test("comes first beside one that is assumed, which only goes when there are more packages", () => {
@@ -59,59 +62,43 @@ describe("a tick with an amount that somebody said", () => {
   });
 });
 
-describe("a package belongs to a tick", () => {
-  test("only if it was scanned afterwards", () => {
+describe("one unpacking is one purchase", () => {
+  test("which begins with the first package after the tick", () => {
     expect(count([assumed(500, { afterScan: 1 })], scans(500))).toEqual({ ticks: [500], alone: [500] });
     expect(count([assumed(500, { afterScan: 1 })], scans(500, 700))).toEqual({ ticks: [700], alone: [500] });
   });
 
-  test("of the same list, however long ago", () => {
-    const [late] = scans(500);
-    expect(count([assumed(300)], [{ ...late!, at: later(200) }])).toEqual({ ticks: [500], alone: [] });
+  test("for which a tick waits two days", () => {
+    expect(count([assumed(300)], at(48))).toEqual({ ticks: [500], alone: [] });
+    expect(count([assumed(300)], at(48.01, 48.02))).toEqual({ ticks: [300], alone: [500, 500] });
   });
 
-  test("of another list only within a day, for somebody who starts the next list before unpacking", () => {
-    const onNext = (hours: number): Scan[] => scans(500).map((scan) => ({ ...scan, listId: "next", at: later(hours) }));
-    expect(count([assumed(300)], onNext(23))).toEqual({ ticks: [500], alone: [] });
-    expect(count([assumed(300)], onNext(24))).toEqual({ ticks: [300], alone: [500] });
-    expect(count([assumed(300)], [{ ...onNext(23)[0]!, listId: null }])).toEqual({ ticks: [500], alone: [] });
-  });
-});
-
-describe("a look at the stock before everything is scanned", () => {
-  const at = (hours: number, seq: number): Scan => ({ ...scans(500)[0]!, id: `scan ${seq}`, at: later(hours), seq });
-
-  test("has seen all packages of that day, so they count with the tick", () => {
-    expect(count([assumed(300)], [at(2, 1), at(2, 2)], [later(1)])).toEqual({ ticks: [1000], alone: [] });
-    expect(count([tick(500)], [at(2, 1), at(2, 2)], [later(1)])).toEqual({ ticks: [1000], alone: [] });
-    // Between the packages, it can have seen the second one as well.
-    expect(count([assumed(300)], [at(1, 1), at(3, 2)], [later(2)])).toEqual({ ticks: [1000], alone: [] });
+  test("and which takes three hours at most, from the first package", () => {
+    expect(count([assumed(300)], at(47, 48.5, 50))).toEqual({ ticks: [1500], alone: [] });
+    expect(count([assumed(300)], at(1, 3, 4.01, 5))).toEqual({ ticks: [1000], alone: [500, 500] });
+    expect(count([tick(2000)], at(1, 9))).toEqual({ ticks: [2000], alone: [500] });
   });
 
-  test("says nothing about a package if it was before the tick or after the package", () => {
-    for (const look of [later(-1), later(3)]) {
-      expect(count([assumed(300)], [at(2, 1), at(2, 2)], [look])).toEqual({ ticks: [500], alone: [500] });
-    }
+  test("also without its first package", () => {
+    expect(count([assumed(300)], without(at(1, 3, 4.5), 1))).toEqual({ ticks: [500], alone: [500] });
   });
 
-  test("says nothing about a package of another day", () => {
-    expect(count([assumed(300)], [at(2, 1), at(24, 2)], [later(1)])).toEqual({ ticks: [500], alone: [500] });
+  test("but not one of which nothing is left, or a package scanned by mistake would use up the tick", () => {
+    expect(count([assumed(300)], without(at(1, 9, 10), 1))).toEqual({ ticks: [1000], alone: [] });
+    expect(count([assumed(300)], without(at(1, 9), 1, 2))).toEqual({ ticks: [300], alone: [] });
+    expect(count([assumed(300)], without(at(1, 49), 1))).toEqual({ ticks: [300], alone: [500] });
   });
 
-  test("says nothing about a package that was scanned before the tick", () => {
-    expect(count([assumed(300, { afterScan: 1 })], [at(2, 1)], [later(1)])).toEqual({ ticks: [300], alone: [500] });
-  });
-
-  test("counts them with the last tick before it", () => {
-    const ticks = [tick(100), tick(100, { at: later(1) }), tick(100, { at: later(3), afterScan: 3 })];
-    expect(count(ticks, [at(3, 1), at(3, 2)], [later(2)])).toEqual({ ticks: [100, 900, 100], alone: [] });
+  test("and belongs to every tick that waits for it", () => {
+    const ticks = [assumed(300), assumed(200, { at: later(2), afterScan: 1 })];
+    expect(count(ticks, at(1, 3, 5))).toEqual({ ticks: [500, 1000], alone: [] });
   });
 });
 
 test("says which ticks a package belongs to", () => {
-  const [one, two] = [tick(300), assumed(200)];
-  const { partOf } = countPurchases([two, one], scans(200, 200, 50), []);
-  expect(partOf).toEqual(new Map([["scan 1", [one.id]], ["scan 2", [one.id, two.id]], ["scan 3", []]]));
+  const [one, two] = [tick(300, { at: later(0.5) }), assumed(200)];
+  const { partOf } = countPurchases([two, one], scans(200, 200, 50));
+  expect(partOf).toEqual(new Map([["scan 1", [one.id]], ["scan 2", [one.id, two.id]], ["scan 3", [one.id]]]));
 });
 
 describe("any household", () => {
@@ -135,10 +122,10 @@ describe("any household", () => {
   function byRule(steps: Step[]): number {
     const [ticks, packages]: [Tick[], Scan[]] = [[], []];
     for (const step of steps) {
-      if ("scanned" in step) packages.push({ id: `${packages.length}`, listId: "list", at: SATURDAY, grams: step.scanned, seq: packages.length + 1 });
+      if ("scanned" in step) packages.push({ id: `${packages.length}`, at: SATURDAY, grams: step.scanned, seq: packages.length + 1, isTakenBack: false });
       else ticks.push(tick("said" in step ? step.said : step.assumed, { isAssumed: "assumed" in step, afterScan: packages.length }));
     }
-    const { ticks: amounts, partOf } = countPurchases(ticks, packages, []);
+    const { ticks: amounts, partOf } = countPurchases(ticks, packages);
     expect([...amounts.values()].every((grams) => grams > 0)).toBe(true);
     return sumGrams([...amounts.values(), ...packages.filter(({ id }) => partOf.get(id)!.length === 0).map(({ grams }) => grams)]);
   }
@@ -159,5 +146,38 @@ describe("any household", () => {
       const [ticked, scanned] = [steps.flatMap((step) => Object.entries(step).filter(([kind]) => kind !== "scanned")), steps.flatMap((step) => ("scanned" in step ? step.scanned : []))];
       expect(byRule(steps)).toBeLessThanOrEqual(sumGrams([...ticked.map(([, grams]) => grams as number), ...scanned]) + 0.01);
     }
+  });
+
+  test("never leaves a package behind that a tick has counted, whatever is taken back", () => {
+    const random = seeded(89);
+    const upTo = (max: number) => Math.floor(random() * (max + 1));
+    const counting = (ticks: Tick[], packages: Scan[]) => {
+      const { partOf } = countPurchases(ticks, packages);
+      return packages.filter(({ id, isTakenBack }) => !isTakenBack && partOf.get(id)!.length > 0).map(({ id }) => id);
+    };
+    let moved = 0;
+    for (let run = 0; run < 3000; run++) {
+      let [ticks, packages, hour]: [Tick[], Scan[], number] = [[], [], 0];
+      for (let i = 0; i <= upTo(9); i++) {
+        // Clocks are set back as well.
+        hour += [0.1, 1, 2.5, 4, 30, 50, -1][upTo(6)]!;
+        const grams = 1 + upTo(900);
+        if (random() < 0.4) ticks.push(tick(grams, { at: later(hour), isAssumed: random() < 0.5, afterScan: packages.length }));
+        else packages.push({ id: `${packages.length}`, at: later(hour), grams, seq: packages.length + 1, isTakenBack: false });
+      }
+      while (packages.some(({ isTakenBack }) => !isTakenBack)) {
+        const before = counting(ticks, packages);
+        const gone = ticks.length > 0 && random() < 0.3 ? ticks[upTo(ticks.length - 1)]! : null;
+        const { partOf } = countPurchases(ticks, packages);
+        const taken = gone ? packages.filter(({ id }) => partOf.get(id)!.includes(gone.id)) : [packages[upTo(packages.length - 1)]!];
+        ticks = ticks.filter((one) => one !== gone);
+        packages = packages.map((scan) => (taken.includes(scan) ? { ...scan, isTakenBack: true } : scan));
+        const after = counting(ticks, packages);
+        const left = before.filter((id) => packages.some((scan) => scan.id === id && !scan.isTakenBack));
+        expect(after, JSON.stringify({ ticks, packages })).toEqual(expect.arrayContaining(left));
+        moved += after.length - left.length;
+      }
+    }
+    expect(moved, "some that counted by themselves belong to a tick now").toBeGreaterThan(50);
   });
 });

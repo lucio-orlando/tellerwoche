@@ -15,6 +15,7 @@ import type { MemberCtx } from "@/server/ctx";
 import { createFood, getFoods, savePortion, updateFoodPrefs } from "@/server/foods";
 import { changeList } from "@/server/list-change";
 import { deleteMeal, getPlannedLines, saveMeal } from "@/server/plan";
+import { getProducts, handleScan } from "@/server/products";
 import { takeBackScan } from "@/server/purchases";
 import { getRecipe, removeIngredient, saveIngredient, saveRecipe } from "@/server/recipes";
 import { changeRange, getClosedLists, getList } from "@/server/shopping";
@@ -123,14 +124,14 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
 
   /** The ledger says what follows from everything that was ticked and scanned. The rule has tests of its own. */
   const expectAsCounted = async (context: string) => {
-    const [all, scanned, ledger] = [await items(), await packages(), await ledgerOf(home)];
+    const [all, scanned] = [await items(), await packages()];
     for (const foodId of foods) {
       const ticked = all.filter((item) => item.foodId === foodId && item.tickedGrams !== null);
-      const counting = scanned.filter((one) => one.foodId === foodId && one.grams !== null && !one.takenBackAt && !one.isClosed);
+      const ofFood = scanned.filter((one) => one.foodId === foodId && one.grams !== null && !one.isClosed);
+      const counting = ofFood.filter(({ takenBackAt }) => !takenBackAt);
       const { ticks: amounts, partOf } = countPurchases(
-        ticked.map(({ id, listId, settledAt, tickedGrams, isAssumed, afterScan }) => ({ id, listId, at: settledAt!, grams: tickedGrams!, isAssumed, afterScan })),
-        counting.map(({ opId, listId, at, grams, seq }) => ({ id: opId, listId, at, grams: grams!, seq })),
-        ledger.filter((row) => row.foodId === foodId && row.reason === "check").map(({ at }) => at),
+        ticked.map(({ id, settledAt, tickedGrams, isAssumed, afterScan }) => ({ id, at: settledAt!, grams: tickedGrams!, isAssumed, afterScan })),
+        ofFood.map(({ opId, at, grams, seq, takenBackAt }) => ({ id: opId, at, grams: grams!, seq, isTakenBack: takenBackAt !== null })),
       );
       for (const { id, grams: booked } of ticked) expect(booked, `${context}, a tick`).toBe(amounts.get(id));
       const alone = counting.filter(({ stockChangeId }) => stockChangeId !== null).map(({ opId }) => opId);
@@ -231,8 +232,9 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
       const id = await scan();
       if (random() < 0.7) return;
       const before = await ledgerOf(home);
-      const { foodId, grams } = (await packages()).at(-1)!;
-      await scanPackage(home, foodId, grams ?? 500, id);
+      const { productId } = (await packages()).at(-1)!;
+      const { code: barcode } = (await getProducts(home)).find((one) => one.id === productId)!;
+      await handleScan(home, { opId: id, barcode });
       expect(await ledgerOf(home), "the same request again").toEqual(before);
     },
     // Whoever unpacks at home scans what is ticked.
@@ -250,7 +252,8 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
       };
       const item = (await toBuy()) ?? (await eatMuch().then(toBuy));
       if (!item) return false;
-      const wait = () => vi.setSystemTime(Date.now() + 1 + upTo(3_600_000));
+      // Within one unpacking, on the next day, or too late for the tick.
+      const wait = () => vi.setSystemTime(Date.now() + 1 + upTo(pick([1, 1, 1, 6, 30, 60]) * 3_600_000));
       if ((await setItem(home, item.id, "bought", { grams: item.grams! * pick([1, 1, 3]) })) !== "applied") return false;
       ticks++;
       unpacked++;
@@ -262,7 +265,9 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
         await expectAsCounted("while unpacking");
       }
       wait();
+      // Otherwise only time has passed, which the list finds out when somebody looks at it.
       if (random() < 0.5) await takeBackScan(home, pick(ids));
+      else await shown(home);
     },
     "one more or less": async () => {
       const last = (await packages()).findLast(({ takenBackAt, isClosed }) => !takenBackAt && !isClosed);
