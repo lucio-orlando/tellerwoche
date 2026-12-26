@@ -76,8 +76,8 @@ const pages = {
     recipeInstructions: ["Alles kochen."],
   },
 };
-/** What Beat ticks in the shop, the latest first. Pieces are only told in halves: 650 g are 4.3 of them. */
-const TICKED = ["Pfeffer", "Reis: 180 g", "Haferflocken: 100 g", "Karotte: 4 Stück (320 g)", "Pouletbrust: 4.5 Stück (650 g)"];
+/** What Beat ticks in the shop, the latest first. From three on, pieces are told whole: 650 g are 4.3 of them. */
+const TICKED = ["Pfeffer", "Reis: 180 g", "Haferflocken: 100 g", "Karotte: 4 Stück (320 g)", "Pouletbrust: 4 Stück (650 g)"];
 const goals = { anna: { kcal: 1842, protein: 110 }, beat: { kcal: 2763, protein: 151, fat: 97, carbs: 339 } };
 
 type Week = Awaited<ReturnType<typeof startWeek>>;
@@ -467,7 +467,7 @@ test("a household lives through a whole week", async ({ browser, week }) => {
     await expectStock(anna, { Reis: "1.12 kg", Haferflocken: "1 kg", Karotte: "420 g", Pouletbrust: "650 g" });
     await go(beat, "shopping");
     await expect.poll(() => linesOf(beat, "ticked"), SOON).toEqual([
-      "Pfeffer", "Reis: 1 kg", "Haferflocken: 1 kg", "Karotte: 4 Stück (320 g)", "Pouletbrust: 4.5 Stück (650 g)",
+      "Pfeffer", "Reis: 1 kg", "Haferflocken: 1 kg", "Karotte: 4 Stück (320 g)", "Pouletbrust: 4 Stück (650 g)",
     ]);
   });
 
