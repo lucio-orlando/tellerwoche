@@ -69,8 +69,12 @@ describe("a food", () => {
 
   test("is listed however little is wanted, and follows small amounts closely", () => {
     expect(mergeItems([], [rice(0.5)]).create).toMatchObject([{ grams: 0.5 }]);
-    expect(mergeItems([item("i1", rice(0.5))], [rice(0.6)])).toEqual(NOTHING);
-    expect(mergeItems([item("i1", rice(0.5))], [rice(1)]).update).toMatchObject([{ grams: 1 }]);
+    // Otherwise the rest would only come on the list when the first meals are eaten.
+    for (const grams of [0.6, 1]) {
+      expect(mergeItems([item("i1", rice(0.5))], [rice(grams)]).update).toMatchObject([{ grams }]);
+    }
+    expect(mergeItems([item("i1", rice(5))], [rice(5.5)]).update).toMatchObject([{ grams: 5.5 }]);
+    expect(mergeItems([item("i1", rice(0.5))], [rice(0.501)])).toEqual(NOTHING);
   });
 
   test("follows other meals, names and sections even if the amount stays", () => {

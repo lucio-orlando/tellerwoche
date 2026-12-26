@@ -114,6 +114,7 @@ describe("wantedItems", () => {
     expect(wantedFor(yeast, { rice: stock({ grams: 900, doubtful: true }) })).toMatchObject([{ grams: 0.5 }]);
     expect(wantedFor(yeast, { rice: stock({ grams: 0.2 }) })).toMatchObject([{ grams: 0.3 }]);
     expect(wantedFor(yeast, { rice: stock({ grams: 0.499 }) })).toEqual([]);
+    expect(wantedFor([planned({ grams: 1.5 })], { rice: stock({ grams: 1 }) })).toMatchObject([{ grams: 0.5 }]);
     expect(wantedFor([planned()], { rice: stock({ grams: 199.01 }) })).toEqual([]);
     expect(wantedFor([planned()], { rice: stock({ grams: 199 }) })).toMatchObject([{ grams: 1 }]);
     expect(wantedFor([planned({ grams: 0 })], { rice: stock() })).toEqual([]);

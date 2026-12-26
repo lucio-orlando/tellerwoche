@@ -80,6 +80,6 @@ function wantedFood({ food, needed, usualGrams, mealIds }: Need, stock: Stock | 
   }
   const missing = toBuy({ needed, stock: there, doubtful });
   const isUsedUp = !doubtful && there < 1;
-  const grams = Math.max(isNoticeable(missing, needed) ? missing : 0, isUsedUp ? (usualGrams ?? 0) : 0);
+  const grams = Math.max(isNoticeable(missing, needed, 0.1) ? missing : 0, isUsedUp ? (usualGrams ?? 0) : 0);
   return grams > 0 ? { ...wanted, grams } : null;
 }
