@@ -306,6 +306,18 @@ test("coming back takes nothing away when the meal is gone, or the connection", 
   await expect(page.getByRole("button", { name: t.week.cooked })).toHaveCount(0);
 });
 
+test("coming back signed out takes nothing away either", async ({ page }) => {
+  await page.clock.install();
+  await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
+  await page.getByLabel(t.cooking.weight).fill("1200");
+  await db`delete from session`;
+  await comeBack(page);
+  await page.waitForTimeout(1000);
+  await expect(page.getByLabel(t.cooking.weight)).toHaveValue("1200");
+  await cooked(page).click();
+  await expect(page).toHaveURL("/login");
+});
+
 test("a meal that is gone can still be dished up", async ({ page }) => {
   await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
   await page.getByLabel(t.cooking.weight).fill("1200");

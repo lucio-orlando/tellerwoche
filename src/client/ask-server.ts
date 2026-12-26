@@ -5,3 +5,6 @@
  */
 export const askServer = (path: string, request?: Omit<RequestInit, "signal" | "keepalive">): Promise<Response> =>
   fetch(path, { ...request, keepalive: true });
+
+/** Whether the server can be reached and still knows who is asking. */
+export const isSignedIn = (): Promise<boolean> => askServer("/api/session").then(({ ok }) => ok, () => false);

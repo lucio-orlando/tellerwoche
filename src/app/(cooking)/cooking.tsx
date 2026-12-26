@@ -2,6 +2,7 @@
 
 import { CalendarDays, Check, ChevronRight, CookingPot } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { isSignedIn } from "@/client/ask-server";
 import { useComingBack } from "@/client/use-fresh-page";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
@@ -54,7 +55,10 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
       // Without a connection, what is here still helps.
     }
   };
-  useComingBack(lookAgain);
+  useComingBack(async () => {
+    // Signed out, it would lead to the login, and what was typed would be gone.
+    if (await isSignedIn()) await lookAgain();
+  });
   useAddress(addressOf(place, meal ? undefined : ownServings), sheet !== null);
   const heading = useStartOfPage(place);
   const isAtEnd = place === "end";

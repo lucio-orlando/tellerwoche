@@ -1,6 +1,6 @@
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
-import { askServer } from "./ask-server";
+import { isSignedIn } from "./ask-server";
 
 /**
  * Gets the page again with what is stored by now, where nobody has asked for that themselves. Only if it can come:
@@ -10,6 +10,6 @@ import { askServer } from "./ask-server";
 export function useLookAgain(): () => void {
   const router = useRouter();
   return useCallback(() => {
-    void askServer("/api/session").then(({ ok }) => ok && router.refresh(), () => {});
+    void isSignedIn().then((isIn) => isIn && router.refresh());
   }, [router]);
 }
