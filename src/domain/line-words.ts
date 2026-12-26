@@ -3,7 +3,8 @@ import { plainWords, withoutUmlauts } from "./food-words";
 // Which words of an ingredient line matter. A word that is missing in these lists costs one question.
 // One that does not belong here can hide a wrong value: "gekocht", "ohne" and "Öl" tell of another food.
 
-const setOf = (names: string) => new Set(names.split(/\s+/).map(withoutUmlauts));
+const inPlainLetters = (word: string) => withoutUmlauts(plainWords(word).join(""));
+const setOf = (names: string) => new Set(names.split(/\s+/).map(inPlainLetters));
 
 /** They lead to a place, a purpose or a shape. "Mit" is none of them, as "Quark mit Früchten" is another food. */
 const PREPOSITIONS = setOf("in im ins an am auf aus zu zum zur für nach bei bis to at into a al en for para");
@@ -49,7 +50,10 @@ const ENDINGS = ["", "e", "er", "es", "en", "em"];
 
 function isIn(words: Set<string>, word: string): boolean {
   const plain = withoutUmlauts(word);
-  return ENDINGS.some((ending) => plain.endsWith(ending) && words.has(plain.slice(0, plain.length - ending.length)));
+  // Short words would become others: "ale" is no "al" with an ending.
+  return ENDINGS.some(
+    (ending) => plain.endsWith(ending) && (!ending || plain.length - ending.length >= 3) && words.has(plain.slice(0, plain.length - ending.length)),
+  );
 }
 
 /** "small" and "prepared" words change nothing, but only the first are never part of a name. */

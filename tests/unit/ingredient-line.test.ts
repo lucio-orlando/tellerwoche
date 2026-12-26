@@ -182,6 +182,10 @@ describe("cans and jars", () => {
   });
 });
 
+test("a small word of another language is no other word with an ending", () => {
+  expect(readLine("200 ml ginger ale")).toMatchObject({ name: "ginger ale", plainName: "ginger ale" });
+});
+
 /** As recipe sites in Germany, Austria, Switzerland, Britain, the United States, Spain and Latin America write. */
 const ABBREVIATIONS: [text: string, amount: number, unit: Unit][] = [
   ...["200 g", "200 g.", "200 gr", "200 gr.", "200 G", "200 Gramm", "200 grs", "200 gms", "200 gramos", "20 dag", "20 dkg"].map(
