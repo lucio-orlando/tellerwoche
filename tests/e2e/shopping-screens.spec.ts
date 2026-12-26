@@ -1,0 +1,137 @@
+import { expect, type Page, test } from "@playwright/test";
+import { addDays, todayInZurich } from "@/domain/dates";
+import { fill } from "@/i18n/format";
+import { db } from "./db";
+import { everywhere, type Visit } from "./everywhere";
+import { signIn } from "./household";
+import { createKitchen } from "./recipes";
+import { planShopping, startList, sunday, tick, tickAll } from "./shopping";
+
+test.describe.configure({ timeout: 400_000 });
+test.use({ actionTimeout: 10_000 });
+
+let kitchen: Awaited<ReturnType<typeof createKitchen>>;
+test.beforeEach(async () => {
+  kitchen = await createKitchen();
+});
+
+const sheet = (page: Page) => page.getByRole("dialog");
+const enter = async (visit: Visit) => {
+  await signIn(visit);
+  await expect(visit.page).toHaveURL("/");
+};
+const open = async ({ page }: Visit, path = "/einkauf") => {
+  await page.goto(path);
+  await page.waitForLoadState("networkidle");
+};
+const line = (page: Page, name: string) => page.getByRole("checkbox", { name: new RegExp(`^${name}`) });
+const more = ({ page, t }: Visit, name: string) => page.getByRole("button", { name: fill(t.shopping.details, { amount: "@", name }).split("@")[1]! });
+const close = async ({ page, t }: Visit) => {
+  await page.getByRole("button", { name: t.actions.close }).click();
+  await expect(sheet(page)).toHaveCount(0);
+};
+
+test("the list looks right from the first item to the last", async ({ browser }) => {
+  await planShopping(kitchen);
+  await everywhere(browser, async (visit) => {
+    const { page, t, check } = visit;
+    const { ctx } = kitchen;
+    await db`delete from shopping_list`;
+    await db`delete from stock_change where reason = 'bought'`;
+    await startList(ctx, addDays(sunday, -2), ["Geburtstagskerzen"]);
+    await enter(visit);
+    await open(visit);
+    await expect(line(page, "Kürbis")).toBeVisible();
+    await check("list");
+
+    await more(visit, "Kürbis").click();
+    await expect(sheet(page)).toBeVisible();
+    await check("list-item");
+    await close(visit);
+    await more(visit, "Kartoffel").click();
+    await check("list-item-doubt");
+    await close(visit);
+
+    await line(page, "Kürbis").click();
+    await line(page, "Lauch").click();
+    await expect(line(page, "Lauch")).toBeChecked();
+    await check("list-ticked");
+    await page.getByRole("button", { name: t.shopping.add }).click();
+    await page.keyboard.type("Pflaster");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Zahnpasta");
+    await check("list-adding");
+    await page.keyboard.press("Enter");
+
+    await tick(ctx, "Spinat").catch(() => {});
+    await expect(page.getByRole("heading", { name: t.shopping.settled })).toBeVisible();
+    await page.getByRole("heading", { name: t.shopping.settled }).scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 2000);
+    await page.waitForTimeout(300);
+    await check("list-bottom");
+    await page.getByRole("button", { name: t.shopping.changeLastDay }).click();
+    await check("list-last-day");
+    await close(visit);
+
+    await page.context().setOffline(true);
+    await line(page, "Pflaster").click();
+    await expect(page.getByText(t.shopping.trouble.unreachable)).toBeVisible();
+    await check("list-offline");
+    await page.context().setOffline(false);
+    await page.getByRole("button", { name: t.shopping.trouble.retry }).click();
+    await expect(page.getByText(t.shopping.trouble.unreachable)).toHaveCount(0);
+
+    await tickAll(ctx);
+    await open(visit);
+    await expect(page.getByRole("heading", { name: t.shopping.done.title })).toBeVisible();
+    await check("list-done");
+  });
+});
+
+test("so do the states without anything to buy, and the way to a new list", async ({ browser }) => {
+  await everywhere(browser, async (visit) => {
+    const { page, t, check } = visit;
+    const { ctx } = kitchen;
+    await db`delete from shopping_list`;
+    await db`delete from planned_meal`;
+    await db`delete from recipe`;
+    await db`delete from stock_change`;
+    await enter(visit);
+    await open(visit);
+    await check("list-first-visit");
+    await startList(ctx, todayInZurich());
+    await open(visit);
+    await check("list-nothing");
+    await open(visit, "/einkauf/check");
+    await check("new-list-empty");
+    await db`delete from shopping_list`;
+
+    await planShopping(kitchen);
+    await open(visit);
+    await expect(page.getByRole("heading", { name: t.shopping.first.title })).toBeVisible();
+    await check("list-none-yet");
+    await page.getByRole("link", { name: t.shopping.first.action }).click();
+    await expect(page.getByRole("heading", { name: t.newList.title })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await check("new-list");
+    const say = (food: string, answer: string) => page.getByRole("group", { name: food, exact: true }).getByRole("button", { name: answer, exact: true }).click();
+    await say("Apfel", t.newList.enough);
+    await say("Lauch", t.newList.none);
+    await say("Kartoffel", t.newList.some);
+    await expect(page.getByLabel(t.newList.howMuch)).toHaveValue("600");
+    await check("new-list-answers");
+
+    await startList(ctx, sunday, ["Kerzen"]);
+    await tick(ctx, "Kürbis");
+    await tick(ctx, "Kerzen");
+    await db`update shopping_list set start_date = start_date - 10, end_date = ${addDays(todayInZurich(), -1)}`;
+    await open(visit);
+    await check("list-ended");
+    await startList(ctx);
+    await open(visit, "/einkauf/frueher");
+    await check("earlier-lists");
+    await page.locator("main li a").first().click();
+    await expect(page.getByRole("heading", { name: t.shopping.closed.bought, exact: true })).toBeVisible();
+    await check("earlier-list");
+  });
+});
