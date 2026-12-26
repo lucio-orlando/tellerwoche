@@ -8,13 +8,14 @@ describe("what somebody buys", () => {
   test.each([
     [250, 300],
     [215, 300],
-    [214, 200],
-    [210, 200],
+    // Two pieces, and they count as what they are bought for, or cooking would use more than there is.
+    [214, 214],
+    [210, 210],
     [200, 200],
-    [200.4, 200],
+    [200.4, 200.4],
     [299.9, 300],
     [115, 200],
-    [114, 100],
+    [114, 114],
     // Nobody can cook with nothing.
     [60, 100],
     [14, 100],
@@ -57,7 +58,7 @@ describe("a rest that is still missing", () => {
         const missing = needed - stock;
         if (missing <= 0 || isEnough({ missing, needed }, LEEK)) continue;
         const rest = missing - amountToBuy(missing, LEEK);
-        expect(rest <= 0 || isEnough({ missing: rest, needed }, LEEK), `${needed} g with ${stock} g at home`).toBe(true);
+        expect(rest, `${needed} g with ${stock} g at home`).toBeLessThanOrEqual(0);
       }
     }
   });

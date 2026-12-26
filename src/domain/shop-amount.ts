@@ -11,14 +11,15 @@ export const pieceWeight = (portions: readonly Portion[]): number | null =>
 
 /**
  * What somebody buys who needs so much, in grams. Nobody can buy half a leek, so a food that is counted in
- * pieces comes in whole ones, and at least in one. The list shows this amount, and a tick books it.
+ * pieces comes in whole ones, and at least in one. The list shows this amount, and a tick books it. Two leeks for
+ * a recipe with 2.1 count as all of it, or cooking would use more than there is and leave the stock in doubt.
  */
 export function amountToBuy(needed: number, portions: readonly Portion[]): number {
   const piece = pieceWeight(portions);
   if (piece === null) return needed;
   const whole = Math.floor(needed / piece);
   const pieces = isSpare(needed / piece - whole) ? whole : whole + 1;
-  return sumGrams([Math.max(1, pieces) * piece]);
+  return Math.max(sumGrams([Math.max(1, pieces) * piece]), needed);
 }
 
 /**

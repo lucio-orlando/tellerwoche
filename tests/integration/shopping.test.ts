@@ -512,13 +512,24 @@ describe("food that is counted in pieces", () => {
   test("comes to no second piece for the bit that is missing after the tick", async () => {
     await eat(leek, 210);
     await start();
-    expect(await readList(home)).toEqual(["Lauch 200"]);
+    expect(await readList(home)).toEqual(["Lauch 210"]);
     await tick("Lauch");
-    expect(await readList(home)).toEqual(["Lauch 200 bought"]);
+    expect(await readList(home)).toEqual(["Lauch 210 bought"]);
     await expectRight(home);
     // Nor does the next list ask for it.
     await start();
     expect(await readList(home)).toEqual([]);
+  });
+
+  test("is used up by the meal that it was bought for, and nobody is asked about it", async () => {
+    await eat(leek, 420);
+    await start();
+    await savePortion(home, leek, "stueck", 200);
+    expect((await shown(home)).items).toMatchObject([{ text: "Lauch", grams: 420 }]);
+    await tick("Lauch");
+    clock(day(2), "09:00");
+    expect(await stock(leek)).toMatchObject({ grams: 0, doubtful: false });
+    expect(await getQuickCheck(home, { endDate: SUNDAY })).toEqual([]);
   });
 
   test("comes to one piece if a recipe needs a tenth of it", async () => {
@@ -534,7 +545,7 @@ describe("food that is counted in pieces", () => {
     await eat(leek, 50, day(2));
     await eat(leek, 105, day(3));
     await start();
-    expect(await readList(home)).toEqual(["Lauch 200"]);
+    expect(await readList(home)).toEqual(["Lauch 205"]);
   });
 
   test("that is needed again uses up what was left of the last piece", async () => {
