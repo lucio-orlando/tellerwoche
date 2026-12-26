@@ -1,0 +1,372 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  countOf, createScanStore, effectOf, hasUnfinished, type LinkResult, type ScanResult, type ScanStore, statusOf, type TakeBackResult,
+} from "@/app/(app)/scannen/scan-store";
+import type { PantryDetails } from "@/server/pantry";
+import type { ListEffect } from "@/server/purchases";
+
+const RICE = "7610000000017";
+const OATS = "7610000000024";
+
+type Request =
+  | { kind: "scan"; opId: string; code: string; answer: (answer: ScanResult) => Promise<void> }
+  | { kind: "link"; opId: string; answer: (answer: LinkResult) => Promise<void> }
+  | { kind: "takeBack"; opId: string; food: string | null; answer: (answer: TakeBackResult) => Promise<void> };
+
+let store: ScanStore;
+/** What has reached the server and has no answer yet, the oldest first. */
+let requests: Request[];
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  requests = [];
+  const ask = <T,>(request: object) =>
+    new Promise<T>((resolve) => {
+      const answer = async (given: T) => {
+        resolve(given);
+        // Until the store has dealt with it.
+        await vi.advanceTimersByTimeAsync(0);
+      };
+      requests.push({ ...request, answer } as unknown as Request);
+    });
+  store = createScanStore({
+    scan: (opId, code) => ask({ kind: "scan", opId, code }),
+    link: (opId) => ask({ kind: "link", opId }),
+    takeBack: (opId, food) => ask({ kind: "takeBack", opId, food }),
+  });
+});
+afterEach(() => void vi.useRealTimers());
+
+const next = <K extends Request["kind"]>(kind: K) => {
+  const request = requests.shift();
+  expect(request?.kind).toBe(kind);
+  return request as Extract<Request, { kind: K }>;
+};
+const booked = (scanId: string, list: ListEffect = "none", more: { food?: string; grams?: number } = {}) => ({
+  result: "booked" as const, scanId, list, grams: more.grams ?? 500,
+  product: { id: "product", name: "Basmati" }, food: { id: more.food ?? "rice", name: "Reis" },
+  stock: { id: "rice", grams: 500 } as PantryDetails,
+});
+const needsFood = (code: string) => ({ result: "needs_food" as const, code, name: "Haferflocken fein", grams: 500, per100g: {}, suggestion: null });
+const notReached = (reason: "limit" | "service", retryAfterSec: number) => ({ result: "not_reached" as const, code: OATS, reason, retryAfterSec });
+const LINK = { barcode: OATS, name: null, grams: 500, food: { id: "oats" } };
+
+const lines = () => store.getEntries().map((entry) => `${entry.code} ${statusOf(entry)} ${countOf(entry)}`);
+const entry = (place = 0) => store.getEntries()[place]!;
+/** Scans a package that the household knows. */
+async function scanned(code = RICE, list: ListEffect = "none") {
+  store.add(code);
+  const { opId, answer } = next("scan");
+  await answer(booked(opId, list));
+  return entry().id;
+}
+
+describe("a scan", () => {
+  test("shows at once, and one after the other is sent with a request of its own", async () => {
+    store.add(RICE);
+    store.add(RICE);
+    store.add(OATS);
+    expect(lines()).toEqual([`${OATS} waiting 1`, `${RICE} waiting 1`, `${RICE} waiting 1`]);
+    expect(requests).toHaveLength(1);
+    const first = next("scan");
+    await first.answer(booked(first.opId, "ticked"));
+    expect(lines()).toEqual([`${OATS} waiting 1`, `${RICE} waiting 1`, `${RICE} booked 1`]);
+    const second = next("scan");
+    expect(second.opId).not.toBe(first.opId);
+    await second.answer(booked(second.opId));
+    await next("scan").answer(needsFood(OATS));
+    expect(lines()).toEqual([`${OATS} open 1`, `${RICE} booked 1`, `${RICE} booked 1`]);
+    expect(entry(2).booked).toMatchObject({ product: { name: "Basmati" } });
+  });
+
+  test("that fails stays, does not hold up the next one, and is sent again with the same ID", async () => {
+    store.add(RICE);
+    store.add(OATS);
+    const lost = next("scan");
+    await lost.answer({ error: "unconfirmed" });
+    await next("scan").answer(needsFood(OATS));
+    expect(lines()).toEqual([`${OATS} open 1`, `${RICE} failed 0`]);
+    store.retry(entry(1).id);
+    store.retry(entry(1).id);
+    expect(lines()[1]).toBe(`${RICE} waiting 1`);
+    const again = next("scan");
+    expect(again).toMatchObject({ opId: lost.opId, code: RICE });
+    await again.answer(booked(again.opId));
+    expect(lines()[1]).toBe(`${RICE} booked 1`);
+    expect(requests).toEqual([]);
+  });
+
+  test("tells the stock that results", async () => {
+    const stocks: PantryDetails[] = [];
+    const stop = store.onStock((stock) => stocks.push(stock));
+    const id = await scanned();
+    store.takeBack(id);
+    await next("takeBack").answer({ stock: { id: "rice", grams: 0 } as PantryDetails });
+    expect(stocks.map(({ grams }) => grams)).toEqual([500, 0]);
+    stop();
+  });
+
+  test("of a label from the shop asks nobody, and goes once somebody has dealt with it", () => {
+    store.addLabel();
+    expect(lines()).toEqual(["null label 0"]);
+    expect(requests).toEqual([]);
+    store.dismiss(entry().id);
+    expect(lines()).toEqual([]);
+  });
+
+  test("keeps the page from closing until everything has its answer", async () => {
+    expect(hasUnfinished(store.getEntries())).toBe(false);
+    store.add(RICE);
+    expect(hasUnfinished(store.getEntries())).toBe(true);
+    const { opId, answer } = next("scan");
+    await answer(booked(opId));
+    store.addLabel();
+    expect(hasUnfinished(store.getEntries())).toBe(false);
+    store.add(OATS);
+    await next("scan").answer({ result: "unknown", code: OATS });
+    expect(hasUnfinished(store.getEntries())).toBe(true);
+  });
+});
+
+describe("one more and one less", () => {
+  test("each have a request of their own, and the line counts them", async () => {
+    const id = await scanned(RICE, "ticked");
+    store.more(id);
+    store.more(id);
+    expect(lines()).toEqual([`${RICE} booked 3`]);
+    const second = next("scan");
+    expect(second.opId).not.toBe(id);
+    await second.answer(booked(second.opId));
+    const third = next("scan");
+    await third.answer(booked(third.opId));
+    expect(effectOf(entry())).toBe("ticked");
+
+    store.less(id);
+    expect(lines()).toEqual([`${RICE} booked 2`]);
+    const less = next("takeBack");
+    expect(less).toMatchObject({ opId: third.opId, food: "rice" });
+    await less.answer({});
+    store.less(id);
+    await next("takeBack").answer({});
+    // The last one goes with "take back".
+    store.less(id);
+    expect(requests).toEqual([]);
+    expect(lines()).toEqual([`${RICE} booked 1`]);
+  });
+
+  test("right after each other leave nothing behind", async () => {
+    const id = await scanned();
+    store.more(id);
+    store.more(id);
+    // The second one has not been sent yet, and the first one is on its way.
+    store.less(id);
+    store.less(id);
+    expect(lines()).toEqual([`${RICE} booked 1`]);
+    const more = next("scan");
+    await more.answer(booked(more.opId));
+    const undo = next("takeBack");
+    expect(undo.opId).toBe(more.opId);
+    await undo.answer({});
+    expect(requests).toEqual([]);
+    expect(lines()).toEqual([`${RICE} booked 1`]);
+    expect(hasUnfinished(store.getEntries())).toBe(false);
+  });
+
+  test("that is lost says so, and keeps what is there", async () => {
+    const id = await scanned();
+    store.more(id);
+    const more = next("scan");
+    await more.answer({ error: "unconfirmed" });
+    expect(lines()).toEqual([`${RICE} failed 1`]);
+    // Nobody knows whether it was booked, so it has to be taken back.
+    store.dismiss(id);
+    const undo = next("takeBack");
+    expect(undo.opId).toBe(more.opId);
+    await undo.answer({ error: "notFound" });
+    expect(lines()).toEqual([`${RICE} booked 1`]);
+  });
+
+  test("of a product that is another one by now stands on a line of its own", async () => {
+    const id = await scanned();
+    store.more(id);
+    const more = next("scan");
+    await more.answer(booked(more.opId, "none", { food: "noodles" }));
+    expect(lines()).toEqual([`${RICE} booked 1`, `${RICE} booked 1`]);
+    expect(entry().booked!.food.id).toBe("noodles");
+    store.more(id);
+    await next("scan").answer({ result: "needs_weight", code: RICE, product: { id: "product", name: "Basmati" }, food: { id: "rice", name: "Reis" } });
+    expect(lines()).toEqual([`${RICE} open 1`, `${RICE} booked 1`, `${RICE} booked 1`]);
+  });
+});
+
+describe("taking back", () => {
+  test("takes all packages of the line, which stays with its name", async () => {
+    const id = await scanned(RICE, "ticked");
+    store.more(id);
+    const more = next("scan");
+    await more.answer(booked(more.opId));
+    store.takeBack(id);
+    store.takeBack(id);
+    expect(requests).toHaveLength(2);
+    await next("takeBack").answer({});
+    // Somebody else was faster.
+    await next("takeBack").answer({ error: "notFound" });
+    expect(lines()).toEqual([`${RICE} takenBack 0`]);
+    expect(entry()).toMatchObject({ booked: { product: { name: "Basmati" } }, hasTicked: true });
+  });
+
+  test("that fails leaves the package, and can be tried again or left", async () => {
+    const id = await scanned();
+    store.takeBack(id);
+    await next("takeBack").answer({ error: "unconfirmed" });
+    expect(lines()).toEqual([`${RICE} failed 1`]);
+    // It can be gone, so it must not stand there as booked.
+    store.dismiss(id);
+    expect(lines()).toEqual([`${RICE} failed 1`]);
+    store.retry(id);
+    await next("takeBack").answer({ error: "conflict" });
+    expect(lines()).toEqual([`${RICE} failed 1`]);
+    store.dismiss(id);
+    expect(lines()).toEqual([`${RICE} booked 1`]);
+    expect(requests).toEqual([]);
+  });
+});
+
+describe("a new product", () => {
+  test("is linked with the ID of its scan", async () => {
+    store.add(OATS);
+    const { opId, answer } = next("scan");
+    await answer(needsFood(OATS));
+    const linking = store.link(entry().id, LINK);
+    const link = next("link");
+    expect(link.opId).toBe(opId);
+    await link.answer(booked(opId, "ticked"));
+    expect(await linking).toMatchObject({ result: "booked" });
+    expect(lines()).toEqual([`${OATS} booked 1`]);
+  });
+
+  test("keeps its question if it lacks something or is refused", async () => {
+    store.add(OATS);
+    await next("scan").answer(needsFood(OATS));
+    const answers: LinkResult[] = [{ result: "no_values" }, { error: "refused", fields: ["fat"] }];
+    for (const answer of answers) {
+      const linking = store.link(entry().id, LINK);
+      await next("link").answer(answer);
+      expect(await linking).toEqual(answer);
+      expect(entry().missing).toMatchObject({ result: "needs_food" });
+    }
+    void store.link(entry().id, LINK);
+    await next("link").answer({ result: "needs_weight", code: OATS, product: { id: "product", name: "Hafer" }, food: { id: "oats", name: "Hafer" } });
+    expect(entry().missing).toMatchObject({ result: "needs_weight" });
+  });
+
+  test("whose link got no answer is looked up again, as it may be booked", async () => {
+    store.add(OATS);
+    const { opId, answer } = next("scan");
+    await answer(needsFood(OATS));
+    void store.link(entry().id, LINK);
+    await next("link").answer({ error: "unconfirmed" });
+    expect(lines()).toEqual([`${OATS} open 1`]);
+    store.retry(entry().id);
+    await next("scan").answer(booked(opId));
+    expect(lines()).toEqual([`${OATS} booked 1`]);
+  });
+
+  test("that is booked meanwhile does not become a question again", async () => {
+    store.add(OATS);
+    const { opId, answer } = next("scan");
+    await answer(notReached("service", 10));
+    store.retry(entry().id);
+    const late = next("scan");
+    void store.link(entry().id, LINK);
+    await next("link").answer(booked(opId));
+    await late.answer(needsFood(OATS));
+    expect(lines()).toEqual([`${OATS} booked 1`]);
+  });
+
+  test("can be left out, and is only taken back if it may be booked", async () => {
+    store.add(OATS);
+    await next("scan").answer(needsFood(OATS));
+    store.dismiss(entry().id);
+    expect([lines(), requests]).toEqual([[], []]);
+
+    store.add(OATS);
+    await next("scan").answer({ error: "unconfirmed" });
+    store.dismiss(entry().id);
+    await next("takeBack").answer({ error: "unconfirmed" });
+    expect(lines()).toEqual([`${OATS} failed 0`]);
+    store.dismiss(entry().id);
+    await next("takeBack").answer({ error: "notFound" });
+    expect(lines()).toEqual([]);
+  });
+});
+
+describe("a service that gives no answer", () => {
+  test("is only asked again by a person, and says from when on", async () => {
+    store.add(OATS);
+    await next("scan").answer(notReached("service", 10));
+    expect(entry().askAgain).toEqual({ at: Date.now() + 10_000, isByItself: false });
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(requests).toEqual([]);
+  });
+
+  test("because of many questions is asked again once by itself after a short time", async () => {
+    store.add(OATS);
+    const first = next("scan");
+    await first.answer(notReached("limit", 40));
+    expect(entry().askAgain!.isByItself).toBe(true);
+    await vi.advanceTimersByTimeAsync(39_000);
+    expect(requests).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    const second = next("scan");
+    expect(second.opId).toBe(first.opId);
+    await second.answer(notReached("limit", 40));
+    expect(entry().askAgain!.isByItself).toBe(false);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(requests).toEqual([]);
+  });
+
+  test("for hours leaves it to the person", async () => {
+    store.add(OATS);
+    await next("scan").answer(notReached("limit", 50_400));
+    expect(entry().askAgain).toBeNull();
+    await vi.advanceTimersByTimeAsync(60_000_000);
+    expect(requests).toEqual([]);
+  });
+
+  test("is not asked again for what somebody has linked or left out meanwhile", async () => {
+    store.add(OATS);
+    const { opId, answer } = next("scan");
+    await answer(notReached("limit", 40));
+    void store.link(entry().id, LINK);
+    await next("link").answer(booked(opId));
+    store.add(OATS);
+    await next("scan").answer(notReached("limit", 40));
+    store.dismiss(entry().id);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(requests).toEqual([]);
+  });
+});
+
+test("what was lost is sent again when the connection is back, and nothing else", async () => {
+  store.add(RICE);
+  await next("scan").answer({ error: "unconfirmed" });
+  store.add(RICE);
+  await next("scan").answer({ error: "refused" });
+  store.add(OATS);
+  await next("scan").answer(needsFood(OATS));
+  store.retryLost();
+  expect(requests).toHaveLength(1);
+  expect(lines()).toEqual([`${OATS} open 1`, `${RICE} failed 0`, `${RICE} waiting 1`]);
+});
+
+test("what is done and long ago goes, and what is open stays", async () => {
+  await scanned();
+  store.add(OATS);
+  await next("scan").answer(needsFood(OATS));
+  store.tidy();
+  expect(lines()).toHaveLength(2);
+  vi.setSystemTime(Date.now() + 2 * 3_600_000);
+  store.tidy();
+  expect(lines()).toEqual([`${OATS} open 1`]);
+});
