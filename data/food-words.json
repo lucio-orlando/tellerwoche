@@ -20,7 +20,7 @@
   "38": {"source": "Rind, Voressen, roh", "name": "Rindsvoressen", "same": ["Rindsragout", "Rinderragout"], "suggest": ["Rindsgulasch", "Ragout", "Voressen", "Gulaschfleisch", "Rindergulasch", "Gulasch"]},
   "40": {"source": "Schwein, Geschnetzeltes, roh", "name": "Schweinsgeschnetzeltes", "same": ["Schweinegeschnetzeltes"]},
   "41": {"source": "Schwein, Hals, Steak, roh", "name": "Schweinshalssteak", "suggest": ["Schweinshals", "Schweinenacken", "Halssteak"]},
-  "47": {"source": "Trinkwasser (Mittelwert Schweiz)", "name": "Wasser", "same": ["Trinkwasser", "Leitungswasser", "Hahnenwasser", "heisses Wasser", "kaltes Wasser"], "suggest": ["Mineralwasser", "Eiswürfel"]},
+  "47": {"source": "Trinkwasser (Mittelwert Schweiz)", "name": "Wasser", "same": ["Trinkwasser", "Leitungswasser", "Hahnenwasser", "heisses Wasser", "kaltes Wasser"], "suggest": ["Eiswürfel"], "isTapWater": true},
   "49": {"source": "Vorzugsbutter", "name": "Butter", "same": ["Tafelbutter", "Süssrahmbutter", "Butter weich"]},
   "50": {"source": "Bratbutter", "same": ["Butterschmalz", "Ghee", "eingesottene Butter"]},
   "51": {"source": "Kochbutter", "suggest": ["Butter zum Braten"]},

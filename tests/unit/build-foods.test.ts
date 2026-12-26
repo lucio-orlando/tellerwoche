@@ -355,7 +355,7 @@ describe("the data that the app ships", () => {
     const varieties = own.filter(({ section }) => section !== "gewuerze_oel");
     expect(varieties.map(({ name, sourceName }) => [name, sourceName])).toEqual([
       ["Medjool-Dattel", "Dattel, getrocknet"], ["Couscous", "Hartweizengriess, trocken"],
-      ["Bulgur", "Weizen (Weichweizen), ganzes Korn"], ["Tahini", "Sesamsamen, geschält"],
+      ["Bulgur", "Weizen (Weichweizen), ganzes Korn"], ["Tahini", "Sesamsamen, geschält"], ["Mineralwasser", "Trinkwasser (Mittelwert Schweiz)"],
     ]);
     for (const food of varieties) {
       expect(food.per100g, food.name).toEqual(data.foods.find(({ id, sourceName }) => id > 0 && sourceName === food.sourceName)!.per100g);
@@ -365,6 +365,10 @@ describe("the data that the app ships", () => {
         sourceName: null, tracking: "simple", per100g: { kcal: 0, protein: 0, fat: 0, carbs: 0 },
       });
     }
+  });
+
+  test("only water comes from the tap", () => {
+    expect(data.foods.filter(({ isTapWater }) => isTapWater).map(({ name }) => name)).toEqual(["Wasser"]);
   });
 
   test("never takes a dish or a sauce for the spice in its name, as that counts as nothing", () => {
@@ -457,6 +461,8 @@ describe("the data that the app ships", () => {
     ["chickpeas", "? Kichererbsen, gekocht"], ["yeast", "? Hefe"], ["nata", "? Vollrahm"], ["limón", "? Zitrone"],
     ["almond milk", "? Milch"], ["garlic powder", "? Knoblauch"], ["rice vinegar", "? Essig"],
     ["Amaretto", null], ["Meerrettich", null], ["Bambussprossen", null],
+    // What comes from the tap is another food than what is bought.
+    ["Wasser", "= Wasser"], ["heisses Wasser", "= Wasser"], ["Mineralwasser", "= Mineralwasser"], ["sparkling water", "= Mineralwasser"], ["agua con gas", "= Mineralwasser"],
     // The source only has them cooked or in a dish, with half the calories of what is bought.
     ["Couscous", "= Couscous"], ["trockener Couscous", "= Couscous"], ["gekochter Couscous", "= Couscous-Körner, gekocht"], ["Vollkorncouscous", "? Couscous"],
     ["Bulgur", "= Bulgur"], ["bulgur wheat", "= Bulgur"], ["cuscús", "= Couscous"], ["Taboulé", "? Taboulé, zubereitet (mit Bulgur)"],

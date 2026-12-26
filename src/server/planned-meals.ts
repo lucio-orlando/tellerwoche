@@ -183,21 +183,23 @@ export function snapshotOf(meal: LoadedMeal): MealSnapshot {
   return { ...figures, pot: scale(dish.recipe.total, row.servingsToCook! / dish.recipe.servings) };
 }
 
+/** What a meal takes from the kitchen. Tap water is no part of it, as nobody buys it or looks whether there is any. */
 export function linesOf({ row, eaters, dish, food, foods }: LoadedMeal): PlannedLine[] {
   const meal = { mealId: row.id, date: row.date, slot: row.slot };
+  if (food?.isTapWater) return [];
   if (food) return [{ ...meal, food: listed(food), text: food.name, grams: sumGrams(eaters.map(({ grams }) => grams!)) }];
   if (!dish || row.type === "leftover") return [];
   return linesOfRecipe(dish.recipe, foods, row.servingsToCook!).map((line) => ({ ...meal, ...line }));
 }
 
-/** What a recipe needs for so many servings, whether it is planned or not. */
+/** What a recipe needs for so many servings, whether it is planned or not. Again without tap water. */
 export function linesOfRecipe(
   { servings, ingredients }: Pick<RecipeView, "servings" | "ingredients">,
   foods: ReadonlyMap<string, WeighedFood>,
   servingsToCook: number,
 ): Pick<PlannedLine, "food" | "text" | "grams">[] {
   return ingredients
-    .filter(({ status }) => status !== "ignored")
+    .filter(({ status, foodId }) => status !== "ignored" && !foods.get(foodId ?? "")?.isTapWater)
     .map(({ status, foodId, originalLine, grams }) => {
       // Nobody has said yet what an unresolved line is.
       const known = status === "unresolved" ? undefined : foods.get(foodId ?? "");

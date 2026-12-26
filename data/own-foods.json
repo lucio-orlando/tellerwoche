@@ -52,6 +52,7 @@
     {"id": -101, "like": 384, "source": "Dattel, getrocknet", "name": "Medjool-Dattel", "same": ["getrocknete Medjool-Datteln"]},
     {"id": -102, "like": 423, "source": "Hartweizengriess, trocken", "name": "Couscous", "same": ["trockener Couscous", "Instant-Couscous", "Couscous instant"], "suggest": ["Vollkorncouscous", "Perlcouscous", "Dinkelcouscous"], "note": "Steamed and dried durum semolina. Cooked, the source has 158 kcal, which fits 347 kcal in 2.2 times the weight."},
     {"id": -103, "like": 734, "source": "Weizen (Weichweizen), ganzes Korn", "name": "Bulgur", "same": ["Bulghur", "trockener Bulgur", "Bulgurweizen"], "suggest": ["Weizengrütze", "Vollkornbulgur"], "note": "Wheat that is steamed, dried and crushed, with nearly all of the grain."},
-    {"id": -104, "like": 408, "source": "Sesamsamen, geschält", "name": "Tahini", "same": ["Tahin", "Tahina", "Tahinpaste", "Tahini-Paste", "Sesampaste", "Sesammus"], "note": "Ground hulled sesame and nothing else."}
+    {"id": -104, "like": 408, "source": "Sesamsamen, geschält", "name": "Tahini", "same": ["Tahin", "Tahina", "Tahinpaste", "Tahini-Paste", "Sesampaste", "Sesammus"], "note": "Ground hulled sesame and nothing else."},
+    {"id": -105, "like": 47, "source": "Trinkwasser (Mittelwert Schweiz)", "name": "Mineralwasser", "same": ["Sprudelwasser", "Sprudel", "Mineralwasser mit Kohlensäure", "kohlensäurehaltiges Mineralwasser"], "suggest": ["Sodawasser"], "note": "It is bought, and tap water is not."}
   ]
 }

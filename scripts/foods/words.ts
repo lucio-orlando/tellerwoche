@@ -15,6 +15,8 @@ export type Decision = {
   /** Words of the source that mean something else in a recipe, so they only find the food when typing. */
   search?: string[];
   section?: string;
+  /** It is never bought, so no list or question ever names it. */
+  isTapWater?: boolean;
   /** Why, where that is not obvious. */
   note?: string;
 };

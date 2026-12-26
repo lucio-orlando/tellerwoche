@@ -17,6 +17,8 @@ export type SeedFood = {
   per100g: Macros;
   portions: Portion[];
   terms: Record<string, (typeof TERM_USES)[number]>;
+  /** Only there if it is true. */
+  isTapWater?: boolean;
 };
 
 /**
@@ -25,8 +27,8 @@ export type SeedFood = {
  * but lose their terms and are therefore no longer offered.
  */
 export async function seedFoods({ foods }: FoodData): Promise<void> {
-  const rows = foods.map(({ id, name, sourceName, section, tracking, per100g }) => ({
-    source_id: id, name, source_name: sourceName, section, tracking, ...per100g,
+  const rows = foods.map(({ id, name, sourceName, section, tracking, per100g, isTapWater = false }) => ({
+    source_id: id, name, source_name: sourceName, section, tracking, ...per100g, is_tap_water: isTapWater,
   }));
   const terms = foods.flatMap(({ id, terms }) => Object.entries(terms).map(([term, use]) => ({ source_id: id, term, use })));
   const portions = foods.flatMap(({ id, portions }) => portions.map((portion) => ({ source_id: id, ...portion })));
@@ -34,16 +36,17 @@ export async function seedFoods({ foods }: FoodData): Promise<void> {
     // Two servers may start at the same time.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('seed-foods'))`);
     await tx.execute(sql`
-      insert into food as old (source_id, name, source_name, section, tracking, kcal, protein, fat, carbs)
-      select source_id, name, source_name, section, tracking, kcal, protein, fat, carbs
+      insert into food as old (source_id, name, source_name, section, tracking, kcal, protein, fat, carbs, is_tap_water)
+      select source_id, name, source_name, section, tracking, kcal, protein, fat, carbs, is_tap_water
       from jsonb_populate_recordset(null::food, ${JSON.stringify(rows)}::jsonb)
       on conflict (source_id) do update set
         name = excluded.name, source_name = excluded.source_name, section = excluded.section,
         tracking = excluded.tracking, kcal = excluded.kcal, protein = excluded.protein, fat = excluded.fat,
-        carbs = excluded.carbs
-      where (old.name, old.source_name, old.section, old.tracking, old.kcal, old.protein, old.fat, old.carbs)
+        carbs = excluded.carbs, is_tap_water = excluded.is_tap_water
+      where (old.name, old.source_name, old.section, old.tracking, old.kcal, old.protein, old.fat, old.carbs,
+          old.is_tap_water)
         is distinct from (excluded.name, excluded.source_name, excluded.section, excluded.tracking, excluded.kcal,
-          excluded.protein, excluded.fat, excluded.carbs)`);
+          excluded.protein, excluded.fat, excluded.carbs, excluded.is_tap_water)`);
     await tx.execute(sql`
       with wanted as materialized (
         select food.id as food_id, term, use

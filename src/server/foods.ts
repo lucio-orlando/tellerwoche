@@ -238,15 +238,15 @@ export async function getPortions(ctx: MemberCtx, foodId: string): Promise<Porti
   return (await portionsOf(ctx, [id])).get(id) ?? [];
 }
 
-/** A food with what is needed to weigh it. */
-export type WeighedFood = FoodView & Weighable;
+/** A food with what is needed to weigh it, and whether anybody ever buys it. */
+export type WeighedFood = FoodView & Weighable & { isTapWater: boolean };
 
 /** The foods with these IDs that the household can see, by ID. */
 export async function getFoods(ctx: MemberCtx, ids: string[], reader: Reader = db): Promise<Map<string, WeighedFood>> {
   if (ids.length === 0) return new Map();
   const [foods, portions] = await Promise.all([
     reader
-      .select({ ...FOOD_VIEW, sourceId: food.sourceId })
+      .select({ ...FOOD_VIEW, sourceId: food.sourceId, isTapWater: food.isTapWater })
       .from(food)
       .leftJoin(foodPref, prefsOf(ctx))
       .where(and(inArray(food.id, ids), visibleTo(ctx, food.householdId))),

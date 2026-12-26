@@ -112,5 +112,6 @@
   {"food": -45, "source": "Natron", "en": ["baking soda", "bicarbonate of soda"], "es": ["bicarbonato", "bicarbonato de sodio"]},
   {"food": -102, "source": "Couscous", "es": ["cuscús"]},
   {"food": -103, "source": "Bulgur", "en": ["bulgur wheat", "bulgar wheat"], "es": ["trigo bulgur"]},
-  {"food": -104, "source": "Tahini", "en": ["sesame paste"], "es": ["tahín", "pasta de sésamo"]}
+  {"food": -104, "source": "Tahini", "en": ["sesame paste"], "es": ["tahín", "pasta de sésamo"]},
+  {"food": -105, "source": "Mineralwasser", "en": ["mineral water", "sparkling water"], "es": ["agua mineral", "agua con gas"], "suggest": ["soda water"]}
 ]

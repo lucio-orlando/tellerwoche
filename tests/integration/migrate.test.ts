@@ -108,3 +108,18 @@ test("foods that were remembered under a cut percentage are forgotten, and nothi
     await older.drop();
   }
 });
+
+test("mineral water is no longer remembered as tap water", async () => {
+  const older = await createTestDatabase("drizzle", { steps: 19 });
+  const sql = postgres(older.url, { max: 1 });
+  try {
+    await sql`insert into household (id, name) values (${ID}, 'Zuhause')`;
+    await sql`insert into food (id, source_id, name, section, tracking, kcal, protein, fat, carbs) values (${ID}, 47, 'Wasser', 'getraenke', 'simple', 0, 0, 0, 0)`;
+    await sql`insert into food_name ${sql(["mineralwasser", "agua con gas", "leitungswasser kalt"].map((wording) => ({ household_id: ID, wording, food_id: ID })))}`;
+    await older.migrateFully();
+    expect(await sql`select wording from food_name`).toEqual([{ wording: "leitungswasser kalt" }]);
+  } finally {
+    await sql.end();
+    await older.drop();
+  }
+});

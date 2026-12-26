@@ -27,6 +27,8 @@ export const food = pgTable(
     protein: doublePrecision("protein").notNull(),
     fat: doublePrecision("fat").notNull(),
     carbs: doublePrecision("carbs").notNull(),
+    /** It comes out of the wall, so nobody buys it or looks whether there is any. */
+    isTapWater: boolean("is_tap_water").notNull().default(false),
     createdAt: time("created_at").notNull().defaultNow(),
   },
   (table) => [

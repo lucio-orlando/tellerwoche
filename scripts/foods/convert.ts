@@ -55,6 +55,7 @@ export function convertFoods(
       per100g: food.per100g,
       portions: portionsOf(food, piecesOf.get(food.id) ?? []),
       terms: terms.get(food.id)!,
+      ...(decisions[food.id]?.isTapWater && { isTapWater: true }),
     };
   });
   return { data: { source: FOOD_SOURCE, foods: seeds }, skipped };
