@@ -44,28 +44,46 @@ function isEatenPart(words: string[]): boolean {
 }
 
 /**
- * What was done to a food, as far as it can tell that the food is cooked: it is cold or warm, it is pulled
- * apart like cooked meat, or it is prepared or cut in a way that dry goods never are.
+ * What was done to a food, as far as it can tell that the food is cooked: it is called that, it is cold or
+ * warm, it is pulled apart like cooked meat, or it is prepared or cut in a way that dry goods never are.
  */
 export type State = "served" | "pulled" | "worked";
 
 const SERVED = setOf(
   `kalt eiskalt kühlschrankkalt gekühlt abgekühlt ausgekühlt erkaltet warm lauwarm heiss
    cold chilled cooled refrigerated warm lukewarm hot
-   frío fría fríos frías tibio tibia tibios tibias caliente calientes enfriado enfriada enfriados enfriadas`,
+   frío fría fríos frías tibio tibia tibios tibias caliente calientes enfriado enfriada enfriados enfriadas
+   gekocht cooked cocido cocida cocidos cocidas`,
 );
 const PULLED = setOf("zerzupft gezupft zerpflückt pulled shredded torn desmenuzado desmenuzada desmenuzados desmenuzadas");
 /** Dry goods are washed, and come in fine and coarse kinds. */
 const DONE_TO_DRY_GOODS = setOf(
-  `fein grob dünn dick gewaschen abgespült finely roughly coarsely thinly washed rinsed needed
-   finamente fino fina lavado lavada lavados lavadas`,
+  `fein grob dünn dick gewaschen gespült abgespült abgebraust finely roughly coarsely thinly washed rinsed needed
+   finamente fino fina lavado lavada lavados lavadas enjuagado enjuagada enjuagados enjuagadas`,
 );
+/** Only dry pasta is broken into pieces. */
+const BROKEN = setOf("gebrochen zerbrochen broken partido partida partidos partidas");
+
+const GERMAN_RINSED = "(?:ab|aus)?(?:gespult|gebraust|gewaschen|spulen|brausen|waschen)(?:e[mnrs]?)?(?= |$)";
+/**
+ * "Kalt abgespült" and "rinsed in cold water": the water was cold, not the food. In "kalter gewaschener Reis",
+ * "cold rinsed rice" and "arroz frío lavado" it can be the food.
+ */
+const RINSED = [
+  String.raw`(?:eiskalt|kalt|lauwarm|warm|heiss) (?:(?:gut|grundlich|kurz) )*GERMAN`,
+  String.raw`(?:cold|lukewarm|warm|hot) (?:rinsed|washed)$`,
+  String.raw`(?:eiskalt|kalt|lauwarm|warm|heiss)e[mnrs](?: \S+)? wasser(?: \S+){0,2} GERMAN`,
+  String.raw`(?:GERMAN|rinsed|washed|lavad[oa]s?|enjuagad[oa]s?)(?: \S+){0,2} (?:in|im|mit|unter|under|with|en|con|bajo)(?: \S+){0,2} (?:(?:eis)?kalt|lauwarm|warm|heiss|cold|lukewarm|hot|fri[oa]|tibi[oa]|caliente)(?:e[mnrs])?(?= |$)`,
+].map((words) => new RegExp(`(?:^| )${words.replace("GERMAN", GERMAN_RINSED)}`, "g"));
+
+const withoutRinsing = (words: string[]) => RINSED.reduce((text, rinsed) => text.replace(rinsed, " "), words.join(" ")).split(" ");
 
 export function stateOf(line: string): State | null {
-  const words = partsOf(line).flat();
+  const words = partsOf(line).flatMap(withoutRinsing);
   if (words.some((word) => isIn(SERVED, word))) return "served";
   if (words.some((word) => isIn(PULLED, word))) return "pulled";
-  const isWorked = (word: string) => AT_ROOM_TEMPERATURE.has(word) || SHAPES.has(word) || (isPrepared(word) && !isIn(DONE_TO_DRY_GOODS, word));
+  const isBroken = words.some((word) => isIn(BROKEN, word));
+  const isWorked = (word: string) => AT_ROOM_TEMPERATURE.has(word) || (SHAPES.has(word) && !isBroken) || (isPrepared(word) && !isIn(DONE_TO_DRY_GOODS, word));
   return words.some(isWorked) ? "worked" : null;
 }
 

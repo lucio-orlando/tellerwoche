@@ -288,7 +288,7 @@ test("the same amount in other units is recognised, and any part of the line", (
 
 test("long lines are quick", () => {
   const start = performance.now();
-  for (const part of ["1", "1 ", "1/", "½", "(", "a", " ", "1 bis ", "-", "1 x ", "in ", "1 g/", "à ", "1%", ", ", "zum ", "abtropfgewicht ", "1 g drained ", "schwimmend ", "1 g plus extra ", "1 y mas ", "1 plus und "]) {
+  for (const part of ["1", "1 ", "1/", "½", "(", "a", " ", "1 bis ", "-", "1 x ", "in ", "1 g/", "à ", "1%", ", ", "zum ", "abtropfgewicht ", "1 g drained ", "schwimmend ", "1 g plus extra ", "1 y mas ", "1 plus und ", "kalt gut ", "rinsed in ", "kaltem wasser "]) {
     readLine(part.repeat(200_000));
     readAmount(part.repeat(200_000));
   }

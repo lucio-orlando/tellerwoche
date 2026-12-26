@@ -104,6 +104,20 @@ describe("food that is cooked already", () => {
     },
   );
 
+  test.each([
+    "Reis, kalt abgespült", "Reis kalt gewaschen", "Reis, heiss abgespült", "Reis, kalt abgebraust", "Reis, kalt gespült", "Reis, kurz kalt abgespült", "kalt gewaschener Reis", "Reis, kalt gut abgespült",
+    "Reis, unter kaltem Wasser abgespült", "Reis, unter fliessend kaltem Wasser abgespült", "Reis, in kaltem Wasser gewaschen", "Reis, gewaschen in kaltem Wasser", "Reis, kalt abspülen",
+    "rice, cold rinsed", "rice, rinsed in cold water", "rice, rinsed well under cold running water", "rice, washed with warm water",
+    "arroz lavado en frío", "arroz, enjuagado con agua fría", "arroz lavado con abundante agua fri\u0301a",
+    "Spaghetti, in Stücke gebrochen", "spaghetti, broken into pieces", "espaguetis, partidos en trozos",
+  ])("%j is dry: the water was cold, or it was broken", (line) => expect(doubt(`200 g ${line}`, RICE)).toBeNull());
+
+  test.each([
+    "kalter Reis, abgespült", "kalter gewaschener Reis", "gewaschener kalter Reis", "Reis, kalt abgespült, kalt", "Reis, abgespült, kalt", "Reis, kalt abgeschreckt", "Reis, gekocht und kalt abgespült",
+    "rice, cooked, rinsed in cold water", "arroz cocido, lavado en frío",
+    "cold rinsed rice", "cold rice, rinsed", "rice, rinsed until cold", "arroz frío lavado", "arroz frío, lavado", "arroz lavado, frío", "kalte Spaghetti, in Stücke gebrochen",
+  ])("%j can be cooked in spite of that", (line) => expect(doubt(`200 g ${line}`, RICE)).toBe("cooked"));
+
   test("only meat is pulled when it is cooked", () => {
     expect([doubt("300 g shredded chicken", CHICKEN), doubt("300 g Poulet, zerzupft", CHICKEN)]).toEqual(["cooked", "cooked"]);
     expect(doubt("300 g shredded carrots", CARROT)).toBeNull();

@@ -22,12 +22,12 @@ const PREPARED = setOf(
   `fein grob dünn dick schräg quer längs weich kalt warm lauwarm heiss flüssig zimmerwarm gekühlt kühlschrankkalt reif
    gehackt geschnitten gewürfelt gerieben geraffelt geraspelt gehobelt geschält gewaschen gerüstet geputzt halbiert
    geviertelt gepresst zerdrückt zerkleinert zerlassen zerpflückt zerzupft gezupft geschmolzen verquirlt verklopft
-   geschlagen gesiebt entkernt entsteint entstielt gemörsert abgespült aufgetaut gestrichen getrennt
+   geschlagen gesiebt entkernt entsteint entstielt gemörsert gespült abgespült abgebraust aufgetaut gestrichen getrennt
    festkochend mehligkochend
    finely roughly coarsely thinly freshly lightly softened cold warm melted chopped diced sliced minced crushed grated
    peeled washed trimmed halved quartered cubed shredded beaten sifted pitted deseeded seeded torn rinsed thawed separated cut needed
    finamente fino fina picado picada picados picadas cortado cortada cortados cortadas rallado rallada rallados ralladas
-   pelado pelada pelados peladas lavado lavada lavados lavadas troceado troceada troceados troceadas batido batida batidos
+   pelado pelada pelados peladas lavado lavada lavados lavadas enjuagado enjuagada enjuagados enjuagadas troceado troceada troceados troceadas batido batida batidos
    batidas derretido derretida machacado machacada machacados machacadas tamizado tamizada separado separada separados separadas blando blanda frío fría`,
 );
 /** Shapes to cut something into. */
