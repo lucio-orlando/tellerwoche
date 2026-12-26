@@ -6,7 +6,8 @@ import type { Transaction } from "./session";
 
 // To rule out deadlocks, every transaction locks in this order: users (by ID), people (by ID), links (by
 // ID, with `lockLinks`), sessions and challenges, then planned meals: first all that are no leftovers,
-// then the leftovers, each by ID. Events come last.
+// then the leftovers, each by ID. Then come foods and their stock, by ID and all of one transaction at once
+// (`lockFoods`), and events last.
 
 export type LockedUser = typeof user.$inferSelect;
 export type LockedPerson = typeof person.$inferSelect;

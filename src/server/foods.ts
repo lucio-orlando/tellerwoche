@@ -15,7 +15,7 @@ import { nameInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { NotFoundError } from "./errors";
 import { idInput } from "./ids";
-import type { Reader } from "./session";
+import type { Reader, Transaction } from "./session";
 
 /** A food as one household sees it, with its own name and settings. */
 export type FoodView = {
@@ -232,9 +232,9 @@ export async function getFoods(ctx: MemberCtx, ids: string[], reader: Reader = d
   if (ids.length === 0) return new Map();
   const [foods, portions] = await Promise.all([
     reader
-      .select({ ...viewFields, sourceId: food.sourceId })
+      .select({ ...FOOD_VIEW, sourceId: food.sourceId })
       .from(food)
-      .leftJoin(foodPref, isPrefOf(ctx))
+      .leftJoin(foodPref, prefsOf(ctx))
       .where(and(inArray(food.id, ids), visibleTo(ctx, food.householdId))),
     portionsOf(ctx, ids, reader),
   ]);
@@ -244,6 +244,30 @@ export async function getFoods(ctx: MemberCtx, ids: string[], reader: Reader = d
       { ...view, portions: portions.get(view.id) ?? [], canContent: canContentOf(sourceId) },
     ]),
   );
+}
+
+/**
+ * Makes everything that writes to the stock of these foods, or switches how they are tracked, wait for each
+ * other, and says how the household tracks them now. The lock is the row of the preferences, which is added
+ * if need be. A transaction locks all its foods in one call, see user-lock.ts.
+ */
+export async function lockFoods(tx: Transaction, ctx: MemberCtx, foodIds: string[]): Promise<Map<string, FoodView>> {
+  const ids = [...new Set(foodIds)];
+  if (ids.length === 0) return new Map();
+  const isAmong = and(sql`${food.id} = any(${sql.param(ids)}::uuid[])`, visibleTo(ctx, food.householdId));
+  await tx.execute(sql`
+    insert into ${foodPref} (household_id, food_id)
+    select ${ctx.householdId}::uuid, ${food.id} from ${food} where ${isAmong} order by ${food.id}
+    on conflict do nothing`);
+  const locked = await tx
+    .select(FOOD_VIEW)
+    .from(food)
+    .innerJoin(foodPref, prefsOf(ctx))
+    .where(isAmong)
+    .orderBy(food.id)
+    .for("no key update", { of: foodPref });
+  if (locked.length < ids.length) throw new NotFoundError();
+  return new Map(locked.map((view) => [view.id, view]));
 }
 
 async function portionsOf(ctx: MemberCtx, foodIds: string[], reader: Reader = db): Promise<Map<string, Portion[]>> {
@@ -293,7 +317,7 @@ export async function visibleFood(ctx: MemberCtx, foodId: string, executor: Exec
   return id;
 }
 
-const viewFields = {
+const FOOD_VIEW = {
   id: food.id,
   name: sql<string>`coalesce(${foodPref.displayName}, ${food.name})`,
   section: sql<Section>`coalesce(${foodPref.section}, ${food.section})`,
@@ -302,9 +326,10 @@ const viewFields = {
   per100g: { kcal: food.kcal, protein: food.protein, fat: food.fat, carbs: food.carbs },
   ownedByHousehold: sql<boolean>`${food.householdId} is not null`,
 };
-const isPrefOf = (ctx: MemberCtx) => and(eq(foodPref.foodId, food.id), eq(foodPref.householdId, ctx.householdId));
-const foodViews = (ctx: MemberCtx, reader: Reader = db) =>
-  reader.select(viewFields).from(food).leftJoin(foodPref, isPrefOf(ctx));
+
+const prefsOf = (ctx: MemberCtx) => and(eq(foodPref.foodId, food.id), eq(foodPref.householdId, ctx.householdId));
+
+const foodViews = (ctx: MemberCtx, reader: Reader = db) => reader.select(FOOD_VIEW).from(food).leftJoin(foodPref, prefsOf(ctx));
 
 function ownTerms(ctx: MemberCtx, foodId: string, names: string[]): (typeof foodTerm.$inferInsert)[] {
   // A name made only of words such as "roh" has no term, but can still be typed.
