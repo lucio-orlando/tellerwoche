@@ -19,9 +19,9 @@ const addressOf = ({ search, isAtHome }: Wanted) =>
   `/rezepte?${new URLSearchParams({ ...(isAtHome && { da: "1" }), ...(search && { suche: search }) })}`;
 
 /**
- * Searches after a short pause, and filters at once. Without JavaScript, the enter key and the link do it. Until
- * the next list is there, the address is still the old one, so what somebody wants is kept here: neither the
- * text nor the filter gets lost if both change on a slow connection.
+ * Searches after a short pause, and filters at once. Until the next list is there, the address is still the old
+ * one, so what somebody wants is kept here: neither the text nor the filter gets lost if both change on a slow
+ * connection.
  */
 export function RecipeSearch({ search, isAtHome }: Wanted) {
   const { t } = useI18n();
