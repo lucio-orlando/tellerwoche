@@ -1,14 +1,14 @@
 import { startsWithAmount } from "@/domain/ingredient-line";
 import { cut, tidyLines } from "./html";
 import { INGREDIENTS, MAX_TITLE, type RawRecipe, STEPS } from "./json-ld";
-import { parseServings } from "./servings";
+import { parseServings, statedServings } from "./servings";
 
 const INGREDIENTS_HEADING = /^(?:zutaten|ingredients|ingredientes)\b/i;
 const STEPS_HEADING =
   /^(?:zubereitung|anleitung|schritte|so geht|method|directions|instructions|preparation|steps|preparaci[oó]n|elaboraci[oó]n|instrucciones|pasos)/i;
 /** Longer lines are sentences that only start with the same word. */
 const MAX_HEADING = 40;
-const BULLET = /^[-–•*·▢□☐✓]\s*/;
+export const BULLET = /^[-–•*·▢□☐✓]\s*/;
 const STEP_NUMBER = /^\d{1,2}[.)]\s+/;
 /** Sentences end with a full stop, and few ingredients are this long. */
 const MIN_SENTENCE = 30;
@@ -21,7 +21,10 @@ export function readPlainText(text: string): RawRecipe | null {
   const lines = tidyLines(text);
   const heading = findHeading(lines, INGREDIENTS_HEADING);
   const stepsHeading = findHeading(lines, STEPS_HEADING);
-  const first = heading >= 0 ? heading + 1 : lines.findIndex((line, index) => index !== stepsHeading && isIngredient(line));
+  // "Für 4 Personen" often stands between the heading and the list.
+  const below = lines[heading + 1] ?? "";
+  const isServings = heading >= 0 && statedServings([below]).length > 0;
+  const first = heading >= 0 ? heading + (isServings ? 2 : 1) : lines.findIndex((line, index) => index !== stepsHeading && isIngredient(line));
   if (first < 0) return null;
   const end = stepsHeading >= first ? stepsHeading : first + lengthOfList(lines.slice(first));
   const ingredientLines = lines.slice(first, end).map((line) => line.replace(BULLET, "")).filter(Boolean);
@@ -29,7 +32,7 @@ export function readPlainText(text: string): RawRecipe | null {
 
   const introEnd = Math.min(...[heading, stepsHeading, first].filter((index) => index >= 0));
   const intro = lines.slice(0, introEnd);
-  const servings = [...intro.slice(1), lines[heading]].map(parseServings).find((count) => count !== null);
+  const servings = parseServings(lines[heading]) ?? statedServings(isServings ? [below] : intro)[0];
   const steps =
     stepsHeading < 0 ? lines.slice(end)
     : stepsHeading < first ? lines.slice(stepsHeading + 1, heading >= 0 ? heading : first)
@@ -49,7 +52,13 @@ export function readPlainText(text: string): RawRecipe | null {
 const findHeading = (lines: string[], heading: RegExp) =>
   lines.findIndex((line) => line.length <= MAX_HEADING && heading.test(line));
 
-const isIngredient = (line: string) => !isStep(line) && (BULLET.test(line) || startsWithAmount(line));
+/** Lines that also start with a number: "4.8", "35 Minuten", "350 kcal", "4 Personen", "128 Bewertungen". */
+const FACT =
+  /^[^\p{L}]*(?:$|min|std|stund|hours?|h |sek|sec|tage?|days?|kcal|kj|kalor|calor|person|port|raci|comensal|people|serving|bewert|stern|star|review|rating|komment|comment|valorac|opini|grad)/iu;
+
+/** Whether a line looks like an ingredient, also without a heading above it. */
+export const isIngredient = (line: string) =>
+  !isStep(line) && !FACT.test(line) && (BULLET.test(line) || startsWithAmount(line));
 
 const isStep = (line: string) => STEP_NUMBER.test(line) || (line.length >= MIN_SENTENCE && /[.!]$/.test(line));
 

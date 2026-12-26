@@ -46,6 +46,25 @@ export function parseServings(value: unknown): number | null {
   return bare[0] && bare.every(Boolean) ? middle(bare[0], false) : null;
 }
 
+const PEOPLE = String.raw`(?: ?(?:${PERSONS})\p{L}*| ${DESCRIBED})`;
+const FOR = "für|for|para|serves|feeds|sirve";
+/** All that a line says is for how many it is, as in "Für 4", "Serves 6", "4 Portionen" or "Portionen: 4". */
+const STATED = new RegExp(
+  String.raw`^(?:(?:${LEADS})[ .:(]+)*(?:(?:${FOR}|(?:${PERSONS})\p{L}*)[ :]+(?:ca\.? )?${NUMBERS}(?:${PEOPLE})?|${NUMBERS}${PEOPLE})[ .:)]*$`,
+  "iu",
+);
+/** "8 Personen haben das gekocht" says something else, but nobody cooks "für 4 Personen" by chance. */
+const FOR_PEOPLE = new RegExp(String.raw`(?<!\p{L})(?:${FOR}) (?:ca\.? )?${NUMBERS}${PEOPLE}`, "giu");
+
+/** All servings that a text states, line by line. A number alone is as likely a rating or a time. */
+export function statedServings(lines: string[]): number[] {
+  const stated = lines.flatMap((line) => {
+    const text = line.slice(0, 200);
+    return STATED.test(text) ? [text.replace(/[ .:)]+$/, "")] : (text.match(FOR_PEOPLE) ?? []);
+  });
+  return stated.map(parseServings).filter((count) => count !== null);
+}
+
 /** How the recipe says it, for the person who has to answer instead. Of several texts, the longest says most. */
 export function writtenServings(value: unknown): string | null {
   const [longest] = textsOf(value).sort((a, b) => b.length - a.length);

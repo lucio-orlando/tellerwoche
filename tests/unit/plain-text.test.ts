@@ -38,6 +38,33 @@ test.each([
   expect(readPlainText(text)).toMatchObject({ servings, ingredientLines, steps });
 });
 
+describe("the servings", () => {
+  const servingsOf = (intro: string, heading = "Zutaten") => readPlainText(`Lauchwähe\n${intro}\n${heading}\n500 g Lauch`)?.servings;
+  test.each([
+    ["a rating above the number of ratings", "4.5\n128 Bewertungen"],
+    ["a bare number", "4"],
+    ["people who cooked it", "8 Personen haben das gekocht"],
+    ["comments", "12 Kommentare\n5 Sterne"],
+    ["a time", "Zubereitungszeit: 35 Minuten"],
+  ])("are not %s", (_name, intro) => expect(servingsOf(intro)).toBeNull());
+
+  test.each([
+    ["Für 4 Personen", 4], ["Portionen: 6", 6], ["Serves 4", 4], ["Rezept für 4 Personen, ganz einfach.", 4], ["4 raciones", 4],
+  ])("are read in %j", (intro, count) => expect(servingsOf(intro)).toBe(count));
+
+  test("stand best in the heading of the ingredients", () => {
+    expect(servingsOf("Für 12 Personen\n4.5", "Zutaten für 4 Personen")).toBe(4);
+  });
+  test("can stand between the heading and the list, and are no ingredient", () => {
+    expect(readPlainText("Tee\nZutaten\nFür 2 Personen\n5 dl Wasser")).toMatchObject({ servings: 2, ingredientLines: ["5 dl Wasser"] });
+  });
+});
+
+test("without headings, facts about the recipe are no ingredients", () => {
+  const text = "Omelette\n4.8\n35 Bewertungen\n10 Minuten\n350 kcal\n3 Eier\n8 oz butter\nBraten bis sie fest ist, dann sofort servieren.";
+  expect(readPlainText(text)).toMatchObject({ ingredientLines: ["3 Eier", "8 oz butter"] });
+});
+
 describe("the title", () => {
   test.each([
     ["Zutaten\n3 Eier", ""],
