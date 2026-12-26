@@ -7,6 +7,7 @@ import { sumGrams } from "@/domain/grams";
 import type { PlannedLine } from "@/domain/planned";
 import { isCounted, pieceWeight } from "@/domain/shop-amount";
 import { countingOf, currentStock, STOCK_STATES, type Stock, switchesOf } from "@/domain/stock";
+import { fullNameOf } from "@/domain/wording";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import { type FoodView, getFoods, lockFoods, searchFoods, type WeighedFood } from "./foods";
@@ -21,6 +22,8 @@ import { gramsInput, knownFoods, type LedgerRow, ledgersOf, lockedStock, readSto
 /** A food with its stock. It holds only plain values, so it survives JSON unchanged. */
 export type PantryFood = Pick<FoodView, "id" | "name" | "section" | "tracking" | "regular"> &
   Pick<Stock, "grams" | "state"> & {
+    /** Helps to choose between similar foods, see `fullNameOf`. */
+    fullName: string | null;
     /** What one piece weighs, if the food is counted in pieces. */
     gramsPerPiece: number | null;
     /** People count its pieces however many there are. */
@@ -101,6 +104,7 @@ function withStock(food: WeighedFood, ledger: LedgerRow[], now: Date): PantryFoo
   const { grams, state, doubtful, confirmedAt } = currentStock(ledger, food, now);
   return {
     id, name, section, tracking, regular, grams, state,
+    fullName: fullNameOf(name, food.sourceName),
     gramsPerPiece: pieceWeight(portions),
     isCounted: isCounted(portions),
     isDoubtful: doubtful,

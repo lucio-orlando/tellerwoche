@@ -60,11 +60,11 @@ describe("the pantry", () => {
     const byName = Object.fromEntries((await getPantry(home)).map((item) => [item.name, item]));
     expect(byName).toEqual({
       Reis: {
-        id: rice, name: "Reis", section: "vorrat", tracking: "amount", regular: false, gramsPerPiece: null, isCounted: false, grams: 500, state: null,
+        id: rice, name: "Reis", section: "vorrat", tracking: "amount", regular: false, fullName: null, gramsPerPiece: null, isCounted: false, grams: 500, state: null,
         isDoubtful: false, isEstimate: false, confirmedAt: timeInZurich(TODAY, "12:00").toISOString(),
       },
       Milch: {
-        id: milk, name: "Milch", section: "milch_eier", tracking: "simple", regular: true, gramsPerPiece: null, isCounted: false, grams: 0, state: null,
+        id: milk, name: "Milch", section: "milch_eier", tracking: "simple", regular: true, fullName: null, gramsPerPiece: null, isCounted: false, grams: 0, state: null,
         isDoubtful: true, isEstimate: true, confirmedAt: null,
       },
     });

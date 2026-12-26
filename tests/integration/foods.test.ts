@@ -227,6 +227,7 @@ describe("searching", () => {
     const shared = { id, name: "Apfel", section: "gemuese_fruechte", tracking: "simple", regular: false };
     expect((await searchFoods(home, "Apfel"))[0]).toEqual({
       ...shared,
+      sourceName: "Apfel, roh",
       per100g: { kcal: 52, protein: 0.3, fat: 0.3, carbs: 11.6 },
       ownedByHousehold: false,
     });
@@ -241,7 +242,7 @@ describe("searching", () => {
   test("own foods are found by their household only", async () => {
     const id = await createFood(home, { name: " Eiweissriegel Vanille ", section: "snacks", per100g: BAR });
     expect((await searchFoods(home, "eiweissr"))[0]).toEqual({
-      id, name: "Eiweissriegel Vanille", section: "snacks", tracking: "simple", regular: false, per100g: BAR, ownedByHousehold: true,
+      id, name: "Eiweissriegel Vanille", sourceName: null, section: "snacks", tracking: "simple", regular: false, per100g: BAR, ownedByHousehold: true,
     });
     expect((await searchFoods(neighbours, "eiweissriegel vanille")).some((view) => view.id === id)).toBe(false);
   });

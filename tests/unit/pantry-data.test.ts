@@ -10,7 +10,7 @@ import type { PantryDetails, PantryFood } from "@/server/pantry";
 
 const de = { locale: "de-CH", t: messages["de-CH"] } as const;
 const food = (name: string, more: Partial<PantryFood> = {}): PantryFood => ({
-  id: name, name, section: "vorrat", tracking: "amount", regular: false, grams: 500, state: null, gramsPerPiece: null, isCounted: false,
+  id: name, name, fullName: null, section: "vorrat", tracking: "amount", regular: false, grams: 500, state: null, gramsPerPiece: null, isCounted: false,
   isDoubtful: false, isEstimate: false, confirmedAt: "2026-12-26T12:00:00.000Z", ...more,
 });
 const simple = (name: string, state: PantryFood["state"], more: Partial<PantryFood> = {}) =>

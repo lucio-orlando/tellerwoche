@@ -33,7 +33,7 @@ const inList = (page: Page, name: RegExp) => sheet(page).getByRole("list").last(
 /** Two recipes stand out: one with everything, and one with all but the eggs that nobody can weigh. */
 async function fillWithLeek() {
   await fillPantry(kitchen.ctx);
-  await fillPantry(kitchen.ctx, { Lauch: { is: 900 }, "Kuchenteig, Vollkorn (mit Butter), ungebacken": { is: 270 } });
+  await fillPantry(kitchen.ctx, { Lauch: { is: 900 }, "Vollkorn-Kuchenteig mit Butter": { is: 270 } });
 }
 
 /** Holds back the suggestions until `answer` is called. */
@@ -83,7 +83,7 @@ test("without stock and goals, the choice is as it was", async ({ page }) => {
 });
 
 test("who eats and which meal is changed counts", async ({ page }) => {
-  await fillPantry(kitchen.ctx, { Teigwaren: { is: 160 }, Kartoffel: { is: 150 }, Zwiebel: { is: 100 }, "Apfelmus, ungezuckert (Konserve)": { is: "have" } });
+  await fillPantry(kitchen.ctx, { Teigwaren: { is: 160 }, Kartoffel: { is: 150 }, Zwiebel: { is: 100 }, "Apfelmus, ungezuckert": { is: "have" } });
   const eaters = [kitchen.anna, kitchen.beat];
   await saveMeal(kitchen.ctx, { type: "recipe", date: monday, slot: "abendessen", recipeId: recipes.suppe, eaters, guests: 0, servingsToCook: 2 });
   await openMonday(page);

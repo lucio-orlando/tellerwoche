@@ -62,6 +62,11 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
               <span className={isThere ? "tabular-nums" : "font-semibold text-enamel"}>{isThere ? stockText(food, i18n) : t.stock.enter}</span>
             )}
           </span>
+          {isNew && food.fullName && (
+            <span lang="de" className="block text-sm text-muted">
+              {food.fullName}
+            </span>
+          )}
           {doubt && <span className="block text-sm text-pretty text-muted">{doubt}</span>}
         </span>
         {/* Between the name and the three buttons, it would point at them. */}

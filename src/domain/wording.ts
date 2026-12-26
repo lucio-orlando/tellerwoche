@@ -29,6 +29,16 @@ export function pieceNames(line: string, food: string | null): PieceNames {
   return { one: food ?? (isPlural ? null : word), many: isPlural ? word : null };
 }
 
+/** Raw and dry goes without saying, and so do remarks on how the values were found. */
+const IMPLIED = /\s*\((?:ohne Zu|Durchschnitt|Mittelwert)[^)]*\)|\b(?:roh|trocken)\b/g;
+
+/** The whole name of a food in the source, for whoever chooses between similar ones. Null if the short one says as much. */
+export function fullNameOf(name: string, sourceName: string | null): string | null {
+  if (!sourceName) return null;
+  const short = withoutUmlauts(name.toLowerCase());
+  return wordsOf(sourceName.replace(IMPLIED, "")).every((word) => short.includes(word)) ? null : sourceName;
+}
+
 const plainWordsOf = (text: string) => wordingOf(text).split(" ").filter(Boolean);
 const wordsOf = (text: string) => plainWordsOf(text).map(withoutUmlauts);
 

@@ -29,6 +29,8 @@ import { assertListLocked } from "./user-lock";
 export type FoodView = {
   id: string;
   name: string;
+  /** What the source calls it. Null for foods of our own or of the household. */
+  sourceName: string | null;
   section: Section;
   tracking: Tracking;
   regular: boolean;
@@ -358,6 +360,8 @@ export async function visibleFood(ctx: MemberCtx, foodId: string, executor: Exec
 const FOOD_VIEW = {
   id: food.id,
   name: sql<string>`coalesce(${foodPref.displayName}, ${food.name})`,
+  // Below 0, it is the name of the food that ours takes its values from.
+  sourceName: sql<string | null>`case when ${food.sourceId} > 0 then ${food.sourceName} end`,
   section: sql<Section>`coalesce(${foodPref.section}, ${food.section})`,
   tracking: sql<Tracking>`coalesce(${foodPref.tracking}, ${food.tracking})`,
   regular: sql<boolean>`coalesce(${foodPref.regular}, false)`,

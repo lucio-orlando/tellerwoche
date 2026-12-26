@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { pieceNames, saysMore } from "@/domain/wording";
+import { fullNameOf, pieceNames, saysMore } from "@/domain/wording";
 
 describe("whether a line says more than its amount and its food", () => {
   test.each([
@@ -10,7 +10,7 @@ describe("whether a line says more than its amount and its food", () => {
     ["zwei Zwiebeln", "Zwiebel"],
     ["200 bis 300 g Lauch", "Lauch"],
     ["3 tbsp of Olivenöl", "Olivenöl"],
-    ["180 g Rahm", "Rahm, Durchschnitt"],
+    ["180 g Rahm", "Rahm (Durchschnitt)"],
     ["300 g rote Linsen", "Rote Linsen"],
     ["200g Mehl", "Mehl"],
     ["½ TL Salz", "Salz"],
@@ -70,4 +70,17 @@ describe("what pieces of a food are called", () => {
   ])("%s as %s", (line, food, expected) => {
     expect(pieceNames(line, food)).toEqual(expected);
   });
+});
+
+describe("what the source says about a food beyond its short name", () => {
+  test.each([
+    ["Kuchenteig", "Kuchenteig (mit pflanzlichem Fett), ungebacken"],
+    ["Lachs", "Lachs, Zucht, roh"],
+    ["Pelati", "Tomate, geschält (Konserve)"],
+  ])("%s is explained", (name, source) => expect(fullNameOf(name, source)).toBe(source));
+
+  test.each([
+    ["Lauch", "Lauch, roh"], ["Rahm (Durchschnitt)", "Rahm (Durchschnitt)"], ["Spätzli gebraten", "Spätzli gebraten (ohne Zugabe von Fett und Salz)"],
+    ["Bifidus-Joghurt, nature", "Joghurt Bifidus, nature"], ["Omas Granola", null],
+  ])("%s says everything", (name, source) => expect(fullNameOf(name, source)).toBeNull());
 });

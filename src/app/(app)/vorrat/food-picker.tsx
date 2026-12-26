@@ -61,6 +61,7 @@ export function FoodPicker({ chosen, suggested, onChoose }: FoodPickerProps) {
                 className="min-h-12 w-full px-3 py-2 text-left font-medium -outline-offset-4 hover:bg-enamel-soft"
               >
                 {food.name}
+                {food.fullName && <span className="block text-sm font-normal text-muted">{food.fullName}</span>}
               </button>
             </li>
           ))}

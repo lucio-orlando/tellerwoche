@@ -54,13 +54,13 @@ test("from the plan to a full bag", async ({ page }) => {
 
 test("a food without an amount says how much the plan needs, in the quick check as well", async ({ page }) => {
   await page.goto(`/einkauf/check?bis=${sunday}`);
-  const question = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Rahm, Durchschnitt" }) });
+  const question = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Rahm (Durchschnitt)" }) });
   await expect(question).toContainText(/Gebraucht: \d+\sg/);
   await openList(page);
   await expect(line(page, "Rahm")).toContainText(/Ca\.\s\d+\sg für Kürbissuppe/);
   await line(page, "Rahm").click();
-  await saved("Rahm, Durchschnitt", "bought");
-  expect((await itemNamed(kitchen.ctx, "Rahm, Durchschnitt")).grams).toBeNull();
+  await saved("Rahm (Durchschnitt)", "bought");
+  expect((await itemNamed(kitchen.ctx, "Rahm (Durchschnitt)")).grams).toBeNull();
 });
 
 test("a larger package takes two taps, and can be corrected", async ({ page }) => {

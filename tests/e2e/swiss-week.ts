@@ -16,7 +16,7 @@ type Dish = { title: string; servings: number | null; picture?: keyof typeof DIS
 const COOKBOOK = {
   magronen: {
     title: "Älplermagronen mit Apfelmus", servings: 4, picture: "pasta",
-    grams: { Teigwaren: 320, Kartoffel: 300, Greyerzer: 160, "Rahm, Durchschnitt": 150, Zwiebel: 200, "Apfelmus, ungezuckert (Konserve)": 400 },
+    grams: { Teigwaren: 320, Kartoffel: 300, Greyerzer: 160, "Rahm (Durchschnitt)": 150, Zwiebel: 200, "Apfelmus, ungezuckert": 400 },
   },
   curry: {
     title: "Pouletcurry mit Kokosmilch", servings: 4, picture: "curry",
@@ -28,20 +28,20 @@ const COOKBOOK = {
   },
   waehe: {
     title: "Lauchwähe mit Greyerzer", servings: 4, picture: "tart",
-    grams: { Lauch: 600, "Kuchenteig, Vollkorn (mit Butter), ungebacken": 270, Greyerzer: 150, "Rahm, Durchschnitt": 180 },
+    grams: { Lauch: 600, "Vollkorn-Kuchenteig mit Butter": 270, Greyerzer: 150, "Rahm (Durchschnitt)": 180 },
     unread: ["2 Eier von Nachbars Hühnern"],
   },
   muesli: {
     title: "Birchermüesli mit Beeren", servings: 2, picture: "oats",
-    grams: { Haferflocken: 100, "Joghurt Bifidus, nature": 300, Apfel: 200, Heidelbeere: 100, Haselnuss: 20 },
+    grams: { Haferflocken: 100, "Bifidus-Joghurt": 300, Apfel: 200, Heidelbeere: 100, Haselnuss: 20 },
   },
   lachs: {
     title: "Lachs aus dem Ofen mit Gemüse", servings: 2, picture: "salmon",
-    grams: { "Lachs, Zucht": 300, Broccoli: 300, Süsskartoffel: 400, Olivenöl: 15 },
+    grams: { "Lachs": 300, Broccoli: 300, Süsskartoffel: 400, Olivenöl: 15 },
   },
   stroganoff: {
     title: "Rindsgeschnetzeltes Stroganoff mit Spätzli", servings: 4, picture: "stew",
-    grams: { Rindsgeschnetzeltes: 600, "Spätzli, gekocht": 700, Champignon: 300, Sauerrahm: 180, Zwiebel: 120, Butter: 20 },
+    grams: { Rindsgeschnetzeltes: 600, "Spätzli": 700, Champignon: 300, Sauerrahm: 180, Zwiebel: 120, Butter: 20 },
   },
   ofengemuese: {
     title: "Ofengemüse mit Feta und Kichererbsen", servings: 4, picture: "roast",
@@ -49,7 +49,7 @@ const COOKBOOK = {
   },
   suppe: {
     title: "Kürbissuppe mit Ruchbrot", servings: 4, picture: "soup",
-    grams: { Kürbis: 1000, Kartoffel: 300, Zwiebel: 120, "Rahm, Durchschnitt": 100, Ruchbrot: 320 },
+    grams: { Kürbis: 1000, Kartoffel: 300, Zwiebel: 120, "Rahm (Durchschnitt)": 100, Ruchbrot: 320 },
   },
   schnitten: { title: "Omas Käseschnitten", servings: null, grams: { Ruchbrot: 300, Greyerzer: 250 } },
 } satisfies Record<string, Dish>;

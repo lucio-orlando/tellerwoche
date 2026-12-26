@@ -23,7 +23,7 @@ test.beforeEach(async () => {
   const { ctx, anna, beat, mia } = await createKitchen();
   const recipes = await cookbook(ctx);
   await fillPantry(ctx);
-  await fillPantry(ctx, { Zwiebel: { is: 0 }, Lauch: { is: 900 }, "Kuchenteig, Vollkorn (mit Butter), ungebacken": { is: 270 } });
+  await fillPantry(ctx, { Zwiebel: { is: 0 }, Lauch: { is: 900 }, "Vollkorn-Kuchenteig mit Butter": { is: 270 } });
   await db`update person set goal_kcal = 700, goals_visible = true`;
   await saveMeal(ctx, { type: "recipe", date: addDays(todayInZurich(), -40), slot: "abendessen", recipeId: recipes.waehe, eaters: [anna, beat, mia], guests: 0, servingsToCook: 3 });
   // Without lunch, nobody can say how the day will end.

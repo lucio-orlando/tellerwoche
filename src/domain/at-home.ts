@@ -96,7 +96,7 @@ const isAssumed = (food: KitchenFood | undefined): boolean =>
   food?.tracking === "simple" && (food.section === "gewuerze_oel" || hasNoValues(food.per100g));
 
 /**
- * "Rahm, Durchschnitt" is how the source of the values calls it, and nobody else does. A name stays whole if
+ * "Rahm (Durchschnitt)" is how the source of the values calls it, and nobody else does. A name stays whole if
  * another one of these would be shortened to the same.
  */
 export function inShort(names: Iterable<string>): (name: string) => string {

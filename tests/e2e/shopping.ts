@@ -21,7 +21,7 @@ export async function planShopping(kitchen: Awaited<ReturnType<typeof createKitc
   await planWeek(kitchen, await cookbook(ctx), monday);
   await seen(ctx, "Reis", { grams: 120 }, 0);
   await seen(ctx, "Kartoffel", { grams: 600 }, 9);
-  await seen(ctx, "Rahm, Durchschnitt", { state: "have" }, 8);
+  await seen(ctx, "Rahm (Durchschnitt)", { state: "have" }, 8);
   await seen(ctx, "Greyerzer", { state: "low" }, 1);
   await updateFoodPrefs(ctx, await foodNamed("Butter"), { regular: true });
 }

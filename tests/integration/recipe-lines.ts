@@ -130,7 +130,7 @@ Butter 125 g                                          | 125 g Butter            
 150 g rote Linsen                                     | 150 g rote Linse           | 150 g Rote Linsen                   |   150 |  488 | asks
 150 g Couscous                                        | 150 g Couscous             | 150 g Couscous                      |   150 |  521 | sure
 500 g Gnocchi                                         | 500 g Gnocchi              | 500 g Kartoffelgnocchi, gekocht     |   500 |  885 | asks
-250 g Spätzli                                         | 250 g Spätzli              | 250 g Spätzli, gekocht              |   250 |  365 | asks
+250 g Spätzli                                         | 250 g Spätzli              | 250 g Spätzli                       |   250 |  365 | sure
 500 g Spinat, tiefgekühlt                             | 500 g Spinat               | 500 g Spinat                        |   500 |  125 | asks
 200 g TK-Erbsen                                       | 200 g Erbse                | 200 g Erbse, grün, tiefgekühlt      |   200 |  162 | asks
 100 g dunkle Schokolade                               | 100 g dunkle Schokolade    | 100 g Dunkle Schokolade             |   100 |  537 | sure
