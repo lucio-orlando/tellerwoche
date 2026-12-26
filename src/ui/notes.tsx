@@ -47,13 +47,15 @@ export const NOTE = "pointer-events-auto mb-3 shrink-0 animate-rise rounded-cont
  */
 function useRoomFor(box: RefObject<HTMLElement | null>) {
   useEffect(() => {
+    // The ref is empty once the notes are gone, and the browser can measure them once more before this is cleared up.
+    const view = box.current!;
     const { style } = document.documentElement;
     const observer = new ResizeObserver(() => {
-      const { height, top } = box.current!.getBoundingClientRect();
+      const { height, top } = view.getBoundingClientRect();
       style.setProperty("--notes", `${height}px`);
       style.scrollPaddingBottom = height > 0 ? `${innerHeight - top}px` : "";
     });
-    observer.observe(box.current!);
+    observer.observe(view);
     return () => {
       observer.disconnect();
       style.removeProperty("--notes");
@@ -65,17 +67,17 @@ function useRoomFor(box: RefObject<HTMLElement | null>) {
 /** What is new must not stay below the edge because older notes need all the room. */
 function useNewestInSight(box: RefObject<HTMLElement | null>) {
   useEffect(() => {
+    const view = box.current!;
     const observer = new MutationObserver((changes) => {
       const added = changes.flatMap(({ addedNodes }) => [...addedNodes]).findLast((node) => node instanceof HTMLElement);
       if (!added) return;
-      const view = box.current!;
       const top = topIn(view, added);
       const below = top + added.offsetHeight - view.scrollTop - view.clientHeight;
       // Of one that is too long, the beginning.
       if (below > 0) view.scrollTop += Math.min(below, top - view.scrollTop);
       else if (top < view.scrollTop) view.scrollTop = top;
     });
-    observer.observe(box.current!, { childList: true, subtree: true });
+    observer.observe(view, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [box]);
 }

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { mondayOf, todayInZurich } from "@/domain/dates";
 import { messages } from "@/messages";
-import { signIn } from "./household";
+import { signIn, signOut } from "./household";
 import { fillPantry } from "./pantry";
 import { createKitchen } from "./recipes";
 import { scanPage, UNKNOWN } from "./scan-page";
@@ -217,4 +217,32 @@ test("the page that the server has sent stays, and is not drawn a second time", 
   await page.goto("/vorrat");
   await row(page, "Milch").getByRole("button", { name: "Da", exact: true }).click();
   await expect(page.locator("main h1")).toHaveAttribute("data-sent", "yes");
+});
+
+test("signing out is no fault for the notes, which are measured once more as they go", async ({ page }) => {
+  await createKitchen();
+  const faults: string[] = [];
+  page.on("pageerror", ({ message }) => faults.push(message));
+  // As if the browser always drew the page right after the notes are gone, and before React has cleared up.
+  await page.addInitScript(() => {
+    window.ResizeObserver = class extends ResizeObserver {
+      constructor(private measure: ResizeObserverCallback) {
+        super(measure);
+      }
+      observe(element: Element) {
+        super.observe(element);
+        const leaving = new MutationObserver(() => {
+          if (element.isConnected) return;
+          leaving.disconnect();
+          this.measure([], this);
+        });
+        leaving.observe(document, { childList: true, subtree: true });
+      }
+    };
+  });
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  await signOut({ page, t });
+  await expect(page.getByLabel(t.fields.email)).toBeVisible();
+  expect(faults).toEqual([]);
 });
