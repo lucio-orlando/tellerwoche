@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { messages } from "@/messages";
+import { createHousehold } from "./household";
+
+// Without one, the login leads to the setup.
+test.beforeEach(async () => void (await createHousehold()));
 
 test("the language can be changed while a form is being filled in", async ({ page }) => {
   await page.goto("/login");
