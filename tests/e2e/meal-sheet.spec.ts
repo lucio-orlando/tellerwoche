@@ -666,15 +666,22 @@ test("whoever is signed out meanwhile comes to the login", async ({ page }) => {
   await expect(page).toHaveURL("/login");
 });
 
-test("whoever is signed out while planning comes to the login", async ({ page }) => {
+test("whoever is signed out while planning can sign in beside it, and goes on", async ({ page, context }) => {
   await cook();
   await page.goto(weekUrl);
   await dish(page).click();
   await press(sheet(page), t.plan.moreGuests);
   await db`delete from session`;
   await press(sheet(page), t.actions.save);
-  await expect(page).toHaveURL("/login");
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.signedOut);
+  const opening = context.waitForEvent("page");
+  await sheet(page).getByRole("link", { name: t.login.newTab }).click();
+  const beside = await opening;
+  await signIn({ page: beside, t });
+  await expect(beside).toHaveURL("/");
+  await press(sheet(page), t.actions.save);
   await isClosed(page);
+  await expect(dish(page)).toContainText("1 Gast");
 });
 
 test("without a connection, nothing that was changed is lost", async ({ page }) => {
@@ -713,6 +720,38 @@ test("an answer that never comes keeps nobody waiting, and a new meal is there o
   await isClosed(page);
   await expect(dish(page)).toContainText("2 Gäste");
   expect(await db`select guests, version from planned_meal`).toEqual([{ guests: 2, version: 2 }]);
+});
+
+test("after an answer that never came, what was changed stays, also without a connection or a session", async ({ page, context }) => {
+  await cook();
+  await page.goto(weekUrl);
+  await dish(page).click();
+  await press(sheet(page), t.plan.moreGuests);
+  const isKept = async (error: string) => {
+    await expect(sheet(page).getByRole("alert")).toHaveText(error, { timeout: 15_000 });
+    await expect(group(page, t.plan.guests)).toContainText("1");
+  };
+  // The first one hangs, and while somebody waits, the connection breaks.
+  await page.route("**/*", (route) => (route.request().method() === "POST" ? undefined : route.fallback()));
+  await press(sheet(page), t.actions.save);
+  await context.setOffline(true);
+  await isKept(t.errors.unconfirmed);
+  await page.unroute("**/*");
+  await press(sheet(page), t.actions.save);
+  await isKept(t.errors.unconfirmed);
+
+  await context.setOffline(false);
+  await page.route("**/*", (route) => (route.request().method() === "POST" ? undefined : route.fallback()));
+  await press(sheet(page), t.actions.save);
+  await expect(sheet(page).getByRole("button", { name: t.plan.pending })).toBeVisible();
+  await db`delete from session`;
+  await context.clearCookies({ name: /access_token/ });
+  const asked = page.waitForResponse("**/api/session", { timeout: 15_000 });
+  await isKept(t.errors.unconfirmed);
+  expect((await asked).status()).toBe(401);
+  await page.unroute("**/*");
+  await press(sheet(page), t.actions.save);
+  await isKept(t.errors.signedOut);
 });
 
 test("after an answer that never came, the sheet can be closed", async ({ page }) => {

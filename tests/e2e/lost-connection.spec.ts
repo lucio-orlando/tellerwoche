@@ -41,6 +41,12 @@ test("a recipe written by hand survives a lost connection", async ({ page }) => 
   expect(await db`select title from recipe`).toMatchObject([{ title: "Fladen" }]);
 });
 
+/** Somebody ends it on another device. */
+async function endSession(page: Page) {
+  await db`delete from session`;
+  await page.context().clearCookies({ name: /access_token/ });
+}
+
 /** The server gets what the next press sends, but its answer is lost on the way. */
 async function loseNextAnswer(page: Page) {
   let isLost = false;
@@ -179,6 +185,32 @@ test("a form whose answer does not come says so, and can be sent again or wait o
   expect(await db`select id from recipe_ingredient where original_line = '2 Eier'`).toHaveLength(1);
 });
 
+test("pressing again keeps what was typed, also without a connection or a session", async ({ page }) => {
+  await arrive(page);
+  await page.goto("/rezepte/neu/selbst");
+  const typed = { title: "Fladen", ingredients: "1 Ei\n2 dl Milch" };
+  const submit = page.getByRole("button", { name: t.recipeForm.submit });
+  const isKept = async (error: string) => {
+    await expect(page.locator("main").getByRole("alert")).toHaveText(error);
+    for (const [name, value] of Object.entries(typed)) await expect(page.getByLabel(t.recipeForm[name as keyof typeof typed])).toHaveValue(value);
+  };
+  for (const [name, value] of Object.entries(typed)) await page.getByLabel(t.recipeForm[name as keyof typeof typed]).fill(value);
+  await holdNextAnswer(page);
+  await submit.click();
+  await expect(page.getByText(t.late.form)).toBeVisible(LATE);
+  await page.context().setOffline(true);
+  await submit.click();
+  await isKept(t.errors.noConnection);
+  await page.context().setOffline(false);
+
+  await holdNextAnswer(page);
+  await submit.click();
+  await expect(page.getByText(t.late.form)).toBeVisible(LATE);
+  await endSession(page);
+  await submit.click();
+  await isKept(t.errors.signedOut);
+});
+
 test("a second try that gets no answer either is waited for like the first, and a third adds nothing", async ({ page }) => {
   const id = await importRecipe(kitchen.ctx, LEEK_PIE);
   await arrive(page);
@@ -262,11 +294,6 @@ test("so do the settings, and the login keeps everything but the password", asyn
 test("a recipe survives a session that has ended meanwhile", async ({ page }) => {
   const id = await importRecipe(kitchen.ctx, LEEK_PIE);
   await arrive(page);
-  /** Somebody ends it on another device. */
-  const endSession = async () => {
-    await db`delete from session`;
-    await page.context().clearCookies({ name: /access_token/ });
-  };
   const signInBeside = async () => {
     const opening = page.waitForEvent("popup");
     await page.getByRole("link", { name: t.login.newTab }).click();
@@ -278,7 +305,7 @@ test("a recipe survives a session that has ended meanwhile", async ({ page }) =>
   await page.goto("/rezepte/neu/selbst");
   await page.getByLabel(t.recipeForm.title).fill("Fladen");
   await page.getByLabel(t.recipeForm.ingredients).fill("400 g Mehl\nSalz");
-  await endSession();
+  await endSession(page);
   await page.getByRole("button", { name: t.recipeForm.submit }).click();
   await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.signedOut);
   await expect(page.getByLabel(t.recipeForm.title)).toHaveValue("Fladen");
@@ -289,7 +316,7 @@ test("a recipe survives a session that has ended meanwhile", async ({ page }) =>
 
   await page.goto(`/rezepte/${id}/bearbeiten`);
   await page.getByLabel(t.recipeForm.title).fill("Lauchkuchen");
-  await endSession();
+  await endSession(page);
   await page.getByRole("button", { name: t.actions.save }).click();
   await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.signedOut);
   await signInBeside();

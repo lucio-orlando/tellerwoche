@@ -3,14 +3,13 @@
 import { useRef, useState } from "react";
 import { PATIENCE_MS } from "@/client/patiently";
 import type { FormAction, FormState } from "./form-state";
-import { useFreeRouter } from "./use-free-router";
+import { freeRouter } from "./free-router";
 
 /**
  * Notices when the answer of an action takes too long. It still counts whenever it comes, until `giveUp` makes room
  * for another try. The request itself goes on even then, as it may be on its way through a weak connection.
  */
 export function usePatience<S extends FormState>(action: FormAction<S>) {
-  const freeRouter = useFreeRouter();
   const [isLate, setIsLate] = useState(false);
   const stopWaiting = useRef<() => void>(null);
 

@@ -281,6 +281,7 @@ const WITHOUT_IDS = {
   ],
   "ends the session of whoever asks": ["app/(app)/actions signOutAction"],
   "says only whether the database answers": ["app/api/health/route GET"],
+  "says only whether whoever asks is signed in": ["app/api/session/route GET"],
 };
 
 test("every route and every server action is in one of these tables", async () => {

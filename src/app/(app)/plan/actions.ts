@@ -7,7 +7,7 @@ import { sentJson } from "@/forms/sent-json";
 import { readGrams } from "@/forms/typed-number";
 import { MEAL_STATUSES } from "@/domain/meal";
 import type { ErrorCode } from "@/messages";
-import { type MemberCtx, requireMember } from "@/server/ctx";
+import { currentMember, type MemberCtx } from "@/server/ctx";
 import { LeftoverMovedError } from "@/server/dishes";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { correctMeal, saveNewMeal } from "@/server/correct-meal";
@@ -37,8 +37,11 @@ const sentMeal = sentJson(MAX_LENGTH).pipe(
   }),
 );
 
+// What was changed in the sheet is not saved yet. So whoever is signed out keeps it, instead of coming to the login.
+
 export async function saveMealAction(_previous: MealState, form: FormData): Promise<MealState> {
-  const ctx = await requireMember();
+  const ctx = await currentMember();
+  if (!ctx) return { error: "signedOut" };
   return answer<MealState>(async () => {
     const { gramsByPerson, newId = "", isAgain = false, ...meal } = sentMeal.parse(text(form, "meal"));
     const grams = gramsByPerson && Object.fromEntries(Object.entries(gramsByPerson).map(([id, typed]) => [id, readGrams(typed)]));
@@ -80,7 +83,8 @@ function inputErrorOf(error: z.ZodError): ErrorCode {
 }
 
 export async function deleteMealAction(_previous: MealState, form: FormData): Promise<MealState> {
-  const ctx = await requireMember();
+  const ctx = await currentMember();
+  if (!ctx) return { error: "signedOut" };
   return answer<MealState>(async () => {
     const id = text(form, "id");
     try {
@@ -104,7 +108,8 @@ async function refused(ctx: MemberCtx, id: string, error: unknown): Promise<Meal
 
 /** Cooked, skipped or only planned again. `stored` is the meal as it is then. */
 export async function markMealAction(_previous: MealState, form: FormData): Promise<MealState> {
-  const ctx = await requireMember();
+  const ctx = await currentMember();
+  if (!ctx) return { error: "signedOut" };
   return answer<MealState>(async () => {
     const id = text(form, "id");
     const status = z.enum(MEAL_STATUSES).parse(text(form, "status"));

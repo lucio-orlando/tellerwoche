@@ -203,6 +203,7 @@ describe("public sign-up is closed", () => {
     // These screens hold what was typed themselves, and only need to know.
     const saysSo = [
       "undoAction", "setTrackingAction", "setRegularAction", "saveSectionsAction", "changeProductAction", "changeOwnFoodAction", "removeOwnFoodAction", "setWeightAction", "deleteAllWeightsAction",
+      "saveMealAction", "deleteMealAction", "markMealAction",
     ];
     const returned: string[] = [];
     for await (const file of serverActionFiles()) {

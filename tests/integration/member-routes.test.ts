@@ -46,8 +46,8 @@ const ROUTES: Record<string, Refusals> = {
   "app/api/shopping/route GET": quiet,
   "app/api/shopping/route POST": { ...quiet, tooLarge: [50_000, invalid] },
 };
-/** The first is for everybody. To visitors, the others only say that there is no such picture. */
-const OTHERS = ["app/api/health/route GET", "app/bilder/[id]/klein/route GET", "app/bilder/[id]/route GET"];
+/** The first is for everybody. The second is the same for whoever is signed in. To visitors, the others only say that there is no such picture. */
+const OTHERS = ["app/api/health/route GET", "app/api/session/route GET", "app/bilder/[id]/klein/route GET", "app/bilder/[id]/route GET"];
 
 type Ask = { by?: Browser; person?: string; length?: number | null };
 async function ask(name: string, { by = browser, person = anna.personId, length = 2 }: Ask): Promise<[status: number, body: unknown]> {

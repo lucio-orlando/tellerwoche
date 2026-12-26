@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { isPlannable, type MealStatus } from "@/domain/meal";
 import { leftoverAvailable } from "@/domain/portions";
 import { useFocusOnAnswer } from "@/forms/action-form";
+import { LoginBeside } from "@/forms/login-beside";
 import { useTimedAction } from "@/forms/use-timed-action";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
@@ -242,6 +243,7 @@ export function EditStep({
       </SheetBody>
       <SheetFooter>
         {state.error && !state.stored && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}
+        {state.error === "signedOut" && !isBusy && <LoginBeside />}
         {/* Here, where it is in view while somebody changes something further up. */}
         <p aria-live="polite" className="text-sm empty:absolute">
           {!(state.error && state.stored !== undefined) && effectOf({ meal, plan, isOtherPlan, isPlannedAgain }, i18n)}

@@ -4,11 +4,11 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { ErrorCode } from "@/messages";
-import { buttonClass } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import type { FormAction, FormState } from "./form-state";
 import { LateNote } from "./late-note";
+import { LoginBeside } from "./login-beside";
 import { useFormAction } from "./use-form-action";
 
 /** Errors that belong to one field, by the field's name. All others are about the whole form. */
@@ -70,11 +70,7 @@ export function FormBody({ state, initial, pending, isLate = false, submit, chil
   return (
     <div ref={body} className="grid gap-5">
       {error && !isShownAtField && <FormMessage tone="error">{message}</FormMessage>}
-      {error === "signedOut" && (
-        <a href="/login" target="_blank" rel="noopener" className={buttonClass("secondary")}>
-          {t.login.newTab}
-        </a>
-      )}
+      {error === "signedOut" && <LoginBeside />}
       {success && <FormMessage tone="success">{t.success[success]}</FormMessage>}
       {fields}
       <PendingButton type="submit" pending={pending}>

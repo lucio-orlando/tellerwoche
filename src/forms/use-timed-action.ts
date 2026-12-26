@@ -1,7 +1,8 @@
-import { unstable_rethrow } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
+import { askServer } from "@/client/ask-server";
 import { PATIENCE_MS } from "@/client/patiently";
 import type { FormAction, FormState } from "./form-state";
-import { useFreeRouter } from "./use-free-router";
+import { freeRouter } from "./free-router";
 
 /**
  * Runs a server action with the given fields, and waits for its answer for ten seconds at most. What was typed
@@ -11,7 +12,9 @@ import { useFreeRouter } from "./use-free-router";
  * Not as an action of React: that would stay pending as long as the router waits for an answer that never comes.
  */
 export function useTimedAction() {
-  const freeRouter = useFreeRouter();
+  const router = useRouter();
+  /** Brings what is stored by now, but only if that works: otherwise, the page would be gone, with all that was typed. */
+  const lookAgain = () => askServer("/api/session").then(({ ok }) => ok && router.refresh(), () => {});
   return async <S extends FormState>(action: FormAction<S>, fields: Record<string, string>): Promise<S | FormState | "leaving"> => {
     const form = new FormData();
     for (const [name, value] of Object.entries(fields)) form.set(name, value);
@@ -19,6 +22,7 @@ export function useTimedAction() {
     if (answer === "leaving") return answer;
     if (answer !== "late") return answer.error === "unavailable" ? { ...answer, error: "unconfirmed" } : answer;
     freeRouter();
+    void lookAgain();
     return { error: "unconfirmed" };
   };
 }
