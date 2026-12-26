@@ -140,6 +140,30 @@ describe("a line without a food or weight", () => {
   });
 });
 
+describe("two lines of one meal with the same text, for foods of different sections", () => {
+  const [bread, spice]: Wanted[] = [{ ...line("2 davon", "m1"), section: "brot" }, { ...line("2 davon", "m1"), section: "gewuerze_oel" }];
+
+  test("do not change places, whatever IDs they have got", () => {
+    for (const [one, other] of [["i1", "i2"], ["i2", "i1"]] as const) {
+      expect(mergeItems([item(one, bread), item(other, spice)], [bread, spice])).toEqual(NOTHING);
+    }
+  });
+
+  test("leave the other one open when one is settled, on this list or an earlier one", () => {
+    for (const [done, left] of [[bread, spice], [spice, bread]] as const) {
+      const [settled, open] = [item("i1", done, { state: "bought" }), item("i2", left)];
+      expect(mergeItems([settled, open], [bread, spice])).toEqual(NOTHING);
+      expect(mergeItems([open], [bread, spice], [settled])).toEqual(NOTHING);
+    }
+  });
+
+  test("still follow a food that has moved to another section", () => {
+    const moved: Wanted = { ...spice, section: "vorrat" };
+    expect(mergeItems([item("i1", spice), item("i2", bread)], [bread, moved]).update).toEqual([item("i1", moved)]);
+    expect(mergeItems([item("i1", spice, { state: "have" })], [moved])).toEqual(NOTHING);
+  });
+});
+
 test("manual items never change and never stand for a planned one", () => {
   const manual = item("i1", rice(300, []), { origin: "manual" });
   const text = item("i2", line("1 Bund Koriander", "m1"), { origin: "manual", state: "bought" });

@@ -45,17 +45,17 @@ export function mergeItems(
   settledEarlier: readonly Item[],
 ): Merge {
   // Everything is sorted first, so the order of the input never decides.
-  const items = existing.filter(({ origin }) => origin === "plan").sort((a, b) => compare(a.id, b.id));
+  const byId = (a: Item, b: Item) => compare(a.id, b.id);
+  const items = existing.filter(({ origin }) => origin === "plan").sort(byId);
   const open = Map.groupBy(items.filter(({ state }) => state === "needed"), keyOf);
-  const settled = Map.groupBy([...items, ...settledEarlier].filter(isSettled), keyOf);
+  const settled = Map.groupBy([...items, ...settledEarlier].filter(isSettled).sort(byId), keyOf);
   const missing = Map.groupBy(inOrder(wanted), keyOf);
 
   const merge: Merge = { create: [], update: [], remove: [] };
   for (const key of new Set([...missing.keys(), ...open.keys()])) {
-    const wants = stillWanted(missing.get(key) ?? [], settled.get(key)?.length ?? 0);
-    const there = open.get(key) ?? [];
-    for (const [i, item] of there.entries()) adjust(merge, item, wants[i]);
-    for (const want of wants.slice(there.length)) {
+    const wants = stillWanted(missing.get(key) ?? [], settled.get(key) ?? []);
+    for (const item of inPlaceFirst(open.get(key) ?? [], wants)) adjust(merge, item, take(wants, item));
+    for (const want of wants) {
       merge.create.push({ ...want, state: "needed", origin: "plan", stockChangeId: null });
     }
   }
@@ -65,10 +65,29 @@ export function mergeItems(
 const isSettled = ({ state, origin }: Item) => state !== "needed" && origin === "plan";
 
 /** The stock knows what was bought of a food. For a line without one, only its settled item does. */
-function stillWanted(wants: Wanted[], settledCount: number): Wanted[] {
-  if (!wants[0]?.foodId) return wants.slice(settledCount);
-  if (wants.length > 1) throw new Error("A food can be wanted only once");
+function stillWanted(wanted: Wanted[], settled: Item[]): Wanted[] {
+  const wants = [...wanted];
+  if (!wants[0]?.foodId) {
+    for (const item of inPlaceFirst(settled, wants)) take(wants, item);
+  } else if (wants.length > 1) {
+    throw new Error("A food can be wanted only once");
+  }
   return wants;
+}
+
+/**
+ * Lines of one meal with the same text can be for foods of different sections. Each item stands for the one
+ * of its own section as long as there is one, so those that have one choose first.
+ */
+function inPlaceFirst(items: Item[], wants: Wanted[]): Item[] {
+  const isInPlace = ({ section }: Item) => wants.some((want) => want.section === section);
+  return [...items.filter(isInPlace), ...items.filter((item) => !isInPlace(item))];
+}
+
+/** Removes the one that this item stands for from those that are left. */
+function take(wants: Wanted[], { section }: Item): Wanted | undefined {
+  const inPlace = wants.findIndex((want) => want.section === section);
+  return wants.splice(Math.max(inPlace, 0), 1)[0];
 }
 
 function adjust(merge: Merge, item: Item, want: Wanted | undefined): void {
