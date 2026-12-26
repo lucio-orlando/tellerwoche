@@ -130,3 +130,54 @@ test("more for one is only taken from the others once nothing is left over", () 
   expect(takesFromOthers(splitNow, "anna", 3, splitNow.leftoverShare)).toBe(true);
   expect(takesFromOthers(splitOf(newTable(["anna"]), goals)!, "anna", 1)).toBe(false);
 });
+
+describe("a dish that is cooked already", () => {
+  /** Three servings for two. */
+  const three = table(["anna", "beat"], { cooked: 3, inPot: 3 });
+
+  test("stays as much, whoever eats", () => {
+    expect(toggleEater(three, "beat")).toMatchObject({ eaters: ["anna"], cooked: 3 });
+    expect(leftoverOf(toggleEater(table(["anna", "beat", "mia"], { inPot: 3 }), "beat"), hidden)).toBe(3333);
+    expect(toggleEater(three, "mia").cooked).toBe(3);
+    expect(invite(three, 5).cooked).toBe(3);
+    const byHand = toggleEater(movePortion(three, "anna", 1, goals), "beat");
+    expect(byHand).toMatchObject({ cooked: 3, byHand: { leftoverShare: expect.any(Number) } });
+    expect(divideAutomatically(invite(byHand, 7)).cooked).toBe(3);
+  });
+
+  test("is shared by whoever joins, without what is planned for another day", () => {
+    const planned = { share: 3333, cooked: 3 };
+    const crowded = invite(toggleEater({ ...three, planned }, "mia"), 1);
+    expect(crowded.cooked).toBe(3);
+    expect(leftoverOf(crowded, hidden)).toBe(3333);
+    const split = automaticSplit(crowded, goals)!;
+    expect(split.leftoverShare).toBe(3333);
+    expect(Object.values(split.shares).reduce((sum, share) => sum + share, split.guestShare)).toBe(6667);
+  });
+
+  test("whose amount somebody corrects has enough for everybody from then on", () => {
+    const more = cook(three, 4);
+    expect(toggleEater(more, "beat").cooked).toBe(4);
+    const planned = { share: 6667, cooked: 3 };
+    expect(invite(cook({ ...three, planned }, 5), 3).cooked).toBe(7);
+  });
+});
+
+describe("a dish that was eaten", () => {
+  const split = { shares: { anna: 3000, beat: 7000 }, guestShare: 0, leftoverShare: 0 };
+  const eaten = table(["anna", "beat"], { inPot: 2, isEaten: true, stored: { eaters: ["anna", "beat"], guests: 0, cooked: 2, split } });
+
+  test("keeps who ate how much of it relative to the others, whatever the goals are now", () => {
+    expect(automaticSplit(cook(eaten, 4), goals)).toEqual({ shares: { anna: 1500, beat: 3500 }, guestShare: 0, leftoverShare: 5000 });
+    // That tells no goal, so everybody may see it.
+    expect(automaticSplit(cook(eaten, 4), hidden)).toEqual(automaticSplit(cook(eaten, 4), goals));
+    expect(automaticSplit(cook({ ...eaten, isEaten: false }, 4), goals)!.shares).toEqual({ anna: 2000, beat: 3000 });
+  });
+
+  test("is divided anew for other people, or if nobody ate it", () => {
+    expect(automaticSplit(cook(toggleEater(eaten, "mia"), 4), hidden)).toBeNull();
+    const ahead = { shares: { anna: 0 }, guestShare: 0, leftoverShare: 10_000 };
+    const untouched = table(["anna"], { cooked: 2, isEaten: true, stored: { eaters: ["anna"], guests: 0, cooked: 1, split: ahead } });
+    expect(automaticSplit(untouched, goals)!.shares).toEqual({ anna: 5000 });
+  });
+});

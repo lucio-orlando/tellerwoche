@@ -71,7 +71,10 @@ export function planOf(meal: Meal): Plan {
   const shares = sharesOf(eaters);
   if (meal.type === "leftover") {
     const { source } = meal;
-    const available = leftoverAvailable(source.leftoverShare, [source.leftoverTaken]) + sum(Object.values(shares));
+    const own = sum(Object.values(shares));
+    const free = leftoverAvailable(source.leftoverShare, [source.leftoverTaken]);
+    // One that was skipped takes nothing of the dish, and what it was can be planned for somebody else by now.
+    const available = meal.status === "skipped" ? Math.max(free, own) : free + own;
     const { mealId, date, servingsToCook } = source;
     return leftoverPlan({ mealId, title, date, kcalPerServing, servingsToCook, missing, uncertain, recipeId }, shares, available);
   }
@@ -92,6 +95,41 @@ export function planOf(meal: Meal): Plan {
 
 function leftoverPlan(source: LeftoverPlan["source"], shares: Record<string, number>, available: number): LeftoverPlan {
   return { type: "leftover", source, split: { shares, guestShare: 0, leftoverShare: WHOLE - sum(Object.values(shares)) }, reserved: WHOLE - available };
+}
+
+/**
+ * What is certain about a stored meal, on the day where it is to be. A cooked one stays cooked, unless it moves
+ * to a later day from today on: then it is only planned again. The server decides the same way.
+ */
+export function factsOf(chosen: Plan, meal: Meal | null, date: string, today: string): { plan: Plan; staysCooked: boolean; isPlannedAgain: boolean } {
+  const isCooked = meal?.status === "cooked";
+  const isPlannedAgain = isCooked && date > meal.date && date >= today;
+  const staysCooked = isCooked && !isPlannedAgain;
+  if (chosen.type !== "recipe" || meal?.type !== "recipe") return { plan: chosen, staysCooked, isPlannedAgain };
+  const isEaten = meal.date < today && date < today;
+  // Otherwise it is divided by the goals of today, which can have changed since.
+  const keepsSplit = isEaten || staysCooked || meal.status === "planned";
+  const before = planOf(meal) as RecipePlan;
+  const table = {
+    ...chosen.table, isEaten, inPot: staysCooked ? meal.servingsToCook : undefined, stored: keepsSplit ? before.table.stored : undefined,
+  };
+  return { plan: { ...chosen, table }, staysCooked, isPlannedAgain };
+}
+
+/** `kcal` is that of a serving, or of 100 g of a food. */
+export type Figures = { kcal: number | null; missing: number; uncertain: number };
+
+/** What the portions are reckoned with: the dish as it was eaten, or as it is now. */
+export function shownFigures(plan: Plan, meal: Meal | null, { isAsEaten }: { isAsEaten: boolean }): Figures {
+  const now = figuresNow(plan);
+  return isAsEaten && meal?.asEaten ? { ...now, ...meal.asEaten } : now;
+}
+
+function figuresNow(plan: Plan): Figures {
+  if (plan.type === "note") return { kcal: null, missing: 0, uncertain: 0 };
+  if (plan.type === "food") return { kcal: plan.food.kcalPer100g, missing: 0, uncertain: 0 };
+  const { kcalPerServing: kcal, missing, uncertain } = plan.type === "recipe" ? plan.recipe : plan.source;
+  return { kcal, missing, uncertain };
 }
 
 /** The same plan without those who are not at the table any more. */
@@ -122,10 +160,13 @@ export function readGrams(typed: string): number | null {
   return grams !== null && grams > 0 && grams <= MAX_GRAMS ? grams : null;
 }
 
+/** What a save replaces, or the ID for something new. */
+export type SaveTarget = { id: string; version: number } | { newId: string; isAgain: boolean };
+
 /** What the server gets. It reads the grams itself, as it has to check them anyway. */
-export function inputOf(plan: Plan, when: When, based: { id: string; version: number } | null) {
+export function inputOf(plan: Plan, when: When, target: SaveTarget) {
   const { date, slot } = when;
-  return { ...based, date, slot, ...dishOf(plan) };
+  return { ...target, date, slot, ...dishOf(plan) };
 }
 
 function dishOf(plan: Plan) {

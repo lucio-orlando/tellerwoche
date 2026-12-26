@@ -1,6 +1,7 @@
 import {
   cookInstead, giveShare, inviteGuests, leaveTable, mostFor, sitDown, type Split, stepPortion,
 } from "@/domain/dividing";
+import { keepLeftovers, withLeftoverShare } from "@/domain/meal";
 import { keepServings, suggestShares, WHOLE } from "@/domain/portions";
 
 // Who eats a dish and how much, while somebody is changing it. Every function returns a new table.
@@ -19,6 +20,10 @@ export type Table = {
   planned?: { share: number; cooked: number };
   /** What the server has divided for this table. */
   stored?: { eaters: string[]; guests: number; cooked: number; split: Split };
+  /** So many servings are cooked already. Whoever eats, that is a fact. */
+  inPot?: number;
+  /** It was on a past day, so nobody can change any more who ate how much of it relative to the others. */
+  isEaten?: boolean;
 };
 
 export const newTable = (eaters: string[]): Table => ({ eaters, guests: 0, cooked: Math.max(1, eaters.length), byHand: null });
@@ -28,11 +33,19 @@ export const newTable = (eaters: string[]): Table => ({ eaters, guests: 0, cooke
  * would look like a fact.
  */
 export function automaticSplit(table: Table, goals: KcalGoals): Split | null {
-  const { eaters, guests, cooked, stored } = table;
-  if (stored && isSameTable(table, stored)) return stored.split;
+  const { eaters, guests, cooked, stored, isEaten } = table;
+  const keep = (split: Split) => keepLeftovers(split, reservedOf(table));
+  if (stored && isSameCompany(table, stored)) {
+    if (stored.cooked === cooked) return stored.split;
+    if (isEaten && stored.split.leftoverShare < WHOLE) return keep(withLeftoverShare(stored.split, equalSplit(table).leftoverShare));
+  }
   if (eaters.some((id) => goals[id] === undefined)) return null;
-  return suggestShares({ eaters: eaters.map((personId) => ({ personId, kcalGoal: goals[personId]! })), guests, servingsToCook: cooked });
+  return keep(suggestShares({ eaters: eaters.map((personId) => ({ personId, kcalGoal: goals[personId]! })), guests, servingsToCook: cooked }));
 }
+
+/** What is left over of it does not depend on goals. */
+const equalSplit = ({ eaters, guests, cooked }: Table): Split =>
+  suggestShares({ eaters: eaters.map((personId) => ({ personId, kcalGoal: null })), guests, servingsToCook: cooked });
 
 /** What is planned as leftovers, in servings: its share if just one were cooked. */
 export const plannedServings = ({ planned }: Pick<Table, "planned">): number =>
@@ -48,14 +61,17 @@ export function reservedOf({ planned, cooked: now }: Table, cooked = now): numbe
 const oneEach = ({ eaters, guests, planned }: Pick<Table, "eaters" | "guests" | "planned">) =>
   Math.max(1, Math.ceil(eaters.length + guests + plannedServings({ planned })));
 
-/** With less, the planned leftovers would not be there. By hand, everybody at the table can get less instead. */
+/**
+ * With less, the planned leftovers would not be there. By hand, everybody at the table can get less instead.
+ * If the dish is cooked already, it can be less than that.
+ */
 export function leastToCook(table: Table): number {
   if (!table.planned) return 1;
   return table.byHand ? Math.floor(plannedServings(table)) + 1 : oneEach(table);
 }
 
-const isSameTable = (now: Table, { eaters, guests, cooked }: NonNullable<Table["stored"]>) =>
-  now.guests === guests && now.cooked === cooked && now.eaters.length === eaters.length && eaters.every((id) => now.eaters.includes(id));
+const isSameCompany = (now: Table, { eaters, guests }: NonNullable<Table["stored"]>) =>
+  now.guests === guests && now.eaters.length === eaters.length && eaters.every((id) => now.eaters.includes(id));
 
 export const splitOf = (table: Table, goals: KcalGoals): Split | null => table.byHand ?? automaticSplit(table, goals);
 
@@ -63,8 +79,7 @@ export const splitOf = (table: Table, goals: KcalGoals): Split | null => table.b
 export function leftoverOf(table: Table, goals: KcalGoals): number {
   const split = splitOf(table, goals);
   if (split) return split.leftoverShare;
-  const people = table.eaters.length + table.guests;
-  return Math.max(0, Math.round(WHOLE - (people * WHOLE) / table.cooked));
+  return Math.max(reservedOf(table), equalSplit(table).leftoverShare);
 }
 
 /** Somebody eats, or does not eat after all. */
@@ -97,10 +112,11 @@ function seat(
   return { ...table, ...next, cooked, byHand };
 }
 
-/** If there was one serving for everybody, that stays so. Otherwise somebody has chosen how much to cook. */
+/** If there was one serving for everybody, that stays so. Otherwise somebody has said how much is cooked. */
 function cookedFor(table: Table, next: Pick<Table, "eaters" | "guests">): number {
+  if (table.cooked === table.inPot) return table.cooked;
   const needed = oneEach({ ...table, ...next });
-  if (table.cooked === oneEach(table)) return needed;
+  if (table.inPot === undefined && table.cooked === oneEach(table)) return needed;
   return Math.max(table.cooked, leastToCook({ ...table, ...next }));
 }
 
@@ -132,14 +148,11 @@ export function takesFromOthers(split: Split, personId: string, cooked: number, 
 
 /** Where the app cannot show its own split, dividing by hand starts with the same for everybody. */
 export function divideByHand(table: Table): Table {
-  const equal = suggestShares({
-    eaters: table.eaters.map((personId) => ({ personId, kcalGoal: null })), guests: table.guests, servingsToCook: table.cooked,
-  });
-  return { ...table, byHand: equal };
+  return { ...table, byHand: keepLeftovers(equalSplit(table), reservedOf(table)) };
 }
 
 /** The app gives everybody at the table their serving, so there may have to be more. */
 export function divideAutomatically(table: Table): Table {
   const automatic = { ...table, byHand: null };
-  return { ...automatic, cooked: Math.max(table.cooked, leastToCook(automatic)) };
+  return { ...automatic, cooked: cookedFor(automatic, automatic) };
 }
