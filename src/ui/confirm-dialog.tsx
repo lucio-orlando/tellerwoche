@@ -4,6 +4,7 @@ import { AlertDialog } from "radix-ui";
 import { useI18n } from "@/i18n/client";
 import { Button } from "./button";
 import { contentClass, overlayClass } from "./dialog-styles";
+import { useQuestion } from "./sheet";
 import { useReturnFocus } from "./use-return-focus";
 
 type ConfirmDialogProps = {
@@ -22,6 +23,7 @@ type ConfirmDialogProps = {
 export function ConfirmDialog({ open, onOpenChange, title, text, confirm, tone, onConfirm }: ConfirmDialogProps) {
   const { t } = useI18n();
   const returnFocus = useReturnFocus(open);
+  useQuestion(open, () => onOpenChange(false));
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>

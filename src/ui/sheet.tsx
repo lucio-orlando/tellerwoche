@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 import { Dialog as Radix } from "radix-ui";
 import {
-  createContext, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useEffectEvent, useId, useRef,
+  createContext, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useEffectEvent, useId, useRef, useState,
 } from "react";
 import { useI18n } from "@/i18n/client";
 import { overlayClass } from "./dialog-styles";
@@ -12,24 +12,31 @@ import { useReturnFocus } from "./use-return-focus";
 
 type SheetProps = { open: boolean; onClose: () => void; children: ReactNode };
 
-const LockContext = createContext<RefObject<boolean> | null>(null);
+type Inside = {
+  isLocked: RefObject<boolean>;
+  /** Closes the question that is open above the sheet. */
+  question: RefObject<(() => void) | null>;
+};
+const InsideContext = createContext<Inside | null>(null);
 
 /**
  * For work that takes more than one answer. Nearly the whole screen on a phone, where it stays above the
  * keyboard, and in the middle on wide screens. It holds a `SheetHeader`, a `SheetBody`, and a `SheetFooter`
  * that is always in reach.
  *
- * The back button closes it, for which it has an entry of its own in the history. So links inside need
- * `replace`: they take the place of that entry, and going back leads to the page again. Only one sheet can
- * be open at a time.
+ * The back button closes it, or only the question above it, for which it has an entry of its own in the
+ * history. So links inside need `replace`: they take the place of that entry, and going back leads to the page
+ * again. Only one sheet can be open at a time.
  */
 export function Sheet({ open, onClose, children }: SheetProps) {
   const returnFocus = useReturnFocus(open);
   const isLocked = useRef(false);
+  const question = useRef<(() => void) | null>(null);
+  const [inside] = useState<Inside>({ isLocked, question });
   const close = () => {
     if (!isLocked.current) onClose();
   };
-  useBackButton(open, isLocked, onClose);
+  useBackButton(open, inside, onClose);
   return (
     <Radix.Root open={open} onOpenChange={(isOpen) => !isOpen && close()}>
       <Radix.Portal>
@@ -48,7 +55,7 @@ export function Sheet({ open, onClose, children }: SheetProps) {
         >
           {/* With large text or on a low screen, header and footer would leave no room. Then all of it scrolls. */}
           <div className="h-full overflow-y-auto overscroll-contain sheet-high:flex sheet-high:flex-col sheet-high:overflow-hidden">
-            <LockContext value={isLocked}>{children}</LockContext>
+            <InsideContext value={inside}>{children}</InsideContext>
           </div>
         </Radix.Content>
       </Radix.Portal>
@@ -61,18 +68,31 @@ export function Sheet({ open, onClose, children }: SheetProps) {
  * what it belongs to.
  */
 export function useSheetLock(isBusy: boolean) {
-  const lock = useContext(LockContext);
+  const isLocked = useContext(InsideContext)?.isLocked;
   useEffect(() => {
-    if (!lock) return;
-    lock.current = isBusy;
+    if (!isLocked) return;
+    isLocked.current = isBusy;
     return () => {
-      lock.current = false;
+      isLocked.current = false;
     };
-  }, [lock, isBusy]);
+  }, [isLocked, isBusy]);
+}
+
+/** For a dialog that asks something above a sheet: the back button then only closes the dialog. */
+export function useQuestion(isOpen: boolean, onClose: () => void) {
+  const question = useContext(InsideContext)?.question;
+  const close = useEffectEvent(onClose);
+  useEffect(() => {
+    if (!question || !isOpen) return;
+    question.current = () => close();
+    return () => {
+      question.current = null;
+    };
+  }, [question, isOpen]);
 }
 
 /** Gives the open sheet an entry in the history, and takes it back when the sheet is closed in another way. */
-function useBackButton(open: boolean, isLocked: RefObject<boolean>, onClose: () => void) {
+function useBackButton(open: boolean, { isLocked, question }: Inside, onClose: () => void) {
   const id = useId();
   const entry = useRef<"none" | "there" | "leaving">("none");
   const push = useEffectEvent(() => {
@@ -94,8 +114,9 @@ function useBackButton(open: boolean, isLocked: RefObject<boolean>, onClose: () 
     const before = entry.current;
     entry.current = "none";
     if (before === "there") {
-      if (isLocked.current) push();
-      else onClose();
+      if (!isLocked.current && !question.current) return onClose();
+      push();
+      question.current?.();
     } else if (open) {
       // Opened again before the entry of the last time was gone.
       push();
