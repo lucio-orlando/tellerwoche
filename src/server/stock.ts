@@ -145,7 +145,8 @@ export async function voidChange(ctx: MemberCtx, changeId: string, tx?: Transact
 
 /**
  * Switches how the household tracks a food, shared or its own. Amounts and states do not mix, so the stock
- * is unknown afterwards. Only from a known amount to simple, it can be said whether something is there.
+ * is unknown afterwards. Only from a known amount to simple, it can be said whether something is there. The
+ * ledger says so either way, or what was true before an earlier switch would count again.
  */
 export async function setTracking(ctx: MemberCtx, foodId: string, tracking: Tracking): Promise<void> {
   const id = idInput.parse(foodId);
@@ -153,12 +154,11 @@ export async function setTracking(ctx: MemberCtx, foodId: string, tracking: Trac
   await db.transaction(async (tx) => {
     const food = (await lockFoods(tx, ctx, [id])).get(id)!;
     if (food.tracking === wanted) return;
-    if (wanted === "simple") {
-      const now = new Date();
-      const stock = await lockedStock(tx, ctx, food, now);
-      const state = stock.grams < 1 ? "out" : "have";
-      if (!stock.doubtful) await write(tx, ctx, { foodId: id, reason: "check", at: now, mode: "set", state });
-    }
+    const now = new Date();
+    const stock = await lockedStock(tx, ctx, food, now);
+    const isKnown = wanted === "simple" && !stock.doubtful;
+    const state = isKnown ? (stock.grams < 1 ? "out" : "have") : null;
+    await write(tx, ctx, { foodId: id, reason: "check", at: now, mode: "set", state });
     await tx
       .update(foodPref)
       .set({ tracking: wanted })

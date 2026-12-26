@@ -6,7 +6,7 @@ export type StockState = (typeof STOCK_STATES)[number];
 
 export const CHANGE_REASONS = ["scan", "bought", "cooked", "check"] as const;
 
-/** What a row of the ledger says. A `set` has either grams or a state. */
+/** What a row of the ledger says. A `set` has either grams or a state, or neither if nobody knows. */
 export type LedgerEntry = {
   /** Counts up in the order in which rows are written, and decides between changes at the same time. */
   seq: number;
@@ -60,8 +60,7 @@ type Balance = { grams: number | null; state: StockState | null; trust: Trust | 
 /**
  * What is there according to all changes of one food, in any order: the last `set` and the deltas after it.
  * Without a `set`, the ledger starts at 0. Voided rows count as if they had never been written. A `set` for
- * the other way of tracking makes the stock unknown, as nobody knows what happened before the food was
- * switched back.
+ * the other way of tracking, or without any content, makes the stock unknown.
  */
 export function currentStock(
   changes: readonly LedgerEntry[],

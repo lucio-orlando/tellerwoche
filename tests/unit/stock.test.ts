@@ -126,6 +126,13 @@ describe("a food that is tracked another way than before", () => {
     expect(currentStock([said, set(500, { at: daysAgo(1) })], MILK, NOW)).toEqual(UNKNOWN);
   });
 
+  test("stays unknown if the switch itself is in the ledger without any content", () => {
+    const switched = change({ grams: null, state: null, at: daysAgo(1) });
+    expect(currentStock([weighed, switched], RICE, NOW)).toEqual(UNKNOWN);
+    expect(currentStock([said, cook(500, { at: daysAgo(2) }), switched], MILK, NOW)).toEqual(UNKNOWN);
+    expect(currentStock([weighed, switched, buy(300)], RICE, NOW)).toEqual({ ...UNKNOWN, grams: 300 });
+  });
+
   test("counts from the first check after that", () => {
     const again = set(200, { at: daysAgo(1) });
     expect(currentStock([weighed, said, again], RICE, NOW)).toMatchObject({ grams: 200, doubtful: false });

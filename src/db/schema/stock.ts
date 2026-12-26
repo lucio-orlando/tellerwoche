@@ -42,17 +42,17 @@ export const stockChange = pgTable(
     check("stock_change_state", sql`${table.state} in ('have', 'low', 'out')`),
     check(
       "stock_change_mode",
-      sql`(${table.mode} = 'set' and num_nonnulls(${table.grams}, ${table.state}) = 1)
+      sql`(${table.mode} = 'set' and num_nonnulls(${table.grams}, ${table.state}) <= 1)
         or (${table.mode} = 'delta' and ${table.grams} is not null and ${table.state} is null)`,
     ),
-    // Only a meal takes away, and only a check says that there is less or nothing.
+    // Only a meal takes away, and only a check says that there is less or nothing, or that nobody knows.
     check(
       "stock_change_reason",
       sql`case ${table.reason}
         when 'cooked' then ${table.mode} = 'delta' and ${table.grams} <= 0
         when 'check' then ${table.mode} = 'set' and ${table.mealId} is null and coalesce(${table.grams}, 0) >= 0
-        when 'bought' then ${table.mealId} is null and coalesce(${table.grams} > 0, ${table.state} = 'have')
-        when 'scan' then ${table.mealId} is null and coalesce(${table.grams} > 0, ${table.state} = 'have')
+        when 'bought' then ${table.mealId} is null and coalesce(${table.grams} > 0, ${table.state} = 'have', false)
+        when 'scan' then ${table.mealId} is null and coalesce(${table.grams} > 0, ${table.state} = 'have', false)
         else false end`,
     ),
     // Which also refuses NaN, as PostgreSQL sorts it above everything.

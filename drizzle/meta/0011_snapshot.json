@@ -1,5 +1,5 @@
 {
-  "id": "e5c3c4ed-e4a4-406c-a347-3d8d54514bee",
+  "id": "2ca3ea61-083a-4d11-95c5-dbb502724ec0",
   "prevId": "ec9e677a-3f36-456d-947b-a5c652fca14b",
   "version": "7",
   "dialect": "postgresql",
@@ -2303,11 +2303,11 @@
         },
         "stock_change_mode": {
           "name": "stock_change_mode",
-          "value": "(\"stock_change\".\"mode\" = 'set' and num_nonnulls(\"stock_change\".\"grams\", \"stock_change\".\"state\") = 1)\n        or (\"stock_change\".\"mode\" = 'delta' and \"stock_change\".\"grams\" is not null and \"stock_change\".\"state\" is null)"
+          "value": "(\"stock_change\".\"mode\" = 'set' and num_nonnulls(\"stock_change\".\"grams\", \"stock_change\".\"state\") <= 1)\n        or (\"stock_change\".\"mode\" = 'delta' and \"stock_change\".\"grams\" is not null and \"stock_change\".\"state\" is null)"
         },
         "stock_change_reason": {
           "name": "stock_change_reason",
-          "value": "case \"stock_change\".\"reason\"\n        when 'cooked' then \"stock_change\".\"mode\" = 'delta' and \"stock_change\".\"grams\" <= 0\n        when 'check' then \"stock_change\".\"mode\" = 'set' and \"stock_change\".\"meal_id\" is null and coalesce(\"stock_change\".\"grams\", 0) >= 0\n        when 'bought' then \"stock_change\".\"meal_id\" is null and coalesce(\"stock_change\".\"grams\" > 0, \"stock_change\".\"state\" = 'have')\n        when 'scan' then \"stock_change\".\"meal_id\" is null and coalesce(\"stock_change\".\"grams\" > 0, \"stock_change\".\"state\" = 'have')\n        else false end"
+          "value": "case \"stock_change\".\"reason\"\n        when 'cooked' then \"stock_change\".\"mode\" = 'delta' and \"stock_change\".\"grams\" <= 0\n        when 'check' then \"stock_change\".\"mode\" = 'set' and \"stock_change\".\"meal_id\" is null and coalesce(\"stock_change\".\"grams\", 0) >= 0\n        when 'bought' then \"stock_change\".\"meal_id\" is null and coalesce(\"stock_change\".\"grams\" > 0, \"stock_change\".\"state\" = 'have', false)\n        when 'scan' then \"stock_change\".\"meal_id\" is null and coalesce(\"stock_change\".\"grams\" > 0, \"stock_change\".\"state\" = 'have', false)\n        else false end"
         },
         "stock_change_finite": {
           "name": "stock_change_finite",

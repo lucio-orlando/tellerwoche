@@ -248,9 +248,7 @@ describe("switching the way of tracking", () => {
       await check(amount);
       await setTracking(home, rice, "simple");
       expect(await stockOf(rice)).toEqual({ grams: 0, state, confirmedAt: new Date(), doubtful: false });
-      const before = await ledgerOf(home);
       await setTracking(home, rice, "amount");
-      expect(await ledgerOf(home)).toEqual(before);
       expect(await stockOf(rice)).toEqual({ grams: 0, state: null, confirmedAt: null, doubtful: true });
     }
   });
@@ -258,12 +256,36 @@ describe("switching the way of tracking", () => {
   test("to simple says nothing about doubtful stock", async () => {
     const unknown = { grams: 0, state: null, confirmedAt: null, doubtful: true };
     await setTracking(home, rice, "simple");
-    expect([await stockOf(rice), await ledgerOf(home)]).toEqual([unknown, []]);
+    expect(await stockOf(rice)).toEqual(unknown);
     await setTracking(home, rice, "amount");
     await check(500);
     later(14);
     await setTracking(home, rice, "simple");
     expect(await stockOf(rice)).toEqual(unknown);
+  });
+
+  test("there and back starts as unknown, whatever was said before", async () => {
+    const unknown = { grams: 0, state: null, confirmedAt: null, doubtful: true };
+    const both = async () => {
+      for (const tracking of ["amount", "simple"] as const) {
+        await setTracking(home, milk, tracking);
+        expect(await stockOf(milk), tracking).toEqual(unknown);
+      }
+    };
+    await say("have");
+    await setTracking(home, milk, "amount");
+    await setMealStatus(home, await snack(500, TODAY, milk), "cooked");
+    await setTracking(home, milk, "simple");
+    expect(await stockOf(milk)).toEqual(unknown);
+    await both();
+    // The other way round, with an amount that has become doubtful.
+    await check(500);
+    later(14);
+    await setTracking(home, rice, "simple");
+    await setTracking(home, rice, "amount");
+    expect(await stockOf(rice)).toEqual(unknown);
+    await buy(300);
+    expect(await stockOf(rice)).toMatchObject({ grams: 300, doubtful: false });
   });
 
   test("counts tonight's dinner, which is over but not settled", async () => {
@@ -316,7 +338,7 @@ describe("the database itself refuses", () => {
   const row = (columns: string, values: string) =>
     sql.raw(`insert into stock_change (household_id, food_id, at, ${columns}) select household_id, id, now(), ${values} from food where name = 'Reis'`);
   test.each([
-    ["stock_change_mode", "mode, reason", "'set', 'check'"],
+    ["stock_change_mode", "mode, reason", "'delta', 'cooked'"],
     ["stock_change_mode", "mode, reason, grams, state", "'set', 'check', 5, 'low'"],
     ["stock_change_mode", "mode, reason, state", "'delta', 'bought', 'have'"],
     ["stock_change_mode", "mode, reason, grams", "'add', 'bought', 5"],
@@ -329,6 +351,8 @@ describe("the database itself refuses", () => {
     ["stock_change_reason", "mode, reason, grams", "'delta', 'bought', -5"],
     ["stock_change_reason", "mode, reason, grams", "'set', 'scan', 0"],
     ["stock_change_reason", "mode, reason, state", "'set', 'bought', 'low'"],
+    ["stock_change_reason", "mode, reason", "'set', 'bought'"],
+    ["stock_change_reason", "mode, reason", "'set', 'scan'"],
     ["stock_change_finite", "mode, reason, grams", "'set', 'check', 'NaN'"],
     ["stock_change_finite", "mode, reason, grams", "'delta', 'cooked', '-Infinity'"],
   ])("%s: %s = %s", async (constraint, columns, values) => {

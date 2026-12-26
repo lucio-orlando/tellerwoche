@@ -11,13 +11,13 @@ CREATE TABLE "stock_change" (
 	"reason" text NOT NULL,
 	"voided_at" timestamp with time zone,
 	CONSTRAINT "stock_change_state" CHECK ("stock_change"."state" in ('have', 'low', 'out')),
-	CONSTRAINT "stock_change_mode" CHECK (("stock_change"."mode" = 'set' and num_nonnulls("stock_change"."grams", "stock_change"."state") = 1)
+	CONSTRAINT "stock_change_mode" CHECK (("stock_change"."mode" = 'set' and num_nonnulls("stock_change"."grams", "stock_change"."state") <= 1)
         or ("stock_change"."mode" = 'delta' and "stock_change"."grams" is not null and "stock_change"."state" is null)),
 	CONSTRAINT "stock_change_reason" CHECK (case "stock_change"."reason"
         when 'cooked' then "stock_change"."mode" = 'delta' and "stock_change"."grams" <= 0
         when 'check' then "stock_change"."mode" = 'set' and "stock_change"."meal_id" is null and coalesce("stock_change"."grams", 0) >= 0
-        when 'bought' then "stock_change"."meal_id" is null and coalesce("stock_change"."grams" > 0, "stock_change"."state" = 'have')
-        when 'scan' then "stock_change"."meal_id" is null and coalesce("stock_change"."grams" > 0, "stock_change"."state" = 'have')
+        when 'bought' then "stock_change"."meal_id" is null and coalesce("stock_change"."grams" > 0, "stock_change"."state" = 'have', false)
+        when 'scan' then "stock_change"."meal_id" is null and coalesce("stock_change"."grams" > 0, "stock_change"."state" = 'have', false)
         else false end),
 	CONSTRAINT "stock_change_finite" CHECK ("stock_change"."grams" > '-Infinity' and "stock_change"."grams" < 'Infinity')
 );
