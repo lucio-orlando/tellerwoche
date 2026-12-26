@@ -10,7 +10,7 @@ import type { PantryDetails, PantryFood } from "@/server/pantry";
 
 const de = { locale: "de-CH", t: messages["de-CH"] } as const;
 const food = (name: string, more: Partial<PantryFood> = {}): PantryFood => ({
-  id: name, name, section: "vorrat", tracking: "amount", regular: false, grams: 500, state: null, gramsPerPiece: null,
+  id: name, name, section: "vorrat", tracking: "amount", regular: false, grams: 500, state: null, gramsPerPiece: null, isCounted: false,
   isDoubtful: false, isEstimate: false, confirmedAt: "2026-12-26T12:00:00.000Z", ...more,
 });
 const simple = (name: string, state: PantryFood["state"], more: Partial<PantryFood> = {}) =>
@@ -133,12 +133,24 @@ describe("the amount in the field", () => {
     expect(["", "-1", "viel", "10001 kg", "99999999"].map(problemOf)).toEqual(["wrong", "wrong", "wrong", "tooMuch", "tooMuch"]);
   });
 
+  const step = (grams: number, direction: 1 | -1, gramsPerPiece: number | null = null, isCounted = false) =>
+    stepAmount(grams, direction, { gramsPerPiece, isCounted });
+
   test("moves by whole pieces, or else by 100 g, and never below nothing", () => {
-    expect([stepAmount(250, 1, null), stepAmount(250, -1, null), stepAmount(300, 1, null), stepAmount(40, -1, null)]).toEqual([300, 200, 400, 0]);
-    expect([stepAmount(200, 1, 80), stepAmount(200, -1, 80), stepAmount(80, -1, 80), stepAmount(0, 1, 80)]).toEqual([240, 160, 0, 80]);
-    expect(stepAmount(0, -1, null)).toBe(0);
+    expect([step(250, 1), step(250, -1), step(300, 1), step(40, -1), step(0, -1)]).toEqual([300, 200, 400, 0, 0]);
+    expect([step(200, 1, 80), step(200, -1, 80), step(80, -1, 80), step(0, 1, 80), step(10, -1, 80)]).toEqual([240, 160, 0, 80, 0]);
     // Three times 0.1 is a little more than 0.3.
-    expect(stepAmount(0.3, 1, 0.1)).toBe(0.4);
+    expect(step(0.3, 1, 0.1)).toBe(0.4);
+  });
+
+  test("goes on from the number of pieces that is shown", () => {
+    // 7.5 and 2.9 potatoes read as 8 and 3.
+    expect([step(900, 1, 120), step(900, -1, 120), step(348, 1, 120)]).toEqual([1080, 840, 480]);
+  });
+
+  test("goes by weight where only that is shown, and by pieces again below", () => {
+    expect([step(1500, 1, 120), step(1500, -1, 120), step(1400, -1, 120), step(1440, 1, 120)]).toEqual([1600, 1400, 1320, 1500]);
+    expect([step(990, 1, 55, true), step(660, 1, 55, true)]).toEqual([1045, 715]);
   });
 });
 

@@ -17,6 +17,7 @@ import type { Weighable } from "@/domain/written-weight";
 import { canContentOf } from "./can-content";
 import { nameInput } from "./credentials";
 import { changeContents } from "./change-contents";
+import { withCounted } from "./counted-foods";
 import type { MemberCtx } from "./ctx";
 import { NotFoundError } from "./errors";
 import { idInput } from "./ids";
@@ -258,7 +259,7 @@ export async function getFoods(ctx: MemberCtx, ids: string[], reader: Reader = d
   return new Map(
     foods.map(({ sourceId, ...view }) => [
       view.id,
-      { ...view, portions: portions.get(view.id) ?? [], canContent: canContentOf(sourceId) },
+      { ...view, portions: withCounted(sourceId, portions.get(view.id) ?? []), canContent: canContentOf(sourceId) },
     ]),
   );
 }

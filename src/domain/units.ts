@@ -7,8 +7,8 @@ export type Unit = (typeof UNITS)[number];
 /** An amount or a range. Null if the recipe gives none. */
 export type Quantity = { min: number; max: number } | null;
 
-/** What one unit of a certain food weighs. */
-export type Portion = { unit: Unit; grams: number };
+/** What one unit of a certain food weighs. `isCounted`: people count its pieces however many there are, as eggs. */
+export type Portion = { unit: Unit; grams: number; isCounted?: true };
 
 export const GRAMS: Partial<Record<Unit, number>> = { g: 1, kg: 1000 };
 export const MILLILITRES: Partial<Record<Unit, number>> = { ml: 1, dl: 100, l: 1000, el: 15, tl: 5 };

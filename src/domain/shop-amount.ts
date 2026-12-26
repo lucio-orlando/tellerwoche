@@ -10,6 +10,8 @@ const isSpare = (pieces: number) => sumGrams([pieces, -SPARE]) < 0;
 export const pieceWeight = (portions: readonly Portion[]): number | null =>
   portions.find(({ unit, grams }) => unit === "stueck" && grams > 0)?.grams ?? null;
 
+export const isCounted = (portions: readonly Portion[]): boolean => portions.some((portion) => portion.isCounted);
+
 /**
  * What somebody buys who needs so much, in grams. Nobody can buy half a leek, so a food that is counted in
  * pieces comes in whole ones, and at least in one. The list shows this amount, and a tick books it. Two leeks for

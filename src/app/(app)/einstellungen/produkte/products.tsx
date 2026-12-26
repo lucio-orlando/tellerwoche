@@ -12,7 +12,7 @@ import { EmptyState } from "@/ui/empty-state";
 import { List } from "@/ui/list";
 import { ProductCredit } from "@/ui/product-credit";
 import { SearchField } from "@/ui/search-field";
-import { amountText, findKnown } from "../../vorrat/pantry-data";
+import { amountText, NO_PIECES, findKnown } from "../../vorrat/pantry-data";
 import { ProductSheet } from "./product-sheet";
 
 /** Everything that the household has scanned, by name. */
@@ -82,7 +82,7 @@ function ProductRow({ product, onOpen }: { product: ProductView; onOpen: () => v
 }
 
 export const weightText = ({ grams }: ProductView, i18n: I18n): string =>
-  grams === null ? i18n.t.products.noWeight : amountText(grams, { gramsPerPiece: null }, i18n);
+  grams === null ? i18n.t.products.noWeight : amountText(grams, NO_PIECES, i18n);
 
 /** By its own name first, then by the food in it or the number on the package. */
 function find(products: ProductView[], search: string): ProductView[] {

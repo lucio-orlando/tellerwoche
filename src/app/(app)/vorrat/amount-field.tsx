@@ -14,13 +14,13 @@ type AmountFieldProps = {
   onType: (typed: string) => void;
 };
 
-/** How much is there, in grams. The buttons go by whole pieces if the food has any. */
+/** How much is there, in grams. The buttons go by whole pieces where some are shown. */
 export function AmountField({ food, typed, problem, field, onType }: AmountFieldProps) {
   const i18n = useI18n();
   const { t, locale } = i18n;
   const read = readGrams(typed);
   const grams = Number.isNaN(read) ? 0 : read;
-  const step = (direction: 1 | -1) => () => onType(writeGrams(stepAmount(grams, direction, food.gramsPerPiece), locale));
+  const step = (direction: 1 | -1) => () => onType(writeGrams(stepAmount(grams, direction, food), locale));
   // What the number means, wherever that is more than the number.
   const meaning = amountText(grams, food, i18n);
   const isTelling = !problem && grams > 0 && meaning !== `${typed.trim()} g`;

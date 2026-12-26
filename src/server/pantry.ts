@@ -5,7 +5,7 @@ import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { stockChange } from "@/db/schema/stock";
 import { sumGrams } from "@/domain/grams";
 import type { PlannedLine } from "@/domain/planned";
-import { pieceWeight } from "@/domain/shop-amount";
+import { isCounted, pieceWeight } from "@/domain/shop-amount";
 import { countingOf, currentStock, STOCK_STATES, type Stock, switchesOf } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -23,6 +23,8 @@ export type PantryFood = Pick<FoodView, "id" | "name" | "section" | "tracking" |
   Pick<Stock, "grams" | "state"> & {
     /** What one piece weighs, if the food is counted in pieces. */
     gramsPerPiece: number | null;
+    /** People count its pieces however many there are. */
+    isCounted: boolean;
     /** Somebody should look, see `Stock`. */
     isDoubtful: boolean;
     /** Food has come or gone since somebody last looked, so the amount is only about right. */
@@ -100,6 +102,7 @@ function withStock(food: WeighedFood, ledger: LedgerRow[], now: Date): PantryFoo
   return {
     id, name, section, tracking, regular, grams, state,
     gramsPerPiece: pieceWeight(portions),
+    isCounted: isCounted(portions),
     isDoubtful: doubtful,
     isEstimate: doubtful || countingOf(ledger).at(-1)?.reason !== "check",
     confirmedAt: confirmedAt?.toISOString() ?? null,

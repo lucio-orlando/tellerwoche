@@ -2,7 +2,7 @@ import type { I18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import type { Messages } from "@/messages";
 import type { PantryDetails } from "@/server/pantry";
-import { amountText, stockText } from "../vorrat/pantry-data";
+import { amountText, NO_PIECES, stockText } from "../vorrat/pantry-data";
 import { countOf, effectOf, failureOf, openAmong, type ScanEntry, statusOf } from "./scan-store";
 
 /** What the line is about. Names of products come from strangers or from the household, and are only ever text. */
@@ -30,7 +30,7 @@ export function detailsOf(entry: ScanEntry, stock: PantryDetails | undefined, i1
   if (status === "takingBack") return { amount: null, food: null, effect: `${t.scan.takingBack} …` };
   if (status === "takenBack") return { amount: null, food: null, effect: takenBackText(entry, t) };
   const count = countOf(entry);
-  const weight = grams === null ? null : amountText(grams, { gramsPerPiece: null }, i18n);
+  const weight = grams === null ? null : amountText(grams, NO_PIECES, i18n);
   const several = weight ? fill(t.scan.times, { count, amount: weight }) : plural(t.scan.packages, count, locale);
   return {
     amount: count > 1 ? several : weight,

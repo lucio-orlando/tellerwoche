@@ -1,8 +1,9 @@
 import { daysOf, todayInZurich } from "@/domain/dates";
-import { displayAmount } from "@/domain/display";
+import { displayAmount, MOST_PIECES, shownPieces } from "@/domain/display";
 import type { Section } from "@/domain/food";
 import { sumGrams } from "@/domain/grams";
 import { isGone, MAX_STOCK_GRAMS } from "@/domain/stock";
+import type { Portion } from "@/domain/units";
 import { decimalNumber, wholeNumber } from "@/forms/typed-number";
 import type { I18n } from "@/i18n/client";
 import { fill, formatNumber, plural } from "@/i18n/format";
@@ -87,8 +88,15 @@ export function stockText(food: PantryFood, { locale, t }: I18n): string {
   return food.isEstimate ? fill(t.stock.about, { amount }) : amount;
 }
 
-export const amountText = (grams: number, { gramsPerPiece }: Pick<PantryFood, "gramsPerPiece">, { locale, t }: I18n) =>
-  displayAmount(grams, gramsPerPiece ? [{ unit: "stueck", grams: gramsPerPiece }] : [], { locale, piece: { one: `{count} ${t.units.stueck.one}`, other: `{count} ${t.units.stueck.other}` } });
+type Pieces = Pick<PantryFood, "gramsPerPiece" | "isCounted">;
+/** For what is only weighed, such as a package. */
+export const NO_PIECES: Pieces = { gramsPerPiece: null, isCounted: false };
+
+const portionsOf = ({ gramsPerPiece, isCounted }: Pieces): Portion[] =>
+  gramsPerPiece ? [{ unit: "stueck", grams: gramsPerPiece, ...(isCounted && { isCounted }) }] : [];
+
+export const amountText = (grams: number, food: Pieces, { locale, t }: I18n) =>
+  displayAmount(grams, portionsOf(food), { locale, piece: { one: `{count} ${t.units.stueck.one}`, other: `{count} ${t.units.stueck.other}` } });
 
 /** For the field: nobody weighs to a tenth of a gram, except for yeast. */
 export const writeGrams = (grams: number, locale: Locale): string =>
@@ -100,11 +108,17 @@ export const writeWeight = (grams: number, locale: Locale): string =>
 
 const STEP_GRAMS = 100;
 
-/** The next whole number of pieces, or of 100 g. */
-export function stepAmount(grams: number, direction: 1 | -1, gramsPerPiece: number | null): number {
-  const step = gramsPerPiece ?? STEP_GRAMS;
-  // Rounded a little, as 0.3 divided by 0.1 is less than 3.
-  const steps = sumGrams([grams / step]);
+/**
+ * The next whole number of pieces, or of 100 g where only a weight is shown. It starts from the number that is shown,
+ * or else one tap more on "8 Stück" for 7.5 would leave it at 8.
+ */
+export function stepAmount(grams: number, direction: 1 | -1, food: Pieces): number {
+  const { gramsPerPiece, isCounted } = food;
+  const shown = shownPieces(grams, portionsOf(food));
+  const isPastPieces = (piece: number) => !isCounted && (shown === 0 ? grams > piece : shown === MOST_PIECES && direction > 0);
+  const isWeighed = gramsPerPiece === null || isPastPieces(gramsPerPiece);
+  const step = isWeighed ? STEP_GRAMS : gramsPerPiece;
+  const steps = isWeighed ? grams / STEP_GRAMS : shown;
   const next = direction > 0 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1;
   return Math.max(0, sumGrams([next * step]));
 }

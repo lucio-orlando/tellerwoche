@@ -338,6 +338,16 @@ test("several foods come at once with the weights and names of this household on
   expect(await getFoods(home, [])).toEqual(new Map());
 });
 
+test("only the pieces of an egg are always counted, also if the household has weighed them", async () => {
+  const [egg, onion] = [await idOf("Ei"), await idOf("Zwiebel")];
+  await savePortion(home, egg, "stueck", 60);
+  await savePortion(home, egg, "packung", 360);
+  const found = await getFoods(home, [egg, onion]);
+  expect(found.get(egg)!.portions).toContainEqual({ unit: "stueck", grams: 60, isCounted: true });
+  expect(found.get(egg)!.portions).toContainEqual({ unit: "packung", grams: 360 });
+  expect(found.get(onion)!.portions).toContainEqual({ unit: "stueck", grams: 100 });
+});
+
 test("foods of another household, and unknown ones, do not exist", async () => {
   const foreign = await createFood(neighbours, { name: "Zaubertrank", section: "getraenke", per100g: BAR });
   for (const id of [foreign, NOBODY]) {

@@ -15,6 +15,8 @@ export type Piece = {
   grams: number;
   /** For a can, whether that is the whole content or what is left without the liquid. */
   basis?: "whole" | "drained";
+  /** People count it however many there are. The app reads this itself, see `withCounted`. */
+  counted?: boolean;
 };
 
 /** Common English and Spanish words for a food. `suggest` holds those that can mean another one. See data/translations.json. */
