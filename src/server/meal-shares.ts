@@ -1,9 +1,10 @@
-import { and, asc, eq, gte, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { todayInZurich } from "@/domain/dates";
 import { keepLeftovers } from "@/domain/meal";
 import { suggestShares } from "@/domain/portions";
+import type { MealRow } from "./planned-meals";
 import type { Transaction } from "./session";
 
 // How a dish is divided. Callers follow the order of locks in user-lock.ts: people before meals.
@@ -23,10 +24,9 @@ export function lockEaters(tx: Transaction, householdId: string, personIds: stri
     .for("share");
 }
 
-/** Divides the dishes that are split automatically and that this person eats from today on, after a change of goals. */
+/** Divides the dishes again that are split automatically and that this person eats from today on, after a change of goals. */
 export async function splitAgain(tx: Transaction, householdId: string, personId: string): Promise<void> {
-  const isAutomatic = and(eq(plannedMeal.type, "recipe"), eq(plannedMeal.sharesByHand, false));
-  await split(tx, await lockComingMeals(tx, householdId, personId, isAutomatic));
+  await splitAutomatic(tx, await lockMealsOf(tx, householdId, personId));
 }
 
 /**
@@ -34,44 +34,65 @@ export async function splitAgain(tx: Transaction, householdId: string, personId:
  * hand. A meal that was only for this person goes, unless something of it was to be left over.
  */
 export async function leaveMeals(tx: Transaction, householdId: string, personId: string): Promise<void> {
-  const meals = await lockComingMeals(tx, householdId, personId);
-  const isAmong = (some: LockedMeal[]) => inArray(mealShare.mealId, some.map(({ id }) => id));
-  await tx.delete(mealShare).where(and(eq(mealShare.personId, personId), isAmong(meals)));
+  const meals = (await lockMealsOf(tx, householdId, personId)).filter(isComing);
+  const isAmong = (some: MealRow[]) => inArray(mealShare.mealId, some.map(({ id }) => id));
+  const eaten = await tx
+    .delete(mealShare)
+    .where(and(eq(mealShare.personId, personId), isAmong(meals)))
+    .returning({ mealId: mealShare.mealId });
+  const left = new Set(eaten.map(({ mealId }) => mealId));
   const others = await tx.selectDistinct({ mealId: mealShare.mealId }).from(mealShare).where(isAmong(meals));
   const hasEaters = new Set(others.map(({ mealId }) => mealId));
-  const isKept = ({ id, guests, leftoverShare }: LockedMeal) => hasEaters.has(id) || Boolean(guests || leftoverShare);
-  const { kept = [], empty = [] } = Object.groupBy(meals, (meal) => (isKept(meal) ? "kept" : "empty"));
+  const isEmpty = ({ id, guests, leftoverShare }: MealRow) => left.has(id) && !hasEaters.has(id) && !guests && !leftoverShare;
+  const { kept = [], empty = [] } = Object.groupBy(meals, (meal) => (isEmpty(meal) ? "empty" : "kept"));
   await tx.delete(plannedMeal).where(inArray(plannedMeal.id, empty.map(({ id }) => id)));
+  const changed = kept.filter(({ id }) => left.has(id));
   // Whoever has one of them open still sees the person.
+  await raiseVersions(tx, changed);
+  const byHand = changed.filter(({ sharesByHand }) => sharesByHand);
+  await split(tx, [...byHand, ...kept.filter(isAutomatic)]);
+}
+
+/** Divides those of these locked dishes again that follow the goals, for example if less of them has to be left over. */
+export async function splitAutomatic(tx: Transaction, dishes: MealRow[]): Promise<void> {
+  await split(tx, dishes.filter((dish) => isComing(dish) && isAutomatic(dish)));
+}
+
+/** Whoever has one of these locked meals open is told that it has changed. */
+export async function raiseVersions(tx: Transaction, meals: MealRow[]): Promise<void> {
   await tx
     .update(plannedMeal)
     .set({ version: sql`${plannedMeal.version} + 1` })
-    .where(inArray(plannedMeal.id, kept.map(({ id }) => id)));
-  await split(tx, kept.filter(({ type }) => type === "recipe"));
+    .where(inArray(plannedMeal.id, meals.map(({ id }) => id)));
 }
 
-type LockedMeal = typeof plannedMeal.$inferSelect;
+const isComing = ({ status, date }: MealRow) => status === "planned" && date >= todayInZurich();
+const isAutomatic = ({ sharesByHand }: MealRow) => sharesByHand === false;
 
-function lockComingMeals(tx: Transaction, householdId: string, personId: string, where?: SQL): Promise<LockedMeal[]> {
-  const eaten = tx.select({ id: mealShare.mealId }).from(mealShare).where(eq(mealShare.personId, personId));
+/**
+ * Locks what this person eats from today on, and the dishes that their leftovers are from. Callers hold the
+ * lock of the person, so nobody can add another meal. Everything else about a meal may be changing right
+ * now, so it can only be checked on the locked rows: a condition here would not wait for that change.
+ */
+function lockMealsOf(tx: Transaction, householdId: string, personId: string): Promise<MealRow[]> {
+  const eaten = tx
+    .select({ id: plannedMeal.id, sourceMealId: plannedMeal.sourceMealId })
+    .from(plannedMeal)
+    .innerJoin(mealShare, eq(mealShare.mealId, plannedMeal.id))
+    .where(and(eq(mealShare.personId, personId), gte(plannedMeal.date, todayInZurich())))
+    .as("eaten");
+  const isEaten = inArray(plannedMeal.id, tx.select({ id: eaten.id }).from(eaten));
+  const isSource = inArray(plannedMeal.id, tx.select({ id: eaten.sourceMealId }).from(eaten));
   return tx
     .select()
     .from(plannedMeal)
-    .where(
-      and(
-        eq(plannedMeal.householdId, householdId),
-        eq(plannedMeal.status, "planned"),
-        gte(plannedMeal.date, todayInZurich()),
-        inArray(plannedMeal.id, eaten),
-        where,
-      ),
-    )
+    .where(and(eq(plannedMeal.householdId, householdId), or(isEaten, isSource)))
     .orderBy(sql`${plannedMeal.type} = 'leftover'`, asc(plannedMeal.id))
     .for("no key update");
 }
 
 /** Reads the goals only now that the dishes are locked, so that of two changes at once the last sees both. */
-async function split(tx: Transaction, dishes: LockedMeal[]): Promise<void> {
+async function split(tx: Transaction, dishes: MealRow[]): Promise<void> {
   if (dishes.length === 0) return;
   const ids = dishes.map(({ id }) => id);
   const eaters = await tx
@@ -85,20 +106,25 @@ async function split(tx: Transaction, dishes: LockedMeal[]): Promise<void> {
     .innerJoin(mealShare, eq(mealShare.mealId, plannedMeal.id))
     .where(inArray(plannedMeal.sourceMealId, ids))
     .groupBy(plannedMeal.sourceMealId);
-  for (const { id, householdId, guests, servingsToCook } of dishes) {
-    const suggested = suggestShares({
-      eaters: eaters.filter(({ mealId }) => mealId === id),
-      guests: guests!,
-      servingsToCook: servingsToCook!,
-    });
+  const eatersOf = Map.groupBy(eaters, ({ mealId }) => mealId);
+  const takenOf = new Map(taken.map(({ mealId, share }) => [mealId, share]));
+  const portions = dishes.map(({ id, guests, servingsToCook }) => {
+    const suggested = suggestShares({ eaters: eatersOf.get(id) ?? [], guests: guests!, servingsToCook: servingsToCook! });
     // Leftovers that somebody has planned stay, even if another split would leave less.
-    const { shares, ...rest } = keepLeftovers(suggested, taken.find(({ mealId }) => mealId === id)?.share ?? 0);
-    await tx.update(plannedMeal).set({ ...rest, sharesByHand: false }).where(eq(plannedMeal.id, id));
-    const rows = Object.entries(shares).map(([personId, share]) => ({ householdId, mealId: id, personId, share }));
-    if (rows.length === 0) continue;
-    await tx
-      .insert(mealShare)
-      .values(rows)
-      .onConflictDoUpdate({ target: [mealShare.mealId, mealShare.personId], set: { share: sql`excluded.share` } });
-  }
+    return { mealId: id, ...keepLeftovers(suggested, takenOf.get(id) ?? 0) };
+  });
+  const shares = portions.flatMap(({ mealId, shares }) =>
+    Object.entries(shares).map(([personId, share]) => ({ mealId, personId, share })),
+  );
+  // One statement for all dishes: every new goal comes by here.
+  await tx
+    .update(plannedMeal)
+    .set({ guestShare: sql`new."guestShare"`, leftoverShare: sql`new."leftoverShare"`, sharesByHand: false })
+    .from(sql`jsonb_to_recordset(${JSON.stringify(portions)}::jsonb) as new("mealId" uuid, "guestShare" int, "leftoverShare" int)`)
+    .where(eq(plannedMeal.id, sql`new."mealId"`));
+  await tx
+    .update(mealShare)
+    .set({ share: sql`new.share` })
+    .from(sql`jsonb_to_recordset(${JSON.stringify(shares)}::jsonb) as new("mealId" uuid, "personId" uuid, share int)`)
+    .where(and(eq(mealShare.mealId, sql`new."mealId"`), eq(mealShare.personId, sql`new."personId"`)));
 }

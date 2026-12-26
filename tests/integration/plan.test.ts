@@ -461,6 +461,25 @@ describe("two people at once", () => {
     expect(await sharesOf(id)).toEqual({ [anna]: 2500, [beat]: 7500 });
   });
 
+  test("a new goal costs the same few queries for one dish and for many", async () => {
+    const queries = vi.spyOn(PostgresJsPreparedQuery.prototype, "execute");
+    const cost = async (kcal: number) => {
+      queries.mockClear();
+      await saveGoals(asAdmin(), anna, { ...NO_GOALS, kcal });
+      return queries.mock.calls.length;
+    };
+    try {
+      await setGoal(beat, 3000);
+      const ids = [await planWithRest()];
+      const few = await cost(2000);
+      for (let i = 1; i < 12; i++) ids.push(await planWithRest(addDays(TODAY, i)));
+      expect(await cost(1000)).toBe(few);
+      for (const id of ids) expect(await sharesOf(id)).toEqual({ [anna]: 1250, [beat]: 3750 });
+    } finally {
+      queries.mockRestore();
+    }
+  });
+
   test("two goals that change at once both count", async () => {
     const id = await plan(home, { date: TODAY, recipeId: dish, eaters: [anna, beat] });
     let results: Promise<unknown>[] = [];

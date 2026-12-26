@@ -37,7 +37,8 @@ export const person = pgTable(
     goalCarbs: integer("goal_carbs"),
     /**
      * Whether the household sees goals and daily totals. Null: not chosen yet, which means hidden. Of a removed
-     * person null means that administrators still see the past totals. */
+     * person, null means that administrators still see the past totals.
+     */
     goalsVisible: boolean("goals_visible"),
     /** The row stays for past meals and security events. Everywhere else, a removed person no longer exists. */
     removedAt: time("removed_at"),

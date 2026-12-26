@@ -253,6 +253,24 @@ describe("the plan without them", () => {
     expect(await mealOf(anna, id, TODAY)).toMatchObject({ slot: "mittagessen", leftoverShare: 8000 });
   });
 
+  test("a goal that changes while a dish is split anew counts", async () => {
+    await saveGoals(anna, anna.personId, { ...NO_GOALS, kcal: 3000 });
+    const id = await plan(anna, {
+      date: TODAY, recipeId: dish, eaters: everybody(),
+      manualShares: { shares: { [anna.personId]: 1000, [beat.personId]: 2000, [mia]: 7000 }, guestShare: 0, leftoverShare: 0 },
+    });
+    let results: Promise<unknown>[] = [];
+    // The removal stops at its last step, when the dish is split but nobody else can see that.
+    await whileLocked(sql`lock table security_event in exclusive mode`, async (waiting) => {
+      results = [outcome(removePerson(anna, beat.personId))];
+      await waiting(1);
+      results.push(outcome(saveGoals(anna, mia, { ...NO_GOALS, kcal: 1000 })));
+      await Promise.race([results[1], waiting(2)]);
+    });
+    expect(await Promise.all(results)).toEqual(["done", "done"]);
+    expect(await sharesOf(id)).toEqual({ [anna.personId]: 5000, [mia]: 1667 });
+  });
+
   test("somebody who has the meal open is told that it changed", async () => {
     const id = await plan(anna, { date: TODAY, recipeId: dish, eaters: everybody() });
     await removePerson(anna, mia);
