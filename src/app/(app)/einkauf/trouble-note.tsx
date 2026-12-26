@@ -34,7 +34,7 @@ export function TroubleNote() {
   const waiting = unsaved + (isOffline ? countWaiting(stock) + waitingAmong(scans.entries).length : 0);
   const texts = t.shopping.trouble;
   const Icon = trouble && ICONS[trouble];
-  const button = "ml-auto min-h-11 shrink-0 rounded-control font-semibold underline underline-offset-4 outline-ground";
+  const button = "ml-auto min-h-11 shrink-0 rounded-field font-semibold underline underline-offset-4 outline-ground";
   // Together, so that a new reason of the server needs a text before anything is built.
   const reasons: Record<Refusal["reason"], string> = { ...t.errors, ...t.shopping.refusals };
   const why = ({ reason, booked, isCorrection }: Refusal) => {
@@ -60,7 +60,7 @@ export function TroubleNote() {
     <>
       <div role="alert" className={NOTE_REGION}>
         {told.length > 0 && (
-          <div className={`${NOTE} grid w-full max-w-md gap-1 border-2 border-danger bg-surface px-4 pt-3 pb-1`}>
+          <div className={`${NOTE} grid w-full max-w-md gap-1 border-2 border-danger bg-ground px-4 pt-3 pb-1`}>
             {told.map((refusal, index) => (
               <div key={index} className="flex flex-wrap items-center gap-x-4">
                 <p className="grow basis-60">
@@ -70,13 +70,13 @@ export function TroubleNote() {
                   {why(refusal)}
                 </p>
                 {refusal.booked && (
-                  <button type="button" onClick={() => change(refusal.booked!.id)} className={`${button} text-enamel outline-enamel`}>
+                  <button type="button" onClick={() => change(refusal.booked!.id)} className={`${button} text-ink outline-ink`}>
                     {t.shopping.changeAmount}
                   </button>
                 )}
               </div>
             ))}
-            <button type="button" onClick={store.dismiss} className={`${button} justify-self-end text-enamel outline-enamel`}>
+            <button type="button" onClick={store.dismiss} className={`${button} justify-self-end text-ink outline-ink`}>
               {t.actions.dismiss}
             </button>
           </div>

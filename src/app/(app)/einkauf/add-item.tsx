@@ -22,7 +22,7 @@ export function AddItem({ onAdd, ref }: { onAdd: (text: string) => void; ref: Re
     requestAnimationFrame(() => field.current?.scrollIntoView({ block: "nearest" }));
   };
   return (
-    <form onSubmit={submit} className="flex min-h-16 items-center gap-2 rounded-b-[1.125rem] pr-2.5 pl-3.5 outline-enamel -outline-offset-4 has-[input:focus]:outline-3">
+    <form onSubmit={submit} className="flex min-h-16 items-center gap-2 rounded-b-day pr-2.5 pl-3.5 outline-ink -outline-offset-4 has-[input:focus]:outline-3">
       <span aria-hidden="true" className="size-8 shrink-0 rounded-full border-2 border-dashed border-outline" />
       <input
         ref={field}
@@ -33,10 +33,10 @@ export function AddItem({ onAdd, ref }: { onAdd: (text: string) => void; ref: Re
         maxLength={MAX_LENGTH}
         autoComplete="off"
         enterKeyHint="enter"
-        className="min-h-14 min-w-0 grow scroll-mt-32 scroll-mb-28 bg-transparent pl-1.5 text-lg outline-none [font-stretch:88%] placeholder:text-muted"
+        className="min-h-14 min-w-0 grow scroll-mt-32 scroll-mb-28 bg-transparent pl-1.5 text-row outline-none placeholder:text-muted"
       />
       {text.trim() !== "" && (
-        <button type="submit" className="min-h-11 shrink-0 rounded-control bg-enamel px-4 font-semibold text-on-enamel hover:bg-enamel-strong">
+        <button type="submit" className="min-h-11 shrink-0 rounded-field bg-ink px-4 font-semibold text-ground hover:bg-ink/85">
           {t.shopping.addSubmit}
         </button>
       )}

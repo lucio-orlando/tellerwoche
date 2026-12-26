@@ -28,7 +28,7 @@ export function LineGroup({ title, ids, meals, rowOf, isLeaving, onToggle, onOpe
   return (
     <section aria-labelledby={id} data-leaving={isEmptying || undefined} data-settled={isSettled || undefined} className="transition-opacity duration-200 data-leaving:opacity-0">
       <ListHeading id={id}>{title}</ListHeading>
-      <ul className={`divide-y-2 divide-ground overflow-hidden rounded-card border-2 ${isSettled ? "border-outline/50" : "border-rim bg-surface"}`}>
+      <ul className="divide-y-2 divide-line overflow-hidden rounded-field border-2 border-line">
         {ids.map((rowId) => {
           const { row, asPlaced, isGone } = rowOf(rowId);
           return (

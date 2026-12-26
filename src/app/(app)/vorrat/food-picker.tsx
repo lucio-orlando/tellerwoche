@@ -51,14 +51,14 @@ export function FoodPicker({ chosen, suggested, onChoose }: FoodPickerProps) {
       </p>
       {search && !isDone && !results && <LoadingLine />}
       {results?.foods && results.foods.length > 0 && (
-        <ul className="divide-y-2 divide-ground overflow-hidden rounded-control border-2 border-outline">
+        <ul className="divide-y-2 divide-line overflow-hidden rounded-field border-2 border-outline">
           {results.foods.map((food) => (
             <li key={food.id}>
               <button
                 type="button"
                 lang="de"
                 onClick={() => choose(food)}
-                className="min-h-12 w-full px-3 py-2 text-left font-medium -outline-offset-4 hover:bg-enamel-soft"
+                className="min-h-12 w-full px-3 py-2 text-left font-medium -outline-offset-4 hover:bg-quiet"
               >
                 {food.name}
                 {food.fullName && <span className="block text-sm font-normal text-muted">{food.fullName}</span>}
@@ -92,13 +92,13 @@ function Choice({ food, note, isChosen, onChoose }: ChoiceProps) {
       type="button"
       aria-pressed={isChosen}
       onClick={onChoose}
-      className="group flex min-h-14 w-full items-center gap-3 rounded-control border-2 border-outline px-3 py-2 text-left hover:bg-enamel-soft aria-pressed:border-enamel aria-pressed:bg-enamel-soft"
+      className="group flex min-h-14 w-full items-center gap-3 rounded-field border-2 border-outline px-3 py-2 text-left hover:bg-quiet aria-pressed:border-ink aria-pressed:bg-quiet"
     >
-      <span className="grid size-6 shrink-0 place-items-center rounded-full border-2 border-outline text-on-enamel group-aria-pressed:border-enamel group-aria-pressed:bg-enamel">
+      <span className="grid size-6 shrink-0 place-items-center rounded-full border-2 border-outline text-ground group-aria-pressed:border-ink group-aria-pressed:bg-ink">
         {isChosen && <Check className="size-4" strokeWidth={3} aria-hidden="true" />}
       </span>
       <span className="min-w-0 grow">
-        <span lang="de" className="block text-lg font-semibold">
+        <span lang="de" className="block text-row font-semibold">
           {food.name}
         </span>
         <span className="block text-sm text-muted">{note}</span>

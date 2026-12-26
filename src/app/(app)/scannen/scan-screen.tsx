@@ -91,7 +91,7 @@ export function ScanScreen() {
           </section>
         )}
         <div>
-          <Link href="/einstellungen/produkte" className="inline-flex min-h-11 items-center font-semibold text-enamel underline underline-offset-4">
+          <Link href="/einstellungen/produkte" className="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4">
             {t.products.title}
           </Link>
           <ProductCredit text={t.productSource.text} />

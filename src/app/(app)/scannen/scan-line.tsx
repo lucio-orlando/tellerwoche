@@ -17,13 +17,13 @@ export const SEARCH_IN_STOCK = "/vorrat#suche";
 export const lineId = (entryId: string) => `scan-${entryId}`;
 
 const LOOKS: Record<ScanStatus, { Icon: LucideIcon; sign: string; card: string }> = {
-  waiting: { Icon: Hourglass, sign: "text-muted", card: "border-rim bg-surface" },
-  booked: { Icon: Check, sign: "text-success", card: "border-rim bg-surface" },
-  takingBack: { Icon: Undo2, sign: "text-muted", card: "border-rim bg-surface" },
-  takenBack: { Icon: Undo2, sign: "text-muted", card: "border-rim bg-surface" },
-  open: { Icon: CircleHelp, sign: "text-enamel", card: "border-enamel bg-enamel-soft" },
-  label: { Icon: Tag, sign: "text-enamel", card: "border-enamel bg-enamel-soft" },
-  failed: { Icon: CircleAlert, sign: "text-danger", card: "border-danger bg-danger-soft" },
+  waiting: { Icon: Hourglass, sign: "text-muted", card: "border-line bg-ground" },
+  booked: { Icon: Check, sign: "text-ink", card: "border-line bg-ground" },
+  takingBack: { Icon: Undo2, sign: "text-muted", card: "border-line bg-ground" },
+  takenBack: { Icon: Undo2, sign: "text-muted", card: "border-line bg-ground" },
+  open: { Icon: CircleHelp, sign: "text-ink", card: "border-ink bg-quiet" },
+  label: { Icon: Tag, sign: "text-ink", card: "border-ink bg-quiet" },
+  failed: { Icon: CircleAlert, sign: "text-danger", card: "border-danger bg-ground" },
 };
 
 type ScanLineProps = {
@@ -49,24 +49,24 @@ export function ScanLine({ entry, isLatest, isRow, onAssign }: ScanLineProps) {
   const isOpenStill = openAmong([entry]).length > 0;
   const isFoldable = status === "booked" && !isLatest;
   // Long names of strangers would fill the screen, and with large text the words would not fit.
-  const size = isLatest && title.length <= 24 ? "text-lg @min-[15rem]:text-xl" : "text-lg";
+  const size = isLatest && title.length <= 24 ? "text-lg @min-[15rem]:text-step" : "text-row";
   return (
     <li
       id={lineId(entry.id)}
       data-scan={entry.id}
       tabIndex={-1}
-      className={`@container px-4 py-3 ${isRow ? "-outline-offset-4" : `rounded-card border-2 ${card}`} ${isLatest ? "animate-rise" : ""}`}
+      className={`@container px-4 py-3 ${isRow ? "-outline-offset-4" : `rounded-field border-2 ${card}`} ${isLatest ? "animate-rise" : ""}`}
     >
       {/* With large text, the sign and the arrow share a row, and the name below has the full width for itself. */}
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
         <Icon className={`mt-0.5 shrink-0 ${isLatest ? "size-7" : "size-6"} ${sign}`} strokeWidth={status === "booked" ? 3 : 2} aria-hidden="true" />
         <div className="order-last min-w-0 grow basis-full @min-[15rem]:order-none @min-[15rem]:basis-0">
-          <h3 className={`font-bold [font-stretch:80%] ${size} ${status === "takenBack" ? "text-muted line-through" : ""}`}>{title}</h3>
+          <h3 className={`font-bold ${size} ${status === "takenBack" ? "text-muted line-through" : ""}`}>{title}</h3>
           {!details && !isOpenStill && (
-            <p className={`text-muted ${isLatest ? "text-lg" : ""}`}>{status === "takingBack" ? t.scan.takingBack : t.scan.waiting} …</p>
+            <p className={`text-muted ${isLatest ? "text-row" : ""}`}>{status === "takingBack" ? t.scan.takingBack : t.scan.waiting} …</p>
           )}
           {details && (
-            <p className={isLatest ? "text-lg" : ""}>
+            <p className={isLatest ? "text-row" : ""}>
               {details.amount && <strong className="font-semibold">{withoutBreaks(details.amount)}, </strong>}
               {withoutBreaks(details.effect)}
             </p>
@@ -84,7 +84,7 @@ export function ScanLine({ entry, isLatest, isRow, onAssign }: ScanLineProps) {
             aria-expanded={isOpen}
             aria-label={fill(t.scan.act, { action: t.scan.change, name: title })}
             onClick={() => setIsOpen(!isOpen)}
-            className="group -my-1 -mr-2 ml-auto grid size-12 shrink-0 place-items-center rounded-control text-enamel hover:bg-enamel-soft"
+            className="group -my-1 -mr-2 ml-auto grid size-12 shrink-0 place-items-center rounded-field text-ink hover:bg-quiet"
           >
             <ChevronDown className="size-6 transition-transform group-aria-expanded:rotate-180" aria-hidden="true" />
           </button>
@@ -113,7 +113,7 @@ function FoodName({ text, food }: { text: string; food: string }) {
 
 const Actions = ({ children }: { children: ReactNode }) => <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">{children}</div>;
 
-const QUIET = "inline-flex min-h-11 items-center rounded-control px-1 text-left font-semibold text-enamel underline underline-offset-4";
+const QUIET = "inline-flex min-h-11 items-center rounded-field px-1 text-left font-semibold text-ink underline underline-offset-4";
 
 function Change({ entry, name }: { entry: ScanEntry; name: string }) {
   const { t } = useI18n();

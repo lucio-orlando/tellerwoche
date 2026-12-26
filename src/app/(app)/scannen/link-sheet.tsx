@@ -156,7 +156,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
           ) : (
             <>
               <section className="grid gap-3">
-                <h3 className="text-lg font-bold [font-stretch:80%]">{texts.whatIsIt}</h3>
+                <h3 className="text-row font-bold">{texts.whatIsIt}</h3>
                 <FoodPicker chosen={food} suggested={suggestion} onChoose={change(setFood)} />
                 {problems.includes("food") && <FormMessage tone="error">{texts.choose}</FormMessage>}
                 <div>
@@ -222,7 +222,7 @@ function Answer({ answer }: { answer: LinkResult | null }) {
     <>
       <FormMessage tone="error">{text}</FormMessage>
       {isSignedOut && (
-        <a href="/login" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-semibold text-enamel underline">
+        <a href="/login" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-semibold text-ink underline">
           {t.login.newTab}
         </a>
       )}

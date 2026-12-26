@@ -151,9 +151,9 @@ function Fold({ title, text, isOpen, onToggle, children }: FoldProps) {
           event.preventDefault();
           onToggle(!isOpen);
         }}
-        className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control font-semibold [&::-webkit-details-marker]:hidden"
+        className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-field font-semibold [&::-webkit-details-marker]:hidden"
       >
-        <ChevronDown className="size-5 shrink-0 -rotate-90 text-enamel transition-transform group-open:rotate-0" aria-hidden="true" />
+        <ChevronDown className="size-5 shrink-0 -rotate-90 text-ink transition-transform group-open:rotate-0" aria-hidden="true" />
         {title}
       </summary>
       {text && <p className="mb-3 text-muted">{text}</p>}

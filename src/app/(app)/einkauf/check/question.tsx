@@ -55,7 +55,7 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)] gap-2 px-4 py-3 wide:px-5">
       <div>
-        <h3 id={id} lang="de" className="text-lg font-semibold [font-stretch:88%]">
+        <h3 id={id} lang="de" className="text-row font-semibold">
           {name}
         </h3>
         <p className="flex flex-wrap gap-x-4 text-sm text-muted">
@@ -71,7 +71,7 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
             type="button"
             aria-pressed={pressed === kind}
             onClick={() => press(kind)}
-            className="min-h-12 rounded-control border-2 border-outline px-2 font-semibold aria-pressed:border-enamel aria-pressed:bg-enamel aria-pressed:text-on-enamel"
+            className="min-h-12 rounded-field border-2 border-outline px-2 font-semibold aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
           >
             {answers[kind]}
           </button>

@@ -100,7 +100,7 @@ function Details({ row: current, meals, onClose }: ItemSheetProps & { row: Row }
                       key={size}
                       type="button"
                       onClick={() => settle("bought", { grams: size })}
-                      className="min-h-12 grow rounded-control border-2 border-outline px-3 font-semibold hover:bg-enamel-soft active:bg-enamel-soft"
+                      className="min-h-12 grow rounded-field border-2 border-outline px-3 font-semibold hover:bg-quiet active:bg-quiet"
                     >
                       {amountText(size, row.portions, i18n)}
                     </button>
@@ -163,5 +163,5 @@ function AtHome({ row }: { row: Row }) {
   const text = mayBeThere(atHome)
     ? doubtText(row, i18n)
     : !atHome.doubtful && (atHome.state === "low" ? t.shopping.lowAtHome : amount && fill(t.shopping.atHome, { amount }));
-  return text ? <p className="rounded-control bg-ground px-3.5 py-2.5">{text}</p> : null;
+  return text ? <p className="rounded-field bg-quiet px-3.5 py-2.5">{text}</p> : null;
 }

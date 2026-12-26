@@ -36,7 +36,7 @@ export default async function EarlierListPage({ params }: Params) {
             lines.length > 0 && (
               <section key={state} aria-labelledby={state}>
                 <ListHeading id={state}>{title}</ListHeading>
-                <ul className="divide-y-2 divide-ground overflow-hidden rounded-card border-2 border-rim bg-surface">
+                <ul className="divide-y-2 divide-line overflow-hidden rounded-field border-2 border-line bg-ground">
                   {lines.map((row) => (
                     <li key={row.id} className="flex min-h-14 items-center justify-between gap-4 px-4 py-2.5">
                       <span className="min-w-0">

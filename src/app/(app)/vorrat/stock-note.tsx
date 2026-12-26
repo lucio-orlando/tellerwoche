@@ -25,11 +25,11 @@ export function StockNote() {
     // Somebody else is signed in now, and needs a page of their own.
     if (failures.some(({ error }) => error === "otherPerson")) lookAgain();
   };
-  const button = "inline-flex min-h-11 items-center rounded-control text-left font-semibold text-enamel underline underline-offset-4";
+  const button = "inline-flex min-h-11 items-center rounded-field text-left font-semibold text-ink underline underline-offset-4";
   return (
     <div role="alert" className={NOTE_REGION}>
       {failures.length > 0 && (
-        <div className={`${NOTE} w-full max-w-md border-2 border-danger bg-surface px-4 pt-3 pb-1 @max-[15rem]:px-3 @max-[15rem]:text-sm`}>
+        <div className={`${NOTE} w-full max-w-md border-2 border-danger bg-ground px-4 pt-3 pb-1 @max-[15rem]:px-3 @max-[15rem]:text-sm`}>
           {[...byText].map(([text, group]) => (
             <p key={text} className="text-pretty">
               <strong lang="de" className="font-semibold">

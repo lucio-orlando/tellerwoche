@@ -29,7 +29,7 @@ export function ListHeader({ list, rows, onAdd }: ListHeaderProps) {
             <p className="text-muted">{fill(t.shopping.until, { day: dayText(list.endDate, i18n) })}</p>
           </div>
           {rows.length > 0 && (
-            <p aria-live="polite" className="text-lg font-bold [font-stretch:80%]">
+            <p aria-live="polite" className="text-row font-bold">
               {open > 0 ? plural(t.shopping.left, open, locale) : t.shopping.allSettled}
             </p>
           )}
@@ -40,7 +40,7 @@ export function ListHeader({ list, rows, onAdd }: ListHeaderProps) {
             <Link
               href="/scannen"
               aria-label={t.scan.title}
-              className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-enamel text-enamel hover:bg-enamel-soft"
+              className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-ink text-ink hover:bg-quiet"
             >
               <ScanBarcode className="size-6" aria-hidden="true" />
             </Link>
@@ -49,14 +49,14 @@ export function ListHeader({ list, rows, onAdd }: ListHeaderProps) {
             type="button"
             onClick={onAdd}
             aria-label={t.shopping.add}
-            className="grid size-12 shrink-0 place-items-center rounded-full bg-enamel text-on-enamel hover:bg-enamel-strong"
+            className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-ground hover:bg-ink/85"
           >
             <Plus className="size-6" aria-hidden="true" />
           </button>
         </div>
       </div>
-      <svg className="block h-1.5 w-full rounded-full bg-enamel-soft" aria-hidden="true">
-        <rect width={`${share * 100}%`} height="100%" rx="3" className="fill-enamel transition-[width] duration-300 ease-out" />
+      <svg className="block h-1.5 w-full rounded-full bg-quiet" aria-hidden="true">
+        <rect width={`${share * 100}%`} height="100%" rx="3" className="fill-ink transition-[width] duration-300 ease-out" />
       </svg>
     </header>
   );

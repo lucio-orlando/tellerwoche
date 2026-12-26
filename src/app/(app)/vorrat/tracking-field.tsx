@@ -29,7 +29,7 @@ export function TrackingField({ food, chosen, onChoose }: TrackingFieldProps) {
             type="button"
             aria-pressed={tracking === chosen}
             onClick={() => press(tracking)}
-            className="min-h-11 rounded-control border-2 border-outline px-2 py-1 text-sm font-semibold [font-stretch:88%] hover:bg-enamel-soft aria-pressed:border-enamel aria-pressed:bg-enamel-soft"
+            className="min-h-11 rounded-field border-2 border-outline px-2 py-1 text-sm font-semibold hover:bg-quiet aria-pressed:border-ink aria-pressed:bg-quiet"
           >
             {t.stock.trackings[tracking]}
           </button>

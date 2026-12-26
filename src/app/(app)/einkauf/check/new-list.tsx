@@ -93,7 +93,7 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
               {texts.questions}
             </h2>
             <p className="mb-3 text-muted">{texts.questionsText}</p>
-            <ul className="divide-y-2 divide-ground overflow-hidden rounded-card border-2 border-rim bg-surface">
+            <ul className="divide-y-2 divide-line overflow-hidden rounded-field border-2 border-line bg-ground">
               {shown.map((question) => (
                 <Question key={question.foodId} question={question} given={answers[question.foodId]} onAnswer={(given) => answer(question.foodId, given)} />
               ))}

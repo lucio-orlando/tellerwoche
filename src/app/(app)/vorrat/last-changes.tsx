@@ -22,7 +22,7 @@ type LastChangesProps = {
 export function LastChanges({ food, isFailed, onRetry, ...toDo }: LastChangesProps) {
   const { t } = useI18n();
   return (
-    <section className="grid gap-2 border-t-2 border-ground pt-5">
+    <section className="grid gap-2 border-t-2 border-line pt-5">
       <h3 className="font-semibold">{t.stock.changes}</h3>
       {food && <Changes food={food} {...toDo} />}
       {!food && !isFailed && <LoadingLine />}
@@ -75,7 +75,7 @@ function Changes({ food, onUndo, onLeave }: Pick<LastChangesProps, "onUndo" | "o
                   type="button"
                   aria-label={fill(t.stock.undoOf, { change: `${what}, ${when}` })}
                   onClick={() => onUndo(change.id!)}
-                  className="min-h-11 rounded-control font-semibold text-enamel underline underline-offset-4"
+                  className="min-h-11 rounded-field font-semibold text-ink underline underline-offset-4"
                 >
                   {t.stock.undo}
                 </button>
@@ -89,7 +89,7 @@ function Changes({ food, onUndo, onLeave }: Pick<LastChangesProps, "onUndo" | "o
                     event.preventDefault();
                     onLeave(mealHref);
                   }}
-                  className="inline-flex min-h-11 items-center font-semibold text-enamel underline underline-offset-4"
+                  className="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4"
                 >
                   {t.stock.toMeal}
                 </Link>

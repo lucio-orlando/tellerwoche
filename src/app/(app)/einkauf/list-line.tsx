@@ -25,7 +25,7 @@ export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, o
   const { t } = i18n;
   const isTicked = row.state !== "needed";
   const booked = row.grams === null ? null : amountText(row.grams, row.portions, i18n);
-  // Not on a surface of its own, as a tick does not book it.
+  // Not on an area of its own, as a tick does not book it.
   const planned = booked || isSettled ? null : plannedText(asPlaced, i18n);
   const amount = booked ?? planned;
   const whatFor = isSettled ? null : whatForOf(row, meals, i18n);
@@ -43,13 +43,13 @@ export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, o
           role="checkbox"
           aria-checked={isTicked}
           onClick={onToggle}
-          className="flex min-h-16 min-w-0 grow basis-40 items-center gap-3.5 py-2.5 pr-1 pl-3.5 text-left -outline-offset-4 active:bg-enamel-soft"
+          className="flex min-h-16 min-w-0 grow basis-40 items-center gap-3.5 py-2.5 pr-1 pl-3.5 text-left -outline-offset-4 active:bg-quiet"
         >
           <TickMark state={row.state} />
           <span className="min-w-0 grow">
-            <span lang={row.origin === "plan" ? "de" : undefined} className={`block leading-6 font-semibold ${isSettled ? "" : "text-lg [font-stretch:88%]"} ${isTicked ? "text-muted line-through decoration-2" : ""}`}>
+            <span lang={row.origin === "plan" ? "de" : undefined} className={`block leading-6 font-semibold ${isSettled ? "" : "text-row"} ${isTicked ? "text-muted line-through decoration-2" : ""}`}>
               {row.text}
-              {row.isExtra && <span className="ml-2 inline-block rounded-full bg-enamel-soft px-2.5 align-middle text-sm font-semibold text-enamel no-underline [font-stretch:100%]">{t.shopping.extra}</span>}
+              {row.isExtra && <span className="ml-2 inline-block rounded-full bg-quiet px-2.5 align-middle text-sm font-semibold text-ink no-underline">{t.shopping.extra}</span>}
             </span>
             {whatFor ? <ForMeals {...whatFor} /> : note && <span className="block text-sm text-muted">{note}</span>}
             {!isSettled && asPlaced.atHome && mayBeThere(asPlaced.atHome) && (
@@ -66,9 +66,9 @@ export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, o
           aria-label={amount ? fill(t.shopping.details, { amount, name: row.text }) : fill(t.shopping.more, { name: row.text })}
           className="group ml-auto flex min-h-12 min-w-14 shrink-0 items-center justify-end py-2 pr-2.5 pl-1 -outline-offset-4"
         >
-          {planned && <span className="max-w-30 px-3 text-center leading-5 text-muted tabular-nums [font-stretch:88%] @max-[20rem]:w-min @max-[20rem]:wrap-normal">{planned}</span>}
+          {planned && <span className="max-w-30 px-3 text-center leading-5 text-muted tabular-nums @max-[20rem]:w-min @max-[20rem]:wrap-normal">{planned}</span>}
           {booked && (
-            <span className={`grid min-h-11 max-w-30 place-items-center rounded-control px-3 text-center leading-5 font-semibold tabular-nums [font-stretch:88%] ${isTicked ? "text-muted" : "bg-ground group-active:bg-enamel-soft"}`}>
+            <span className={`grid min-h-11 max-w-30 place-items-center rounded-field px-3 text-center leading-5 font-semibold tabular-nums ${isTicked ? "text-muted" : "bg-quiet group-active:bg-line"}`}>
               {booked}
             </span>
           )}
@@ -120,8 +120,8 @@ function ForMeals({ day, fullDay, title, more }: WhatFor) {
 function TickMark({ state }: { state: ListItem["state"] }) {
   const Icon = state === "have" ? House : Check;
   return (
-    <span className={`grid size-8 shrink-0 place-items-center rounded-full border-[3px] border-enamel ${state === "needed" ? "" : "bg-enamel text-on-enamel"}`}>
-      {state === "needed" ? <span className="size-4.5 rounded-full border border-enamel/60" /> : <Icon className="size-5 animate-fade" strokeWidth={3} aria-hidden="true" />}
+    <span className={`grid size-8 shrink-0 place-items-center rounded-full border-[3px] border-ink ${state === "needed" ? "" : "bg-ink text-ground"}`}>
+      {state === "needed" ? <span className="size-4.5 rounded-full border border-ink/60" /> : <Icon className="size-5 animate-fade" strokeWidth={3} aria-hidden="true" />}
     </span>
   );
 }

@@ -40,14 +40,14 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
         type="button"
         id={rowId(food.id)}
         onClick={onOpen}
-        className="group flex min-h-14 w-32 min-w-0 grow items-center gap-3 px-4 py-2 text-left -outline-offset-4 hover:bg-enamel-soft wide:px-5"
+        className="group flex min-h-14 w-32 min-w-0 grow items-center gap-3 px-4 py-2 text-left -outline-offset-4 hover:bg-quiet wide:px-5"
       >
         <span className="min-w-0 grow">
           <span className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span>
               <span
                 lang="de"
-                className={`font-semibold hyphens-auto [font-stretch:88%] ${isSimple ? "underline-offset-4 group-hover:underline group-focus-visible:underline" : ""}`}
+                className={`font-semibold hyphens-auto ${isSimple ? "underline-offset-4 group-hover:underline group-focus-visible:underline" : ""}`}
               >
                 {food.name}
               </span>
@@ -59,7 +59,7 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
               )}
             </span>
             {!isSimple && (
-              <span className={isThere ? "tabular-nums" : "font-semibold text-enamel"}>{isThere ? stockText(food, i18n) : t.stock.enter}</span>
+              <span className={isThere ? "tabular-nums" : "font-semibold text-ink"}>{isThere ? stockText(food, i18n) : t.stock.enter}</span>
             )}
           </span>
           {isNew && food.fullName && (

@@ -34,8 +34,8 @@ export function AllDone({ list, rows }: { list: ListView; rows: Row[] }) {
   return (
     <div role="status" tabIndex={-1} data-all-done className="grid animate-rise outline-none justify-items-center gap-1 px-2 pt-2 pb-4 text-center">
       <span className="relative mb-3 grid place-items-center">
-        <Plate className="size-28 rounded-full bg-plate p-0.5 text-rim" />
-        <Check className="absolute size-14 text-rim" strokeWidth={2.5} aria-hidden="true" />
+        <Plate className="size-28 p-0.5 text-outline" />
+        <Check className="absolute size-14" strokeWidth={2.5} aria-hidden="true" />
       </span>
       <h2 className="text-lg">{texts.title}</h2>
       <p className="text-muted">{counts.join(", ")}.</p>
@@ -107,7 +107,7 @@ function Meals({ title, meals }: { title: string; meals: ListMeal[] }) {
   );
 }
 
-const QUIET = "min-h-11 justify-self-start rounded-control text-left text-base font-semibold text-enamel underline underline-offset-4";
+const QUIET = "min-h-11 justify-self-start rounded-field text-left text-base font-semibold text-ink underline underline-offset-4";
 
 /**
  * One tap takes in what is planned for the week after the last day. If the list cannot go on for so long, the quiet
