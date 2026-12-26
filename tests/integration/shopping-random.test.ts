@@ -129,7 +129,8 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     delete: async () => {
       const some = await meals();
       if (some.length === 0) return false;
-      return deleteMeal(home, pick(some).id, { withLeftovers: true });
+      const { id, version } = pick(some);
+      return deleteMeal(home, id, { version, withLeftovers: true });
     },
     tick: async () => {
       const item = await someItem(({ state }) => state === "needed");

@@ -126,7 +126,7 @@ describe("what is on the list", () => {
       expect(await readList(home), state).toEqual(listed);
     }
     await say(milk, "low");
-    await deleteMeal(home, meal, { withLeftovers: false });
+    await deleteMeal(home, meal, { version: 1, withLeftovers: false });
     expect(await readList(home)).toEqual([]);
     await updateFoodPrefs(home, milk, { regular: true });
     expect((await shown(home)).items).toMatchObject([{ text: "Milch", grams: null, mealIds: [] }]);
@@ -315,7 +315,7 @@ describe("ticking", () => {
     const old = await idOf("Reis");
     await start(day(8));
     const [meal] = (await shown(home)).meals;
-    await deleteMeal(home, meal!.id, { withLeftovers: false });
+    await deleteMeal(home, meal!.id, { version: 1, withLeftovers: false });
     await check(rice, 800);
     await setItem(home, old, "have");
     expect(await gramsOf(home, rice)).toBe(800);
@@ -329,7 +329,7 @@ describe("ticking", () => {
     const old = await idOf("Milch");
     await start(day(8));
     const [meal] = (await shown(home)).meals;
-    await deleteMeal(home, meal!.id, { withLeftovers: false });
+    await deleteMeal(home, meal!.id, { version: 1, withLeftovers: false });
     await setTracking(home, milk, "amount");
     const before = await ledgerOf(home);
     expect(await setItem(home, old, "have")).toBe("rejected");

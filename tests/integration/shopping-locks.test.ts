@@ -232,7 +232,7 @@ describe("a change of the second food waits for the first without holding the se
     settings: () => updateFoodPrefs(home, second, { regular: true }),
     weight: () => savePortion(home, second, "stueck", 50),
     "a meal": () => eat(second, 10),
-    "a meal less": () => deleteMeal(home, meal, { withLeftovers: false }),
+    "a meal less": () => deleteMeal(home, meal, { version: 1, withLeftovers: false }),
     correction: () =>
       correctMeal(home, {
         id: meal, version: 1, type: "food", date: day(1), slot: "abendessen", foodId: second,

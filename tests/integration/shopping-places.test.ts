@@ -88,7 +88,7 @@ const PLACES: Record<string, { before?: () => Promise<unknown>; change: (before:
     before: () => setMealStatus(home, dinner, "cooked"),
     change: () => correctMeal(home, { ...dinnerInput, id: dinner, version: 1, date: day(2) }),
   },
-  "deleting a meal": { change: () => deleteMeal(home, dinner, { withLeftovers: false }) },
+  "deleting a meal": { change: () => deleteMeal(home, dinner, { version: 1, withLeftovers: false }) },
   "marking a meal as cooked": { change: () => setMealStatus(home, dinner, "cooked") },
   "skipping a meal": { change: () => setMealStatus(home, dinner, "skipped") },
   "planning a meal again": { before: () => setMealStatus(home, dinner, "cooked"), change: () => setMealStatus(home, dinner, "planned") },

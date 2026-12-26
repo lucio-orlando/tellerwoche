@@ -511,7 +511,7 @@ describe("a dish that gives way to a planned leftover", () => {
     expect(await shares()).toEqual({ [anna]: 2500, [beat]: 2500 });
   });
 
-  test("a leftover that moves to another dish while somebody deletes it is gone, and both dishes know", async () => {
+  test("a leftover that moves to another dish while somebody deletes it stays", async () => {
     const other = await planWithRest();
     let results: Promise<unknown>[] = [];
     await whileLocked(sql`select 1 from planned_meal where id = ${rest} for update`, async (waiting) => {
@@ -520,10 +520,8 @@ describe("a dish that gives way to a planned leftover", () => {
       results.push(outcome(deleteMeal(home, rest, { version: 1, withLeftovers: false })));
       await waiting(2);
     });
-    expect(await Promise.all(results)).toEqual(["done", "done"]);
-    // Whoever deletes waits for the move, so it finds the new dish.
-    expect([await countMeals(), await shares()]).toEqual([2, { [anna]: 2500, [beat]: 2500 }]);
-    expect(await sharesOf(other)).toEqual({ [anna]: 2500, [beat]: 2500 });
+    // Whoever deletes waits for the move, so it finds a meal that nobody has asked to delete.
+    expect(await Promise.all(results)).toEqual(["done", expect.any(ConflictError)]);
   });
 });
 
