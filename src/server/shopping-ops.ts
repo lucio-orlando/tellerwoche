@@ -1,4 +1,4 @@
-import { and, eq, lt } from "drizzle-orm";
+import { and, asc, eq, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { ITEM_STATES, shoppingItem, shoppingList, shoppingOp } from "@/db/schema/shopping";
 import { sumGrams } from "@/domain/grams";
@@ -8,7 +8,7 @@ import { ConflictError } from "./errors";
 import { lockFoods } from "./foods";
 import { idInput } from "./ids";
 import { oneLine } from "./input";
-import { changeList, findActiveList } from "./list-change";
+import { changeList, findActiveList, type ListRow } from "./list-change";
 import type { Transaction } from "./session";
 import { lockedStock, MAX_GRAMS, type NewChange, recordChange, type TrackedFood, voidChange } from "./stock";
 
@@ -46,6 +46,10 @@ export type ItemOp = z.input<typeof opInput>;
 export type RejectReason =
   /** The item has left the list, or was never on it. */
   | "gone"
+  /** It is open on a closed list, and the active one does not need it, or somebody has ticked it there. */
+  | "not_needed"
+  /** Unticking what is open on a closed list. Its tick, if there was one, is on the active list. */
+  | "list_closed"
   /** The amount is missing or absurd, or the household tracks the food in another way since. */
   | "grams"
   /** Items of the plan cannot be removed, only ticked. */
@@ -111,21 +115,50 @@ type ItemRow = typeof shoppingItem.$inferSelect;
 
 const ownItem = (ctx: MemberCtx, id: string) => and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, id));
 
-/** The item can be on a closed list, on a phone that has not noticed yet. */
 async function setState(tx: Transaction, ctx: MemberCtx, { itemId, state, grams }: Extract<Op, { kind: "set_state" }>) {
-  const isItem = ownItem(ctx, itemId);
-  const [item] = await tx.select().from(shoppingItem).where(isItem);
+  const [item] = await tx.select().from(shoppingItem).where(ownItem(ctx, itemId));
   // Whoever asks cannot tell whether it was never there, or belongs to others.
   if (!item) throw new Rejected("gone");
+  // On a closed list, for a phone that has not noticed yet.
+  const active = (await findActiveList(tx, ctx))!;
+  if (state === "needed") return untick(tx, ctx, item, active);
+  const isLeftOpen = item.listId !== active.id && item.state === "needed";
+  await tick(tx, ctx, isLeftOpen ? await sameOn(tx, active, item) : item, state, grams);
+}
+
+async function tick(tx: Transaction, ctx: MemberCtx, item: ItemRow, state: "bought" | "have", grams: number | null) {
   if (item.state === state) return;
-  // This opens it again.
   if (item.stockChangeId) await voidChange(ctx, item.stockChangeId, tx);
-  if (state === "needed") {
-    await tx.update(shoppingItem).set({ state }).where(isItem);
-    return;
-  }
   const settled = item.foodId ? await book(tx, ctx, item.foodId, state, grams) : NOTHING_BOOKED;
-  await tx.update(shoppingItem).set({ state, ...settled }).where(isItem);
+  await tx.update(shoppingItem).set({ state, ...settled }).where(ownItem(ctx, item.id));
+}
+
+/** A manual item of a closed list moves to the active one, or nobody would see that it is needed again. */
+async function untick(tx: Transaction, ctx: MemberCtx, item: ItemRow, active: ListRow) {
+  const isClosed = item.listId !== active.id;
+  // What this phone has ticked is on the active list, so saying yes would leave the purchase in the stock.
+  if (item.state === "needed" && isClosed) throw new Rejected("list_closed");
+  if (item.stockChangeId) await voidChange(ctx, item.stockChangeId, tx);
+  const isMoving = isClosed && item.origin === "manual";
+  if (isMoving) await assertRoom(tx, active);
+  await tx
+    .update(shoppingItem)
+    .set({ state: "needed", listId: isMoving ? active.id : item.listId })
+    .where(ownItem(ctx, item.id));
+}
+
+/** The open item of the active list for the same food or text, for the same meal if there are more. */
+async function sameOn(tx: Transaction, active: ListRow, { foodId, text, origin, mealIds }: ItemRow): Promise<ItemRow> {
+  const isSame = foodId ? eq(shoppingItem.foodId, foodId) : and(isNull(shoppingItem.foodId), eq(shoppingItem.text, text));
+  const open = await tx
+    .select()
+    .from(shoppingItem)
+    .where(and(eq(shoppingItem.listId, active.id), eq(shoppingItem.state, "needed"), isSame))
+    .orderBy(asc(shoppingItem.id));
+  const isClosest = (item: ItemRow) => item.origin === origin && String(item.mealIds) === String(mealIds);
+  const found = open.find(isClosest) ?? open.find((item) => item.origin === origin) ?? open[0];
+  if (!found) throw new Rejected("not_needed");
+  return found;
 }
 
 type Booked = Pick<ItemRow, "grams" | "stockChangeId">;
@@ -157,8 +190,7 @@ async function addManual(tx: Transaction, ctx: MemberCtx, { itemId, listId, text
   const isOwn = and(eq(shoppingList.id, listId), eq(shoppingList.householdId, ctx.householdId));
   if ((await tx.$count(shoppingList, isOwn)) === 0) throw new Rejected("gone");
   const active = (await findActiveList(tx, ctx))!;
-  const isManual = and(eq(shoppingItem.listId, active.id), eq(shoppingItem.origin, "manual"));
-  if ((await tx.$count(shoppingItem, isManual)) >= MAX_MANUAL_ITEMS) throw new ListFullError();
+  await assertRoom(tx, active);
   await tx
     .insert(shoppingItem)
     .values({
@@ -166,6 +198,11 @@ async function addManual(tx: Transaction, ctx: MemberCtx, { itemId, listId, text
       section: "sonstiges", state: "needed", origin: "manual", mealIds: [],
     })
     .onConflictDoNothing();
+}
+
+async function assertRoom(tx: Transaction, active: ListRow): Promise<void> {
+  const isManual = and(eq(shoppingItem.listId, active.id), eq(shoppingItem.origin, "manual"));
+  if ((await tx.$count(shoppingItem, isManual)) >= MAX_MANUAL_ITEMS) throw new ListFullError();
 }
 
 /**

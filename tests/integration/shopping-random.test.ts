@@ -46,6 +46,8 @@ beforeEach(async () => {
   return () => void vi.useRealTimers();
 });
 
+const sure = ({ grams: there, doubtful }: { grams: number; doubtful: boolean }) => (doubtful ? 0 : there);
+
 /** What a person with a notebook would add up. Doubt is left to the tests of the stock. */
 async function replay(): Promise<Map<string, { grams: number; state: string | null }>> {
   const pending = deductionsOf(await getPlannedLines(home, {}), new Date());
@@ -112,6 +114,9 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     return some.length > 0 ? pick(some) : null;
   };
 
+  let activeId = "";
+  const isOnScreen = ({ state, listId }: { state: string; listId: string }) => state === "needed" && listId === activeId;
+
   /** False if nothing has changed. */
   const ACTIONS: Record<string, () => Promise<unknown>> = {
     plan: newMeal,
@@ -133,16 +138,22 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
       return deleteMeal(home, id, { version, withLeftovers: true });
     },
     tick: async () => {
-      const item = await someItem(({ state }) => state === "needed");
-      if (!item || (await setItem(home, item.id, pick(["bought", "bought", "have"]))) !== "applied") return false;
+      const item = await someItem(isOnScreen);
+      const grams = item && pick([item.grams, item.grams, item.grams && item.grams / 3, item.grams && item.grams * 5]);
+      if (!item || (await setItem(home, item.id, pick(["bought", "bought", "have"]), { grams })) !== "applied") return false;
       ticks++;
+    },
+    // A phone that has not noticed the new list.
+    "tick on any list": async () => {
+      const item = await someItem(({ state }) => state === "needed");
+      return item !== null && (await setItem(home, item.id, pick(["bought", "have"]))) === "applied";
     },
     untick: async () => {
       const item = await someItem(({ state }) => state !== "needed");
       return item !== null && (await setItem(home, item.id, pick(["needed", "needed", "have", "bought"]))) === "applied";
     },
     "tick by mistake": async () => {
-      const item = await someItem(({ state }) => state === "needed");
+      const item = await someItem(isOnScreen);
       if (!item) return false;
       const before = await getStock(home, foods);
       for (let i = 0; i <= upTo(2); i++) {
@@ -150,6 +161,30 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
         await setItem(home, item.id, "needed");
       }
       expect(await getStock(home, foods), "after a mistake").toEqual(before);
+    },
+    // The second one counts the first one in, which is taken back before it.
+    "tick two of one food by mistake": async () => {
+      const item = await someItem((some) => isOnScreen(some) && some.grams !== null);
+      if (!item) return false;
+      const before = await getStock(home, foods);
+      await setItem(home, item.id, pick(["bought", "have"]), { grams: item.grams! / 3 });
+      // A regular food that is used up asks for a whole package, but a third can be enough.
+      const rest = await someItem((some) => isOnScreen(some) && some.foodId === item.foodId);
+      if (rest) await setItem(home, rest.id, pick(["bought", "have"]));
+      await setItem(home, item.id, "needed");
+      if (rest) {
+        const left = (await getStock(home, foods)).get(item.foodId!);
+        expect(left, "the second one is still there").toMatchObject({ grams: expect.closeTo(rest.grams! + sure(before.get(item.foodId!)!), 2), doubtful: false });
+        await setItem(home, rest.id, "needed");
+      }
+      expect(await getStock(home, foods), "after two mistakes").toEqual(before);
+    },
+    "undo with the stock": async () => {
+      const item = await someItem(({ stockChangeId }) => stockChangeId !== null);
+      if (!item) return false;
+      await voidChange(home, item.stockChangeId!);
+      const [after] = (await items()).filter(({ id }) => id === item.id);
+      expect(after?.state ?? "needed").toBe("needed");
     },
     add: async () => addItem(home, (await activeList(home))!.id, pick(["Kerzen", "Zeitung", "Reis"])),
     check: async () => {
@@ -211,7 +246,7 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     },
     nothing: async () => false,
   };
-  const often = ["plan", "plan", "plan", "move", "mark", "mark", "tick", "tick", "tick", "tick", "untick", "untick", "check", "check", "edit a recipe", "edit a recipe", "new list", "correct", "correct", "add", "remove"];
+  const often = ["plan", "plan", "plan", "move", "mark", "mark", "tick", "tick", "tick", "tick", "untick", "untick", "tick two of one food by mistake", "undo with the stock", "check", "check", "edit a recipe", "edit a recipe", "new list", "correct", "correct", "add", "remove"];
   const names = [...Object.keys(ACTIONS), ...often];
 
   await newList(home, addDays(today(), 5));
@@ -223,6 +258,7 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     vi.setSystemTime(now);
     const name = pick(names);
     const context = `step ${step}, ${name}`;
+    activeId = (await activeList(home))!.id;
     const done = await ACTIONS[name]!();
     // Time has passed as well, which only whoever looks at the list finds out if nothing else has happened.
     if (done === false) await shown(home);
@@ -238,7 +274,7 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     expect(await itemsOn(listId), `${context}, settled`).toEqual(before);
 
     const lists = await Promise.all((await getClosedLists(home)).map(({ id }) => getList(home, id)));
-    const isTap = ["tick", "untick", "tick by mistake", "remove"].includes(name);
+    const isTap = ["tick on any list", "untick", "undo with the stock", "remove"].includes(name);
     for (const { id, isClosed, items: those } of lists) {
       expect(isClosed, context).toBe(true);
       // The weights of a unit are those of now.
@@ -250,9 +286,10 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
 
     const ledger = new Map((await ledgerOf(home)).map((row) => [row.id, row]));
     const all = await items();
-    for (const { state, origin, foodId, stockChangeId } of all) {
+    for (const { state, origin, foodId, stockChangeId, grams: booked } of all) {
       expect(stockChangeId !== null, context).toBe(state !== "needed" && origin === "plan" && foodId !== null);
       if (stockChangeId) expect(ledger.get(stockChangeId), context).toMatchObject({ voidedAt: null, foodId, reason: state === "have" ? "check" : "bought" });
+      if (stockChangeId && state === "bought") expect(ledger.get(stockChangeId)!.grams, context).toBe(booked);
     }
     const purchases = [...ledger.values()].filter(({ reason, voidedAt }) => reason === "bought" && !voidedAt);
     const ticked = all.filter(({ state, stockChangeId }) => state === "bought" && stockChangeId);

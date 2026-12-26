@@ -193,6 +193,33 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
     expect((await readList(home)).filter((text) => !text.endsWith("bought"))).toEqual([]);
     expect(await gramsOf(home, second)).toBe(500);
   });
+
+  test("ticking on the active list, and on a phone with the closed one", async () => {
+    await eat(second, 500);
+    await start();
+    const { id: old } = await itemOf(second);
+    await start();
+    const { id } = await itemOf(second);
+    const answers: string[] = [];
+    const tick = (itemId: string) => async () => answers.push(await setItem(home, itemId, "bought", { grams: 400 }));
+    await meet(stop, isReversed, tick(id), tick(old));
+    expect(answers.toSorted()).toEqual(["applied", isReversed ? "applied" : "rejected: not_needed"]);
+    expect(await gramsOf(home, second)).toBe(500);
+    await expectRight(home);
+  });
+
+  test("unticking, and undoing the same purchase with the stock", async () => {
+    await eat(second, 500);
+    await start();
+    const { id } = await itemOf(second);
+    await setItem(home, id, "bought");
+    const { id: change } = (await ledgerOf(home)).at(-1)!;
+    const done = await meet(stop, isReversed, () => setItem(home, id, "needed"), () => voidChange(home, change));
+    expect(done).toEqual(["done", "done"]);
+    expect(await itemOf(second)).toMatchObject({ id, state: "needed", stockChangeId: null, grams: 400 });
+    expect(await gramsOf(home, second)).toBe(100);
+    await expectRight(home);
+  });
 });
 
 describe("the first list", () => {
