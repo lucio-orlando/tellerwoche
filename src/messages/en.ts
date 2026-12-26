@@ -251,7 +251,6 @@ export const en: Messages = {
       grams: "This amount doesn’t work. Take another look at the list.",
       from_plan: "This comes from the plan and can’t be deleted.",
       already_settled: "This is already ticked off with another amount.",
-      unknown_product: "The app doesn’t know this product yet.",
     },
     alreadyBy: "{name} has already ticked off {amount}.",
     notSaved: "This couldn’t be saved. Tap it again.",
