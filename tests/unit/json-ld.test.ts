@@ -171,6 +171,10 @@ describe("unusual data", () => {
     expect(steps.every((step) => step.isWellFormed())).toBe(true);
   });
 
+  test("a step never becomes an empty piece", () => {
+    expect(recipe({ recipeInstructions: [`${"a".repeat(2000)}\ud83c`] })?.steps).toEqual(["a".repeat(2000)]);
+  });
+
   test("the name of a single section is left out", () => {
     const steps = [{ "@type": "HowToSection", name: "Zubereitung", itemListElement: [{ text: "Kochen." }] }];
     expect(recipe({ recipeInstructions: steps })?.steps).toEqual(["Kochen."]);

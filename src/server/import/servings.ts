@@ -2,7 +2,7 @@ import { textLines } from "./html";
 
 /** Numbers and all that can join them, so that no part of "1'000", "1 1/2" or "30 x 40" passes for a whole. */
 const NUMBERS = String.raw`\d+(?:(?: ?(?:[-‐-―−/x×]|bis|oder|to|or|a|à|o) ?|[ .,'’])\d+)*`;
-const PERSONS = "pers|portion|port\\b|serving|people|gäste|raci|porci|comensal|erwachsene";
+const PERSONS = "pers|portion|port\\b|serving|people|gäste|raci|porci|comensal|erwachsene|adult|kind\\b|kinder|child|kids?\\b|niñ";
 const PIECES = "stück|stueck|stk|scheibe|piece|slice|unidad|pieza";
 /** Before "Portionen", these tell the size of one, or that the number is for each, or for a dozen. */
 const NO_ADJECTIVE = [
@@ -10,8 +10,11 @@ const NO_ADJECTIVE = [
   String.raw`\p{L}*(?:gram|met(?:er|re|ro)|lit(?:er|re|ro))`,
   "ounce|pound|cup|inch|minut|stund|hour|kalorie|calorie|dutzend|dozen|docena",
 ].join("|");
-/** One word may stand between, as in "4 kleine Portionen". In "2 loaves serving 8", "serving" is a verb. */
-const DESCRIBED = String.raw`(?!${NO_ADJECTIVE})\p{L}+ (?!serving\b)(?:${PERSONS}|${PIECES})`;
+/**
+ * One word may stand between, as in "4 kleine Portionen". In "2 loaves serving 8", "serving" is a verb,
+ * and in "2 Brote Portionen: 8", the portions have a number of their own.
+ */
+const DESCRIBED = String.raw`(?!${NO_ADJECTIVE})\p{L}+ (?!serving\b)(?:${PERSONS}|${PIECES})\p{L}*(?!\p{L}| ?:? ?\d)`;
 const COUNTED = new RegExp(
   String.raw`(?<![\d½¼¾])(${NUMBERS})(?: ?(?:(${PERSONS})|${PIECES})| ${DESCRIBED})`,
   "giu",
@@ -27,7 +30,10 @@ const BARE = new RegExp(String.raw`^(?:(?:${LEADS}|(?:${PERSONS})\p{L}*)[ .:]+)*
 export function parseServings(value: unknown): number | null {
   const texts = [value].flat().slice(0, 10).map(yieldText).filter(Boolean);
   for (const text of texts) {
-    for (const [, numbers, persons] of text.matchAll(COUNTED)) {
+    const counted = [...text.matchAll(COUNTED)];
+    // "2 Erwachsene, 2 Kinder": only the household knows how much its children eat.
+    if (counted.filter(([, , persons]) => persons).length > 1) return null;
+    for (const [, numbers, persons] of counted) {
       const count = middle(numbers!, true);
       // One piece is the whole cake, and "1 Kuchen Portionen: 8" starts with one as well.
       if (count !== null && (persons || count > 1)) return count;

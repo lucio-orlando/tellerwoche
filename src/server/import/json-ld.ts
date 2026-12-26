@@ -133,6 +133,7 @@ const readSteps = (value: unknown) =>
   linesFrom(textsOf(value))
     .flatMap(withoutNumbers)
     .flatMap((step) => inPieces(step, STEPS.length))
+    .filter(Boolean)
     .slice(0, STEPS.lines);
 
 /**
