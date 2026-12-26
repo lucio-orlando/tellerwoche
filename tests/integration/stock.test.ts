@@ -240,7 +240,7 @@ describe("undoing", () => {
     await voidChange(home, id);
     expect(await gramsOf(home, rice)).toBe(500);
     await setMealStatus(home, meal, "cooked");
-    await deleteMeal(home, meal, { withLeftovers: false });
+    await deleteMeal(home, meal, { version: 1, withLeftovers: false });
     // Nobody can set the meal back any more.
     await expect(voidChange(home, (await last()).id)).rejects.toThrow(MealDeletedError);
   });

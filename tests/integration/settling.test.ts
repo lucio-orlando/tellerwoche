@@ -425,7 +425,7 @@ test("deleting yesterday's dinner that nobody has read keeps what it used off th
   await check(rice, 1000);
   const id = await dinner(TODAY);
   clock(TOMORROW, "08:00");
-  await deleteMeal(home, id, { withLeftovers: false });
+  await deleteMeal(home, id, { version: 1, withLeftovers: false });
   expect(await storedMeal(id)).toBeUndefined();
   expect(await gramsOf(home, rice)).toBe(800);
 });
@@ -620,7 +620,7 @@ describe("deleting", () => {
     const id = await dinner();
     await setMealStatus(home, id, "cooked");
     const before = await getStock(home);
-    await deleteMeal(home, id, { withLeftovers: false });
+    await deleteMeal(home, id, { version: 1, withLeftovers: false });
     expect(await getStock(home)).toEqual(before);
     expect(before.get(rice)!.grams).toBe(300);
     expect((await ledgerOf(home)).map(({ mealId }) => mealId)).toEqual([null, null, null]);
@@ -633,7 +633,7 @@ describe("deleting", () => {
     await check(rice, 500);
     const id = await dinner();
     for (const status of ["cooked", "skipped"] as const) await setMealStatus(home, id, status);
-    await deleteMeal(home, id, { withLeftovers: false });
+    await deleteMeal(home, id, { version: 1, withLeftovers: false });
     expect(await gramsOf(home, rice)).toBe(500);
   });
 
@@ -646,7 +646,7 @@ describe("deleting", () => {
     await whileLocked(sql`select 1 from food_pref for update`, async (waiting) => {
       results = [outcome(settlePastMeals(home))];
       await waiting(1);
-      results.push(outcome(deleteMeal(home, id, { withLeftovers: false })));
+      results.push(outcome(deleteMeal(home, id, { version: 1, withLeftovers: false })));
       await waiting(2);
     });
     expect(await Promise.all(results)).toEqual(["done", "done"]);

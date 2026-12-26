@@ -437,7 +437,7 @@ describe("a dish that gives way to a planned leftover", () => {
   });
 
   test("is split again when the leftover is deleted", async () => {
-    await deleteMeal(home, rest, { withLeftovers: false });
+    await deleteMeal(home, rest, { version: 1, withLeftovers: false });
     expect(await shares()).toEqual({ [anna]: 2500, [beat]: 2500 });
   });
 
@@ -447,7 +447,7 @@ describe("a dish that gives way to a planned leftover", () => {
     ["in the past", () => db.update(plannedMeal).set({ date: YESTERDAY }).where(eq(plannedMeal.id, source))],
   ])("stays as it is when it is %s", async (_name, prepare) => {
     await prepare();
-    await deleteMeal(home, rest, { withLeftovers: false });
+    await deleteMeal(home, rest, { version: 1, withLeftovers: false });
     expect(await shares()).toEqual({ [anna]: 1000, [beat]: 1000 });
   });
 
@@ -472,7 +472,7 @@ describe("a dish that gives way to a planned leftover", () => {
     await whileLocked(sql`select 1 from planned_meal where id = ${rest} for update`, async (waiting) => {
       results = [outcome(saveMeal(home, { ...leftover(other, { [anna]: 1000 }), id: rest, version: 1 }))];
       await waiting(1);
-      results.push(outcome(deleteMeal(home, rest, { withLeftovers: false })));
+      results.push(outcome(deleteMeal(home, rest, { version: 1, withLeftovers: false })));
       await waiting(2);
     });
     expect(await Promise.all(results)).toEqual(["done", expect.any(LeftoverMovedError)]);
@@ -480,20 +480,45 @@ describe("a dish that gives way to a planned leftover", () => {
 });
 
 describe("deleting", () => {
+  test("is refused if somebody has changed the meal since", async () => {
+    const id = await planWithRest();
+    await saveMeal(home, { ...note([anna], TOMORROW), id, version: 1 });
+    for (const version of [1, 3]) await expect(deleteMeal(home, id, { version, withLeftovers: false })).rejects.toThrow(ConflictError);
+    for (const version of [undefined, "2", 0]) {
+      await expect(deleteMeal(home, id, { version: version as number, withLeftovers: false })).rejects.toThrow(ZodError);
+    }
+    expect(await countMeals()).toBe(1);
+    await deleteMeal(home, id, { version: 2, withLeftovers: false });
+    expect(await countMeals()).toBe(0);
+  });
+
+  test("while somebody changes the meal is refused, too", async () => {
+    const id = await planWithRest();
+    let results: Promise<unknown>[] = [];
+    await whileLocked(sql`select 1 from planned_meal for update`, async (waiting) => {
+      results = [outcome(saveMeal(home, { ...note([anna]), id, version: 1 }))];
+      await waiting(1);
+      results.push(outcome(deleteMeal(home, id, { version: 1, withLeftovers: false })));
+      await waiting(2);
+    });
+    expect(await Promise.all(results)).toEqual(["done", expect.any(ConflictError)]);
+    expect(await countMeals()).toBe(1);
+  });
+
   test("a dish with leftovers asks first, and then takes them along", async () => {
     const source = await planWithRest();
     for (const who of [anna, beat]) await saveMeal(home, leftover(source, { [who]: 1000 }));
-    await expect(deleteMeal(home, source, { withLeftovers: false })).rejects.toMatchObject({ count: 2 });
+    await expect(deleteMeal(home, source, { version: 1, withLeftovers: false })).rejects.toMatchObject({ count: 2 });
     expect(await countMeals()).toBe(3);
-    await deleteMeal(home, source, { withLeftovers: true });
+    await deleteMeal(home, source, { version: 1, withLeftovers: true });
     expect([await countMeals(), (await db.select().from(mealShare)).length]).toEqual([0, 0]);
-    await expect(deleteMeal(home, source, { withLeftovers: true })).rejects.toThrow(NotFoundError);
+    await expect(deleteMeal(home, source, { version: 1, withLeftovers: true })).rejects.toThrow(NotFoundError);
   });
 
   test("a leftover makes room for another", async () => {
     const source = await planWithRest();
     const id = await saveMeal(home, leftover(source, { [anna]: 5000 }));
-    await deleteMeal(home, id, { withLeftovers: false });
+    await deleteMeal(home, id, { version: 1, withLeftovers: false });
     await saveMeal(home, leftover(source, { [beat]: 5000 }));
   });
 
@@ -509,7 +534,7 @@ describe("deleting", () => {
     ["the deletion", [expect.any(NotFoundError), "done"], 0],
   ])("a dish while somebody plans its leftover, %s first", async (first, expected, left) => {
     const source = await planWithRest();
-    const work = [() => saveMeal(home, leftover(source, { [anna]: 1000 })), () => deleteMeal(home, source, { withLeftovers: false })];
+    const work = [() => saveMeal(home, leftover(source, { [anna]: 1000 })), () => deleteMeal(home, source, { version: 1, withLeftovers: false })];
     const order = first === "the leftover" ? [0, 1] : [1, 0];
     const results: Promise<unknown>[] = [];
     await whileLocked(sql`select 1 from planned_meal where id = ${source} for update`, async (waiting) => {
@@ -530,7 +555,7 @@ describe("deleting", () => {
     await whileLocked(sql`select 1 from planned_meal where id = ${id} for update`, async (waiting) => {
       results = [outcome(saveMeal(home, { ...leftover(source, { [anna]: 2000 }), id, version: 1 }))];
       await waiting(1);
-      results.push(outcome(deleteMeal(home, source, { withLeftovers: true })));
+      results.push(outcome(deleteMeal(home, source, { version: 1, withLeftovers: true })));
       await waiting(2);
     });
     expect(await Promise.all(results)).toEqual(["done", "done"]);
@@ -690,7 +715,7 @@ describe("recipes", () => {
     for (const change of changes) {
       await expect(plan(home, { ...meal, id, version: 3, date: TOMORROW, ...change }), JSON.stringify(change)).rejects.toThrow(NoServingsError);
     }
-    await deleteMeal(home, id, { withLeftovers: false });
+    await deleteMeal(home, id, { version: 3, withLeftovers: false });
   });
 
   test("another one for a dish also changes its leftovers, and whoever has one open is told", async () => {
@@ -841,13 +866,14 @@ describe("random changes", () => {
         stored?.status === "cooked"
           ? correctMeal(home, { ...input, id: stored.id, version: stored.version })
           : saveMeal(home, { ...input, ...(stored && { id: stored.id, version: stored.version }) });
+      const remove = ({ id, version }: Row) => deleteMeal(home, id, { version, withLeftovers: upTo(1) === 1 });
       const moves = [
         () => planDish(),
         () => saveGoals(asAdmin(), pick(people), { ...NO_GOALS, kcal: upTo(3) ? 1200 + upTo(2000) : null }),
         () => replace(upTo(people.length - 1)),
         ...(dishes.length ? [() => planDish(pick(dishes)), () => planRest(), () => planRest()] : []),
         ...(rests.length ? [() => planRest(pick(rests))] : []),
-        ...(rows.length ? [() => deleteMeal(home, pick(rows).id, { withLeftovers: upTo(1) === 1 })] : []),
+        ...(rows.length ? [() => remove(pick(rows))] : []),
       ];
       const result = await outcome(pick(moves)());
       if (result === "done") done++;
@@ -948,7 +974,7 @@ describe("what comes in", () => {
     });
     await saveMeal(home, leftover(id.toUpperCase(), { [A]: 100 }));
     await saveMeal(home, single({ [B]: 100 }));
-    await deleteMeal(home, id.toUpperCase(), { withLeftovers: true });
+    await deleteMeal(home, id.toUpperCase(), { version: 2, withLeftovers: true });
     expect(await countMeals()).toBe(1);
   });
 
@@ -1004,7 +1030,7 @@ describe("another household", () => {
     const own = await newDish(neighbours, []);
     const attempts: Record<string, () => Promise<unknown>> = {
       change: () => saveMeal(neighbours, { ...note([nora]), id: source, version: 1 }),
-      delete: () => deleteMeal(neighbours, source, { withLeftovers: true }),
+      delete: () => deleteMeal(neighbours, source, { version: 1, withLeftovers: true }),
       leftover: () => saveMeal(neighbours, leftover(source, { [nora]: 100 })),
       recipe: () => plan(neighbours, { date: TODAY, recipeId: dish, eaters: [nora] }),
       food: () => saveMeal(neighbours, single({ [nora]: 100 })),

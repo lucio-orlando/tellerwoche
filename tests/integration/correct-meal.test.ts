@@ -339,7 +339,7 @@ test("correcting and deleting at once leave one of the two", async () => {
   const before = await getStock(kitchen.home);
   let results: Promise<unknown>[] = [];
   await whileLocked(sql`select 1 from planned_meal for update`, async (waiting) => {
-    results = [outcome(deleteMeal(kitchen.home, id, { withLeftovers: false }))];
+    results = [outcome(deleteMeal(kitchen.home, id, { version: 1, withLeftovers: false }))];
     await waiting(1);
     results.push(outcome(correct({ servingsToCook: 4 })));
     await waiting(2);

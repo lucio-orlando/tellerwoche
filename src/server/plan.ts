@@ -10,8 +10,7 @@ import type { MemberCtx } from "./ctx";
 import { HasLeftoversError, isSameMeal, LeftoverMovedError, leftoversOf, type Parts, planLeftover, planRecipe, type StoredMeal } from "./dishes";
 import { ConflictError, NotFoundError } from "./errors";
 import { visibleFood } from "./foods";
-import { idInput } from "./ids";
-import { versioned } from "./input";
+import { existing, versioned } from "./input";
 import { dayWithin, type Meal, type MealInput, mealInput } from "./meal-input";
 import { settlePastMeals } from "./meal-settling";
 import { type Eater, lockEaters, raiseVersions, splitAutomatic, updateShares } from "./meal-shares";
@@ -112,15 +111,20 @@ async function partsOf(
 
 /**
  * Removes a meal for good, with the leftovers of it if that is wanted. A cooked meal was eaten, so what it
- * used stays off the stock. Whoever wants the food back marks the meal as skipped first.
+ * used stays off the stock. Whoever wants the food back marks the meal as skipped first. `version` is the one
+ * that the person has seen: meanwhile, it can have become another meal.
  */
-export async function deleteMeal(ctx: MemberCtx, id: string, options: { withLeftovers: boolean }): Promise<void> {
-  const { withLeftovers } = z.object({ withLeftovers: z.boolean() }).parse(options);
-  const mealId = idInput.parse(id);
+export async function deleteMeal(
+  ctx: MemberCtx,
+  id: string,
+  options: { version: number; withLeftovers: boolean },
+): Promise<void> {
+  const { id: mealId, version, withLeftovers } = existing.extend({ withLeftovers: z.boolean() }).parse({ ...options, id });
   // A dinner of yesterday was eaten, even if nobody has opened the week since.
   await settlePastMeals(ctx);
   await db.transaction(async (tx) => {
-    const { sources } = await lockWithSource(tx, ctx, mealId);
+    const { meal, sources } = await lockWithSource(tx, ctx, mealId);
+    if (meal.version !== version) throw new ConflictError();
     await deleteLeftovers(tx, mealId, { isWanted: withLeftovers });
     await tx.delete(plannedMeal).where(eq(plannedMeal.id, mealId));
     await splitAutomatic(tx, sources);
