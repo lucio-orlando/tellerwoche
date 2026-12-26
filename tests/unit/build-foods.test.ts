@@ -5,6 +5,7 @@ import type { FoodData } from "@/db/seed-foods";
 import { candidatesOf, termOf } from "@/domain/food-words";
 import { type Line, sumLines } from "@/domain/nutrition";
 import { toGrams, type Unit } from "@/domain/units";
+import { isDrainedWeight } from "@/domain/written-weight";
 import { convertFoods, type Piece, print } from "../../scripts/foods/convert";
 import type { OwnFoods } from "../../scripts/foods/own-foods";
 import type { Cell } from "../../scripts/foods/read-source";
@@ -187,6 +188,19 @@ describe("words that follow from others", () => {
   });
 });
 
+test("what is sold in cans is the same with the word for it, and so is what counts as nothing", () => {
+  const rows = sheet(
+    { id: 1, name: "Pelati" }, { id: 2, name: "Linse, getrocknet" }, { id: 3, name: "Wasser", values: [0, 0, 0, 0] },
+  );
+  const can: Piece = { food: 1, source: "Pelati", unit: "dose", grams: 400, basis: "whole" };
+  const [tomatoes, lentils, water] = convertFoods(rows, { 1: { source: "Pelati", suggest: ["Passata"] } }, [can]).data.foods;
+  expect(tomatoes).toMatchObject({
+    portions: [{ unit: "dose", grams: 400 }], terms: { "pelati konserve": "same", "passata konserve": "suggest" },
+  });
+  expect(water!.terms).toMatchObject({ "wasser konserve": "same" });
+  expect(Object.keys(lentils!.terms).filter((term) => term.includes("konserve"))).toEqual([]);
+});
+
 describe("a synonym that was decided differently in another form", () => {
   const convertDecided = (synonyms: string, word: string) =>
     convertFoods(
@@ -300,8 +314,10 @@ describe("the data that the app ships", () => {
         }
       }
     }
-    for (const { food, unit, grams } of pieces as Piece[]) {
+    for (const { food, unit, grams, basis } of pieces as Piece[]) {
       expect(foods.get(food)!.portions).toContainEqual({ unit, grams });
+      // The app tells them apart by their weight alone.
+      if (unit === "dose") expect(basis, foods.get(food)!.name).toBe(isDrainedWeight(grams) ? "drained" : "whole");
     }
   });
 

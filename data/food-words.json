@@ -180,7 +180,7 @@
   "632": {"source": "Zuckermais (Konserve)", "suggest": ["Mais", "Maiskörner", "Dosenmais"], "section": "vorrat"},
   "635": {"source": "Ketchup", "same": ["Tomatenketchup"]},
   "636": {"source": "Tomatenpüree", "same": ["Tomatenmark", "Tomatenkonzentrat"], "suggest": ["Tomatenpaste"]},
-  "637": {"source": "Tomate, geschält (Konserve)", "name": "Pelati", "same": ["Pelati", "geschälte Tomaten", "Tomaten geschält", "Dosentomaten"], "suggest": ["gehackte Tomaten", "Tomaten aus der Dose", "Tomaten Dose", "Tomatenwürfel", "passierte Tomaten", "Passata", "Tomatenpassata", "stückige Tomaten", "Pelati gehackt", "Polpa"]},
+  "637": {"source": "Tomate, geschält (Konserve)", "name": "Pelati", "same": ["Pelati", "geschälte Tomaten", "Tomaten geschält", "Dosentomaten"], "suggest": ["gehackte Tomaten", "Tomaten aus der Dose", "Tomaten Dose", "Tomate Dose", "Tomatenwürfel", "passierte Tomaten", "Passata", "Tomatenpassata", "stückige Tomaten", "Pelati gehackt", "Polpa"]},
   "638": {"source": "Rind, Schulter, Braten, roh", "suggest": ["Rindsbraten", "Rinderbraten", "Rindsschulter"]},
   "639": {"source": "Rind, Filet, roh", "name": "Rindsfilet", "same": ["Rinderfilet"]},
   "640": {"source": "Rind, Eckstück, roh", "suggest": ["Rindsplätzli", "Rindsschnitzel", "Rindshuft"]},

@@ -106,7 +106,8 @@ function partsOf(text: string): Parts {
     if (quality === undefined) parts.nouns.push(word);
     else if (!IMPLIED.includes(quality)) parts.qualities.push(quality);
   }
-  parts.qualities.sort();
+  // "Pelati (Konserve) aus der Dose"
+  parts.qualities = [...new Set(parts.qualities)].sort();
   return parts;
 }
 
@@ -156,6 +157,16 @@ export function candidatesOf(name: string): Candidate[] {
   for (const term of whole.flatMap(spellings)) if (!found.has(term)) found.set(term, { term, whole: true });
   for (const term of parts.flatMap(spellings)) if (!found.has(term)) found.set(term, { term, whole: false });
   return [...found.values()];
+}
+
+/** What the food in a can is called, also where a household remembers it. */
+export const inCan = (name: string) => `${name} Dose`;
+
+/** For what comes in a can: that food itself, then the cooked one, and the plain one only if there is neither. */
+export function cannedCandidatesOf(name: string): Candidate[] {
+  const wholeOf = (words: string) => candidatesOf(words).filter(({ whole }) => whole);
+  const others = [...wholeOf(`${name} gekocht`), ...candidatesOf(name)].map(({ term }) => ({ term, whole: false }));
+  return [...wholeOf(inCan(name)), ...others];
 }
 
 const spellings = (term: string) => [term, withoutUmlauts(term)];

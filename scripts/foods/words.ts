@@ -65,7 +65,7 @@ export function displayNames(foods: SourceFood[], decisions: Decisions): Map<num
 const CLAIMS = ["decided", "decidedSuggestion", "decidedSearch", "name", "synonym", "beginning"] as const;
 type Claim = { food: SourceFood; term: string; kind: (typeof CLAIMS)[number] };
 
-export function termsOf(foods: SourceFood[], names: Map<number, string>, decisions: Decisions): Map<number, Terms> {
+export function termsOf(foods: SourceFood[], names: Map<number, string>, decisions: Decisions, canned: Set<number>): Map<number, Terms> {
   const claims = foods.flatMap((food) => claimsOf(food, names.get(food.id)!, decisions[food.id]));
   const byTerm = groupBy(claims, (claim) => claim.term);
   assertDecidedOnce(byTerm);
@@ -81,29 +81,34 @@ export function termsOf(foods: SourceFood[], names: Map<number, string>, decisio
       own[term] = food !== winner || kind === "decidedSearch" ? "search" : isCertain ? "same" : "suggest";
     }
   }
-  addQualities(foods, terms);
+  addQualities(foods, terms, canned);
   addPlainSpellings(terms);
   return terms;
 }
 
 /** What goes without saying for a food, and what makes it another one, in the way it is kept. */
-function impliedBy({ name, category }: SourceFood): Record<string, TermUse> {
+function impliedBy({ name, category, per100g }: SourceFood, isCanned: boolean): Record<string, TermUse> {
   // A spice weighs so little that its form makes no difference.
-  if (category === SPICE_CATEGORY) return { getrocknet: "same", gemahlen: "same", gerieben: "same", ganz: "same" };
+  if (category === SPICE_CATEGORY) return { getrocknet: "same", gemahlen: "same", gerieben: "same", ganz: "same", konserve: "same" };
+  // Neither does a glass or a can of what counts as nothing, such as water.
+  const isInCan = isCanned || Object.values(per100g).every((value) => value === 0);
   const isDry = /, (?:trocken|getrocknet)\b/.test(name);
   const isPreserved = isDry || /Konserve|eingelegt|im Öl|im Wasser, abgetropft/.test(name);
-  return { ...(isDry && { getrocknet: "same" }), ...(isPreserved && { frisch: "suggest" }) };
+  return {
+    ...(isDry && { getrocknet: "same" }), ...(isPreserved && { frisch: "suggest" }), ...(isInCan && { konserve: "same" }),
+  };
 }
 
 /** "Reis, trocken" is the same as "Reis", but fresh dates are not the dried ones that "Datteln" means. */
-function addQualities(foods: SourceFood[], terms: Map<number, Terms>) {
+function addQualities(foods: SourceFood[], terms: Map<number, Terms>, canned: Set<number>) {
   const taken = new Set([...terms.values()].flatMap(offered));
   for (const food of foods) {
     const own = terms.get(food.id)!;
     for (const term of offered(own)) {
-      for (const [quality, use] of Object.entries(impliedBy(food))) {
+      for (const [quality, use] of Object.entries(impliedBy(food, canned.has(food.id)))) {
         const more = termOf(`${term} ${quality}`);
-        if (!taken.has(more) && !/getrocknet|frisch/.test(term)) own[more] = own[term] === "same" ? use : "suggest";
+        const isSaid = /getrocknet|frisch/.test(term) || term.split(" ").includes(quality);
+        if (!taken.has(more) && !isSaid) own[more] = own[term] === "same" ? use : "suggest";
       }
     }
   }

@@ -8,7 +8,14 @@ import { isFruit, sectionOf } from "./sections";
 import { type Decision, type Decisions, displayNames, groupBy, termsOf } from "./words";
 
 /** What a common piece weighs, without peel and stone. See data/portions.json. */
-export type Piece = { food: number; source: string; unit: string; grams: number };
+export type Piece = {
+  food: number;
+  source: string;
+  unit: string;
+  grams: number;
+  /** For a can, whether that is the whole content or what is left without the liquid. */
+  basis?: "whole" | "drained";
+};
 
 export function convertFoods(
   rows: Cell[][],
@@ -25,7 +32,8 @@ export function convertFoods(
   assertKnown(foods, pieces.map(({ food, source }) => ({ id: food, source })));
   const originOf = new Map(own.varieties.map(({ id, source }) => [id, source]));
   const names = displayNames(foods, decisions);
-  const terms = termsOf(foods, names, decisions);
+  const canned = new Set(pieces.filter(({ unit }) => unit === "dose").map(({ food }) => food));
+  const terms = termsOf(foods, names, decisions, canned);
   const piecesOf = groupBy(pieces, ({ food }) => food);
   const seeds = foods.map((food) => {
     const section = decidedSection(decisions[food.id]) ?? sectionOf(food.category, food.name);
