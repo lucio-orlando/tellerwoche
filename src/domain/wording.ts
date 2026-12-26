@@ -14,8 +14,8 @@ export function saysMore(line: string, food: string): boolean {
   const { wording } = readLine(line);
   // A second amount, or a number that is none, as in "Typ 550".
   if (wording.split("|").length > 2 || /\d/.test(wording)) return true;
-  const words = wordsOf(line).filter((word) => !/\d/.test(word));
-  return words.some((word, index) => !(isAmountWord(word, index) || names.some((name) => isSameWord(word, name))));
+  const words = plainWordsOf(line);
+  return words.some((word, index) => !(isOfAmount(word, words[index - 1]) || names.some((name) => isSameWord(withoutUmlauts(word), name))));
 }
 
 /** What to call one piece of a food and what several, or null if nobody can tell from here. */
@@ -29,10 +29,15 @@ export function pieceNames(line: string, food: string | null): PieceNames {
   return { one: food ?? (isPlural ? null : word), many: isPlural ? word : null };
 }
 
-const wordsOf = (text: string) => wordingOf(text).split(" ").filter(Boolean).map(withoutUmlauts);
+const plainWordsOf = (text: string) => wordingOf(text).split(" ").filter(Boolean);
+const wordsOf = (text: string) => plainWordsOf(text).map(withoutUmlauts);
 
-const isAmountWord = (word: string, index: number) =>
-  (index === 0 && word in DIGITS) || JOINTS.has(word) || measureOf(word, false, 100) !== undefined;
+/** `before` is the word in front, if there is one. Only after a number, or at the start, a measure is one: "200 g Speck, Scheiben" says how it is cut. */
+function isOfAmount(word: string, before: string | undefined): boolean {
+  if (/\d/.test(word) || JOINTS.has(word) || (before === undefined && word in DIGITS)) return true;
+  // One that is none of our units, as in "2 Stangen Lauch", is named nowhere else.
+  return (before === undefined || /^\d+$/.test(before) || before in DIGITS) && Boolean(measureOf(word, false, 100)?.unit);
+}
 
 function isSameName(a: string, b: string): boolean {
   const [one, other] = [wordsOf(a), wordsOf(b)];

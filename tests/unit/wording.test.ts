@@ -12,6 +12,16 @@ describe("whether a line says more than its amount and its food", () => {
     ["3 tbsp of Olivenöl", "Olivenöl"],
     ["180 g Rahm", "Rahm, Durchschnitt"],
     ["300 g rote Linsen", "Rote Linsen"],
+    ["200g Mehl", "Mehl"],
+    ["½ TL Salz", "Salz"],
+    ["Prise Salz", "Salz"],
+    ["zwei EL Olivenöl", "Olivenöl"],
+    ["fünf Eier", "Ei"],
+    ["2 Esslöffel Olivenöl", "Olivenöl"],
+    ["1 Teelöffel Salz", "Salz"],
+    ["3 Stück Zitronen", "Zitrone"],
+    ["1 Päckchen Backpulver", "Backpulver"],
+    ["1 Büchse Pelati", "Pelati"],
   ])("%s does not", (line, food) => {
     expect(saysMore(line, food)).toBe(false);
   });
@@ -28,6 +38,18 @@ describe("whether a line says more than its amount and its food", () => {
     ["2 Eis", "Ei"],
     ["300 g Spinat oder Mangold", "Spinat"],
     ["2 onions", "Zwiebel"],
+    // How the food is cut, not how much of it there is.
+    ["200 g Schinken, Tranchen", "Schinken"],
+    ["200 g Speck, Scheiben", "Speck"],
+    ["200 g Brot (Scheiben)", "Brot"],
+    ["250 g Mozzarella Kugeln", "Mozzarella"],
+    ["2 Rüebli, Scheiben", "Rüebli"],
+    ["200 g Pouletbrust am Stück", "Pouletbrust"],
+    ["200g Dose Thon", "Thon"],
+    // The app has no unit for these, so only the wording names them.
+    ["1 Würfel Hefe", "Hefe"],
+    ["2 Stangen Lauch", "Lauch"],
+    ["8 Blatt Gelatine", "Gelatine"],
   ])("%s does, or could", (line, food) => {
     expect(saysMore(line, food)).toBe(true);
   });
