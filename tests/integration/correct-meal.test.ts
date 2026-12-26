@@ -137,6 +137,9 @@ describe("correcting a settled meal", () => {
     await correct({ date: TODAY });
     expect(await storedMeal(id)).toMatchObject({ status: "cooked" });
     expect(await since(id)).toEqual(Array(2).fill(timeInZurich(TODAY, "21:00")));
+    // From then on, the moment before counts no more.
+    await correct({ date: TODAY, slot: "mittagessen" }, 2);
+    expect(await since(id)).toEqual(Array(2).fill(timeInZurich(TODAY, "14:00")));
   });
 
   test("that took nothing off the stock keeps the moment in which it was cooked", async () => {
@@ -232,6 +235,16 @@ describe("a correction of only the day or the slot", () => {
     await correctMeal(kitchen.home, { ...leftover(YESTERDAY, 1000), id: eaten, version: 2 });
     await correctMeal(kitchen.home, { ...snack, slot: "snack", gramsByPerson: { [kitchen.anna]: 100 }, id: single, version: 2 });
     expect(await Promise.all([eaten, single].map(kcalOfAnna))).toEqual([expect.closeTo(0.1 * 2 * (4 * 700 + 8 * 110)), expect.closeTo(700)]);
+  });
+
+  test("is not one if an eaten leftover comes from another dish", async () => {
+    await correct({ servingsToCook: 4 });
+    const other = await saveMeal(kitchen.home, dinner({ servingsToCook: 4, recipeId: await newDish(kitchen.home, [grams(100, kitchen.rice)]) }));
+    const eaten = await saveMeal(kitchen.home, leftover(YESTERDAY));
+    await getWeek(kitchen.home, TODAY);
+    expect(await kcalOfAnna(eaten)).toBeCloseTo(456);
+    await correctMeal(kitchen.home, { ...leftover(YESTERDAY), sourceMealId: other, id: eaten, version: 1 } as MealInput & { id: string; version: number });
+    expect(await kcalOfAnna(eaten)).toBeCloseTo(140);
   });
 
   test("keeps the shares of a dish that is cooked today, whatever the goals are now", async () => {
