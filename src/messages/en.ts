@@ -390,7 +390,7 @@ export const en: Messages = {
   },
   weight: {
     title: "Weight",
-    onlyYou: "Only you can see it",
+    onlyYou: "In the app, only you can see it",
     field: "Weight in kg",
     example: "For example 72.4",
     today: "Today, {date}",

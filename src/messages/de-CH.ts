@@ -411,7 +411,7 @@ export const deCH = {
   /** For the eyes of one person only. No praise, no warnings and no advice. */
   weight: {
     title: "Gewicht",
-    onlyYou: "Nur du siehst es",
+    onlyYou: "In der App siehst nur du es",
     field: "Gewicht in kg",
     example: "Zum Beispiel 72.4",
     today: "Heute, {date}",
