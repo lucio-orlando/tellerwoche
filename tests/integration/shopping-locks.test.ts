@@ -5,6 +5,7 @@ import { household } from "@/db/schema/people";
 import { plannedMeal } from "@/db/schema/plan";
 import { shoppingList } from "@/db/schema/shopping";
 import { addDays, timeInZurich } from "@/domain/dates";
+import { correctMeal } from "@/server/correct-meal";
 import type { MemberCtx } from "@/server/ctx";
 import { createFood, savePortion, updateFoodPrefs } from "@/server/foods";
 import { settlePastMeals } from "@/server/meal-settling";
@@ -14,7 +15,7 @@ import { getRecipe, saveIngredient, saveRecipe } from "@/server/recipes";
 import { createList } from "@/server/shopping";
 import { recordChange, setTracking, voidChange } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
-import { activeList, addItem, expectRight, itemsOn, readList, setItem } from "./list-helpers";
+import { activeList, addItem, expectRight, itemsOn, newList, readList, removeItem, setItem } from "./list-helpers";
 import { grams, newDish, newHousehold, outcome, plan } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf } from "./stock-helpers";
 
@@ -52,7 +53,7 @@ const eat = (foodId: string, amount: number, date = day(1), change: { id?: strin
   saveMeal(home, { type: "food", date, slot: "abendessen", foodId, gramsByPerson: { [home.personId]: amount }, ...change });
 const cookBoth = async (date: string) =>
   plan(home, { date, recipeId: await newDish(home, [grams(30, first), grams(40, second)], { servings: 1 }), eaters: [home.personId] });
-const start = () => createList(home, { endDate: day(4), carryOver: true });
+const start = () => newList(home, day(4));
 const itemOf = async (foodId: string) => (await itemsOn((await activeList(home))!.id)).find((item) => item.foodId === foodId)!.id;
 
 type Work = () => Promise<unknown>;
@@ -119,6 +120,24 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
     expect(done).toEqual(["done", "done"]);
     await expectRight(home);
     expect([await gramsOf(home, first), await gramsOf(home, second)]).toEqual([70, 40]);
+  });
+
+  test("correcting a past meal, now with both foods, and settling one with both", async () => {
+    const id = await eat(second, 20, TODAY);
+    await cookBoth(TODAY);
+    await start();
+    clock(day(1), "08:00");
+    await setMealStatus(home, id, "cooked");
+    await cookBoth(TODAY);
+    const recipeId = await newDish(home, [grams(5, first), grams(6, second)], { servings: 1 });
+    const correct = () =>
+      correctMeal(home, {
+        id, version: 1, type: "recipe", date: TODAY, slot: "abendessen", recipeId, servingsToCook: 1, guests: 0,
+        eaters: [home.personId],
+      });
+    expect(await meet(stop, isReversed, correct, () => settlePastMeals(home))).toEqual(["done", "done"]);
+    await expectRight(home);
+    expect([await gramsOf(home, first), await gramsOf(home, second)]).toEqual([100 - 30 - 30 - 5, 100 - 40 - 40 - 6]);
   });
 
   test("two people who tick the same item buy it once", async () => {
@@ -196,12 +215,6 @@ describe("the first list", () => {
     expect(await itemOf(second)).toBeDefined();
   });
 
-  test("started twice at once leaves one active, with everything", async () => {
-    await eat(second, 500);
-    expect(await meet("list", false, start, start)).toEqual(["done", "done"]);
-    expect(await db.select().from(shoppingList)).toHaveLength(2);
-    await expectRight(home);
-  });
 });
 
 describe("a change of the second food waits for the first without holding the second", () => {
@@ -220,6 +233,11 @@ describe("a change of the second food waits for the first without holding the se
     weight: () => savePortion(home, second, "stueck", 50),
     "a meal": () => eat(second, 10),
     "a meal less": () => deleteMeal(home, meal, { withLeftovers: false }),
+    correction: () =>
+      correctMeal(home, {
+        id: meal, version: 1, type: "food", date: day(1), slot: "abendessen", foodId: second,
+        gramsByPerson: { [home.personId]: 20 },
+      }),
     "a recipe": async () => {
       const recipeId = await newDish(home, [grams(5, second)]);
       return saveRecipe(home, { ...(await getRecipe(home, recipeId)), servings: 7 });
@@ -236,7 +254,7 @@ describe("a change of the second food waits for the first without holding the se
   });
 });
 
-describe("the first food is locked with the second, whatever puts it on the list:", () => {
+describe("the first food is locked with the second, whatever the reason:", () => {
   beforeEach(async () => {
     await db.delete(plannedMeal);
     await start();
@@ -257,6 +275,14 @@ describe("the first food is locked with the second, whatever puts it on the list
     await waitsForFirst(() => check(second, 50));
   });
 
+  test("a cooked meal that is corrected and needs it no more", async () => {
+    const id = await eat(first, 10);
+    await setMealStatus(home, id, "cooked");
+    const corrected = { type: "food", date: day(1), slot: "abendessen", foodId: second, gramsByPerson: { [home.personId]: 20 } } as const;
+    await waitsForFirst(() => correctMeal(home, { ...corrected, id, version: 1 }));
+    expect(await gramsOf(home, first)).toBe(100);
+  });
+
   test("a recipe that has got it since it was cooked", async () => {
     const recipeId = await newDish(home, [grams(30, second)], { servings: 1 });
     const id = await plan(home, { date: day(1), recipeId, eaters: [home.personId] });
@@ -265,6 +291,34 @@ describe("the first food is locked with the second, whatever puts it on the list
     await saveIngredient(home, recipeId, added);
     await waitsForFirst(() => setMealStatus(home, id, "planned"));
   });
+});
+
+describe("started by two people at once, there is one new list, also", () => {
+  test.each(["the first", "a later"])("%s", async (which) => {
+    await eat(second, 500);
+    const replaces = which === "the first" ? null : await start();
+    const before = await db.$count(shoppingList);
+    const ids: string[] = [];
+    const startOne = (days: number) => async () => ids.push(await createList(home, { endDate: day(days), carryOver: true, replaces }));
+    expect(await meet("list", false, startOne(4), startOne(6))).toEqual(["done", "done"]);
+    expect(await db.$count(shoppingList)).toBe(before + 1);
+    const list = (await activeList(home))!;
+    expect(ids).toEqual([list.id, list.id]);
+    expect(list).toMatchObject({ endDate: day(4) });
+    await expectRight(home);
+  });
+});
+
+test("two people who remove the same item at once, and one who ticks it", async () => {
+  const listId = await start();
+  await addItem(home, listId, "Kerzen");
+  const [item] = await itemsOn(listId);
+  const answers: string[] = [];
+  const remove = async () => answers.push(await removeItem(home, item!.id));
+  await meet("list", false, remove, remove);
+  expect(answers).toEqual(["applied", "applied"]);
+  expect(await setItem(home, item!.id, "bought")).toBe("rejected");
+  expect(await itemsOn(listId)).toEqual([]);
 });
 
 test("two people who add something at once both find it", async () => {

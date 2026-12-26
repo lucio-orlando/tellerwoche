@@ -14,11 +14,11 @@ import { createFood, savePortion, updateFoodPrefs } from "@/server/foods";
 import { changeList } from "@/server/list-change";
 import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, saveMeal } from "@/server/plan";
-import { changeRange, createList, getActiveList } from "@/server/shopping";
+import { changeRange, createList, getActiveList, getClosedLists, getList } from "@/server/shopping";
 import { applyItemOp, ListFullError } from "@/server/shopping-ops";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
 import { startDatabase } from "./auth-helpers";
-import { addItem, expectRight, itemsOn, readList, scanItem, setItem, shown } from "./list-helpers";
+import { activeList, addItem, expectRight, itemsOn, newList, read, readList, removeItem, scanItem, setItem, shown } from "./list-helpers";
 import { grams, line, newDish, newHousehold, plan } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf } from "./stock-helpers";
 
@@ -58,7 +58,7 @@ const eat = (foodId: string, amount: number, date = day(1), change: { id?: strin
   saveMeal(home, { type: "food", date, slot: "abendessen", foodId, gramsByPerson: { [anna]: amount }, ...change });
 const cook = async (lines: Parameters<typeof newDish>[1], date = day(1), title?: string) =>
   plan(home, { date, recipeId: await newDish(home, lines, { servings: 1, ...(title && { title }) }), eaters: [anna] });
-const start = (endDate = SUNDAY, carryOver = true) => createList(home, { endDate, carryOver });
+const start = (endDate = SUNDAY, carryOver = true) => newList(home, endDate, carryOver);
 const idOf = async (text: string, state = "needed") => {
   const found = (await shown(home)).items.find((item) => item.text === text && item.state === state);
   if (!found) throw new Error(`${text} is not ${state}`);
@@ -202,7 +202,7 @@ describe("what is on the list", () => {
     expect(await getActiveList(home)).toBeNull();
     await start();
     expect(await getActiveList(neighbours)).toBeNull();
-    await createList(neighbours, { endDate: SUNDAY, carryOver: true });
+    await newList(neighbours, SUNDAY);
     expect(await readList(neighbours)).toEqual([]);
   });
 });
@@ -427,7 +427,7 @@ describe("a repeated request", () => {
   test("is remembered for a week, and not for good", async () => {
     const listId = await start();
     await addItem(home, listId, "Kerzen", { opId });
-    await addItem(neighbours, await createList(neighbours, { endDate: SUNDAY, carryOver: true }), "Zeitung");
+    await addItem(neighbours, await newList(neighbours, SUNDAY), "Zeitung");
     clock(day(6), "12:00");
     expect(await addItem(home, listId, "Kerzen", { opId })).toBe("duplicate");
     clock(day(8), "12:00");
@@ -438,7 +438,7 @@ describe("a repeated request", () => {
   });
 
   test("of another household says nothing about it", async () => {
-    const [ours, theirs] = [await start(), await createList(neighbours, { endDate: SUNDAY, carryOver: true })];
+    const [ours, theirs] = [await start(), await newList(neighbours, SUNDAY)];
     const ids = { opId, itemId: crypto.randomUUID() };
     expect(await addItem(home, ours, "Kerzen", ids)).toBe("applied");
     expect(await addItem(neighbours, theirs, "Zeitung", ids)).toBe("applied");
@@ -464,6 +464,39 @@ describe("a manual item", () => {
     const itemId = crypto.randomUUID();
     for (const text of ["Kerzen", "Salz"]) await addItem(home, listId, text, { itemId });
     expect(await readList(home)).toEqual(["Kerzen"]);
+  });
+
+  test("can be removed, ticked or not, and stays away", async () => {
+    const listId = await start();
+    const [itemId, opId] = [crypto.randomUUID(), crypto.randomUUID()];
+    await addItem(home, listId, "Kerzen", { itemId, opId });
+    await addItem(home, listId, "Zeitung");
+    expect(await removeItem(home, itemId)).toBe("applied");
+    expect(await readList(home)).toEqual(["Zeitung"]);
+    // The answer to the first request was lost, and it comes again.
+    expect(await addItem(home, listId, "Kerzen", { itemId, opId })).toBe("duplicate");
+    expect(await setItem(home, itemId, "bought")).toBe("rejected");
+    await tick("Zeitung");
+    expect(await removeItem(home, await idOf("Zeitung", "bought"))).toBe("applied");
+    expect(await readList(home)).toEqual([]);
+  });
+
+  test("that is gone already is no reason to complain, and a repeated request does nothing", async () => {
+    const listId = await start();
+    await addItem(home, listId, "Kerzen");
+    const [itemId, opId] = [await idOf("Kerzen"), crypto.randomUUID()];
+    expect(await removeItem(home, itemId, opId)).toBe("applied");
+    expect(await removeItem(home, itemId, opId)).toBe("duplicate");
+    expect(await removeItem(home, itemId)).toBe("applied");
+  });
+
+  test("is the only thing that can be removed", async () => {
+    await cook([grams(500, rice), line("Salz")]);
+    const listId = await start();
+    await tick("Reis");
+    const before = await itemsOn(listId);
+    for (const { id } of before) expect(await removeItem(home, id)).toBe("rejected");
+    expect([await itemsOn(listId), await gramsOf(home, rice)]).toEqual([before, 500]);
   });
 
   test("finds no room on a full list", async () => {
@@ -522,6 +555,92 @@ describe("a new list", () => {
     expect(await readList(home)).toEqual(["Reis 500", "Salz"]);
     for (const { id } of await itemsOn(old)) await setItem(home, id, "have");
     expect(await readList(home)).toEqual([]);
+  });
+});
+
+describe("a list that was started a moment ago", () => {
+  test("stays when somebody starts it again, who still sees the one before", async () => {
+    const replace = (replaces: string | null, endDate: string) => createList(home, { endDate, carryOver: true, replaces });
+    const first = await replace(null, SUNDAY);
+    await addItem(home, first, "Kerzen");
+    expect(await replace(null, day(6))).toBe(first);
+    const second = await replace(first, day(8));
+    expect(second).not.toBe(first);
+    // Also much later, for example from a page that was left open.
+    clock(day(2), "12:00");
+    for (const old of [first, null]) expect(await replace(old, day(9))).toBe(second);
+    expect(await shown(home)).toMatchObject({ id: second, endDate: day(8), items: [{ text: "Kerzen" }] });
+  });
+
+  test("cannot be replaced by way of another household, and only by a list there is", async () => {
+    const theirs = await newList(neighbours, SUNDAY);
+    const wrong = { endDate: SUNDAY, carryOver: true };
+    for (const replaces of [theirs, crypto.randomUUID()]) {
+      await expect(createList(home, { ...wrong, replaces })).rejects.toThrow(NotFoundError);
+    }
+    expect(await activeList(home)).toBeUndefined();
+    expect(await activeList(neighbours)).toMatchObject({ id: theirs });
+    const ours = await start();
+    expect(await createList(home, { ...wrong, replaces: theirs })).toBe(ours);
+    await expect(createList(home, { ...wrong, replaces: "x" })).rejects.toThrow(ZodError);
+  });
+});
+
+describe("closed lists", () => {
+  test("can be looked at, the last one first, with what was bought", async () => {
+    await cook([grams(500, rice), line("Salz")], day(1), "Risotto");
+    const first = await start(day(3));
+    await addItem(home, first, "Kerzen");
+    for (const text of ["Reis", "Kerzen"]) await tick(text);
+    expect(await getClosedLists(home)).toEqual([]);
+    clock(day(1), "12:00");
+    const second = await start(day(5));
+    clock(day(2), "12:00");
+    await addItem(home, second, "Zeitung");
+    await tick("Zeitung");
+    await start(day(8));
+    expect(await getClosedLists(home)).toEqual([
+      { id: second, startDate: day(4), endDate: day(5), counts: { needed: 0, have: 0, bought: 1 } },
+      { id: first, startDate: TODAY, endDate: day(3), counts: { needed: 1, have: 0, bought: 2 } },
+    ]);
+
+    const list = await getList(home, first);
+    expect(list).toMatchObject({ id: first, startDate: TODAY, endDate: day(3), isClosed: true });
+    expect(read(list.items)).toEqual(["Reis 500 bought", "Kerzen bought", "Salz"]);
+    expect(list.meals).toMatchObject([{ title: "Risotto", date: day(1) }]);
+    expect(await shown(home)).toMatchObject({ isClosed: false });
+  });
+
+  test("without anything on them are left out, and only the last ten are shown", async () => {
+    const used: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      clock(TODAY, `12:${10 + i}`);
+      used.unshift(await start());
+      await addItem(home, used[0]!, "Kerzen");
+      await tick("Kerzen");
+      await start();
+    }
+    expect((await getClosedLists(home)).map(({ id }) => id)).toEqual(used.slice(0, 10));
+  });
+
+  test("still take a tick back, as somebody may have noticed a mistake too late", async () => {
+    await eat(rice, 500, day(6));
+    const old = await start(day(7));
+    await tick("Reis");
+    await start(day(8));
+    const [item] = (await getList(home, old)).items;
+    await setItem(home, item!.id, "needed");
+    expect(read((await getList(home, old)).items)).toEqual(["Reis 500"]);
+    expect(await readList(home)).toEqual(["Reis 500"]);
+  });
+
+  test("of another household are not there", async () => {
+    const theirs = await newList(neighbours, SUNDAY);
+    await addItem(neighbours, theirs, "Zeitung");
+    await newList(neighbours, SUNDAY, false);
+    expect(await getClosedLists(neighbours)).toHaveLength(1);
+    expect(await getClosedLists(home)).toEqual([]);
+    for (const id of [theirs, crypto.randomUUID()]) await expect(getList(home, id)).rejects.toThrow(NotFoundError);
   });
 });
 
@@ -625,11 +744,13 @@ test("nobody reaches the list of another household, and all answers look the sam
   await eat(rice, 500);
   const listId = await start();
   await addItem(home, listId, "Kerzen");
-  await createList(neighbours, { endDate: SUNDAY, carryOver: true });
+  await newList(neighbours, SUNDAY);
   const before = await itemsOn(listId);
   for (const id of [before[0]!.id, before[1]!.id, crypto.randomUUID()]) {
     expect(await setItem(neighbours, id, "bought")).toBe("rejected");
   }
+  // As if it was gone, which says nothing about it.
+  for (const { id } of before) expect(await removeItem(neighbours, id)).toBe("applied");
   for (const id of [listId, crypto.randomUUID()]) expect(await addItem(neighbours, id, "Fremd")).toBe("rejected");
   expect(await itemsOn(listId)).toEqual(before);
   expect(await readList(neighbours)).toEqual([]);
@@ -643,12 +764,13 @@ test("what is no change is refused", async () => {
     { ...base, kind: "set_state", itemId, state: "eaten" },
     { ...base, kind: "set_state", itemId: "x", state: "have" },
     { ...base, kind: "delete", itemId },
+    { ...base, kind: "remove_manual", itemId: "x" },
     { ...base, opId: "1", kind: "set_state", itemId, state: "have" },
     { ...base, at: "yesterday", kind: "add_manual", itemId, listId, text: "Kerzen" },
     { ...base, kind: "scan", barcode: "1".repeat(41) },
   ];
   for (const op of wrong) await expect(applyItemOp(home, op as never), JSON.stringify(op)).rejects.toThrow(ZodError);
-  await expect(createList(home, { endDate: SUNDAY } as never)).rejects.toThrow(ZodError);
+  await expect(createList(home, { endDate: SUNDAY, carryOver: true } as never)).rejects.toThrow(ZodError);
 });
 
 test("the time on the phone changes nothing", async () => {

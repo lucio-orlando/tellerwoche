@@ -8,17 +8,18 @@ import { addDays, timeInZurich, todayInZurich } from "@/domain/dates";
 import { sumGrams } from "@/domain/grams";
 import { SLOTS } from "@/domain/meal";
 import { deductionsOf } from "@/domain/planned";
+import { correctMeal } from "@/server/correct-meal";
 import type { MemberCtx } from "@/server/ctx";
 import { createFood, getFoods, savePortion, updateFoodPrefs } from "@/server/foods";
 import { changeList } from "@/server/list-change";
 import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, getPlannedLines, saveMeal } from "@/server/plan";
 import { getRecipe, removeIngredient, saveIngredient, saveRecipe } from "@/server/recipes";
-import { changeRange, createList } from "@/server/shopping";
+import { changeRange, getClosedLists, getList } from "@/server/shopping";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
 import { seeded } from "../unit/seeded";
 import { startDatabase } from "./auth-helpers";
-import { activeList, addItem, expectRight, itemsOn, setItem, shown } from "./list-helpers";
+import { activeList, addItem, expectRight, itemsOn, newList, removeItem, setItem, shown } from "./list-helpers";
 import { grams, line, newDish, newHousehold, plan } from "./plan-helpers";
 import { ledgerOf } from "./stock-helpers";
 
@@ -188,7 +189,20 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
       const foodId = pick(foods);
       return setTracking(home, foodId, (await trackingOf(foodId)) === "simple" ? "amount" : "simple");
     },
-    "new list": () => createList(home, { endDate: addDays(today(), upTo(9)), carryOver: random() < 0.5 }),
+    "new list": () => newList(home, addDays(today(), upTo(9)), random() < 0.5),
+    remove: async () => {
+      const item = await someItem(({ origin }) => origin === "manual");
+      return item !== null && (await removeItem(home, item.id)) === "applied";
+    },
+    correct: async () => {
+      const some = (await meals()).filter(({ type }) => type === "recipe");
+      if (some.length === 0) return false;
+      const { id, version, slot } = pick(some);
+      const date = addDays(today(), upTo(6) - 3);
+      return correctMeal(home, {
+        id, version, date, slot, type: "recipe", recipeId: pick(dishes), eaters, guests: 0, servingsToCook: 1 + upTo(4),
+      });
+    },
     "last day": async () => {
       const { startDate } = (await activeList(home))!;
       const from = startDate > today() ? startDate : today();
@@ -196,10 +210,12 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     },
     nothing: async () => false,
   };
-  const often = ["plan", "plan", "plan", "move", "mark", "mark", "tick", "tick", "tick", "tick", "untick", "untick", "check", "check", "edit a recipe", "edit a recipe", "new list"];
+  const often = ["plan", "plan", "plan", "move", "mark", "mark", "tick", "tick", "tick", "tick", "untick", "untick", "check", "check", "edit a recipe", "edit a recipe", "new list", "correct", "correct", "add", "remove"];
   const names = [...Object.keys(ACTIONS), ...often];
 
-  await createList(home, { endDate: addDays(today(), 5), carryOver: true });
+  await newList(home, addDays(today(), 5));
+  /** What was on the closed lists. Only a tap changes them. */
+  let closed = new Map<string, string>();
   let now = Date.now();
   for (let step = 0; step < 60; step++) {
     now += 1 + upTo(16 * 3_600_000);
@@ -219,6 +235,17 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     await expectStockRight(context);
     // Settling is no reason to change the list either.
     expect(await itemsOn(listId), `${context}, settled`).toEqual(before);
+
+    const lists = await Promise.all((await getClosedLists(home)).map(({ id }) => getList(home, id)));
+    const isTap = ["tick", "untick", "tick by mistake", "remove"].includes(name);
+    for (const { id, isClosed, items: those } of lists) {
+      expect(isClosed, context).toBe(true);
+      // The weights of a unit are those of now.
+      const kept = JSON.stringify(those.map(({ portions: _now, ...item }) => item));
+      if (!isTap) expect(kept, `${context}, a closed list`).toBe(closed.get(id) ?? kept);
+      closed.set(id, kept);
+    }
+    closed = new Map([...closed].filter(([id]) => lists.some((list) => list.id === id)));
 
     const ledger = new Map((await ledgerOf(home)).map((row) => [row.id, row]));
     const all = await items();

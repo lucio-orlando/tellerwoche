@@ -9,13 +9,17 @@ import { type Item, mergeItems } from "@/domain/shopping-merge";
 import type { MemberCtx } from "@/server/ctx";
 import { getFoods } from "@/server/foods";
 import { getPlannedLines } from "@/server/plan";
-import { getActiveList } from "@/server/shopping";
+import { createList, getActiveList } from "@/server/shopping";
 import { applyItemOp } from "@/server/shopping-ops";
 import { stocksOf } from "@/server/stock";
 import { ledgerOf } from "./stock-helpers";
 
 export const activeList = async (ctx: MemberCtx) =>
   (await db.select().from(shoppingList).where(and(eq(shoppingList.householdId, ctx.householdId), isNull(shoppingList.closedAt))))[0];
+
+/** As the screen does it: in place of the list that is active now. */
+export const newList = async (ctx: MemberCtx, endDate: string, carryOver = true) =>
+  createList(ctx, { endDate, carryOver, replaces: (await activeList(ctx))?.id ?? null });
 
 /** As stored, without the look at the clock that `getActiveList` takes first. */
 export const itemsOn = (listId: string) =>
@@ -28,6 +32,8 @@ export const setItem = (ctx: MemberCtx, itemId: string, state: Item["state"], op
   applyItemOp(ctx, { ...base(), ...(opId && { opId }), kind: "set_state", itemId, state });
 export const addItem = (ctx: MemberCtx, listId: string, text: string, ids: { itemId?: string; opId?: string } = {}) =>
   applyItemOp(ctx, { ...base(), itemId: crypto.randomUUID(), ...ids, kind: "add_manual", listId, text });
+export const removeItem = (ctx: MemberCtx, itemId: string, opId?: string) =>
+  applyItemOp(ctx, { ...base(), ...(opId && { opId }), kind: "remove_manual", itemId });
 export const scanItem = (ctx: MemberCtx, barcode = "7610000000000") => applyItemOp(ctx, { ...base(), kind: "scan", barcode });
 
 export async function shown(ctx: MemberCtx) {

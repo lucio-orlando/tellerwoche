@@ -4,19 +4,25 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { db } from "@/db/client";
 import { foodPref } from "@/db/schema/foods";
+import { plannedMeal } from "@/db/schema/plan";
+import { recipe } from "@/db/schema/recipes";
 import { addDays, timeInZurich } from "@/domain/dates";
+import { changeContents } from "@/server/change-contents";
+import { correctMeal } from "@/server/correct-meal";
 import type { MemberCtx } from "@/server/ctx";
 import { createFood, lockFoods, savePortion, updateFoodPrefs } from "@/server/foods";
+import { changeList } from "@/server/list-change";
+import type { MealInput } from "@/server/meal-input";
 import { setMealStatus } from "@/server/meal-status";
 import { removePerson, saveGoals } from "@/server/people";
 import { deleteMeal, saveMeal } from "@/server/plan";
 import {
   archiveRecipe, fillUntouchedLines, findUntouchedLines, getRecipe, removeIngredient, saveIngredient, saveRecipe,
 } from "@/server/recipes";
-import { changeRange, createList } from "@/server/shopping";
+import { changeRange } from "@/server/shopping";
 import { recordChange, setTracking, voidChange } from "@/server/stock";
 import { emptyDatabase, setupAdmin, startDatabase } from "./auth-helpers";
-import { activeList, expectRight, itemsOn, setItem } from "./list-helpers";
+import { activeList, expectRight, itemsOn, newList, setItem } from "./list-helpers";
 import { grams, line, newDish, newPerson, plan } from "./plan-helpers";
 
 vi.mock("next/headers", () => import("./next-headers"));
@@ -56,21 +62,31 @@ beforeEach(async () => {
     line("etwas Rätselhaftes", { status: "unresolved" }),
   ]);
   dinner = await plan(home, { date: day(1), recipeId: dish, eaters: [home.personId, mia] });
+  dinnerInput = { ...place, type: "recipe", recipeId: dish, eaters: [home.personId, mia], guests: 0, servingsToCook: 2 };
   snack = await saveMeal(home, {
     type: "food", date: day(2), slot: "snack", foodId: rice, gramsByPerson: { [home.personId]: 50, [mia]: 70 },
   });
   return () => void vi.useRealTimers();
 });
 
-const start = () => createList(home, { endDate: day(4), carryOver: true });
+const start = () => newList(home, day(4));
 const ingredient = async (index: number) => (await getRecipe(home, dish)).ingredients[index]!;
 const check = (amount: number) => recordChange(home, { reason: "check", foodId: rice, grams: amount });
+const place = { date: day(1), slot: "abendessen" } as const;
+let dinnerInput: Extract<MealInput, { type: "recipe" }>;
 const itemOf = async (foodId: string) => (await itemsOn((await activeList(home))!.id)).find((item) => item.foodId === foodId)!;
 
 const PLACES: Record<string, { before?: () => Promise<unknown>; change: (before: unknown) => Promise<unknown> }> = {
   "planning a meal": { change: () => plan(home, { date: day(3), recipeId: dish, eaters: [mia] }) },
   "changing a meal": {
     change: () => plan(home, { id: dinner, version: 1, date: day(1), recipeId: dish, eaters: [home.personId, mia], servingsToCook: 4 }),
+  },
+  "correcting a planned meal": {
+    change: () => correctMeal(home, { ...dinnerInput, id: dinner, version: 1, servingsToCook: 6 }),
+  },
+  "correcting a cooked meal to a later day": {
+    before: () => setMealStatus(home, dinner, "cooked"),
+    change: () => correctMeal(home, { ...dinnerInput, id: dinner, version: 1, date: day(2) }),
   },
   "deleting a meal": { change: () => deleteMeal(home, dinner, { withLeftovers: false }) },
   "marking a meal as cooked": { change: () => setMealStatus(home, dinner, "cooked") },
@@ -149,6 +165,21 @@ test("the list stays the same for what it does not depend on", async () => {
   await expectRight(home);
 });
 
+test("two changes in one transaction, one after the other, both count", async () => {
+  await start();
+  await db.transaction(async (tx) => {
+    await changeList(home, () => tx.update(plannedMeal).set({ servingsToCook: 4 }).where(eq(plannedMeal.id, dinner)), tx);
+    await changeList(home, () => tx.update(plannedMeal).set({ servingsToCook: 6 }).where(eq(plannedMeal.id, dinner)), tx);
+  });
+  await expectRight(home);
+});
+
+test("the contents of a meal are changed like everything else that the list depends on", async () => {
+  await start();
+  await changeContents(home, (tx) => tx.update(recipe).set({ servings: 1 }).where(eq(recipe.id, dish)));
+  await expectRight(home);
+});
+
 describe("whoever forgets the list is found", () => {
   test("a change of the stock without it fails", async () => {
     await expect(db.transaction((tx) => lockFoods(tx, home, [rice]))).rejects.toThrow(/changeList/);
@@ -177,7 +208,7 @@ describe("whoever forgets the list is found", () => {
       for (const part of text.split(/^(?=export |async |function |const |type |class |\/\*\*)/m)) {
         const own = /\bdb\.transaction\(|\bdb\s*\.(insert|update|delete)\(|: Executor = db[^]*\.(insert|update|delete)\(/.test(part);
         const called = /(?:function|const) (\w+)/.exec(part)?.[1];
-        if (own && !part.includes("changeList(")) found.push(`${name} ${called}`);
+        if (own && !/\bchange(List|Contents)\(/.test(part)) found.push(`${name} ${called}`);
       }
     }
     expect(found.sort()).toEqual(Object.keys(HARMLESS).sort());
