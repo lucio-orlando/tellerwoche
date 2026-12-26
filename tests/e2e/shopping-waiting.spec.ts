@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { plural } from "@/i18n/format";
 import { messages } from "@/messages";
 import { savePortion } from "@/server/foods";
@@ -56,6 +56,7 @@ test.describe("signing out", () => {
     await toSignOut(page);
     await expect(question(page)).toBeVisible();
     await expect(question(page).getByRole("button", { name: texts.leaving.wait })).toBeFocused();
+    await expect(question(page).getByRole("button")).toHaveText([texts.leaving.wait, texts.leaving.confirm]);
     await picture(page, "sign-out-question-de");
     await question(page).getByRole("button", { name: texts.leaving.wait }).click();
     await expect(question(page)).toHaveCount(0);
@@ -82,6 +83,33 @@ test.describe("signing out", () => {
     await page.waitForTimeout(3000);
     expect(await bookedOf("Kürbis")).toEqual([]);
     await expect(page.getByText(texts.trouble.unreachable)).toHaveCount(0);
+  });
+
+  test("keeps the ticks if it fails after somebody has gone on to another page", async ({ page }) => {
+    await openList(page, kitchen.ctx);
+    await page.route(API, posts((route) => route.abort()));
+    await line(page, "Kürbis").click();
+    await page.getByRole("link", { name: t.navigation.settings }).click();
+    let fail = () => {};
+    const isAsked = new Promise<void>((asked) => {
+      void page.route("**/einstellungen", posts(async (route) => {
+        const failed = new Promise<void>((resolve) => (fail = resolve));
+        asked();
+        await failed;
+        await route.abort();
+      }));
+    });
+    await page.getByRole("button", { name: t.actions.signOut }).click();
+    await question(page).getByRole("button", { name: texts.leaving.confirm }).click();
+    await isAsked;
+    await page.getByRole("link", { name: t.navigation.shopping }).click();
+    // The page comes together with the answer.
+    fail();
+    await expect(page).toHaveURL("/einkauf");
+    await expect(line(page, "Kürbis")).toBeChecked();
+    await page.unroute(API);
+    await page.getByRole("button", { name: texts.trouble.retry }).click();
+    await saved(kitchen.ctx, "Kürbis", "bought");
   });
 
   test("without a connection keeps the ticks, as nobody was signed out", async ({ page }) => {
@@ -146,6 +174,29 @@ test.describe("after the session has ended", () => {
     await line(page, "Kürbis").click();
     await saved(kitchen.ctx, "Kürbis", "bought");
     expect(await buyerOf("Kürbis")).toBe("Beat");
+  });
+
+  test("the browser still asks before it drops them once somebody else has signed in", async ({ page }) => {
+    const isAskedOnClosing = async () => {
+      const asked = page.waitForEvent("dialog", { timeout: 3000 }).then(async (dialog) => (await dialog.dismiss(), dialog.type()), () => null);
+      await page.close({ runBeforeUnload: true });
+      return asked;
+    };
+    await openList(page, kitchen.ctx);
+    await endSession(page);
+    await line(page, "Kürbis").click();
+    await expect(page.getByText(texts.trouble.signedOut)).toBeVisible();
+    await page.getByRole("link", { name: t.navigation.recipes }).click();
+    await expect(page).toHaveURL("/login");
+    expect(await isAskedOnClosing()).toBe("beforeunload");
+    await page.getByLabel(t.fields.email).fill(member.email);
+    await page.getByLabel(t.fields.password, { exact: true }).fill(member.password);
+    await page.getByRole("button", { name: t.login.submit }).click();
+    await expect(page).toHaveURL("/");
+    expect(await isAskedOnClosing()).toBe("beforeunload");
+    await page.getByRole("link", { name: t.navigation.shopping }).click();
+    await expect(line(page, "Kürbis")).not.toBeChecked();
+    expect(await bookedOf("Kürbis")).toEqual([]);
   });
 
   test("whoever goes on in the app and signs in there loses nothing either", async ({ page }) => {
@@ -268,6 +319,60 @@ test("a tap while the lines move counts for the one that stood there", async ({ 
   await expect(line(page, "Karotte")).toBeChecked();
   await saved(kitchen.ctx, "Karotte", "bought");
   await expect(page.locator("main [aria-checked=true]")).toHaveCount(2);
+});
+
+test.describe("while the lines move, what lies above them takes its own taps:", () => {
+  /** Taps there as soon as the lines behind it move, as somebody does who has aimed before. */
+  const tapWhileMoving = async (page: Page, target: Locator) => {
+    const box = (await target.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    const hasLineBehind = await page.evaluate(
+      ([x, y]) => [...document.querySelectorAll("[data-line]")].some((line) => {
+        const { left, right, top, bottom } = line.getBoundingClientRect();
+        return x! > left && x! < right && y! > top && y! < bottom;
+      }),
+      [x, y],
+    );
+    expect(hasLineBehind).toBe(true);
+    await page.waitForFunction(() => document.querySelector("[data-leaving]"), undefined, { polling: "raf", timeout: 10_000 });
+    await page.touchscreen.tap(x, y);
+  };
+  const ticked = (page: Page) => page.locator("main [aria-checked=true]");
+
+  test("the details", async ({ page }) => {
+    await openList(page, kitchen.ctx);
+    await line(page, "Broccoli").click();
+    await details(page, "Kürbis").click();
+    await page.waitForTimeout(400);
+    await tapWhileMoving(page, sheet(page).getByRole("button", { name: /gekauft$/ }));
+    await expect(sheet(page)).toHaveCount(0);
+    await saved(kitchen.ctx, "Kürbis", "bought");
+    await expect(ticked(page)).toHaveCount(2);
+  });
+
+  test("the way out of the details", async ({ page }) => {
+    await openList(page, kitchen.ctx);
+    await line(page, "Broccoli").click();
+    await details(page, "Kürbis").click();
+    await page.waitForTimeout(400);
+    await tapWhileMoving(page, sheet(page).getByRole("button", { name: t.actions.close }));
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(ticked(page)).toHaveCount(1);
+  });
+
+  test("the plus", async ({ page }) => {
+    await openList(page, kitchen.ctx);
+    await line(page, "Kürbis").click();
+    await page.evaluate(() => {
+      const plus = document.querySelector("main header button")!.getBoundingClientRect();
+      const behind = [...document.querySelectorAll("[data-line]")][1]!.getBoundingClientRect();
+      scrollBy(0, behind.top + behind.height / 2 - plus.top - plus.height / 2);
+    });
+    await tapWhileMoving(page, page.locator("main header").getByRole("button", { name: texts.add }));
+    await expect(page.locator("main input:focus")).toBeVisible();
+    await expect(ticked(page)).toHaveCount(1);
+    await expect(sheet(page)).toHaveCount(0);
+  });
 });
 
 test("that a list has ended waits until nobody taps", async ({ page }) => {
