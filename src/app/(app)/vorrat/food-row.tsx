@@ -40,12 +40,15 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
         type="button"
         id={rowId(food.id)}
         onClick={onOpen}
-        className="flex min-h-14 w-32 min-w-0 grow items-center gap-3 px-4 py-2 text-left -outline-offset-4 hover:bg-enamel-soft wide:px-5"
+        className="group flex min-h-14 w-32 min-w-0 grow items-center gap-3 px-4 py-2 text-left -outline-offset-4 hover:bg-enamel-soft wide:px-5"
       >
         <span className="min-w-0 grow">
           <span className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span>
-              <span lang="de" className="font-semibold hyphens-auto [font-stretch:88%]">
+              <span
+                lang="de"
+                className={`font-semibold hyphens-auto [font-stretch:88%] ${isSimple ? "underline-offset-4 group-hover:underline group-focus-visible:underline" : ""}`}
+              >
                 {food.name}
               </span>
               {food.regular && (
@@ -61,7 +64,8 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
           </span>
           {doubt && <span className="block text-sm text-pretty text-muted">{doubt}</span>}
         </span>
-        <ChevronRight className="-ml-1 size-5 shrink-0 text-muted" aria-hidden="true" />
+        {/* Between the name and the three buttons, it would point at them. */}
+        {!isSimple && <ChevronRight className="-ml-1 size-5 shrink-0 text-muted" aria-hidden="true" />}
       </button>
       {isSimple && (
         <div className="px-2 py-1.5">
