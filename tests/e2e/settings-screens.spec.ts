@@ -18,8 +18,8 @@ test.beforeAll(async () => {
 
 const heading = (page: Page, name: string) => expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
 
-async function arrive(page: Page, t: Messages) {
-  await signIn({ page, t });
+async function arrive(page: Page, t: Messages, who?: typeof member) {
+  await signIn({ page, t }, who);
   await heading(page, t.week.current);
 }
 
@@ -105,13 +105,15 @@ test("password, devices and activity look right", async ({ browser }) => {
       where email = 'anna@example.ch'`;
     await db`
       insert into security_event (type, household_id, person_id, actor_id, address, created_at)
-      select type, household_id, id, case when type = 'reset_link_created' then ${people.anna}::uuid end, address, at
+      select type, household_id, id, case when type = 'reset_link_created' and at > now() - interval '3 hours' then ${people.anna}::uuid end, address, at
       from person, (values
         ('login_failed', '2001:db8:85a3:8d3:1319:8a2e:370:7348', now() - interval '1 second'),
         ('login_failed', '203.0.113.7', now() - interval '2 seconds'),
         ('login_failed', '203.0.113.8', now() - interval '3 seconds'),
         ('reset_link_created', null, now() - interval '2 hours'),
-        ('refresh_reused', '203.0.113.7', now() - interval '3 hours')
+        ('refresh_reused', '203.0.113.7', now() - interval '3 hours'),
+        -- With the command on the server.
+        ('reset_link_created', null, now() - interval '5 hours')
       ) as happened (type, address, at)
       where name = 'Beat'`;
 
@@ -123,7 +125,7 @@ test("password, devices and activity look right", async ({ browser }) => {
     await check("devices");
     await page.goto("/einstellungen/aktivitaet");
     await expect(page.getByText(t.events.refresh_reused)).toBeVisible();
-    await expect(page.getByRole("listitem").filter({ hasText: t.events.reset_link_created })).toContainText(t.activity.byServer);
+    await expect(page.getByRole("listitem").filter({ hasText: t.events.reset_link_created })).toContainText([fill(t.activity.by, { name: "Anna" }), t.activity.byServer]);
     await check("activity");
 
     await expireConfirmations();
@@ -136,6 +138,42 @@ test("password, devices and activity look right", async ({ browser }) => {
     await expect(page.getByLabel(t.fields.password, { exact: true })).toBeFocused();
     await expect(page.getByText(t.errors.wrongPassword)).toBeVisible();
     await check("confirmation");
+  });
+});
+
+test("an administrator without two-factor login is encouraged to set it up, until they put that away", async ({ browser }) => {
+  await db`update "user" set totp_enabled_at = null, totp_removed_at = null, reset_link_by = null, reset_link_at = null`;
+  await everywhere(browser, async ({ page, t, check }) => {
+    const notice = page.getByRole("region", { name: t.twoFactor.advised });
+    await arrive(page, t);
+    await expect(notice).toHaveCount(0);
+    // Put away by `signIn`. Another browser asks again.
+    await page.context().clearCookies({ name: "two_factor_later" });
+    await page.goto("/einstellungen");
+    await expect(notice).toBeVisible();
+    await check("two-factor-advised");
+    await notice.getByRole("link", { name: t.twoFactor.start }).click();
+    await expect(page).toHaveURL("/einstellungen/zwei-faktor");
+    await expect(page.getByRole("button", { name: t.twoFactor.start })).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await page.goto("/rezepte");
+    await notice.getByRole("button", { name: t.twoFactor.later }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByRole("main")).toBeFocused();
+    await page.goto("/einstellungen");
+    await expect(notice).toHaveCount(0);
+
+    // Before somebody else gets the same rights.
+    await page.goto(`/einstellungen/personen/${people.beat}`);
+    await page.getByRole("button", { name: t.person.makeAdmin }).click();
+    await expect(page.getByRole("alertdialog")).toContainText(fill(t.person.makeAdminTwoFactor, { name: "Beat" }));
+    await check("make-admin");
+    await page.context().clearCookies();
+    await arrive(page, t, member);
+    await page.context().clearCookies({ name: "two_factor_later" });
+    await page.goto("/einstellungen");
+    await expect(page.getByRole("heading", { name: t.settings.title })).toBeVisible();
+    await expect(notice).toHaveCount(0);
   });
 });
 

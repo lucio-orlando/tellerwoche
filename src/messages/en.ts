@@ -482,6 +482,7 @@ export const en: Messages = {
     makeAdmin: "Give admin rights",
     makeAdminTitle: "Give {name} admin rights?",
     makeAdminText: "{name} will be able to invite people, remove accounts and see the activity in the household.",
+    makeAdminTwoFactor: "{name} should then turn on two-factor sign-in as well.",
     endAdmin: "Take away admin rights",
     endAdminTitle: "Take away admin rights from {name}?",
     endAdminText: "Open invitations and links that {name} created will stop working.",
@@ -549,6 +550,10 @@ export const en: Messages = {
     removedText:
       "Someone with admin rights turned it off. It’s best to set it up again right away. If you didn’t ask for this, find out why and change your password.",
     setUpAgain: "Set up again",
+    advised: "Protect your account better",
+    advisedText:
+      "With admin rights, you can reset every account in the household. With two-factor sign-in, nobody gets in who only knows your password.",
+    later: "Later",
   },
   resetNotice: {
     title: "Your password was reset",

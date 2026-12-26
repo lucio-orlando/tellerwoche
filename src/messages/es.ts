@@ -492,6 +492,7 @@ export const es: Messages = {
     makeAdmin: "Dar permisos de admin",
     makeAdminTitle: "¿Dar permisos de admin a {name}?",
     makeAdminText: "{name} podrá invitar a personas, eliminar cuentas y ver la actividad del hogar.",
+    makeAdminTwoFactor: "{name} debería activar entonces también la verificación en dos pasos.",
     endAdmin: "Quitar permisos de admin",
     endAdminTitle: "¿Quitar los permisos de admin a {name}?",
     endAdminText: "Las invitaciones y los enlaces abiertos que creó {name} dejarán de funcionar.",
@@ -559,6 +560,10 @@ export const es: Messages = {
     removedText:
       "La ha desactivado alguien con permisos de admin. Lo mejor es que la configures de nuevo enseguida. Si no lo pediste, pregunta por qué y cambia tu contraseña.",
     setUpAgain: "Configurar de nuevo",
+    advised: "Protege mejor tu cuenta",
+    advisedText:
+      "Con permisos de admin puedes restablecer cualquier cuenta del hogar. Con la verificación en dos pasos no entra nadie que solo sepa tu contraseña.",
+    later: "Más tarde",
   },
   resetNotice: {
     title: "Tu contraseña se ha restablecido",

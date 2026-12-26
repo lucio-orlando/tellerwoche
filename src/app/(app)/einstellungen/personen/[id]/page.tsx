@@ -117,7 +117,7 @@ function LoginSections({ login, name, t }: { login: Login; name: string; t: I18n
           ask={
             isAdmin
               ? { title: say(t.person.endAdminTitle), text: say(t.person.endAdminText), tone: "danger" }
-              : { title: say(t.person.makeAdminTitle), text: say(t.person.makeAdminText), tone: "primary" }
+              : { title: say(t.person.makeAdminTitle), text: [say(t.person.makeAdminText), !hasTwoFactor && say(t.person.makeAdminTwoFactor)].filter(Boolean).join(" "), tone: "primary" }
           }
         />
       </Section>

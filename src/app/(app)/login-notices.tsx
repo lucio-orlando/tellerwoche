@@ -1,7 +1,9 @@
 import { ShieldAlert } from "lucide-react";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { fill, formatDate } from "@/i18n/format";
 import { getResetNotice, type ResetNotice } from "@/server/accounts";
+import { cookieName } from "@/server/cookies";
 import type { MemberCtx } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { getTwoFactor } from "@/server/two-factor";
@@ -9,12 +11,19 @@ import { buttonClass } from "@/ui/button";
 import { Section } from "@/ui/section";
 import { DismissForm } from "./dismiss-form";
 import { dismissResetNoticeAction } from "./einstellungen/passwort/actions";
-import { dismissTwoFactorNoticeAction } from "./einstellungen/zwei-faktor/actions";
+import { dismissTwoFactorNoticeAction, postponeTwoFactorAction } from "./einstellungen/zwei-faktor/actions";
+import { NotOn } from "./not-on";
 
-/** Tells members what others did to their login, on every page until they have seen it. */
+const TWO_FACTOR = "/einstellungen/zwei-faktor";
+
+/**
+ * Tells members what others did to their login, on every page until they have seen it. Administrators can reset every
+ * login, so without two-factor login they are asked to turn it on.
+ */
 export async function LoginNotices({ ctx }: { ctx: MemberCtx }) {
   const { t, locale } = await getI18n();
-  const [{ wasRemoved }, reset] = await Promise.all([getTwoFactor(ctx), getResetNotice(ctx)]);
+  const [{ isOn, wasRemoved }, reset] = await Promise.all([getTwoFactor(ctx), getResetNotice(ctx)]);
+  const isLater = (await cookies()).get(cookieName("two_factor_later"))?.value === ctx.userId;
   const textOf = ({ createdBy, createdAt }: ResetNotice) => {
     const date = formatDate(createdAt, locale, { dateStyle: "medium", timeStyle: "short" });
     const origin = createdBy
@@ -28,9 +37,22 @@ export async function LoginNotices({ ctx }: { ctx: MemberCtx }) {
         <Notice
           title={t.twoFactor.removed}
           text={t.twoFactor.removedText}
-          next={{ href: "/einstellungen/zwei-faktor", label: t.twoFactor.setUpAgain }}
+          next={{ href: TWO_FACTOR, label: t.twoFactor.setUpAgain }}
           dismiss={dismissTwoFactorNoticeAction}
+          dismissLabel={t.actions.dismiss}
         />
+      )}
+      {ctx.role === "admin" && !isOn && !wasRemoved && !isLater && (
+        // Neither where it leads, nor above the first question of a new login.
+        <NotOn paths={[TWO_FACTOR, "/willkommen"]}>
+          <Notice
+            title={t.twoFactor.advised}
+            text={t.twoFactor.advisedText}
+            next={{ href: TWO_FACTOR, label: t.twoFactor.start }}
+            dismiss={postponeTwoFactorAction}
+            dismissLabel={t.twoFactor.later}
+          />
+        </NotOn>
       )}
       {reset && (
         <Notice
@@ -38,6 +60,7 @@ export async function LoginNotices({ ctx }: { ctx: MemberCtx }) {
           text={textOf(reset)}
           next={{ href: "/einstellungen/passwort", label: t.password.title }}
           dismiss={dismissResetNoticeAction}
+          dismissLabel={t.actions.dismiss}
         />
       )}
     </>
@@ -49,9 +72,10 @@ type NoticeProps = {
   text: string;
   next: { href: string; label: string };
   dismiss: () => Promise<void>;
+  dismissLabel: string;
 };
 
-function Notice({ title, text, next, dismiss }: NoticeProps) {
+function Notice({ title, text, next, dismiss, dismissLabel }: NoticeProps) {
   return (
     <div className="mb-6 max-w-xl">
       <Section title={title} text={text} icon={ShieldAlert}>
@@ -59,7 +83,7 @@ function Notice({ title, text, next, dismiss }: NoticeProps) {
           <Link href={next.href} className={buttonClass()}>
             {next.label}
           </Link>
-          <DismissForm action={dismiss} />
+          <DismissForm action={dismiss} label={dismissLabel} />
         </div>
       </Section>
     </div>

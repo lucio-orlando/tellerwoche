@@ -1,8 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { answer, type FormState, text } from "@/forms/form-state";
+import { laterCookie } from "@/server/cookies";
 import { requireMember } from "@/server/ctx";
 import {
   confirmTwoFactor,
@@ -40,6 +42,13 @@ export async function disableTwoFactorAction(_previous: FormState, _form: FormDa
   });
   if (result.error) return result;
   redirect("/einstellungen?done=twoFactorOff");
+}
+
+/** Asks an administrator again later. It lets nobody in and changes nothing, so the browser may remember it. */
+export async function postponeTwoFactorAction(): Promise<void> {
+  const { userId } = await requireMember();
+  (await cookies()).set(laterCookie(userId));
+  refresh();
 }
 
 export async function dismissTwoFactorNoticeAction(): Promise<void> {

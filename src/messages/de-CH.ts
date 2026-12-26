@@ -508,6 +508,7 @@ export const deCH = {
     makeAdmin: "Admin-Rechte geben",
     makeAdminTitle: "{name} Admin-Rechte geben?",
     makeAdminText: "{name} kann danach Leute einladen, Logins entfernen und die Aktivität im Haushalt sehen.",
+    makeAdminTwoFactor: "{name} sollte dann auch die Zwei-Faktor-Anmeldung einschalten.",
     endAdmin: "Admin-Rechte entziehen",
     endAdminTitle: "{name} die Admin-Rechte entziehen?",
     endAdminText: "Offene Einladungen und Links, die {name} erstellt hat, funktionieren danach nicht mehr.",
@@ -578,6 +579,10 @@ export const deCH = {
     removedText:
       "Das hat jemand mit Admin-Rechten getan. Richte sie am besten gleich neu ein. Falls du nicht darum gebeten hast, frag nach und ändere dein Passwort.",
     setUpAgain: "Neu einrichten",
+    advised: "Schütze dein Login besser",
+    advisedText:
+      "Mit Admin-Rechten kannst du jedes Login im Haushalt zurücksetzen. Mit der Zwei-Faktor-Anmeldung kommt niemand hinein, der nur dein Passwort kennt.",
+    later: "Später",
   },
   /** For someone whose password was set with a link that they did not create. */
   resetNotice: {

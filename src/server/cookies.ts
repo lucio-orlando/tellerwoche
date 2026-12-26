@@ -6,9 +6,10 @@ import { ACCESS_TOKEN_SEC, CHALLENGE_SEC, type Tokens } from "./session";
 // accept it with Secure, which in turn would not work on http://localhost.
 const secure = () => env.APP_URL.startsWith("https:");
 
-const YEAR_SEC = 365 * 24 * 60 * 60;
+const DAY_SEC = 24 * 60 * 60;
+const YEAR_SEC = 365 * DAY_SEC;
 
-type CookieName = "access_token" | "refresh_token" | "login_challenge" | "locale";
+type CookieName = "access_token" | "refresh_token" | "login_challenge" | "locale" | "two_factor_later";
 
 export const cookieName = (name: CookieName) => `${secure() ? "__Host-" : ""}${name}`;
 
@@ -34,6 +35,9 @@ export function sessionCookies({ access, refresh }: Tokens) {
 }
 
 export const challengeCookie = (challenge: string) => cookie("login_challenge", challenge, CHALLENGE_SEC);
+
+/** Puts away the advice to turn on two-factor login, for this login in this browser and for three months. */
+export const laterCookie = (userId: string) => cookie("two_factor_later", userId, 90 * DAY_SEC);
 
 export const localeCookie = (locale: Locale) => cookie("locale", locale, YEAR_SEC);
 

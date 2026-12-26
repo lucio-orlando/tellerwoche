@@ -28,10 +28,15 @@ export async function createHousehold() {
 
 type Screen = Pick<Visit, "page" | "t">;
 
-/** Fills in the login. Where it leads differs, so the test waits for that itself. From here on, pages must keep to their policy. */
+/**
+ * Fills in the login. Where it leads differs, so the test waits for that itself. From here on, pages must keep to
+ * their policy. The advice to turn on two-factor login is put away, as it would stand above every page.
+ */
 export async function signIn({ page, t }: Screen, { email, password } = admin) {
   await failOnViolations(page.context());
   await page.goto("/login");
+  const [user] = await db`select id from "user" where email = ${email}`;
+  if (user) await page.context().addCookies([{ name: "two_factor_later", value: user.id as string, url: page.url() }]);
   await page.getByLabel(t.fields.email).fill(email);
   await page.getByLabel(t.fields.password, { exact: true }).fill(password);
   await page.getByRole("button", { name: t.login.submit }).click();
