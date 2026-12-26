@@ -8,7 +8,7 @@ import { fill } from "@/i18n/format";
 import { DayTotals } from "./day-totals";
 import { MealRow } from "./meal-row";
 import { addButtonId, usePlanner } from "./planner";
-import type { Day, WeekData } from "./week-data";
+import { type Day, isPlanned, type WeekData } from "./week-data";
 
 type DayPanelProps = {
   day: Day;
@@ -37,7 +37,7 @@ export function DayPanel({ day: { date, name, short, long, number, meals, totals
     <section
       ref={ref}
       aria-labelledby={id}
-      className={`min-w-0 scroll-mt-24 overflow-hidden rounded-card border-2 week:row-span-full week:grid week:grid-rows-subgrid week:rounded-control ${look} ${meals.length > 0 ? "border-t-8" : "week:mt-1.5"} ${isToday ? "border-t-yolk" : ""}`}
+      className={`min-w-0 scroll-mt-24 overflow-hidden rounded-card border-2 week:row-span-full week:grid week:grid-rows-subgrid week:rounded-control ${look} ${isPlanned({ meals }) ? "border-t-8" : "week:mt-1.5"} ${isToday ? "border-t-yolk" : ""}`}
     >
       <div className="flex items-center justify-between gap-1 pr-1.5 pl-4 week:pr-0 week:pl-2">
         <h2 id={id} className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-2 text-lg leading-6 week:gap-x-1.5 week:text-base">

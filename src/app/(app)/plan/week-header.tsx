@@ -6,14 +6,14 @@ import { addDays } from "@/domain/dates";
 import { useI18n } from "@/i18n/client";
 import { plural } from "@/i18n/format";
 import { Plate } from "@/ui/plate";
-import type { WeekData } from "./week-data";
+import { isPlanned, type WeekData } from "./week-data";
 
 type WeekHeaderProps = { week: WeekData; onToday: () => void };
 
 /** Stays in sight on a phone. The rim of the plate shows which days are planned, and the text says how many. */
 export function WeekHeader({ week: { monday, today, title, range, shortRange, days }, onToday }: WeekHeaderProps) {
   const { t, locale } = useI18n();
-  const filled = days.map(({ meals }) => meals.some(({ status }) => status !== "skipped"));
+  const filled = days.map(isPlanned);
   const count = filled.filter(Boolean).length;
   const isCurrent = days.some(({ date }) => date === today);
   return (
