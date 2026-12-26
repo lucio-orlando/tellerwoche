@@ -22,6 +22,8 @@ type Inside = {
   isLocked: RefObject<boolean>;
   /** Closes the question that is open above the sheet. */
   question: RefObject<(() => void) | null>;
+  /** Asks whether what is typed may go, instead of closing the sheet. */
+  ask: RefObject<(() => void) | null>;
 };
 const InsideContext = createContext<Inside | null>(null);
 
@@ -42,9 +44,10 @@ export function Sheet({ open, onClose, isShort, children }: SheetProps) {
   const returnFocus = useReturnFocus(open);
   const isLocked = useRef(false);
   const question = useRef<(() => void) | null>(null);
-  const [inside] = useState<Inside>({ isLocked, question });
+  const ask = useRef<(() => void) | null>(null);
+  const [inside] = useState<Inside>({ isLocked, question, ask });
   const close = () => {
-    if (!isLocked.current) onClose();
+    if (!isLocked.current) (ask.current ?? onClose)();
   };
   useBackButton(open, inside, onClose);
   return (
@@ -89,6 +92,20 @@ export function useSheetLock(isBusy: boolean) {
   }, [isLocked, isBusy]);
 }
 
+/** For a sheet with something in it that is not saved: `ask` opens a question, and null lets the sheet close. */
+export function useAskBeforeClosing(ask: (() => void) | null) {
+  const inside = useContext(InsideContext)?.ask;
+  const isNeeded = ask !== null;
+  const latest = useEffectEvent(() => ask?.());
+  useEffect(() => {
+    if (!inside || !isNeeded) return;
+    inside.current = () => latest();
+    return () => {
+      inside.current = null;
+    };
+  }, [inside, isNeeded]);
+}
+
 /** For a dialog that asks something above a sheet: the back button then only closes the dialog. */
 export function useQuestion(isOpen: boolean, onClose: () => void) {
   const question = useContext(InsideContext)?.question;
@@ -103,7 +120,7 @@ export function useQuestion(isOpen: boolean, onClose: () => void) {
 }
 
 /** Gives the open sheet an entry in the history, and takes it back when the sheet is closed in another way. */
-function useBackButton(open: boolean, { isLocked, question }: Inside, onClose: () => void) {
+function useBackButton(open: boolean, { isLocked, question, ask }: Inside, onClose: () => void) {
   const id = useId();
   const entry = useRef<"none" | "there" | "leaving">("none");
   const push = useEffectEvent(() => {
@@ -125,9 +142,10 @@ function useBackButton(open: boolean, { isLocked, question }: Inside, onClose: (
     const before = entry.current;
     entry.current = "none";
     if (before === "there") {
-      if (!isLocked.current && !question.current) return onClose();
+      const instead = question.current ?? (isLocked.current ? null : ask.current);
+      if (!isLocked.current && !instead) return onClose();
       push();
-      question.current?.();
+      instead?.();
     } else if (open) {
       // Opened again before the entry of the last time was gone.
       push();
