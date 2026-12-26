@@ -28,7 +28,7 @@ export type Tokens = { access: string; refresh?: { token: string; expiresAt: Dat
 
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** The database, or the transaction that a read is part of. It must not wait there for a second connection. */
-export type Reader = Pick<typeof db, "select">;
+export type Reader = Pick<typeof db, "select" | "selectDistinct">;
 
 const newVerifier = () => randomBytes(32).toString("base64url");
 

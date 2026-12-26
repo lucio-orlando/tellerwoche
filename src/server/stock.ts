@@ -1,0 +1,170 @@
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db/client";
+import { foodPref } from "@/db/schema/foods";
+import { stockChange } from "@/db/schema/stock";
+import { todayInZurich } from "@/domain/dates";
+import { type Tracking, TRACKINGS } from "@/domain/food";
+import { deductionsOf, type PlannedLine } from "@/domain/planned";
+import { currentStock, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
+import type { MemberCtx } from "./ctx";
+import { ConflictError, NotFoundError } from "./errors";
+import { type FoodView, getFoods, lockFoods } from "./foods";
+import { idInput } from "./ids";
+import { settlePastMeals } from "./meal-settling";
+import { getPlannedLines, MealSettledError } from "./plan";
+import type { Reader, Transaction } from "./session";
+
+/**
+ * What a person can say about the stock. Meals write their own changes, see meal-settling.ts. A check says
+ * what is there. A purchase says what has come in, and `grams` is null if nobody knows the weight, which is
+ * enough for a simply tracked food.
+ */
+export type NewChange =
+  | { reason: "check"; foodId: string; grams: number }
+  | { reason: "check"; foodId: string; state: StockState }
+  | { reason: "bought" | "scan"; foodId: string; grams: number | null };
+
+// Ten tons. The limit only keeps out nonsense, as an item for a thousand servings has to pass.
+const grams = z.number().min(0).max(10_000_000);
+const changeInput = z.union([
+  z.strictObject({ reason: z.literal("check"), foodId: idInput, grams }),
+  z.strictObject({ reason: z.literal("check"), foodId: idInput, state: z.enum(STOCK_STATES) }),
+  z.strictObject({ reason: z.enum(["bought", "scan"]), foodId: idInput, grams: grams.positive().nullable() }),
+]);
+
+type TrackedFood = Pick<FoodView, "id" | "section" | "tracking">;
+
+/**
+ * What is there of these foods, or of all that anything is known about. A food without any check is in it
+ * as doubtful. From its usual end on, a meal counts as eaten even if it is not settled yet.
+ */
+export async function getStock(ctx: MemberCtx, foodIds?: string[], now: Date = new Date()): Promise<Map<string, Stock>> {
+  const wanted = z.array(idInput).optional().parse(foodIds);
+  await settlePastMeals(ctx, now);
+  const read = async (tx: Transaction) => {
+    const planned = await plannedUntil(tx, ctx, now);
+    const ids = [...new Set(wanted ?? (await knownFoods(tx, ctx, planned, now)))];
+    const foods = await getFoods(ctx, ids, tx);
+    if (foods.size < ids.length) throw new NotFoundError();
+    return stocksOf(tx, ctx, [...foods.values()], planned, now);
+  };
+  // Everything as of one moment, or a meal that is settled meanwhile would count twice or not at all.
+  return db.transaction(read, { isolationLevel: "repeatable read", accessMode: "read only" });
+}
+
+/** Everything planned that can be over by now, also meals of past days that could not be settled. */
+const plannedUntil = (reader: Reader, ctx: MemberCtx, now: Date) => getPlannedLines(ctx, { to: todayInZurich(now) }, reader);
+
+async function knownFoods(reader: Reader, ctx: MemberCtx, planned: PlannedLine[], now: Date): Promise<string[]> {
+  const changed = await reader
+    .selectDistinct({ foodId: stockChange.foodId })
+    .from(stockChange)
+    .where(and(eq(stockChange.householdId, ctx.householdId), isNull(stockChange.voidedAt)));
+  return [...changed, ...deductionsOf(planned, now)].map(({ foodId }) => foodId);
+}
+
+/**
+ * The stock as part of a larger transaction. Lock the foods with `lockFoods` first and read `planned` after
+ * that, so that no meal is settled in between. `planned` holds at least the lines of all meals up to today.
+ */
+export async function stocksOf(
+  reader: Reader,
+  ctx: MemberCtx,
+  foods: TrackedFood[],
+  planned: PlannedLine[],
+  now: Date,
+): Promise<Map<string, Stock>> {
+  const ids = foods.map(({ id }) => id);
+  const ledger = await reader
+    .select()
+    .from(stockChange)
+    .where(and(eq(stockChange.householdId, ctx.householdId), inArray(stockChange.foodId, ids), isNull(stockChange.voidedAt)));
+  const byFood = Map.groupBy([...ledger, ...deductionsOf(planned, now)], ({ foodId }) => foodId);
+  return new Map(foods.map((food) => [food.id, currentStock(byFood.get(food.id) ?? [], food, now)]));
+}
+
+/**
+ * Writes what somebody has checked, bought or scanned, and returns the ID with which it can be undone. A
+ * change that does not fit the way in which the food is tracked now is a `ConflictError`. As part of a larger
+ * transaction, pass that. If it goes on to other foods, it has to lock them all before, see `lockFoods`.
+ */
+export async function recordChange(ctx: MemberCtx, change: NewChange, tx?: Transaction): Promise<string> {
+  const wanted = changeInput.parse(change);
+  return within(tx, async (inner) => {
+    const food = (await lockFoods(inner, ctx, [wanted.foodId])).get(wanted.foodId)!;
+    // Only now, or a change that had to wait would come before the one it waited for.
+    const now = new Date();
+    const says = wanted.reason === "check" ? checked(food, wanted) : await purchased(inner, ctx, food, wanted.grams, now);
+    return write(inner, ctx, { foodId: food.id, reason: wanted.reason, at: now, ...says });
+  });
+}
+
+type Says = Pick<typeof stockChange.$inferInsert, "mode" | "grams" | "state">;
+
+function checked({ tracking }: TrackedFood, says: { grams: number } | { state: StockState }): Says {
+  if ("grams" in says !== (tracking === "amount")) throw new ConflictError();
+  return "grams" in says ? { mode: "set", grams: says.grams } : { mode: "set", state: says.state };
+}
+
+/**
+ * The only place that decides what a purchase means. It adds to stock that is known. If the old rest is
+ * doubtful, only what was bought is sure, so the ledger starts anew with it.
+ */
+async function purchased(tx: Transaction, ctx: MemberCtx, food: TrackedFood, amount: number | null, now: Date): Promise<Says> {
+  if (food.tracking === "simple") return { mode: "set", state: "have" };
+  if (amount === null) throw new ConflictError();
+  const { doubtful } = await lockedStock(tx, ctx, food, now);
+  return { mode: doubtful ? "set" : "delta", grams: amount };
+}
+
+async function lockedStock(tx: Transaction, ctx: MemberCtx, food: TrackedFood, now: Date): Promise<Stock> {
+  return (await stocksOf(tx, ctx, [food], await plannedUntil(tx, ctx, now), now)).get(food.id)!;
+}
+
+async function write(tx: Transaction, { householdId }: MemberCtx, row: Omit<typeof stockChange.$inferInsert, "householdId">) {
+  const [written] = await tx.insert(stockChange).values({ householdId, ...row }).returning({ id: stockChange.id });
+  return written!.id;
+}
+
+/**
+ * Takes a change back, as if it had never been written. Doing it twice is harmless. What a meal has used
+ * only comes back with `setMealStatus`, or the meal would stay cooked without any food.
+ */
+export async function voidChange(ctx: MemberCtx, changeId: string, tx?: Transaction): Promise<void> {
+  const own = and(eq(stockChange.id, idInput.parse(changeId)), eq(stockChange.householdId, ctx.householdId));
+  await within(tx, async (inner) => {
+    const [found] = await inner.select().from(stockChange).where(own);
+    if (!found) throw new NotFoundError();
+    if (found.voidedAt) return;
+    if (found.reason === "cooked") throw new MealSettledError();
+    await lockFoods(inner, ctx, [found.foodId]);
+    await inner.update(stockChange).set({ voidedAt: new Date() }).where(and(own, isNull(stockChange.voidedAt)));
+  });
+}
+
+/**
+ * Switches how the household tracks a food, shared or its own. Amounts and states do not mix, so the stock
+ * is unknown afterwards. Only from a known amount to simple, it can be said whether something is there.
+ */
+export async function setTracking(ctx: MemberCtx, foodId: string, tracking: Tracking): Promise<void> {
+  const id = idInput.parse(foodId);
+  const wanted = z.enum(TRACKINGS).parse(tracking);
+  await db.transaction(async (tx) => {
+    const food = (await lockFoods(tx, ctx, [id])).get(id)!;
+    if (food.tracking === wanted) return;
+    if (wanted === "simple") {
+      const now = new Date();
+      const stock = await lockedStock(tx, ctx, food, now);
+      const state = stock.grams < 1 ? "out" : "have";
+      if (!stock.doubtful) await write(tx, ctx, { foodId: id, reason: "check", at: now, mode: "set", state });
+    }
+    await tx
+      .update(foodPref)
+      .set({ tracking: wanted })
+      .where(and(eq(foodPref.householdId, ctx.householdId), eq(foodPref.foodId, id)));
+  });
+}
+
+const within = <T>(tx: Transaction | undefined, work: (tx: Transaction) => Promise<T>): Promise<T> =>
+  tx ? work(tx) : db.transaction(work);
