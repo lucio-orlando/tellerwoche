@@ -136,7 +136,7 @@ test("an answer that never comes keeps nobody waiting, and nothing is planned tw
   });
   await submit(page).click();
   await expect(sheet(page).getByRole("button", { name: t.takeOver.pending })).toBeVisible();
-  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.takeOverUnanswered, { timeout: 15_000 });
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.takeOverUnconfirmed, { timeout: 15_000 });
   expect(await countPlanned()).toBe(12);
   // Only the same request can be sent again.
   await expect(box(page, /Kürbissuppe/)).toBeDisabled();
@@ -156,14 +156,14 @@ test("without a connection, the choice stays, and undoing can be tried again", a
   const offline = () => page.route("**/*", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
   await offline();
   await submit(page).click();
-  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.takeOverUnanswered);
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.takeOverUnconfirmed);
   await expect(submit(page)).toHaveText("9 Mahlzeiten übernehmen");
   await page.unroute("**/*");
   await submit(page).click();
   await expect(mealsIn(page)).toHaveCount(9);
   await offline();
   await undo(page).click();
-  await expect(page.getByText(t.errors.unavailable)).toBeVisible();
+  await expect(page.getByText(t.takeOver.undoUnconfirmed)).toBeVisible();
   await page.unroute("**/*");
   await undo(page).click();
   await expect(mealsIn(page)).toHaveCount(0);
