@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { rowsOf } from "@/app/(app)/einkauf/rows";
 import { createShoppingStore, ServerProblem } from "@/app/(app)/einkauf/shopping-store";
@@ -17,9 +18,31 @@ import { ledgerOf } from "./stock-helpers";
 let database: Awaited<ReturnType<typeof startDatabase>>;
 beforeAll(async () => {
   database = await startDatabase();
+  await db.execute(COUNTED_IDS);
 });
 afterAll(() => database.stop());
-beforeEach(() => db.delete(household));
+beforeEach(async () => {
+  await db.delete(household);
+  await db.execute(sql`alter sequence counted_ids restart`);
+});
+
+/** What is equal otherwise is in the order of the IDs, so a seed only means the same run if these are the same. */
+const COUNTED_IDS = sql`
+  create sequence counted_ids;
+  do $$
+  declare one record;
+  begin
+    for one in select table_name, column_name from information_schema.columns
+      where table_schema = current_schema() and column_default = 'gen_random_uuid()'
+    loop
+      -- With the version and the variant of a real one.
+      execute format(
+        'alter table %I alter column %I set default overlay(overlay(md5(nextval(''counted_ids'')::text) placing ''4'' from 13) placing ''8'' from 17)::uuid',
+        one.table_name, one.column_name
+      );
+    end loop;
+  end $$;
+`;
 
 /** A phone with weak reception. What is under way arrives when the test says so, if it arrives at all. */
 function phoneOf(ctx: MemberCtx, random: () => number) {
@@ -79,19 +102,32 @@ test.each(WAYS)("two phones with weak reception book what was said last, or say 
 
   const said = new Map(foods.map((id) => [id, [] as number[]]));
   const everSaid = new Set<string>();
+  /** What an amount of a food was corrected to. */
+  const corrected = new Map(foods.map((id) => [id, new Map<number, number>()]));
+  /** A new list shows a purchase as it was until its correction has arrived, but whoever taps it means that purchase. */
+  const purchaseOf = (foodId: string, shown: number): number => {
+    const amounts = said.get(foodId)!;
+    const seen = new Set<number>();
+    for (let grams: number | undefined = shown; grams !== undefined && !seen.has(grams); grams = corrected.get(foodId)!.get(grams)) {
+      if (amounts.includes(grams)) return amounts.indexOf(grams);
+      seen.add(grams);
+    }
+    return -1;
+  };
   const tap = ({ store, own }: (typeof phones)[number]) => {
-    const rows = rowsOf(store.getState().list!.items).filter(({ foodId }) => own.includes(foodId!));
+    const rows = rowsOf(store.getState().list!.items).filter(({ foodId }) => own.includes(foodId!)).sort((a, b) => (a.id < b.id ? -1 : 1));
     if (rows.length === 0) return;
     const row = pick(rows);
     const amounts = said.get(row.foodId!)!;
     const buy = (state = row.state) => {
       const amount = pick([row.grams!, 1 + upTo(300), 1000 + upTo(1000)]);
       store.settle({ ...row, state }, "bought", { grams: amount });
+      if (state === "bought") corrected.get(row.foodId!)!.set(row.grams!, amount);
       amounts.push(amount);
       everSaid.add(`${row.foodId} ${amount}`);
     };
     if (row.state === "needed") return buy();
-    const place = amounts.indexOf(row.grams!);
+    const place = purchaseOf(row.foodId!, row.grams!);
     // Unless it was taken back too late, on a list that is closed.
     if (!newLists) expect(place, "what the screen shows was said").not.toBe(-1);
     if (place >= 0) amounts.splice(place, 1);
