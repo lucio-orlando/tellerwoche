@@ -63,16 +63,14 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
   };
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="@container mx-auto max-w-2xl">
       <PageHeader title={texts.title} back={{ href: "/einkauf", label: t.shopping.title }} />
-      <div className="grid gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         <section aria-labelledby="until" className="grid gap-3">
           <h2 id="until" className="text-lg">
             {texts.until}
           </h2>
-          <div className="@container">
-            <DayField date={chosen} today={today} isPossible={(day) => isPossibleEnd(day, today)} planned={mealDays} onChange={choose} />
-          </div>
+          <DayField date={chosen} today={today} isPossible={(day) => isPossibleEnd(day, today)} planned={mealDays} onChange={choose} />
           <p aria-live="polite">
             <strong className="block font-semibold">{fill(texts.chosen, { day: dayText(chosen, i18n) })}</strong>
             <span className="text-muted">{planned > 0 ? plural(texts.plannedDays, planned, locale) : texts.nothingPlanned}</span>
@@ -94,7 +92,7 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
         )}
       </div>
       {/* Right above the navigation of a phone. */}
-      <div className="bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 mt-6 grid gap-3 bg-ground px-4 py-3 screen-high:sticky wide:bottom-0 wide:mx-0 wide:px-0">
+      <div className="bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 mt-6 grid gap-3 bg-ground px-4 py-3 @min-[20rem]:screen-high:sticky wide:bottom-0 wide:mx-0 wide:px-0">
         {state.error && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}
         <PendingButton pending={isBusy} onClick={create}>
           {isBusy ? texts.pending : texts.submit}

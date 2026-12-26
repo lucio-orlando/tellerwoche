@@ -1,0 +1,36 @@
+import { expect, type Page } from "@playwright/test";
+
+/** `text` is how large the letters are that somebody has set, in percent. */
+export const VIEWS = [
+  { name: "a phone with text at 200 %", width: 390, height: 844, text: 200 },
+  { name: "a phone with text at 150 %", width: 390, height: 844, text: 150 },
+  { name: "a phone zoomed to 200 %", width: 195, height: 422, text: 100 },
+  { name: "a phone on its side", width: 844, height: 390, text: 100 },
+  { name: "a small phone", width: 360, height: 640, text: 100 },
+  { name: "a very small phone", width: 320, height: 568, text: 100 },
+  { name: "a page of 260 pixels", width: 260, height: 600, text: 100 },
+];
+
+/** Controls and texts whose edges lie outside the view, or outside what holds them. */
+const cutOff = (page: Page, scope: string) =>
+  page.evaluate((selector) => {
+    const box = document.querySelector(selector)!.getBoundingClientRect();
+    const [left, right] = [Math.max(0, box.left), Math.min(innerWidth, box.right)];
+    return [...document.querySelectorAll(`${selector} :is(button, a, input:not([type=radio]), label, span, h1, h2, h3, p)`)]
+      .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+      .filter(({ element, rect }) => !element.closest(".sr-only, [class*=not-focus-within]") && rect.width > 1 && (rect.left < left - 1 || rect.right > right + 1))
+      .map(({ element }) => element.outerHTML.slice(0, 120));
+  }, scope);
+
+/** Before the page is opened. */
+export async function narrow(page: Page, { width, height, text }: { width: number; height: number; text: number }) {
+  await page.setViewportSize({ width, height });
+  await page.addInitScript((size) => {
+    addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = `${size}%`));
+  }, text);
+}
+
+export async function isInside(page: Page, scope: string) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  expect(await cutOff(page, scope)).toEqual([]);
+}

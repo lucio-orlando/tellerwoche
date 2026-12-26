@@ -4,7 +4,6 @@ import { createContext, type ReactNode, useContext, useEffect, useState, useSync
 import type { ListView } from "@/server/shopping";
 import { listServer } from "./list-server";
 import { createShoppingStore, type ShoppingStore } from "./shopping-store";
-import { TroubleNote } from "./trouble-note";
 
 const POLL_MS = 5000;
 
@@ -12,7 +11,7 @@ const StoreContext = createContext<ShoppingStore | null>(null);
 
 /**
  * Around the whole app, so that ticks still reach the server when somebody goes on to another page. If they do
- * not, it says so there as well.
+ * not, `TroubleNote` says so there as well.
  */
 export function ShoppingProvider({ children }: { children: ReactNode }) {
   const [store] = useState(() => createShoppingStore(listServer));
@@ -36,10 +35,7 @@ export function ShoppingProvider({ children }: { children: ReactNode }) {
     return () => removeEventListener("beforeunload", warn);
   }, [hasUnsaved]);
   return (
-    <StoreContext value={store}>
-      {children}
-      <TroubleNote store={store} />
-    </StoreContext>
+    <StoreContext value={store}>{children}</StoreContext>
   );
 }
 

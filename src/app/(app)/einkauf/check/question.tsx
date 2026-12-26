@@ -48,7 +48,7 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
   ].filter(Boolean);
 
   return (
-    <li className="grid gap-3 px-4 py-4 wide:px-5">
+    <li className="grid grid-cols-[minmax(0,1fr)] gap-3 px-4 py-4 wide:px-5">
       <div>
         <h3 id={id} lang="de" className="text-lg font-semibold [font-stretch:88%]">
           {name}

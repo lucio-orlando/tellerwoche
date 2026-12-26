@@ -29,7 +29,7 @@ const line = (page: Page, name: string) => page.getByRole("checkbox", { name: ne
 const group = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const details = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`mehr zu ${name}`, "i") });
 const sheet = (page: Page) => page.getByRole("dialog");
-const alert = (page: Page) => page.locator("main").getByRole("alert");
+const alert = (page: Page) => page.getByRole("alert").filter({ hasText: /./ });
 const openList = async (page: Page, notes: string[] = []) => {
   await startList(kitchen.ctx, sunday, notes);
   await page.goto("/einkauf");

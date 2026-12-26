@@ -19,7 +19,7 @@ type ListLineProps = {
   onOpen: () => void;
 };
 
-/** One tap anywhere on the line ticks it, and one on the amount opens everything else. */
+/** One tap anywhere on the line ticks it, and one on the amount opens everything else. With large text, the amount stands below. */
 export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, onToggle, onOpen }: ListLineProps) {
   const i18n = useI18n();
   const { t } = i18n;
@@ -34,13 +34,13 @@ export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, o
       inert={isGone}
       className="grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-200 ease-out data-leaving:grid-rows-[0fr] data-leaving:opacity-0"
     >
-      <div className={`flex min-h-0 items-stretch overflow-hidden ${isGone ? "opacity-50" : ""}`}>
+      <div className={`flex min-h-0 flex-wrap items-stretch overflow-hidden ${isGone ? "opacity-50" : ""}`}>
         <button
           type="button"
           role="checkbox"
           aria-checked={isTicked}
           onClick={onToggle}
-          className="flex min-h-16 min-w-0 grow items-center gap-3.5 py-2.5 pr-1 pl-3.5 text-left -outline-offset-4 active:bg-enamel-soft"
+          className="flex min-h-16 min-w-0 grow basis-40 items-center gap-3.5 py-2.5 pr-1 pl-3.5 text-left -outline-offset-4 active:bg-enamel-soft"
         >
           <TickMark state={row.state} />
           <span className="min-w-0">
@@ -56,7 +56,7 @@ export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, o
           type="button"
           onClick={onOpen}
           aria-label={amount ? fill(t.shopping.details, { amount, name: row.text }) : fill(t.shopping.more, { name: row.text })}
-          className="group flex min-h-12 min-w-14 shrink-0 items-center justify-end py-2 pr-2.5 pl-1 -outline-offset-4"
+          className="group ml-auto flex min-h-12 min-w-14 shrink-0 items-center justify-end py-2 pr-2.5 pl-1 -outline-offset-4"
         >
           {amount ? (
             <span className={`grid min-h-11 max-w-28 place-items-center rounded-control px-3 text-center leading-5 font-semibold tabular-nums ${isTicked ? "text-muted" : "bg-ground group-active:bg-enamel-soft"}`}>

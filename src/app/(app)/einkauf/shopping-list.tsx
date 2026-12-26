@@ -46,8 +46,8 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
   return (
     <div className="@container isolate mx-auto max-w-5xl">
       <ListHeader list={list} rows={rows} onAdd={() => field.current?.focus()} />
-      <div className={`grid items-start gap-x-8 gap-y-6 wide:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] ${isMoving ? "pointer-events-none" : ""}`}>
-        <div className="grid gap-5">
+      <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 wide:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] ${isMoving ? "pointer-events-none" : ""}`}>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
           {list.hasEnded && <Ended list={list} />}
           {!list.hasEnded && isEverythingSettled && (layout.settled.length > 0 ? <AllDone list={list} rows={rows} /> : <NothingMissing list={list} />)}
           {layout.open.map(({ key, ids }) => key !== "own" && <LineGroup key={key} title={t.sections[key]} ids={ids} {...lines} />)}

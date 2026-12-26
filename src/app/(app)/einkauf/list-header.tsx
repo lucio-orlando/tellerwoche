@@ -25,19 +25,21 @@ export function ListHeader({ list, rows, onAdd }: ListHeaderProps) {
           <h1 className="text-xl">{t.shopping.title}</h1>
           <p className="text-muted">{fill(t.shopping.until, { day: dayText(list.endDate, i18n) })}</p>
         </div>
-        {rows.length > 0 && (
-          <p aria-live="polite" className="text-lg font-bold [font-stretch:80%]">
-            {open > 0 ? plural(t.shopping.left, open, locale) : t.shopping.allSettled}
-          </p>
-        )}
-        <button
-          type="button"
-          onClick={onAdd}
-          aria-label={t.shopping.add}
-          className="grid size-12 shrink-0 place-items-center rounded-full bg-enamel text-on-enamel hover:bg-enamel-strong"
-        >
-          <Plus className="size-6" aria-hidden="true" />
-        </button>
+        <div className="flex items-center gap-4">
+          {rows.length > 0 && (
+            <p aria-live="polite" className="text-lg font-bold [font-stretch:80%]">
+              {open > 0 ? plural(t.shopping.left, open, locale) : t.shopping.allSettled}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={onAdd}
+            aria-label={t.shopping.add}
+            className="grid size-12 shrink-0 place-items-center rounded-full bg-enamel text-on-enamel hover:bg-enamel-strong"
+          >
+            <Plus className="size-6" aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-enamel-soft">
         <div style={{ width: `${share * 100}%` }} className="h-full rounded-full bg-enamel transition-[width] duration-300 ease-out" />

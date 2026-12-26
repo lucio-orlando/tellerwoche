@@ -30,7 +30,7 @@ export function Navigation() {
               aria-current={path === href || path.startsWith(`${href}/`) ? "page" : undefined}
               className="group grid min-h-16 grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-0.5 py-1 text-sm font-medium text-muted hover:text-ink aria-[current]:text-enamel wide:flex wide:min-h-12 wide:items-center wide:justify-start wide:gap-3 wide:rounded-control wide:px-3 wide:text-base wide:aria-[current]:bg-enamel-soft"
             >
-              <span className="rounded-full px-4 py-1 group-aria-[current]:bg-enamel-soft wide:p-0">
+              <span className="grid w-full max-w-13 place-items-center rounded-full py-1 group-aria-[current]:bg-enamel-soft wide:w-auto wide:p-0">
                 <Icon className="size-5" aria-hidden="true" />
               </span>
               <span className="max-w-full text-center wrap-anywhere hyphens-auto">{t.navigation[name]}</span>

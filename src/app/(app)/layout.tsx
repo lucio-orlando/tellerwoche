@@ -5,6 +5,7 @@ import { getI18n } from "@/server/i18n";
 import { buttonClass } from "@/ui/button";
 import { Logo } from "@/ui/logo";
 import { ShoppingProvider } from "./einkauf/shopping-provider";
+import { TroubleNote } from "./einkauf/trouble-note";
 import { LoginNotices } from "./login-notices";
 import { Navigation } from "./navigation";
 
@@ -13,32 +14,35 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const ctx = await requireMember();
   const { t } = await getI18n();
   return (
-    // Isolated, so that dialogs beside it lie above everything in it.
-    <div className="isolate flex min-h-dvh flex-col wide:flex-row">
-      {/* For keyboards: it appears with the focus and passes the navigation. */}
-      <div className="fixed inset-x-0 top-0 z-20 grid justify-center pt-safe-2 not-focus-within:sr-only">
-        <a href="#content" className={buttonClass()}>
-          {t.actions.skipToContent}
-        </a>
-      </div>
-      <header className="sticky bottom-0 z-10 order-last border-t-2 border-rim bg-surface pr-safe-0 pb-safe-0 pl-safe-0 wide:top-0 wide:order-first wide:h-dvh wide:border-t-0 wide:border-r-2 wide:pt-safe-0 wide:pr-0">
-        <div className="wide:w-60 wide:p-4">
-          <div className="hidden px-3 pt-2 pb-8 text-enamel wide:block">
-            <Logo />
-          </div>
-          <Navigation />
+    <ShoppingProvider>
+      {/* Isolated, so that dialogs beside it lie above everything in it. */}
+      <div className="group/app isolate flex min-h-dvh flex-col wide:flex-row">
+        {/* For keyboards: it appears with the focus and passes the navigation. */}
+        <div className="fixed inset-x-0 top-0 z-20 grid justify-center pt-safe-2 not-focus-within:sr-only">
+          <a href="#content" className={buttonClass()}>
+            {t.actions.skipToContent}
+          </a>
         </div>
-      </header>
-      <main
-        id="content"
-        tabIndex={-1}
-        className="mx-auto w-full max-w-5xl grow has-data-week:max-w-[100rem] pt-safe-6 pr-safe-4 pb-6 pl-safe-4 outline-none wide:pt-safe-10 wide:pr-safe-10 wide:pb-10 wide:pl-10 wide:has-data-week:pr-safe-6 wide:has-data-week:pl-6"
-      >
-        <ConfirmationProvider>
-          <LoginNotices ctx={ctx} />
-          <ShoppingProvider>{children}</ShoppingProvider>
-        </ConfirmationProvider>
-      </main>
-    </div>
+        <header className="sticky bottom-0 z-10 order-last border-t-2 border-rim bg-surface pr-safe-0 pb-safe-0 pl-safe-0 wide:top-0 wide:order-first wide:h-dvh wide:border-t-0 wide:border-r-2 wide:pt-safe-0 wide:pr-0">
+          <TroubleNote />
+          <div className="wide:w-60 wide:p-4">
+            <div className="hidden px-3 pt-2 pb-8 text-enamel wide:block">
+              <Logo />
+            </div>
+            <Navigation />
+          </div>
+        </header>
+        <main
+          id="content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-5xl grow group-has-data-note/app:pb-44 has-data-week:max-w-[100rem] pt-safe-6 pr-safe-4 pb-6 pl-safe-4 outline-none wide:pt-safe-10 wide:pr-safe-10 wide:pb-10 wide:pl-10 wide:has-data-week:pr-safe-6 wide:has-data-week:pl-6"
+        >
+          <ConfirmationProvider>
+            <LoginNotices ctx={ctx} />
+            {children}
+          </ConfirmationProvider>
+        </main>
+      </div>
+    </ShoppingProvider>
   );
 }
