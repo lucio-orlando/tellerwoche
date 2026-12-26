@@ -53,6 +53,8 @@ export type RejectReason =
   | "gone"
   /** It is open on a closed list, and the active one does not need it, or somebody has ticked it since. */
   | "not_needed"
+  /** Somebody has set the same state with another amount, and that one stays. */
+  | "already_settled"
   /** Unticking what is open on a closed list. Its tick, if there was one, is on the active list. */
   | "list_closed"
   /** The amount is missing or absurd, or the household tracks the food in another way since. */
@@ -130,7 +132,7 @@ async function setState(tx: Transaction, ctx: MemberCtx, { itemIds, state, grams
   const done = new Set<string>();
   const refused: RejectReason[] = [];
   for (const id of itemIds) {
-    const item = await meantBy(tx, ctx, active, id, { state, done });
+    const item = await meantBy(tx, ctx, active, id, { state, grams, done });
     if (typeof item === "string") {
       refused.push(item);
       continue;
@@ -151,12 +153,16 @@ async function meantBy(
   ctx: MemberCtx,
   active: ListRow,
   id: string,
-  { state, done }: Pick<SetState, "state"> & { done: ReadonlySet<string> },
+  { state, grams, done }: Pick<SetState, "state" | "grams"> & { done: ReadonlySet<string> },
 ): Promise<ItemRow | RejectReason> {
   const [item] = await tx.select().from(shoppingItem).where(ownItem(ctx, id));
   // Whoever asks cannot tell whether it was never there, or belongs to others.
   if (!item) return "gone";
-  if (item.listId === active.id || item.state !== "needed") return item;
+  if (item.state !== "needed") {
+    const isOtherAmount = item.state === state && item.grams !== null && item.grams !== grams;
+    return isOtherAmount ? "already_settled" : item;
+  }
+  if (item.listId === active.id) return item;
   // What this phone has ticked is on the active list, so saying yes would leave the purchase in the stock.
   if (state === "needed") return "list_closed";
   return (await sameOn(tx, ctx, active, item, done)) ?? "not_needed";

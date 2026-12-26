@@ -318,8 +318,13 @@ describe("ticking", () => {
     await setItem(home, id, "bought", { grams });
     expect(await gramsOf(home, rice)).toBe(grams);
     expect((await riceOnly()).toSorted()).toEqual([...open, `Reis ${grams} bought`].toSorted());
-    // Somebody else has bought it already, so another amount is no second purchase.
-    expect(await setItem(home, id, "bought", { grams: 700 })).toBe("applied");
+    // Somebody else has bought it already, so another amount is no second purchase, and the answer says so.
+    const before = await itemsOn((await shown(home)).id);
+    const opId = crypto.randomUUID();
+    for (const other of [700, null]) expect(await setItem(home, id, "bought", { grams: other, opId })).toBe("rejected: already_settled");
+    expect(await itemsOn((await shown(home)).id)).toEqual(before);
+    expect(await setItem(home, id, "bought", { grams, opId })).toBe("applied");
+    expect(await setItem(home, id, "bought", { grams: 700, opId })).toBe("duplicate");
     expect(await gramsOf(home, rice)).toBe(grams);
     await setItem(home, id, "needed");
     expect(await gramsOf(home, rice)).toBe(0);
@@ -819,6 +824,13 @@ describe("a phone that still shows a closed list", () => {
     await eat(rice, 500);
     expect(await setItem(home, manualRice, "bought")).toBe("rejected: not_needed");
     expect(await ledgerOf(home)).toEqual([]);
+  });
+
+  test("says yes to the same tick again, whatever amount comes with an item that has none", async () => {
+    await closed();
+    const id = await idOf("Salz");
+    for (const amount of [null, 5, null]) expect(await setItem(home, id, "bought", { grams: amount })).toBe("applied");
+    expect(await readList(home)).toContain("Salz bought");
   });
 
   test("cannot untick there what is open there, as the tick is on the active one", async () => {
