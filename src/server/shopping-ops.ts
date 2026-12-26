@@ -89,7 +89,8 @@ class Rejected extends Error {
   }
 }
 
-export async function applyItemOp(ctx: MemberCtx, input: ItemOp): Promise<OpResult> {
+/** Makes a change that a phone has sent. `input` should be an `ItemOp`, and anything else is a `ZodError`. */
+export async function applyItemOp(ctx: MemberCtx, input: unknown): Promise<OpResult> {
   const op = opInput.parse(input);
   try {
     return await changeList(ctx, async (tx) => {

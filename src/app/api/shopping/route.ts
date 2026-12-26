@@ -2,7 +2,7 @@ import { askingMember, readBody, statusOf } from "@/app/member-route";
 import { errorCodeOf } from "@/forms/form-state";
 import type { ErrorCode } from "@/messages";
 import { getActiveList } from "@/server/shopping";
-import { applyItemOp, type ItemOp } from "@/server/shopping-ops";
+import { applyItemOp } from "@/server/shopping-ops";
 
 /** The IDs of the longest row fit in twice. */
 const MAX_BYTES = 50_000;
@@ -21,7 +21,7 @@ export async function POST(request: Request): Promise<Response> {
   const op = await readBody(request, MAX_BYTES);
   if (op === undefined) return refusal("invalidInput", 413);
   try {
-    const answer = await applyItemOp(ctx, op as ItemOp);
+    const answer = await applyItemOp(ctx, op);
     return Response.json({ ...answer, list: await getActiveList(ctx) });
   } catch (error) {
     const code = errorCodeOf(error);
