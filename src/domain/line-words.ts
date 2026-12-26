@@ -31,11 +31,11 @@ const PREPARED = setOf(
    batidas derretido derretida machacado machacada machacados machacadas tamizado tamizada separado separada separados separadas blando blanda frío fría`,
 );
 /** Shapes to cut something into. */
-const SHAPES = setOf(
+export const SHAPES = setOf(
   `ringe ringen streifen würfel würfeln würfeli würfelchen scheiben stücke stücken stückchen rädchen spalten schnitze
    pieces chunks strips rings slices cubes trozos rodajas tiras dados cubos`,
 );
-const AT_ROOM_TEMPERATURE = setOf("zimmertemperatur raumtemperatur room temperature temperatura ambiente");
+export const AT_ROOM_TEMPERATURE = setOf("zimmertemperatur raumtemperatur room temperature temperatura ambiente");
 /** Where a food goes, or what is done with it there. It need not end up on the plate. */
 export const PLACES = setOf(
   `garnieren garnitur dekoration dekorieren bestäuben bestreuen anbraten braten frittieren fritteuse wok schwimmend
@@ -69,6 +69,7 @@ export function isIn(words: Set<string>, word: string): boolean {
 }
 
 export const isSmallWord = (word: string) => isIn(SMALL_WORDS, word);
+export const isPrepared = (word: string) => isIn(PREPARED, word);
 
 /** "small" and "prepared" words change nothing, but only the first are never part of a name. */
 export type WordKind = "small" | "prepared" | "telling";
@@ -80,7 +81,7 @@ export function kindsOf(words: string[]): WordKind[] {
     const word = plainWords(written).join("");
     if (isIn(PREPOSITIONS, word)) [isInPhrase, isPurpose] = [true, isIn(PURPOSE, word)];
     else if (isInPhrase && (AFTER_PREPOSITION.some((names) => isIn(names, word)) || (isPurpose && isIn(PARTS, word)))) return "small";
-    else if (isIn(PREPARED, word) || WHITE_FLOUR.test(word)) return "prepared";
+    else if (isPrepared(word) || WHITE_FLOUR.test(word)) return "prepared";
     else if (word && !isSmallWord(word)) {
       isInPhrase = false;
       return "telling";

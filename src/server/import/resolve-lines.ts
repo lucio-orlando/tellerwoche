@@ -1,10 +1,11 @@
-import { doubtOf } from "@/domain/doubts";
+import { type Cooked, doubtOf } from "@/domain/doubts";
 import { type Amount, isSameAmount, type ReadLine, readLine } from "@/domain/ingredient-line";
 import { hasNoValues } from "@/domain/nutrition";
 import { weighWritten } from "@/domain/written-weight";
 import { isShortName } from "@/domain/food-words";
 import { AiLimitError, AiUnavailableError } from "../ai/errors";
 import type { RecipeAi, SplitLine } from "../ai/provider";
+import { findCookedForms } from "../cooked-foods";
 import type { MemberCtx } from "../ctx";
 import { getFoods, type Match, matchFood, type WeighedFood } from "../foods";
 import { type Memory, recall } from "../recipe-memory";
@@ -69,10 +70,15 @@ export async function resolveLines(
   const matched = await Promise.all(
     originalLines.map((text, index) => matchLine(ctx, read.get(text)!, parts.get(index), memory)),
   );
-  const foods = await getFoods(ctx, [...new Set(matched.flatMap(({ match }) => match?.foodId ?? []))]);
+  const idsOf = (some: Found[]) => [...new Set(some.flatMap(({ match }) => match?.foodId ?? []))];
+  const [foods, cookedForms] = await Promise.all([
+    getFoods(ctx, idsOf(matched)),
+    findCookedForms(idsOf(matched.filter(({ line }) => line.state !== null))),
+  ]);
   const lines = matched.map((found, index) => {
     const originalLine = originalLines[index]!;
-    const line = toIngredient(originalLine, found, foods.get(found.match?.foodId ?? ""), memory);
+    const foodId = found.match?.foodId ?? "";
+    const line = toIngredient(originalLine, found, foods.get(foodId), cookedForms.get(foodId) ?? null, memory);
     return doubted?.has(index) && line.status !== "unresolved" ? { ...line, uncertain: true } : line;
   });
   return { lines, error };
@@ -118,7 +124,13 @@ const isKnown = (match: Match) => match !== null && match.confidence !== "fuzzy"
  * Certain is only what a person has confirmed, or a reading that leaves out nothing in the line. All
  * else is a suggestion, as one question too many does less harm than one wrong value.
  */
-function toIngredient(originalLine: string, found: Found, food: WeighedFood | undefined, memory: Memory): NewLine {
+function toIngredient(
+  originalLine: string,
+  found: Found,
+  food: WeighedFood | undefined,
+  cooked: Cooked | null,
+  memory: Memory,
+): NewLine {
   const { line, parts, match, isFoodSure } = found;
   const { foodName = null, note = null, kind = "food" } = parts ?? {};
   const open = { originalLine, quantity: null, unit: null, foodWord: foodName, foodId: null, note, uncertain: false };
@@ -134,11 +146,12 @@ function toIngredient(originalLine: string, found: Found, food: WeighedFood | un
   if (kind === "food" && !(match && isRead)) return { ...open, quantity, unit, status: "unresolved" };
 
   const isNothing = food !== undefined && hasNoValues(food.per100g);
-  const doubt = food ? doubtOf(line, { quantity, unit }, food) : null;
+  const doubt = food ? doubtOf(line, { quantity, unit }, { ...food, cooked }) : null;
   // Whoever adds 20 g of butter "to taste" still adds butter.
   const isCounted = doubt !== "frying" && (kind === "food" || (line.hasAmount && match !== null));
   const isCertain = isFoodSure && !doubt && (isCounted ? kind === "food" && (isSure || isNothing) : kind === "to_taste" && isNothing);
-  return { ...open, quantity, unit, foodId, status: isCounted ? "ok" : "to_taste", uncertain: !isCertain };
+  const suggested = doubt === "cooked" ? (cooked?.boiledId ?? foodId) : foodId;
+  return { ...open, quantity, unit, foodId: suggested, status: isCounted ? "ok" : "to_taste", uncertain: !isCertain };
 }
 
 /** The amount of the line itself. What the AI read is only taken where the line can be understood in several ways. */

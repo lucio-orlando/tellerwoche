@@ -1,4 +1,4 @@
-import { type Purpose, purposeOf, saysDrained, saysSmall } from "./line-hints";
+import { type Purpose, purposeOf, saysDrained, saysSmall, type State, stateOf } from "./line-hints";
 import { isNoFood, kindsOf } from "./line-words";
 import { CONTAINER_NAMES, isContainer, isMeasureWord, type Measure, measureOf } from "./measures";
 import { GRAMS, MILLILITRES, type Quantity, type Unit } from "./units";
@@ -61,6 +61,7 @@ export type ReadLine = Amount & {
   pieces: { count: NonNullable<Quantity>; written: Amount } | null;
   /** What can turn the food or its amount into something else. That depends on the food, see doubts.ts. */
   purpose: Purpose | null;
+  state: State | null;
 };
 
 const PLURAL = /(\p{L}{3}|\bei)(?:\((?:n|en|e|er|s|es)\)|\/-?(?:n|en|e|er|s|es)(?!\p{L}))/giu;
@@ -103,6 +104,7 @@ export function readLine(line: string): ReadLine {
     isDrained,
     pieces: isRead && !meant ? piecesIn(joined) : null,
     purpose: purposeOf(line),
+    state: stateOf(line),
   };
 }
 

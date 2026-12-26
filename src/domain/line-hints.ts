@@ -1,5 +1,5 @@
 import { withoutUmlauts, wordingOf } from "./food-words";
-import { EATEN_PARTS, isIn, isSmallWord, PLACES, setOf } from "./line-words";
+import { AT_ROOM_TEMPERATURE, EATEN_PARTS, isIn, isPrepared, isSmallWord, PLACES, setOf, SHAPES } from "./line-words";
 
 // What a line says beside its food and its amount, and what can make either mean something else. Whether it
 // does depends on the food, see doubts.ts. A word that is in no list here or in line-words.ts belongs to the
@@ -41,6 +41,32 @@ const NO_PURPOSE = /^(?:to (?:\d|room$)|z b$)/;
 function isEatenPart(words: string[]): boolean {
   const telling = words.filter((word) => !isSmallWord(word));
   return telling.length === 1 && isIn(EATEN_PARTS, telling[0]!);
+}
+
+/**
+ * What was done to a food, as far as it can tell that the food is cooked: it is cold or warm, it is pulled
+ * apart like cooked meat, or it is prepared or cut in a way that dry goods never are.
+ */
+export type State = "served" | "pulled" | "worked";
+
+const SERVED = setOf(
+  `kalt eiskalt kühlschrankkalt gekühlt abgekühlt ausgekühlt erkaltet warm lauwarm heiss
+   cold chilled cooled refrigerated warm lukewarm hot
+   frío fría fríos frías tibio tibia tibios tibias caliente calientes enfriado enfriada enfriados enfriadas`,
+);
+const PULLED = setOf("zerzupft gezupft zerpflückt pulled shredded torn desmenuzado desmenuzada desmenuzados desmenuzadas");
+/** Dry goods are washed, and come in fine and coarse kinds. */
+const DONE_TO_DRY_GOODS = setOf(
+  `fein grob dünn dick gewaschen abgespült finely roughly coarsely thinly washed rinsed needed
+   finamente fino fina lavado lavada lavados lavadas`,
+);
+
+export function stateOf(line: string): State | null {
+  const words = partsOf(line).flat();
+  if (words.some((word) => isIn(SERVED, word))) return "served";
+  if (words.some((word) => isIn(PULLED, word))) return "pulled";
+  const isWorked = (word: string) => AT_ROOM_TEMPERATURE.has(word) || SHAPES.has(word) || (isPrepared(word) && !isIn(DONE_TO_DRY_GOODS, word));
+  return words.some(isWorked) ? "worked" : null;
 }
 
 const SMALL = /(?:^| )(?:klein(?:e[nmrs]?)?|kl|mini|döschen|small|little|pequen[ao]s?)(?: |$)/;

@@ -10,7 +10,7 @@ import type { Quantity } from "@/domain/units";
 import { fakeAi } from "@/server/ai/fake";
 import type { SplitLine } from "@/server/ai/provider";
 import type { MemberCtx } from "@/server/ctx";
-import { savePortion } from "@/server/foods";
+import { createFood, savePortion } from "@/server/foods";
 import { writeRecipe } from "@/server/import/import-recipe";
 import { getRecipe, type IngredientView, saveIngredient } from "@/server/recipes";
 import { startDatabase } from "./auth-helpers";
@@ -87,6 +87,30 @@ describe("what a household has answered", () => {
     const { quantity, unit } = readLine(known);
     await answered(known, [quantity && quantity.min, unit, foodName], { food: name });
     expect(await next(line, ai)).toBe(`${expected}, ${answer}`);
+  });
+
+  test("a food of its own that is as dry as rice stays a question when it is cold", async () => {
+    const per100g = { kcal: 350, protein: 7, fat: 1, carbs: 78 };
+    await createFood(home, { name: "Hausreis", section: "vorrat", per100g });
+    expect(await next("200 g Hausreis", [200, "g", "Hausreis"])).toBe("200 g Hausreis, sure");
+    expect(await next("200 g Hausreis, kalt", [200, "g", "Hausreis"])).toBe("200 g Hausreis, ask");
+  });
+
+  test("the cooked food of a cold line says nothing about the dry one", async () => {
+    const rice = (grams: number): Reading => [grams, "g", "Reis"];
+    await answered("400 g Reis, kalt", rice(400));
+    await answered("300 g rice, at room temperature", rice(300));
+    await answered("200 g Polenta, in Scheiben", [200, "g", "Polenta"]);
+    expect(await next("300 g Reis", rice(300))).toBe("300 g Reis, sure");
+    expect(await next("300 g rice", rice(300))).toBe("300 g Reis, sure");
+    expect(await next("300 g Polenta", [300, "g", "Polenta"])).toBe("300 g Polenta, sure");
+    expect(await next("200 g kalter Reis", rice(200))).toBe("200 g Reis, gekocht, sure");
+    expect(await next("500 g Polenta, geschnitten", [500, "g", "Polenta"])).toBe("500 g Maisgriess, gekocht, sure");
+  });
+
+  test("a food of a cold line is remembered as usual if it is not a cooked one", async () => {
+    await answered("200 ml cream, cold", [200, "ml", "Rahm"]);
+    expect(await next("300 ml cream", [300, "ml", "Rahm"])).toBe("300 ml Vollrahm, sure");
   });
 
   test("a changed amount was a wish for one recipe", async () => {

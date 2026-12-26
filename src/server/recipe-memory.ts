@@ -3,6 +3,7 @@ import { db } from "@/db/client";
 import { recipeIngredient } from "@/db/schema/recipes";
 import { inCan, MAX_WORDING_LENGTH, wordingOf } from "@/domain/food-words";
 import { type ReadLine, readLine } from "@/domain/ingredient-line";
+import { isCookedFood } from "./cooked-foods";
 import type { MemberCtx } from "./ctx";
 import { confirmFoodName, findConfirmedNames } from "./foods";
 import type { Transaction } from "./session";
@@ -14,12 +15,19 @@ import type { Transaction } from "./session";
 const namesOf = ({ name, plainName, isCanned }: ReadLine): [name: string, plainName: string] =>
   isCanned ? [inCan(name), inCan(plainName)] : [name, plainName];
 
+/** What cold or cut rice is called, however the line puts it: it is cooked, and says nothing about "250 g Reis". */
+const servedNameOf = ({ plainName, state, isCanned }: ReadLine): string | null =>
+  state && !isCanned ? `${plainName} ${state}` : null;
+
 /** For the name that stands in the line itself, never for what the AI called it. The last answer counts. */
 export async function rememberFood(ctx: MemberCtx, originalLine: string, foodId: string, tx: Transaction): Promise<void> {
   const line = readLine(originalLine);
-  const [name] = namesOf(line);
+  const served = servedNameOf(line);
+  const name = served && (await isCookedFood(foodId, tx)) ? served : namesOf(line)[0];
   if (line.name && name.length <= MAX_WORDING_LENGTH && wordingOf(name)) await confirmFoodName(ctx, name, foodId, tx);
 }
+
+const allNamesOf = (line: ReadLine): string[] => [servedNameOf(line) ?? [], namesOf(line)].flat();
 
 export type Memory = {
   /** What the name in the line means to the household. */
@@ -32,11 +40,11 @@ type RememberedAnswer = { status: "to_taste" | "ignored"; foodId: string | null 
 export async function recall(ctx: MemberCtx, lines: Map<string, ReadLine>): Promise<Memory> {
   const withoutAmount = [...lines].filter(([, line]) => !line.hasAmount).map(([originalLine]) => originalLine);
   const [foods, answers] = await Promise.all([
-    findConfirmedNames(ctx, [...lines.values()].flatMap(namesOf)),
+    findConfirmedNames(ctx, [...lines.values()].flatMap(allNamesOf)),
     findAnswers(ctx, withoutAmount),
   ]);
   return {
-    foodOf: (line) => namesOf(line).map((name) => foods.get(name)).find((foodId) => foodId !== undefined),
+    foodOf: (line) => allNamesOf(line).map((name) => foods.get(name)).find((foodId) => foodId !== undefined),
     answerOf: (originalLine) => answers.get(originalLine),
   };
 }
