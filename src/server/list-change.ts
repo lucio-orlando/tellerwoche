@@ -31,7 +31,7 @@ export async function changeList<T>(
   if (changing.has(outer)) return change(outer);
   changing.add(outer);
   await lockList(outer, ctx.householdId);
-  const result = await change(outer);
+  const result = await change(outer).finally(() => changing.delete(outer));
   // Only now, as the change can be a new list.
   const list = await findActiveList(outer, ctx);
   if (list) {
