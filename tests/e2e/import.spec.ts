@@ -93,6 +93,16 @@ test("a suggestion is accepted with one tap, and only then counts as certain", a
   expect(ingredients[1]).toMatchObject({ foodName: "Rindshackfleisch", uncertain: false, grams: 300 });
 });
 
+test("the recipe says every line once, and what does not count", async ({ page }) => {
+  const id = await importRecipe(kitchen.ctx, LEEK_PIE);
+  await page.goto(`/rezepte/${id}`);
+  const line = (text: string) => page.getByRole("listitem").filter({ hasText: text });
+  await expect(line("500 g Lauch, in Ringen")).toHaveText("500 g Lauch, in Ringen");
+  await expect(line("2 dl Rahm")).toHaveText(/^2 dl Rahm\d+ g$/);
+  await expect(line("Salz")).toHaveText(`Salz${t.review.noAmountText}`);
+  await expect(line("Backpapier")).toHaveText(`Backpapier${t.review.ignored}`);
+});
+
 test("a line says why less is suggested than stands on the can", async ({ page }) => {
   const chickpeas = { ...LEEK_PIE.lines["2 dl Rahm"], quantity: { min: 2, max: 2 }, unit: "dose", foodName: "Kichererbsen" } as const;
   const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, lines: { "2 Dosen Kichererbsen à 400 g": chickpeas } });
