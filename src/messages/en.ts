@@ -289,6 +289,7 @@ export const en: Messages = {
       archived: "The recipe is archived",
       nobody: "Whoever ate it is no longer in the household",
       noDish: "Its dish isn’t copied",
+      tooEarly: "Its dish is cooked later",
       notEnough: "There won’t be enough left over",
     },
     nothing: "There is nothing to copy from this week.",

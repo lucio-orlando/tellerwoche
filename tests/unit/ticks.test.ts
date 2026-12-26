@@ -3,12 +3,12 @@ import { chosenNow, dayState, tick, type Ticks } from "@/app/(app)/plan/ticks";
 import type { Offer } from "@/domain/taking-over";
 
 const offer = (id: string, more: Partial<Offer> = {}): Offer => ({
-  id, date: "2026-12-28", slot: "abendessen", obstacle: null, isBeside: false, wasSkipped: false, dishId: null, ...more,
+  id, date: "2026-12-28", slot: "abendessen", obstacle: null, beside: 0, wasSkipped: false, dishId: null, ...more,
 });
 const START: Ticks = new Map();
 const dish = offer("dish");
 const rest = offer("rest", { dishId: "dish" });
-const beside = offer("beside", { isBeside: true });
+const beside = offer("beside", { beside: 1 });
 const archived = offer("archived", { obstacle: "archived" });
 const idsOf = (meals: Offer[], ticks: Ticks) => [...chosenNow(meals, ticks)];
 
@@ -45,6 +45,12 @@ test("a day counts as ticked if the rest of it depends on another day", () => {
 test("a tick that only confirms the start is no decision, so it does not outlive a change of the week", () => {
   const again = tick(tick(START, [dish], false), [dish], true);
   // Meanwhile, somebody else has planned something there.
-  expect(idsOf([{ ...dish, isBeside: true }], again)).toEqual([]);
+  expect(idsOf([{ ...dish, beside: 1 }], again)).toEqual([]);
   expect(idsOf([dish], tick(START, [dish], false))).toEqual([]);
+});
+
+test("a meal beside another one has to be ticked again if there are more by now", () => {
+  const ticks = tick(tick(START, [beside], true), [dish], false);
+  expect(idsOf([dish, beside], ticks)).toEqual(["beside"]);
+  expect(idsOf([dish, { ...beside, beside: 2 }], ticks)).toEqual([]);
 });

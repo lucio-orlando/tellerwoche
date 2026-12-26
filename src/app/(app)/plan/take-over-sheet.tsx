@@ -121,7 +121,7 @@ function requestFor(monday: string, { weeksAgo, meals }: EarlierWeek, chosen: Re
   const wanted = meals.filter(({ id }) => chosen.has(id));
   // They are all planned at the same moment, and then the week goes by their IDs: two in one place keep their order.
   const ids = wanted.map(newId).sort();
-  return { monday, weeksAgo, meals: wanted.map(({ id, version, isBeside }, i) => ({ from: id, version, isBeside, id: ids[i]! })) };
+  return { monday, weeksAgo, meals: wanted.map(({ id, version, beside }, i) => ({ from: id, version, beside, id: ids[i]! })) };
 }
 
 type PagerProps = { monday: string; today: string; weeksAgo: number; weeks: number[]; isLocked: boolean; onPage: (weeksAgo: number) => void };
@@ -253,13 +253,13 @@ function MealChoice({ meal, chosen, isLocked, onTick }: ChoiceProps & { meal: Of
 
 /** Which meal of the day it is, and what is worth knowing before ticking it. */
 function factsOf(meal: OfferedMeal, chosen: ReadonlySet<string>, { t }: I18n): string[] {
-  const { obstacle, isBeside, wasSkipped, slot } = meal;
+  const { obstacle, beside, wasSkipped, slot } = meal;
   const texts = { ...t.takeOver.obstacles, noServings: t.week.noServings, past: "" };
   if (obstacle) return [t.slots[slot], texts[obstacle]];
   return [
     t.slots[slot],
     isWaiting(meal, chosen) && t.takeOver.withDish,
-    isBeside && t.takeOver.isBeside,
+    beside > 0 && t.takeOver.isBeside,
     wasSkipped && t.week.skipped,
   ].flatMap((fact) => fact || []);
 }

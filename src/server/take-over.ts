@@ -30,7 +30,7 @@ const weekInput = {
   weeksAgo: z.int().min(1).max(WEEKS_BACK),
 };
 const takenMeals = z
-  .array(z.object({ from: idInput, version: z.int().positive(), isBeside: z.boolean(), id: idInput }))
+  .array(z.object({ from: idInput, version: z.int().positive(), beside: z.int().min(0), id: idInput }))
   .min(1)
   .max(MAX_TAKEN)
   .refine((meals) => new Set(meals.map(({ from }) => from)).size === meals.length);
@@ -38,7 +38,7 @@ const takeOverInput = z.object({ ...weekInput, meals: takenMeals });
 
 /**
  * `from` is a meal of the earlier week in the `version` that the person has seen. `id` is what it gets, from the
- * browser. `isBeside` says that the person knows that something is planned there already.
+ * browser. `beside` is how many other meals the person has seen in its place.
  */
 export type TakeOverInput = z.input<typeof takeOverInput>;
 
@@ -136,7 +136,7 @@ export async function takeOver(ctx: MemberCtx, input: TakeOverInput): Promise<st
     const wantedOf = new Map(wanted.map((meal) => [meal.from, meal]));
     const versionOf = new Map(meals.map(({ row }) => [row.id, row.version]));
     const chosen = chosenOf(offers, new Set(wantedOf.keys()));
-    const isAsSeen = ({ id, isBeside }: Offer) => versionOf.get(id) === wantedOf.get(id)!.version && (!isBeside || wantedOf.get(id)!.isBeside);
+    const isAsSeen = ({ id, beside }: Offer) => versionOf.get(id) === wantedOf.get(id)!.version && beside <= wantedOf.get(id)!.beside;
     if (chosen.length < wanted.length || !chosen.every(isAsSeen)) throw new ConflictError();
 
     const newIdOf = (id: string) => wantedOf.get(id)!.id;

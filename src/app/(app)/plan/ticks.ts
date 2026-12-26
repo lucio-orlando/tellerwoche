@@ -2,12 +2,17 @@ import { chosenOf, type Offer, startsTicked } from "@/domain/taking-over";
 
 // Which meals of an earlier week somebody wants, while they are choosing.
 
-/** What somebody has decided, by meal. Everything else is as it starts. */
+/**
+ * What somebody has decided, by meal and by how many others are in its place. If there are more by now, nobody has
+ * decided anything about that. Everything else is as it starts.
+ */
 export type Ticks = ReadonlyMap<string, boolean>;
+
+const keyOf = ({ id, beside }: Offer) => `${id} ${beside}`;
 
 /** The IDs of the meals that will be taken over. */
 export function chosenNow(meals: readonly Offer[], ticks: Ticks): Set<string> {
-  const ticked = new Set(meals.filter((meal) => ticks.get(meal.id) ?? startsTicked(meal)).map(({ id }) => id));
+  const ticked = new Set(meals.filter((meal) => ticks.get(keyOf(meal)) ?? startsTicked(meal)).map(({ id }) => id));
   return new Set(chosenOf(meals, ticked).map(({ id }) => id));
 }
 
@@ -15,8 +20,8 @@ export function chosenNow(meals: readonly Offer[], ticks: Ticks): Set<string> {
 export function tick(ticks: Ticks, meals: readonly Offer[], isTicked: boolean): Ticks {
   const next = new Map(ticks);
   for (const meal of meals) {
-    if (startsTicked(meal) === isTicked) next.delete(meal.id);
-    else next.set(meal.id, isTicked);
+    if (startsTicked(meal) === isTicked) next.delete(keyOf(meal));
+    else next.set(keyOf(meal), isTicked);
   }
   return next;
 }

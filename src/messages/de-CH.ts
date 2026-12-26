@@ -301,6 +301,7 @@ export const deCH = {
       archived: "Das Rezept ist archiviert",
       nobody: "Wer das ass, gehört nicht mehr zum Haushalt",
       noDish: "Das Gericht dazu kommt nicht mit",
+      tooEarly: "Das Gericht dazu wird erst später gekocht",
       notEnough: "Davon bleibt nicht mehr genug übrig",
     },
     nothing: "Aus dieser Woche lässt sich nichts übernehmen.",

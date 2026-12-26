@@ -57,7 +57,7 @@ type Options = { also?: string[]; without?: string[]; weeksAgo?: number; monday?
 async function whatIsSent({ also = [], without = [], weeksAgo = 1, monday = MONDAY, ctx = home }: Options = {}): Promise<TakeOverInput> {
   const { meals } = (await getEarlierWeek(ctx, { monday, weeksAgo }))!;
   const chosen = meals.filter((meal) => (startsTicked(meal) && !without.includes(meal.id)) || also.includes(meal.id));
-  return { monday, weeksAgo, meals: chosen.map(({ id, version, isBeside }) => ({ from: id, version, isBeside, id: crypto.randomUUID() })) };
+  return { monday, weeksAgo, meals: chosen.map(({ id, version, beside }) => ({ from: id, version, beside, id: crypto.randomUUID() })) };
 }
 const takeAll = async (options?: Options) => takeOver(options?.ctx ?? home, await whatIsSent(options));
 const mealsOf = async (monday = MONDAY) => (await getWeek(home, monday)).days.flatMap(({ meals }) => meals);
@@ -103,8 +103,8 @@ describe("the week to take from", () => {
     clock(SUNDAY, "18:00");
     const week = (await getEarlierWeek(home, { monday: MONDAY }))!;
     expect(week.meals).toEqual([
-      { id: dish, version: 1, title: "Reispfanne", date: MONDAY, slot: "abendessen", obstacle: null, isBeside: false, wasSkipped: false, dishId: null },
-      { id: left, version: 1, title: "Reispfanne", date: next(1), slot: "mittagessen", obstacle: null, isBeside: false, wasSkipped: false, dishId: dish },
+      { id: dish, version: 1, title: "Reispfanne", date: MONDAY, slot: "abendessen", obstacle: null, beside: 0, wasSkipped: false, dishId: null },
+      { id: left, version: 1, title: "Reispfanne", date: next(1), slot: "mittagessen", obstacle: null, beside: 0, wasSkipped: false, dishId: dish },
     ]);
   });
 
@@ -213,6 +213,33 @@ describe("taking over a week", () => {
     expect(await sharesOf(left!)).toEqual({ [kitchen.anna]: 3333 });
   });
 
+  test("leaves out a skipped leftover whose dish was moved to a later day, and takes the rest", async () => {
+    const dish = await cook(0, { servingsToCook: 4 });
+    const left = await rest(dish, 1, { [kitchen.anna]: 2500 });
+    await mark(home, left, "skipped");
+    await saveMeal(home, {
+      id: dish, version: await versionOf(dish), type: "recipe", date: addDays(BEFORE, 3), slot: "abendessen", recipeId: kitchen.dish,
+      eaters: [kitchen.anna, kitchen.beat], guests: 0, servingsToCook: 4,
+    });
+    clock(SUNDAY, "18:00");
+    const { meals } = (await getEarlierWeek(home, { monday: MONDAY }))!;
+    expect(meals.map(({ id, obstacle }) => [id, obstacle])).toEqual([[left, "tooEarly"], [dish, null]]);
+    // Even if somebody has ticked everything that there is.
+    await takeOver(home, await whatIsSent({ also: meals.filter(({ obstacle }) => !obstacle).map(({ id }) => id) }));
+    expect(await inShort()).toEqual([`${next(3)} abendessen Reispfanne`]);
+  });
+
+  test("leaves out a leftover of which rounding leaves nothing", async () => {
+    const dish = await cook(0, { manualShares: { shares: { [kitchen.anna]: 5000, [kitchen.beat]: 4999 }, guestShare: 0, leftoverShare: 1 } });
+    await rest(dish, 1, { [kitchen.anna]: 1 });
+    // As if the app had divided it, by other goals.
+    await db.update(plannedMeal).set({ sharesByHand: false }).where(eq(plannedMeal.id, dish));
+    clock(SUNDAY, "18:00");
+    expect((await getEarlierWeek(home, { monday: MONDAY }))!.meals.map(({ obstacle }) => obstacle)).toEqual([null, "notEnough"]);
+    await takeAll();
+    expect(await inShort()).toEqual([`${MONDAY} abendessen Reispfanne`]);
+  });
+
   test("reaches the shopping list at once", async () => {
     await cook(0);
     await cook(1, { servingsToCook: 4 });
@@ -279,7 +306,7 @@ describe("a place where something is planned already", () => {
     await takeAll();
     expect(await inShort()).toEqual([`${MONDAY} abendessen Fondue`, `${next(1)} abendessen Reispfanne`]);
     const also = await whatIsSent({ also: [earlier] });
-    expect(also.meals).toEqual([expect.objectContaining({ from: earlier, isBeside: true })]);
+    expect(also.meals).toEqual([expect.objectContaining({ from: earlier, beside: 1 })]);
     await takeOver(home, also);
     expect((await inShort()).filter((meal) => meal.startsWith(MONDAY))).toHaveLength(2);
   });
@@ -292,7 +319,7 @@ describe("a place where something is planned already", () => {
     await saveMeal(home, { type: "note", date: MONDAY, slot: "abendessen", text: "Fondue", eaters: [] });
     await expect(takeOver(home, sent)).rejects.toThrow(ConflictError);
     expect(await inShort()).toEqual([`${MONDAY} abendessen Fondue`]);
-    expect((await getEarlierWeek(home, { monday: MONDAY }))!.meals.find(({ id }) => id === earlier)).toMatchObject({ isBeside: true });
+    expect((await getEarlierWeek(home, { monday: MONDAY }))!.meals.find(({ id }) => id === earlier)).toMatchObject({ beside: 1 });
   });
 });
 
@@ -407,6 +434,21 @@ describe("two people at once", () => {
     expect(results).toEqual(["done", expect.any(ConflictError)]);
     expect((await mealsOf()).map(({ id }) => id).toSorted()).toEqual(one.meals.map(({ id }) => id).toSorted());
     expect(await inShort()).toHaveLength(2);
+    await expectRight(home);
+  });
+
+  test("both beside something that is planned: only the first one does, as the other has not seen that", async () => {
+    await saveMeal(home, { type: "note", date: MONDAY, slot: "abendessen", text: "Fondue", eaters: [] });
+    const [earlier, left] = (await getEarlierWeek(home, { monday: MONDAY }))!.meals.map(({ id }) => id) as [string, string];
+    // Without the leftover, which would stand in the way of the second one by itself.
+    const onlyDish = () => whatIsSent({ also: [earlier], without: [left] });
+    const [one, other] = [await onlyDish(), await onlyDish()];
+    const results = await together(() => takeOver(home, one), () => takeOver(home, other));
+    expect(results).toEqual(["done", expect.any(ConflictError)]);
+    expect((await inShort()).filter((meal) => meal.startsWith(MONDAY))).toHaveLength(2);
+    // Whoever has looked again can still do it.
+    await takeOver(home, await onlyDish());
+    expect((await inShort()).filter((meal) => meal.startsWith(MONDAY))).toHaveLength(3);
     await expectRight(home);
   });
 
