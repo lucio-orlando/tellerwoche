@@ -49,6 +49,6 @@
     {"id": -47, "name": "Zitronensäure"}
   ],
   "varieties": [
-    {"id": -101, "like": 384, "source": "Dattel, getrocknet", "name": "Medjool-Dattel"}
+    {"id": -101, "like": 384, "source": "Dattel, getrocknet", "name": "Medjool-Dattel", "same": ["getrocknete Medjool-Datteln"]}
   ]
 }

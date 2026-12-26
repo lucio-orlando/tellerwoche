@@ -373,7 +373,7 @@ describe("the data that the app ships", () => {
     ["Backpulver", "= Backpulver"], ["Natron", "= Natron"], ["trockener Thymian", "= Thymian, getrocknet"],
     ["Thymian", "= Thymian"], ["Paprikapulver", "= Paprikapulver"], ["Zimt", "= Zimt"], ["Ingwer", "= Ingwer"],
     // Something else, even if it is similar or shares its end.
-    ["Hirschpfeffer", null], ["Currypaste", null], ["Gänsekeule", null], ["Backpapier", null], ["Kohl", null], ["xyzabc", null],
+    ["Kohl", "? Kohlgemüse"], ["getrocknete Medjool-Datteln", "= Medjool-Dattel"], ["Hirschpfeffer", null], ["Currypaste", null], ["Gänsekeule", null], ["Backpapier", null], ["xyzabc", null],
   ])("%s is %s", (word, expected) => {
     expect(answer(word)).toBe(expected);
   });

@@ -274,6 +274,7 @@
   "1125": {"source": "Wildfleisch (Durchschnitt), roh", "search": ["Wildpfeffer"]},
   "1127": {"source": "Blattsalat (Durchschnitt), roh", "name": "Blattsalat", "suggest": ["Salat", "Blattsalate", "Schnittsalat", "Salatmischung", "Lollo"]},
   "1135": {"source": "Mehl (Durchschnitt)", "name": "Mehl", "same": ["Weizenmehl"]},
+  "1167": {"source": "Kohlgemüse (Durchschnitt), roh", "suggest": ["Kohl"]},
   "1170": {"source": "Samen, Kerne, Nüsse (Durchschnitt), ungesalzen", "name": "Nüsse, Samen und Kerne", "suggest": ["Nüsse", "Nussmischung", "Studentenfutter"]},
   "1187": {"source": "Milchkaffee, ungezuckert", "search": ["Schale"]},
   "1188": {"source": "Café crème, ungezuckert", "suggest": ["Café crème"]},
