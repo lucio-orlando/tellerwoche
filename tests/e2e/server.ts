@@ -9,7 +9,7 @@ export const BUILT_APP = ".next/standalone";
 /** For NODE_OPTIONS: loads a file of the tests into the app before anything else. */
 export const preload = (file: string) => `--import ${JSON.stringify(resolve("tests/e2e", file))}`;
 
-/** Starts the built app the way the image does. DATABASE_URL, DATA_DIR and SERVER_LOG must be set. Returns how to stop it. */
+/** Starts the built app the way the image does. DATABASE_URL, DATA_DIR and SERVER_LOG must be set. Returns how to stop it, which tells the exit code. */
 export async function startServer(url: string, settings: Record<string, string> = {}) {
   // Or else the tests would talk to that one, which may belong to the tests of another working copy.
   if (await isHealthy(url)) throw new Error(`Another app already runs at ${url}`);
@@ -37,10 +37,10 @@ export async function startServer(url: string, settings: Record<string, string> 
     stdio: ["ignore", "pipe", "pipe"],
   });
   keepLog(server);
-  const isClosed = once(server, "close");
+  const isClosed = once(server, "close") as Promise<[code: number | null]>;
   const stop = async () => {
     server.kill();
-    await isClosed;
+    return (await isClosed)[0];
   };
   try {
     await untilHealthy(url);
