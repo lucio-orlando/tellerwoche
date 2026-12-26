@@ -9,6 +9,7 @@ import { describeError } from "./errors";
 import { lockFoods } from "./foods";
 import { figuresOf, linesOf, type LoadedMeal, loadMeals } from "./planned-meals";
 import type { Transaction } from "./session";
+import { lockList } from "./user-lock";
 
 // What happens to a meal that is no plan any more: its figures are kept, and its food comes off the stock.
 
@@ -51,6 +52,8 @@ async function findDue(ctx: MemberCtx, now: Date): Promise<string[]> {
 async function settle(ctx: MemberCtx, mealIds: string[], now: Date): Promise<void> {
   try {
     await db.transaction(async (tx) => {
+      // The list stays as it is: it counts meals that are over as eaten already.
+      await lockList(tx, ctx.householdId);
       // Those that another request has settled while this one waited are no longer among them.
       const due = await tx
         .select({ id: plannedMeal.id })
@@ -71,21 +74,6 @@ async function settle(ctx: MemberCtx, mealIds: string[], now: Date): Promise<voi
 }
 
 const logUnsettled = (error: unknown) => console.error("Past meals are not settled yet:", describeError(error));
-
-// Both functions below lock the foods of their meal. A transaction that needs more foods, or calls more than
-// one of them, would then lock twice, and could block another one for good. It first has to lock all its
-// meals, and then everything that `foodsOf` names together with its other foods in one call of `lockFoods`.
-
-/** The foods that `markCooked` and `giveBack` lock for these locked meals. */
-export async function foodsOf(tx: Transaction, ctx: MemberCtx, mealIds: string[]): Promise<string[]> {
-  if (mealIds.length === 0) return [];
-  const needed = (await loadMeals(ctx, {}, inArray(plannedMeal.id, mealIds), tx)).flatMap(linesOf);
-  const used = await tx
-    .selectDistinct({ foodId: stockChange.foodId })
-    .from(stockChange)
-    .where(and(eq(stockChange.householdId, ctx.householdId), inArray(stockChange.mealId, mealIds), isNull(stockChange.voidedAt)));
-  return [...new Set([...needed.flatMap(({ food }) => food?.id ?? []), ...used.map(({ foodId }) => foodId)])];
-}
 
 /**
  * For meals that the caller has locked and whose food is not off the stock. Without `now`, it is when the
@@ -126,7 +114,9 @@ function figuresNow(meals: LoadedMeal[]) {
 export async function giveBack(tx: Transaction, ctx: MemberCtx, mealId: string): Promise<void> {
   const isDeduction = and(eq(stockChange.mealId, mealId), isNull(stockChange.voidedAt));
   const used = await tx.select({ foodId: stockChange.foodId }).from(stockChange).where(isDeduction);
-  await lockFoods(tx, ctx, used.map(({ foodId }) => foodId));
+  // The meal is planned or cooked again afterwards, and it may consist of other foods by now.
+  const lines = (await loadMeals(ctx, {}, eq(plannedMeal.id, mealId), tx)).flatMap(linesOf);
+  await lockFoods(tx, ctx, [...used.map(({ foodId }) => foodId), ...lines.flatMap(({ food }) => food?.id ?? [])]);
   await tx.update(stockChange).set({ voidedAt: new Date() }).where(isDeduction);
 }
 

@@ -8,15 +8,15 @@ import { plannedMeal } from "@/db/schema/plan";
 import { addDays, timeInZurich } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
 import { NotFoundError } from "@/server/errors";
-import { createFood, lockFoods } from "@/server/foods";
+import { createFood } from "@/server/foods";
 import type { MealInput } from "@/server/meal-input";
-import { foodsOf, giveBack, markCooked, settlePastMeals } from "@/server/meal-settling";
+import { settlePastMeals } from "@/server/meal-settling";
 import { leaveMeals } from "@/server/meal-shares";
 import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, getWeek, HasLeftoversError, MealSettledError, NotEnoughLeftError, saveMeal } from "@/server/plan";
 import { getRecipe, saveIngredient } from "@/server/recipes";
 import { getStock, recordChange, setTracking } from "@/server/stock";
-import { startDatabase, untilBlocked, whileLocked } from "./auth-helpers";
+import { startDatabase, whileLocked } from "./auth-helpers";
 import { grams, line, mealOf, newDish, newHousehold, newPerson, outcome, plan, sharesOf } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf, storedMeal } from "./stock-helpers";
 
@@ -265,7 +265,7 @@ describe("settling", () => {
     expect(full).toBe(one);
     // One look more than there are batches.
     expect(many).toBe(8 * (one - 1) + 1);
-    expect(one).toBeLessThanOrEqual(15);
+    expect(one).toBeLessThanOrEqual(16);
   });
 
   test("that fails for one meal settles the others, and tries that one again only after a while", async () => {
@@ -428,30 +428,6 @@ test("deleting yesterday's dinner that nobody has read keeps what it used off th
   await deleteMeal(home, id, { version: 1, withLeftovers: false });
   expect(await storedMeal(id)).toBeUndefined();
   expect(await gramsOf(home, rice)).toBe(800);
-});
-
-describe("a larger change around a meal", () => {
-  test.each(["cooked", "planned"] as const)("that marks it as %s does not block settling, if it locks all foods at once", async (status) => {
-    const [first, second] = [rice, chicken].sort() as [string, string];
-    await dinner(YESTERDAY);
-    const id = await saveMeal(home, { type: "food", date: TODAY, slot: "snack", foodId: second, gramsByPerson: { [anna]: 50 } });
-    if (status === "planned") await db.transaction((tx) => markCooked(tx, home, [id]));
-    // As the shopping list will do it: it needs more foods than the meal.
-    let settled: Promise<unknown> = Promise.resolve();
-    await db.transaction(async (tx) => {
-      await tx.execute(sql`select 1 from planned_meal where id = ${id} for no key update`);
-      const ofMeal = await foodsOf(tx, home, [id]);
-      expect(ofMeal).toEqual([second]);
-      await lockFoods(tx, home, [...ofMeal, first]);
-      settled = settlePastMeals(home);
-      await untilBlocked();
-      if (status === "cooked") await markCooked(tx, home, [id]);
-      else await giveBack(tx, home, id);
-      await lockFoods(tx, home, [first, second]);
-    });
-    await settled;
-    expect((await ledgerOf(home)).filter(({ voidedAt }) => !voidedAt)).toHaveLength(status === "cooked" ? 3 : 2);
-  });
 });
 
 describe("going back", () => {

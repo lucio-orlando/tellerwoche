@@ -3,10 +3,9 @@ import { plannedMeal } from "@/db/schema/plan";
 import { todayInZurich } from "@/domain/dates";
 import { usedAt } from "@/domain/planned";
 import type { MemberCtx } from "./ctx";
-import { lockFoods } from "./foods";
 import { existing } from "./input";
 import { type MealInput, mealInput } from "./meal-input";
-import { countFrom, foodsOf, giveBack, markCooked, renewFigures } from "./meal-settling";
+import { countFrom, giveBack, markCooked, renewFigures } from "./meal-settling";
 import { changeMeal, changePlan } from "./plan";
 
 /**
@@ -30,7 +29,6 @@ export async function correctMeal(ctx: MemberCtx, input: MealInput & { id: strin
       await countFrom(tx, ctx, id, usedAt(meal, now));
       await tx.update(plannedMeal).set({ cookedAt: now }).where(eq(plannedMeal.id, id));
     } else {
-      await lockFoods(tx, ctx, await foodsOf(tx, ctx, [id]));
       await giveBack(tx, ctx, id);
       await tx.update(plannedMeal).set({ status: "planned", snapshot: null, cookedAt: null }).where(eq(plannedMeal.id, id));
       if (isCooked) await markCooked(tx, ctx, [id], since ?? new Date());

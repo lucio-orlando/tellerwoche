@@ -3,6 +3,9 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { food, foodName, foodPortion, foodPref, foodTerm } from "@/db/schema/foods";
+import { plannedMeal } from "@/db/schema/plan";
+import { recipeIngredient } from "@/db/schema/recipes";
+import { shoppingList } from "@/db/schema/shopping";
 import { defaultTracking, type Section, SECTIONS, type Tracking } from "@/domain/food";
 import {
   type Candidate, candidatesOf, cannedCandidatesOf, dishEndOf, inCan, mainWordsOf, MAX_WORDING_LENGTH, plainWords, searchWordsOf, termOf, withoutUmlauts, wordingOf,
@@ -16,7 +19,9 @@ import { changeContents } from "./change-contents";
 import type { MemberCtx } from "./ctx";
 import { NotFoundError } from "./errors";
 import { idInput } from "./ids";
+import { changeList } from "./list-change";
 import type { Reader, Transaction } from "./session";
+import { assertListLocked } from "./user-lock";
 
 /** A food as one household sees it, with its own name and settings. */
 export type FoodView = {
@@ -204,8 +209,8 @@ export async function updateFoodPrefs(
   const change = prefsInput.parse(input);
   const id = await visibleFood(ctx, foodId);
   if (Object.values(change).every((value) => value === undefined)) return;
-  await db.transaction(async (tx) => {
-    // The preferences first: their row makes two changes of one name wait for each other.
+  await changeList(ctx, async (tx) => {
+    await lockFoods(tx, ctx, [id]);
     await tx
       .insert(foodPref)
       .values({ householdId: ctx.householdId, foodId: id, ...change })
@@ -249,10 +254,12 @@ export async function getFoods(ctx: MemberCtx, ids: string[], reader: Reader = d
 /**
  * Makes everything that writes to the stock of these foods, or switches how they are tracked, wait for each
  * other, and says how the household tracks them now. The lock is the row of the preferences, which is added
- * if need be. A transaction locks all its foods in one call, see user-lock.ts.
+ * if need be. The foods of the shopping list are locked and returned as well, as the transaction ends with
+ * its calculation, and must not lock more foods then, see user-lock.ts.
  */
 export async function lockFoods(tx: Transaction, ctx: MemberCtx, foodIds: string[]): Promise<Map<string, FoodView>> {
-  const ids = [...new Set(foodIds)];
+  assertListLocked(tx);
+  const ids = [...new Set([...foodIds, ...(await listedFoods(tx, ctx))])];
   if (ids.length === 0) return new Map();
   const isAmong = and(sql`${food.id} = any(${sql.param(ids)}::uuid[])`, visibleTo(ctx, food.householdId));
   await tx.execute(sql`
@@ -268,6 +275,22 @@ export async function lockFoods(tx: Transaction, ctx: MemberCtx, foodIds: string
     .for("no key update", { of: foodPref });
   if (locked.length < ids.length) throw new NotFoundError();
   return new Map(locked.map((view) => [view.id, view]));
+}
+
+/** What the active list is calculated from: regular foods, and those of planned meals. None without a list. */
+async function listedFoods(tx: Transaction, { householdId }: MemberCtx): Promise<string[]> {
+  const isPlanned = sql`${plannedMeal.householdId} = ${householdId} and ${plannedMeal.status} = 'planned'`;
+  const rows = await tx.execute<{ id: string }>(sql`
+    select id from (
+      select ${foodPref.foodId} as id from ${foodPref} where ${foodPref.householdId} = ${householdId} and ${foodPref.regular}
+      union select ${plannedMeal.foodId} from ${plannedMeal} where ${isPlanned}
+      union select ${recipeIngredient.foodId} from ${plannedMeal}
+        join ${recipeIngredient} on ${recipeIngredient.recipeId} = ${plannedMeal.recipeId} where ${isPlanned}
+    ) as listed
+    where id is not null and exists (
+      select 1 from ${shoppingList} where ${shoppingList.householdId} = ${householdId} and ${shoppingList.closedAt} is null
+    )`);
+  return rows.map(({ id }) => id);
 }
 
 async function portionsOf(ctx: MemberCtx, foodIds: string[], reader: Reader = db): Promise<Map<string, Portion[]>> {
