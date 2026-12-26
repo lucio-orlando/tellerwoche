@@ -103,6 +103,8 @@
 @theme {
   --animate-days: days 2.1s steps(7) infinite;
   --animate-late: late 0s 0.25s backwards;
+  /* For what appears under a finger: a second, hasty tap is not meant for it. Keyboards do not wait. */
+  --animate-calm: calm 0s 0.5s backwards;
   --animate-fade: fade 0.15s ease-out;
   --animate-rise: rise 0.2s ease-out;
 
@@ -114,6 +116,11 @@
   @keyframes late {
     from {
       visibility: hidden;
+    }
+  }
+  @keyframes calm {
+    from {
+      pointer-events: none;
     }
   }
   @keyframes fade {

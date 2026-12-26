@@ -34,8 +34,8 @@ export function ConfirmDialog({ open, onOpenChange, title, text, confirm, cancel
         <AlertDialog.Content className={contentClass} onCloseAutoFocus={returnFocus}>
           <AlertDialog.Title className="text-lg">{title}</AlertDialog.Title>
           <AlertDialog.Description className="whitespace-pre-line text-muted">{text}</AlertDialog.Description>
-          {/* The safe one is where the thumb is, and where a second, hasty tap lands. */}
-          <div className="mt-2 flex flex-col-reverse gap-3 wide:grid wide:grid-cols-2">
+          {/* The safe one is where the thumb is. A second, hasty tap answers nothing, as nobody has read the question by then. */}
+          <div className="mt-2 flex animate-calm flex-col-reverse gap-3 wide:grid wide:grid-cols-2">
             <AlertDialog.Cancel asChild>
               <Button variant="secondary">{cancel ?? t.actions.cancel}</Button>
             </AlertDialog.Cancel>

@@ -205,10 +205,12 @@ export function SheetHeader({ title, lang, children }: { title: string; lang?: s
   );
 }
 
+/** What is in it waits for a moment, but it scrolls at once: a second, hasty tap must not mark a meal as cooked. */
 export function SheetBody({ children }: { children: ReactNode }) {
-  return <div className="px-4 py-4 sheet-high:min-h-0 sheet-high:grow sheet-high:overflow-y-auto sheet-high:overscroll-contain wide:px-6">{children}</div>;
+  return <div className="*:animate-calm px-4 py-4 sheet-high:min-h-0 sheet-high:grow sheet-high:overflow-y-auto sheet-high:overscroll-contain wide:px-6">{children}</div>;
 }
 
+/** Waits as well: some of its buttons delete something without a question. */
 export function SheetFooter({ children }: { children: ReactNode }) {
-  return <div className="grid gap-3 border-t-2 border-ground px-4 pt-3 pb-safe-3 wide:px-6 wide:pb-5">{children}</div>;
+  return <div className="grid animate-calm gap-3 border-t-2 border-ground px-4 pt-3 pb-safe-3 wide:px-6 wide:pb-5">{children}</div>;
 }
