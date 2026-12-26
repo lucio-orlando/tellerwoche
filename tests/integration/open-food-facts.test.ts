@@ -198,6 +198,14 @@ describe("no answer", () => {
   });
 });
 
+/** EAN-8 codes with the right check digit. */
+const differentCodes = (count: number) =>
+  Array.from({ length: count }, (_, i) => {
+    const digits = String(1_000_000 + i);
+    const sum = [...digits].reduce((total, digit, at) => total + Number(digit) * (at % 2 === 0 ? 3 : 1), 0);
+    return digits + ((10 - (sum % 10)) % 10);
+  });
+
 describe("the memory", () => {
   test("saves questions about the same code, also while the first one is open", async () => {
     answer = found({ product_name: "Milch" });
@@ -224,6 +232,21 @@ describe("the memory", () => {
     expect(requests).toHaveLength(2);
   });
 
+  test("holds the last 200 products", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    answer = send({ status: 0 }, 404);
+    const lookup = newLookup();
+    const codes = differentCodes(201);
+    for (const code of codes) {
+      vi.setSystemTime(Date.now() + 5_000);
+      await lookup(code);
+    }
+    await lookup(codes[1]!);
+    expect(requests).toHaveLength(201);
+    await lookup(codes[0]!);
+    expect(requests).toHaveLength(202);
+  });
+
   test("keeps no failure", async () => {
     const lookup = newLookup();
     answer = send("", 503);
@@ -237,12 +260,7 @@ test("the service is asked at most 15 times a minute, as it wishes", async () =>
   vi.useFakeTimers({ toFake: ["Date"] });
   answer = send({ status: 0 }, 404);
   const lookup = newLookup();
-  // EAN-8 codes with the right check digit.
-  const codes = Array.from({ length: 17 }, (_, i) => {
-    const digits = String(1_000_000 + i);
-    const sum = [...digits].reduce((total, digit, at) => total + Number(digit) * (at % 2 === 0 ? 3 : 1), 0);
-    return digits + ((10 - (sum % 10)) % 10);
-  });
+  const codes = differentCodes(17);
   const results = [];
   for (const code of codes.slice(0, 16)) results.push(await lookup(code));
   expect(results).toEqual([...Array(15).fill(UNKNOWN), NOT_ANSWERED]);
