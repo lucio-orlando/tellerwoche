@@ -679,6 +679,30 @@ describe("a phone that still shows a closed list", () => {
     expect((await settled()).toSorted()).toEqual([first, second].toSorted());
   });
 
+  test("ticks what is of the same kind first, and no food for a text", async () => {
+    await cook([line("Salz")], day(1));
+    const old = await start();
+    for (const text of ["Salz", "Reis"]) await addItem(home, old, text);
+    const items = await itemsOn(old);
+    const idFor = (text: string, origin: string) => items.find((item) => item.text === text && item.origin === origin)!.id;
+    const [planned, manual, manualRice] = [idFor("Salz", "plan"), idFor("Salz", "manual"), idFor("Reis", "manual")];
+    const active = await start(day(8), false);
+    // So many that the order of the IDs cannot be right by chance.
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < 4; j++) await addItem(home, active, "Salz");
+      await cook([line("Salz")], day(2 + i));
+    }
+    const settled = async () => (await itemsOn(active)).filter(({ state }) => state === "bought").map(({ origin }) => origin).toSorted();
+    await setItem(home, manual, "bought");
+    expect(await settled()).toEqual(["manual"]);
+    // The first is for the same meal, and the others for another one.
+    for (let i = 0; i < 4; i++) await setItem(home, planned, "bought");
+    expect(await settled()).toEqual(["manual", "plan", "plan", "plan", "plan"]);
+    await eat(rice, 500);
+    expect(await setItem(home, manualRice, "bought")).toBe("rejected: not_needed");
+    expect(await ledgerOf(home)).toEqual([]);
+  });
+
   test("cannot untick there what is open there, as the tick is on the active one", async () => {
     const { close, idOn } = await closed();
     await close();

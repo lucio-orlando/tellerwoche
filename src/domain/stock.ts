@@ -139,7 +139,7 @@ export function saidWithout(
 ): { id: string; grams: number }[] {
   const rows = inOrder(changes.filter(({ id }) => id !== taken.id));
   const start = rows.findIndex((row) => compare(taken, row) < 0);
-  if (food.tracking !== "amount" || taken.grams === null || start < 0) return [];
+  if (taken.grams === null || start < 0) return [];
   const before = (index: number) => currentStock(rows.slice(0, index), food, rows[index]!.at);
   const anew: { id: string; grams: number }[] = [];
   const say = (index: number, grams: number) => {

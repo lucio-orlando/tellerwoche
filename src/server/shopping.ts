@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { food, foodPref } from "@/db/schema/foods";
@@ -176,7 +176,6 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, { id: listId, closedAt }:
 
 /** Nobody shops for a note or a leftover, nor for a meal that is over. */
 async function firstMealAfter(reader: Reader, ctx: MemberCtx, date: string): Promise<string | null> {
-  const isAhead = and(gt(plannedMeal.date, date), gte(plannedMeal.date, todayInZurich()));
   const meals = await reader
     .selectDistinct({ date: plannedMeal.date, slot: plannedMeal.slot })
     .from(plannedMeal)
@@ -185,7 +184,7 @@ async function firstMealAfter(reader: Reader, ctx: MemberCtx, date: string): Pro
         eq(plannedMeal.householdId, ctx.householdId),
         eq(plannedMeal.status, "planned"),
         inArray(plannedMeal.type, ["recipe", "food"]),
-        isAhead,
+        gt(plannedMeal.date, date),
       ),
     )
     .orderBy(asc(plannedMeal.date));
