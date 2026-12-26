@@ -93,10 +93,11 @@ test("only what got no answer waits for the connection, not what somebody has to
   const waiting = () => countWaiting(store.getNews());
   store.tap(milk, "out");
   store.tap(bread, "low");
-  expect(waiting()).toBe(2);
+  void store.save(rice, { grams: 200, seen: 500, seenAt: "monday" });
+  expect(waiting()).toBe(3);
   await next().answer({ error: "unconfirmed" });
   await next().answer({ error: "signedOut" });
-  expect(waiting()).toBe(1);
+  expect(waiting()).toBe(2);
 });
 
 describe("without an answer", () => {
