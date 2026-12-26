@@ -105,7 +105,30 @@ describe("correcting a settled meal", () => {
     expect(await since(lunch)).toEqual(Array(2).fill(timeInZurich(TODAY, "21:00")));
   });
 
-  test("that is moved to today stays cooked, as of now", async () => {
+  test("that was cooked ahead stays cooked, unless it moves to a later day", async () => {
+    await recordChange(kitchen.home, { reason: "check", foodId: kitchen.rice, grams: 1000 });
+    id = await saveMeal(kitchen.home, dinner({ date: TOMORROW, servingsToCook: 4 }));
+    await setMealStatus(kitchen.home, id, "cooked");
+    expect(await gramsOf(kitchen.home, kitchen.rice)).toBe(600);
+    clock(TODAY, "13:00");
+    await correct({ date: TOMORROW, servingsToCook: 5 });
+    expect(await storedMeal(id)).toMatchObject({ status: "cooked" });
+    expect(await gramsOf(kitchen.home, kitchen.rice)).toBe(500);
+    await correct({ date: TODAY, servingsToCook: 5 }, 2);
+    expect(await storedMeal(id)).toMatchObject({ status: "cooked", date: TODAY });
+    expect(await since(id)).toEqual(Array(2).fill(timeInZurich(TODAY, "12:00")));
+    await correct({ date: TOMORROW, servingsToCook: 5 }, 3);
+    expect(await storedMeal(id)).toMatchObject({ status: "planned", snapshot: null });
+    expect(await gramsOf(kitchen.home, kitchen.rice)).toBe(1000);
+  });
+
+  test("that is moved from a past day to today is planned again", async () => {
+    await correct({ date: TODAY });
+    expect(await storedMeal(id)).toMatchObject({ status: "planned", snapshot: null, cookedAt: null });
+    expect(await stock()).toEqual([1000, 1000]);
+  });
+
+  test("that is moved to a later past day counts as of the end of that one", async () => {
     await setMealStatus(kitchen.home, id, "planned");
     clock(YESTERDAY, "18:30");
     await setMealStatus(kitchen.home, id, "cooked");
