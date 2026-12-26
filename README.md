@@ -369,5 +369,5 @@ Everyone else gets such a link from an administrator, under Settings → People.
 What the person is told:
 
 - Their old password no longer works, and all their devices are signed out.
-- After the next sign-in, the app says who created the link and when, until somebody presses "Got it". That can also be the administrator, if they sign in first.
+- After the next sign-in, the app says who created the link and when, until somebody presses "Got it" or changes the password. That can also be the administrator, if they sign in first.
 - For 90 days, the link, the new password and the sign-ins are listed under Settings → Activity, for the person and for all administrators. Nobody can remove them there.
