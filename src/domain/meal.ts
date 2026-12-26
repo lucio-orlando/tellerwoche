@@ -31,12 +31,19 @@ export function dayTotalOf(meals: readonly CountedMeal[], personId: string): { t
  * everybody at the table gets less by the same factor.
  */
 export function keepLeftovers(portions: Portions<Record<string, number>>, taken: number): Portions<Record<string, number>> {
+  return portions.leftoverShare >= taken ? portions : withLeftoverShare(portions, taken);
+}
+
+/**
+ * The same split with another part left over: everybody at the table gets more or less by the same factor.
+ * Somebody has to have eaten of it.
+ */
+export function withLeftoverShare(portions: Portions<Record<string, number>>, wanted: number): Portions<Record<string, number>> {
   const { shares, guestShare, leftoverShare } = portions;
-  if (leftoverShare >= taken) return portions;
   const people = Object.keys(shares);
-  const [before, after] = [WHOLE - leftoverShare, WHOLE - taken];
+  const [before, after] = [WHOLE - leftoverShare, WHOLE - wanted];
   const atTable = [...Object.values(shares), guestShare].map((share) => share * after);
-  const parts = apportion([...atTable, taken * before], WHOLE * before);
+  const parts = apportion([...atTable, wanted * before], WHOLE * before);
   return {
     shares: Object.fromEntries(people.map((personId, i) => [personId, parts[i]])),
     guestShare: parts[people.length],

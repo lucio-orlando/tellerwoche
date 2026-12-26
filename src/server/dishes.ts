@@ -2,8 +2,8 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { todayInZurich } from "@/domain/dates";
-import { keepLeftovers } from "@/domain/meal";
-import { leftoverAvailable, type Portions, suggestShares } from "@/domain/portions";
+import { keepLeftovers, withLeftoverShare } from "@/domain/meal";
+import { leftoverAvailable, type Portions, suggestShares, WHOLE } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import type { MealOf } from "./meal-input";
@@ -88,9 +88,8 @@ export async function planRecipe(
   if (firstDate && firstDate < date) throw new LeftoverTooEarlyError();
 
   const today = todayInZurich();
-  // Goals may have changed since, but not what everybody ate.
-  const isEaten = isUnchanged && stored.date < today && date < today;
-  const portions = manualShares ?? (isEaten ? portionsOf(stored) : suggestShares(table));
+  const isPast = stored !== undefined && stored.date < today && date < today;
+  const portions = manualShares ?? (isPast ? portionsEaten(stored, table) : suggestShares(table));
   const lacking = taken - portions.leftoverShare;
   if (lacking > 0 && !givesWay(lacking, table, stored)) throw new NotEnoughLeftError(portions.leftoverShare, taken);
   const { shares, guestShare, leftoverShare } = keepLeftovers(portions, taken);
@@ -132,15 +131,30 @@ function givesWay(lacking: number, { eaters, guests, servingsToCook, manualShare
   return stored.eaters.length + stored.guests! === eaters.length + guests;
 }
 
+/**
+ * Of a past dish. Goals may have changed since, but not who ate how much of it relative to the others, as
+ * long as the same people were at the table.
+ */
+function portionsEaten(stored: StoredMeal, table: Table): Portions<Record<string, number>> {
+  const suggested = suggestShares(table);
+  const before = portionsOf(stored);
+  if (stored.sharesByHand !== false || !isSameCompany(stored, table) || before.leftoverShare === WHOLE) return suggested;
+  return stored.servingsToCook === table.servingsToCook ? before : withLeftoverShare(before, suggested.leftoverShare);
+}
+
+function isSameCompany(stored: StoredMeal, { eaters, guests }: Table): boolean {
+  const before = new Set(stored.eaters.map(({ personId }) => personId));
+  return stored.guests === guests && before.size === eaters.length && eaters.every(({ personId }) => before.has(personId));
+}
+
 /** Whether the same people eat as much of the same amount as before. */
-function isSameTable(stored: StoredMeal, { eaters, guests, servingsToCook, manualShares }: Table): boolean {
+function isSameTable(stored: StoredMeal, table: Table): boolean {
+  const { eaters, servingsToCook, manualShares } = table;
   const before = portionsOf(stored);
   return (
-    stored.guests === guests &&
+    isSameCompany(stored, table) &&
     stored.servingsToCook === servingsToCook &&
     stored.sharesByHand === (manualShares !== undefined) &&
-    stored.eaters.length === eaters.length &&
-    eaters.every(({ personId }) => personId in before.shares) &&
     // What is left for the guests then follows from the rest.
     (!manualShares ||
       (manualShares.leftoverShare === before.leftoverShare &&

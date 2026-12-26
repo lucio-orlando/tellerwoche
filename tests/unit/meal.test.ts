@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { MEAL_ENDS } from "@/domain/dates";
-import { dayTotalOf, keepLeftovers, SLOTS } from "@/domain/meal";
+import { dayTotalOf, keepLeftovers, SLOTS, withLeftoverShare } from "@/domain/meal";
 import { suggestShares, validateShares } from "@/domain/portions";
 import { seeded } from "./seeded";
 
@@ -20,6 +20,12 @@ describe("keeping leftovers that are already planned", () => {
     const portions = { shares: { a: 3000, b: 2000 }, guestShare: 1000, leftoverShare: 4000 };
     expect(keepLeftovers(portions, 7000)).toEqual({ shares: { a: 1500, b: 1000 }, guestShare: 500, leftoverShare: 7000 });
     expect(keepLeftovers(portions, 10_000)).toEqual({ shares: { a: 0, b: 0 }, guestShare: 0, leftoverShare: 10_000 });
+  });
+
+  test("less can be left over too, and everybody then gets more by the same factor", () => {
+    const portions = { shares: { a: 3000, b: 2000 }, guestShare: 1000, leftoverShare: 4000 };
+    expect(withLeftoverShare(portions, 1000)).toEqual({ shares: { a: 4500, b: 3000 }, guestShare: 1500, leftoverShare: 1000 });
+    expect(withLeftoverShare(portions, 4000)).toEqual(portions);
   });
 
   test("holds for random meals: whole points, 10,000 in total, and never more for a lower goal", () => {

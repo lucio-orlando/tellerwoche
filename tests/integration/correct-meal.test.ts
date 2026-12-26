@@ -13,7 +13,7 @@ import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, getWeek, HasLeftoversError, LeftoverTooEarlyError, NotEnoughLeftError, saveMeal } from "@/server/plan";
 import { getStock, recordChange } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
-import { grams, newDish, newHousehold, outcome, sharesOf } from "./plan-helpers";
+import { grams, newDish, newHousehold, newPerson, outcome, sharesOf } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf, newKitchen, storedMeal } from "./stock-helpers";
 
 const TODAY = "2026-12-30";
@@ -251,5 +251,43 @@ describe("a past dish of two", () => {
     expect(await stored()).toMatchObject({ shares: { [anna]: 10_000 } });
     // Whoever did not eat it cannot be added any more, on no day.
     await expect(correct({}, 5)).rejects.toThrow(NotFoundError);
+  });
+
+  test("keeps who ate how much of it relative to the others when the amount changes", async () => {
+    const { anna, beat } = kitchen;
+    await goal(beat, 5000);
+    await leave();
+    await correct({ servingsToCook: 3 }, 3);
+    expect(await stored()).toEqual({ shares: { [anna]: 4445, [beat]: 2222 }, leftoverShare: 3333 });
+    await correct({ servingsToCook: 1 }, 4);
+    expect(await stored()).toEqual({ shares: { [anna]: 6667, [beat]: 3333 }, leftoverShare: 0 });
+    const other = await newDish(kitchen.home, [grams(100, kitchen.rice)]);
+    await correct({ servingsToCook: 5, recipeId: other }, 5);
+    expect(await stored()).toEqual({ shares: { [anna]: 2667, [beat]: 1333 }, leftoverShare: 6000 });
+  });
+
+  test("is split anew by the goals of today with other people, or on a day to come", async () => {
+    const { home, anna, beat } = kitchen;
+    await goal(beat, 3000);
+    await correct({ guests: 1, servingsToCook: 3 }, 3);
+    expect(await sharesOf(id)).toEqual({ [anna]: 2667, [beat]: 4000 });
+    await goal(beat, 6000);
+    await correct({}, 4);
+    expect(await sharesOf(id)).toEqual({ [anna]: 2500, [beat]: 7500 });
+    await goal(beat, 2000);
+    await correct({ date: TOMORROW }, 5);
+    expect(await sharesOf(id)).toEqual({ [anna]: 5000, [beat]: 5000 });
+    const cleo = await newPerson(home, "Cleo", 4000);
+    await correct({ eaters: [anna, cleo] }, 6);
+    expect(await sharesOf(id)).toEqual({ [anna]: 3333, [cleo]: 6667 });
+  });
+
+  test("that was split by hand stays as somebody has split it", async () => {
+    const { anna, beat } = kitchen;
+    const manualShares = { shares: { [anna]: 1000, [beat]: 6000 }, guestShare: 0, leftoverShare: 3000 };
+    await correct({ manualShares }, 3);
+    await goal(anna, 9000);
+    await correct({ manualShares, servingsToCook: 5 }, 4);
+    expect(await stored()).toEqual({ shares: manualShares.shares, leftoverShare: 3000 });
   });
 });
