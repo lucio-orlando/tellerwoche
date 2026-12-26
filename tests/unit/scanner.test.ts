@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { openCamera } from "@/client/scanner/camera";
 import { loadReader, settle, visiblePart } from "@/client/scanner/reader";
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -87,6 +88,13 @@ describe("the camera", () => {
 });
 
 describe("the download of the reader", () => {
+  const FILE = expect.stringMatching(/zxing_reader\.wasm/);
+  let logged: unknown[][];
+  beforeEach(() => {
+    logged = [];
+    vi.spyOn(console, "error").mockImplementation((...parts) => void logged.push(parts));
+  });
+
   test("ends after 30 seconds if nothing comes, and the next try asks again", async () => {
     vi.useFakeTimers();
     const fetch = vi.fn(() => new Promise(() => {}));
@@ -99,19 +107,21 @@ describe("the download of the reader", () => {
       await vi.advanceTimersByTimeAsync(1_000);
       await loading;
       expect(fetch).toHaveBeenCalledTimes(times);
+      expect(logged).toHaveLength(times);
     }
+    expect(logged[0]).toEqual([FILE, new Error("no answer within 30 s")]);
   });
 
   test.each([
-    ["no connection", () => Promise.reject(new TypeError("Failed to fetch"))],
-    ["an answer without it", async () => new Response("", { status: 503 })],
-  ])("fails with %s", async (_what, answer) => {
+    ["no connection", () => Promise.reject(new TypeError("Failed to fetch")), new TypeError("Failed to fetch")],
+    ["an answer without it", async () => new Response("", { status: 503 }), new Error("status 503")],
+  ])("fails with %s, and the console says why", async (_what, answer, reason) => {
     vi.stubGlobal("fetch", answer);
     await expect(loadReader()).rejects.toMatchObject({ problem: "notLoaded" });
+    expect(logged).toEqual([[FILE, reason]]);
   });
 
   test("is not blamed for a reader that came but does not start", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("fetch", async () => new Response("no decoder"));
     const error = await loadReader().catch((error: unknown) => error);
     expect(error).toBeInstanceOf(Error);

@@ -50,17 +50,24 @@ async function load(): Promise<Reader> {
 
 async function download(url: string): Promise<ArrayBuffer> {
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`Status ${response.status}`);
+  if (!response.ok) throw new Error(`status ${response.status}`);
   return response.arrayBuffer();
 }
 
 /** Browsers wait for minutes until they give up a download. */
-function inTime<T>(downloads: Promise<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const fail = () => reject(new ScannerError("notLoaded"));
-    const timer = setTimeout(fail, DOWNLOAD_MS);
-    downloads.then(resolve, fail).finally(() => clearTimeout(timer));
+async function inTime<T>(downloads: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`no answer within ${DOWNLOAD_MS / 1000} s`)), DOWNLOAD_MS);
   });
+  try {
+    return await Promise.race([downloads, limit]);
+  } catch (error) {
+    console.error(`Loading the scanner with ${DECODER} failed:`, error);
+    throw new ScannerError("notLoaded");
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function createReader(decode: Decode): Reader {
