@@ -1,0 +1,128 @@
+# Architecture
+
+For developers who want to change something. How to start and test is in the [README](../README.md#development).
+
+## The parts
+
+```mermaid
+flowchart TD
+  phone["Browser on a phone or computer"]
+  subgraph app["The app"]
+    proxy["src/proxy.ts<br>session, origin, content policy"]
+    pages["src/app<br>pages, server actions, routes"]
+    server["src/server<br>who may do what, transactions"]
+    domain["src/domain<br>pure rules"]
+  end
+  db[("PostgreSQL")]
+  files[("Volume with pictures")]
+  web["Recipe pages"]
+  off["Open Food Facts"]
+  ai["Claude API, optional"]
+  phone -->|HTTPS| proxy --> pages --> server
+  server --> domain
+  server --> db
+  server --> files
+  server -->|safe-fetch| web
+  server -->|barcode only| off
+  server -->|recipe text only| ai
+```
+
+- **[src/domain](../src/domain) holds the rules** and nothing else: how a dish is divided, what is missing, what a purchase counts for. It knows no database and no React. So the rules can be tested with plain values, and the browser uses the same ones while somebody moves a portion.
+- **[src/server](../src/server) works with the database.** It checks input, opens the transaction, locks, asks the domain what follows, and writes.
+- **[src/app](../src/app) draws.** Pages read on the server, and most changes are server actions. The shopping list and the scanner use routes in [src/app/api](../src/app/api), as they ask often and send changes again after a lost connection.
+
+## Who may see what
+
+[ctx.ts](../src/server/ctx.ts) answers who is asking. The access token only names the login and the session. Household and role are read from the database on each request, so a removed person is out at once.
+
+Functions that act for a member take this `MemberCtx` first and filter by its `householdId`. A record of another household behaves like one that does not exist. An installation has only one household, but the boundary costs little now and could hardly be added later.
+
+Three things are narrower than the household:
+
+- **Goals** are hidden until the person shows them. [people.ts](../src/server/people.ts) decides that. A hidden calorie goal can still be worked out from portions that were divided automatically, and the app says so.
+- **Weight** is only for the person. [weights.ts](../src/server/weights.ts) takes no ID of a person at all, so no caller can ask for somebody else's.
+- **Logins and cost of the AI** are for administrators.
+
+[isolation.test.ts](../tests/integration/isolation.test.ts) fills two households and calls every function with the IDs of the other one. It finds new functions and tables by itself, and fails until they are covered.
+
+## From the plan to the stock
+
+**The stock is a ledger** ([stock.ts](../src/domain/stock.ts)). Each row of `stock_change` either says what is there (`set`) or what came or went (`delta`), with a reason: scanned, bought, cooked or checked. The stock is the last `set` and every `delta` after it. Rows are never deleted, only marked as void, so each change can be explained and taken back.
+
+**Amounts get old.** Nobody records the carrot that a child ate. After a check, fresh food is trusted for 5 days, oil and spices for 60 and the rest for 14, and after a purchase for 8 at least. Older amounts are in doubt: they count as nothing on the list, and the app asks about them before it makes a new one.
+
+**The list is calculated, not collected** ([list-change.ts](../src/server/list-change.ts)). Everything that changes meals, recipes, foods or the stock runs inside `changeList`. It locks the list, makes the change, adds up what all meals until the last day of the list need, takes off the stock, and brings the open lines up to date. Ticked lines and those written by hand stay. Both happen or neither.
+
+**Meals settle themselves** ([meal-settling.ts](../src/server/meal-settling.ts)). A meal counts as eaten from its usual end, for example 21:00 for dinner. The first request after midnight writes that into the ledger. So there is no scheduler that could stand still.
+
+### One week as an example
+
+A dish for 4 needs 300 g of rice and is planned for Monday. Anna has a goal of 1842 kcal and Beat one of 2763. All 4 servings are cooked.
+
+| When | What happens | Rice in stock | On the list |
+|---|---|---:|---:|
+| Sunday, 10:00 | Somebody has checked: 120 g are there. Then the list is made | 120 g | 300 − 120 = 180 g |
+| Sunday, in the shop | Beat ticks the rice. The list assumes the amount it asked for | 120 + 180 = 300 g | ticked |
+| Sunday, at home | Anna scans two packages of 500 g. They belong to that tick and replace its amount, so nothing is counted twice | 120 + 1000 = 1120 g | ticked |
+| Monday, 21:00 | Dinner is over | 1120 − 300 = 820 g | |
+| The next list | The same dish again needs 300 g. The purchase is still trusted | 820 g | nothing |
+
+The table on Monday gets one serving per person, so 2 of 4. They are divided by the goals, 2 to 3: Anna 0.8 servings, Beat 1.2, and 2 are left over. Shares are kept in hundredths of a percent and always add up to the whole dish ([portions.ts](../src/domain/portions.ts)). [full-week.spec.ts](../tests/e2e/full-week.spec.ts) plays this week in two browsers, with all numbers worked out by hand.
+
+[purchase.ts](../src/domain/purchase.ts) decides which packages belong to which tick: those scanned within 48 hours, and within 3 hours of the first one.
+
+## Locks
+
+Two phones often change the same thing. To rule out that two transactions wait for each other, all of them lock in one order, described in [user-lock.ts](../src/server/user-lock.ts):
+
+1. users, then people, each by ID
+2. links, then sessions
+3. the shopping list, which is the row of the household
+4. meals: dishes first, then leftovers, each by ID
+5. foods and their stock, by ID and all at once
+6. security events
+
+If you write a new change, start with `changeList` as soon as the list could depend on it. A change of the stock without it throws an error the first time it runs. `list-change.ts` imports the calculation only when it needs it, because the calculation reads meals, recipes and stock, whose files all import `list-change.ts`. `stock.ts` and `purchases.ts` also need each other.
+
+## Signing in
+
+- **Passwords** have at least 12 characters and are kept as Argon2id. At most two are checked at once, so that a flood of attempts cannot fill the memory ([password.ts](../src/server/password.ts)).
+- **Two tokens in cookies** ([session.ts](../src/server/session.ts)). The access token lasts 15 minutes. The refresh token is replaced at each use. If a replaced one shows up again after 30 seconds, somebody has copied it, and the session ends. Without use, a session ends after 30 days, and in any case after 90.
+- **A code from the phone** is optional, with 10 recovery codes. Its secret is encrypted with a key made from `AUTH_SECRET`.
+- **Sensitive changes** ask for the password again if the last time was more than 5 minutes ago ([confirmation.ts](../src/server/confirmation.ts)).
+- **Wrong attempts are limited** per address and login, but a known browser has a count of its own. So a stranger cannot lock anybody out ([rate-limit.ts](../src/server/rate-limit.ts), and the [table in the README](../README.md#limits-when-signing-in)).
+
+[proxy.ts](../src/proxy.ts) refuses changes that come from another website and gives each page a content policy with a nonce. It renews sessions, but decides nothing: that is for `requireMember`.
+
+## A recipe from a link
+
+[import-recipe.ts](../src/server/import/import-recipe.ts) opens the page and looks for the data that many sites keep for search engines (JSON-LD). Without it, the AI reads the text of the page, if there is a key. Then each ingredient line gets an amount, a unit and a food. What is not certain is marked for a person. Pasted text and handwritten recipes go the same way.
+
+**The server stands in a home network and opens addresses that people type.** [safe-fetch.ts](../src/server/import/safe-fetch.ts) is therefore strict:
+
+- Only `http` and `https` on ports 80 and 443, and no step back from `https` to `http`.
+- The name is looked up first. If one of its addresses is private, reserved or the public address of the app itself, the request is refused. The connection goes to exactly the address that was checked. Each redirect is checked again, at most 5.
+- At most 10 seconds, 3 MB for a page and 10 MB for a picture, counted after unpacking.
+- A person can import 20 recipes an hour, one after the other.
+
+Pictures are converted in a process of their own ([convert-image.ts](../src/server/import/convert-image.ts)), without the settings of the app and one at a time. Text from a page is only ever shown as text.
+
+**The AI is limited in three ways:**
+
+- **Money.** [usage.ts](../src/server/ai/usage.ts) counts the highest possible cost before a request is sent, in one SQL statement, and corrects it afterwards. If the result is unknown, the highest cost stays counted. The most is 2 US dollars a month for everybody, and 30 requests per person and day. Settings can only lower that.
+- **Data.** It gets the text of the recipe, and never names, plans, goals or weights.
+- **Trust.** Its answer has to fit a schema and is compared with the text of the page ([source-check.ts](../src/server/import/source-check.ts)). Lines that do not stand there are marked, and lines it left out are added.
+
+## Decisions and their price
+
+| Decision | Why | Price |
+|---|---|---|
+| No offline mode | Two people change one list, and the server is the only truth. No data stays on a phone | Without reception, the list cannot be opened. If it is open, ticks wait and are sent later |
+| Own sign-in | No second service to run, update and restore. Devices, limits and recovery work as a household needs them | We are responsible for it. That is why it has so many tests, and a [guide for a break-in](../README.md#after-a-break-in) |
+| Spices have 0 calories | A pinch adds almost nothing, and nobody weighs it | A dish with much paprika or cinnamon is a little too low |
+| Fruit, milk and oil only "there", "low" or "out" | Nobody writes down each apple | The list cannot say how much of them to buy |
+| The list covers everything from today to its last day | One rule that people can predict | Whoever shops twice a week has to choose the last day |
+| No scheduler | Nothing that can silently stop | The first request after midnight does more work |
+| One lock per household for plan, stock and list | Simple to reason about, no lost changes | Changes of one household wait for each other, for milliseconds |
+| A refresh token that is used twice ends the session | A stolen cookie is noticed | Rarely, a lost answer signs somebody out |
+| One process | One container to run, and queues in memory are enough | The app cannot be spread over several servers |
