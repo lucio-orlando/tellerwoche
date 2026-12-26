@@ -2,6 +2,7 @@
 
 import { createContext, type ReactNode, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { storesByPerson } from "@/client/stores-by-person";
+import { useWhileVisible } from "@/client/use-while-visible";
 import type { ListView } from "@/server/shopping";
 import { listServerFor } from "./list-server";
 import { createShoppingStore, type ShoppingStore } from "./shopping-store";
@@ -52,9 +53,6 @@ export function useList(initial: ListView | null): ListView | null {
     void store.read();
     return () => store.leave();
   }, [store, initial]);
-  useEffect(() => {
-    const timer = setInterval(() => document.visibilityState === "visible" && void store.read(), POLL_MS);
-    return () => clearInterval(timer);
-  }, [store]);
+  useWhileVisible(() => void store.read(), POLL_MS);
   return list === undefined ? initial : list;
 }

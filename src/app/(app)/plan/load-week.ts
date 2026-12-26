@@ -1,15 +1,26 @@
-import { addDays, dateOf, mondayOf } from "@/domain/dates";
+import { z } from "zod";
+import { addDays, dateOf, mondayOf, todayInZurich } from "@/domain/dates";
 import { isPlannable } from "@/domain/meal";
 import type { Total } from "@/domain/nutrition";
 import type { I18n } from "@/i18n/client";
 import { formatDate, formatDays } from "@/i18n/format";
 import type { MemberCtx } from "@/server/ctx";
 import { hasRecipes } from "@/server/meal-choices";
+import { dayWithin } from "@/server/meal-input";
 import { type DayTotal, getWeek } from "@/server/plan";
 import type { MealView } from "@/server/planned-meals";
 import { hasEarlierMeals } from "@/server/take-over";
 import { weekName } from "./texts";
 import { dayName, type PersonTotal, type WeekData } from "./week-data";
+
+/** Any day of the week will do. Anything else shows the current one. */
+const query = z.object({ woche: dayWithin(20 * 366).optional().catch(undefined) });
+
+/** What the address of the page asks for. */
+export async function loadWeekFor(ctx: MemberCtx, params: unknown, i18n: I18n): Promise<WeekData> {
+  const today = todayInZurich();
+  return loadWeek(ctx, query.parse(params).woche ?? today, today, i18n);
+}
 
 export async function loadWeek(ctx: MemberCtx, day: string, today: string, i18n: I18n): Promise<WeekData> {
   const { locale } = i18n;

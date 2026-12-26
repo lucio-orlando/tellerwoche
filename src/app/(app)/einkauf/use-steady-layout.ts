@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useCalm } from "@/client/use-calm";
 import { type Layout, layoutOf, type Row, withNewcomers } from "./rows";
 
 export type PlacedRow = { row: Row; asPlaced: Row; isGone: boolean };
 
-/** For so long after the last touch, every line stays where it is. */
-const CALM_MS = 3000;
 /** As long as the transition of a line that leaves. */
 const MOVE_MS = 200;
 
@@ -18,7 +17,7 @@ export function useSteadyLayout(rows: Row[], hasEnded: boolean) {
   const next = useMemo(() => layoutOf(rows), [rows]);
   const [held, setHeld] = useState({ layout: next, rows, hasEnded });
   const [isMoving, setIsMoving] = useState(false);
-  const touchedAt = useTouches();
+  const whenCalm = useCalm();
   const latest = useRef(held);
   useEffect(() => {
     latest.current = { layout: next, rows, hasEnded };
@@ -28,7 +27,7 @@ export function useSteadyLayout(rows: Row[], hasEnded: boolean) {
   const isSettled = isInPlace && isSame(rows, held.rows) && hasEnded === held.hasEnded;
   useEffect(() => {
     if (isSettled) return;
-    let timer: ReturnType<typeof setTimeout>;
+    let moving: ReturnType<typeof setTimeout>;
     const arrive = () => {
       const placeOfFocus = whereFocusGoes(latest.current.layout);
       flushSync(() => {
@@ -38,22 +37,17 @@ export function useSteadyLayout(rows: Row[], hasEnded: boolean) {
       // Without scrolling, as somebody with a finger on the screen has the focus somewhere as well.
       placeOfFocus?.()?.focus({ preventScroll: true });
     };
-    const moveWhenCalm = () => {
-      const wait = touchedAt.current + CALM_MS - Date.now();
-      if (wait > 0) {
-        timer = setTimeout(moveWhenCalm, wait);
-        return;
-      }
+    const giveUp = whenCalm(() => {
       if (isInPlace) return arrive();
       setIsMoving(true);
-      timer = setTimeout(arrive, MOVE_MS);
-    };
-    moveWhenCalm();
+      moving = setTimeout(arrive, MOVE_MS);
+    });
     return () => {
-      clearTimeout(timer);
+      giveUp();
+      clearTimeout(moving);
       setIsMoving(false);
     };
-  }, [isSettled, isInPlace, touchedAt]);
+  }, [isSettled, isInPlace, whenCalm]);
 
   const layout = withNewcomers(held.layout, rows);
   const current = new Map(rows.map((row) => [row.id, row]));
@@ -96,20 +90,4 @@ function whereFocusGoes(next: Layout): (() => HTMLElement | null) | null {
   const at = ids.indexOf(own);
   const heir = [...ids.slice(at + 1), ...ids.slice(0, at).reverse()].find((id) => peers.has(id));
   return () => (heir ? tickOf(heir) : (document.querySelector<HTMLElement>("[data-all-done]") ?? tickOf(own)));
-}
-
-/** When somebody last touched, scrolled or typed. */
-function useTouches() {
-  const touchedAt = useRef(0);
-  useEffect(() => {
-    const touch = () => {
-      touchedAt.current = Date.now();
-    };
-    const kinds = ["pointerdown", "keydown", "scroll", "wheel"];
-    for (const kind of kinds) addEventListener(kind, touch, { capture: true, passive: true });
-    return () => {
-      for (const kind of kinds) removeEventListener(kind, touch, { capture: true });
-    };
-  }, []);
-  return touchedAt;
 }

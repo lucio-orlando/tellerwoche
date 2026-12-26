@@ -9,6 +9,7 @@ import { DoneNote } from "@/ui/done-note";
 import { MealSheet } from "./meal-sheet";
 import { TakeOverSheet } from "./take-over-sheet";
 import { TakenNote } from "./taken-note";
+import { useLatestWeek } from "./use-latest-week";
 import type { Meal, WeekData } from "./week-data";
 
 /** What the sheet is opened for. */
@@ -19,26 +20,28 @@ export type Done = { message: string; date: string | null };
 /** What was taken over from an earlier week into this one, and can be undone. */
 type Taken = { mealIds: string[]; monday: string };
 
-type Planner = { open: (target: Target) => void; takeOver: () => void };
+type Planner = { week: WeekData; open: (target: Target) => void; takeOver: () => void };
 
 const PlannerContext = createContext<Planner | null>(null);
 
-/** Opens the sheets in which meals are planned, from anywhere in the week. */
+/** The week as it is now, and what opens the sheets in which meals are planned, from anywhere in it. */
 export function usePlanner(): Planner {
   const planner = useContext(PlannerContext);
   if (!planner) throw new Error("usePlanner needs a PlannerProvider above it");
   return planner;
 }
 
-/** Stays when another week comes into view, as it does at midnight after a Sunday. */
-export function PlannerProvider({ week, children }: { week: WeekData; children: ReactNode }) {
+/** `week` is what the page has read. Stays when another week comes into view, as it does at midnight after a Sunday. */
+export function PlannerProvider({ week: read, children }: { week: WeekData; children: ReactNode }) {
   const [target, setTarget] = useState<Target | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [isTakingOver, setIsTakingOver] = useState(false);
   const [taken, setTaken] = useState<Taken | null>(null);
   const undoButton = useRef<HTMLButtonElement>(null);
   const { t, locale } = useI18n();
-  const keepFocusOn = useFocusAfterChange(week, target !== null || isTakingOver);
+  const isSheetOpen = target !== null || isTakingOver;
+  const week = useLatestWeek(read, isSheetOpen);
+  const keepFocusOn = useFocusAfterChange(week, isSheetOpen);
   const finish = (next: Done) => {
     const opened = target && ("meal" in target ? target.meal.date : target.date);
     keepFocusOn([next.date, opened].flatMap((date) => date ?? []));
@@ -69,7 +72,7 @@ export function PlannerProvider({ week, children }: { week: WeekData; children: 
   const isUndoable = taken?.monday === week.monday;
   const isElsewhere = done?.date && mondayOf(done.date) !== week.monday;
   return (
-    <PlannerContext value={{ open, takeOver }}>
+    <PlannerContext value={{ week, open, takeOver }}>
       {children}
       <MealSheet week={week} target={target} onClose={() => setTarget(null)} onDone={finish} />
       <TakeOverSheet week={week} open={isTakingOver} onClose={() => setIsTakingOver(false)} onDone={finishTakingOver} undoButton={undoButton} />

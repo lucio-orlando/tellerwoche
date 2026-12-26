@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test, vi } from "vitest";
 import * as choices from "@/app/(app)/plan/auswahl/route";
 import * as earlierWeek from "@/app/(app)/plan/uebernehmen/route";
 import * as suggested from "@/app/(app)/plan/vorschlaege/route";
+import * as weekNow from "@/app/(app)/plan/woche/route";
 import * as foodSearch from "@/app/(app)/rezepte/lebensmittel/route";
 import * as pantryFood from "@/app/(app)/vorrat/[id]/route";
 import * as pantrySearch from "@/app/(app)/vorrat/suche/route";
@@ -119,6 +120,8 @@ const ROUTES: Call[] = [
   call(foodSearch.GET, "/rezepte/lebensmittel, the name of their food", (f) => f(query("q", foreign.word)), answered(200, [])),
   call(choices.GET, "/plan/auswahl, a title of theirs", (f) => f(get(`/?tag=${tomorrow}&suche=${foreign.word}`)), containing(200, '"recipes":[]')),
   call(earlierWeek.GET, "/plan/uebernehmen, a week in which they have meals too", (f) => f(query("woche", nextMonday)), containing(200, "Quitte")),
+  call(weekNow.GET, "/plan/woche, a week in which they have meals too", (f) => f(query("woche", tomorrow, asPerson(own))), containing(200, "Quitte")),
+  call(weekNow.GET, "/plan/woche, as their person", (f) => f(query("woche", tomorrow, asPerson(foreign))), answered(409, null)),
   call(list.GET, "/api/shopping, as their person", (f) => f(get("/", asPerson(foreign))), answered(409, null)),
   call(list.POST, "/api/shopping, as their person", (f) => f(send({}, asPerson(foreign))), answered(409, null)),
   call(

@@ -19,8 +19,14 @@ const ROWS = ["week:grid-rows-[auto_1fr_auto]", "week:grid-rows-[auto_auto_1fr_a
 /** Lunch and dinner are the big meals. The small ones before them are only lines, so that the totals stay in view. */
 const PARTS: Slot[][] = [["fruehstueck", "mittagessen"], ["snack", "abendessen"]];
 
-/** The week: days below each other on a phone, with today first in view, and seven columns on wide screens. */
-export function Week({ week }: { week: WeekData }) {
+/** The week that the planner has. Another one starts from the top. */
+export function Week() {
+  const { week } = usePlanner();
+  return <Days key={week.monday} week={week} />;
+}
+
+/** Days below each other on a phone, with today first in view, and seven columns on wide screens. */
+function Days({ week }: { week: WeekData }) {
   const { days, today } = week;
   const todayPanel = useRef<HTMLElement>(null);
   const header = useRef<HTMLElement>(null);
