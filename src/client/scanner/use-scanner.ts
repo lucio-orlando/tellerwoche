@@ -9,6 +9,13 @@ import { createScanGate } from "./scan-gate";
 /** What the camera does. It is off until somebody starts it, or opens the page with a tap and has allowed it before. */
 export type ScannerState = { name: "off" } | Progress | { name: "problem"; problem: Problem };
 
+/** Whether the way back of the browser has led to this page, and no tap since. The tap that led away from it can still count for the browser. */
+let hasGoneBack = false;
+if (typeof window !== "undefined") {
+  addEventListener("popstate", () => void (hasGoneBack = true));
+  addEventListener("click", () => void (hasGoneBack = false), { capture: true });
+}
+
 /** Runs the camera in a video while the component is there. `onCount` gets every code that counts as a new package. */
 export function useScanner(onCount: (code: string) => void) {
   const video = useRef<HTMLVideoElement>(null);
@@ -22,11 +29,11 @@ export function useScanner(onCount: (code: string) => void) {
   const [isFromServer] = useState(useSyncExternalStore(() => () => {}, () => false, () => true));
 
   useEffect(() => {
-    // Going back is no tap in the app either, and nobody expects a camera then.
+    // Nobody expects a camera after waiting for long, or after going back. This runs before the browser tells of the latter.
     if (isFromServer || !navigator.userActivation?.isActive) return;
     let isHere = true;
     void isCameraAllowed().then((isAllowed) => {
-      if (isAllowed && isHere) setStarts((before) => before || 1);
+      if (isAllowed && isHere && !hasGoneBack) setStarts((before) => before || 1);
     });
     return () => void (isHere = false);
   }, [isFromServer]);

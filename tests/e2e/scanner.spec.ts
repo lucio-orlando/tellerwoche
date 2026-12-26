@@ -256,6 +256,41 @@ test("the camera starts by itself for whoever has allowed it and comes with a ta
   await expect(startButton).toHaveCount(0);
 });
 
+test("the camera stays off for whoever comes back to it, or whose tap was long ago", async ({ page, context }) => {
+  await context.grantPermissions(["camera"]);
+  await openScanner(page);
+  const startButton = page.getByRole("button", { name: t.scanner.start });
+  const away = async () => {
+    await page.getByRole("navigation").getByRole("link", { name: t.stock.title, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: t.stock.title })).toBeVisible();
+  };
+  const tap = () => page.getByRole("main").getByRole("link", { name: t.scan.title }).click();
+  await away();
+  await tap();
+  await reading(page);
+  // At once, so that the tap before still counts for the browser.
+  await away();
+  await page.goBack();
+  await expect(startButton).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(startButton).toBeVisible();
+  expect(await cameras(page)).toEqual(["ended"]);
+
+  // The next tap opens it as before.
+  await away();
+  await tap();
+  await reading(page);
+  expect(await cameras(page)).toEqual(["ended", "live"]);
+
+  await away();
+  await page.evaluate(() => Object.defineProperty(navigator, "userActivation", { value: { isActive: false } }));
+  await tap();
+  await expect(startButton).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(startButton).toBeVisible();
+  expect(await cameras(page)).toEqual(["ended", "ended"]);
+});
+
 test("a refused camera is explained, and allowed later it works", async ({ page, context }) => {
   await openScanner(page);
   await start(page);
