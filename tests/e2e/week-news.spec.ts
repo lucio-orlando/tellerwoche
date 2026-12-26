@@ -110,6 +110,41 @@ test("whoever comes back sees the news at once, but a short look away asks for n
   expect(asked).toHaveLength(1);
 });
 
+test("a finger that stays on the week holds it, also after it has moved it", async ({ page }) => {
+  for (const weekday of [3, 4, 5, 6]) await cook("suppe", weekday);
+  await open(page);
+  await cook("curry", 2);
+  const finger = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+    finger.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 200, y }] });
+  await touch("touchStart", 600);
+  for (const y of [560, 520, 480, 440]) await touch("touchMove", y);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  const answer = page.waitForResponse(/\/plan\/woche/);
+  await minute(page);
+  await answer;
+  await page.clock.runFor(10_000);
+  await expect(meal(page, /Pouletcurry/)).toHaveCount(0);
+  await touch("touchEnd");
+  await page.clock.runFor(7000);
+  await expect(meal(page, /Pouletcurry/)).toBeAttached();
+});
+
+test("so does a button of the mouse that is held down", async ({ page }) => {
+  await open(page);
+  await cook("curry", 2);
+  await page.getByRole("heading", { level: 1 }).hover();
+  await page.mouse.down();
+  const answer = page.waitForResponse(/\/plan\/woche/);
+  await minute(page);
+  await answer;
+  await page.clock.runFor(10_000);
+  await expect(meal(page, /Pouletcurry/)).toHaveCount(0);
+  await page.mouse.up();
+  await page.clock.runFor(7000);
+  await expect(meal(page, /Pouletcurry/)).toBeAttached();
+});
+
 test("asks nothing while a sheet is open, nor in the background, and leaves the sheet alone", async ({ page }) => {
   const asked = await open(page);
   await add(page, "Montag").click();
