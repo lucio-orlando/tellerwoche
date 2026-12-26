@@ -1,22 +1,15 @@
 "use client";
 
 import { createContext, type ReactNode, use, useEffect, useState, useSyncExternalStore } from "react";
+import { storesByPerson } from "@/client/stores-by-person";
 import { useStock } from "../vorrat/stock-provider";
 import { scanServerFor } from "./scan-server";
 import { createScanStore, hasUnfinished, type ScanEntry, type ScanStore } from "./scan-store";
 
-/**
- * By person, as long as the app is open. Whoever comes back through the login still has what was waiting then,
- * and whoever else signs in has nothing to do with it.
- */
-const stores = new Map<string, ScanStore>();
-
-function storeOf(personId: string): ScanStore {
-  const store = stores.get(personId) ?? createScanStore(scanServerFor(personId));
-  // A server has many people, and draws each page anew.
-  if (typeof window !== "undefined") stores.set(personId, store);
-  return store;
-}
+const storeOf = storesByPerson(
+  (personId) => createScanStore(scanServerFor(personId)),
+  (store) => hasUnfinished(store.getEntries()),
+);
 
 const ScanContext = createContext<ScanStore | null>(null);
 
@@ -26,19 +19,12 @@ const ScanContext = createContext<ScanStore | null>(null);
  */
 export function ScanProvider({ personId, children }: { personId: string; children: ReactNode }) {
   const [store] = useState(() => storeOf(personId));
-  const isUnfinished = hasUnfinished(useSyncExternalStore(store.subscribe, store.getEntries, store.getEntries));
   const { learn } = useStock();
   useEffect(() => store.onStock(learn), [store, learn]);
   useEffect(() => {
     addEventListener("online", store.retryLost);
     return () => removeEventListener("online", store.retryLost);
   }, [store]);
-  useEffect(() => {
-    if (!isUnfinished) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    addEventListener("beforeunload", warn);
-    return () => removeEventListener("beforeunload", warn);
-  }, [isUnfinished]);
   return <ScanContext value={store}>{children}</ScanContext>;
 }
 
