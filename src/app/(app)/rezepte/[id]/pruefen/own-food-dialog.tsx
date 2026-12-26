@@ -1,6 +1,5 @@
 "use client";
 
-import { SECTIONS } from "@/domain/food";
 import { FormBody } from "@/forms/action-form";
 import { useFormAction } from "@/forms/use-form-action";
 import { useI18n } from "@/i18n/client";
@@ -8,6 +7,7 @@ import { Dialog } from "@/ui/dialog";
 import { SelectField } from "@/ui/select-field";
 import { TextField } from "@/ui/text-field";
 import { createFoodAction, type OwnFoodState } from "./actions";
+import { useSections } from "../../../sections";
 import type { FoodOption } from "../../food-option";
 
 type OwnFoodDialogProps = {
@@ -34,6 +34,7 @@ const NUTRIENTS = ["kcal", "protein", "fat", "carbs"] as const;
 
 function OwnFoodForm({ name = "", onCreated }: { name?: string; onCreated: (food: FoodOption) => void }) {
   const { t } = useI18n();
+  const sections = useSections();
   const create = async (previous: OwnFoodState, form: FormData) => {
     const state = await createFoodAction(previous, form);
     if (state.food) onCreated(state.food);
@@ -50,7 +51,7 @@ function OwnFoodForm({ name = "", onCreated }: { name?: string; onCreated: (food
             <TextField label={t.ownFood.name} autoComplete="off" maxLength={100} {...field("name")} />
             <SelectField
               label={t.ownFood.section}
-              options={SECTIONS.map((value) => ({ value, label: t.sections[value] }))}
+              options={sections.map(({ section, name }) => ({ value: section, label: name }))}
               {...field("section")}
             />
             <div className="grid grid-cols-2 items-start gap-x-4 gap-y-5">

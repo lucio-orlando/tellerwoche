@@ -2,12 +2,14 @@ import type { ReactNode } from "react";
 import { ConfirmationProvider } from "@/forms/confirmation";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
+import { getSections } from "@/server/sections";
 import { buttonClass } from "@/ui/button";
 import { Logo } from "@/ui/logo";
 import { ShoppingProvider } from "./einkauf/shopping-provider";
 import { TroubleNote } from "./einkauf/trouble-note";
 import { LoginNotices } from "./login-notices";
 import { Navigation } from "./navigation";
+import { SectionsProvider } from "./sections";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   // Sends visitors to the login before any of the app appears. Every page still checks for itself.
@@ -39,7 +41,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         >
           <ConfirmationProvider>
             <LoginNotices ctx={ctx} />
-            {children}
+            <SectionsProvider sections={await getSections(ctx)}>{children}</SectionsProvider>
           </ConfirmationProvider>
         </main>
       </div>
