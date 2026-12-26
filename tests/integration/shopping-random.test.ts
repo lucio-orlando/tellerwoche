@@ -122,6 +122,28 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     return some.length > 0 ? pick(some) : null;
   };
 
+  /** Speaks about this one line, whatever else is ticked or scanned. */
+  const correctTo = async (item: Awaited<ReturnType<typeof items>>[number]) => {
+    const said = pick([item.grams!, item.grams! / 3, item.grams! * 2, 700]);
+    const others = async () => (await items()).filter(({ id, state }) => id !== item.id && state !== "needed")
+      .map(({ id, state, grams, listId }) => [id, state, grams, listId]).sort();
+    const inStock = async () => (await getStock(home, foods)).get(item.foodId!)!.grams;
+    const purchased = async () => sumGrams((await ledgerOf(home)).filter(({ foodId, voidedAt, reason }) => foodId === item.foodId && !voidedAt && ["bought", "scan"].includes(reason)).map(({ grams }) => grams!));
+    const before = { others: await others(), stock: await inStock(), purchased: await purchased() };
+    expect(await setItem(home, item.id, item.state, { grams: said, corrects: item.grams! })).toBe("applied");
+    const [after] = (await items()).filter(({ id }) => id === item.id);
+    expect(after, "a corrected tick").toMatchObject({ state: item.state, isAssumed: false, settledAt: item.settledAt, settledBy: item.settledBy, listId: item.listId });
+    expect(await others(), "the other lines").toEqual(before.others);
+    const [difference, change, inPurchases] = [said - item.grams!, (await inStock()) - before.stock, (await purchased()) - before.purchased];
+    // Never in the wrong direction, and never by more than was said.
+    expect(change * Math.sign(difference), "the stock").toBeGreaterThanOrEqual(-0.01);
+    expect(Math.abs(change), "the stock").toBeLessThanOrEqual(Math.abs(difference) + 0.01);
+    if (item.state === "bought" && difference < 0) expect(inPurchases, "what was bought").toBeCloseTo(difference, 1);
+    // More can also be the packages that have ticked nothing.
+    if (difference > 0) expect(after!.grams, "a corrected tick").toBeGreaterThanOrEqual(said);
+    else expect(after!.grams, "a corrected tick").toBe(said);
+  };
+
   /** The ledger says what follows from everything that was ticked and scanned. The rule has tests of its own. */
   const expectAsCounted = async (context: string) => {
     const [all, scanned] = [await items(), await packages()];
@@ -131,11 +153,13 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
       const counting = ofFood.filter(({ takenBackAt }) => !takenBackAt);
       const { ticks: amounts, partOf } = countPurchases(
         ticked.map(({ id, settledAt, tickedGrams, isAssumed, afterScan }) => ({ id, at: settledAt!, grams: tickedGrams!, isAssumed, afterScan })),
-        ofFood.map(({ opId, at, grams, seq, takenBackAt }) => ({ id: opId, at, grams: grams!, seq, isTakenBack: takenBackAt !== null })),
+        ofFood.map(({ opId, at, grams, seq, takenBackAt, fixedParts }) => ({
+          id: opId, at, grams: grams!, seq, isTakenBack: takenBackAt !== null, fixed: fixedParts && new Map(Object.entries(fixedParts)),
+        })),
       );
       for (const { id, grams: booked } of ticked) expect(booked, `${context}, a tick`).toBe(amounts.get(id));
       const alone = counting.filter(({ stockChangeId }) => stockChangeId !== null).map(({ opId }) => opId);
-      expect(alone, `${context}, packages that count by themselves`).toEqual(counting.map(({ opId }) => opId).filter((id) => partOf.get(id)!.length === 0));
+      expect(alone, `${context}, packages that count by themselves`).toEqual(counting.map(({ opId }) => opId).filter((id) => partOf.get(id)!.size === 0));
     }
   };
 
@@ -184,13 +208,21 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     "correct a tick": async () => {
       const item = await someItem(({ state, grams }) => state !== "needed" && grams !== null);
       if (!item || (await trackingOf(item.foodId!)) === "simple") return false;
-      const said = pick([item.grams!, item.grams! / 3, item.grams! * 2, 700]);
-      const others = async () => (await items()).filter(({ id, state }) => id !== item.id && state === "have").map(({ id, grams }) => [id, grams]);
-      const before = await others();
-      expect(await setItem(home, item.id, item.state, { grams: said, corrects: item.grams! })).toBe("applied");
-      const [after] = (await items()).filter(({ id }) => id === item.id);
-      expect(after, "a corrected tick").toMatchObject({ state: item.state, grams: said, isAssumed: false, settledAt: item.settledAt, settledBy: item.settledBy, listId: item.listId });
-      expect(await others(), "what else is said to be there").toEqual(before);
+      await correctTo(item);
+    },
+    // Nobody has ticked anything in the shop, so the packages do, as far as something is open.
+    "unpack and correct": async () => {
+      const item = await someItem((some) => isOnScreen(some) && some.grams !== null);
+      if (!item || (await trackingOf(item.foodId!)) === "simple") return false;
+      for (let i = 0; i <= 1 + upTo(2); i++) {
+        vi.setSystemTime(Date.now() + 1 + upTo(3_600_000));
+        await scan(item.foodId!);
+      }
+      for (let i = 0; i <= upTo(1); i++) {
+        const [ticked] = (await items()).filter(({ id }) => id === item.id);
+        if (ticked?.state === "bought") await correctTo(ticked);
+        await expectAsCounted("after a correction");
+      }
     },
     "tick by mistake": async () => {
       const item = await someItem(isOnScreen);
@@ -350,7 +382,7 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     },
     nothing: async () => false,
   };
-  const often = ["plan", "plan", "plan", "plan", "plan", "plan", "plan", "plan", "move", "mark", "mark", "tick", "tick", "tick", "tick", "tick", "tick", "tick", "untick", "untick", "correct a tick", "correct a tick", "correct a tick", "tick two of one food by mistake", "undo with the stock", "scan", "scan", "scan what is ticked", "shop and unpack", "shop and unpack", "shop and unpack", "shop and unpack", "shop and unpack", "one more or less", "take a package back", "check", "check", "edit a recipe", "edit a recipe", "new list", "correct", "correct", "add", "remove"];
+  const often = ["plan", "plan", "plan", "plan", "plan", "plan", "plan", "plan", "move", "mark", "mark", "tick", "tick", "tick", "tick", "tick", "tick", "tick", "untick", "untick", "correct a tick", "correct a tick", "correct a tick", "unpack and correct", "unpack and correct", "unpack and correct", "tick two of one food by mistake", "undo with the stock", "scan", "scan", "scan what is ticked", "shop and unpack", "shop and unpack", "shop and unpack", "shop and unpack", "shop and unpack", "one more or less", "take a package back", "check", "check", "edit a recipe", "edit a recipe", "new list", "correct", "correct", "add", "remove"];
   const names = [...Object.keys(ACTIONS), ...often];
 
   for (const id of foods) await newProduct(home, id, 500);
