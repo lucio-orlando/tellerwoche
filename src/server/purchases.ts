@@ -138,10 +138,10 @@ export async function correctTick(
   if (tickedBy) await tx.update(productScan).set({ stockChangeId: null }).where(ownScan(ctx, tickedBy.opId));
   await fix(tx, ctx, fixed);
   for (const opId of takenBack) await tx.update(productScan).set({ takenBackAt: new Date() }).where(ownScan(ctx, opId));
-  await tx
-    .update(shoppingItem)
-    .set({ tickedGrams: says, isAssumed: false, afterScan })
-    .where(and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, item.id)));
+  const isOwn = and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, item.id), eq(shoppingItem.foodId, food.id));
+  const said = { tickedGrams: says, isAssumed: false, afterScan };
+  const [own] = await tx.update(shoppingItem).set(said).where(isOwn).returning({ id: shoppingItem.id });
+  if (!own) throw new NotFoundError();
   await recount(tx, ctx, food);
   if (tickedBy) await tx.update(stockChange).set({ reason: "bought" }).where(eq(stockChange.id, item.stockChangeId!));
 }
