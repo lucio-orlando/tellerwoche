@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { createContext, type ReactNode, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { mondayOf } from "@/domain/dates";
 import type { Slot } from "@/domain/meal";
 import { useI18n } from "@/i18n/client";
+import { DoneNote } from "@/ui/done-note";
 import { MealSheet } from "./meal-sheet";
 import type { Meal, WeekData } from "./week-data";
 
@@ -26,6 +26,7 @@ export function usePlanner(): Planner {
 
 /** Stays when another week comes into view, as it does at midnight after a Sunday. */
 export function PlannerProvider({ week, children }: { week: WeekData; children: ReactNode }) {
+  const { t } = useI18n();
   const [target, setTarget] = useState<Target | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const keepFocusOn = useFocusAfterChange(week, target !== null);
@@ -44,12 +45,11 @@ export function PlannerProvider({ week, children }: { week: WeekData; children: 
     <PlannerContext value={{ open }}>
       {children}
       <MealSheet week={week} target={target} onClose={() => setTarget(null)} onDone={finish} />
-      {/* Always there, so that screen readers notice what appears in it. Above the navigation of a phone. */}
-      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 grid justify-items-center px-4 mb-[env(safe-area-inset-bottom)] wide:bottom-6">
-        {done && (
-          <DoneNote key={done.message} text={done.message} to={isElsewhere ? `/?woche=${done.date}` : undefined} onEnd={() => setDone(null)} />
-        )}
-      </div>
+      <DoneNote
+        text={done?.message}
+        link={isElsewhere ? { href: `/?woche=${done.date}`, label: t.plan.showWeek } : undefined}
+        onEnd={() => setDone(null)}
+      />
     </PlannerContext>
   );
 }
@@ -77,29 +77,4 @@ function useFocusAfterChange(week: WeekData, isOpen: boolean): (dates: string[])
   return (dates) => {
     change.current = { dates, before: week };
   };
-}
-
-const NOTE_MS = 5000;
-/** With something to press in it. */
-const LINK_MS = 12_000;
-
-/** Goes away by itself: whatever it says can be seen in the week as well. */
-function DoneNote({ text, to, onEnd }: { text: string; to?: string; onEnd: () => void }) {
-  const { t } = useI18n();
-  const end = useEffectEvent(onEnd);
-  const duration = to ? LINK_MS : NOTE_MS;
-  useEffect(() => {
-    const timer = setTimeout(end, duration);
-    return () => clearTimeout(timer);
-  }, [duration]);
-  return (
-    <div className="flex max-w-full animate-rise flex-wrap items-center gap-x-4 rounded-control bg-ink px-4 py-1 font-medium text-ground">
-      <p className="py-2">{text}</p>
-      {to && (
-        <Link href={to} onClick={onEnd} className="pointer-events-auto flex min-h-11 items-center underline underline-offset-4 outline-ground">
-          {t.plan.showWeek}
-        </Link>
-      )}
-    </div>
-  );
 }

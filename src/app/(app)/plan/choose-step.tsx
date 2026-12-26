@@ -1,12 +1,13 @@
 "use client";
 
-import { Apple, NotebookPen, Search } from "lucide-react";
+import { Apple, NotebookPen } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { buttonClass, Button } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
+import { SearchField } from "@/ui/search-field";
 import { SheetBody, SheetFooter, SheetHeader } from "@/ui/sheet";
 import type { LeftoverChoice, RecipeChoice } from "@/server/meal-choices";
 import { RecipePicture } from "../rezepte/recipe-picture";
@@ -32,6 +33,7 @@ type ChooseStepProps = {
 export function ChooseStep({ title, when, people, offers, onWhen, onChoose, onFood }: ChooseStepProps) {
   const i18n = useI18n();
   const { t } = i18n;
+  const field = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState("");
   const search = typed.trim();
   const { results, retry } = useChoices(when.date, search);
@@ -45,20 +47,7 @@ export function ChooseStep({ title, when, people, offers, onWhen, onChoose, onFo
     <>
       <SheetHeader title={title}>
         <SlotField when={when} onChange={onWhen} />
-        <label className="flex items-center rounded-control border-2 border-outline outline-enamel has-focus:outline-3 has-focus:outline-offset-1">
-          <Search className="ml-3 size-5 shrink-0 text-muted" aria-hidden="true" />
-          <span className="sr-only">{t.plan.search}</span>
-          <input
-            type="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            maxLength={200}
-            placeholder={t.plan.search}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            className="min-h-11 w-full min-w-0 bg-transparent px-2.5 outline-none placeholder:text-muted"
-          />
-        </label>
+        <SearchField ref={field} label={t.plan.search} value={typed} onChange={setTyped} />
       </SheetHeader>
       <SheetBody>
         <div className="grid gap-5">

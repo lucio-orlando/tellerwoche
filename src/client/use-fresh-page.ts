@@ -5,10 +5,10 @@ import { useEffect } from "react";
 const STALE_MS = 60_000;
 
 /**
- * Gets the week again when somebody comes back to it, as others plan too and the day may have changed. An
- * open sheet stays as it is, because it holds what is typed itself.
+ * Gets the page again when somebody comes back to it, as others change things too and the day may have
+ * changed. An open sheet stays as it is, because it holds what is typed itself.
  */
-export function useFreshWeek() {
+export function useFreshPage() {
   const router = useRouter();
   useEffect(() => {
     let loadedAt = Date.now();
