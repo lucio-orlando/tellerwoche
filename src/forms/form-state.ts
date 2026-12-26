@@ -14,6 +14,7 @@ import {
   HasLeftoversError, LeftoverTooEarlyError, MealSettledError, NoServingsError, NotEnoughLeftError, RecipeArchivedError,
 } from "@/server/plan";
 import { RateLimitedError } from "@/server/rate-limit";
+import { OldListError } from "@/server/shopping";
 import { ListFullError } from "@/server/shopping-ops";
 import { MealDeletedError } from "@/server/stock";
 import { TwoFactorStateError } from "@/server/two-factor";
@@ -101,6 +102,7 @@ export function errorCodeOf(error: unknown): ErrorCode {
   if (error instanceof MealDeletedError) return "mealDeleted";
   if (error instanceof ConflictError) return "conflict";
   if (error instanceof FoodInUseError) return "foodInUse";
+  if (error instanceof OldListError) return "oldList";
   if (error instanceof ListFullError) return "listFull";
   if (error instanceof ImportRunningError) return "importRunning";
   if (error instanceof HasLeftoversError) return "hasLeftovers";

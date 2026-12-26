@@ -67,7 +67,7 @@ export function Ended({ list }: { list: ListView }) {
           <Link href="/einkauf/check" className={buttonClass()}>
             {t.shopping.newList}
           </Link>
-          {list.uncovered.length > 0 && <Extend list={list} />}
+          {list.isExtendable && list.uncovered.length > 0 && <Extend list={list} />}
         </div>
       </div>
     </Card>
@@ -106,8 +106,10 @@ function Meals({ title, meals }: { title: string; meals: ListMeal[] }) {
   );
 }
 
-/** One tap takes in what is planned for the week after the last day. */
-function Extend({ list: { uncovered }, isQuiet }: { list: ListView; isQuiet?: boolean }) {
+const QUIET = "min-h-11 justify-self-start rounded-control text-left text-base font-semibold text-enamel underline underline-offset-4";
+
+/** One tap takes in what is planned for the week after the last day, or leads to a new list for it. */
+function Extend({ list: { uncovered, isExtendable }, isQuiet }: { list: ListView; isQuiet?: boolean }) {
   const i18n = useI18n();
   const { t } = i18n;
   const store = useShoppingStore();
@@ -119,7 +121,15 @@ function Extend({ list: { uncovered }, isQuiet }: { list: ListView; isQuiet?: bo
   const endDate = suggestedEnd(uncovered.map(({ date }) => date), uncovered[0]!.date);
   // The plan can go further than a list.
   if (!isPossibleEnd(endDate, todayInZurich())) return null;
-  const text = fill(t.shopping.extend, { day: dayText(endDate, i18n) });
+  const day = dayText(endDate, i18n);
+  if (!isExtendable) {
+    return (
+      <Link href={`/einkauf/check?bis=${endDate}`} className={`inline-flex items-center ${QUIET}`}>
+        {fill(t.shopping.newListUntil, { day })}
+      </Link>
+    );
+  }
+  const text = fill(t.shopping.extend, { day });
   const extend = () => {
     if (!isBusy) run({ endDate });
   };
@@ -131,7 +141,7 @@ function Extend({ list: { uncovered }, isQuiet }: { list: ListView; isQuiet?: bo
           type="button"
           onClick={extend}
           aria-disabled={isBusy || undefined}
-          className="min-h-11 justify-self-start rounded-control text-left text-base font-semibold text-enamel underline underline-offset-4 aria-disabled:opacity-60"
+          className={`${QUIET} aria-disabled:opacity-60`}
         >
           {text}
         </button>

@@ -5,7 +5,7 @@ import { db } from "./db";
 import { everywhere, type Visit } from "./everywhere";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
-import { correct, planShopping, startList, sunday, tick, tickAll } from "./shopping";
+import { correct, monday, planShopping, startList, sunday, tick, tickAll } from "./shopping";
 import { API, gets, posts } from "./shopping-page";
 
 test.describe.configure({ timeout: 400_000 });
@@ -134,6 +134,14 @@ test("so do the states without anything to buy, and the way to a new list", asyn
     await page.locator("main li a").first().click();
     await expect(page.getByRole("heading", { name: t.shopping.closed.bought, exact: true })).toBeVisible();
     await check("earlier-list");
+    await startList(ctx, monday, ["Kerzen"]);
+    await db`update shopping_list set created_at = created_at - interval '7 days' where closed_at is null`;
+    await open(visit);
+    await page.getByRole("link", { name: fill(t.shopping.newListUntil, { day: "" }).trim() }).scrollIntoViewIfNeeded();
+    await check("list-old");
+    await page.getByRole("button", { name: t.shopping.changeLastDay }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await check("list-old-last-day");
   });
 });
 

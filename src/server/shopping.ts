@@ -8,7 +8,7 @@ import { recipe } from "@/db/schema/recipes";
 import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { addDays, todayInZurich } from "@/domain/dates";
 import type { Section } from "@/domain/food";
-import { isPossibleEnd } from "@/domain/list-days";
+import { isExtendable, isPossibleEnd } from "@/domain/list-days";
 import { type Slot, SLOTS } from "@/domain/meal";
 import { isOver } from "@/domain/planned";
 import { amountToBuy } from "@/domain/shop-amount";
@@ -65,6 +65,8 @@ export type ListView = {
   isClosed: boolean;
   /** The last day is over. An empty list then says nothing about what is missing. */
   hasEnded: boolean;
+  /** Whether it can get a later last day, see `isExtendable`. */
+  isExtendable: boolean;
   /** The meals to shop for after the last day, in the order of time. None for a closed list. */
   uncovered: ListMeal[];
   /** In the order of the household's shop sections, see `getSections`, and by name within one. */
@@ -153,8 +155,13 @@ async function viewOf(reader: Reader, ctx: MemberCtx, list: ListRow): Promise<Li
   const items = await itemsOf(reader, ctx, list);
   const meals = await mealsOf(reader, ctx, items.flatMap(({ mealIds }) => mealIds));
   const uncovered = isClosed ? [] : await mealsAfter(reader, ctx, endDate);
-  return { id, startDate, endDate, isClosed, hasEnded: endDate < todayInZurich(), uncovered, items, meals };
+  return {
+    id, startDate, endDate, isClosed, uncovered, items, meals,
+    hasEnded: endDate < todayInZurich(), isExtendable: !isClosed && canGrow(list),
+  };
 }
+
+const canGrow = ({ createdAt }: ListRow) => isExtendable(todayInZurich(createdAt), todayInZurich());
 
 async function itemsOf(reader: Reader, ctx: MemberCtx, { id: listId, closedAt }: ListRow): Promise<ListItem[]> {
   const rows = await reader
@@ -248,7 +255,7 @@ export async function createList(
     const startDate = startAfter(previous, endDate);
     const [added] = await tx
       .insert(shoppingList)
-      .values({ householdId: ctx.householdId, startDate, endDate })
+      .values({ householdId: ctx.householdId, startDate, endDate, createdAt: new Date() })
       .returning({ id: shoppingList.id });
     if (previous && carryOver) await moveOpenManualItems(tx, previous.id, added!.id);
     return added!.id;
@@ -268,12 +275,20 @@ async function moveOpenManualItems(tx: Transaction, fromId: string, toId: string
   await tx.update(shoppingItem).set({ listId: toId }).where(isOpen);
 }
 
+/** The list is too old for a later last day, see `isExtendable`. */
+export class OldListError extends Error {
+  constructor() {
+    super("The list cannot be extended any more");
+  }
+}
+
 /** Moves the last day of the active list, not before its first. Settled and manual items stay as they are. */
 export async function changeRange(ctx: MemberCtx, input: { endDate: string }): Promise<void> {
   await changeList(ctx, async (tx) => {
     const list = await findActiveList(tx, ctx);
     if (!list) throw new NotFoundError();
     const { endDate } = z.object({ endDate: endFrom(list.startDate) }).parse(input);
+    if (endDate > list.endDate && !canGrow(list)) throw new OldListError();
     await tx.update(shoppingList).set({ endDate }).where(eq(shoppingList.id, list.id));
   });
 }

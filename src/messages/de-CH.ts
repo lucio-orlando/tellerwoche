@@ -209,6 +209,9 @@ export const deCH = {
     uncovered: "Noch nicht auf der Liste",
     moreMeals: { one: "und {count} weitere Mahlzeit", other: "und {count} weitere Mahlzeiten" },
     extend: "Bis {day} verlängern",
+    newListUntil: "Neue Liste bis {day}",
+    /** Beside the days that can still be chosen. */
+    onlyEarlier: "Diese Liste ist schon eine Woche alt. Für später machst du am besten eine neue. Dann fragt die App auch, was noch da ist.",
     first: {
       title: "Noch keine Einkaufsliste",
       text: "Aus dem Plan wird eine Liste mit allem, was dafür fehlt.",
@@ -1241,6 +1244,7 @@ export const deCH = {
     hasLeftovers: "Von diesem Gericht ist inzwischen ein Rest geplant. Schau nochmals hin, bevor du es ersetzt oder löschst.",
     mealSettled: "Diese Mahlzeit ist inzwischen gekocht oder ausgefallen. Öffne sie in der Woche nochmals: Dort kannst du sie korrigieren oder als ausgefallen markieren.",
     foodInUse: "Dieses Lebensmittel wird inzwischen gebraucht und lässt sich nicht mehr löschen.",
+    oldList: "Diese Liste ist schon eine Woche alt und lässt sich nicht mehr verlängern. Mach eine neue. Was noch offen ist, kommt mit.",
     listFull: "Auf der Liste stehen schon 200 eigene Einträge. Lösche zuerst einen, den du nicht mehr brauchst.",
     invalidEndDate: "Wähle einen Tag ab heute und ab Beginn der Liste, höchstens 8 Wochen voraus.",
     invalidText: "Schreib etwas hin, höchstens 200 Zeichen.",

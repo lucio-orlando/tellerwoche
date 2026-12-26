@@ -7,5 +7,5 @@ export const itemOf = (id: string, more: Partial<ListItem> = {}): ListItem => ({
 });
 
 export const listOf = (items: ListItem[], more: Partial<ListView> = {}): ListView => ({
-  id: "list", startDate: "2026-12-30", endDate: "2027-01-03", isClosed: false, hasEnded: false, uncovered: [], meals: [], items, ...more,
+  id: "list", startDate: "2026-12-30", endDate: "2027-01-03", isClosed: false, hasEnded: false, isExtendable: true, uncovered: [], meals: [], items, ...more,
 });

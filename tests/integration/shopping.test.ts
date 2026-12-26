@@ -14,7 +14,7 @@ import { createFood, savePortion, updateFoodPrefs } from "@/server/foods";
 import { changeList } from "@/server/list-change";
 import { deleteMeal, saveMeal } from "@/server/plan";
 import { takeBackScan } from "@/server/purchases";
-import { changeRange, createList, getActiveList, getClosedLists, getList, getMealDays } from "@/server/shopping";
+import { changeRange, createList, getActiveList, getClosedLists, getList, getMealDays, OldListError } from "@/server/shopping";
 import { applyItemOp, ListFullError } from "@/server/shopping-ops";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
@@ -286,7 +286,7 @@ describe("ticking", () => {
     await check(rice, 200);
     clock(day(14), "12:00");
     await eat(rice, 500, day(15));
-    await changeRange(home, { endDate: day(20) });
+    await start(day(20));
     const before = await stock(rice);
     expect(before.doubtful).toBe(true);
     await tick("Reis");
@@ -351,7 +351,7 @@ describe("ticking", () => {
     await check(rice, 200);
     clock(day(14), "12:00");
     await eat(rice, 500, day(15));
-    await changeRange(home, { endDate: day(20) });
+    await start(day(20));
     await setItem(home, await idOf("Reis"), "have");
     expect(await stock(rice)).toMatchObject({ grams: 500, doubtful: false });
   });
@@ -1325,6 +1325,47 @@ describe("the last day", () => {
     await expect(changeRange(home, { endDate: TODAY })).rejects.toThrow(ZodError);
     await changeRange(home, { endDate: day(1) });
     await expect(changeRange(neighbours, { endDate: SUNDAY })).rejects.toThrow(NotFoundError);
+  });
+
+  test("moves further only during the first week, as the quick check belongs to every weekly shop", async () => {
+    await start(SUNDAY);
+    clock(day(6), "23:00");
+    await changeRange(home, { endDate: day(12) });
+    expect(await shown(home)).toMatchObject({ endDate: day(12), isExtendable: true });
+    clock(day(7), "08:00");
+    expect(await shown(home)).toMatchObject({ isExtendable: false });
+    await expect(changeRange(home, { endDate: day(13) })).rejects.toThrow(OldListError);
+    expect(await shown(home)).toMatchObject({ endDate: day(12) });
+    await changeRange(home, { endDate: day(9) });
+    // The same day again, as from a request that comes twice.
+    await changeRange(home, { endDate: day(9) });
+    await start(day(12));
+    await changeRange(home, { endDate: day(18) });
+    expect(await shown(home)).toMatchObject({ endDate: day(18), isExtendable: true });
+  });
+
+  test("of a list that began in the week before counts from the day it was made", async () => {
+    await start(SUNDAY);
+    clock(day(3), "09:00");
+    await start(day(11));
+    // On Saturday for the next Monday, so the days on the list begin later.
+    expect(await shown(home)).toMatchObject({ startDate: day(5) });
+    clock(day(10), "09:00");
+    expect(await shown(home)).toMatchObject({ isExtendable: false });
+  });
+
+  test("of an old list takes nothing with it that is still open", async () => {
+    await updateFoodPrefs(home, milk, { regular: true });
+    await say(milk, "out");
+    await cook([grams(300, rice), line("1 Bund Schnittlauch")], day(8));
+    const old = await start(day(8));
+    await addItem(home, old, "Kerzen");
+    await cook([grams(200, chicken)], day(9));
+    clock(day(7), "08:00");
+    const open = await readList(home);
+    expect(open).toEqual(["Milch", "Reis 300", "1 Bund Schnittlauch", "Kerzen"]);
+    await start(day(11));
+    expect((await readList(home)).toSorted()).toEqual([...open, "Poulet 200"].toSorted());
   });
 });
 

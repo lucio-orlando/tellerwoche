@@ -18,7 +18,7 @@ import { deleteMeal, getPlannedLines, saveMeal } from "@/server/plan";
 import { getProducts, handleScan } from "@/server/products";
 import { takeBackScan } from "@/server/purchases";
 import { getRecipe, removeIngredient, saveIngredient, saveRecipe } from "@/server/recipes";
-import { changeRange, getClosedLists, getList } from "@/server/shopping";
+import { changeRange, getClosedLists, getList, OldListError } from "@/server/shopping";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
 import { seeded } from "../unit/seeded";
 import { startDatabase } from "./auth-helpers";
@@ -391,9 +391,12 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
       });
     },
     "last day": async () => {
-      const { startDate } = (await activeList(home))!;
+      const { startDate, endDate: before } = (await activeList(home))!;
       const from = startDate > today() ? startDate : today();
-      return changeRange(home, { endDate: addDays(from, upTo(7)) });
+      const endDate = addDays(from, upTo(7));
+      if ((await shown(home)).isExtendable || endDate <= before) return changeRange(home, { endDate });
+      await expect(changeRange(home, { endDate })).rejects.toThrow(OldListError);
+      return false;
     },
     nothing: async () => false,
   };

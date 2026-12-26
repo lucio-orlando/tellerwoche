@@ -53,6 +53,7 @@ function LastDay({ list, mealDays, onDone }: { list: ListView; mealDays: string[
   const { t } = useI18n();
   const store = useShoppingStore();
   const today = todayInZurich();
+  const isPossible = (day: string) => isPossibleEnd(day, today, list.startDate) && (list.isExtendable || day <= list.endDate);
   const [endDate, setEndDate] = useState(list.endDate);
   const [state, run, isBusy] = useAction<FormState>(async (previous, form) => {
     const next = await changeRangeAction(previous, form);
@@ -66,7 +67,8 @@ function LastDay({ list, mealDays, onDone }: { list: ListView; mealDays: string[
     <>
       <SheetHeader title={t.shopping.changeLastDay} />
       <SheetBody>
-        <DayField date={endDate} today={today} isPossible={(day) => isPossibleEnd(day, today, list.startDate)} planned={mealDays} onChange={setEndDate} />
+        {!list.isExtendable && <p className="mb-4">{t.shopping.onlyEarlier}</p>}
+        <DayField date={endDate} today={today} isPossible={isPossible} planned={mealDays} onChange={setEndDate} />
       </SheetBody>
       <SheetFooter>
         {state.error && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}
