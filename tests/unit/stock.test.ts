@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { SECTIONS, type Section } from "@/domain/food";
+import { SECTIONS, type Section, type Tracking } from "@/domain/food";
 import { currentStock, type StockChange } from "@/domain/stock";
 import { seeded } from "./seeded";
 
@@ -101,23 +101,33 @@ describe("a simply tracked food", () => {
     expect(currentStock([rows[0], voided(rows[1])], MILK, NOW).state).toBe("low");
   });
 
-  test("ignores amounts, and an amount ignores states", () => {
-    const rows = [
-      set(500, { at: daysAgo(3) }),
-      change({ state: "out", at: daysAgo(2) }),
-      buy(300, { at: daysAgo(1) }),
-    ];
-    expect(currentStock(rows, MILK, NOW)).toEqual({ grams: 0, state: "out", confirmedAt: daysAgo(2), doubtful: false });
-    expect(currentStock(rows, RICE, NOW)).toEqual({
-      grams: 800,
-      state: null,
-      confirmedAt: daysAgo(1),
-      doubtful: false,
-    });
-    expect(currentStock([set(500)], MILK, NOW)).toEqual({ grams: 0, state: null, confirmedAt: null, doubtful: true });
-    const both = change({ grams: 500, state: "low" });
-    expect(currentStock([both], RICE, NOW)).toMatchObject({ grams: 500, state: null });
-    expect(currentStock([both], MILK, NOW)).toMatchObject({ grams: 0, state: "low" });
+  test("is not moved by amounts, and an amount not by states", () => {
+    const rows = [change({ state: "out", at: daysAgo(3) }), buy(300, { at: daysAgo(1) })];
+    expect(currentStock(rows, MILK, NOW)).toEqual({ grams: 0, state: "out", confirmedAt: daysAgo(3), doubtful: false });
+  });
+});
+
+describe("a food that is tracked another way than before", () => {
+  const UNKNOWN = { grams: 0, state: null, confirmedAt: null, doubtful: true };
+  const weighed = set(500, { at: daysAgo(3) });
+  const said = change({ state: "have", at: daysAgo(2) });
+
+  test("starts as unknown, in both directions", () => {
+    expect(currentStock([weighed], MILK, NOW)).toEqual(UNKNOWN);
+    expect(currentStock([said], RICE, NOW)).toEqual(UNKNOWN);
+  });
+
+  test("is unknown again when it is switched back, as what happened in between is not in the ledger", () => {
+    expect(currentStock([weighed, said], RICE, NOW)).toEqual(UNKNOWN);
+    const rows = [weighed, cook(100, { at: daysAgo(3) }), said, buy(300)];
+    expect(currentStock(rows, RICE, NOW)).toEqual({ ...UNKNOWN, grams: 300 });
+    expect(currentStock([said, set(500, { at: daysAgo(1) })], MILK, NOW)).toEqual(UNKNOWN);
+  });
+
+  test("counts from the first check after that", () => {
+    const again = set(200, { at: daysAgo(1) });
+    expect(currentStock([weighed, said, again], RICE, NOW)).toMatchObject({ grams: 200, doubtful: false });
+    expect(currentStock([weighed, voided(said)], RICE, NOW)).toMatchObject({ grams: 500, doubtful: false });
   });
 });
 
@@ -127,58 +137,87 @@ describe("doubt", () => {
     gewuerze_oel: 60, tiefkuehl: 14, getraenke: 14, snacks: 14, sonstiges: 14,
   };
 
-  test.each(SECTIONS)("begins exactly after the days of %s", (section) => {
-    const at = daysAgo(LIMITS[section]);
-    const later = new Date(at.getTime() + 1);
-    for (const food of [{ section, tracking: "amount" }, { section, tracking: "simple" }] as const) {
-      expect(currentStock([change({ grams: 5, state: "have", at })], food, NOW).doubtful).toBe(true);
-      expect(currentStock([change({ grams: 5, state: "have", at: later })], food, NOW).doubtful).toBe(false);
+  const TRACKED = ["amount", "simple"] as const;
+
+  test.each(SECTIONS)("begins exactly after the days of %s, and after a purchase not before 8 days", (section) => {
+    const doubtful = (days: number, { reason, tracking }: { reason: StockChange["reason"]; tracking: Tracking }) => {
+      const value = tracking === "amount" ? { grams: 5 } : { state: "have" as const };
+      const at = daysAgo(days);
+      const since = (time: number) =>
+        currentStock([change({ ...value, reason, at: new Date(time) })], { section, tracking }, NOW).doubtful;
+      return [since(at.getTime() + 1), since(at.getTime())];
+    };
+    for (const tracking of TRACKED) {
+      expect(doubtful(LIMITS[section], { reason: "check", tracking })).toEqual([false, true]);
+      for (const reason of ["bought", "scan"] as const) {
+        expect(doubtful(Math.max(8, LIMITS[section]), { reason, tracking })).toEqual([false, true]);
+      }
     }
   });
 
   describe("about chicken checked on Monday", () => {
     const CHICKEN = { section: "fleisch_fisch", tracking: "amount" } as const;
-    const [monday, thursday] = [new Date("2027-01-04T18:00:00Z"), new Date("2027-01-07T17:00:00Z")];
-    const saturday = new Date("2027-01-09T18:00:00Z");
+    const january = (day: number) => new Date(Date.UTC(2027, 0, day, 18));
+    const [monday, thursday, saturday] = [january(4), january(7), january(9)];
     const checked = set(100, { at: monday });
     const bought = buy(400, { at: thursday });
+    const onDay = (day: number, ...changes: StockChange[]) => currentStock(changes, CHICKEN, january(day));
 
-    test("is put off by a purchase on Thursday for five days", () => {
+    test("is put off by a purchase on Thursday for eight days", () => {
       const stock = { grams: 500, state: null, confirmedAt: thursday, doubtful: false };
-      expect(currentStock([checked, bought], CHICKEN, saturday)).toEqual(stock);
-      const fiveDaysLater = new Date("2027-01-12T17:00:00Z");
-      expect(currentStock([checked, bought], CHICKEN, new Date(fiveDaysLater.getTime() - 1)).doubtful).toBe(false);
-      expect(currentStock([checked, bought], CHICKEN, fiveDaysLater).doubtful).toBe(true);
+      expect(onDay(9, checked, bought)).toEqual(stock);
+      expect(onDay(14, checked, bought)).toEqual(stock);
+      expect(onDay(15, checked, bought)).toEqual({ ...stock, doubtful: true });
     });
 
     test("is put off by a scan in the same way", () => {
       const scanned = { ...bought, reason: "scan" as const };
-      const stock = { confirmedAt: thursday, doubtful: false };
-      expect(currentStock([checked, scanned], CHICKEN, saturday)).toMatchObject(stock);
+      expect(onDay(14, checked, scanned)).toMatchObject({ confirmedAt: thursday, doubtful: false });
+    });
+
+    test("is put off by every purchase in time, one after the other", () => {
+      // The third is in time only because of the second.
+      const [second, third] = [buy(1, { at: january(14) }), buy(1, { at: january(21) })];
+      expect(onDay(28, checked, bought, second, third)).toMatchObject({ confirmedAt: january(21), doubtful: false });
+      expect(onDay(28, checked, bought, voided(second), third)).toMatchObject({ confirmedAt: thursday, doubtful: true });
+    });
+
+    test("is not put off by a purchase that comes too late", () => {
+      expect(onDay(9, checked, buy(1, { at: january(9) }))).toMatchObject({ confirmedAt: monday, doubtful: true });
+      expect(onDay(9, checked, buy(1, { at: new Date(january(9).getTime() - 1) })).doubtful).toBe(false);
+    });
+
+    test("is not put off by a purchase when more was used than there was", () => {
+      const cooked = cook(300, { at: january(5) });
+      const rows = [checked, cooked, buy(500, { at: january(6) })];
+      expect(onDay(7, ...rows)).toEqual({ grams: 300, state: null, confirmedAt: monday, doubtful: false });
+      expect(onDay(9, ...rows).doubtful).toBe(true);
     });
 
     test("is back when the purchase is undone", () => {
-      expect(currentStock([checked, voided(bought)], CHICKEN, saturday)).toEqual({
-        grams: 100,
-        state: null,
-        confirmedAt: monday,
-        doubtful: true,
-      });
+      expect(onDay(9, checked, voided(bought))).toEqual({ grams: 100, state: null, confirmedAt: monday, doubtful: true });
+    });
+
+    test("is back when the tick that set the stock is undone, although a scan followed", () => {
+      const ticked = set(400, { at: thursday, reason: "bought" });
+      const scanned = buy(500, { at: saturday, reason: "scan" });
+      expect(onDay(10, ticked, scanned)).toMatchObject({ grams: 900, confirmedAt: saturday, doubtful: false });
+      expect(onDay(10, voided(ticked), scanned)).toMatchObject({ grams: 500, confirmedAt: null, doubtful: true });
+      expect(onDay(10, checked, voided(ticked), scanned)).toMatchObject({ confirmedAt: monday, doubtful: true });
     });
 
     test.each([
       ["cooking", cook(50, { at: thursday })],
       ["a correction that adds something", { ...bought, reason: "check" as const }],
       ["a purchase of nothing", buy(0, { at: thursday })],
-      ["a purchase before the check", buy(400, { at: new Date("2027-01-03T12:00:00Z") })],
+      ["a purchase before the check", buy(400, { at: january(3) })],
     ])("is not put off by %s", (_, row) => {
-      expect(currentStock([checked, row], CHICKEN, saturday)).toMatchObject({ confirmedAt: monday, doubtful: true });
+      expect(onDay(9, checked, row)).toMatchObject({ confirmedAt: monday, doubtful: true });
     });
 
     test("stays after a purchase if there was too little, or never a check", () => {
-      const cooked = cook(600, { at: thursday });
-      expect(currentStock([checked, bought, cooked], CHICKEN, saturday)).toMatchObject({ grams: 0, doubtful: true });
-      expect(currentStock([bought], CHICKEN, saturday)).toMatchObject({ confirmedAt: null, doubtful: true });
+      expect(onDay(9, checked, bought, cook(600, { at: thursday }))).toMatchObject({ grams: 0, doubtful: true });
+      expect(onDay(9, bought)).toMatchObject({ confirmedAt: null, doubtful: true });
     });
   });
 });
