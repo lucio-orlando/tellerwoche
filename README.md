@@ -9,7 +9,7 @@ This is the guide for whoever runs the server.
 - A server with Docker Engine 28 or newer and Docker Compose 2.33.1 or newer.
 - A domain or subdomain, for example `essen.example.ch`. The app needs an address of its own, without a path behind it.
 - One way for visitors to reach it: a reverse proxy you already run, the included Caddy, or a tunnel.
-- Outgoing connections for the app: DNS, and ports 80 and 443 to import recipes.
+- Outgoing connections for the app: DNS, and ports 80 and 443 to import recipes and for the optional [AI](#ai-for-recipes-optional).
 
 ## First start
 
@@ -175,6 +175,63 @@ docker compose exec app node -e "fetch('https://example.com').then((r) => consol
 With a proxy on another machine, also check from a third device that `curl http://<server>:3000` gets no answer.
 
 After `docker compose down`, the next `docker compose up -d` creates a new network, for which the script has to run again. So it does whenever the public address changes. The rules do not cover services on the Docker host itself, nor the way through a proxy's network that the app has joined.
+
+## AI for recipes (optional)
+
+Without AI, you sort the ingredients of imported recipes by hand; everything else works the same. With an API key from Anthropic, Claude reads recipes from pages without structured data and splits ingredient lines into amount, unit and food. A person checks the result.
+
+**What is sent:** the text of the recipe page, or only its ingredient lines if the page has structured data. The text of a page can include the comments below the recipe. Names of your household, plans and goals are never sent.
+
+| Setting in `.env` | Default | |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | empty | Without it, there is no AI |
+| `AI_MODEL` | `claude-haiku-5-5` | Or `claude-sonnet-5-6` (20 times the price), `claude-opus-5-6` (40 times) |
+| `AI_MONTHLY_LIMIT_USD` | 2 | For everybody together. Can only be lowered, down to what one request can cost: 0.018 for Haiku, 0.36 for Sonnet, 0.72 for Opus |
+| `AI_DAILY_REQUESTS` | 30 | Per person. Can only be lowered |
+
+After changing `.env`, run `docker compose up -d`. A restart is not enough, because containers keep the settings they were created with. If a value is not allowed, the app does not start, and `docker compose logs prepare` says which one and why.
+
+Before each request, the app reserves the most it can cost, and corrects this to the real cost afterwards. If the result stays unknown, the highest cost remains counted. When a limit is reached, imports go on without AI. Administrators see the cost of the month under Settings → AI for recipes.
+
+### Limit and key at Anthropic
+
+Whoever controls your server can read the key and use it without the app. Only a limit at Anthropic holds then:
+
+| Somebody has | Limit in the app | Limit in the Claude Console |
+|---|---|---|
+| the login of a person | holds | holds |
+| access to the database | does not hold, the count can be changed | holds |
+| control of the server | does not hold, the key works elsewhere too | holds |
+
+So set up both in the [Claude Console](https://platform.claude.com), as an administrator of your organization there:
+
+1. Under [Workspaces](https://platform.claude.com/settings/workspaces), create a workspace only for this app. Do not use the default workspace.
+2. Under [Spend limits](https://platform.claude.com/spending/spend-limits), choose it under *Workspace limits* and set a *Monthly spend limit* of USD 5. Add an email notification at USD 2. Anthropic does not document how exactly the limit is kept, so a little more may be spent.
+3. Under [Billing](https://platform.claude.com/spending/billing) → *Manage auto-reload*, check that it is off. Then no new credit is bought by itself.
+4. Under [Service accounts](https://platform.claude.com/keys/service-accounts), create an account for this app and add it to the new workspace. If you are asked for a role, it needs one that may use the API, such as *Workspace Developer*.
+5. Under [API keys](https://platform.claude.com/keys/api-keys), create a key:
+   - *Scope*: the new workspace, never the whole organization. This is what limits the key, as every service account also belongs to the default workspace.
+   - *Linked account*: the service account. A key linked to yourself also works, but acts in your name and stops when you leave the organization. Do not choose *Not linked*, the old kind of key.
+   - *Expires*: *Never*, as the key stays on your server and you replace it by hand. This cannot be changed later. With a date, the AI stops working on that day until you set a new key.
+6. The key is shown only once. Write it into `.env` and run `docker compose up -d`.
+
+With a fixed public IP address, you can also allow only your own addresses, under [Security](https://platform.claude.com/settings/security) → *IP allowlist* (beta). The list applies to the whole organization, and to people who use the Console as well. Keep *Allow admins to access this settings page from any IP address* on, or you can lock yourself out.
+
+**After a break-in, or if the key may have leaked, first delete it** under [API keys](https://platform.claude.com/keys/api-keys). Until then, whoever has it can spend up to the limit of the workspace, about USD 5, again every month. Clean up the server before you create a new key.
+
+### If the AI does not answer
+
+`docker compose logs app` has a line with the reason:
+
+| Reason | Meaning |
+|---|---|
+| `400 invalid_request_error` | The limit of the workspace may be reached. A faulty request looks the same, so compare the cost in the Console with the limit |
+| `401` | The key is wrong, or was deleted |
+| `403` | The service account has no role that may use the API, or the address of the server is not on the IP allowlist |
+
+Restoring an older backup also brings back the AI cost counted at that time, so the app may spend more than its limit in that month. The limit in the Console is not affected.
+
+To see how well it works and what it costs, run `npm ci` and `npm run ai:try` in a copy of the repository with the key in `.env`. This sends one request with 20 sample lines, which the limits of the app do not count. No accuracy has been measured yet.
 
 ## Updating
 
