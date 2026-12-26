@@ -21,7 +21,7 @@ const NEUTRAL = [
 
 /** Words that make it another food, or perhaps another one. */
 const DISTINGUISHING = [
-  "rot", "grün", "gelb", "weiss", "schwarz", "braun", "hell", "dunkel", "süss", "mager", "ganz", "fein", "grob",
+  "rot", "grün", "gelb", "weiss", "schwarz", "braun", "hell", "dunkel", "süss", "mild", "scharf", "mager", "ganz", "fein", "grob",
   "gekocht", "gedämpft", "gedünstet", "gebraten", "gebacken", "geschmort", "geröstet", "frittiert", "geräuchert",
   "getrocknet", "gefriergetrocknet", "tiefgekühlt", "konserve", "eingelegt", "abgetropft", "gemahlen", "gehackt",
   "gerieben", "gewürfelt", "geschnitten", "geschält", "ungeschält", "gesalzen", "ungesalzen", "gezuckert", "ungezuckert",
@@ -84,32 +84,41 @@ const DISH = /(?:sauce|sosse|suppe|dressing|dip|marinade|paste|risotto|kuchen|wu
 /** Dishes that are called like the spice in them: "Pouletcurry", "Linsen-Chili" and "Rehpfeffer". */
 const SPICE_DISH = /(?:.(?:curry|chill?i)s?|(?:reh|hirsch|hasen?|kaninchen|g[aäe]ms|wild(?:schwein|sau)?|rinds|schweins|kalbs|lamm)pfeffer)$/;
 
+/** What follows them is only added or missing: "Gurken mit Dill" are cucumbers, and so are "Gurken ohne Salz". */
+const COMPANIONS = new Set(["mit", "ohne", "with", "without", "con", "sin"]);
+
 /** Words between several things, so the first of them can be meant: "Dill für die Sauce", "Salz und Curry". */
 const LINKS = new Set([
-  "und", "oder", "mit", "für", "fur", "in", "im", "an", "am", "auf", "aus", "von", "vom", "zu", "zum", "zur", "nach", "etwas", "wenig",
+  ...COMPANIONS, "und", "oder", "für", "fur", "in", "im", "an", "am", "auf", "aus", "von", "vom", "zu", "zum", "zur", "nach", "etwas", "wenig",
 ]);
 
-const isOneThing = (nouns: string[]) => !nouns.some((noun) => LINKS.has(noun));
-const isSpiceDish = (nouns: string[]) => isOneThing(nouns) && SPICE_DISH.test(nouns.join(""));
+/** Signs that link things as well: "Salz, Curry" and "Salz & Curry", but not "Curry, mild". */
+const SIGNS = /[,&/]/;
+
+const isSpiceDish = ({ nouns, isOneThing }: Parts) => isOneThing && SPICE_DISH.test(nouns.join(""));
 
 /** "sauce" for "Dill-Sauce". Only another sauce can be a different spelling of it. */
 export const dishEndOf = (name: string) => DISH.exec(partsOf(name).nouns.at(-1) ?? "")?.[0];
 
-type Parts = { nouns: string[]; qualities: string[] };
+type Parts = { nouns: string[]; qualities: string[]; isOneThing: boolean };
 
-function partsOf(text: string): Parts {
+function partsOf(name: string): Parts {
   // "Zwiebel(n)" means one or several.
-  const words = plainWords(text.slice(0, MAX_LENGTH).replace(/(\p{L})\((?:n|en|e|er|s)\)/gu, "$1"));
-  const parts: Parts = { nouns: [], qualities: [] };
-  for (const word of words) {
+  const text = name.slice(0, MAX_LENGTH).replace(/(\p{L})\((?:n|en|e|er|s)\)/gu, "$1");
+  const things = text.split(SIGNS).filter((part) => plainWords(part).some(isNoun));
+  const parts: Parts = { nouns: [], qualities: [], isOneThing: things.length <= 1 };
+  for (const word of plainWords(text)) {
     const quality = qualityOf(word);
     if (quality === undefined) parts.nouns.push(word);
     else if (!IMPLIED.includes(quality)) parts.qualities.push(quality);
   }
   // "Pelati (Konserve) aus der Dose"
   parts.qualities = [...new Set(parts.qualities)].sort();
+  parts.isOneThing &&= !parts.nouns.some((noun) => LINKS.has(noun));
   return parts;
 }
+
+const isNoun = (word: string) => qualityOf(word) === undefined;
 
 function qualityOf(word: string): string | undefined {
   const plain = withoutUmlauts(word);
@@ -131,32 +140,50 @@ export type Candidate = { term: string; whole: boolean };
 
 /**
  * The terms a name could be stored under, the best first: the name itself, then without the words that
- * describe it, then its main word, then the end of that. A German compound is what it ends with:
- * "Reisessig" is a vinegar and no rice, so its beginning is never tried. Neither is that of a dish.
+ * describe it, then its main word, then the end of that.
  */
 export function candidatesOf(name: string): Candidate[] {
-  const { nouns, qualities } = partsOf(name);
-  const [first, last] = [nouns[0], nouns.at(-1)];
-  if (first === undefined || last === undefined) return [];
+  const all = partsOf(name);
+  const { nouns, qualities } = all;
+  const last = nouns.at(-1);
+  if (last === undefined) return [];
   const telling = qualities.filter((quality) => !NEUTRAL.includes(quality));
   const tellingOrFresh = qualities.filter((quality) => quality === FRESH || !NEUTRAL.includes(quality));
   const before = nouns.slice(0, -1);
   const phrases = singulars(last).map((noun) => [...before, noun]);
+  const main = mainThingOf(all);
 
   const whole = [qualities, tellingOrFresh, telling].flatMap((some) => phrases.map((phrase) => joined(phrase, some)));
-  const isDish = isOneThing(nouns) && DISH.test(last);
-  const single = isSpiceDish(nouns) ? [] : isDish ? [last] : [last, first];
   const parts = [
     ...phrases.map((phrase) => joined(phrase, [])),
     // "Poulet-Brust"
     ...phrases.map((phrase) => phrase.join("")),
-    ...single.flatMap((noun) => [telling, []].flatMap((some) => singulars(noun).map((one) => joined([one], some)))),
-    ...single.flatMap(endsOf),
+    ...(main === null ? mainWordTermsOf(all, telling) : candidatesOf(main).map(({ term }) => term)),
   ];
   const found = new Map<string, Candidate>();
   for (const term of whole.flatMap(spellings)) if (!found.has(term)) found.set(term, { term, whole: true });
   for (const term of parts.flatMap(spellings)) if (!found.has(term)) found.set(term, { term, whole: false });
   return [...found.values()];
+}
+
+/** "Gurken" for "Gurken mit Dill". Null if nothing is added or missing. */
+function mainThingOf({ nouns, qualities }: Parts): string | null {
+  const end = nouns.findIndex((noun, index) => index > 0 && COMPANIONS.has(noun));
+  return end < 0 ? null : joined(nouns.slice(0, end), qualities);
+}
+
+/**
+ * A German compound is what it ends with: "Reisessig" is a vinegar and no rice, so its beginning is never
+ * tried. Neither is that of a dish.
+ */
+function mainWordTermsOf(all: Parts, telling: string[]): string[] {
+  const [first, last] = [all.nouns[0]!, all.nouns.at(-1)!];
+  const isDish = all.isOneThing && DISH.test(last);
+  const words = isSpiceDish(all) ? [] : isDish ? [last] : [last, first];
+  return [
+    ...words.flatMap((word) => [telling, []].flatMap((some) => singulars(word).map((one) => joined([one], some)))),
+    ...words.flatMap(endsOf),
+  ];
 }
 
 /** What the food in a can is called, also where a household remembers it. */
@@ -190,8 +217,8 @@ function singulars(word: string): string[] {
 
 /** What to compare with other spellings if no candidate is known. Nothing for "Pouletcurry", which is no curry powder. */
 export function mainWordsOf(name: string): string {
-  const { nouns } = partsOf(name);
-  return isSpiceDish(nouns) ? "" : nouns.join(" ");
+  const parts = partsOf(name);
+  return isSpiceDish(parts) ? "" : parts.nouns.join(" ");
 }
 
 /**

@@ -77,6 +77,19 @@ describe("matching", () => {
     ["Pfeffer", "Pfeffer", "exact"],
     ["Kraut, gehackt", "Weisskohl", "fuzzy"],
     ["Bolognesesauce", "Bolognaisesauce", "fuzzy"],
+    ["milder Curry", "Currypulver", "fuzzy"],
+    ["scharfer Curry", "Currypulver", "fuzzy"],
+    ["scharfe Chili", "Chili", "fuzzy"],
+    ["Salz, Pfeffer, Curry", "Currypulver", "fuzzy"],
+    ["Salz & Curry", "Currypulver", "fuzzy"],
+    ["Salz/Curry", "Currypulver", "fuzzy"],
+    ["Gurken mit Dill", "Gurke", "fuzzy"],
+    ["Mandeln (ohne Salz)", "Mandel", "fuzzy"],
+    ["butter without salt", "Butter", "fuzzy"],
+    ["cucumber with dill", "Gurke", "fuzzy"],
+    ["mantequilla sin sal", "Butter", "fuzzy"],
+    ["arroz con curry", "Reis", "fuzzy"],
+    ["Erdnuss, geröstet, ohne Salz", "Erdnuss, geröstet, ohne Salz", "exact"],
     ["Lyoner Wurst", "Lyoner", "exact"],
     ["Lyonerwurst", "Lyoner", "exact"],
     ["Sesam-Paste", "Sesam", "fuzzy"],
@@ -86,7 +99,7 @@ describe("matching", () => {
   });
 
   test.each(["xyzabc", "", "  ", "%", "_", "Backpapier", "Amaretto", "Meerrettich", "Couscous",
-    "Pouletcurry", "Thai-Curry", "Mango-Curry", "rotes Curry", "Curry-Sauce", "Dillsauce", "Chilisauce", "Pfeffersauce", "Kräutersauce", "Koriandersuppe",
+    "Pouletcurry", "scharfes Pouletcurry", "Pouletcurry mit Reis", "Thai-Curry", "Mango-Curry", "rotes Curry", "Curry-Sauce", "Dillsauce", "Chilisauce", "Pfeffersauce", "Kräutersauce", "Koriandersuppe",
   ])("%j matches nothing", async (name) => {
     expect(await matchFood(home, name)).toBeNull();
   });
