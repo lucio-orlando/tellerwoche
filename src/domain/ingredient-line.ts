@@ -13,14 +13,14 @@ export const MAX_AMOUNT = 100_000;
 const FRACTIONS: Record<string, number> = {
   "½": 1 / 2, "¼": 1 / 4, "¾": 3 / 4, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 1 / 8, "⅜": 3 / 8, "⅝": 5 / 8, "⅞": 7 / 8,
 };
-const SIGNS = Object.keys(FRACTIONS).join("");
+export const SIGNS = Object.keys(FRACTIONS).join("");
 
 /**
  * "1 1/2", "1/2", "1½", "1,5" and "1’000". Not "1.000", which is a thousand in Germany and one elsewhere:
  * no part of a longer number may pass for a whole one.
  */
 const NUMBER = String.raw`(?:\d{1,3} \d{1,2}[/⁄]\d{1,2}|\d{1,2}[/⁄]\d{1,2}|(?:\d{1,3}(?:[’']\d{3})+|\d{1,6})(?:[.,]\d{1,2}| ?[${SIGNS}])?|[${SIGNS}])(?![.,’'/⁄]?[\d${SIGNS}])`;
-const AMOUNT = String.raw`(${NUMBER})(?: ?(?:[-‐-―−]|bis|oder|to|or|a|à|o) ?(${NUMBER}))?`;
+export const AMOUNT = String.raw`(${NUMBER})(?: ?(?:[-‐-―−]|bis|oder|to|or|a|à|o) ?(${NUMBER}))?`;
 const TYPED = new RegExp(`^${AMOUNT}$`, "iu");
 /** An amount anywhere in a line, or two that are multiplied, as in "2 x 250 g", and the word after it. No "70 %", "180 °C" or "200-g-Packung". */
 const WRITTEN = new RegExp(
@@ -336,12 +336,12 @@ function namesIn(rest: string): { name: string; plainName: string; count?: Unit 
   return { name: joined(own), plainName: joined(plain) };
 }
 
-const DIGITS: Record<string, number> = {
+export const DIGITS: Record<string, number> = {
   ein: 1, eine: 1, einen: 1, einem: 1, einer: 1, eins: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, acht: 8, zehn: 10, zwölf: 12,
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8, ten: 10, twelve: 12,
   un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, ocho: 8, diez: 10, doce: 12,
 };
-const COUNTED = Object.keys(DIGITS).join("|");
+export const COUNTED = Object.keys(DIGITS).join("|");
 const HALF = "halbe[rsn]?|half(?: an?)?|medi[ao]";
 const START_HALF = new RegExp(String.raw`^(?:(?:eine?|einen|an?|one|una?) )?(?:${HALF}) `, "iu");
 const START_COUNT = new RegExp(String.raw`^(${COUNTED}) (?:(bis|oder|to|or|o|a) (${COUNTED}) )?(?!(?:paar|wenig|bisschen|few|little|bit|poco|${HALF})(?!\p{L}))`, "iu");
