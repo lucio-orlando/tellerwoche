@@ -480,6 +480,37 @@ describe("going back", () => {
     expect((await ledgerOf(home)).filter(({ mealId, reason, voidedAt }) => (mealId || reason === "cooked") && !voidedAt)).toEqual([]);
   });
 
+  test.each([
+    ["skipped", ["cooked"]], ["skipped", ["planned", "cooked"]], ["cooked", ["skipped"]], ["cooked", ["skipped", "cooked"]],
+  ] as const)("takes them out whatever follows: %s, removed, then %j", async (before, after) => {
+    const cleo = await newPerson(home, "Cleo");
+    const byHand = { shares: { [anna]: 2000, [cleo]: 8000 }, guestShare: 0, leftoverShare: 0 };
+    const [both, divided, alone, past] = [
+      await dinner(TODAY, { eaters: [anna, cleo] }),
+      await dinner(TODAY, { eaters: [anna, cleo], manualShares: byHand }),
+      await dinner(TODAY, { eaters: [cleo], servingsToCook: 1 }),
+      await dinner(YESTERDAY, { eaters: [anna, cleo], manualShares: byHand }),
+    ];
+    await check(rice, 1000);
+    for (const id of [both, divided, alone, past]) await setMealStatus(home, id, before);
+    await db.transaction(async (tx) => {
+      await tx.update(person).set({ removedAt: new Date() }).where(eq(person.id, cleo));
+      await leaveMeals(tx, home.householdId, cleo);
+    });
+    for (const id of [both, divided, past]) for (const status of after) await setMealStatus(home, id, status);
+    await setMealStatus(home, alone, after[0]);
+    const status = after.at(-1);
+    for (const id of [both, divided]) {
+      expect(await sharesOf(id)).toEqual({ [anna]: 5000 });
+      expect(await storedMeal(id)).toMatchObject({ status, version: 2, sharesByHand: false, leftoverShare: 5000 });
+    }
+    expect(await storedMeal(alone)).toBeUndefined();
+    expect(await sharesOf(past)).toEqual({ [anna]: 2000, [cleo]: 8000 });
+    expect(await storedMeal(past)).toMatchObject({ status, version: 1 });
+    const cooked = (await ledgerOf(home)).filter(({ mealId, reason, voidedAt }) => reason === "cooked" && mealId && !voidedAt);
+    expect(new Set(cooked.map(({ mealId }) => mealId))).toEqual(new Set(status === "cooked" ? [both, divided, past] : []));
+  });
+
   test("follows the goals and leftovers of now, also those of the dish that a leftover is from", async () => {
     const id = await dinner(TODAY, { servingsToCook: 4 });
     const rest = await saveMeal(home, leftover(id));
@@ -493,7 +524,6 @@ describe("going back", () => {
     await setMealStatus(home, rest, "planned");
     expect(await sharesOf(id)).toEqual({ [anna]: 2500, [beat]: 2500 });
   });
-
 
   test("many times leaves everything as if nobody had touched it", async () => {
     await check(rice, 500);
