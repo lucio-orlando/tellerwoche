@@ -23,10 +23,17 @@ test.each(["/login", "/", "/rezepte"])("the page %s is drawn with the policy tha
 });
 
 describe("a form from another address than APP_URL", () => {
+  const HOUR = 60 * 60 * 1000;
+  let hour = 0;
   let log: MockInstance<typeof console.warn>;
   beforeEach(() => {
     log = vi.spyOn(console, "warn").mockImplementation(() => {});
-    return () => log.mockRestore();
+    // Every test starts with an hour of its own.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + (hour += 2 * HOUR) });
+    return () => {
+      log.mockRestore();
+      vi.useRealTimers();
+    };
   });
   const send = (origin: string) => proxy(new NextRequest("http://localhost:3000/login", { method: "POST", headers: { origin } }));
   const lines = () => log.mock.calls.map(([line]) => String(line));
@@ -49,6 +56,16 @@ describe("a form from another address than APP_URL", () => {
     expect(Math.max(...written.map((line) => line.length))).toBeLessThan(250);
     expect(written.join()).not.toMatch(/anna|geheim/);
     expect(written.join()).toContain("an unknown page");
+  });
+
+  test("nor can strangers keep the address of the owner out of it for longer than an hour", async () => {
+    for (let i = 0; i < 20; i++) await send(`https://${i}.example`);
+    await send("http://192.168.1.20:3000");
+    expect(lines()).toHaveLength(5);
+    vi.setSystemTime(Date.now() + HOUR + 1000);
+    await send("http://192.168.1.20:3000");
+    expect(lines()).toHaveLength(6);
+    expect(lines().at(-1)).toContain("http://192.168.1.20:3000");
   });
 
   test("everything else is let through without a word", async () => {

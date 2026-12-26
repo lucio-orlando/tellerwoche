@@ -15,10 +15,12 @@ export function isForeignChange(method: string, headers: Headers): boolean {
   return site !== null && site !== "same-origin";
 }
 
-/** Anybody can cause this again and again, so only a few addresses get a line until the next start. */
+/** Anybody can cause this again and again, so only a few addresses get a line, and each of them once in an hour. */
 const MAX_LINES = 5;
 const MAX_LENGTH = 100;
-const logged = new Set<string>();
+const HOUR_MS = 60 * 60 * 1000;
+/** Not for longer, or strangers could use up the lines and keep the owner's own address out of the log. */
+let logged = { since: 0, origins: new Set<string>() };
 
 /**
  * Whoever opens the app at another address than APP_URL sees every page, but no form works. That is a likely
@@ -27,8 +29,9 @@ const logged = new Set<string>();
  */
 export function logForeignChange(headers: Headers): void {
   const origin = originOf(headers.get("origin"));
-  if (logged.has(origin) || logged.size >= MAX_LINES) return;
-  logged.add(origin);
+  if (Date.now() - logged.since >= HOUR_MS) logged = { since: Date.now(), origins: new Set() };
+  if (logged.origins.has(origin) || logged.origins.size >= MAX_LINES) return;
+  logged.origins.add(origin);
   console.warn(`Refused a form that was sent from ${origin}. Forms only work at APP_URL, which is ${env.APP_URL}.`);
 }
 
