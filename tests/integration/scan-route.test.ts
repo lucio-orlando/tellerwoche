@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { DELETE, PUT } from "@/app/api/scan/[id]/route";
+import { POST as ASK } from "@/app/api/scan/now/route";
 import { POST } from "@/app/api/scan/route";
 import { db } from "@/db/client";
 import { product, productScan } from "@/db/schema/products";
@@ -50,6 +51,11 @@ const remove = async (id: string, food?: string, { by = browser, person = anna.p
   const address = `http://localhost:3000${PATH}/${id}${food === undefined ? "" : `?food=${food}`}`;
   const request = new Request(address, { method: "DELETE", headers: { [PERSON_HEADER]: person } });
   const response = await by.run(() => DELETE(request, { params: Promise.resolve({ id }) }));
+  return [response.status, await response.json()];
+};
+const ask = async (body: string, { by = browser, person = anna.personId } = {}) => {
+  const headers = { "content-length": String(body.length), [PERSON_HEADER]: person };
+  const response = await by.run(() => ASK(new Request(`http://localhost:3000${PATH}/now`, { method: "POST", body, headers })));
   return [response.status, await response.json()];
 };
 const scanOf = (barcode: string, opId: string = crypto.randomUUID()) => JSON.stringify({ opId, barcode });
@@ -119,12 +125,28 @@ test("what is missing for a new package is named by its field", async () => {
 test("a package is taken back, and again without harm", async () => {
   const opId = crypto.randomUUID();
   await send(scanOf(await newProduct(anna, rice, 500), opId));
-  expect(await remove(opId, rice)).toMatchObject([200, { stock: { id: rice, grams: 0 } }]);
+  expect(await remove(opId, rice)).toMatchObject([200, { stock: { id: rice, grams: 0 }, openFoods: [] }]);
   expect(await remove(opId)).toEqual([200, {}]);
   expect(await remove(crypto.randomUUID())).toEqual([404, { error: "notFound" }]);
   expect(await remove("1")).toMatchObject([400, { error: "invalidInput" }]);
   expect(await remove(opId, "1")).toMatchObject([400, { error: "invalidInput" }]);
   expect(await gramsOf(anna, rice)).toBe(0);
+});
+
+test("one question tells which packages still count, only to the person of the page", async () => {
+  const [kept, gone] = [crypto.randomUUID(), crypto.randomUUID()];
+  const code = await newProduct(anna, rice, 500);
+  await send(scanOf(code, kept));
+  await send(scanOf(code, gone));
+  await remove(gone);
+  const question = JSON.stringify({ opIds: [kept, gone], foodIds: [rice] });
+  expect(await ask(question)).toEqual([200, { counting: [kept], openFoods: [], stocks: [expect.objectContaining({ id: rice, grams: 500 })] }]);
+  expect(await ask(question, { by: new Browser() })).toEqual([401, null]);
+  expect(await ask(question, { person: crypto.randomUUID() })).toEqual([409, null]);
+  for (const body of ["{", "null", "[]", "{}", JSON.stringify({ opIds: ["1"], foodIds: [] })]) {
+    expect(await ask(body), body).toMatchObject([400, { error: "invalidInput" }]);
+  }
+  expect(await ask("x".repeat(100_000))).toEqual([413, { error: "invalidInput" }]);
 });
 
 test("nothing happens for whoever is not signed in, or under the name of somebody else", async () => {

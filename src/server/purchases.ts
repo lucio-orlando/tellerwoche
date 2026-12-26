@@ -1,6 +1,8 @@
 import { and, asc, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db/client";
 import { type LIST_EFFECTS, type product, productScan } from "@/db/schema/products";
-import { REOPENED, shoppingItem } from "@/db/schema/shopping";
+import { REOPENED, shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { stockChange } from "@/db/schema/stock";
 import { correctPurchase, type Counted, countPurchases, keepParts, type Parts, type Scan, type Tick } from "@/domain/purchase";
 import type { MemberCtx } from "./ctx";
@@ -77,6 +79,46 @@ export async function takeBackScan(ctx: MemberCtx, scanId: string): Promise<void
     const food = (await lockFoods(tx, ctx, [scan.foodId])).get(scan.foodId)!;
     await takeOutScans(tx, ctx, food, [opId]);
   });
+}
+
+/** Nobody scans as many while the app is open. */
+const MAX_ASKED = 500;
+const askedInput = z.object({ opIds: z.array(idInput).max(MAX_ASKED), foodIds: z.array(idInput).max(MAX_ASKED) });
+
+/**
+ * `counting` are the packages that nobody has taken back, `changedFoods` the foods of those that somebody has, and
+ * `openFoods` those that are open on the active list.
+ */
+export type ScansNow = { counting: string[]; changedFoods: string[]; openFoods: string[] };
+
+/**
+ * For a screen that shows packages as booked. Whoever undoes a tick or a change of the stock, or corrects an amount,
+ * can take them back as well. What the household does not know is nowhere in the answer.
+ */
+export async function scansNow({ householdId }: MemberCtx, asked: z.input<typeof askedInput>): Promise<ScansNow> {
+  const { opIds, foodIds } = askedInput.parse(asked);
+  // The packages first: if one is taken back in between, it still counts here, and the next question tells both.
+  const scans = await db
+    .select({ opId: productScan.opId, foodId: productScan.foodId, takenBackAt: productScan.takenBackAt })
+    .from(productScan)
+    .where(and(eq(productScan.householdId, householdId), inArray(productScan.opId, opIds)));
+  const open = await db
+    .selectDistinct({ foodId: shoppingItem.foodId })
+    .from(shoppingItem)
+    .innerJoin(shoppingList, eq(shoppingList.id, shoppingItem.listId))
+    .where(
+      and(
+        eq(shoppingItem.householdId, householdId),
+        isNull(shoppingList.closedAt),
+        eq(shoppingItem.state, "needed"),
+        inArray(shoppingItem.foodId, foodIds),
+      ),
+    );
+  return {
+    counting: scans.filter(({ takenBackAt }) => !takenBackAt).map(({ opId }) => opId),
+    changedFoods: [...new Set(scans.filter(({ takenBackAt }) => takenBackAt).map(({ foodId }) => foodId))],
+    openFoods: open.map(({ foodId }) => foodId!),
+  };
 }
 
 /** Takes these packages out of what they counted for. All others stay with what they belong to. */

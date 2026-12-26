@@ -6,7 +6,7 @@ import { food } from "@/db/schema/foods";
 import { household } from "@/db/schema/people";
 import { product, productScan } from "@/db/schema/products";
 import { rateLimit } from "@/db/schema/security";
-import { shoppingItem } from "@/db/schema/shopping";
+import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { addDays, timeInZurich, todayInZurich } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
@@ -15,7 +15,7 @@ import { changeList } from "@/server/list-change";
 import { type Asker, type Lookup, lookupOpenFoodFacts } from "@/server/open-food-facts";
 import { saveMeal } from "@/server/plan";
 import { changeProduct, getProducts, handleScan } from "@/server/products";
-import { correctTick, takeBackScan } from "@/server/purchases";
+import { correctTick, scansNow, takeBackScan } from "@/server/purchases";
 import { getActiveList } from "@/server/shopping";
 import { applyItemOp } from "@/server/shopping-ops";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
@@ -658,6 +658,57 @@ describe("an item that is unticked, or undone with the stock", () => {
     expect(await gramsOf(home, rice)).toBe(0);
     await takeBack(scanned);
     expect(await readList(home)).toEqual(["Reis 300"]);
+  });
+});
+
+describe("what a screen shows as booked", () => {
+  const now = (...opIds: string[]) => scansNow(home, { opIds, foodIds: [rice, milk] });
+
+  test.each(["list", "stock"])("counts no longer once it is undone with the %s, and the list is open until it is ticked again", async (where) => {
+    await eat(rice, 300);
+    await start();
+    const scanned = await packageOf(rice, 500);
+    const other = await packageOf(milk, 1000);
+    expect(await now(scanned, other)).toEqual({ counting: expect.arrayContaining([scanned, other]), changedFoods: [], openFoods: [] });
+    later();
+    if (where === "list") await setItem(home, (await itemOf(rice)).id, "needed");
+    else await voidChange(home, (await itemOf(rice)).stockChangeId!);
+    expect(await now(scanned, other)).toEqual({ counting: [other], changedFoods: [rice], openFoods: [rice] });
+    await tick(rice);
+    expect(await now(scanned, other)).toEqual({ counting: [other], changedFoods: [rice], openFoods: [] });
+  });
+
+  test("counts no longer if somebody corrects the item to less", async () => {
+    await eat(rice, 300);
+    await start();
+    const first = await tick(rice, 300);
+    await eat(rice, 500, day(2));
+    const second = await tick(rice, 500);
+    const [own, other] = [await packageOf(rice, 300), await packageOf(rice, 700)];
+    later();
+    await setItem(home, second, "bought", { grams: 600, corrects: 700 });
+    expect(await now(own, other)).toEqual({ counting: [own], changedFoods: [rice], openFoods: [] });
+    later();
+    await setItem(home, first, "bought", { grams: 100, corrects: 300 });
+    // What is still missing by now is open beside it.
+    expect(await now(own, other)).toEqual({ counting: [], changedFoods: [rice], openFoods: [rice] });
+  });
+
+  test("is not open on the list only because an old one was", async () => {
+    await eat(rice, 300);
+    await start();
+    expect((await now()).openFoods).toEqual([rice]);
+    await db.update(shoppingList).set({ closedAt: new Date() });
+    expect((await now()).openFoods).toEqual([]);
+  });
+
+  test("says nothing about the packages and lists of others", async () => {
+    await eat(rice, 300);
+    await start();
+    const scanned = await packageOf(milk, 1000);
+    expect(await scansNow(neighbours, { opIds: [scanned], foodIds: [rice, milk] })).toEqual({ counting: [], changedFoods: [], openFoods: [] });
+    await expect(scansNow(home, { opIds: ["1"], foodIds: [] })).rejects.toThrow(ZodError);
+    await expect(scansNow(home, { opIds: Array(501).fill(scanned), foodIds: [] })).rejects.toThrow(ZodError);
   });
 });
 
