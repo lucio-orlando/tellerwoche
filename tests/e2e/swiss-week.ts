@@ -80,7 +80,7 @@ export async function foodNamed(name: string): Promise<string> {
   return food.id;
 }
 
-async function addPicture(ctx: MemberCtx, dish: keyof typeof DISHES): Promise<string> {
+export async function addPicture(ctx: MemberCtx, dish: keyof typeof DISHES): Promise<string> {
   const id = randomUUID();
   const folder = join(process.env.DATA_DIR!, "images");
   await mkdir(folder, { recursive: true });
