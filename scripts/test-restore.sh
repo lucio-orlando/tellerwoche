@@ -2,6 +2,7 @@
 # Proves that a backup brings everything back: fills an installation of its own, loses it, restores
 # it, and tries what can go wrong on the way. It needs Docker, takes a few minutes and touches no
 # other installation. Run it from anywhere: scripts/test-restore.sh
+# On Linux, run it with sudo or as user 1000.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -75,6 +76,8 @@ refuses_to_start() {
 }
 
 mkdir -m 777 "$BACKUP_DIR"
+# Only its owner can close it to others, and on Linux that has to be the user of the containers.
+[[ $EUID != 0 ]] || chown 1000:1000 "$BACKUP_DIR"
 mkdir -m 555 "$work/closed"
 docker compose build --quiet
 
