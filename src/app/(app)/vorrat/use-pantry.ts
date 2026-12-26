@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { PATIENCE_MS } from "@/forms/use-timed-action";
 import type { PantryDetails, PantryFood } from "@/server/pantry";
 import { useStock } from "./stock-provider";
@@ -61,27 +61,22 @@ export function useFoodSearch(search: string): { results: Results | undefined; r
   return { results: search === "" ? undefined : results, retry };
 }
 
-/** A food with its last changes, as of the last answer about it. `show` puts in what an action has answered. */
+/** A food with its last changes, as of the last answer about it. */
 export function useDetails(foodId: string) {
-  const { answers } = useStock();
+  const { answers, learn } = useStock();
   // An answer from before the sheet was opened can be old.
   const [before] = useState(() => answers.get(foodId));
   const answered = answers.get(foodId);
-  const [loaded, setLoaded] = useState<PantryDetails>();
+  const details = answered === before ? undefined : answered;
   const [isFailed, setIsFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const show = useCallback((next: PantryDetails) => setLoaded((shown) => laterOf(shown, next)), []);
   useEffect(() => {
-    const request = load<PantryDetails>(`/vorrat/${foodId}`, (details) => (details ? show(details) : setIsFailed(true)));
+    const request = load<PantryDetails>(`/vorrat/${foodId}`, (loaded) => (loaded ? learn(loaded) : setIsFailed(true)));
     return request.stop;
-  }, [foodId, attempt, show]);
+  }, [foodId, attempt, learn]);
   const retry = () => {
     setIsFailed(false);
     setAttempt((count) => count + 1);
   };
-  const details = answered && answered !== before ? laterOf(loaded, answered) : loaded;
-  return { details, isFailed: isFailed && !details, retry, show };
+  return { details, isFailed: isFailed && !details, retry };
 }
-
-const laterOf = (shown: PantryDetails | undefined, next: PantryDetails): PantryDetails =>
-  shown && shown.readAt > next.readAt ? shown : next;

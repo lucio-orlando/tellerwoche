@@ -1,88 +1,198 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { StockState } from "@/domain/stock";
 import { createStockStore, type Said, type StockAnswer, type StockStore } from "@/app/(app)/vorrat/stock-store";
 import type { PantryDetails } from "@/server/pantry";
 
-const milk = { id: "milk", name: "Milch" };
-const bread = { id: "bread", name: "Brot" };
-const details = (id: string, state: PantryDetails["state"]) => ({ id, state }) as PantryDetails;
+const milk = { id: "milk", name: "Milch", confirmedAt: "monday" };
+const bread = { id: "bread", name: "Brot", confirmedAt: null };
+const rice = { id: "rice", name: "Reis" };
 
+let clock: number;
+/** Each is read later than the one before. */
+const food = (id: string, now: { state?: StockState; grams?: number; confirmedAt?: string | null }) =>
+  ({ id, tracking: now.grams === undefined ? "simple" : "amount", state: null, confirmedAt: null, ...now, readAt: `${clock++}` }) as PantryDetails;
+
+type Request = { food: string; said?: Said; answer: (answer: StockAnswer) => Promise<void> };
 let store: StockStore;
-/** What has reached the server, each with a way to answer it. */
-let requests: { food: string; said: Said; answer: (answer: StockAnswer) => Promise<void> }[];
+/** What has reached the server, each with a way to answer it. Without `said`, it asks for the food. */
+let requests: Request[];
 beforeEach(() => {
+  vi.useFakeTimers();
+  clock = 100;
   requests = [];
-  store = createStockStore(
-    (food, said) =>
-      new Promise((resolve) => {
-        const answer = async (given: StockAnswer) => {
-          resolve(given);
-          // Until the store has dealt with it.
-          await new Promise((done) => setTimeout(done));
-        };
-        requests.push({ food, said, answer });
-      }),
-  );
+  const request = (food: string, said?: Said) =>
+    new Promise<StockAnswer>((resolve) => {
+      const answer = async (given: StockAnswer) => {
+        resolve(given);
+        // Until the store has dealt with it.
+        await vi.advanceTimersByTimeAsync(0);
+      };
+      requests.push({ food, said, answer });
+    });
+  store = createStockStore({ say: request, read: (food) => request(food) });
 });
-const tapped = () => [...store.getNews().taps].map(([id, { state }]) => `${id} ${state}`);
-const failed = () => store.getNews().failures.map(({ food, state, error }) => `${food.name} ${state}: ${error}`);
+afterEach(() => void vi.useRealTimers());
+
+const next = () => requests.shift()!;
+const tapped = () => [...store.getNews().taps].map(([id, { said }]) => `${id} ${said.state}`);
+const failed = () => store.getNews().failures.map(({ food, said, error }) => `${food.name} ${"state" in said ? said.state : said.grams}: ${error}`);
+const unsure = () => [...store.getNews().unsure];
+const shown = (id: string) => store.getNews().answers.get(id);
 
 describe("a tap", () => {
   test("counts until the answer, and then the answer does", async () => {
     store.tap(milk, "out");
     expect(tapped()).toEqual(["milk out"]);
-    await requests[0]!.answer({ details: details("milk", "out") });
-    expect([tapped(), failed()]).toEqual([[], []]);
-    expect(store.getNews().answers.get("milk")).toMatchObject({ state: "out" });
+    await next().answer({ details: food("milk", { state: "out", confirmedAt: "tuesday" }) });
+    expect([tapped(), failed(), unsure()]).toEqual([[], [], []]);
+    expect(shown("milk")).toMatchObject({ state: "out" });
   });
 
-  test("waits for the one before on the same food, and only the last is sent", async () => {
+  test("waits for the one before on the same food, and only the last is sent, as of the answer", async () => {
     store.tap(milk, "out");
     store.tap(milk, "low");
     store.tap(milk, "have");
     store.tap(bread, "low");
-    expect(requests.map(({ food, said }) => ({ food, ...said }))).toEqual([{ food: "milk", state: "out" }, { food: "bread", state: "low" }]);
-    await requests[0]!.answer({ details: details("milk", "out") });
+    expect(requests).toMatchObject([
+      { food: "milk", said: { state: "out", seenAt: "monday" } },
+      { food: "bread", said: { state: "low", seenAt: null } },
+    ]);
+    await next().answer({ details: food("milk", { state: "out", confirmedAt: "tuesday" }) });
+    next();
     expect(tapped()).toEqual(["milk have", "bread low"]);
-    expect(requests[2]).toMatchObject({ food: "milk", said: { state: "have" } });
-    await requests[2]!.answer({ details: details("milk", "have") });
-    expect([tapped(), requests.length]).toEqual([["bread low"], 3]);
+    expect(requests).toMatchObject([{ food: "milk", said: { state: "have", seenAt: "tuesday" } }]);
+    await next().answer({ details: food("milk", { state: "have", confirmedAt: "wednesday" }) });
+    expect([tapped(), requests]).toEqual([["bread low"], []]);
   });
 
-  test("that fails is no longer shown, but kept with its reason until somebody deals with it", async () => {
+  test("that is refused is no longer shown, but kept with its reason until somebody deals with it", async () => {
     store.tap(milk, "out");
     store.tap(bread, "low");
-    await requests[0]!.answer({ error: "noConnection" });
-    await requests[1]!.answer({ error: "trackingChanged", details: details("bread", null) });
-    expect(tapped()).toEqual([]);
-    expect(failed()).toEqual(["Milch out: noConnection", "Brot low: trackingChanged"]);
+    await next().answer({ error: "signedOut" });
+    await next().answer({ error: "trackingChanged", details: food("bread", { grams: 0 }) });
+    expect([tapped(), unsure()]).toEqual([[], []]);
+    expect(failed()).toEqual(["Milch out: signedOut", "Brot low: trackingChanged"]);
     // Only what can work the next time.
     store.retry();
-    expect(requests.slice(2)).toMatchObject([{ food: "milk", said: { state: "out" } }]);
+    expect(requests).toMatchObject([{ food: "milk", said: { state: "out" } }]);
     expect(failed()).toEqual(["Brot low: trackingChanged"]);
     store.dismiss();
     expect(failed()).toEqual([]);
   });
+});
 
-  test("replaces the failure of the one before, and a failure does not matter if somebody has tapped again", async () => {
+describe("without an answer", () => {
+  /** Nobody knows whether the milk is stored as gone. The food is asked for at once. */
+  async function lose() {
     store.tap(milk, "out");
+    await next().answer({ error: "unconfirmed" });
+    expect([tapped(), failed(), unsure()]).toEqual([[], ["Milch out: unconfirmed"], ["milk"]]);
+    expect(requests).toMatchObject([{ food: "milk", said: undefined }]);
+  }
+
+  test("the stock is read until that works, and what was stored after all is no failure", async () => {
+    await lose();
+    await next().answer({ error: "unconfirmed" });
+    expect([failed().length, unsure(), requests.length]).toEqual([1, ["milk"], 0]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await next().answer({ details: food("milk", { state: "out", confirmedAt: "tuesday" }) });
+    expect([failed(), unsure()]).toEqual([[], []]);
+    expect(shown("milk")).toMatchObject({ state: "out" });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(requests).toEqual([]);
+  });
+
+  test("a food stays unsure as long as the request can still arrive, and is read again when the note goes", async () => {
+    await lose();
+    await next().answer({ details: food("milk", { state: "low", confirmedAt: "monday" }) });
+    expect([failed().length, unsure()]).toEqual([1, ["milk"]]);
+    store.dismiss();
+    expect([failed(), unsure()]).toEqual([[], ["milk"]]);
+    await next().answer({ details: food("milk", { state: "out", confirmedAt: "tuesday" }) });
+    expect(unsure()).toEqual([]);
+    expect(shown("milk")).toMatchObject({ state: "out" });
+  });
+
+  test("the next tap first asks what counts, so that the one before is not taken for somebody else's", async () => {
+    await lose();
+    await next().answer({ error: "unconfirmed" });
     store.tap(milk, "low");
-    await requests[0]!.answer({ error: "noConnection" });
-    expect(failed()).toEqual([]);
-    await requests[1]!.answer({ error: "unavailable" });
-    expect(failed()).toEqual(["Milch low: unavailable"]);
+    expect([tapped(), failed()]).toEqual([["milk low"], []]);
+    await next().answer({ details: food("milk", { state: "out", confirmedAt: "tuesday" }) });
+    expect(requests).toMatchObject([{ food: "milk", said: { state: "low", seenAt: "tuesday" } }]);
+    await next().answer({ details: food("milk", { state: "low", confirmedAt: "wednesday" }) });
+    expect([tapped(), failed(), unsure()]).toEqual([[], [], []]);
+  });
+
+  test("a tap that waited is sent in the same way, and one that is stored already is not sent again", async () => {
+    store.tap(milk, "out");
     store.tap(milk, "have");
-    expect(failed()).toEqual([]);
+    await next().answer({ error: "unconfirmed" });
+    expect([tapped(), failed()]).toEqual([["milk have"], []]);
+    await next().answer({ details: food("milk", { state: "low", confirmedAt: "monday" }) });
+    await next().answer({ error: "unconfirmed" });
+    next();
+    store.retry();
+    await next().answer({ details: food("milk", { state: "have", confirmedAt: "tuesday" }) });
+    expect([tapped(), failed(), unsure(), requests]).toEqual([[], [], [], []]);
+  });
+
+  test("what the server has said since is not replaced by something older", async () => {
+    const old = food("milk", { state: "low" });
+    store.tap(milk, "out");
+    await next().answer({ details: food("milk", { state: "out" }) });
+    store.learn(old);
+    expect(shown("milk")).toMatchObject({ state: "out" });
   });
 });
 
-test("an amount is answered to whoever has said it, and tells the page", async () => {
+describe("an amount", () => {
+  test("is answered to whoever has said it, and tells the page", async () => {
+    const saving = store.save(rice, { grams: 200, seen: 500 });
+    await next().answer({ error: "stockChanged", details: food("rice", { grams: 400 }) });
+    expect(await saving).toMatchObject({ error: "stockChanged" });
+    expect(shown("rice")).toMatchObject({ grams: 400 });
+    // The sheet has said so.
+    expect(failed()).toEqual([]);
+  });
+
+  test("without an answer is kept like a tap, and can be tried again", async () => {
+    void store.save(rice, { grams: 0, seen: 500 });
+    await next().answer({ error: "unconfirmed" });
+    await next().answer({ details: food("rice", { grams: 500 }) });
+    expect([failed(), unsure()]).toEqual([["Reis 0: unconfirmed"], ["rice"]]);
+    store.retry();
+    expect(failed()).toEqual([]);
+    await next().answer({ error: "stockChanged", details: food("rice", { grams: 400 }) });
+    // Nobody else would say so now.
+    expect([failed(), unsure()]).toEqual([["Reis 0: stockChanged"], []]);
+  });
+
+  test("that turns out to be stored is no failure", async () => {
+    void store.save(rice, { grams: 300, seen: 500 });
+    await next().answer({ error: "unconfirmed" });
+    await next().answer({ details: food("rice", { grams: 300 }) });
+    expect([failed(), unsure()]).toEqual([[], []]);
+  });
+});
+
+test("whatever else is saved about a food settles what was open", async () => {
+  store.tap(milk, "out");
+  await next().answer({ error: "unconfirmed" });
+  store.settle(food("milk", { grams: 0 }));
+  expect([failed(), unsure()]).toEqual([[], []]);
+  // Without an answer to something else, it is only read again.
+  store.doubt("milk");
+  expect(unsure()).toEqual(["milk"]);
+  requests.shift();
+  await next().answer({ details: food("milk", { grams: 0 }) });
+  expect(unsure()).toEqual([]);
+});
+
+test("nobody is told once they have stopped listening", () => {
   let calls = 0;
   const stop = store.subscribe(() => calls++);
-  const saving = store.save("rice", { grams: 200, seen: 500 });
-  await requests[0]!.answer({ error: "stockChanged", details: details("rice", null) });
-  expect(await saving).toMatchObject({ error: "stockChanged" });
-  expect(store.getNews().answers.has("rice")).toBe(true);
-  expect(calls).toBe(1);
+  store.dismiss();
   stop();
   store.dismiss();
   expect(calls).toBe(1);

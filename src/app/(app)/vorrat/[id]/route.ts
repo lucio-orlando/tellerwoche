@@ -5,8 +5,7 @@ import type { ErrorCode } from "@/messages";
 import { currentMember, type MemberCtx } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { idInput } from "@/server/ids";
-import { checkAmount, getPantryFood, type PantryDetails } from "@/server/pantry";
-import { recordChange } from "@/server/stock";
+import { checkAmount, checkState, getPantryFood, type PantryDetails } from "@/server/pantry";
 import type { Said, StockAnswer } from "../stock-store";
 
 type Context = { params: Promise<{ id: string }> };
@@ -27,8 +26,8 @@ export async function GET(_request: Request, { params }: Context): Promise<Respo
 
 /** Several times what the longest number takes. */
 const MAX_BYTES = 200;
-/** `checkAmount` knows which amounts there are. */
-const saidInput = z.union([z.strictObject({ state: z.enum(STOCK_STATES) }), z.strictObject({ grams: z.number(), seen: z.number() })]);
+/** `checkAmount` and `checkState` know what the values can be. */
+const saidInput = z.union([z.strictObject({ state: z.enum(STOCK_STATES), seenAt: z.string().nullable() }), z.strictObject({ grams: z.number(), seen: z.number() })]);
 
 /**
  * Says what is there of a food. A route, as the browser can give up on it. Server actions run one after the
@@ -59,7 +58,7 @@ export async function PUT(request: Request, { params }: Context): Promise<Respon
 async function save(ctx: MemberCtx, foodId: string, said: Said): Promise<boolean> {
   try {
     if ("grams" in said) await checkAmount(ctx, { foodId, ...said });
-    else await recordChange(ctx, { reason: "check", foodId, state: said.state });
+    else await checkState(ctx, { foodId, ...said });
     return true;
   } catch (error) {
     if (error instanceof ConflictError) return false;

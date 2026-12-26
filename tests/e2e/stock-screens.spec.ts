@@ -100,6 +100,10 @@ test("the stock looks right when something is wrong, late, or was switched", asy
     await page.getByRole("searchbox").fill("milch");
     await expect(page.locator("main").getByText(t.loading)).toBeVisible();
     await check("stock-loading");
+    await page.getByRole("searchbox").fill("");
+    await openRow(page, "Milch");
+    await expect(sheet(page).getByRole("alert").first()).toBeVisible();
+    await check("stock-unconfirmed-sheet");
   });
 });
 

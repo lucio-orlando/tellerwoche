@@ -672,6 +672,8 @@ export const deCH = {
     discardTitle: "Menge verwerfen?",
     discardText: "Was du getippt hast, ist noch nicht gespeichert.",
     discard: "Verwerfen",
+    /** The same if the amount was sent, but nobody knows whether it has arrived. */
+    closeTitle: "Trotzdem schliessen?",
     /** Read aloud after a change. */
     now: "{food}: {stock}",
     unknown: "unklar",
@@ -706,9 +708,9 @@ export const deCH = {
     },
     overtaken: "Zählt nicht mehr",
     overtakenText: "Danach hat jemand nachgeschaut, und seither gilt das.",
-    noAnswer: "Keine Antwort. Prüf die Verbindung und tipp nochmals.",
-    /** Below the names of foods, after a tap on "there", "low" or "out". */
-    maybeUnsaved: "Es kam keine Antwort. Vielleicht ist es nicht gespeichert.",
+    /** At a food after that, until the stock has been read again. */
+    unconfirmed: "Letzte Angabe vielleicht nicht gespeichert",
+    changedMeanwhile: "Inzwischen hat sich etwas geändert. Jetzt gilt: {stock}.",
     signedOut: "Du bist nicht mehr angemeldet, darum ist es nicht gespeichert. Melde dich an und versuch es nochmals.",
   },
   /** For administrators. */
@@ -873,6 +875,8 @@ export const deCH = {
     twoFactorOff: "Die Zwei-Faktor-Anmeldung ist ausgeschaltet.",
   },
   errors: {
+    /** Something was sent, but nobody knows whether it was stored. */
+    unconfirmed: "Es kam keine Bestätigung. Vielleicht ist es nicht gespeichert.",
     unavailable: "Das hat gerade nicht geklappt. Versuch es später nochmals.",
     noConnection: "Die Verbindung zur App ist fehlgeschlagen. Prüfe sie und versuch es nochmals. Hilft das nicht, lade die Seite neu. Kopiere vorher, was noch nicht gespeichert ist.",
     signedOut: "Du bist nicht mehr angemeldet. Melde dich in einem neuen Tab an und schick das Formular dann nochmals ab. Was du getippt hast, bleibt hier stehen.",

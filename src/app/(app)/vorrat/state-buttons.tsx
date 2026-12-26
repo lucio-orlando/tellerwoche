@@ -5,7 +5,7 @@ import { fill } from "@/i18n/format";
 type StateButtonsProps = {
   food: string;
   state: StockState | null;
-  /** Then the state is only what somebody said long ago, and a press on it confirms it. */
+  /** Then the state is only what somebody said long ago, or may be another one by now, and a press on it confirms it. */
   isDoubtful: boolean;
   onPress: (state: StockState) => void;
 };

@@ -24,15 +24,16 @@ type FoodRowProps = {
 export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) {
   const i18n = useI18n();
   const { t } = i18n;
-  const { taps, tap } = useStock();
-  const said = taps.get(food.id)?.state;
+  const { taps, unsure, tap } = useStock();
+  const said = taps.get(food.id)?.said.state;
   const press = (state: StockState) => {
     onPress?.();
-    tap({ id: food.id, name: food.name }, state);
+    tap(food, state);
   };
   const isSimple = food.tracking === "simple";
   const isThere = !isNew && stateOfStock(food) !== "unclear";
-  const doubt = !isNew && !said && doubtText(food, i18n);
+  const isUnsure = unsure.has(food.id);
+  const doubt = !said && (isUnsure ? t.stock.unconfirmed : !isNew && doubtText(food, i18n));
   return (
     <li className="flex flex-wrap items-center">
       <button
@@ -64,7 +65,7 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
       </button>
       {isSimple && (
         <div className="px-2 py-1.5">
-          <StateButtons food={food.name} state={said ?? food.state} isDoubtful={!said && food.isDoubtful} onPress={press} />
+          <StateButtons food={food.name} state={said ?? food.state} isDoubtful={!said && (food.isDoubtful || isUnsure)} onPress={press} />
         </div>
       )}
     </li>

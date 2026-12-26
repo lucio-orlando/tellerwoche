@@ -1,15 +1,16 @@
 "use client";
 
 import { useI18n } from "@/i18n/client";
-import type { ErrorCode } from "@/messages";
+import { failureText } from "./pantry-data";
 import { useStock } from "./stock-provider";
 import { canPass } from "./stock-store";
 
-/** Says which taps are not saved, right above the navigation of a phone, until somebody has dealt with them. */
+/** Says of which foods something is not saved, or may not be, right above the navigation of a phone, until somebody has dealt with them. */
 export function StockNote() {
-  const { t } = useI18n();
-  const { failures, retry, dismiss } = useStock();
-  const reasons: Partial<Record<ErrorCode, string>> = { noConnection: t.stock.maybeUnsaved, signedOut: t.stock.signedOut };
+  const i18n = useI18n();
+  const { t } = i18n;
+  const { failures, answers, retry, dismiss } = useStock();
+  const byText = Map.groupBy(failures, (failure) => failureText(failure, answers.get(failure.food.id), i18n));
   const button = "inline-flex min-h-11 items-center rounded-control text-left font-semibold text-enamel underline underline-offset-4";
   return (
     // Always there, so that screen readers notice what appears in it.
@@ -20,12 +21,12 @@ export function StockNote() {
     >
       {failures.length > 0 && (
         <div className="pointer-events-auto max-h-[50dvh] w-full max-w-md animate-rise overflow-y-auto rounded-control border-2 border-danger bg-surface px-4 pt-3 pb-1">
-          {[...Map.groupBy(failures, ({ error }) => error)].map(([error, group]) => (
-            <p key={error} className="text-pretty">
+          {[...byText].map(([text, group]) => (
+            <p key={text} className="text-pretty">
               <strong lang="de" className="font-semibold">
                 {group.map(({ food }) => food.name).join(", ")}
               </strong>
-              : {reasons[error] ?? t.errors[error]}
+              : {text}
             </p>
           ))}
           <div className="flex flex-wrap items-center gap-x-5">

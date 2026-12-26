@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
+import type { StockState } from "@/domain/stock";
 import { useTimedAction } from "@/forms/use-timed-action";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill, formatDate } from "@/i18n/format";
@@ -14,7 +15,7 @@ import { Switch } from "@/ui/switch";
 import { type FoodState, setRegularAction, setTrackingAction, undoAction } from "./actions";
 import { AmountField } from "./amount-field";
 import { LastChanges } from "./last-changes";
-import { doubtText, problemOf, readGrams, stateOfStock, stockText, writeGrams } from "./pantry-data";
+import { doubtText, failureText, problemOf, readGrams, stateOfStock, stockText, writeGrams } from "./pantry-data";
 import { SheetAnswer } from "./sheet-answer";
 import { StateButtons } from "./state-buttons";
 import { useStock } from "./stock-provider";
@@ -32,7 +33,12 @@ type FoodSheetProps = {
 };
 
 /** Everything about the stock of one food. */
-export function FoodSheet({ opened, onClose, onSaved }: FoodSheetProps) {
+export function FoodSheet({ opened, onClose: leave, onSaved }: FoodSheetProps) {
+  const { readUnsure } = useStock();
+  const onClose = () => {
+    readUnsure();
+    leave();
+  };
   return (
     <Sheet open={opened !== null} onClose={onClose}>
       {opened && <FoodStep key={opened.id} opened={opened} onClose={onClose} onSaved={onSaved} />}
@@ -44,12 +50,15 @@ const ACTIONS = { undo: undoAction, tracking: setTrackingAction, regular: setReg
 type Act = keyof typeof ACTIONS;
 type AmountButton = "submit" | "usedUp";
 
+/** Looks inactive while something is saved, but not for the blink of an eye. Nothing is disabled, or the focus would be lost. */
+const WAITING = "transition-opacity aria-busy:pointer-events-none aria-busy:opacity-60 aria-busy:delay-200";
+
 function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> & { opened: Opened }) {
   const router = useRouter();
   const i18n = useI18n();
   const { t, locale } = i18n;
   const stock = useStock();
-  const { details, isFailed, retry, show } = useDetails(opened.id);
+  const { details, isFailed, retry } = useDetails(opened.id);
   const food = details ?? opened.food;
 
   // What somebody has typed, with the stock that they saw when they began.
@@ -68,6 +77,11 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
   const shown = draft?.typed ?? stands;
   const isUntouched = shown !== "" && shown === stands;
   const isUnsaved = isAmount && shown !== stands;
+  const failure = stock.failures.find((failure) => failure.food.id === opened.id);
+  // Then it is not known whether closing the sheet drops anything.
+  const isSent = failure?.error === "unconfirmed" && "grams" in failure.said && failure.said.grams === readGrams(shown);
+  // Nobody knew at first whether the amount had arrived, but the stock says so by now.
+  const isStoredAfterAll = answer?.state.error === "unconfirmed" && !(answer.to in ACTIONS) && !failure;
   // What to do once the typed amount may be dropped.
   const [leave, setLeave] = useState<{ go: () => void } | null>(null);
   useAskBeforeClosing(isUnsaved ? () => setLeave({ go: onClose }) : null);
@@ -80,7 +94,8 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
   const save = async (button: AmountButton, grams: number) => {
     if (isBusy) return;
     setDoing(button);
-    const { error, details } = await stock.save(opened.id, { grams, seen: draft?.seen ?? food!.grams });
+    const seen = isStoredAfterAll ? food!.grams : (draft?.seen ?? food!.grams);
+    const { error, details } = await stock.save(opened, { grams, seen });
     setDoing(null);
     if (details && !error) return onSaved(details);
     setAnswer({ to: button, state: { error, details } });
@@ -103,10 +118,13 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
   const act = async (kind: Act, fields: Record<string, string>, says: Partial<PantryFood> = {}) => {
     if (isBusy) return;
     setDoing(kind);
+    setAnswer(null);
     setPressed(says);
     const state: FoodState | "leaving" = await timed(ACTIONS[kind], { food: opened.id, ...fields });
     if (state === "leaving") return;
-    if (state.details) show(state.details);
+    // Whether something is regular says nothing about the stock, and an error leaves open what was open.
+    if (state.details) (state.error || kind === "regular" ? stock.learn : stock.settle)(state.details);
+    else if (state.error === "unconfirmed") stock.doubt(opened.id);
     // The question before has said that the amount goes.
     if (kind === "tracking" && !state.error) setDraft(null);
     setDoing(null);
@@ -114,39 +132,46 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
     setAnswer({ to: kind, state });
   };
 
+  const tap = (state: StockState) => {
+    setAnswer(null);
+    stock.tap(food!, state);
+  };
+
+  const said = stock.taps.get(opened.id)?.said.state;
+  const isUnsure = !said && stock.unsure.has(opened.id);
   const submitText = isUntouched ? t.stock.confirm : t.actions.save;
-  const failure = stock.failures.find((failure) => failure.food.id === opened.id);
   const message = messageOf();
   function messageOf() {
-    if (failure) return { error: failure.error, text: failure.error === "noConnection" ? t.stock.noAnswer : t.errors[failure.error] };
+    const error = answer?.state.error;
+    // The latest comes first, and that is an answer to one of the actions.
+    if (failure && !(answer && error && answer.to in ACTIONS)) return { error: failure.error, text: failureText(failure, food, i18n) };
     if (!answer || isBusy) return null;
     const { to, state } = answer;
-    if (!state.error) return to === "undo" ? { text: fill(t.stock.undone, { stock: stockText(state.details!, i18n) }) } : null;
-    if (state.error === "noConnection") return { error: state.error, text: t.stock.noAnswer };
+    if (!error) return to === "undo" ? { text: fill(t.stock.undone, { stock: stockText(state.details!, i18n) }) } : null;
+    if (isStoredAfterAll) return { text: fill(t.stock.now, { food: opened.name, stock: stockText(food!, i18n) }) };
     const facts = { stock: state.details ? stockText(state.details, i18n) : "", button: to === "usedUp" ? t.stock.usedUp : submitText };
-    return { error: state.error, text: fill(t.errors[state.error], facts) };
+    return { error, text: fill(t.errors[error], facts) };
   }
 
   return (
     <form onSubmit={submit} className="contents" noValidate>
       <SheetHeader title={opened.name} lang="de">
-        {food && <p className="-mt-4 text-muted">{doubtText(food, i18n) ?? checkedText(food, i18n)}</p>}
+        {food && (
+          <p className="-mt-4 text-muted">{isUnsure ? t.stock.unconfirmed : (doubtText(food, i18n) ?? checkedText(food, i18n))}</p>
+        )}
       </SheetHeader>
       <SheetBody>
         {!food && !isFailed && <LoadingState />}
         <div className="grid gap-6">
           {food &&
             (isAmount ? (
-              <AmountField food={food} typed={shown} problem={problem} field={field} onType={type} />
+              <div aria-busy={isBusy} className={WAITING}>
+                <AmountField food={food} typed={shown} problem={problem} field={field} onType={type} />
+              </div>
             ) : (
-              <StateButtons
-                food={food.name}
-                state={stock.taps.get(food.id)?.state ?? food.state}
-                isDoubtful={!stock.taps.has(food.id) && food.isDoubtful}
-                onPress={(state) => stock.tap({ id: food.id, name: food.name }, state)}
-              />
+              <StateButtons food={food.name} state={said ?? food.state} isDoubtful={!said && (food.isDoubtful || isUnsure)} onPress={tap} />
             ))}
-          <div aria-busy={isBusy} className="grid gap-6 aria-busy:pointer-events-none">
+          <div aria-busy={isBusy} className={`grid gap-6 ${WAITING}`}>
             {food && (
               <div className="grid gap-5 border-t-2 border-ground pt-5">
                 <Switch
@@ -194,9 +219,9 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
       <ConfirmDialog
         open={leave !== null}
         onOpenChange={(isOpen) => !isOpen && setLeave(null)}
-        title={t.stock.discardTitle}
-        text={t.stock.discardText}
-        confirm={t.stock.discard}
+        title={isSent ? t.stock.closeTitle : t.stock.discardTitle}
+        text={isSent ? t.errors.unconfirmed : t.stock.discardText}
+        confirm={isSent ? t.actions.close : t.stock.discard}
         tone="danger"
         onConfirm={() => leave?.go()}
       />

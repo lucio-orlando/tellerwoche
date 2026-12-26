@@ -55,13 +55,18 @@ describe("the arrangement", () => {
 });
 
 describe("answers of the server", () => {
-  const at = (time: string, item: PantryFood) => ({ ...item, readAt: `2026-12-26T${time}.000Z`, changes: [] }) satisfies PantryDetails;
+  const change = {} as PantryDetails["changes"][number];
+  const at = (time: string, item: PantryFood, changes = [change]) => ({ ...item, readAt: `2026-12-26T${time}.000Z`, changes }) satisfies PantryDetails;
   const page = "2026-12-26T12:00:00.000Z";
   const known = (...answers: PantryDetails[]) =>
     withAnswers([food("Reis"), simple("Milch", "low")], page, new Map(answers.map((one) => [one.id, one])));
 
   test("count from when the page was read, and bring foods that it does not know", () => {
     expect(known(at("12:00:01", simple("Milch", "out")), at("12:00:02", food("Mehl")))).toMatchObject([{ name: "Reis" }, { name: "Milch", state: "out" }, { name: "Mehl" }]);
+  });
+
+  test("do not bring a food that was only opened", () => {
+    expect(known(at("12:00:02", food("Mehl"), []), at("12:00:03", simple("Milch", null), []))).toMatchObject([{ name: "Reis" }, { name: "Milch", state: null }]);
   });
 
   test("give way to a page that was read later", () => {

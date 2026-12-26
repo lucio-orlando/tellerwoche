@@ -581,7 +581,7 @@ test("without a connection, nothing that was changed is lost", async ({ page }) 
   await press(sheet(page), t.plan.moreGuests);
   await page.route("**/*", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
   await press(sheet(page), t.actions.save);
-  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unavailable);
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unconfirmed);
   await expect(group(page, t.plan.guests)).toContainText("1");
   await page.unroute("**/*");
   await press(sheet(page), t.actions.save);
@@ -601,7 +601,7 @@ test("an answer that never comes keeps nobody waiting, and a new meal is there o
   });
   await press(sheet(page), t.plan.submit);
   await expect(sheet(page).getByRole("button", { name: t.plan.pending })).toBeVisible();
-  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unavailable, { timeout: 15_000 });
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unconfirmed, { timeout: 15_000 });
   expect(await db`select guests, version from planned_meal`).toEqual([{ guests: 1, version: 1 }]);
   await expect(group(page, t.plan.guests)).toContainText("1");
   await page.unroute("**/*");
@@ -618,7 +618,7 @@ test("after an answer that never came, the sheet can be closed", async ({ page }
   await dish(page).click();
   await page.route("**/*", (route) => (route.request().method() === "POST" ? undefined : route.fallback()));
   await press(group(page, t.plan.status), t.week.cooked);
-  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unavailable, { timeout: 15_000 });
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unconfirmed, { timeout: 15_000 });
   await page.goBack();
   await isClosed(page);
   await expect(page).toHaveURL(weekUrl);

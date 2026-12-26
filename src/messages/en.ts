@@ -643,6 +643,7 @@ export const en: Messages = {
     discardTitle: "Discard the amount?",
     discardText: "What you typed isn’t saved yet.",
     discard: "Discard",
+    closeTitle: "Close anyway?",
     now: "{food}: {stock}",
     unknown: "not sure",
     tracking: "What do we count?",
@@ -675,8 +676,8 @@ export const en: Messages = {
     },
     overtaken: "No longer counts",
     overtakenText: "Somebody checked after this, and that has counted since.",
-    noAnswer: "No answer. Check your connection and tap again.",
-    maybeUnsaved: "There was no answer. It may not be saved.",
+    unconfirmed: "The last entry may not be saved",
+    changedMeanwhile: "Something has changed in the meantime. Now it is: {stock}.",
     signedOut: "You are no longer signed in, so it isn’t saved. Sign in and try again.",
   },
   shopSections: {
@@ -837,6 +838,7 @@ export const en: Messages = {
     twoFactorOff: "Two-factor sign-in is off.",
   },
   errors: {
+    unconfirmed: "There was no confirmation. It may not be saved.",
     unavailable: "That didn’t work just now. Try again later.",
     noConnection: "The connection to the app failed. Check it and try again. If that doesn’t help, reload the page, but first copy anything you haven’t saved yet.",
     signedOut: "You are no longer signed in. Open a new tab to sign in, then send this form again. What you typed stays here.",

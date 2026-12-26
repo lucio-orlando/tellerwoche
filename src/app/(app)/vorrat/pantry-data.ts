@@ -8,14 +8,18 @@ import type { I18n } from "@/i18n/client";
 import { fill, formatNumber, plural } from "@/i18n/format";
 import type { Locale } from "@/i18n/locale";
 import type { PantryDetails, PantryFood } from "@/server/pantry";
+import type { Failure } from "./stock-store";
 
 // How the stock is arranged and written. Only types come from the server, so the browser can use all of it.
 
-/** The foods of a page that was read at `readAt`, with what the server has answered since. */
+/**
+ * The foods of a page that was read at `readAt`, with what the server has answered since. One that the page does
+ * not know belongs to it once there is something about it, and not because somebody has opened it.
+ */
 export function withAnswers(foods: PantryFood[], readAt: string, answers: ReadonlyMap<string, PantryDetails>): PantryFood[] {
   const known = new Map(foods.map((food) => [food.id, food]));
   for (const answer of answers.values()) {
-    if (answer.readAt >= readAt) known.set(answer.id, answer);
+    if (answer.readAt >= readAt && (known.has(answer.id) || answer.changes.length > 0)) known.set(answer.id, answer);
   }
   return [...known.values()];
 }
@@ -117,6 +121,13 @@ export function problemOf(typed: string): "wrong" | "tooMuch" | null {
   const grams = readGrams(typed);
   if (Number.isNaN(grams)) return "wrong";
   return grams > MAX_STOCK_GRAMS ? "tooMuch" : null;
+}
+
+/** Why something that was said does not count, or may not. `now` is the last that the server has said about the food. */
+export function failureText({ error }: Failure, now: PantryFood | undefined, i18n: I18n): string {
+  const { t } = i18n;
+  if (error === "stockChanged" && now) return fill(t.stock.changedMeanwhile, { stock: stockText(now, i18n) });
+  return error === "signedOut" ? t.stock.signedOut : t.errors[error];
 }
 
 /** Why somebody should look at the stock again, or null. */

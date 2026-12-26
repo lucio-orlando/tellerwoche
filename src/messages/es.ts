@@ -653,6 +653,7 @@ export const es: Messages = {
     discardTitle: "¿Descartar la cantidad?",
     discardText: "Lo que has escrito aún no está guardado.",
     discard: "Descartar",
+    closeTitle: "¿Cerrar de todos modos?",
     now: "{food}: {stock}",
     unknown: "sin confirmar",
     tracking: "¿Qué contamos?",
@@ -685,8 +686,8 @@ export const es: Messages = {
     },
     overtaken: "Ya no cuenta",
     overtakenText: "Después alguien lo revisó, y desde entonces vale eso.",
-    noAnswer: "Sin respuesta. Comprueba la conexión y vuelve a tocar.",
-    maybeUnsaved: "No ha llegado respuesta. Puede que no esté guardado.",
+    unconfirmed: "Puede que lo último no esté guardado",
+    changedMeanwhile: "Mientras tanto algo ha cambiado. Ahora queda así: {stock}.",
     signedOut: "Ya no tienes la sesión iniciada, así que no está guardado. Iníciala y vuelve a intentarlo.",
   },
   shopSections: {
@@ -847,6 +848,7 @@ export const es: Messages = {
     twoFactorOff: "La verificación en dos pasos está desactivada.",
   },
   errors: {
+    unconfirmed: "No ha llegado confirmación. Puede que no esté guardado.",
     unavailable: "No ha funcionado. Inténtalo más tarde.",
     noConnection: "Ha fallado la conexión con la app. Compruébala e inténtalo otra vez. Si no funciona, recarga la página, pero copia antes lo que aún no hayas guardado.",
     signedOut: "Ya no tienes la sesión iniciada. Iníciala en una pestaña nueva y vuelve a enviar el formulario. Lo que has escrito se queda aquí.",
