@@ -647,6 +647,8 @@ test("every reading answers the same once there is no other household any more",
     await scanPackage(anna, rice, packageGrams);
   }
   await stock.recordChange(own.anna, { reason: "check", foodId: rice, grams: 0 });
+  // Where an earlier meal of one's own would go, they have planned one already.
+  await takingOver.takeOver(foreign.anna, await weekAgain(tomorrow, { from: foreign.dish }));
   const remove = (home: Home) => db.delete(household).where(eq(household.id, home.householdId));
   const [ofOwn, ofNewcomer] = [await readEverything(own.anna, own), await readEverything(newcomer, foreign)];
   await remove(foreign);
