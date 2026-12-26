@@ -1,14 +1,13 @@
 "use client";
 
-import { X } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 import { useI18n } from "@/i18n/client";
-import type { ErrorCode } from "@/messages";
+import type { ErrorCode, Messages } from "@/messages";
+import { UndoNote } from "@/ui/undo-note";
 import type { SendChange } from "./use-weight-change";
 
-type UndoNoteProps = {
+type ChangedNoteProps = {
   text: string;
-  /** Gets the focus, as the keyboard would have to pass the whole page to get here. */
   button: RefObject<HTMLButtonElement | null>;
   onUndo: () => ReturnType<SendChange>;
   /** It is taken back, or can no longer be. `text` says which. */
@@ -16,10 +15,8 @@ type UndoNoteProps = {
   onClose: () => void;
 };
 
-const buttonClass = "pointer-events-auto min-h-11 rounded-control outline-ground";
-
-/** Says what has changed, and takes it back. It looks like the note after a week was taken over, and stays as long. */
-export function UndoNote({ text, button, onUndo, onUndone, onClose }: UndoNoteProps) {
+/** Says which weight has changed, and takes it back. */
+export function ChangedNote({ text, button, onUndo, onUndone, onClose }: ChangedNoteProps) {
   const { t } = useI18n();
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<ErrorCode | null>(null);
@@ -36,23 +33,20 @@ export function UndoNote({ text, button, onUndo, onUndone, onClose }: UndoNotePr
     else setError(answer.error);
   };
   return (
-    <div className="flex max-w-full animate-rise items-center rounded-control bg-ink py-1 pr-1 pl-3.5 font-medium text-ground">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-        <p className="py-2">{text}</p>
-        <button
-          ref={button}
-          type="button"
-          aria-disabled={isBusy || undefined}
-          onClick={() => void undo()}
-          className={`${buttonClass} underline underline-offset-4 aria-disabled:opacity-60`}
-        >
-          {t.weight.undo}
-        </button>
-        {error && <p className="basis-full pb-2 text-sm">{error === "unconfirmed" ? t.weight.undoUnconfirmed : t.errors[error]}</p>}
-      </div>
-      <button type="button" aria-label={t.actions.close} onClick={onClose} className={`${buttonClass} grid min-w-11 shrink-0 place-items-center`}>
-        <X className="size-5" aria-hidden="true" />
-      </button>
-    </div>
+    <UndoNote
+      text={text}
+      label={t.weight.undo}
+      isBusy={isBusy}
+      problem={error ? problemText(error, t) : undefined}
+      button={button}
+      onUndo={() => void undo()}
+      onClose={onClose}
+    />
   );
+}
+
+/** The usual texts speak of a form to send again, which is not what somebody has in front of them here. */
+function problemText(error: ErrorCode, t: Messages): string {
+  if (error === "unconfirmed") return t.weight.undoUnconfirmed;
+  return error === "signedOut" ? t.stock.signedOut : t.errors[error];
 }

@@ -11,10 +11,10 @@ import { fill } from "@/i18n/format";
 import { DoneNote } from "@/ui/done-note";
 import { Section } from "@/ui/section";
 import { deleteAllWeightsAction } from "./actions";
+import { ChangedNote } from "./changed-note";
 import { Course } from "./course";
 import { Entries, useFocusOnEntry, WEIGHTS_ID } from "./entries";
 import { dayText, kilos } from "./texts";
-import { UndoNote } from "./undo-note";
 import { type Change, useWeightChange } from "./use-weight-change";
 import { WeightForm } from "./weight-form";
 
@@ -53,11 +53,9 @@ export function Weights({ personId, weighings, today }: WeightsProps) {
       <Section title={t.weight.whoSees} text={t.weight.privacy}>
         <DeleteAll personId={personId} hasAny={weighings.length > 0} onDone={() => setLast(null)} />
       </Section>
-      {/* So that the end of the page can be scrolled out from under the note, however large its text is. */}
-      {last && <div className="h-24" />}
       <DoneNote text={message} onEnd={() => setMessage(undefined)}>
         {last && (
-          <UndoNote
+          <ChangedNote
             key={`${last.day} ${last.before} ${last.weight}`}
             text={textOf(last)}
             button={undoButton}
