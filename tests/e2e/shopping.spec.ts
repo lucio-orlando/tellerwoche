@@ -1,0 +1,420 @@
+import { type Browser, expect, type Page, type Route, test } from "@playwright/test";
+import { addDays, todayInZurich } from "@/domain/dates";
+import { fill, plural } from "@/i18n/format";
+import { messages } from "@/messages";
+import { getActiveList } from "@/server/shopping";
+import { APP_URL, member } from "./app";
+import { db } from "./db";
+import { signIn } from "./household";
+import { createKitchen } from "./recipes";
+import { itemNamed, itemsOf, monday, planShopping, startList, sunday, tick, write } from "./shopping";
+import { foodNamed } from "./swiss-week";
+
+test.describe.configure({ timeout: 60_000 });
+test.use({ locale: "de-CH", actionTimeout: 10_000 });
+
+const t = messages["de-CH"];
+const texts = t.shopping;
+let kitchen: Awaited<ReturnType<typeof createKitchen>>;
+
+test.beforeEach(async ({ page }) => {
+  kitchen = await createKitchen();
+  await planShopping(kitchen);
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+});
+
+const API = "**/api/shopping";
+const line = (page: Page, name: string) => page.getByRole("checkbox", { name: new RegExp(`^${name}(?!\\p{L})`, "u") });
+const group = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+const details = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`mehr zu ${name}`, "i") });
+const sheet = (page: Page) => page.getByRole("dialog");
+const alert = (page: Page) => page.locator("main").getByRole("alert");
+const openList = async (page: Page, notes: string[] = []) => {
+  await startList(kitchen.ctx, sunday, notes);
+  await page.goto("/einkauf");
+  await expect(line(page, "Lauch")).toBeVisible();
+};
+const stateOf = async (text: string) => (await itemNamed(kitchen.ctx, text)).state;
+const saved = (text: string, state: string) => expect.poll(() => stateOf(text)).toBe(state);
+/** What was booked as bought of a food and still counts, in grams. */
+const bookedOf = async (food: string) => {
+  const rows = await db`select grams from stock_change where food_id = ${await foodNamed(food)} and reason = 'bought' and voided_at is null`;
+  return rows.map(({ grams }) => Math.round(grams));
+};
+const posts = (handle: (route: Route) => Promise<void>) => (route: Route) =>
+  route.request().method() === "POST" ? handle(route) : route.fallback();
+
+test("from the plan to a full bag", async ({ page }) => {
+  await page.getByRole("link", { name: t.navigation.shopping }).click();
+  await page.getByRole("link", { name: texts.first.action }).click();
+  // One more tap is enough, without any answer.
+  await page.getByRole("button", { name: t.newList.submit }).click();
+  await expect(page).toHaveURL("/einkauf");
+  await expect(line(page, "Lauch")).toBeVisible();
+  expect((await getActiveList(kitchen.ctx))!.endDate).toBe(sunday);
+
+  const { grams } = await itemNamed(kitchen.ctx, "Lauch");
+  await line(page, "Lauch").click();
+  await expect(line(page, "Lauch")).toBeChecked();
+  await saved("Lauch", "bought");
+  expect(await bookedOf("Lauch")).toEqual([Math.round(grams!)]);
+  await expect(group(page, texts.settled).getByRole("checkbox", { name: /^Lauch/ })).toBeVisible();
+
+  // Taken back by mistake or not, it returns to where it was.
+  await line(page, "Lauch").click();
+  await saved("Lauch", "needed");
+  await expect(group(page, t.sections.gemuese_fruechte).getByRole("checkbox", { name: /^Lauch/ })).toBeVisible();
+  expect(await bookedOf("Lauch")).toEqual([]);
+});
+
+test("a larger package takes two taps, and can be corrected", async ({ page }) => {
+  await openList(page);
+  await details(page, "Kürbis").click();
+  await sheet(page).getByRole("button", { name: /^1\.5.kg$/ }).click();
+  await saved("Kürbis", "bought");
+  expect(await bookedOf("Kürbis")).toEqual([1500]);
+
+  await details(page, "Kürbis").click();
+  await sheet(page).getByLabel(texts.grams).fill("1200");
+  await sheet(page).getByRole("button", { name: texts.changeAmount }).click();
+  await expect.poll(() => bookedOf("Kürbis")).toEqual([1200]);
+
+  await details(page, "Lauch").click();
+  await sheet(page).getByLabel(texts.grams).fill("viel");
+  await sheet(page).getByRole("button", { name: texts.bought, exact: true }).click();
+  await expect(sheet(page).getByLabel(texts.grams)).toHaveAccessibleDescription(t.errors.invalidWeight);
+  await sheet(page).getByLabel(texts.grams).fill("450");
+  await sheet(page).getByRole("button", { name: texts.have }).click();
+  await saved("Lauch", "have");
+  expect(await bookedOf("Lauch")).toEqual([]);
+});
+
+test("nothing moves while somebody taps, and it does as soon as the hand rests", async ({ page }) => {
+  await openList(page);
+  const place = (name: string) => line(page, name).evaluate((element) => element.getBoundingClientRect().top + scrollY);
+  const before = await place("Lauch");
+  await line(page, "Broccoli").click();
+  await line(page, "Kartoffel").click();
+  // Also not when somebody else ticks something above.
+  await tick(kitchen.ctx, "Heidelbeere");
+  await page.waitForTimeout(1500);
+  expect(await place("Lauch")).toBe(before);
+  await expect(line(page, "Broccoli")).toBeChecked();
+  await expect.poll(() => place("Lauch"), { timeout: 10_000 }).toBeLessThan(before - 100);
+  await expect(group(page, texts.settled).getByRole("checkbox")).toHaveCount(3);
+});
+
+test("own things are written down one after the other", async ({ page }) => {
+  await openList(page);
+  await page.getByRole("button", { name: texts.add }).click();
+  const field = page.getByRole("textbox", { name: texts.add });
+  await expect(field).toBeFocused();
+  for (const thing of ["Kerzen", "Pflaster", "Zahnpasta"]) {
+    await page.keyboard.type(thing);
+    await page.keyboard.press("Enter");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("");
+    await expect(field).toBeInViewport();
+  }
+  await expect(group(page, texts.own).getByRole("checkbox")).toHaveText(["Kerzen", "Pflaster", "Zahnpasta"]);
+  await expect.poll(async () => (await itemsOf(kitchen.ctx)).some(({ text }) => text === "Zahnpasta")).toBe(true);
+  await details(page, "Pflaster").click();
+  await sheet(page).getByRole("button", { name: texts.remove }).click();
+  await expect.poll(async () => (await itemsOf(kitchen.ctx)).filter(({ origin }) => origin === "manual").map(({ text }) => text)).toEqual(["Kerzen", "Zahnpasta"]);
+});
+
+test("the keyboard stays where it was after a tick", async ({ page }) => {
+  await openList(page);
+  await line(page, "Broccoli").focus();
+  await page.keyboard.press("Space");
+  await expect(line(page, "Broccoli")).toBeChecked();
+  await expect(group(page, texts.settled)).toBeVisible();
+  await expect(line(page, "Champignon")).toBeFocused();
+});
+
+test("two people shop at once", async ({ page, browser }) => {
+  await openList(page);
+  const beat = await phoneOf(browser);
+  await beat.goto("/einkauf");
+  await line(beat, "Lauch").click();
+  await expect(line(page, "Lauch")).toBeChecked({ timeout: 8000 });
+  await expect(page.getByText(new RegExp(`^${fill(texts.boughtBy, { name: "Beat", when: "" })}`))).toBeVisible();
+  // Both take the same from the shelf in the same moment.
+  await Promise.all([line(page, "Kürbis").click(), line(beat, "Kürbis").click()]);
+  await saved("Kürbis", "bought");
+  await page.waitForTimeout(1000);
+  expect(await bookedOf("Kürbis")).toHaveLength(1);
+  // Somebody starts a new list meanwhile. What is ticked on the old one is not lost.
+  const old = await itemNamed(kitchen.ctx, "Karotte");
+  await page.route(API, (route) => (route.request().method() === "GET" ? route.abort() : route.fallback()));
+  await startList(kitchen.ctx);
+  await line(page, "Karotte").click();
+  await expect.poll(() => bookedOf("Karotte")).toEqual([Math.round(old.grams!)]);
+  await beat.context().close();
+});
+
+async function phoneOf(browser: Browser) {
+  const context = await browser.newContext({ baseURL: APP_URL, locale: "de-CH", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await signIn({ page, t }, member);
+  await expect(page).toHaveURL("/");
+  return page;
+}
+
+test("the list is only asked for while somebody can see it", async ({ page }) => {
+  await openList(page);
+  await page.waitForTimeout(500);
+  let asked = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/shopping")) asked++;
+  });
+  await page.waitForTimeout(6000);
+  expect(asked).toBeGreaterThanOrEqual(1);
+  const show = (state: string) =>
+    page.evaluate((now) => {
+      Object.defineProperty(document, "visibilityState", { value: now, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  await show("hidden");
+  asked = 0;
+  await page.waitForTimeout(6000);
+  expect(asked).toBe(0);
+  await write(kitchen.ctx, "Kerzen");
+  await show("visible");
+  await expect(line(page, "Kerzen")).toBeVisible({ timeout: 2000 });
+});
+
+test.describe("with weak reception", () => {
+  test("a tick whose answer is lost is booked once", async ({ page }) => {
+    await openList(page);
+    const sent: string[] = [];
+    let lost = 2;
+    await page.route(API, posts(async (route) => {
+      sent.push(route.request().postDataJSON().opId);
+      const answer = await route.fetch();
+      await (lost-- > 0 ? route.abort() : route.fulfill({ response: answer }));
+    }));
+    await line(page, "Kürbis").click();
+    await expect(page.getByText(texts.trouble.unreachable)).toBeVisible();
+    await expect(line(page, "Kürbis")).toBeChecked();
+    await expect(page.getByText(texts.trouble.unreachable)).toHaveCount(0);
+    expect(sent).toHaveLength(3);
+    expect(new Set(sent).size).toBe(1);
+    expect(await bookedOf("Kürbis")).toHaveLength(1);
+    await expect(line(page, "Kürbis")).toBeChecked();
+  });
+
+  test("ticks go on while an answer is late, and arrive in order", async ({ page }) => {
+    await openList(page);
+    const order: string[] = [];
+    await page.route(API, posts(async (route) => {
+      const { itemIds, state } = route.request().postDataJSON();
+      const [item] = await db`select text from shopping_item where id = ${itemIds[0]}`;
+      order.push(`${item!.text} ${state}`);
+      if (order.length === 1) await new Promise((resolve) => setTimeout(resolve, 5500));
+      await route.continue();
+    }));
+    await line(page, "Kürbis").click();
+    await line(page, "Lauch").click();
+    await line(page, "Lauch").click();
+    await expect(page.getByText(texts.trouble.slow)).toBeVisible();
+    await expect(page.getByText(plural(texts.trouble.unsaved, 3, "de-CH"))).toBeVisible();
+    await expect(line(page, "Kürbis")).toBeChecked();
+    await expect(line(page, "Lauch")).not.toBeChecked();
+    await expect(page.getByText(texts.trouble.slow)).toHaveCount(0);
+    expect(order).toEqual(["Kürbis bought", "Lauch bought", "Lauch needed"]);
+    expect(await stateOf("Lauch")).toBe("needed");
+  });
+
+  test("a tick that the server cannot take is taken back, and says so", async ({ page }) => {
+    await openList(page);
+    await page.route(API, posts((route) => route.fulfill({ status: 500, json: { error: "unavailable" } })));
+    await line(page, "Kürbis").click();
+    await expect(line(page, "Kürbis")).toBeChecked();
+    await expect(alert(page)).toContainText(`Kürbis: ${t.errors.unavailable}`, { timeout: 10_000 });
+    await expect(line(page, "Kürbis")).not.toBeChecked();
+    await page.unroute(API);
+    await page.getByRole("button", { name: t.actions.dismiss }).click();
+    await expect(page.getByText(t.errors.unavailable)).toHaveCount(0);
+    await line(page, "Kürbis").click();
+    await saved("Kürbis", "bought");
+  });
+
+  test("a tick that no longer fits says why", async ({ page }) => {
+    await openList(page, ["Kerzen"]);
+    await page.route(API, (route) => (route.request().method() === "GET" ? route.abort() : route.fallback()));
+    await db`delete from shopping_item where text = 'Kerzen'`;
+    await line(page, "Kerzen").click();
+    await expect(alert(page)).toContainText(`Kerzen: ${texts.refusals.gone}`);
+    await expect(line(page, "Kerzen")).toHaveCount(0, { timeout: 8000 });
+  });
+
+  test("what waits goes along to other pages, and is sent once there is reception", async ({ page }) => {
+    await openList(page);
+    await page.getByRole("link", { name: t.navigation.week }).click();
+    await expect(page).toHaveURL("/");
+    await page.getByRole("link", { name: t.navigation.shopping }).click();
+    await expect(line(page, "Kürbis")).toBeVisible();
+    await page.route(API, (route) => route.abort());
+    await line(page, "Kürbis").click();
+    await line(page, "Lauch").click();
+    await expect(page.getByText(plural(texts.trouble.unsaved, 2, "de-CH"))).toBeVisible();
+    await page.getByRole("link", { name: t.navigation.recipes }).click();
+    await expect(page).toHaveURL("/rezepte");
+    await expect(page.getByText(plural(texts.trouble.unsaved, 2, "de-CH"))).toBeVisible();
+    await page.unroute(API);
+    await page.getByRole("button", { name: texts.trouble.retry }).click();
+    await saved("Lauch", "bought");
+    await saved("Kürbis", "bought");
+    await expect(page.getByText(texts.trouble.unreachable)).toHaveCount(0);
+  });
+
+  test("leaving the app with unsaved ticks asks first", async ({ page }) => {
+    await openList(page);
+    await page.route(API, (route) => route.abort());
+    await line(page, "Kürbis").click();
+    await expect(page.getByText(texts.trouble.unreachable)).toBeVisible();
+    const asked = page.waitForEvent("dialog");
+    void page.reload().catch(() => {});
+    const dialog = await asked;
+    expect(dialog.type()).toBe("beforeunload");
+    await dialog.dismiss();
+    await expect(line(page, "Kürbis")).toBeChecked();
+  });
+
+  test("whoever was signed out meanwhile signs in beside it and loses nothing", async ({ page }) => {
+    await openList(page);
+    await db`delete from session`;
+    await page.context().clearCookies({ name: /access_token/ });
+    await line(page, "Kürbis").click();
+    await expect(page.getByText(texts.trouble.signedOut)).toBeVisible();
+    await expect(line(page, "Kürbis")).toBeChecked();
+    const opening = page.waitForEvent("popup");
+    await page.getByRole("link", { name: t.login.newTab }).click();
+    const beside = await opening;
+    await signIn({ page: beside, t });
+    await expect(beside).toHaveURL("/");
+    await beside.close();
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await saved("Kürbis", "bought");
+    await expect(page.getByText(texts.trouble.signedOut)).toHaveCount(0);
+  });
+
+  test("a tick survives that the answer with the renewed session is lost", async ({ page }) => {
+    await openList(page);
+    const context = page.context();
+    await context.clearCookies({ name: /access_token/ });
+    const before = await context.cookies();
+    let lost = 1;
+    await page.route(API, posts(async (route) => {
+      const answer = await route.fetch();
+      if (lost-- <= 0) return route.fulfill({ response: answer });
+      // The browser has never seen the new cookies.
+      await context.clearCookies();
+      await context.addCookies(before);
+      await route.abort();
+    }));
+    await line(page, "Kürbis").click();
+    await saved("Kürbis", "bought");
+    await expect(page.getByText(texts.trouble.unreachable)).toHaveCount(0);
+    expect(await bookedOf("Kürbis")).toHaveLength(1);
+    await expect(line(page, "Kürbis")).toBeChecked();
+  });
+});
+
+test("the list grows with the plan, and what is bought stays bought", async ({ page }) => {
+  await startList(kitchen.ctx, addDays(sunday, -2));
+  await page.goto("/einkauf");
+  await line(page, "Zwiebel").click();
+  await saved("Zwiebel", "bought");
+  await expect(line(page, "Karotte")).toHaveCount(0);
+  await page.getByRole("button", { name: /verlängern/ }).click();
+  await expect(line(page, "Karotte")).toBeVisible();
+  expect((await getActiveList(kitchen.ctx))!.endDate).toBe(sunday);
+  const onions = page.getByRole("checkbox", { name: /^Zwiebel/ });
+  await expect(onions).toHaveCount(2);
+  await expect(onions.first()).toContainText(texts.extra);
+  await expect(onions.first()).not.toBeChecked();
+  await expect(onions.last()).toBeChecked();
+
+  await page.getByRole("button", { name: texts.changeLastDay }).click();
+  await sheet(page).getByRole("radio", { name: /Donnerstag/ }).check({ force: true });
+  await sheet(page).getByRole("button", { name: t.actions.save }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(line(page, "Karotte")).toHaveCount(0);
+  expect((await getActiveList(kitchen.ctx))!.endDate).toBe(addDays(monday, 3));
+});
+
+test.describe("before a new list", () => {
+  const say = (page: Page, food: string, answer: string) =>
+    page.getByRole("group", { name: food, exact: true }).getByRole("button", { name: answer, exact: true }).click();
+
+  test("what is still there is asked, and does not go on it", async ({ page }) => {
+    await page.goto("/einkauf/check");
+    await say(page, "Lauch", t.newList.enough);
+    await say(page, "Kartoffel", t.newList.some);
+    await page.getByLabel(t.newList.howMuch).fill("100");
+    await say(page, "Apfel", t.newList.none);
+    await page.getByRole("button", { name: t.newList.submit }).click();
+    await expect(page).toHaveURL("/einkauf");
+    await expect(line(page, "Apfel")).toBeVisible();
+    await expect(line(page, "Lauch")).toHaveCount(0);
+    const [stock] = await db`select grams from stock_change where food_id = ${await foodNamed("Kartoffel")} order by seq desc limit 1`;
+    expect(stock!.grams).toBe(100);
+    await expect(line(page, "Kartoffel")).not.toContainText("nachschauen");
+  });
+
+  test("an earlier last day asks less, and an answer stays", async ({ page }) => {
+    await page.goto("/einkauf/check");
+    await say(page, "Kürbis", t.newList.none);
+    await expect(page.getByRole("group", { name: "Karotte" })).toBeAttached();
+    await page.getByRole("radio", { name: /Dienstag/ }).check({ force: true });
+    await expect(page.getByRole("group", { name: "Karotte" })).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Kürbis" }).getByRole("button", { pressed: true })).toHaveText(t.newList.none);
+    await page.getByRole("button", { name: t.newList.submit }).click();
+    await expect(page).toHaveURL("/einkauf");
+    expect((await getActiveList(kitchen.ctx))!.endDate).toBe(addDays(monday, 1));
+  });
+
+  test("an answer that could not be saved says so, and does not stand in the way", async ({ page }) => {
+    await page.goto("/einkauf/check");
+    await page.context().setOffline(true);
+    await say(page, "Lauch", t.newList.enough);
+    await expect(alert(page)).toHaveText(texts.notSaved);
+    await expect(page.getByRole("group", { name: "Lauch" }).getByRole("button", { pressed: true })).toHaveCount(0);
+    await page.context().setOffline(false);
+    await page.getByRole("button", { name: t.newList.submit }).click();
+    await expect(alert(page)).toHaveText(texts.notSaved);
+    await page.getByRole("button", { name: t.newList.submit }).click();
+    await expect(page).toHaveURL("/einkauf");
+    await expect(line(page, "Lauch")).toBeVisible();
+  });
+
+  test("open notes move along, and the old list can be looked at", async ({ page }) => {
+    await openList(page, ["Kerzen"]);
+    await line(page, "Kürbis").click();
+    await saved("Kürbis", "bought");
+    await page.getByRole("link", { name: texts.newList }).click();
+    await expect(page.getByRole("switch", { name: t.newList.carryOver })).toBeChecked();
+    await page.getByRole("button", { name: t.newList.submit }).click();
+    await expect(page).toHaveURL("/einkauf");
+    await expect(line(page, "Kerzen")).toBeVisible();
+    await expect(line(page, "Kürbis")).toHaveCount(0);
+    await page.getByRole("link", { name: texts.earlier }).click();
+    await expect(page.getByRole("heading", { name: texts.earlier })).toBeVisible();
+    await page.locator("main li a").click();
+    await expect(page.getByRole("region", { name: texts.closed.bought, exact: true })).toContainText("Kürbis");
+    await expect(page.locator("main").getByRole("checkbox")).toHaveCount(0);
+  });
+});
+
+test("an ended list says so and leads to the next one", async ({ page }) => {
+  await startList(kitchen.ctx, addDays(todayInZurich(), 0));
+  await db`update shopping_list set start_date = start_date - 9, end_date = end_date - 2`;
+  await page.goto("/einkauf");
+  await expect(page.getByRole("heading", { name: /^Diese Liste ging bis/ })).toBeVisible();
+  await expect(page.getByText(texts.done.title)).toHaveCount(0);
+  await page.locator("main").getByRole("link", { name: texts.newList }).first().click();
+  await expect(page).toHaveURL(/check/);
+});
