@@ -14,13 +14,15 @@ type ConfirmDialogProps = {
   text: string;
   /** Names the action, such as "Remove person". */
   confirm: string;
+  /** What to do instead, if that is more than to cancel. */
+  cancel?: string;
   /** "danger" where something is lost, "primary" where it is only worth a second thought. */
   tone: "danger" | "primary";
   onConfirm: () => void;
 };
 
 /** Asks before something that cannot simply be undone. A tap beside it does not close it. */
-export function ConfirmDialog({ open, onOpenChange, title, text, confirm, tone, onConfirm }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, onOpenChange, title, text, confirm, cancel, tone, onConfirm }: ConfirmDialogProps) {
   const { t } = useI18n();
   const returnFocus = useReturnFocus(open);
   useQuestion(open, () => onOpenChange(false));
@@ -38,7 +40,7 @@ export function ConfirmDialog({ open, onOpenChange, title, text, confirm, tone, 
               </Button>
             </AlertDialog.Action>
             <AlertDialog.Cancel asChild>
-              <Button variant="secondary">{t.actions.cancel}</Button>
+              <Button variant="secondary">{cancel ?? t.actions.cancel}</Button>
             </AlertDialog.Cancel>
           </div>
         </AlertDialog.Content>

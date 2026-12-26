@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { GET, POST } from "@/app/api/shopping/route";
+import { PERSON_HEADER } from "@/app/api/shopping/person-header";
 import { addDays, todayInZurich } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
 import { createList } from "@/server/shopping";
@@ -24,9 +25,14 @@ beforeEach(async () => {
 });
 
 const answerOf = async (response: Response) => [response.status, await response.json()];
-const read = (by = browser) => by.run(GET).then(answerOf);
-const send = (body: string, by = browser, headers: Record<string, string> = { "content-length": String(body.length) }) =>
-  by.run(() => POST(new Request("http://localhost:3000/api/shopping", { method: "POST", body, headers }))).then(answerOf);
+const URL = "http://localhost:3000/api/shopping";
+/** `person` is for whom the page was made. */
+const read = (by = browser, person = anna.personId) =>
+  by.run(() => GET(new Request(URL, { headers: { [PERSON_HEADER]: person } }))).then(answerOf);
+const send = (
+  body: string,
+  { by = browser, person = anna.personId, headers = { "content-length": String(body.length) } as Record<string, string> } = {},
+) => by.run(() => POST(new Request(URL, { method: "POST", body, headers: { ...headers, [PERSON_HEADER]: person } }))).then(answerOf);
 const start = () => createList(anna, { endDate: addDays(todayInZurich(), 3), carryOver: true, replaces: null });
 const adding = (listId: string, text = "Kerzen"): ItemOp => ({
   kind: "add_manual", opId: crypto.randomUUID(), itemId: crypto.randomUUID(), at: new Date().toISOString(), listId, text,
@@ -53,13 +59,24 @@ test("what cannot be read or is far too long is refused", async () => {
   expect(await send(JSON.stringify(adding(listId, "x".repeat(201))))).toEqual([400, { error: "invalidText" }]);
   expect(await send(JSON.stringify(adding(listId, "x".repeat(60_000))))).toEqual([413, { error: "invalidInput" }]);
   // Nobody knows how long it is.
-  expect(await send(JSON.stringify(adding(listId)), browser, {})).toEqual([413, { error: "invalidInput" }]);
+  expect(await send(JSON.stringify(adding(listId)), { headers: {} })).toEqual([413, { error: "invalidInput" }]);
   expect(await read()).toMatchObject([200, { items: [] }]);
 });
 
 test("nobody gets anything without being signed in", async () => {
   const op = adding(await start());
   expect(await read(new Browser())).toEqual([401, null]);
-  expect(await send(JSON.stringify(op), new Browser())).toEqual([401, null]);
+  expect(await send(JSON.stringify(op), { by: new Browser() })).toEqual([401, null]);
   expect(await read()).toMatchObject([200, { items: [] }]);
+});
+
+test("what somebody has ticked is not booked under the name of whoever signs in after them", async () => {
+  const op = JSON.stringify(adding(await start()));
+  const beat = { person: crypto.randomUUID() };
+  expect(await send(op, beat)).toEqual([409, null]);
+  expect(await read(browser, beat.person)).toEqual([409, null]);
+  expect(await send(op, { person: "" })).toEqual([409, null]);
+  expect(await read()).toMatchObject([200, { items: [] }]);
+  // The same request counts once the right person is back.
+  expect(await send(op)).toMatchObject([200, { result: "applied" }]);
 });

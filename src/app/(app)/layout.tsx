@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const ctx = await requireMember();
   const { t } = await getI18n();
   return (
-    <ShoppingProvider>
+    <ShoppingProvider key={ctx.personId} personId={ctx.personId}>
       {/* Isolated, so that dialogs beside it lie above everything in it. */}
       <div className="group/app isolate flex min-h-dvh flex-col wide:flex-row">
         {/* For keyboards: it appears with the focus and passes the navigation. */}

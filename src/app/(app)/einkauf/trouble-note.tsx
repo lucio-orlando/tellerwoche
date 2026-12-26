@@ -1,6 +1,6 @@
 "use client";
 
-import { CloudOff, Hourglass, LogIn } from "lucide-react";
+import { CloudOff, Hourglass, LogIn, UserRound } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
@@ -9,7 +9,7 @@ import { useShoppingStore } from "./shopping-provider";
 import type { Refusal, Trouble } from "./shopping-store";
 import { amountText } from "./texts";
 
-const ICONS = { slow: Hourglass, unreachable: CloudOff, signedOut: LogIn } satisfies Record<Trouble, unknown>;
+const ICONS = { slow: Hourglass, unreachable: CloudOff, signedOut: LogIn, otherPerson: UserRound } satisfies Record<Trouble, unknown>;
 
 /** Stands right above the navigation of a phone, and says what is not saved yet and why, and which changes were refused. */
 export function TroubleNote() {
@@ -36,7 +36,7 @@ export function TroubleNote() {
   return (
     <div
       data-note={trouble || refusals.length > 0 || undefined}
-      className="pointer-events-none absolute inset-x-0 bottom-full grid max-h-[50dvh] justify-items-center gap-2 overflow-y-auto px-3 pb-3 wide:fixed wide:bottom-0 wide:left-60 wide:pb-6"
+      className="@container pointer-events-none absolute inset-x-0 bottom-full grid max-h-[50dvh] justify-items-center gap-2 overflow-y-auto px-3 pb-3 wide:fixed wide:bottom-0 wide:left-60 wide:pb-6"
     >
       {/* Always there, so that screen readers notice what appears in them. */}
       <div role="alert" className="contents">
@@ -44,8 +44,11 @@ export function TroubleNote() {
           <div className="pointer-events-auto grid w-full max-w-md animate-rise gap-1 rounded-control border-2 border-danger bg-surface px-4 pt-3 pb-1">
             {refusals.map((refusal, index) => (
               <div key={index} className="flex flex-wrap items-center gap-x-4">
-                <p className="grow">
-                  <strong lang="de">{refusal.text}</strong>: {why(refusal)}
+                <p className="grow basis-60">
+                  <strong lang="de" className="block">
+                    {refusal.text}
+                  </strong>
+                  {why(refusal)}
                 </p>
                 {refusal.booked && (
                   <button type="button" onClick={() => change(refusal.booked!.id)} className={`${button} text-enamel outline-enamel`}>
@@ -64,10 +67,11 @@ export function TroubleNote() {
         {trouble && Icon && (
           <div className="pointer-events-auto flex w-full max-w-md animate-rise flex-wrap items-center justify-between gap-x-4 rounded-control bg-ink px-4 py-1.5 text-ground">
             <p className="flex min-w-0 grow basis-72 items-start gap-2.5 py-1">
-              <Icon className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+              <Icon className="mt-0.5 size-5 shrink-0 @max-[15rem]:hidden" aria-hidden="true" />
               <span>
-                <strong className="font-semibold">{texts[trouble]}</strong> {unsaved > 0 ? plural(texts.unsaved, unsaved, locale) : trouble === "unreachable" && texts.old}{" "}
-                {unsaved > 0 && trouble === "unreachable" && texts.keepOpen}
+                <strong className="font-semibold">{texts[trouble]}</strong> {unsaved > 0 && plural(texts.unsaved, unsaved, locale)}{" "}
+                {/* With large text, this would leave little of the list. */}
+                {trouble === "unreachable" && <span className="@max-[15rem]:hidden">{unsaved > 0 ? texts.keepOpen : texts.old}</span>}
               </span>
             </p>
             {trouble === "unreachable" && (
@@ -75,7 +79,12 @@ export function TroubleNote() {
                 {texts.retry}
               </button>
             )}
-            {trouble === "signedOut" && (
+            {trouble === "otherPerson" && unsaved === 0 && (
+              <button type="button" onClick={() => location.reload()} className={button}>
+                {texts.reload}
+              </button>
+            )}
+            {(trouble === "signedOut" || (trouble === "otherPerson" && unsaved > 0)) && (
               // What is not saved would be gone with this page.
               <a href="/login" {...(unsaved > 0 && { target: "_blank", rel: "noopener" })} className={`${button} flex items-center`}>
                 {unsaved > 0 ? t.login.newTab : t.actions.toLogin}

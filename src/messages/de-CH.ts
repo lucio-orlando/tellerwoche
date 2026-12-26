@@ -232,15 +232,24 @@ export const deCH = {
       slow: "Die Verbindung ist langsam.",
       unreachable: "Keine Verbindung.",
       signedOut: "Du bist nicht mehr angemeldet.",
+      otherPerson: "Jetzt ist jemand anderes angemeldet.",
       unsaved: { one: "{count} Änderung ist noch nicht gespeichert.", other: "{count} Änderungen sind noch nicht gespeichert." },
       keepOpen: "Lass die App offen, dann geht es von selbst weiter.",
       old: "Die Liste ist vielleicht nicht auf dem neusten Stand.",
       retry: "Jetzt versuchen",
+      reload: "Neu laden",
+    },
+    /** Before somebody signs out whose changes have not reached the server. */
+    leaving: {
+      title: { one: "{count} Änderung ist noch nicht gespeichert", other: "{count} Änderungen sind noch nicht gespeichert" },
+      text: "Wenn du dich jetzt abmeldest, geht verloren, was du zuletzt auf der Einkaufsliste geändert hast.",
+      wait: "Warten",
+      confirm: "Trotzdem abmelden",
     },
     /** Why a change is not on the list, after its name. */
     refusals: {
       gone: "Das steht nicht mehr auf der Liste.",
-      not_needed: "Es gibt eine neue Liste. Dort ist das schon abgehakt oder nicht mehr nötig.",
+      not_needed: "Nicht eingetragen: Es gibt eine neue Liste. Ist dort noch etwas davon offen, hake es dort ab.",
       list_closed: "Es gibt eine neue Liste. Nimm es dort zurück.",
       grams: "Diese Menge geht nicht. Schau nochmals auf die Liste.",
       from_plan: "Das kommt aus dem Plan und lässt sich nicht löschen.",

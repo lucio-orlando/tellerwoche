@@ -192,6 +192,49 @@ describe("a tick", () => {
   });
 });
 
+describe("a tap on a line", () => {
+  const tap = (id: string) => store.toggle({ ...item(id), itemIds: [id] });
+  const giveUp = async () => {
+    store.stop();
+    fake.sent.at(-1)!.fail(LOST);
+    await settle();
+  };
+
+  test("ticks it, or takes the tick back", async () => {
+    tap("reis");
+    tap("mehl");
+    tap("mehl");
+    expect(fake.sent[0]!.op).toMatchObject({ itemIds: ["reis"], state: "bought", grams: 200 });
+    expect(states()).toEqual(["reis bought 200", "mehl needed 200"]);
+    expect(store.getState().unsaved).toBe(3);
+    await giveUp();
+  });
+
+  test("right after somebody else has changed it means what stood there before", async () => {
+    store.read();
+    fake.reads[0]!.answer(listOf([bought("reis"), itemOf("mehl")]));
+    await vi.advanceTimersByTimeAsync(150);
+    tap("reis");
+    expect(store.getState().unsaved).toBe(0);
+    expect(states()).toEqual(["reis bought 200", "mehl needed 200"]);
+    tap("mehl");
+    expect(states()).toEqual(["reis bought 200", "mehl bought 200"]);
+    await vi.advanceTimersByTimeAsync(1000);
+    tap("reis");
+    expect(states()).toEqual(["reis needed 200", "mehl bought 200"]);
+    await giveUp();
+  });
+
+  test("is taken back at once if it was a mistake, also when the answer has just come", async () => {
+    tap("reis");
+    fake.sent[0]!.answer(applied(bought("reis"), itemOf("mehl")));
+    await settle();
+    tap("reis");
+    expect(states()).toEqual(["reis needed 200", "mehl needed 200"]);
+    await giveUp();
+  });
+});
+
 describe("own items", () => {
   test("appear at once at the end, and only once", async () => {
     store.add("Kerzen");
@@ -312,6 +355,43 @@ describe("without an answer", () => {
     await settle();
   });
 
+  test("somebody else at the same phone does not get the ticks, and the right person does", async () => {
+    tick("reis");
+    fake.sent[0]!.fail(new ServerProblem("otherPerson"));
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(fake.sent).toHaveLength(1);
+    expect(store.getState()).toMatchObject({ unsaved: 1, trouble: "otherPerson", refusals: [] });
+    store.wake();
+    await settle();
+    fake.sent[1]!.answer(applied(bought("reis")));
+    await settle();
+    expect(store.getState()).toMatchObject({ unsaved: 0, trouble: null });
+  });
+
+  test("whoever gives the ticks up hears no more of them", async () => {
+    tick("reis");
+    tick("mehl");
+    fake.sent[0]!.fail(LOST);
+    await settle();
+    store.stop();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fake.sent).toHaveLength(1);
+    expect(store.getState()).toMatchObject({ unsaved: 0, trouble: null });
+    expect(states()).toEqual(["reis needed 200", "mehl needed 200"]);
+  });
+
+  test("a tick that is given up on its way can still arrive, but is not sent again", async () => {
+    for (const end of ["answer", "fail"] as const) {
+      tick("reis");
+      store.stop();
+      if (end === "answer") fake.sent.at(-1)!.answer(applied(bought("reis"), itemOf("mehl")));
+      else fake.sent.at(-1)!.fail(LOST);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(store.getState()).toMatchObject({ unsaved: 0, trouble: null });
+    }
+    expect(fake.sent).toHaveLength(2);
+  });
+
   test("lost requests are no failures of the server, however many there are", async () => {
     tick("reis");
     await failWith(LOST, LOST, FAILED, LOST, FAILED, LOST);
@@ -400,6 +480,52 @@ describe("reading again", () => {
     fake.reads.at(-1)!.fail(new ServerProblem("signedOut"));
     await settle();
     expect(store.getState().trouble).toBe("signedOut");
+  });
+
+  test("troubles nobody who has left the list and waits for nothing", async () => {
+    for (const problem of [LOST, new ServerProblem("signedOut")]) {
+      for (let i = 0; i < 2; i++) {
+        store.read();
+        fake.reads.at(-1)!.fail(problem);
+        await settle();
+      }
+      expect(store.getState().trouble).not.toBeNull();
+      store.leave();
+      expect(store.getState().trouble).toBeNull();
+      store.enter(listOf([itemOf("reis")]));
+    }
+    store.read();
+    store.leave();
+    fake.reads.at(-1)!.fail(new ServerProblem("signedOut"));
+    await settle();
+    expect(store.getState().trouble).toBeNull();
+    // One lost request is still nothing after coming back.
+    store.enter(listOf([itemOf("reis")]));
+    store.read();
+    fake.reads.at(-1)!.fail(LOST);
+    await settle();
+    expect(store.getState().trouble).toBeNull();
+  });
+
+  test("leaving with ticks that wait keeps saying so", async () => {
+    tick("reis");
+    fake.sent[0]!.fail(LOST);
+    await settle();
+    store.leave();
+    expect(store.getState()).toMatchObject({ unsaved: 1, trouble: "unreachable" });
+    store.stop();
+  });
+
+  test("never brings back what was there before the page came anew", async () => {
+    store.read();
+    store.enter(listOf([itemOf("reis")], { endDate: "2027-01-05" }));
+    store.read();
+    expect(fake.reads).toHaveLength(2);
+    fake.reads[1]!.answer(listOf([itemOf("reis")], { endDate: "2027-01-05" }));
+    await settle();
+    fake.reads[0]!.answer(listOf([itemOf("reis")], { endDate: "2027-01-03" }));
+    await settle();
+    expect(store.getState().list!.endDate).toBe("2027-01-05");
   });
 
   test("goes on with the ticks if there are any", async () => {

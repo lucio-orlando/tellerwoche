@@ -35,11 +35,7 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
   const { opened } = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const field = useRef<HTMLInputElement>(null);
 
-  const toggle = (row: Row) => {
-    if (row.state === "needed") store.setState(row, "bought", row.grams);
-    else store.setState(row, "needed", null);
-  };
-  const lines = { meals: list.meals, rowOf, isLeaving, onToggle: toggle, onOpen: ({ id }: Row) => store.open(id) };
+  const lines = { meals: list.meals, rowOf, isLeaving, onToggle: store.toggle, onOpen: ({ id }: Row) => store.open(id) };
   const isEverythingSettled = layout.open.length === 0;
   const own = layout.open.find(({ key }) => key === "own");
 

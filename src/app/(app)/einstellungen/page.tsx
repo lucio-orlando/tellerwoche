@@ -7,10 +7,9 @@ import { getAiUsage } from "@/server/ai/usage";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { getTwoFactor } from "@/server/two-factor";
-import { Button } from "@/ui/button";
 import { List, ListRow } from "@/ui/list";
 import { PageHeader } from "@/ui/page-header";
-import { signOutAction } from "../actions";
+import { SignOut } from "./sign-out";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.settings.title });
 
@@ -50,11 +49,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <ListRow href="/einstellungen/aktivitaet" icon={History} title={t.activity.title} />
         </Group>
         <FoodSource {...t.foodSource} />
-        <form action={signOutAction} className="grid">
-          <Button type="submit" variant="secondary">
-            {t.actions.signOut}
-          </Button>
-        </form>
+        <SignOut />
       </div>
     </>
   );

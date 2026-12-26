@@ -2,22 +2,36 @@
 
 import { createContext, type ReactNode, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import type { ListView } from "@/server/shopping";
-import { listServer } from "./list-server";
+import { listServerFor } from "./list-server";
 import { createShoppingStore, type ShoppingStore } from "./shopping-store";
 
 const POLL_MS = 5000;
+
+/**
+ * By person, as long as the app is open. Whoever comes back through the login still has what was waiting then,
+ * and whoever else signs in has nothing to do with it.
+ */
+const stores = new Map<string, ShoppingStore>();
+
+function storeOf(personId: string): ShoppingStore {
+  const store = stores.get(personId) ?? createShoppingStore(listServerFor(personId));
+  // A server has many people, and draws each page anew.
+  if (typeof window !== "undefined") stores.set(personId, store);
+  return store;
+}
 
 const StoreContext = createContext<ShoppingStore | null>(null);
 
 /**
  * Around the whole app, so that ticks still reach the server when somebody goes on to another page. If they do
- * not, `TroubleNote` says so there as well.
+ * not, `TroubleNote` says so there as well. Give it the person as its key too.
  */
-export function ShoppingProvider({ children }: { children: ReactNode }) {
-  const [store] = useState(() => createShoppingStore(listServer));
+export function ShoppingProvider({ personId, children }: { personId: string; children: ReactNode }) {
+  const [store] = useState(() => storeOf(personId));
   const { unsaved } = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const hasUnsaved = unsaved > 0;
   useEffect(() => {
+    store.wake();
     const wake = () => document.visibilityState === "visible" && store.wake();
     addEventListener("online", wake);
     addEventListener("pageshow", wake);
