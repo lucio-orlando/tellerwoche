@@ -20,7 +20,7 @@ export function Sheet({ open, onClose, children }: SheetProps) {
   return (
     <Radix.Root open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <Radix.Portal>
-        <Radix.Overlay className={`${overlayClass} z-30`} />
+        <Radix.Overlay className={overlayClass} />
         <Radix.Content
           ref={useAboveKeyboard()}
           aria-describedby={undefined}
@@ -31,7 +31,7 @@ export function Sheet({ open, onClose, children }: SheetProps) {
             (event.currentTarget as HTMLElement).focus();
           }}
           onCloseAutoFocus={returnFocus}
-          className="fixed inset-x-0 bottom-(--keyboard,0px) z-30 mx-auto flex h-[calc(100dvh-var(--keyboard,0px)-max(0.75rem,env(safe-area-inset-top)))] animate-rise flex-col overflow-hidden rounded-t-card bg-surface outline-none wide:inset-y-0 wide:my-auto wide:h-[min(46rem,calc(100dvh-3rem))] wide:max-w-lg wide:rounded-card"
+          className="fixed inset-x-0 bottom-(--keyboard,0px) mx-auto flex h-[calc(100dvh-var(--keyboard,0px)-max(0.75rem,env(safe-area-inset-top)))] animate-rise flex-col overflow-hidden rounded-t-card bg-surface outline-none wide:inset-y-0 wide:my-auto wide:h-[min(46rem,calc(100dvh-3rem))] wide:max-w-lg wide:rounded-card"
         >
           {children}
         </Radix.Content>

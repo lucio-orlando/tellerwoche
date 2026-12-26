@@ -5,7 +5,7 @@ import { type ReactNode, useId, useState } from "react";
 import { addDays, daysOf, mondayOf } from "@/domain/dates";
 import { SLOTS } from "@/domain/meal";
 import { useI18n } from "@/i18n/client";
-import { formatDate, formatDateRange } from "@/i18n/format";
+import { formatDate, formatDays } from "@/i18n/format";
 import type { When } from "./draft";
 import { dateOf } from "./week-data";
 
@@ -43,7 +43,7 @@ export function DayField({ when, today, onChange }: FieldProps & { today: string
           <ChevronLeft className="size-5" aria-hidden="true" />
         </button>
         <p aria-live="polite" className="font-medium">
-          {formatDateRange(dateOf(monday), dateOf(sunday), locale, { day: "numeric", month: "long" })}
+          {formatDays(dateOf(monday), dateOf(sunday), locale, "long")}
         </p>
         <button type="button" onClick={() => move(7)} aria-label={t.plan.laterDays} className={arrow}>
           <ChevronRight className="size-5" aria-hidden="true" />

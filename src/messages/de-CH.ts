@@ -135,7 +135,6 @@ export const deCH = {
     },
     /** Shown for a moment after a change. */
     done: { planned: "Eingeplant: {when}", saved: "Gespeichert: {when}", removed: "Gelöscht: {title}" },
-    whenShort: "{day}, {slot}",
   },
   notFound: {
     title: "Seite nicht gefunden",

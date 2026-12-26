@@ -28,7 +28,7 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
         <p className="text-sm text-muted week:text-base">
           <span className="block week:hidden">{shortRange}</span>
           <span className="hidden week:block">{range}</span>
-          <span className="block">{plural(t.week.planned, count, locale)}</span>
+          {count > 0 && <span className="block">{plural(t.week.planned, count, locale)}</span>}
         </p>
       </div>
       <nav aria-label={t.week.change} className="flex shrink-0 divide-x-2 divide-rim overflow-hidden rounded-control border-2 border-rim bg-surface text-enamel">

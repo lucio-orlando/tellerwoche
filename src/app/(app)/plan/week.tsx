@@ -2,12 +2,11 @@
 
 import { CookingPot, Plus } from "lucide-react";
 import Link from "next/link";
-import { useLayoutEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { SLOTS } from "@/domain/meal";
 import { useI18n } from "@/i18n/client";
 import { Button, buttonClass } from "@/ui/button";
 import { Card } from "@/ui/card";
-import { EmptyState } from "@/ui/empty-state";
 import { DayPanel } from "./day-panel";
 import { PlannerProvider, usePlanner } from "./planner";
 import { useFreshWeek } from "./use-fresh-week";
@@ -28,15 +27,17 @@ export function Week({ week }: { week: WeekData }) {
   const { days, today } = week;
   const todayPanel = useRef<HTMLElement>(null);
   useFreshWeek();
-  // Only when the week opens. If the browser has brought back an earlier position, that one counts.
-  useLayoutEffect(() => {
-    if (window.scrollY === 0) showDay(todayPanel.current);
-  }, []);
   const slots = SLOTS.filter((slot) => days.some(({ meals }) => meals.some((meal) => meal.slot === slot)));
   const isEmpty = slots.length === 0;
+  const startsAtTop = useRef(isEmpty);
+  // Only when the week opens. If the browser has brought back an earlier position, that one counts.
+  useLayoutEffect(() => {
+    if (window.scrollY === 0 && !startsAtTop.current) showDay(todayPanel.current);
+  }, []);
   return (
     <PlannerProvider week={week}>
-      <div data-week>
+      {/* Isolated, so that nothing in here lies over a dialog. */}
+      <div data-week className="isolate">
         <WeekHeader week={week} onToday={() => showDay(todayPanel.current, "smooth")} />
         <div className="grid gap-4">
           {isEmpty && <FirstStep week={week} />}
@@ -64,38 +65,39 @@ function FirstStep({ week: { days, today, hasRecipes } }: { week: WeekData }) {
   const isPast = days.at(-1)!.date < today;
   const isCurrent = !isPast && days[0]!.date <= today;
   const plan = () => open({ date: isCurrent ? today : days[0]!.date, slot: "abendessen" });
-  if (isPast) {
-    return (
-      <Card>
-        <EmptyState title={t.week.emptyPastTitle} text={t.week.emptyPastText} />
-      </Card>
-    );
-  }
+  if (isPast) return <Invitation title={t.week.emptyPastTitle} text={t.week.emptyPastText} />;
   if (!hasRecipes) {
     return (
-      <Card>
-        <EmptyState title={t.week.noRecipesTitle} text={t.week.noRecipesText}>
-          <div className="grid gap-3">
-            <Link href="/rezepte/neu" className={buttonClass()}>
-              <CookingPot className="size-5" aria-hidden="true" />
-              {t.recipes.add}
-            </Link>
-            <Button variant="secondary" onClick={plan}>
-              {t.week.noRecipesOther}
-            </Button>
-          </div>
-        </EmptyState>
-      </Card>
+      <Invitation title={t.week.noRecipesTitle} text={t.week.noRecipesText}>
+        <Link href="/rezepte/neu" className={buttonClass()}>
+          <CookingPot className="size-5" aria-hidden="true" />
+          {t.recipes.add}
+        </Link>
+        <Button variant="secondary" onClick={plan}>
+          {t.week.noRecipesOther}
+        </Button>
+      </Invitation>
     );
   }
   return (
+    <Invitation title={isCurrent ? t.week.emptyTitle : t.week.emptyLaterTitle} text={t.week.emptyText}>
+      <Button onClick={plan}>
+        <Plus className="size-5" aria-hidden="true" />
+        {t.week.emptyAction}
+      </Button>
+    </Invitation>
+  );
+}
+
+/** Without the plate of other empty screens: here, the one above already shows seven empty days. */
+function Invitation({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
+  return (
     <Card>
-      <EmptyState title={isCurrent ? t.week.emptyTitle : t.week.emptyLaterTitle} text={t.week.emptyText}>
-        <Button onClick={plan}>
-          <Plus className="size-5" aria-hidden="true" />
-          {t.week.emptyAction}
-        </Button>
-      </EmptyState>
+      <div className="grid justify-items-center gap-2 py-3 text-center">
+        <h2 className="text-lg">{title}</h2>
+        <p className="max-w-sm text-balance text-muted">{text}</p>
+        {children && <div className="mt-3 flex flex-wrap justify-center gap-3">{children}</div>}
+      </div>
     </Card>
   );
 }

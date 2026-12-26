@@ -20,8 +20,11 @@ export const whole = (value: number, { locale }: Pick<I18n, "locale">) => format
 export const known = (value: number, isComplete: boolean, i18n: I18n) =>
   isComplete ? whole(value, i18n) : fill(i18n.t.week.atLeast, { amount: whole(value, i18n) });
 
-export const whenText = ({ date, slot }: Occasion, i18n: I18n) =>
-  fill(i18n.t.plan.whenShort, { day: dayName(date, i18n), slot: i18n.t.slots[slot] });
+export function whenText({ date, slot }: Occasion, i18n: I18n): string {
+  const name = i18n.t.slots[slot];
+  // After a comma, only German keeps the capital letter.
+  return `${dayName(date, i18n)}, ${i18n.locale === "de-CH" ? name : name.toLowerCase()}`;
+}
 
 export const occasionsText = (occasions: Occasion[], i18n: I18n) =>
   formatList(occasions.map((occasion) => whenText(occasion, i18n)), i18n.locale);

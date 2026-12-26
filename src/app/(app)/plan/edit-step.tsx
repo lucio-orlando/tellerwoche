@@ -30,7 +30,7 @@ type EditStepProps = {
   onWhen: (when: When) => void;
   onChooseAgain: () => void;
   onPlanRest: (dish: MealOf<"recipe">) => void;
-  onDone: (message: string) => void;
+  onDone: (message: string, date: string) => void;
 };
 
 /** When it is, who eats and how much. */
@@ -45,7 +45,7 @@ export function EditStep({ week, meal, plan, when, onPlan, onWhen, onChooseAgain
 
   const [state, save, isSaving] = useAction<MealState>(async (previous, form) => {
     const next = await saveMealAction(previous, form);
-    if (!next.error) onDone(fill(based ? t.plan.done.saved : t.plan.done.planned, { when: whenText(when, i18n) }));
+    if (!next.error) onDone(fill(based ? t.plan.done.saved : t.plan.done.planned, { when: whenText(when, i18n) }), when.date);
     if (next.stored !== undefined) setBased(next.stored && { id: next.stored.id, version: next.stored.version });
     return next;
   }, {});
@@ -76,7 +76,7 @@ export function EditStep({ week, meal, plan, when, onPlan, onWhen, onChooseAgain
   return (
     <form ref={heading} tabIndex={-1} onSubmit={submit} className="contents" noValidate>
       <SheetHeader title={title} lang={plan.type === "note" ? undefined : "de"}>
-        <p className="-mt-4 text-muted">
+        <p className="-mt-4 text-muted first-letter:uppercase">
           {whenText(when, i18n)}
           {plan.type === "leftover" && ` · ${fill(t.week.leftoverOf, { day: dayName(plan.source.date, i18n) })}`}
         </p>
@@ -159,7 +159,7 @@ function summaryOf(meal: Meal, people: Person[], i18n: I18n): string {
   return [meal.title, whenText(meal, i18n), eatersText(meal, people, i18n), cooked].filter(Boolean).join(" · ");
 }
 
-type RemoveProps = { meal: Meal; leftovers: Meal["leftovers"]; onDone: (message: string) => void };
+type RemoveProps = { meal: Meal; leftovers: Meal["leftovers"]; onDone: (message: string, date: string) => void };
 
 /** Asks first, and names the leftovers that go with a dish. */
 function Remove({ meal, leftovers, onDone }: RemoveProps) {
@@ -168,7 +168,7 @@ function Remove({ meal, leftovers, onDone }: RemoveProps) {
   const [isAsking, setIsAsking] = useState(false);
   const [state, remove, isRemoving] = useAction<FormState>(async (previous, form) => {
     const next = await deleteMealAction(previous, form);
-    if (!next.error) onDone(fill(t.plan.done.removed, { title: meal.title }));
+    if (!next.error) onDone(fill(t.plan.done.removed, { title: meal.title }), meal.date);
     return next;
   }, {});
   const has = leftovers.length > 0;

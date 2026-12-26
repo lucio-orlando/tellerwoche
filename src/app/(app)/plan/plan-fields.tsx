@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import { boxClass } from "@/ui/field";
 import { Stepper } from "@/ui/stepper";
-import { TextArea } from "@/ui/text-area";
+import { TextField } from "@/ui/text-field";
 import { type FoodPlan, goalsOf, type LeftoverPlan, type NotePlan, type Plan, type RecipePlan } from "./draft";
 import { type EaterRow, EaterRows } from "./eater-rows";
 import { cook, divideByHand, invite, leftoverOf, movePortion, nextPortion, splitOf, toggleEater } from "./table";
@@ -182,11 +182,11 @@ function NoteFields({ plan, people, isLocked, onChange }: FieldsProps<NotePlan>)
   return (
     <div className="grid gap-5">
       {!isLocked && (
-        <TextArea
+        <TextField
           label={t.plan.noteText}
           hint={t.plan.noteHint}
           required={false}
-          rows={2}
+          autoComplete="off"
           maxLength={200}
           value={text}
           onChange={(event) => onChange({ ...plan, text: event.target.value })}

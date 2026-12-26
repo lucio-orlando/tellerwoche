@@ -32,13 +32,15 @@ export function MealRow({ meal, week, isPast }: MealRowProps) {
           <span lang="de" className={`block font-semibold hyphens-auto [font-stretch:88%] ${isSkipped ? "text-muted line-through" : ""}`}>
             {meal.title}
           </span>
-          {/* One below the other in the narrow columns. */}
-          <span className="block text-sm text-muted week:hidden">{facts.join(" · ")}</span>
-          {facts.map((fact) => (
-            <span key={fact} className="hidden text-sm text-muted week:block">
-              {fact}
-            </span>
-          ))}
+          <span className="block text-sm text-muted">
+            {facts.map((fact, place) => (
+              // One below the other in the narrow columns.
+              <span key={fact} className="week:block">
+                {place > 0 && <span className="week:hidden"> · </span>}
+                {fact}
+              </span>
+            ))}
+          </span>
         </span>
       </button>
     </li>

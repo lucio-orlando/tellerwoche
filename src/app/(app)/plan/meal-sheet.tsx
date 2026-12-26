@@ -17,7 +17,8 @@ type MealSheetProps = {
   /** Without one, the sheet is closed. */
   target: Target | null;
   onClose: () => void;
-  onDone: (message: string) => void;
+  /** Says what has changed, and on which day. */
+  onDone: (message: string, date: string) => void;
 };
 
 export function MealSheet({ target, onClose, ...props }: MealSheetProps) {

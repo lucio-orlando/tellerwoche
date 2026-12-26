@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { DayTotals } from "./day-totals";
 import { MealRow } from "./meal-row";
-import { usePlanner } from "./planner";
+import { addButtonId, usePlanner } from "./planner";
 import type { Day, WeekData } from "./week-data";
 
 type DayPanelProps = {
@@ -51,6 +51,7 @@ export function DayPanel({ day: { date, name, short, long, number, meals, totals
         </h2>
         <button
           type="button"
+          id={addButtonId(date)}
           onClick={add}
           aria-label={fill(t.week.add, { day: name })}
           className="grid size-11 shrink-0 place-items-center rounded-control text-enamel -outline-offset-4 hover:bg-enamel-soft"

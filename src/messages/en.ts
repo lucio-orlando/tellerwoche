@@ -134,7 +134,6 @@ export const en: Messages = {
       skipped: "This meal was skipped. It doesn’t count and can’t be changed any more.",
     },
     done: { planned: "Planned: {when}", saved: "Saved: {when}", removed: "Deleted: {title}" },
-    whenShort: "{day}, {slot}",
   },
   notFound: {
     title: "Page not found",
