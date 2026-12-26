@@ -21,17 +21,20 @@ export function ListHeader({ list, rows, onAdd }: ListHeaderProps) {
   const share = rows.length === 0 ? 0 : (rows.length - open) / rows.length;
   return (
     <header className="top-0 z-10 -mx-4 -mt-[max(1.5rem,env(safe-area-inset-top))] mb-4 bg-ground px-4 pt-safe-3 @min-[20rem]:screen-high:sticky wide:mx-0 wide:mb-6 wide:px-0">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pb-3">
-        <div className="min-w-0 grow basis-32">
-          <h1 className="text-xl">{t.shopping.title}</h1>
-          <p className="text-muted">{fill(t.shopping.until, { day: dayText(list.endDate, i18n) })}</p>
-        </div>
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-3">
+        {/* Without room beside the title, the number goes below it, and the buttons stay where they are. */}
+        <div className="flex min-w-0 grow basis-40 flex-wrap items-center gap-x-3">
+          <div className="min-w-0 grow basis-28">
+            <h1 className="text-xl">{t.shopping.title}</h1>
+            <p className="text-muted">{fill(t.shopping.until, { day: dayText(list.endDate, i18n) })}</p>
+          </div>
           {rows.length > 0 && (
             <p aria-live="polite" className="text-lg font-bold [font-stretch:80%]">
               {open > 0 ? plural(t.shopping.left, open, locale) : t.shopping.allSettled}
             </p>
           )}
+        </div>
+        <div className="flex items-center gap-3">
           {/* Once everything is settled, `AllDone` leads there with a button. */}
           {(open > 0 || rows.length === 0) && (
             <Link
