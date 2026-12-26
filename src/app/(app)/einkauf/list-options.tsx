@@ -5,6 +5,7 @@ import { useState } from "react";
 import { todayInZurich } from "@/domain/dates";
 import { isPossibleEnd } from "@/domain/list-days";
 import type { FormState } from "@/forms/form-state";
+import { LateNote } from "@/forms/late-note";
 import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
@@ -57,7 +58,7 @@ function LastDay({ list, mealDays, onDone }: { list: ListView; mealDays: string[
   const today = todayInZurich();
   const isPossible = (day: string) => isPossibleEnd(day, today, list.startDate) && day <= list.latestEnd;
   const [endDate, setEndDate] = useState(list.endDate);
-  const [state, run, isBusy] = useAction<FormState>(async (previous, form) => {
+  const [state, run, isBusy, isLate] = useAction<FormState>(async (previous, form) => {
     const next = await changeRangeAction(previous, form);
     if (next.error) return next;
     await store.refresh();
@@ -77,6 +78,7 @@ function LastDay({ list, mealDays, onDone }: { list: ListView; mealDays: string[
         <PendingButton pending={isBusy} onClick={() => (endDate === list.endDate ? onDone() : run({ endDate }))}>
           {isBusy ? t.plan.pending : t.actions.save}
         </PendingButton>
+        <LateNote isLate={isLate} about="press" />
         <Button variant="secondary" onClick={onDone}>
           {t.actions.cancel}
         </Button>

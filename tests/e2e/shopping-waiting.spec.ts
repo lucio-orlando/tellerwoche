@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { addDays } from "@/domain/dates";
 import { plural } from "@/i18n/format";
 import { messages } from "@/messages";
 import { savePortion } from "@/server/foods";
@@ -6,7 +7,7 @@ import { member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
-import { itemNamed, planShopping, startList, tick } from "./shopping";
+import { itemNamed, monday, planShopping, startList, sunday, tick } from "./shopping";
 import { alert, API, bookedOf, details, gets, line, openList, place, posts, saved, sheet } from "./shopping-page";
 import { foodNamed } from "./swiss-week";
 
@@ -505,6 +506,29 @@ test("before a new list, a request without an answer is told, and does not stand
   await submit.click();
   await expect(page).toHaveURL("/einkauf");
   await expect(line(page, "Lauch")).toBeVisible();
+});
+
+test("another last day whose answer does not come says so, on the list and in the sheet", async ({ page }) => {
+  await startList(kitchen.ctx, addDays(sunday, -2));
+  await db`update shopping_list set created_at = ${`${addDays(monday, -2)}T08:00:00Z`} where closed_at is null`;
+  await page.goto("/einkauf");
+  let isHanging = true;
+  await page.route("**/einkauf", posts(async (route) => {
+    if (!isHanging) await route.continue();
+  }));
+  await page.getByRole("button", { name: /verlängern/ }).click();
+  await expect(page.locator("main").getByText(t.late.press)).toBeVisible({ timeout: 13_000 });
+  await picture(page, "extend-late");
+  await page.getByRole("button", { name: texts.changeLastDay }).click();
+  await sheet(page).locator("label").filter({ has: page.getByRole("radio", { name: /Donnerstag/ }) }).click();
+  const save = sheet(page).getByRole("button", { name: t.actions.save });
+  await save.click();
+  await expect(sheet(page).getByText(t.late.press)).toBeVisible({ timeout: 13_000 });
+  await picture(page, "last-day-late");
+  isHanging = false;
+  await save.click();
+  await expect(sheet(page)).toHaveCount(0);
+  expect(await db`select end_date::text as "endDate" from shopping_list where closed_at is null`).toEqual([{ endDate: addDays(monday, 3) }]);
 });
 
 test("an amount that was cleared is asked for before the list is made", async ({ page }) => {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { todayInZurich } from "@/domain/dates";
 import { isPossibleEnd, suggestedEnd } from "@/domain/list-days";
 import type { FormState } from "@/forms/form-state";
+import { LateNote } from "@/forms/late-note";
 import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
@@ -116,7 +117,7 @@ function Extend({ list: { uncovered, latestEnd }, isQuiet }: { list: ListView; i
   const i18n = useI18n();
   const { t } = i18n;
   const store = useShoppingStore();
-  const [state, run, isBusy] = useAction<FormState>(async (previous, form) => {
+  const [state, run, isBusy, isLate] = useAction<FormState>(async (previous, form) => {
     const next = await changeRangeAction(previous, form);
     if (!next.error) await store.refresh();
     return next;
@@ -156,6 +157,7 @@ function Extend({ list: { uncovered, latestEnd }, isQuiet }: { list: ListView; i
           {text}
         </PendingButton>
       )}
+      <LateNote isLate={isLate} about="press" />
     </div>
   );
 }
