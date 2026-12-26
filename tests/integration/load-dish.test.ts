@@ -60,7 +60,7 @@ test("a dish has its steps and lines, with amounts only where somebody has confi
     { text: "200 g Lauch dünsten.", hasAmounts: true },
     { text: "Bei 180 Grad 20 Minuten backen.", hasAmounts: false },
   ]);
-  expect(dish!.lines.map(({ id: _id, ...rest }) => rest)).toEqual([
+  expect(dish!.lines.map(({ text, food, amount, isAsWritten, hasAmount }) => ({ text, food, amount, isAsWritten, hasAmount }))).toEqual([
     { text: "500 g Lauch, in Ringen", food: "Lauch", amount: { quantity: one(500), unit: "g", grams: 500 }, isAsWritten: true, hasAmount: true },
     // Corrected by a person.
     { text: "300 g Lauch", food: "Lauch", amount: { quantity: one(250), unit: "g", grams: 250 }, isAsWritten: false, hasAmount: true },
@@ -75,6 +75,9 @@ test("a dish has its steps and lines, with amounts only where somebody has confi
     { text: "200 g Mangold", food: "Lauch", amount: null, isAsWritten: false, hasAmount: true },
     { text: "Salz", food: "Lauch", amount: null, isAsWritten: false, hasAmount: false },
   ]);
+  // The wording stands below the amount only where it does. Here, the salt was taken for leek.
+  expect(dish!.lines.map(({ saysMore }) => saysMore)).toEqual([true, false, true, false, false, true, true, true, true]);
+  expect(dish!.lines.find(({ text }) => text === "ca. 2 Zwiebeln")!.pieces).toEqual({ one: null, many: "Zwiebeln" });
 });
 
 test("a meal has the portions of the week, in the order of the household", async () => {

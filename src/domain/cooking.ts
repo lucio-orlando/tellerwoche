@@ -17,16 +17,21 @@ const SMALLER: Partial<Record<Unit, { unit: Unit; count: number }>> = {
   dl: { unit: "ml", count: 100 },
 };
 
-/** The amount for another number of servings, as exact as somebody can measure it in a kitchen. */
+/**
+ * The amount for another number of servings, as exact as somebody measures it in a kitchen. Only to be read while
+ * cooking: neither the stock nor the nutrition is reckoned from it.
+ */
 export function scaleAmount({ quantity: { min, max }, unit, grams }: Amount, factor: number): Amount {
   const smaller = unit && min * factor < 1 ? SMALLER[unit] : undefined;
   const to = smaller?.unit ?? unit;
   const scale = (amount: number) => measurable(amount * factor * (smaller?.count ?? 1), to);
-  return { quantity: { min: scale(min), max: scale(max) }, unit: to, grams: grams === null ? null : grams * factor };
+  return { quantity: { min: scale(min), max: scale(max) }, unit: to, grams: grams === null ? null : measurable(grams * factor, "g") };
 }
 
-/** What a scale or a jug shows. */
+/** What a jug or a scale for large amounts shows. */
 const STEPS: Partial<Record<Unit, number>> = { dl: 0.1, l: 0.01, kg: 0.01 };
+/** Grams and millilitres as a person would say them. Of yeast or salt, half a gram can be too much. */
+const SMALL_STEPS = [{ below: 2, step: 0.1 }, { below: 10, step: 0.5 }, { below: 50, step: 1 }, { below: 200, step: 5 }, { below: Infinity, step: 10 }];
 /** Parts that somebody can cut or spoon. Beside more than one, an eighth does not matter. */
 const PARTS = { small: [1 / 8, 1 / 4, 1 / 3, 3 / 8, 1 / 2, 5 / 8, 2 / 3, 3 / 4, 7 / 8, 1], large: [0, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1] };
 /** From here on, nobody measures parts of it. */
@@ -40,10 +45,10 @@ function measurable(amount: number, unit: Unit | null): number {
     const whole = Math.floor(amount);
     return whole + nearest(amount - whole, whole === 0 ? PARTS.small : PARTS.large);
   }
-  const step = (isMeasured && STEPS[unit]) || (amount < MANY ? 0.1 : 1);
-  // Divided by a whole number, so that no digits appear at the end.
-  const perUnit = Math.round(1 / step);
-  return Math.max(1, Math.round(amount * perUnit)) / perUnit;
+  const step = isMeasured ? (STEPS[unit] ?? SMALL_STEPS.find(({ below }) => amount < below)!.step) : 1;
+  const rounded = Math.max(1, Math.round(amount / step)) * step;
+  // No step is finer than a hundredth, so further digits are only noise.
+  return Math.round(rounded * 100) / 100;
 }
 
 const nearest = (amount: number, parts: number[]) =>

@@ -9,9 +9,11 @@ const scaled = (amount: number, unit: Unit | null, factor: number) => scaleAmoun
 describe("another number of servings", () => {
   test.each([
     [500, "g", 1.5, 750],
-    [125, "g", 1.5, 188],
-    [7, "g", 0.75, 5.3],
-    [250, "ml", 5 / 6, 208],
+    [270, "g", 0.75, 200],
+    [150, "g", 0.75, 115],
+    [35, "g", 0.75, 26],
+    [7, "g", 0.75, 5.5],
+    [250, "ml", 5 / 6, 210],
     [2, "dl", 7 / 6, 2.3],
     [1, "l", 1.1, 1.1],
     [1.5, "kg", 1.25, 1.88],
@@ -36,9 +38,29 @@ describe("another number of servings", () => {
     expect(scaled(0.5, "g", 0.01)).toBeCloseTo(0.1, 10);
   });
 
+  // Yeast and salt.
+  test.each([[1.5, 0.5, 0.8], [1, 1.5, 1.5], [0.5, 0.5, 0.3], [2, 1.5, 3]])("of %d g times %d, half a gram would be too much", (amount, factor, expected) => {
+    expect(scaled(amount, "g", factor)).toBeCloseTo(expected, 10);
+  });
+
+  test("is never more than an eighth beside the exact amount, and more stays more", () => {
+    let before = 0;
+    for (let grams = 0.5; grams < 1500; grams += 0.1) {
+      const rounded = scaled(grams / 1.5, "g", 1.5);
+      expect(Math.abs(rounded - grams) / grams).toBeLessThanOrEqual(0.125);
+      expect(rounded).toBeGreaterThanOrEqual(before);
+      before = rounded;
+    }
+  });
+
+  test("the weight in brackets is rounded like any other", () => {
+    expect(scaleAmount({ quantity: one(2), unit: null, grams: 135 }, 0.75).grams).toBe(100);
+    expect(scaleAmount({ quantity: one(1), unit: "dose", grams: 156.25 }, 2).grams).toBe(310);
+  });
+
   test.each([
     [{ quantity: one(0.1), unit: "kg" }, 1 / 4, { quantity: one(25), unit: "g" }],
-    [{ quantity: one(0.5), unit: "l" }, 0.75, { quantity: one(375), unit: "ml" }],
+    [{ quantity: one(0.5), unit: "l" }, 0.75, { quantity: one(380), unit: "ml" }],
     [{ quantity: one(1), unit: "dl" }, 0.25, { quantity: one(25), unit: "ml" }],
     [{ quantity: { min: 1, max: 2 }, unit: "kg" }, 0.75, { quantity: { min: 750, max: 1500 }, unit: "g" }],
     [{ quantity: one(2), unit: "kg" }, 0.5, { quantity: one(1), unit: "kg" }],
@@ -61,7 +83,8 @@ describe("the amount beside a line", () => {
 
   test("is the scaled one for more servings, or the one that a person has corrected", () => {
     expect(amountFor(certain, 1.5)).toEqual({ amount: { quantity: one(750), unit: "g", grams: 750 }, times: null });
-    expect(amountFor({ ...certain, isAsWritten: false }, 1)).toEqual({ amount, times: null });
+    const corrected = { ...amount, quantity: one(503), grams: 503 };
+    expect(amountFor({ ...certain, amount: corrected, isAsWritten: false }, 1)).toEqual({ amount: corrected, times: null });
   });
 
   test("is left to the person where the app is not sure what the line says", () => {

@@ -3,6 +3,7 @@ import { dateOf, isStillToday, mondayOf, todayInZurich } from "@/domain/dates";
 import { isSameAmount, readLine } from "@/domain/ingredient-line";
 import type { MealStatus } from "@/domain/meal";
 import { mentionsAmounts } from "@/domain/step-amounts";
+import { type PieceNames, pieceNames, saysMore } from "@/domain/wording";
 import type { I18n } from "@/i18n/client";
 import { formatDate } from "@/i18n/format";
 import type { MemberCtx } from "@/server/ctx";
@@ -15,7 +16,14 @@ import { nameOf, whenText } from "../(app)/plan/texts";
 
 // What the browser gets for cooking: no values and no goals, only what everybody sees in the week.
 
-export type DishLine = WrittenLine & { id: string; text: string; food: string | null };
+export type DishLine = WrittenLine & {
+  id: string;
+  text: string;
+  food: string | null;
+  pieces: PieceNames;
+  /** Whether the wording tells more than amount and food do. */
+  saysMore: boolean;
+};
 export type Dish = {
   recipeId: string;
   title: string;
@@ -88,15 +96,17 @@ export async function loadMealToCook(ctx: MemberCtx, mealId: string, i18n: I18n)
 function lineOf({ id, originalLine: text, foodName, quantity, unit, grams, status, uncertain }: IngredientView): DishLine {
   const read = readLine(text);
   const written = { quantity: read.quantity, unit: read.unit };
+  const isConfirmed = status === "ok" && !uncertain && quantity !== null;
   const hasAmount = read.hasAmount && !read.isNoFood;
-  if (status === "ok" && !uncertain && quantity) {
-    return { id, text, hasAmount, food: foodName, amount: { quantity, unit, grams }, isAsWritten: isSameAmount(written, { quantity, unit }) };
-  }
+  const base = (food: string | null) => ({
+    id, text, hasAmount, food, pieces: pieceNames(text, isConfirmed ? foodName : null), saysMore: food === null || saysMore(text, food),
+  });
+  if (isConfirmed) return { ...base(foodName), amount: { quantity, unit, grams }, isAsWritten: isSameAmount(written, { quantity, unit }) };
   // Often only the food is not certain. Then the amount counts all the same, with the food as the recipe calls it.
   // Further on in the line, it can be one of something else: "Saft von 1 Zitrone".
   const isClear = hasAmount && startsWithAmount(text) && read.isClear && (!quantity || isSameAmount(written, { quantity, unit }));
-  if (!isClear || !read.quantity) return { id, text, hasAmount, food: foodName, amount: null, isAsWritten: false };
-  return { id, text, hasAmount, food: read.name || foodName, amount: { quantity: read.quantity, unit: read.unit, grams: null }, isAsWritten: true };
+  if (!isClear || !read.quantity) return { ...base(foodName), amount: null, isAsWritten: false };
+  return { ...base(read.name || foodName), amount: { quantity: read.quantity, unit: read.unit, grams: null }, isAsWritten: true };
 }
 
 const ABOUT = /^(?:ca|circa|etwa|about|approx|aprox)(?:\. ?| )/i;

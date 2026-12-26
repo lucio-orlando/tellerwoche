@@ -1,12 +1,12 @@
 "use client";
 
 import { amountFor } from "@/domain/cooking";
-import { amountText } from "@/i18n/amount";
-import { type I18n, useI18n } from "@/i18n/client";
+import { amountText, isSingular, writeAmount } from "@/i18n/amount";
+import { useI18n } from "@/i18n/client";
 import { fill, formatNumber, plural } from "@/i18n/format";
-import type { Amount } from "@/domain/cooking";
 import type { Unit } from "@/domain/units";
 import { checkboxClass } from "@/ui/checkbox";
+import { gramsText } from "../(app)/rezepte/line-text";
 import type { Dish, DishLine } from "./load-dish";
 
 /** How much is cooked, and which ingredients are ready. Nothing of it is stored. */
@@ -70,20 +70,33 @@ function LineText({ line, factor }: { line: DishLine; factor: number }) {
       </>
     );
   }
+  const { quantity, unit, grams } = amount;
+  const isPiece = unit === null || unit === "stueck";
+  // "1½ Eier", as long as the name fits to the number.
+  const pieces = isPiece ? line.pieces[isSingular(quantity) ? "one" : "many"] : null;
+  const weight = COUNTED.has(unit) && grams !== null && grams >= 1 ? ` (${gramsText(grams, i18n)})` : "";
   return (
     <>
       <span lang="de" className="block text-lg leading-7">
-        <strong className="font-bold">{cookingAmount(amount, i18n)}</strong> {line.food}
+        {pieces ? (
+          <>
+            <strong className="font-bold">{writeAmount(quantity, locale)}</strong> {pieces}
+            {weight}
+          </>
+        ) : (
+          <>
+            <strong className="font-bold">
+              {amountText(quantity, unit, i18n)}
+              {weight}
+            </strong>{" "}
+            {line.food}
+          </>
+        )}
       </span>
-      <span className="block text-sm text-muted">{fill(t.cooking.inRecipe, { line: line.text })}</span>
+      {(line.saysMore || !line.isAsWritten) && <span className="block text-sm text-muted">{fill(t.cooking.inRecipe, { line: line.text })}</span>}
     </>
   );
 }
 
 /** Of what is counted, the weight says more than half a can. */
 const COUNTED = new Set<Unit | null>([null, "stueck", "zehe", "bund", "dose", "packung"]);
-
-function cookingAmount({ quantity, unit, grams }: Amount, i18n: I18n): string {
-  const text = amountText(quantity, unit, i18n);
-  return COUNTED.has(unit) && grams !== null && grams >= 1 ? `${text} (${amountText({ min: Math.round(grams), max: Math.round(grams) }, "g", i18n)})` : text;
-}

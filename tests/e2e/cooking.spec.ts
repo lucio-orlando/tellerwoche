@@ -53,7 +53,10 @@ test("from the week through every step to a cooked meal", async ({ page }) => {
   await expect(main.getByText(/^6 dl Kokosmilch/)).toBeVisible();
   // Nobody has confirmed that it is spinach, but how much it is stands there.
   await expect(main.getByText("450 g Spinat oder Mangold")).toBeVisible();
-  await expect(main.getByText(fill(t.cooking.inRecipe, { line: "300 g Spinat oder Mangold" }))).toBeVisible();
+  await expect(main.getByText("3 Zwiebeln (300 g)")).toBeVisible();
+  // The wording stands there only if it says more.
+  await expect(main.getByText(fill(t.cooking.inRecipe, { line: "2 Zwiebeln, fein gehackt" }))).toBeVisible();
+  await expect(main.getByText(fill(t.cooking.inRecipe, { line: "300 g Spinat oder Mangold" }))).toHaveCount(0);
   await expect(main.getByText("3 TL Garam Masala nach Grossmutters Art")).toBeVisible();
   await main.getByRole("checkbox", { name: /Linsen/ }).check();
 
