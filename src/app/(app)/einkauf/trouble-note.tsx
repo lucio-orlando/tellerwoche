@@ -5,13 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
+import { NOTE } from "@/ui/notes";
 import { useShoppingStore } from "./shopping-provider";
 import type { Refusal, Trouble } from "./shopping-store";
 import { amountText, NO_BREAK } from "./texts";
 
 const ICONS = { slow: Hourglass, unreachable: CloudOff, signedOut: LogIn, otherPerson: UserRound } satisfies Record<Trouble, unknown>;
 
-/** Stands right above the navigation of a phone, and says what is not saved yet and why, and which changes were refused. */
+/** One of the `Notes`: says what is not saved yet and why, and which changes were refused. */
 export function TroubleNote() {
   const store = useShoppingStore();
   const i18n = useI18n();
@@ -34,14 +35,10 @@ export function TroubleNote() {
     if (path !== "/einkauf") router.push("/einkauf");
   };
   return (
-    <div
-      data-note={trouble || refusals.length > 0 || undefined}
-      className="@container pointer-events-none absolute inset-x-0 bottom-full grid max-h-[50dvh] justify-items-center gap-2 overflow-y-auto px-3 pb-3 wide:fixed wide:bottom-0 wide:left-60 wide:pb-6"
-    >
-      {/* Always there, so that screen readers notice what appears in them. */}
+    <>
       <div role="alert" className="contents">
         {refusals.length > 0 && (
-          <div className="pointer-events-auto grid w-full max-w-md animate-rise gap-1 rounded-control border-2 border-danger bg-surface px-4 pt-3 pb-1">
+          <div className={`${NOTE} grid w-full max-w-md gap-1 border-2 border-danger bg-surface px-4 pt-3 pb-1`}>
             {refusals.map((refusal, index) => (
               <div key={index} className="flex flex-wrap items-center gap-x-4">
                 <p className="grow basis-60">
@@ -65,7 +62,7 @@ export function TroubleNote() {
       </div>
       <div role="status" className="contents">
         {trouble && Icon && (
-          <div className="pointer-events-auto flex w-full max-w-md animate-rise flex-wrap items-center justify-between gap-x-4 rounded-control bg-ink px-4 py-1.5 text-ground @max-[15rem]:px-3 @max-[15rem]:py-0.5 @max-[15rem]:text-sm">
+          <div className={`${NOTE} flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 bg-ink px-4 py-1.5 text-ground @max-[15rem]:px-3 @max-[15rem]:py-0.5 @max-[15rem]:text-sm`}>
             <p className="flex min-w-0 grow basis-72 items-start gap-2.5 py-1">
               <Icon className="mt-0.5 size-5 shrink-0 @max-[15rem]:hidden" aria-hidden="true" />
               <span>
@@ -97,6 +94,6 @@ export function TroubleNote() {
           </div>
         )}
       </div>
-    </div>
+    </>
   );
 }

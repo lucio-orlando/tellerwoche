@@ -78,9 +78,9 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
           ))}
         </ol>
       </fieldset>
-      {/* In reach of the thumb, above the navigation. On a view lower than 34 rem, it would hide the list:
+      {/* In reach of the thumb, above the navigation and the notes. Where less than 34 rem are left, it would hide the list:
           then the distance is so far below zero that it stays at its place behind it. */}
-      <div className="sticky bottom-[min(4.5rem+env(safe-area-inset-bottom),(100dvh-34rem)*99)] grid gap-3 rounded-card border-2 border-rim bg-surface p-3 wide:bottom-[min(1rem,(100dvh-34rem)*99)] wide:p-4">
+      <div className="sticky bottom-[min(4.5rem+env(safe-area-inset-bottom)+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)] grid gap-3 rounded-card border-2 border-rim bg-surface p-3 wide:bottom-[min(1rem+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)] wide:p-4">
         {answer.error && <AnswerMessage state={answer} />}
         <div role="group" aria-label={current && nameOf(current)} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-2">
           <Tool icon={ArrowUp} label={t.shopSections.up} onPress={canMove(-1) ? () => move(-1) : undefined} />

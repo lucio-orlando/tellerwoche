@@ -98,7 +98,7 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
         )}
       </div>
       {/* Right above the navigation of a phone. */}
-      <div className="bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 mt-6 grid gap-3 bg-ground px-4 py-3 @min-[20rem]:screen-high:sticky wide:bottom-0 wide:mx-0 wide:px-0">
+      <div className="bottom-[calc(4rem+env(safe-area-inset-bottom)+var(--notes,0px))] -mx-4 mt-6 grid gap-3 bg-ground px-4 py-3 @min-[20rem]:screen-high:sticky wide:bottom-(--notes,0px) wide:mx-0 wide:px-0">
         {state.error && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}
         <PendingButton pending={isBusy} onClick={create}>
           {isBusy ? texts.pending : texts.submit}

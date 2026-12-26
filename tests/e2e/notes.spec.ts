@@ -1,0 +1,98 @@
+import { expect, type Page, test } from "@playwright/test";
+import { messages } from "@/messages";
+import { signIn } from "./household";
+import { fillPantry } from "./pantry";
+import { createKitchen } from "./recipes";
+import { planShopping, startList } from "./shopping";
+import { API, line } from "./shopping-page";
+import { isInside, lookThrough } from "./views";
+
+test.describe.configure({ timeout: 60_000 });
+test.use({ locale: "de-CH", actionTimeout: 10_000 });
+
+const t = messages["de-CH"];
+const SAID = /\/vorrat\/[0-9a-f-]{36}$/;
+const PHONES = [
+  { name: "a phone", width: 390, height: 844, text: 100 },
+  { name: "a very small phone with text at 200 %", width: 320, height: 568, text: 200 },
+  { name: "a wide screen", width: 1280, height: 800, text: 100 },
+];
+const notes = (page: Page) => page.getByRole("banner").locator("> :first-child");
+const aboutStock = (page: Page) => notes(page).getByRole("alert").filter({ hasText: "Milch" }).locator("> *");
+const aboutList = (page: Page) => notes(page).getByRole("status").filter({ hasText: t.shopping.trouble.unreachable }).locator("> *");
+const done = (page: Page) => notes(page).getByRole("status").filter({ hasText: "Reis" }).locator("> *");
+const row = (page: Page, name: string) => page.locator("main li").filter({ has: page.getByText(name, { exact: true }) });
+const boxOf = async (page: Page, find: (page: Page) => ReturnType<typeof notes>) => (await find(page).boundingBox())!;
+/** Whether nothing lies above the middle of its first line. */
+const isOnTop = (page: Page, find: (page: Page) => ReturnType<typeof notes>) =>
+  find(page).evaluate((note) => {
+    const { left, top, width } = note.getBoundingClientRect();
+    return note.contains(document.elementFromPoint(left + width / 2, top + 20));
+  });
+
+for (const view of PHONES) {
+  test(`all notes stand below each other on ${view.name}, and hide nothing for good`, async ({ page }) => {
+    const kitchen = await createKitchen();
+    await fillPantry(kitchen.ctx);
+    await planShopping(kitchen);
+    await startList(kitchen.ctx);
+    await signIn({ page, t });
+    await expect(page).toHaveURL("/");
+    await lookThrough(page, view);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/einkauf");
+    const picture = async (name: string) => {
+      if (!process.env.SCREENS) return;
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        await page.screenshot({ path: `${process.env.SCREENS}/notes-${name}-${view.width}-${view.text}-${colorScheme}.png` });
+      }
+    };
+    // Neither the list nor the stock can be reached.
+    await page.route(API, (route) => route.abort());
+    await line(page, "Kürbis").click();
+    await expect(aboutList(page)).toBeVisible();
+    await page.getByRole("link", { name: t.navigation.stock, exact: true }).click();
+    await page.route(SAID, (route) => route.abort());
+    await row(page, "Milch").getByRole("button", { name: "Leer", exact: true }).click();
+    // What is new can be seen at once, even if older notes need all the room.
+    await expect(aboutStock(page)).toBeVisible();
+    expect(await isOnTop(page, aboutStock)).toBe(true);
+    await picture("both");
+    const [column, stock, list] = [await boxOf(page, notes), await boxOf(page, aboutStock), await boxOf(page, aboutList)];
+    expect(column.height).toBeLessThanOrEqual(view.height / 2);
+    expect(list.y - stock.y - stock.height).toBeCloseTo(view.text * 0.12, 0);
+    await isInside(page, "body");
+    // Everything in the column can be reached.
+    for (const name of [t.plan.tryAgain, t.actions.dismiss, t.shopping.trouble.retry]) {
+      await notes(page).getByRole("button", { name, exact: true }).click({ trial: true });
+    }
+
+    // The end of the page is above the notes.
+    const end = () => page.locator("main").evaluate((main) => {
+      scrollTo(0, document.documentElement.scrollHeight);
+      return main.querySelector("details:last-of-type summary")!.getBoundingClientRect().bottom;
+    });
+    expect(await end()).toBeLessThanOrEqual((await boxOf(page, notes)).y);
+
+    // What was just done comes above both, and is not covered.
+    await page.unroute(SAID);
+    await row(page, "Reis").getByRole("button").first().click();
+    await page.getByRole("dialog").getByLabel(t.stock.amount).fill("300");
+    await page.getByRole("dialog").getByRole("button", { name: t.actions.save }).click();
+    await expect(done(page)).toHaveText("Reis: 300 g");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await isOnTop(page, done)).toBe(true);
+    await expect(done(page)).toBeInViewport({ ratio: 1 });
+    await picture("done");
+    expect((await boxOf(page, notes)).height).toBeLessThanOrEqual(view.height / 2);
+
+    // Without notes, their room is gone too.
+    await page.unroute(API);
+    await notes(page).getByRole("button", { name: t.shopping.trouble.retry, exact: true }).click();
+    await notes(page).getByRole("button", { name: t.actions.dismiss }).click();
+    await expect(notes(page).locator("> * > *")).toHaveCount(0, { timeout: 8000 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--notes"))).toBe("0px");
+    await expect(notes(page).locator("[role=alert], [role=status]")).toHaveCount(4);
+  });
+}

@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { type ReactNode, useEffect, useEffectEvent } from "react";
+import { createPortal } from "react-dom";
+import { NOTE, useDonePlace } from "./notes";
 
 const NOTE_MS = 5000;
 /** With something to press in it, or more to read. */
@@ -11,16 +13,18 @@ const SHORT_TEXT = 60;
 type NoteProps = { text: string; link?: { href: string; label: string }; onEnd: () => void };
 
 /**
- * Says for a moment what has just changed, above the navigation of a phone, or at the top if a note stands
- * there. Whatever it says can be seen on the page as well. Render it always, also without `text`, so that
- * screen readers notice what appears in it. `children` stand below it, and stay as long as they are given.
+ * Says for a moment what has just changed, above all other notes. Whatever it says can be seen on the page as
+ * well. `children` stand below it, and stay as long as they are given.
  */
 export function DoneNote({ text, children, ...note }: Omit<NoteProps, "text"> & { text?: string; children?: ReactNode }) {
-  return (
-    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 grid justify-items-center gap-2 px-4 mb-[env(safe-area-inset-bottom)] group-has-data-note/app:top-0 group-has-data-note/app:z-20 group-has-data-note/app:bottom-auto group-has-data-note/app:pt-safe-3 wide:not-group-has-data-note/app:bottom-6">
+  const place = useDonePlace();
+  if (!place) return null;
+  return createPortal(
+    <>
       {text && <Note key={text} text={text} {...note} />}
       {children}
-    </div>
+    </>,
+    place,
   );
 }
 
@@ -32,10 +36,10 @@ function Note({ text, link, onEnd }: NoteProps) {
     return () => clearTimeout(timer);
   }, [duration]);
   return (
-    <div className="flex max-w-full animate-rise flex-wrap items-center gap-x-4 rounded-control bg-ink px-4 py-1 font-medium text-ground">
+    <div className={`${NOTE} sticky top-0 z-10 flex max-w-full flex-wrap items-center gap-x-4 bg-ink px-4 py-1 font-medium text-ground @max-[15rem]:px-3 @max-[15rem]:text-sm`}>
       <p className="py-2">{text}</p>
       {link && (
-        <Link href={link.href} onClick={onEnd} className="pointer-events-auto flex min-h-11 items-center underline underline-offset-4 outline-ground">
+        <Link href={link.href} onClick={onEnd} className="flex min-h-11 items-center underline underline-offset-4 outline-ground">
           {link.label}
         </Link>
       )}
