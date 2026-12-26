@@ -1,3 +1,4 @@
+import { readAddition } from "./addition";
 import { withoutUmlauts, wordingOf } from "./food-words";
 import { AT_ROOM_TEMPERATURE, EATEN_PARTS, isIn, isPrepared, isSmallWord, KINDS_OF_PARTS, PLACES, setOf, SHAPES } from "./line-words";
 
@@ -18,6 +19,8 @@ const LEADS_TO_PURPOSE = setOf("zum zur z für fürs f for to para needed requir
 const FRYING = new RegExp(
   String.raw`frit+ier|frit+eu|fritur|ausback|rausback|schwimmend|brat|pfanne|fry|fried|sofre|(?:^| )(?:frei[rd]|frit[ao]s?(?: |$)|wok|fondu|skillet|sarten)|(?<!(?:^| )el)(?:^| )pan(?: |$)`,
 );
+/** Rice for that was cooked before. What only goes into a pan or a wok can be dry. */
+const FRIED = /(?:^| )(?:(?:zum|z) braten|for frying|para freir)(?: |$)/;
 /** "200 g butter, plus extra for the pan": the amount is about the rest. */
 const MORE = /(?:^| )(?:plus|more|mehr|etwas|mas|extra(?! (?:virgin|virgen|vergine|nativ)))(?: |$)/;
 
@@ -47,9 +50,10 @@ function isEatenPart(words: string[]): boolean {
 
 /**
  * What was done to a food, as far as it can tell that the food is cooked: it is called that, it is cold or
- * warm, it is pulled apart like cooked meat, or it is prepared or cut in a way that dry goods never are.
+ * warm, it is pulled apart like cooked meat, it is prepared or cut in a way that dry goods never are, or it
+ * is for frying.
  */
-export type State = "served" | "pulled" | "worked";
+export type State = "served" | "pulled" | "worked" | "fried";
 
 const SERVED = setOf(
   `kalt eiskalt kühlschrankkalt gekühlt abgekühlt ausgekühlt erkaltet warm lauwarm heiss
@@ -86,7 +90,9 @@ export function stateOf(line: string): State | null {
   if (words.some((word) => isIn(PULLED, word))) return "pulled";
   const isBroken = words.some((word) => isIn(BROKEN, word));
   const isWorked = (word: string) => AT_ROOM_TEMPERATURE.has(word) || (SHAPES.has(word) && !isBroken) || (isPrepared(word) && !isIn(DONE_TO_DRY_GOODS, word));
-  return words.some(isWorked) ? "worked" : null;
+  if (words.some(isWorked)) return "worked";
+  const { own } = readAddition(line);
+  return purposeOf(own) === "frying" && FRIED.test(wordingOf(own)) ? "fried" : null;
 }
 
 const SMALL = /(?:^| )(?:klein(?:e[nmrs]?)?|kl|mini|döschen|small|little|pequen[ao]s?)(?: |$)/;

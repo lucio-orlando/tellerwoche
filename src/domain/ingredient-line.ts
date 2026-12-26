@@ -46,6 +46,8 @@ export type ReadLine = Amount & {
   name: string;
   /** The same without how it is prepared, if that is something else. */
   plainName: string;
+  /** Everything beside the amounts, so the same for the same line with another amount. */
+  wording: string;
   /** Whether the amount is the only way to understand the line. Then no number is left out. */
   isClear: boolean;
   hasAmount: boolean;
@@ -97,7 +99,6 @@ export function readLine(originalLine: string): ReadLine {
   const { quantity, unit } = meant ?? first ?? NOTHING;
   const isDrained = SAYS_DRAINED_WEIGHT.test(text);
   const isSmall = saysSmall(line);
-  const purpose = purposeOf(readAddition(line).own);
   const drained = isRead ? drainedOf(joined, isDrained) : null;
   const content = drained && isOfOneCan(joined, drained) ? drained : meant ? contentOf(joined, meant) : null;
   const can = content && { isDrained, ...content, isSmall };
@@ -105,6 +106,7 @@ export function readLine(originalLine: string): ReadLine {
     quantity, unit,
     name: name.replace(JOINED_TYPE, "Typ $1"),
     plainName: plainName.replace(JOINED_TYPE, "Typ $1"),
+    wording: rest,
     isClear: meant !== undefined,
     hasAmount: found.length > 0 || !isRead,
     // "1 x 400 g tin" is also one tin.
@@ -115,9 +117,8 @@ export function readLine(originalLine: string): ReadLine {
     isDrained,
     pieces: isRead && !meant ? piecesIn(joined) : null,
     drainedCans: drained?.isDrained && !can && !isSmall ? { count: drained.count, written: drained.each } : null,
-    purpose,
-    // Nobody fries dry rice.
-    state: stateOf(line) ?? (purpose === "frying" ? "worked" : null),
+    purpose: purposeOf(readAddition(line).own),
+    state: stateOf(line),
   };
 }
 

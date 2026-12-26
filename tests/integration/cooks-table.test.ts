@@ -120,6 +120,8 @@ describe("what a household has answered", () => {
     expect(await next("200 g Reis, kalt", rice)).toBe("200 g Reis, sure");
     await answered("200 g Reis, kalt", rice, { food: "Reis, gekocht" });
     expect(await next("200 g Reis, kalt", rice)).toBe("200 g Reis, gekocht, sure");
+    await answered("200 g Reis, kalt", rice, { food: "Ei" });
+    expect(await next("200 g Reis, kalt", rice)).toBe("200 g Ei, sure");
   });
 
   test("a changed amount was a wish for one recipe", async () => {

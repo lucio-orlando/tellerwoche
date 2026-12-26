@@ -78,7 +78,7 @@ export async function resolveLines(
   const lines = matched.map((found, index) => {
     const originalLine = originalLines[index]!;
     const foodId = found.match?.foodId ?? "";
-    const cooked = found.isServed ? undefined : cookedForms.get(foodId);
+    const cooked = found.isAsWritten ? undefined : cookedForms.get(foodId);
     const line = toIngredient(originalLine, found, foods.get(foodId), cooked ?? null, memory);
     return doubted?.has(index) && line.status !== "unresolved" ? { ...line, uncertain: true } : line;
   });
@@ -95,15 +95,15 @@ type Found = {
   match: Match;
   /** Whether everything that the line says about the food is part of what we or the household know. */
   isFoodSure: boolean;
-  /** Whether somebody has said which food it is in this state. Then nobody has to ask if it is cooked. */
-  isServed?: boolean;
+  /** Whether somebody has said which food this very line means. Then nobody has to ask if it is cooked. */
+  isAsWritten?: boolean;
 };
 
 async function matchLine(ctx: MemberCtx, line: ReadLine, parts: SplitLine | undefined, memory: Memory): Promise<Found> {
   const confirmed = memory.foodOf(line);
   if (confirmed) {
-    const { foodId, isServed } = confirmed;
-    return { line, parts, match: { foodId, confidence: "confirmed" }, isFoodSure: true, isServed };
+    const { foodId, isAsWritten } = confirmed;
+    return { line, parts, match: { foodId, confidence: "confirmed" }, isFoodSure: true, isAsWritten };
   }
   if (!parts) return { line, parts, match: null, isFoodSure: false };
   const { own, guess } = await inTurn(async () => ({

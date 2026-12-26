@@ -185,6 +185,13 @@ export async function confirmFoodName(
     .onConflictDoUpdate({ target: [foodName.householdId, foodName.wording], set: { foodId: id } });
 }
 
+/** As if nobody had said what these wordings mean. */
+export async function forgetFoodNames(ctx: MemberCtx, names: string[], executor: Pick<typeof db, "delete">): Promise<void> {
+  await executor
+    .delete(foodName)
+    .where(and(eq(foodName.householdId, ctx.householdId), inArray(foodName.wording, names.map(wordingOf))));
+}
+
 export async function createFood(
   ctx: MemberCtx,
   input: { name: string; section: Section; per100g: Macros },
