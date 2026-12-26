@@ -1,4 +1,5 @@
 import { readAddition } from "./addition";
+import { withRaw } from "./food-words";
 import { type Purpose, purposeOf, saysSmall, type State, stateOf } from "./line-hints";
 import { isNoFood, kindsOf } from "./line-words";
 import { CONTAINER_NAMES, isContainer, isMeasureWord, type Measure, measureOf } from "./measures";
@@ -71,7 +72,8 @@ const PLURAL = /(\p{L}{3}|\bei)(?:\((?:n|en|e|er|s|es)\)|\/-?(?:n|en|e|er|s|es)(
 const FLOUR_TYPE = /(?<!\p{L})(?:(?:type?|tipo)[.-]? ?|t(?=[456]5(?!\d)))(\d{1,4})(?!\d)/giu;
 const JOINED_TYPE = /(?<!\p{L})Typ(\d+)/gu;
 
-export function readLine(line: string): ReadLine {
+export function readLine(originalLine: string): ReadLine {
+  const line = withRaw(originalLine);
   const text = withDigits(tidy(line).replace(PLURAL, "$1").replace(FLOUR_TYPE, "Typ$1"));
   // How much fat or cocoa it has belongs to the name of the food.
   const { found, rest: written } = findAmounts(readAddition(text).named.replace(/(\d) %/g, "$1%"));

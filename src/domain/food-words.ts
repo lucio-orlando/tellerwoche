@@ -10,6 +10,10 @@ const MAX_WORD_LENGTH = 40;
 /** Foods are bought raw, so the source's word for that says nothing new. */
 const IMPLIED = ["roh"];
 
+const NOT_COOKED = /(?<!\p{L})(?:(?:(?:noch )?nicht |un)gekocht(?:e[mnrs]?)?|not (?:yet )?cooked|uncooked|to be cooked|sin (?:cocer|cocinar))(?!\p{L})/giu;
+/** "Reis, ungekocht" is raw. Its words alone would tell of cooked rice. */
+export const withRaw = (text: string) => text.replace(NOT_COOKED, "roh");
+
 /** Leaves most foods the same, but not those that are only known dried or in oil. */
 const FRESH = "frisch";
 
@@ -104,7 +108,7 @@ type Parts = { nouns: string[]; qualities: string[]; isOneThing: boolean };
 
 function partsOf(name: string): Parts {
   // "Zwiebel(n)" means one or several.
-  const text = name.slice(0, MAX_LENGTH).replace(/(\p{L})\((?:n|en|e|er|s)\)/gu, "$1");
+  const text = withRaw(name.slice(0, MAX_LENGTH)).replace(/(\p{L})\((?:n|en|e|er|s)\)/gu, "$1");
   const things = text.split(SIGNS).filter((part) => plainWords(part).some(isNoun));
   const parts: Parts = { nouns: [], qualities: [], isOneThing: things.length <= 1 };
   for (const word of plainWords(text)) {
