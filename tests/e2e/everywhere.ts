@@ -42,7 +42,7 @@ export async function everywhere(browser: Browser, visit: (visit: Visit) => Prom
           const where = `${name}, ${locale}, ${size}, ${colorScheme}`;
           expect(await page.locator("html").getAttribute("lang"), where).toBe(locale);
           await expect(page, where).toHaveTitle(/Tellerwoche/);
-          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           expect(overflow, `${where}: scrolls sideways`).toBeLessThanOrEqual(0);
           const { violations } = await new AxeBuilder({ page }).analyze();
           const problems = violations.flatMap(({ id, nodes }) => nodes.map(({ html }) => `${id}: ${html}`));

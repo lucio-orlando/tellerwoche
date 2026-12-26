@@ -17,7 +17,7 @@ export const VIEWS = [
 const cutOff = (page: Page, scope: string) =>
   page.evaluate((selector) => {
     const box = document.querySelector(selector)!.getBoundingClientRect();
-    const [left, right] = [Math.max(0, box.left), Math.min(innerWidth, box.right)];
+    const [left, right] = [Math.max(0, box.left), Math.min(document.documentElement.clientWidth, box.right)];
     return [...document.querySelectorAll(`${selector} :is(button, a, input:not([type=radio], [aria-hidden]), label, span, h1, h2, h3, p)`)]
       .map((element) => ({ element, rect: element.getBoundingClientRect() }))
       .filter(({ element, rect }) => !element.closest(".sr-only, [class*=not-focus-within]") && rect.width > 1 && (rect.left < left - 1 || rect.right > right + 1))
@@ -32,8 +32,11 @@ export async function lookThrough(page: Page, { width, height, text }: (typeof V
   }, text);
 }
 
-/** Nothing scrolls sideways, and nothing sticks out of what `scope` selects. */
+/**
+ * Nothing scrolls sideways, and nothing sticks out of what `scope` selects. It does not ask for `innerWidth`: a phone
+ * zooms out of a page that is too wide, and then that is as wide as the page.
+ */
 export async function isInside(page: Page, scope: string) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   expect(await cutOff(page, scope)).toEqual([]);
 }
