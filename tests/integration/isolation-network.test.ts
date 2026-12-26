@@ -1,0 +1,252 @@
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import * as choices from "@/app/(app)/plan/auswahl/route";
+import * as foodSearch from "@/app/(app)/rezepte/lebensmittel/route";
+import * as pantryFood from "@/app/(app)/vorrat/[id]/route";
+import * as pantrySearch from "@/app/(app)/vorrat/suche/route";
+import * as scan from "@/app/api/scan/route";
+import { PERSON_HEADER } from "@/app/api/shopping/person-header";
+import * as list from "@/app/api/shopping/route";
+import * as thumbnail from "@/app/bilder/[id]/klein/route";
+import * as picture from "@/app/bilder/[id]/route";
+import * as shopping from "@/app/(app)/einkauf/actions";
+import * as sections from "@/app/(app)/einstellungen/abteilungen/actions";
+import * as settings from "@/app/(app)/einstellungen/actions";
+import * as devices from "@/app/(app)/einstellungen/geraete/actions";
+import * as password from "@/app/(app)/einstellungen/passwort/actions";
+import * as people from "@/app/(app)/einstellungen/personen/actions";
+import * as profile from "@/app/(app)/einstellungen/profil/actions";
+import * as twoFactor from "@/app/(app)/einstellungen/zwei-faktor/actions";
+import * as plan from "@/app/(app)/plan/actions";
+import * as recipe from "@/app/(app)/rezepte/[id]/actions";
+import * as review from "@/app/(app)/rezepte/[id]/pruefen/actions";
+import * as newRecipe from "@/app/(app)/rezepte/neu/actions";
+import * as pantry from "@/app/(app)/vorrat/actions";
+import * as welcome from "@/app/(app)/willkommen/actions";
+import * as visitors from "@/app/(public)/actions";
+import * as login from "@/app/(public)/login/actions";
+import { addDays, todayInZurich } from "@/domain/dates";
+import { confirmIdentityAction } from "@/forms/confirmation-action";
+import { setLocaleAction } from "@/i18n/actions";
+import { currentMember, requireAdmin, requireMember } from "@/server/ctx";
+import { NEW_PASSWORD, PASSWORD, redirectTo, SETUP_TOKEN } from "./auth-helpers";
+import { Browser } from "./browser";
+import { type Home, type Homes, openHomes } from "./home";
+import {
+  actions, type AnyFunction, type Call, call, expectCovered, expectOutcome, outcomeOf, readRows, routes, rowsOutside, titled,
+} from "./isolation-checks";
+
+vi.mock("next/headers", () => import("./next-headers"));
+vi.mock("next/cache", () => ({ refresh: () => {} }));
+vi.mock("@/server/open-food-facts", () => ({ lookupOpenFoodFacts: async () => ({ product: null, answered: true }) }));
+
+// What can be called over the network: routes and server actions. As in isolation.test.ts, `own` is who asks,
+// and `foreign` whose IDs they have found.
+let homes: Homes;
+let own: Home;
+let foreign: Home;
+let rice: string;
+
+beforeAll(async () => {
+  homes = await openHomes();
+  ({ own, foreign, rice } = homes);
+});
+afterAll(() => homes.close());
+
+const tomorrow = addDays(todayInZurich(), 1);
+
+const get = (path = "/", headers = {}) => new Request(`http://localhost:3000${path}`, { headers });
+const send = (body: unknown, headers = {}) => {
+  const text = JSON.stringify(body);
+  return new Request("http://localhost:3000/", { method: "POST", body: text, headers: { "content-length": String(text.length), ...headers } });
+};
+const at = (id: string) => ({ params: Promise.resolve({ id }) });
+const answered = (status: number, body: unknown) => ({ status, body: JSON.stringify(body) });
+const containing = (status: number, part: string) => ({ status, body: expect.stringContaining(part) });
+const query = (name: string, value: string) => get(`/?${new URLSearchParams({ [name]: value })}`);
+
+const noPicture = containing(404, "");
+const change = () => ({ opId: crypto.randomUUID(), at: new Date().toISOString() });
+const asPerson = (home: Home) => ({ [PERSON_HEADER]: home.anna.personId });
+const isGone = containing(200, '"result":"rejected","reason":"gone"');
+
+const ROUTES: Call[] = [
+  call(picture.GET, "/bilder/[id], their picture", (f) => f(get(), at(foreign.image)), noPicture),
+  call(thumbnail.GET, "/bilder/[id]/klein, their picture", (f) => f(get(), at(foreign.image)), noPicture),
+  call(pantryFood.GET, "/vorrat/[id], their food", (f) => f(get(), at(foreign.lentils)), answered(404, null)),
+  call(pantryFood.PUT, "/vorrat/[id], their food", (f) => f(send({ grams: 1, seen: 400 }), at(foreign.lentils)), answered(404, { error: "notFound" })),
+  call(pantrySearch.GET, "/vorrat/suche, the name of their food", (f) => f(query("suche", foreign.word)), answered(200, [])),
+  call(foodSearch.GET, "/rezepte/lebensmittel, the name of their food", (f) => f(query("q", foreign.word)), answered(200, [])),
+  call(choices.GET, "/plan/auswahl, a title of theirs", (f) => f(get(`/?tag=${tomorrow}&suche=${foreign.word}`)), containing(200, '"recipes":[]')),
+  call(list.GET, "/api/shopping, as their person", (f) => f(get("/", asPerson(foreign))), answered(409, null)),
+  call(list.POST, "/api/shopping, as their person", (f) => f(send({}, asPerson(foreign))), answered(409, null)),
+  call(
+    list.POST, "/api/shopping, their item",
+    (f) => f(send({ ...change(), kind: "set_state", itemIds: [foreign.item], state: "bought", grams: null }, asPerson(own))), isGone,
+  ),
+  call(
+    list.POST, "/api/shopping, their list",
+    (f) => f(send({ ...change(), kind: "add_manual", itemId: crypto.randomUUID(), listId: foreign.list, text: "X" }, asPerson(own))), isGone,
+  ),
+  call(
+    scan.POST, "/api/scan, their barcode and scan",
+    (f) => f(send({ opId: foreign.scan, barcode: foreign.product.code })), containing(200, '"result":"unknown"'),
+  ),
+];
+
+type Fields = Record<string, string | number>;
+/** What a browser sends. The first argument of an action is its last answer. */
+const form = (fields: Fields): [never, FormData] => {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) data.set(name, String(value));
+  return [{} as never, data];
+};
+/** An action that finds nothing for these fields, or answers with another error. */
+const action = (fn: (previous: never, form: FormData) => unknown, as: string, fields: () => Fields, error = "notFound"): Call =>
+  call(fn, as, (f) => f(...form(fields())), expect.objectContaining({ error }));
+
+const meal = (changes: object) => ({ meal: JSON.stringify({ ...own.dishFor(tomorrow), ...changes }) });
+const newMeal = (changes: object) => meal({ newId: crypto.randomUUID(), ...changes });
+const line = (home: Home, whose: Home) => ({ recipeId: home.recipe, id: whose.ingredient.id, version: 1, originalLine: "X" });
+
+const ACTIONS: Call[] = [
+  action(plan.saveMealAction, "their meal", () => meal({ id: foreign.dish, version: 1 }), "mealGone"),
+  action(plan.saveMealAction, "own meal, their recipe", () => meal({ id: own.dish, version: 1, recipeId: foreign.recipe })),
+  action(plan.saveMealAction, "a new meal of their recipe", () => newMeal({ recipeId: foreign.recipe })),
+  action(plan.saveMealAction, "a new meal for their person", () => newMeal({ eaters: [foreign.mia] }), "eaterGone"),
+  action(
+    plan.saveMealAction, "a leftover of their dish",
+    () => newMeal({ type: "leftover", sourceMealId: foreign.dish, shares: { [own.mia]: 100 } }), "dishGone",
+  ),
+  action(plan.saveMealAction, "a new meal with the ID of theirs", () => meal({ newId: foreign.dish })),
+  // Whoever deletes what is gone already has what they want.
+  call(plan.deleteMealAction, "their meal", (f) => f(...form({ id: foreign.dish, version: 1, withLeftovers: "yes" })), {}),
+  action(plan.markMealAction, "their meal", () => ({ id: foreign.dish, version: 1, status: "cooked" }), "mealGone"),
+  action(recipe.saveRecipeAction, "their recipe", () => ({ recipeId: foreign.recipe, version: 1, title: "X", servings: 1, steps: "" })),
+  action(recipe.archiveAction, "their recipe", () => ({ recipeId: foreign.recipe })),
+  action(recipe.restoreAction, "their recipe", () => ({ recipeId: foreign.recipe })),
+  action(review.retrySplitAction, "their recipe", () => ({ recipeId: foreign.recipe })),
+  action(review.saveServingsAction, "their recipe", () => ({ recipeId: foreign.recipe, version: 1, servings: 1 })),
+  action(review.saveIngredientAction, "their line", () => ({ ...line(foreign, foreign), foodId: rice })),
+  action(review.saveIngredientAction, "their line, own recipe", () => ({ ...line(own, foreign), foodId: rice })),
+  action(review.saveIngredientAction, "own line, their food", () => ({ ...line(own, own), quantity: 1, unit: "g", foodId: foreign.lentils })),
+  action(review.answerIngredientAction, "their line", () => ({ ...line(foreign, foreign), status: "ignored" })),
+  action(review.answerIngredientAction, "own line, their food", () => ({ ...line(own, own), foodId: foreign.lentils, status: "ok" })),
+  action(review.addIngredientAction, "their recipe", () => ({ recipeId: foreign.recipe, originalLine: "X" })),
+  action(review.removeIngredientAction, "their line", () => line(foreign, foreign)),
+  action(review.removeIngredientAction, "their line, own recipe", () => line(own, foreign)),
+  action(pantry.undoAction, "their change", () => ({ food: rice, change: foreign.change })),
+  action(pantry.setTrackingAction, "their food", () => ({ food: foreign.lentils, tracking: "simple" })),
+  action(pantry.setRegularAction, "their food", () => ({ food: foreign.lentils, regular: "yes" })),
+  action(shopping.answerQuestionAction, "their food", () => ({ foodId: foreign.lentils, kind: "none" })),
+  // The list that is active stays, as for anybody who sees an old one.
+  call(shopping.createListAction, "in place of their list", (f) => f(...form({ endDate: tomorrow, replaces: foreign.list })), redirectTo("/einkauf")),
+  action(settings.saveNameAction, "their person", () => ({ personId: foreign.mia, name: "X" })),
+  action(settings.saveGoalsAction, "their person", () => ({ personId: foreign.mia, kcal: 1 })),
+  action(settings.setVisibilityAction, "their person", () => ({ personId: foreign.mia, visible: "yes" })),
+  action(people.inviteAction, "their person", () => ({ personId: foreign.mia })),
+  action(people.revokeInvitationAction, "their invitation", () => ({ id: foreign.invitationId })),
+  action(people.resetLinkAction, "their login", () => ({ userId: foreign.beat.userId })),
+  action(people.turnOffTwoFactorAction, "their login", () => ({ userId: foreign.beat.userId })),
+  action(people.setRoleAction, "their login", () => ({ userId: foreign.beat.userId, role: "admin" })),
+  action(people.removeLoginAction, "their login", () => ({ userId: foreign.beat.userId })),
+  action(people.removePersonAction, "their person", () => ({ personId: foreign.beat.personId })),
+  // Without a word about whether there is such a device.
+  call(devices.endDevicesAction, "their device", (f) => f(...form({ id: foreign.otherDevice })), { success: "deviceEnded" }),
+];
+
+/** Everybody may call these. None of them has anything for somebody without the right token, password or code. */
+const FOR_VISITORS: Call[] = [
+  action(
+    visitors.setupAction, "a second time",
+    () => ({ setupToken: SETUP_TOKEN, householdName: "X", name: "X", email: "x@example.ch", password: NEW_PASSWORD }), "setupClosed",
+  ),
+  action(
+    visitors.acceptInvitationAction, "with a link for a password",
+    () => ({ token: foreign.resetLink, name: "X", email: "x@example.ch", password: NEW_PASSWORD }), "invalidLink",
+  ),
+  action(visitors.resetPasswordAction, "with an invitation", () => ({ token: foreign.invitation, password: NEW_PASSWORD }), "invalidLink"),
+  action(login.loginAction, "with an unknown email", () => ({ email: "x@example.ch", password: PASSWORD }), "loginFailed"),
+  action(login.codeAction, "without a password before", () => ({ code: "123456" }), "challengeEnded"),
+  call(setLocaleAction, "", (f) => f(form({ locale: "en" })[1]), expect.toSatisfy((answer) => answer === undefined)),
+];
+
+/** Exported functions that no table above calls with an ID, by the reason why that is enough. */
+const WITHOUT_IDS = {
+  "takes no ID, and passes on what isolation.test.ts tests": [
+    "app/(app)/einkauf/actions changeRangeAction", "app/(app)/einstellungen/abteilungen/actions saveSectionsAction",
+    "app/(app)/einstellungen/passwort/actions changePasswordAction", "app/(app)/einstellungen/passwort/actions dismissResetNoticeAction",
+    "app/(app)/einstellungen/personen/actions addPersonAction", "app/(app)/einstellungen/profil/actions saveLanguageAction",
+    "app/(app)/einstellungen/zwei-faktor/actions confirmTwoFactorAction", "app/(app)/einstellungen/zwei-faktor/actions disableTwoFactorAction",
+    "app/(app)/einstellungen/zwei-faktor/actions dismissTwoFactorNoticeAction", "app/(app)/einstellungen/zwei-faktor/actions renewCodesAction",
+    "app/(app)/einstellungen/zwei-faktor/actions startTwoFactorAction", "app/(app)/rezepte/[id]/pruefen/actions createFoodAction",
+    "app/(app)/rezepte/neu/actions importLinkAction", "app/(app)/rezepte/neu/actions importTextAction",
+    "app/(app)/rezepte/neu/actions writeRecipeAction", "app/(app)/willkommen/actions chooseVisibilityAction",
+    "forms/confirmation-action confirmIdentityAction",
+  ],
+  "ends the session of whoever asks": ["app/(app)/actions signOutAction"],
+  "says only whether the database answers": ["app/api/health/route GET"],
+};
+
+test("every route and every server action is in one of these tables", async () => {
+  const tested = [...ROUTES, ...ACTIONS, ...FOR_VISITORS].map(({ fn }) => fn);
+  expectCovered(new Map([...(await routes()), ...(await actions())]), tested, Object.values(WITHOUT_IDS).flat());
+});
+
+describe("with an ID of another household", () => {
+  test.each(titled([...ROUTES, ...ACTIONS]))("$title", async ({ run, expected }) => {
+    const before = await rowsOutside(own.householdId);
+    const outcome = await own.browser.run(() => outcomeOf(run));
+    expect(await rowsOutside(own.householdId)).toEqual(before);
+    expectOutcome(outcome, expected);
+    expect(homes.findForeign(outcome)).toEqual([]);
+  });
+});
+
+describe("signed out", () => {
+  test.each(titled(FOR_VISITORS))("nothing is open to visitors: $title", async ({ run, expected }) => {
+    const before = await readRows();
+    const outcome = await new Browser().run(() => outcomeOf(run));
+    // A failed attempt is written down.
+    expect((await readRows()).filter(({ table }) => table !== "security_event")).toEqual(before.filter(({ table }) => table !== "security_event"));
+    expectOutcome(outcome, expected);
+    expect([...homes.findOwn(outcome), ...homes.findForeign(outcome)]).toEqual([]);
+  });
+
+  const isOpen = (fn: AnyFunction) => FOR_VISITORS.some((one) => one.fn === fn);
+  /** Everything that somebody could try with it. */
+  const ids = () => ({
+    id: own.dish, recipeId: own.recipe, foodId: own.lentils, food: own.lentils, personId: own.mia, userId: own.beat.userId,
+    change: own.change, version: 1, status: "ignored", ...meal({ id: own.dish, version: 1 }),
+  });
+
+  test("no route answers", async () => {
+    const before = await readRows();
+    for (const [name, route] of await routes()) {
+      if (name === "app/api/health/route GET") continue;
+      const request = name.endsWith("GET") ? query("suche", "linsen") : send({ grams: 1, seen: 1 }, asPerson(own));
+      const ask = route as (request: Request, context: object) => Promise<Response>;
+      const outcome = await new Browser().run(() => outcomeOf(() => ask(request, at(own.lentils))));
+      expect(outcome, name).toEqual({ status: expect.toBeOneOf([401, 404]), body: expect.any(String) });
+      expect(homes.findOwn(outcome), name).toEqual([]);
+    }
+    expect(await readRows()).toEqual(before);
+  });
+
+  test("no action does anything", async () => {
+    const before = await readRows();
+    for (const [name, fn] of await actions()) {
+      if (isOpen(fn)) continue;
+      const args = form(ids()).slice(-Math.max(1, fn.length)) as never[];
+      const outcome = await new Browser().run(() => outcomeOf(async () => fn(...args)));
+      expect(outcome, name).toEqual(expect.toBeOneOf([redirectTo("/login"), expect.objectContaining({ error: "signedOut" })]));
+      expect(homes.findOwn(outcome), name).toEqual([]);
+    }
+    expect(await readRows()).toEqual(before);
+  });
+
+  test("nobody is found behind the request", async () => {
+    const visitor = new Browser();
+    expect(await visitor.run(currentMember)).toBeUndefined();
+    for (const who of [requireMember, requireAdmin]) await expect(visitor.run(who)).rejects.toEqual(redirectTo("/login"));
+  });
+});

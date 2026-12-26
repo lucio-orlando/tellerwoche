@@ -1,0 +1,526 @@
+import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { picture } from "../pictures";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { db } from "@/db/client";
+import { person } from "@/db/schema/people";
+import { plannedMeal } from "@/db/schema/plan";
+import { addDays, todayInZurich } from "@/domain/dates";
+import * as tokens from "@/server/access-tokens";
+import * as accounts from "@/server/accounts";
+import { getAi } from "@/server/ai/provider";
+import { getAiUsage, reserve } from "@/server/ai/usage";
+import { changeContents } from "@/server/change-contents";
+import * as confirmation from "@/server/confirmation";
+import { correctMeal, saveNewMeal } from "@/server/correct-meal";
+import type { MemberCtx } from "@/server/ctx";
+import * as devices from "@/server/devices";
+import { planRecipe } from "@/server/dishes";
+import { ForbiddenError, InvalidCodeError, NotFoundError } from "@/server/errors";
+import * as foods from "@/server/foods";
+import * as images from "@/server/import/images";
+import * as imports from "@/server/import/import-recipe";
+import { resolveLines } from "@/server/import/resolve-lines";
+import * as listChange from "@/server/list-change";
+import * as logins from "@/server/logins";
+import * as choices from "@/server/meal-choices";
+import * as settling from "@/server/meal-settling";
+import * as shares from "@/server/meal-shares";
+import { setMealStatus } from "@/server/meal-status";
+import { readNeeds } from "@/server/needs";
+import * as pantry from "@/server/pantry";
+import * as people from "@/server/people";
+import * as plan from "@/server/plan";
+import { loadMeals } from "@/server/planned-meals";
+import * as products from "@/server/products";
+import { saveLocale } from "@/server/profile";
+import * as purchases from "@/server/purchases";
+import * as quickCheck from "@/server/quick-check";
+import { rememberFood } from "@/server/recipe-memory";
+import * as recipes from "@/server/recipes";
+import * as sections from "@/server/sections";
+import { listSecurityEvents } from "@/server/security-events";
+import type { Transaction } from "@/server/session";
+import * as shopping from "@/server/shopping";
+import { applyItemOp } from "@/server/shopping-ops";
+import * as stock from "@/server/stock";
+import { loadThumbnail } from "@/server/thumbnails";
+import * as twoFactor from "@/server/two-factor";
+import { NEW_PASSWORD, PASSWORD, SETUP_TOKEN } from "./auth-helpers";
+import { type Home, type Homes, openHomes } from "./home";
+import {
+  type AnyFunction, type Call, call, expectCovered, expectOutcome, outcomeOf, readRows, rowsOutside, serverFunctions, textOf, titled,
+} from "./isolation-checks";
+import { grams } from "./plan-helpers";
+import { newCode } from "./scan-helpers";
+
+vi.mock("next/headers", () => import("./next-headers"));
+vi.mock("next/cache", () => ({ refresh: () => {} }));
+vi.mock("@/server/open-food-facts", () => ({ lookupOpenFoodFacts: async () => ({ product: null, answered: true }) }));
+
+// Two complete households. `own` is the one that everything here is called for, by its administrator unless it
+// says otherwise. `foreign` is the one whose IDs they have found somewhere.
+let homes: Homes;
+let own: Home;
+let foreign: Home;
+let rice: string;
+
+beforeAll(async () => {
+  homes = await openHomes();
+  ({ own, foreign, rice } = homes);
+});
+afterAll(() => homes.close());
+
+const today = todayInZurich();
+const tomorrow = addDays(today, 1);
+
+/** For parts of a larger change, which get its transaction. */
+function part<F extends AnyFunction>(fn: F, as: string, use: (fn: F, tx: Transaction) => unknown, expected: unknown = NotFoundError): Call {
+  return { fn, as, expected, run: () => listChange.changeList(own.anna, async (tx) => use(fn, tx)) };
+}
+
+const nothing = expect.toSatisfy((answer) => answer === undefined, "nothing");
+const anything = expect.toSatisfy((answer) => !(answer instanceof Error), "no error");
+
+const dishOf = (home: Home, changes = {}) => ({ ...home.dishFor(tomorrow), ...changes });
+const recipeText = { title: "Meins", servings: 2, steps: [] };
+const ingredient = { originalLine: "1 Stück", quantity: null, unit: null, foodId: null, status: "to_taste" } as const;
+const tracked = (id: string) => ({ id, section: "vorrat", tracking: "amount" }) as const;
+const op = () => ({ opId: crypto.randomUUID(), at: new Date().toISOString() });
+const tick = { kind: "set_state", state: "bought", grams: null } as const;
+const noGoals = { kcal: null, protein: null, fat: null, carbs: null };
+
+// ---- With the IDs of the other household
+
+const MEALS: Call[] = [
+  call(plan.saveMeal, "their recipe", (f) => f(own.anna, dishOf(own, { recipeId: foreign.recipe }))),
+  call(plan.saveMeal, "their person beside an own one", (f) => f(own.anna, dishOf(own, { eaters: [own.anna.personId, foreign.anna.personId] }))),
+  call(plan.saveMeal, "their meal", (f) => f(own.anna, dishOf(own, { id: foreign.dish, version: 1 }))),
+  call(plan.saveMeal, "own meal, their recipe", (f) => f(own.anna, dishOf(own, { id: own.dish, version: 1, recipeId: foreign.recipe }))),
+  call(
+    plan.saveMeal, "a leftover of their dish",
+    (f) => f(own.anna, { type: "leftover", date: tomorrow, slot: "snack", sourceMealId: foreign.dish, shares: { [own.anna.personId]: 100 } }),
+  ),
+  call(
+    plan.saveMeal, "their person eats an own leftover",
+    (f) => f(own.anna, { type: "leftover", date: tomorrow, slot: "snack", sourceMealId: own.dish, shares: { [foreign.mia]: 100 } }),
+  ),
+  call(
+    plan.saveMeal, "their food",
+    (f) => f(own.anna, { type: "food", date: tomorrow, slot: "snack", foodId: foreign.lentils, gramsByPerson: { [own.anna.personId]: 10 } }),
+  ),
+  call(
+    plan.saveMeal, "their person eats a shared food",
+    (f) => f(own.anna, { type: "food", date: tomorrow, slot: "snack", foodId: rice, gramsByPerson: { [foreign.mia]: 10 } }),
+  ),
+  call(correctMeal, "their meal", (f) => f(own.anna, dishOf(own, { id: foreign.dish, version: 1 }) as never)),
+  call(correctMeal, "own meal, their recipe", (f) => f(own.anna, dishOf(own, { id: own.dish, version: 1, recipeId: foreign.recipe }) as never)),
+  call(saveNewMeal, "their recipe", (f) => f(own.anna, dishOf(own, { recipeId: foreign.recipe }), { newId: crypto.randomUUID(), isAgain: false })),
+  call(saveNewMeal, "the ID of their meal", (f) => f(own.anna, dishOf(own), { newId: foreign.dish, isAgain: false })),
+  call(saveNewMeal, "the ID of their meal again", (f) => f(own.anna, dishOf(own), { newId: foreign.dish, isAgain: true })),
+  ...(["dish", "leftover", "snack", "cooked"] as const).flatMap((meal) => [
+    call(setMealStatus, `their ${meal}`, (f) => f(own.anna, foreign[meal], "skipped", { version: 1, removeLeftovers: true })),
+    call(plan.deleteMeal, `their ${meal}`, (f) => f(own.anna, foreign[meal], { version: 1, withLeftovers: true })),
+    call(choices.findMeal, `their ${meal}`, (f) => f(own.anna, foreign[meal]), nothing),
+    part(plan.lockWithSource, `their ${meal}`, (f, tx) => f(tx, own.anna, foreign[meal])),
+  ]),
+  call(
+    choices.whatIsGone, "their dish",
+    (f) => f(own.anna, { type: "leftover", date: tomorrow, slot: "snack", sourceMealId: foreign.dish, shares: {} }), "dishGone",
+  ),
+  call(choices.whatIsGone, "their person", (f) => f(own.anna, dishOf(own, { eaters: [foreign.mia] })), "eaterGone"),
+  call(loadMeals, "their meals", (f) => f(own.anna, {}, inArray(plannedMeal.id, [foreign.dish, foreign.leftover])), []),
+  call(plan.changePlan, "their person", (f) => f(own.anna, dishOf(own, { eaters: [foreign.mia] }) as never, async (_tx, found) => found), []),
+  part(
+    plan.changeMeal, "their meal",
+    (f, tx) => f(tx, own.anna, dishOf(own, { eaters: [], guests: 1 }) as never, { id: foreign.dish, version: 1 }, { people: [], evenIfSettled: true }),
+  ),
+  part(planRecipe, "their recipe", (f, tx) => f(tx, own.anna, dishOf(foreign) as never, [], undefined)),
+  part(shares.lockEaters, "their people", (f, tx) => f(tx, own.householdId, [foreign.anna.personId, foreign.mia]), []),
+  part(shares.splitAgain, "their person", (f, tx) => f(tx, own.householdId, foreign.anna.personId), nothing),
+  part(shares.leaveMeals, "their person", (f, tx) => f(tx, own.householdId, foreign.anna.personId), nothing),
+  part(settling.markCooked, "their meal", (f, tx) => f(tx, own.anna, [foreign.dish]), nothing),
+  part(settling.renewFigures, "their meal", (f, tx) => f(tx, own.anna, [foreign.cooked]), nothing),
+  part(settling.giveBack, "their meal", (f, tx) => f(tx, own.anna, foreign.cooked), nothing),
+  part(settling.countFrom, "their meal", (f, tx) => f(tx, own.anna, foreign.cooked, new Date(0)), nothing),
+];
+
+const RECIPES: Call[] = [
+  call(recipes.getRecipe, "their recipe", (f) => f(own.anna, foreign.recipe)),
+  call(recipes.getRecipes, "their recipe", (f) => f(own.anna, [foreign.recipe]), new Map()),
+  call(recipes.listRecipes, "a title of theirs", (f) => f(own.anna, foreign.word), []),
+  call(choices.suggestRecipes, "a title of theirs", (f) => f(own.anna, foreign.word), []),
+  call(recipes.saveRecipe, "their recipe", (f) => f(own.anna, { ...recipeText, id: foreign.recipe, version: 1 })),
+  call(recipes.archiveRecipe, "their recipe", (f) => f(own.anna, foreign.recipe)),
+  call(recipes.restoreRecipe, "their recipe", (f) => f(own.anna, foreign.recipe)),
+  call(recipes.saveIngredient, "a new line in their recipe", (f) => f(own.anna, foreign.recipe, ingredient)),
+  call(recipes.saveIngredient, "their line", (f) => f(own.anna, foreign.recipe, { ...ingredient, id: foreign.ingredient.id, version: 1 })),
+  call(recipes.saveIngredient, "their line, own recipe", (f) => f(own.anna, own.recipe, { ...ingredient, id: foreign.ingredient.id, version: 1 })),
+  call(recipes.saveIngredient, "their food in an own recipe", (f) => f(own.anna, own.recipe, { ...ingredient, foodId: foreign.lentils })),
+  call(recipes.removeIngredient, "their line", (f) => f(own.anna, foreign.recipe, { id: foreign.ingredient.id, version: 1 })),
+  call(recipes.removeIngredient, "their line, own recipe", (f) => f(own.anna, own.recipe, { id: foreign.ingredient.id, version: 1 })),
+  call(recipes.findUntouchedLines, "their recipe", (f) => f(own.anna, foreign.recipe)),
+  call(imports.retrySplit, "their recipe", (f) => f(own.anna, foreign.recipe)),
+  call(
+    recipes.fillUntouchedLines, "their line",
+    (f) => f(own.anna, foreign.recipe, new Map([[foreign.unreadLine.id, { ...foreign.unreadLine, quantity: null }]])), nothing,
+  ),
+  call(
+    resolveLines, "lines of their recipe",
+    async (f) => {
+      const { lines } = await f(own.anna, [`200 g Hülsenfrucht ${foreign.word}`, foreign.ingredient.originalLine], null);
+      return lines.map(({ foodId }) => foodId);
+    },
+    [null, null],
+  ),
+  call(images.loadImage, "their picture", (f) => f(own.anna, foreign.image)),
+  call(images.removeImage, "their picture", (f) => f(own.anna, foreign.image)),
+  call(loadThumbnail, "their picture", (f) => f(own.anna, foreign.image)),
+];
+
+const FOODS: Call[] = [
+  call(foods.searchFoods, "the name of their food", (f) => f(own.anna, foreign.word), []),
+  call(foods.matchFood, "their wording", (f) => f(own.anna, `Hülsenfrucht ${foreign.word}`), null),
+  call(foods.findConfirmedNames, "their wording", (f) => f(own.anna, [`Hülsenfrucht ${foreign.word}`]), new Map()),
+  call(foods.confirmFoodName, "their food", (f) => f(own.anna, "Linse", foreign.lentils)),
+  call(foods.updateFoodPrefs, "their food", (f) => f(own.anna, foreign.lentils, { regular: true })),
+  call(foods.getPortions, "their food", (f) => f(own.anna, foreign.lentils)),
+  call(foods.savePortion, "their food", (f) => f(own.anna, foreign.lentils, "stueck", 5)),
+  call(foods.getFoods, "their food", (f) => f(own.anna, [foreign.lentils]), new Map()),
+  call(foods.visibleFood, "their food", (f) => f(own.anna, foreign.lentils)),
+  part(rememberFood, "their food", (f, tx) => f(own.anna, "200 g Verwechslung", foreign.lentils, tx)),
+  part(foods.lockFoods, "their food beside a shared one", (f, tx) => f(tx, own.anna, [rice, foreign.lentils])),
+];
+
+const isUnknown = expect.objectContaining({ grams: 0, confirmedAt: null });
+const STOCK: Call[] = [
+  call(pantry.getPantryFood, "their food", (f) => f(own.anna, foreign.lentils)),
+  call(pantry.searchPantry, "the name of their food", (f) => f(own.anna, foreign.word), []),
+  call(pantry.checkAmount, "their food", (f) => f(own.anna, { foodId: foreign.lentils, grams: 1, seen: 400 })),
+  call(pantry.checkState, "their food", (f) => f(own.anna, { foodId: foreign.salt, state: "out", seenAt: null })),
+  call(pantry.undoChange, "their change", (f) => f(own.anna, foreign.change)),
+  call(stock.getStock, "their food", (f) => f(own.anna, [foreign.lentils])),
+  call(stock.recordChange, "their food", (f) => f(own.anna, { reason: "check", foodId: foreign.lentils, grams: 1 })),
+  call(stock.voidChange, "their change", (f) => f(own.anna, foreign.change)),
+  call(stock.setTracking, "their food", (f) => f(own.anna, foreign.lentils, "simple")),
+  call(stock.ledgersOf, "their food", (f) => f(db, own.anna, [foreign.lentils], [], new Date()), new Map()),
+  call(stock.stocksOf, "their food", async (f) => [...(await f(db, own.anna, [tracked(foreign.lentils)], [], new Date())).values()], [isUnknown]),
+  call(stock.stocksAt, "their food", async (f) => [...(await f(db, own.anna, [tracked(foreign.lentils)], new Date())).values()], [isUnknown]),
+  part(stock.lockedStock, "their food", (f, tx) => f(tx, own.anna, tracked(foreign.lentils), new Date()), isUnknown),
+  part(stock.takeOut, "their change", (f, tx) => f(tx, own.anna, tracked(foreign.lentils), foreign.change)),
+  part(stock.restate, "their change", (f, tx) => f(tx, own.anna, tracked(foreign.lentils), foreign.change, 1)),
+  part(purchases.scansIn, "their change", (f, tx) => f(tx, own.anna, { id: foreign.change, foodId: foreign.lentils }), []),
+  part(purchases.takeOutScans, "their scan", (f, tx) => f(tx, own.anna, tracked(foreign.lentils), [foreign.scan]), nothing),
+  part(purchases.closePurchases, "their food", (f, tx) => f(tx, own.anna, foreign.lentils), nothing),
+  call(purchases.takeBackScan, "their scan", (f) => f(own.anna, foreign.scan)),
+  call(quickCheck.answerQuickCheck, "their food", (f) => f(own.anna, foreign.lentils, { kind: "none" })),
+  // The barcode is on every package in the shop, so only what they have made of it is theirs.
+  call(products.handleScan, "their barcode and scan", (f) => f(own.anna, { opId: foreign.scan, barcode: foreign.product.code }), { result: "unknown", code: anything }),
+  call(
+    products.linkProduct, "their food",
+    (f) => f(own.anna, { opId: crypto.randomUUID(), barcode: newCode(), name: "X", grams: 1, food: { id: foreign.lentils } }),
+  ),
+  call(
+    products.linkProduct, "their barcode and scan, own food",
+    async (f) => ({
+      ...(await f(own.anna, { opId: foreign.scan, barcode: foreign.product.code, name: null, grams: 1, food: { id: rice } })),
+      scanId: "as sent",
+    }),
+    expect.objectContaining({ result: "booked", product: { id: anything, name: "Reis" } }),
+  ),
+  call(products.changeProduct, "their product", (f) => f(own.anna, { id: foreign.product.id, version: 1, name: "X", grams: 1, foodId: rice })),
+  call(
+    products.changeProduct, "own product, their food",
+    (f) => f(own.anna, { id: own.product.id, version: 1, name: "X", grams: 1, foodId: foreign.lentils }),
+  ),
+];
+
+const isGone = { result: "rejected", reason: "gone" };
+const LISTS: Call[] = [
+  call(shopping.getList, "active", (f) => f(own.anna, foreign.list)),
+  call(shopping.getList, "closed", (f) => f(own.anna, foreign.closedList)),
+  call(shopping.mealsOf, "their meal", (f) => f(db, own.anna, [foreign.dish]), []),
+  // Whoever sees another list than the active one gets that.
+  call(
+    shopping.createList, "in place of their list",
+    (f) => f(own.anna, { endDate: tomorrow, carryOver: true, replaces: foreign.list }), expect.toSatisfy((id) => id === own.list),
+  ),
+  call(applyItemOp, "tick their item", (f) => f(own.anna, { ...op(), ...tick, itemIds: [foreign.item] }), isGone),
+  // Only the own one, as if the other had left the list.
+  call(applyItemOp, "tick an own item with theirs", (f) => f(own.anna, { ...op(), ...tick, itemIds: [own.item, foreign.item] }), { result: "applied" }),
+  call(
+    applyItemOp, "add to their list",
+    (f) => f(own.anna, { ...op(), kind: "add_manual", itemId: crypto.randomUUID(), listId: foreign.list, text: "X" }), isGone,
+  ),
+  // The browser chooses these IDs, so each household has its own.
+  call(
+    applyItemOp, "an own item with the ID of theirs",
+    (f) => f(own.anna, { ...op(), kind: "add_manual", itemId: foreign.manualItem, listId: own.list, text: "X" }), { result: "applied" },
+  ),
+  call(
+    applyItemOp, "remove an own item with the ID of theirs",
+    (f) => f(own.anna, { ...op(), kind: "remove_manual", itemId: foreign.manualItem }), { result: "applied" },
+  ),
+];
+
+const PEOPLE: Call[] = [
+  call(people.savePerson, "their person", (f) => f(own.anna, { id: foreign.mia, name: "X" })),
+  call(people.removePerson, "without a login", (f) => f(own.anna, foreign.mia)),
+  call(people.removePerson, "with a login", (f) => f(own.anna, foreign.beat.personId)),
+  call(people.getManagedGoals, "their person", (f) => f(own.anna, foreign.mia)),
+  call(people.saveGoals, "their person", (f) => f(own.anna, foreign.mia, noGoals)),
+  call(people.setGoalVisibility, "their person", (f) => f(own.anna, foreign.mia, true)),
+  call(logins.setRole, "their login", (f) => f(own.anna, foreign.beat.userId, "admin")),
+  call(logins.turnOffTwoFactorFor, "their login", (f) => f(own.anna, foreign.beat.userId)),
+  call(logins.removeLogin, "their login", (f) => f(own.anna, foreign.beat.userId)),
+  call(tokens.createInvitation, "their person", (f) => f(own.anna, { personId: foreign.mia })),
+  call(tokens.revokeInvitation, "their invitation", (f) => f(own.anna, foreign.invitationId)),
+  call(tokens.createResetLink, "their login", (f) => f(own.anna, foreign.beat.userId)),
+  call(devices.endDevice, "their device", (f) => f(own.anna, foreign.otherDevice), nothing),
+];
+
+/** Links work without a login, but only for what they were made for. */
+const LINKS: Call[] = [
+  call(tokens.invitedName, "a link for a password", (f) => f(foreign.resetLink), null),
+  call(
+    accounts.acceptInvitation, "a link for a password",
+    (f) => f({ token: foreign.resetLink, name: "X", email: "x@example.ch", password: NEW_PASSWORD }), tokens.InvalidTokenError,
+  ),
+  call(accounts.resetPassword, "an invitation", (f) => f({ token: foreign.invitation, password: NEW_PASSWORD }), tokens.InvalidTokenError),
+  part(tokens.resetLinkUser, "an invitation", (f, tx) => f(tx, foreign.invitation), tokens.InvalidTokenError),
+  part(tokens.invitedPerson, "a link for a password", (f, tx) => f(tx, foreign.resetLink), tokens.InvalidTokenError),
+  part(tokens.claimToken, "an invitation", (f, tx) => f(tx, "reset", foreign.invitation), tokens.InvalidTokenError),
+  call(
+    accounts.completeSetup, "a second time",
+    (f) => f({ setupToken: SETUP_TOKEN, householdName: "X", name: "X", email: "x@example.ch", password: NEW_PASSWORD }), accounts.SetupClosedError,
+  ),
+  call(accounts.isSetupOpen, "after the setup", (f) => f(), false),
+];
+
+const ATTACKS = [...MEALS, ...RECIPES, ...FOODS, ...STOCK, ...LISTS, ...PEOPLE, ...LINKS];
+
+// ---- Without any ID: every reading, for a member and their home
+
+type Reading = { fn: AnyFunction; read: (me: MemberCtx, home: Home) => Promise<unknown>; isAboutNobody: boolean };
+
+/** `aboutNobody` is for an answer without a name or an ID, such as a number. */
+const reading = <F extends AnyFunction>(
+  fn: F, use: (fn: F, me: MemberCtx, home: Home) => unknown, { aboutNobody = false } = {},
+): Reading => ({ fn, read: async (me, home) => use(fn, me, home), isAboutNobody: aboutNobody });
+const aboutNobody = { aboutNobody: true };
+
+const READINGS: Reading[] = [
+  reading(plan.getWeek, (f, me) => f(me, today)),
+  reading(plan.getPlannedLines, (f, me) => f(me, {})),
+  reading(loadMeals, (f, me) => f(me, {})),
+  reading(choices.suggestRecipes, (f, me) => f(me)),
+  reading(choices.hasRecipes, (f, me) => f(me), aboutNobody),
+  reading(choices.leftoversToPlan, (f, me) => f(me, addDays(today, 2))),
+  reading(choices.findMeal, (f, me, home) => f(me, home.dish)),
+  reading(recipes.getRecipe, (f, me, home) => f(me, home.recipe)),
+  reading(recipes.getRecipes, (f, me, home) => f(me, [home.recipe])),
+  reading(recipes.listRecipes, (f, me) => f(me)),
+  reading(recipes.findUntouchedLines, (f, me, home) => f(me, home.recipe)),
+  reading(foods.searchFoods, (f, me) => f(me, "linsen")),
+  reading(foods.matchFood, (f, me, home) => f(me, `Linsen ${home.word}`)),
+  reading(foods.findConfirmedNames, (f, me, home) => f(me, [`Hülsenfrucht ${home.word}`])),
+  reading(foods.getPortions, (f, me, home) => f(me, home.lentils), aboutNobody),
+  reading(foods.getFoods, (f, me, home) => f(me, [home.lentils])),
+  reading(pantry.getPantry, (f, me) => f(me)),
+  reading(pantry.searchPantry, (f, me) => f(me, "linsen")),
+  reading(pantry.getPantryFood, (f, me, home) => f(me, home.lentils)),
+  reading(stock.getStock, (f, me) => f(me)),
+  reading(stock.readStock, (f, me) => f(me, new Date(), (tx, planned) => stock.knownFoods(tx, me, planned, new Date()))),
+  reading(stock.knownFoods, (f, me) => f(db, me, [], new Date())),
+  reading(stock.ledgersOf, (f, me, home) => f(db, me, [home.lentils], [], new Date())),
+  reading(purchases.lastScan, (f, me) => f(db, me), aboutNobody),
+  reading(products.getProducts, (f, me) => f(me)),
+  reading(quickCheck.getQuickCheck, (f, me) => f(me, { endDate: tomorrow })),
+  reading(shopping.getActiveList, (f, me) => f(me)),
+  reading(shopping.getList, (f, me, home) => f(me, home.closedList)),
+  reading(shopping.getClosedLists, (f, me) => f(me)),
+  reading(shopping.mealsOf, (f, me, home) => f(db, me, [home.dish])),
+  reading(shopping.getMealDays, (f, me) => f(me), aboutNobody),
+  reading(listChange.findActiveList, (f, me) => f(db, me)),
+  reading(readNeeds, (f, me) => listChange.changeList(me, (tx) => f(tx, me, tomorrow))),
+  reading(sections.getSections, (f, me) => f(me)),
+  reading(people.listPeople, (f, me) => f(me)),
+  reading(people.listEveryone, (f, me) => f(me)),
+  reading(people.getManagedGoals, (f, me) => f(me, me.personId)),
+  reading(people.needsWelcome, (f, me) => f(me), aboutNobody),
+  reading(logins.listLogins, (f, me) => f(me)),
+  reading(tokens.listInvitations, (f, me) => f(me)),
+  reading(devices.listDevices, (f, me) => f(me)),
+  reading(listSecurityEvents, (f, me) => f(me)),
+  reading(twoFactor.getTwoFactor, (f, me) => f(me), aboutNobody),
+  reading(accounts.getResetNotice, (f, me) => f(me), aboutNobody),
+  reading(getAiUsage, (f, me) => f(me), aboutNobody),
+];
+
+// ---- Changes that name nothing, and so can only be about the own household
+
+const CHANGES: Call[] = [
+  call(settling.settlePastMeals, "", (f) => f(own.anna), nothing),
+  call(changeContents, "", (f) => f(own.anna, async () => "done"), "done"),
+  call(listChange.changeList, "", (f) => f(own.anna, async () => "done"), "done"),
+  call(shopping.createList, "", (f) => f(own.anna, { endDate: tomorrow, carryOver: true, replaces: own.list }), anything),
+  call(shopping.changeRange, "", (f) => f(own.anna, { endDate: addDays(today, 3) }), nothing),
+  call(sections.saveSections, "", (f) => f(own.anna, own.sections, own.sections), nothing),
+  call(foods.createFood, "", (f) => f(own.anna, { name: "Mehl", section: "vorrat", per100g: { kcal: 1, protein: 1, fat: 1, carbs: 1 } }), anything),
+  call(images.saveImage, "", async (f) => f(own.anna, await picture().png().toBuffer()), anything),
+  call(imports.writeRecipe, "", (f) => f(own.anna, { ...recipeText, ingredientLines: ["200 g Linsen"] }), anything),
+  call(imports.importFromText, "", (f) => f(own.anna, "Suppe\nZutaten\n200 g Linsen\n1 Prise Salz"), anything),
+  call(imports.importFromUrl, "", (f) => f(own.anna, "http://127.0.0.1/"), { failed: "unsafe_url" }),
+  call(reserve, "", (f) => f(own.anna, 1), anything),
+  call(getAi, "", (f) => f(own.anna), null),
+  call(saveLocale, "", (f) => f(own.anna, "es"), nothing),
+  call(accounts.dismissResetNotice, "", (f) => f(own.anna), nothing),
+  call(confirmation.confirmIdentity, "", (f) => f(own.anna, { password: PASSWORD }), nothing),
+  call(confirmation.whenConfirmed, "", (f) => f(own.anna, async (_tx, { id }) => id), expect.toSatisfy((id) => id === own.anna.userId)),
+  call(twoFactor.startTwoFactor, "", (f) => f(own.anna), anything),
+  call(twoFactor.confirmTwoFactor, "", (f) => f(own.anna, { code: "000000" }), InvalidCodeError),
+  call(twoFactor.renewRecoveryCodes, "", (f) => f(own.anna), twoFactor.TwoFactorStateError),
+  call(twoFactor.disableTwoFactor, "", (f) => f(own.anna), nothing),
+  call(twoFactor.dismissTwoFactorNotice, "", (f) => f(own.anna), nothing),
+  call(devices.endOtherDevices, "", (f) => f(own.anna), nothing),
+  call(accounts.changePassword, "", (f) => f(own.anna, { password: NEW_PASSWORD }), nothing),
+];
+
+/** Exported functions that no table above calls, by the reason why that is enough. */
+const EXCEPTIONS = {
+  "calculates with what it is given": [
+    "cookies challengeCookie", "cookies cookieName", "cookies expiredCookie", "cookies localeCookie", "cookies sessionCookies",
+    "dishes isSameMeal", "foods readNewFood", "import/images toWebp", "import/resolve-lines aiProblemOf", "plan eatersOf",
+    "planned-meals figuresOf", "planned-meals linesOf", "planned-meals viewOf", "rate-limit loginLimits", "second-factor openTotpSecret",
+    "shopping endFrom", "user-lock assertListLocked",
+  ],
+  "part of a change, for rows that its caller has found as own ones": [
+    "access-tokens lockLinks", "access-tokens voidLinks", "dishes leftoversOf", "dishes planLeftover", "dishes takeBack",
+    "list-calculation recalculate", "logins assertAdminLeft", "meal-shares leaveRemoved", "meal-shares raiseVersions",
+    "meal-shares splitAutomatic", "meal-shares updateShares", "plan deleteLeftovers", "purchases bookPackage", "security-events recordEvent",
+    "user-lock lockList", "user-lock lockPerson", "user-lock lockUser", "user-lock lockUsers",
+  ],
+  "leaves it to its callers to check the IDs, see the last test": ["recipes createRecipe"],
+  "knows only the shared foods": ["cooked-foods findCookedForms", "cooked-foods isCookedFood"],
+  "resolveLines and importFromText pass on what it knows": ["recipe-memory recall"],
+  "says who is asking, see isolation-network.test.ts": ["ctx currentMember", "ctx requireAdmin", "ctx requireMember", "i18n getI18n"],
+  "for whoever knows the password, the code or the token, see auth.test.ts and session.test.ts": [
+    "auth completeLogin", "auth login", "second-factor spendSecondFactor", "session createSession", "session endPresentedSession",
+    "session endSessions", "session refreshSession", "session verifyAccessToken",
+  ],
+  "counts attempts, and answers nothing else": [
+    "rate-limit enforceRateLimit", "rate-limit isWithinLimit", "rate-limit limitClient", "rate-limit reserveAttempt",
+    "rate-limit reserveUserAttempt", "rate-limit tryAttempt",
+  ],
+  "only for the command on the server": ["access-tokens createAdminResetLink"],
+};
+
+// ---- Within the household
+
+/** What only administrators may do, tried by a member. */
+const FOR_ADMINISTRATORS: Call[] = [
+  call(tokens.createInvitation, "for a new person", (f) => f(own.beat, {}), ForbiddenError),
+  call(tokens.createInvitation, "for Mia", (f) => f(own.beat, { personId: own.mia }), ForbiddenError),
+  call(tokens.listInvitations, "", (f) => f(own.beat), ForbiddenError),
+  call(tokens.revokeInvitation, "", (f) => f(own.beat, own.invitationId), ForbiddenError),
+  call(tokens.createResetLink, "for an administrator", (f) => f(own.beat, own.anna.userId), ForbiddenError),
+  call(logins.listLogins, "", (f) => f(own.beat), ForbiddenError),
+  call(logins.setRole, "of oneself", (f) => f(own.beat, own.beat.userId, "admin"), ForbiddenError),
+  call(logins.setRole, "of an administrator", (f) => f(own.beat, own.anna.userId, "member"), ForbiddenError),
+  call(logins.turnOffTwoFactorFor, "", (f) => f(own.beat, own.anna.userId), ForbiddenError),
+  call(logins.removeLogin, "", (f) => f(own.beat, own.anna.userId), ForbiddenError),
+  call(people.savePerson, "a new one", (f) => f(own.beat, { name: "X" }), ForbiddenError),
+  call(people.savePerson, "somebody else", (f) => f(own.beat, { id: own.mia, name: "X" }), ForbiddenError),
+  call(people.removePerson, "", (f) => f(own.beat, own.mia), ForbiddenError),
+  call(people.saveGoals, "of Mia", (f) => f(own.beat, own.mia, noGoals), ForbiddenError),
+  call(sections.saveSections, "", (f) => f(own.beat, own.sections, own.sections), ForbiddenError),
+  call(getAiUsage, "", (f) => f(own.beat), ForbiddenError),
+];
+
+/** Goals that belong to somebody with a login are theirs, also for an administrator. */
+const HIDDEN_GOALS: Call[] = [
+  ["a member", () => own.beat, () => own.anna.personId] as const,
+  ["a member, of a person without a login", () => own.beat, () => own.mia] as const,
+  ["an administrator", () => own.anna, () => own.beat.personId] as const,
+].flatMap(([who, me, whose]) => [
+  call(people.getManagedGoals, who, (f) => f(me(), whose()), ForbiddenError),
+  call(people.saveGoals, who, (f) => f(me(), whose(), noGoals), ForbiddenError),
+  call(people.setGoalVisibility, who, (f) => f(me(), whose(), true), ForbiddenError),
+]);
+
+test("both households have something in every table, and it can be found in an answer", async () => {
+  const rows = await readRows();
+  const tablesOf = (home: Home) => new Set(rows.filter(({ owner }) => owner === home.householdId).map(({ table }) => table));
+  const all = new Set(rows.map(({ table }) => table));
+  expect([tablesOf(own), tablesOf(foreign)]).toEqual([all, all]);
+  expect(all.size).toBeGreaterThan(20);
+});
+
+test("every function that can reach the data of a household is in one of these tables", async () => {
+  const tested = [...ATTACKS, ...CHANGES, ...READINGS].map(({ fn }) => fn);
+  expectCovered(await serverFunctions(), tested, Object.values(EXCEPTIONS).flat());
+});
+
+describe("nobody without the right changes or learns anything within the household", () => {
+  test.each(titled([...FOR_ADMINISTRATORS, ...HIDDEN_GOALS]))("$title", async ({ run, expected }) => {
+    const before = await readRows();
+    expectOutcome(await outcomeOf(run), expected);
+    expect(await readRows()).toEqual(before);
+  });
+});
+
+describe("with an ID of another household", () => {
+  test.each(titled(ATTACKS))("$title", async ({ run, expected }) => void (await expectSeparate(run, expected)));
+});
+
+describe("a reading shows one's own household and nothing of others", () => {
+  test.each(READINGS.map((one) => ({ ...one, title: one.fn.name })))("$title", async ({ read, isAboutNobody }) => {
+    const answer = await expectSeparate(() => read(own.anna, own), anything);
+    expect(homes.findOwn(answer).length > 0).toBe(!isAboutNobody);
+  });
+});
+
+/** Whose goals somebody may see: their own, and an administrator those of people without a login. */
+const VIEWERS = [
+  { who: "a member", me: () => own.beat, seen: () => [own.beat.personId] },
+  { who: "an administrator", me: () => own.anna, seen: () => [own.anna.personId, own.mia] },
+];
+
+test.each(VIEWERS)("no reading of $who depends on a goal that is hidden from them", async ({ me, seen }) => {
+  vi.setSystemTime(new Date());
+  const others = and(eq(person.householdId, own.householdId), notInArray(person.id, seen()));
+  const readAll = async () => {
+    const answers: Record<string, unknown> = {};
+    for (const { fn, read } of READINGS) answers[fn.name] = textOf(await outcomeOf(() => read(me(), own)));
+    return answers;
+  };
+  const before = await readAll();
+  const change = { goalKcal: 1234, goalProtein: 123, goalFat: 45, goalCarbs: null };
+  await db.update(person).set(change).where(others);
+  expect(await readAll()).toEqual(before);
+  // Once they are visible, the same readings show them.
+  await db.update(person).set({ goalsVisible: true }).where(others);
+  expect(Object.values(await readAll()).join()).toContain("1234");
+  await db.update(person).set({ goalsVisible: false }).where(others);
+  vi.useRealTimers();
+});
+
+describe("a change of one's own leaves other households alone", () => {
+  test.each(titled(CHANGES))("$title", async ({ run, expected }) => void (await expectSeparate(run, expected)));
+});
+
+/** Other households keep every row, and the answer holds nothing of them. */
+async function expectSeparate(run: () => Promise<unknown>, expected: unknown): Promise<unknown> {
+  const before = await rowsOutside(own.householdId);
+  const outcome = await outcomeOf(run);
+  expect(await rowsOutside(own.householdId)).toEqual(before);
+  expectOutcome(outcome, expected);
+  expect(homes.findForeign(outcome)).toEqual([]);
+  return outcome;
+}
+
+test("a foreign ID that got into an own recipe by mistake shows nothing of what it stands for", async () => {
+  const fields = { ...recipeText, servingsText: null, sourceUrl: null, imageId: foreign.image };
+  const shown = await recipes.getRecipe(own.anna, await recipes.createRecipe(own.anna, fields, [grams(1, foreign.lentils)]));
+  expect(shown.ingredients).toEqual([expect.objectContaining({ foodId: foreign.lentils, foodName: null, grams: null })]);
+  expect(textOf(shown)).not.toContain(foreign.word);
+});
