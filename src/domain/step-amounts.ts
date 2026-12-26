@@ -17,7 +17,7 @@ const FIXED_UNITS = [
   "teile?n?|hälften|schichten|halves|layers|partes|mitades|capas",
 ].join("|");
 const FIXED = new RegExp(
-  String.raw`(?<![\d${SIGNS}\p{L}]|\d[.,’'])(?:${AMOUNT} ${JOINT} )?${AMOUNT}[ -]?(?:[°%]|(?:${FIXED_UNITS})${UNTIL_WORD_ENDS})`,
+  String.raw`(?<![\d${SIGNS}\p{L}]|\d[.,’'])(?:${AMOUNT} ${JOINT} )?${AMOUNT}[ -]?(?:[°º%]|(?:${FIXED_UNITS})${UNTIL_WORD_ENDS})`,
   "giu",
 );
 /** Celsius and Fahrenheit without their sign. A small "c" is a cup. */
@@ -25,7 +25,8 @@ const HEAT = new RegExp(String.raw`\d{2,3} ?[CF]${UNTIL_WORD_ENDS}`, "gu");
 /** Numbers that name something. */
 const NAMED = /(?<!\p{L})(?:stufe|gas mark|level|nivel|schritt|step|paso|typ|type|tipo) ?\d{1,4}/giu;
 
-const NUMBER_WORD = new RegExp(String.raw`(?<!\p{L})(?:${COUNTED})(?![\p{L}-])`, "giu");
+/** "Once" is eleven in Spanish, but far more often "one time" in English. */
+const NUMBER_WORD = new RegExp(String.raw`(?<!\p{L})(?!once(?!\p{L}))(?:${COUNTED})(?![\p{L}-])`, "giu");
 /** In "a fuego medio", it is no half, and "half of the onions" is as much of them as there is. */
 const HALF = /(?<!\p{L}|(?:fuego|temperatura|potencia) )(?:halbe[rsn]?|half(?! (?:of|the)(?!\p{L}))|medi[ao])(?= \p{L})(?! (?:höhe|menge|altura)(?!\p{L}))(?: an?(?!\p{L}))?/giu;
 const ONE_AND_A_HALF = /(?<!\p{L})(?:anderthalb|eineinhalb)(?!\p{L})/giu;

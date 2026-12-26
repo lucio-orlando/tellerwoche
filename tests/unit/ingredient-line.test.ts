@@ -70,6 +70,10 @@ describe("a line that can only mean one amount", () => {
     // Numbers as words.
     ["Eine Prise Salz", 1, "prise", "Salz"],
     ["zwei bis drei Zwiebeln", [2, 3], null, "Zwiebeln"],
+    ["sieben Eier", 7, null, "Eier"],
+    ["nine eggs", 9, null, "eggs"],
+    ["once huevos", 11, null, "huevos"],
+    ["Dutzend Eier", 12, null, "Eier"],
     ["eine halbe Zwiebel", 0.5, null, "Zwiebel"],
     ["half an onion", 0.5, null, "onion"],
     ["medio kilo de patatas", 0.5, "kg", "patatas"],

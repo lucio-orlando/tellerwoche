@@ -33,6 +33,12 @@ describe("a step with an amount in it", () => {
     "Whisk three eggs.",
     "Añadir medio litro de caldo.",
     "Batir dos huevos.",
+    "Sieben Eier verquirlen.",
+    "Whisk nine eggs.",
+    "Batir siete huevos.",
+    "Ein Dutzend Eier kochen.",
+    "Boil a dozen eggs.",
+    "Cocer una docena de huevos.",
     "Añadir un cuarto de litro de leche.",
   ])("%s", (step) => expect(mentionsAmounts(step)).toBe(true));
 
@@ -54,6 +60,9 @@ describe("a step with an amount in it", () => {
     "A 30-minute rest does it good.",
     "Bake at 350 degrees for 1 to 2 hours, stirring 3 times.",
     "Hornear a 180 grados de 20 a 25 minutos.",
+    "Hornear a 180 ºC.",
+    "Sieben Minuten warten.",
+    "Turn once, and serve once they are soft.",
     "Auf Stufe 6 aufkochen.",
     "Mit der Füllung von Schritt 2 bestreichen.",
     // Written out.
