@@ -27,16 +27,25 @@ export const person = pgTable(
       .references(() => user.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     role: text("role", { enum: ["admin", "member"] }).notNull().default("member"),
-    /** Goals per day, in kcal and grams. Only src/server/people.ts reads them, as they may be hidden. */
+    /**
+     * Goals per day, in kcal and grams. They may be hidden, so only src/server/people.ts reads them, and
+     * src/server/meal-shares.ts to split a dish.
+     */
     goalKcal: integer("goal_kcal"),
     goalProtein: integer("goal_protein"),
     goalFat: integer("goal_fat"),
     goalCarbs: integer("goal_carbs"),
     /** Whether the household sees goals and daily totals. Null: not chosen yet, which means hidden. */
     goalsVisible: boolean("goals_visible"),
+    /** The row stays for past meals and security events. Everywhere else, a removed person no longer exists. */
+    removedAt: time("removed_at"),
     createdAt: createdAt(),
   },
-  (table) => [index().on(table.householdId), check("person_role", sql`${table.role} in ('admin', 'member')`)],
+  (table) => [
+    index().on(table.householdId),
+    check("person_role", sql`${table.role} in ('admin', 'member')`),
+    check("person_removed", sql`${table.removedAt} is null or ${table.userId} is null`),
+  ],
 );
 
 /** Single-use links. Only the hash of a token is stored. */
