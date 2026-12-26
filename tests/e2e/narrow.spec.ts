@@ -50,6 +50,35 @@ for (const view of VIEWS) {
   });
 }
 
+for (const view of VIEWS) {
+  test(`a week can be taken over on ${view.name}`, async ({ page }) => {
+    await lookThrough(page, view);
+    await page.goto(`/?woche=${addDays(monday, 7)}`);
+    const picture = async (state: string) => {
+      const name = `take-over-${state}-${view.width}x${view.height}-${view.text}`;
+      if (process.env.SCREENS) await page.screenshot({ path: `${process.env.SCREENS}/${name}.png`, animations: "disabled" });
+    };
+    const opener = page.getByRole("button", { name: t.takeOver.title });
+    await opener.scrollIntoViewIfNeeded();
+    await isInside(page, "body");
+    await picture("empty-week");
+    await opener.click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("checkbox", { name: "Dienstag" }).uncheck();
+    await isInside(page, "[role=dialog]");
+    await picture("sheet");
+    await sheet.getByRole("button", { name: /\d Mahlzeiten übernehmen/ }).click();
+    const undo = page.getByRole("button", { name: t.takeOver.undo });
+    await expect(undo).toBeInViewport({ ratio: 1 });
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator("[data-week]").getByRole("button", { name: /Kürbissuppe/ })).toBeVisible();
+    await isInside(page, "body");
+    await picture("done");
+    await undo.click();
+    await expect(page.getByText(t.takeOver.undone)).toBeVisible();
+  });
+}
+
 test("today stands below the header on a narrow phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto("/");
