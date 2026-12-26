@@ -67,7 +67,7 @@ export function Ended({ list }: { list: ListView }) {
           <Link href="/einkauf/check" className={buttonClass()}>
             {t.shopping.newList}
           </Link>
-          {list.isExtendable && list.uncovered.length > 0 && <Extend list={list} />}
+          {list.uncovered.length > 0 && <Extend list={list} />}
         </div>
       </div>
     </Card>
@@ -108,8 +108,11 @@ function Meals({ title, meals }: { title: string; meals: ListMeal[] }) {
 
 const QUIET = "min-h-11 justify-self-start rounded-control text-left text-base font-semibold text-enamel underline underline-offset-4";
 
-/** One tap takes in what is planned for the week after the last day, or leads to a new list for it. */
-function Extend({ list: { uncovered, isExtendable }, isQuiet }: { list: ListView; isQuiet?: boolean }) {
+/**
+ * One tap takes in what is planned for the week after the last day. If the list cannot go on for so long, the quiet
+ * hint leads to a new one, as `Ended` does anyway.
+ */
+function Extend({ list: { uncovered, latestEnd }, isQuiet }: { list: ListView; isQuiet?: boolean }) {
   const i18n = useI18n();
   const { t } = i18n;
   const store = useShoppingStore();
@@ -122,8 +125,8 @@ function Extend({ list: { uncovered, isExtendable }, isQuiet }: { list: ListView
   // The plan can go further than a list.
   if (!isPossibleEnd(endDate, todayInZurich())) return null;
   const day = dayText(endDate, i18n);
-  if (!isExtendable) {
-    return (
+  if (endDate > latestEnd) {
+    return isQuiet && (
       <Link href={`/einkauf/check?bis=${endDate}`} className={`inline-flex items-center ${QUIET}`}>
         {fill(t.shopping.newListUntil, { day })}
       </Link>

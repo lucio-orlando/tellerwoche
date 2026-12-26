@@ -8,7 +8,7 @@ import { recipe } from "@/db/schema/recipes";
 import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { addDays, todayInZurich } from "@/domain/dates";
 import type { Section } from "@/domain/food";
-import { isExtendable, isPossibleEnd } from "@/domain/list-days";
+import { isPossibleEnd, latestEnd } from "@/domain/list-days";
 import { type Slot, SLOTS } from "@/domain/meal";
 import { isOver } from "@/domain/planned";
 import { amountToBuy } from "@/domain/shop-amount";
@@ -66,8 +66,8 @@ export type ListView = {
   isClosed: boolean;
   /** The last day is over. An empty list then says nothing about what is missing. */
   hasEnded: boolean;
-  /** Whether it can get a later last day, see `isExtendable`. */
-  isExtendable: boolean;
+  /** The latest last day that it can get, see `latestEnd` in the domain. For any later one, it takes a new list. */
+  latestEnd: string;
   /** The meals to shop for after the last day, in the order of time. None for a closed list. */
   uncovered: ListMeal[];
   /** In the order of the household's shop sections, see `getSections`, and by name within one. */
@@ -159,11 +159,11 @@ async function viewOf(reader: Reader, ctx: MemberCtx, list: ListRow): Promise<Li
   const uncovered = isClosed ? [] : await mealsAfter(reader, ctx, endDate);
   return {
     id, startDate, endDate, isClosed, uncovered, items, meals,
-    hasEnded: endDate < todayInZurich(), isExtendable: !isClosed && canGrow(list),
+    hasEnded: endDate < todayInZurich(), latestEnd: latestEndOf(list),
   };
 }
 
-const canGrow = ({ createdAt }: ListRow) => isExtendable(todayInZurich(createdAt), todayInZurich());
+const latestEndOf = ({ createdAt, endDate }: ListRow) => latestEnd({ madeOn: todayInZurich(createdAt), endDate }, todayInZurich());
 
 type ItemRow = { item: typeof shoppingItem.$inferSelect; by: string | null };
 
@@ -285,10 +285,10 @@ async function moveOpenManualItems(tx: Transaction, fromId: string, toId: string
   await tx.update(shoppingItem).set({ listId: toId }).where(isOpen);
 }
 
-/** The list is too old for a later last day, see `isExtendable`. */
-export class OldListError extends Error {
+/** The list cannot go on for so long, see `latestEnd`. */
+export class NewListNeededError extends Error {
   constructor() {
-    super("The list cannot be extended any more");
+    super("The list cannot be extended to this day");
   }
 }
 
@@ -298,7 +298,7 @@ export async function changeRange(ctx: MemberCtx, input: { endDate: string }): P
     const list = await findActiveList(tx, ctx);
     if (!list) throw new NotFoundError();
     const { endDate } = z.object({ endDate: endFrom(list.startDate) }).parse(input);
-    if (endDate > list.endDate && !canGrow(list)) throw new OldListError();
+    if (endDate > latestEndOf(list)) throw new NewListNeededError();
     await tx.update(shoppingList).set({ endDate }).where(eq(shoppingList.id, list.id));
   });
 }

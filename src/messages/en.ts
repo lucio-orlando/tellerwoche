@@ -209,7 +209,7 @@ export const en: Messages = {
     moreMeals: { one: "and {count} more meal", other: "and {count} more meals" },
     extend: "Extend until {day}",
     newListUntil: "New list until {day}",
-    onlyEarlier: "This list is already a week old. For later days, it’s best to make a new one. The app then also asks what you still have.",
+    untilAtMost: "This list can go until {day} at the latest. For later days, it’s best to make a new one. The app then also asks what you still have.",
     first: {
       title: "No shopping list yet",
       text: "Your plan becomes a list of everything you still need.",
@@ -1197,7 +1197,7 @@ export const en: Messages = {
     hasLeftovers: "Leftovers of this dish have been planned in the meantime. Have another look before you replace or delete it.",
     mealSettled: "This meal has been cooked or skipped in the meantime. Open it again in the week: there you can correct it or mark it as skipped.",
     foodInUse: "This food is in use by now and can no longer be deleted.",
-    oldList: "This list is already a week old and can’t be extended any more. Make a new one. Whatever is still open comes along.",
+    newListNeeded: "This list can’t go on for that long. Make a new one for later days. Whatever is still open comes along.",
     listFull: "There are already 200 items of your own on the list. Delete one you no longer need first.",
     invalidEndDate: "Choose a day from today on, not before the list starts and at most 8 weeks ahead.",
     invalidText: "Write something, at most 200 characters.",

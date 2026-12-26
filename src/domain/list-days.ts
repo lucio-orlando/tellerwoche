@@ -8,18 +8,26 @@ const SHORT_WEEK_DAYS = 3;
  * Sunday if there is none. `mealDays` can be in any order and also hold days outside.
  */
 export function suggestedEnd(mealDays: readonly string[], from: string): string {
-  const sunday = addDays(mondayOf(from), 6);
-  const end = daysOf(from, sunday).length > SHORT_WEEK_DAYS ? sunday : addDays(sunday, 7);
+  const end = sundayFor(from);
   return mealDays.filter((day) => day >= from && day <= end).sort().at(-1) ?? end;
+}
+
+function sundayFor(from: string): string {
+  const sunday = addDays(mondayOf(from), 6);
+  return daysOf(from, sunday).length > SHORT_WEEK_DAYS ? sunday : addDays(sunday, 7);
 }
 
 const EXTENDABLE_DAYS = 6;
 
 /**
- * Whether a list that was made on `madeOn` can still get a later last day. After that comes a new one, as only
- * the way there asks what is left at home, and as everything that was ever bought stays on a list.
+ * The latest last day that a list can get which was made on `madeOn`: the Sunday for which somebody shops who
+ * makes one on that day, and nothing later than it has once it is a week old. For the days after that comes a
+ * new list, as only the way there asks what is left at home of what is eaten every week.
  */
-export const isExtendable = (madeOn: string, today: string): boolean => today <= addDays(madeOn, EXTENDABLE_DAYS);
+export function latestEnd({ madeOn, endDate }: { madeOn: string; endDate: string }, today: string): string {
+  const sunday = sundayFor(madeOn);
+  return today <= addDays(madeOn, EXTENDABLE_DAYS) && sunday > endDate ? sunday : endDate;
+}
 
 /** A list further ahead is a typing mistake, and nobody buys food for so long. */
 const MAX_DAYS_AHEAD = 56;

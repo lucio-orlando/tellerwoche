@@ -7,6 +7,7 @@ import { isPossibleEnd } from "@/domain/list-days";
 import type { FormState } from "@/forms/form-state";
 import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
+import { fill } from "@/i18n/format";
 import type { ListView } from "@/server/shopping";
 import { Button } from "@/ui/button";
 import { DayField } from "@/ui/day-field";
@@ -50,10 +51,11 @@ export function ListOptions({ list, mealDays, hasEarlier }: ListOptionsProps) {
 }
 
 function LastDay({ list, mealDays, onDone }: { list: ListView; mealDays: string[]; onDone: () => void }) {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const store = useShoppingStore();
   const today = todayInZurich();
-  const isPossible = (day: string) => isPossibleEnd(day, today, list.startDate) && (list.isExtendable || day <= list.endDate);
+  const isPossible = (day: string) => isPossibleEnd(day, today, list.startDate) && day <= list.latestEnd;
   const [endDate, setEndDate] = useState(list.endDate);
   const [state, run, isBusy] = useAction<FormState>(async (previous, form) => {
     const next = await changeRangeAction(previous, form);
@@ -67,7 +69,7 @@ function LastDay({ list, mealDays, onDone }: { list: ListView; mealDays: string[
     <>
       <SheetHeader title={t.shopping.changeLastDay} />
       <SheetBody>
-        {!list.isExtendable && <p className="mb-4">{t.shopping.onlyEarlier}</p>}
+        <p className="mb-4">{fill(t.shopping.untilAtMost, { day: dayText(list.latestEnd, i18n) })}</p>
         <DayField date={endDate} today={today} isPossible={isPossible} planned={mealDays} onChange={setEndDate} />
       </SheetBody>
       <SheetFooter>

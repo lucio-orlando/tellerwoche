@@ -60,7 +60,7 @@ test.each(["new", "extended"] as const)("a year with a list that is %s every wee
 
     const active = await getActiveList(ctx);
     let questions = 0;
-    if (kind === "extended" && active?.isExtendable) await changeRange(ctx, { endDate: sunday });
+    if (kind === "extended" && active && sunday <= active.latestEnd) await changeRange(ctx, { endDate: sunday });
     else {
       if (kind === "new") {
         const asked = await getQuickCheck(ctx, { endDate: sunday });

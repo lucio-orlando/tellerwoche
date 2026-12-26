@@ -209,7 +209,7 @@ export const es: Messages = {
     moreMeals: { one: "y {count} comida más", other: "y {count} comidas más" },
     extend: "Ampliar hasta el {day}",
     newListUntil: "Lista nueva hasta el {day}",
-    onlyEarlier: "Esta lista ya tiene una semana. Para más adelante, mejor haz una nueva. Así la app también pregunta qué queda en casa.",
+    untilAtMost: "Esta lista llega como mucho hasta el {day}. Para más adelante, mejor haz una nueva. Así la app también pregunta qué queda en casa.",
     first: {
       title: "Aún no hay lista de la compra",
       text: "Tu plan se convierte en una lista con todo lo que falta.",
@@ -1207,7 +1207,7 @@ export const es: Messages = {
     hasLeftovers: "Mientras tanto se han planificado sobras de este plato. Échale otro vistazo antes de cambiarlo o eliminarlo.",
     mealSettled: "Mientras tanto, esta comida se ha marcado como cocinada o cancelada. Ábrela de nuevo en la semana: allí puedes corregirla o marcarla como cancelada.",
     foodInUse: "Este alimento ya se está usando y no se puede eliminar.",
-    oldList: "Esta lista ya tiene una semana y no se puede ampliar más. Haz una nueva. Lo que siga pendiente pasa a ella.",
+    newListNeeded: "Esta lista no puede llegar tan lejos. Haz una nueva para más adelante. Lo que siga pendiente pasa a ella.",
     listFull: "En la lista ya hay 200 artículos añadidos a mano. Borra primero uno que ya no necesites.",
     invalidEndDate: "Elige un día a partir de hoy, no antes del inicio de la lista y como máximo 8 semanas después.",
     invalidText: "Escribe algo, como máximo 200 caracteres.",

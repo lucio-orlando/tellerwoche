@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isExtendable, suggestedEnd } from "@/domain/list-days";
+import { latestEnd, suggestedEnd } from "@/domain/list-days";
 
 const WEDNESDAY = "2026-12-30";
 const FRIDAY = "2027-01-01";
@@ -27,8 +27,20 @@ describe("the last day suggested for a list", () => {
   });
 });
 
-test("a list can grow for six days after the one on which it was made", () => {
-  expect(isExtendable(WEDNESDAY, WEDNESDAY)).toBe(true);
-  expect(isExtendable(WEDNESDAY, "2027-01-05")).toBe(true);
-  expect(isExtendable(WEDNESDAY, "2027-01-06")).toBe(false);
+describe("the latest last day of a list", () => {
+  const SATURDAY = "2027-01-02";
+
+  test("is the Sunday up to which one that is made on the same day goes without a plan", () => {
+    expect(latestEnd({ madeOn: MONDAY, endDate: MONDAY }, MONDAY)).toBe("2027-01-10");
+    expect(latestEnd({ madeOn: WEDNESDAY, endDate: WEDNESDAY }, "2027-01-02")).toBe("2027-01-03");
+    // Up to Wednesday first, and on Wednesday up to Sunday.
+    expect(latestEnd({ madeOn: SATURDAY, endDate: "2027-01-06" }, "2027-01-06")).toBe("2027-01-10");
+    expect(latestEnd({ madeOn: SATURDAY, endDate: "2027-01-10" }, "2027-01-08")).toBe("2027-01-10");
+  });
+
+  test("is the one that it has if that is later, or if it is a week old", () => {
+    expect(latestEnd({ madeOn: WEDNESDAY, endDate: "2027-01-20" }, WEDNESDAY)).toBe("2027-01-20");
+    expect(latestEnd({ madeOn: SATURDAY, endDate: "2027-01-06" }, "2027-01-08")).toBe("2027-01-10");
+    expect(latestEnd({ madeOn: SATURDAY, endDate: "2027-01-06" }, "2027-01-09")).toBe("2027-01-06");
+  });
 });

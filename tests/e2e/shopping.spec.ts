@@ -2,6 +2,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import { addDays, todayInZurich } from "@/domain/dates";
 import { fill, plural } from "@/i18n/format";
 import { messages } from "@/messages";
+import { saveMeal } from "@/server/plan";
 import { getActiveList } from "@/server/shopping";
 import { APP_URL, member } from "./app";
 import { db } from "./db";
@@ -420,8 +421,12 @@ test.describe("with weak reception", () => {
   });
 });
 
+/** On the Saturday before the planned week. A list from another day may not go on until its end. */
+const madeAtTheWeekend = () => db`update shopping_list set created_at = ${`${addDays(monday, -2)}T08:00:00Z`} where closed_at is null`;
+
 test("the list grows with the plan, and what is bought stays bought", async ({ page }) => {
   await startList(kitchen.ctx, addDays(sunday, -2));
+  await madeAtTheWeekend();
   await page.goto("/einkauf");
   await line(page, "Zwiebel").click();
   await saved("Zwiebel", "bought");
@@ -506,13 +511,25 @@ test.describe("before a new list", () => {
   });
 });
 
+test("a list for this week leads to a new one for the next, on which the food is asked about", async ({ page }) => {
+  await startList(kitchen.ctx, sunday);
+  await madeAtTheWeekend();
+  await saveMeal(kitchen.ctx, {
+    type: "food", date: addDays(sunday, 3), slot: "abendessen", foodId: (await itemNamed(kitchen.ctx, "Karotte")).foodId!, gramsByPerson: { [kitchen.ctx.personId]: 300 },
+  });
+  await page.goto("/einkauf");
+  await expect(page.getByRole("button", { name: /verlängern/ })).toHaveCount(0);
+  await page.getByRole("link", { name: /^Neue Liste bis Mittwoch/ }).click();
+  await expect(page).toHaveURL(`/einkauf/check?bis=${addDays(sunday, 3)}`);
+});
+
 test("a list of last week leads to a new one, and what is open comes along", async ({ page }) => {
   await startList(kitchen.ctx, addDays(sunday, -2), ["Kerzen"]);
   await db`update shopping_list set created_at = created_at - interval '7 days'`;
   await page.goto("/einkauf");
   await expect(page.getByRole("button", { name: /verlängern/ })).toHaveCount(0);
   await page.getByRole("button", { name: texts.changeLastDay }).click();
-  await expect(sheet(page).getByText(texts.onlyEarlier)).toBeVisible();
+  await expect(sheet(page).getByText(/^Diese Liste reicht höchstens bis Freitag/)).toBeVisible();
   await expect(sheet(page).getByRole("radio", { name: /Sonntag/ }).last()).toBeDisabled();
   await sheet(page).getByRole("button", { name: t.actions.cancel }).click();
   await page.getByRole("link", { name: /^Neue Liste bis Sonntag/ }).click();

@@ -14,7 +14,7 @@ import { createFood, savePortion, updateFoodPrefs } from "@/server/foods";
 import { changeList } from "@/server/list-change";
 import { deleteMeal, saveMeal } from "@/server/plan";
 import { takeBackScan } from "@/server/purchases";
-import { changeRange, createList, getActiveList, getClosedLists, getList, getMealDays, OldListError } from "@/server/shopping";
+import { changeRange, createList, getActiveList, getClosedLists, getList, getMealDays, NewListNeededError } from "@/server/shopping";
 import { changeProduct, getProducts, type ProductView } from "@/server/products";
 import { answerQuickCheck, getQuickCheck } from "@/server/quick-check";
 import { applyItemOp, ListFullError } from "@/server/shopping-ops";
@@ -1350,13 +1350,13 @@ describe("closed lists", () => {
 describe("the last day", () => {
   test("can move, and the items follow", async () => {
     await eat(rice, 500, day(2));
-    await eat(rice, 300, day(6));
-    const listId = await start();
+    await eat(rice, 300, SUNDAY);
+    const listId = await start(day(2));
     await addItem(home, listId, "Kerzen");
     await tick("Reis");
-    await changeRange(home, { endDate: day(6) });
+    await changeRange(home, { endDate: SUNDAY });
     expect((await readList(home)).toSorted()).toEqual(["Kerzen", "Reis 300", "Reis 500 bought"]);
-    expect(await shown(home)).toMatchObject({ id: listId, startDate: TODAY, endDate: day(6) });
+    expect(await shown(home)).toMatchObject({ id: listId, startDate: TODAY, endDate: SUNDAY });
     await changeRange(home, { endDate: day(1) });
     expect(await readList(home)).toEqual(["Reis 500 bought", "Kerzen"]);
   });
@@ -1375,31 +1375,47 @@ describe("the last day", () => {
     await expect(changeRange(neighbours, { endDate: SUNDAY })).rejects.toThrow(NotFoundError);
   });
 
-  test("moves further only during the first week, as the quick check belongs to every weekly shop", async () => {
-    await start(SUNDAY);
-    clock(day(6), "23:00");
-    await changeRange(home, { endDate: day(12) });
-    expect(await shown(home)).toMatchObject({ endDate: day(12), isExtendable: true });
-    clock(day(7), "08:00");
-    expect(await shown(home)).toMatchObject({ isExtendable: false });
-    await expect(changeRange(home, { endDate: day(13) })).rejects.toThrow(OldListError);
-    expect(await shown(home)).toMatchObject({ endDate: day(12) });
+  test("moves further up to where a new list would have gone, as the quick check belongs to every weekly shop", async () => {
+    await start(day(1));
+    expect(await shown(home)).toMatchObject({ endDate: day(1), latestEnd: SUNDAY });
+    await expect(changeRange(home, { endDate: day(5) })).rejects.toThrow(NewListNeededError);
+    expect(await shown(home)).toMatchObject({ endDate: day(1) });
+    await changeRange(home, { endDate: SUNDAY });
+    // Whoever has chosen a later day at the start keeps it, and can go back, but not further again.
+    await start(day(9));
+    expect(await shown(home)).toMatchObject({ latestEnd: day(9) });
+    await expect(changeRange(home, { endDate: day(10) })).rejects.toThrow(NewListNeededError);
     await changeRange(home, { endDate: day(9) });
-    // The same day again, as from a request that comes twice.
-    await changeRange(home, { endDate: day(9) });
-    await start(day(12));
-    await changeRange(home, { endDate: day(18) });
-    expect(await shown(home)).toMatchObject({ endDate: day(18), isExtendable: true });
+    await changeRange(home, { endDate: day(6) });
+    await expect(changeRange(home, { endDate: day(7) })).rejects.toThrow(NewListNeededError);
   });
 
-  test("of a list that began in the week before counts from the day it was made", async () => {
-    await start(SUNDAY);
+  test("of a list from Saturday moves to the end of the next week, but not on Friday through another week", async () => {
     clock(day(3), "09:00");
-    await start(day(11));
-    // On Saturday for the next Monday, so the days on the list begin later.
-    expect(await shown(home)).toMatchObject({ startDate: day(5) });
-    clock(day(10), "09:00");
-    expect(await shown(home)).toMatchObject({ isExtendable: false });
+    await start(day(7));
+    clock(day(7), "17:30");
+    await changeRange(home, { endDate: day(11) });
+    clock(day(9), "19:00");
+    expect(await shown(home)).toMatchObject({ endDate: day(11), latestEnd: day(11) });
+    await expect(changeRange(home, { endDate: day(18) })).rejects.toThrow(NewListNeededError);
+    await start(day(18));
+    expect(await shown(home)).toMatchObject({ endDate: day(18), latestEnd: day(18) });
+  });
+
+  test("does not move further once the list is a week old, whenever its days began", async () => {
+    clock(day(3), "09:00");
+    await start(day(5));
+    clock(day(9), "23:00");
+    expect(await shown(home)).toMatchObject({ latestEnd: day(11) });
+    await changeRange(home, { endDate: day(10) });
+    clock(day(10), "00:01");
+    expect(await shown(home)).toMatchObject({ latestEnd: day(10) });
+    await expect(changeRange(home, { endDate: day(11) })).rejects.toThrow(NewListNeededError);
+    // The same day again, as from a request that comes twice.
+    await changeRange(home, { endDate: day(10) });
+    // On Saturday for the days from the next week on, so those on the list begin later.
+    await start(day(19));
+    expect(await shown(home)).toMatchObject({ startDate: day(11), latestEnd: day(19) });
   });
 
   test("of an old list takes nothing with it that is still open", async () => {
@@ -1506,7 +1522,7 @@ describe("the end of a list", () => {
     clock(day(2), "00:01");
     expect(await end()).toEqual([true, day(4)]);
     expect(await readList(home)).toEqual([]);
-    await changeRange(home, { endDate: day(5) });
+    await changeRange(home, { endDate: SUNDAY });
     expect(await end()).toEqual([false, day(6)]);
     await start(day(8));
     expect(await end()).toEqual([false, null]);
