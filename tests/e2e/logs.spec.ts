@@ -6,6 +6,8 @@ import { db } from "./db";
 import { createHousehold, signIn } from "./household";
 import { HIDDEN_GOALS, HIDDEN_WEIGHT, secretsIn, serverLog } from "./server-log";
 
+const TOKEN = "q".repeat(43);
+
 // global-setup.ts looks for secrets in what the server writes during all browser tests. Here it gets every reason
 // to write some: the database refuses what people enter, and its error quotes the whole row.
 
@@ -115,7 +117,25 @@ test("a page that fails says why in the log, and nothing about who asked", async
   expect(secretsIn(serverLog().slice(before))).toEqual([]);
 });
 
-const TOKEN = "q".repeat(43);
+test("requests that are too large or broken leave a few short lines, however many come", async ({ request, baseURL }) => {
+  const before = serverLog().length;
+  const large = "a".repeat(1.2e6);
+  const post = (path: string, data: string, headers: Record<string, string> = {}) =>
+    request.post(path, { data, headers: { origin: baseURL!, "content-type": "text/plain", ...headers } });
+  for (let n = 1; n <= 10; n++) {
+    await post("/login", large, { "content-type": "multipart/form-data; boundary=x" });
+    await post("/login", "--x", { "content-type": "multipart/form-data; boundary=x" });
+    await post("/login", "[", { "next-action": "60".padEnd(42, "a") });
+  }
+  // Next.js would write this address, and the end of it is a secret.
+  await post(`/einladung/${TOKEN}`, "a".repeat(11e6));
+  expect((await request.get("/api/health")).ok()).toBe(true);
+  const log = serverLog().slice(before);
+  expect(log.length).toBeLessThan(1000);
+  expect(log).not.toMatch(/\n\s+at /);
+  expect(log).not.toContain(TOKEN);
+});
+
 const EXAMPLES = {
   password: `Form failed: ${admin.password}`,
   "password in an address": "POST /login?password=correct+horse+battery",
