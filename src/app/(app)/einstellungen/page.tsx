@@ -54,11 +54,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <ListRow href="/einstellungen/geraete" icon={MonitorSmartphone} title={t.devices.title} />
           <ListRow href="/einstellungen/aktivitaet" icon={History} title={t.activity.title} />
         </Group>
-        <FoodSource {...t.foodSource} products={t.productSource} />
         <div className="grid gap-3">
           <p className="px-1 text-sm wrap-anywhere text-muted">{fill(t.settings.signedInAs, { email })}</p>
           <SignOut />
         </div>
+        <FoodSource {...t.foodSource} products={t.productSource} />
       </div>
     </>
   );
