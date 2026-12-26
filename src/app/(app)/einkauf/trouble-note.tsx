@@ -91,7 +91,8 @@ export function TroubleNote() {
                 <strong className="font-semibold">{texts[trouble]}</strong>{" "}
                 <span className="@max-[15rem]:hidden">
                   {waiting > 0 && plural(isOffline ? texts.waiting : texts.unsaved, waiting, locale).replace(" ", NO_BREAK)}{" "}
-                  {isOffline && isOnList && (waiting > 0 ? texts.keepOpen : texts.old)}
+                  {/* Only the list goes on by itself, the stock and the scans do not always. */}
+                  {isOffline && isOnList && (waiting === 0 ? texts.old : waiting === unsaved && texts.keepOpen)}
                 </span>
                 {/* With large text, the sentences would leave little of the list. */}
                 {waiting > 0 && <span className="@min-[15rem]:hidden">{fill(texts.unsavedShort, { count: waiting })}</span>}

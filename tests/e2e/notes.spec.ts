@@ -27,6 +27,14 @@ const aboutScans = (page: Page) => notes(page).getByRole("status").filter({ hasT
 const done = (page: Page) => notes(page).getByRole("status").filter({ hasText: "Reis" }).locator("> *");
 const row = (page: Page, name: string) => page.locator("main li").filter({ has: page.getByText(name, { exact: true }) });
 const boxOf = async (page: Page, find: (page: Page) => ReturnType<typeof notes>) => (await find(page).boundingBox())!;
+/** Says it without a connection, and waits until the page knows that it got no answer. Before that, no note could be there. */
+async function loseMilk(page: Page) {
+  await page.route(SAID, (route) => route.abort());
+  const milk = row(page, "Milch");
+  await expect(milk.locator("[data-doubtful]")).toHaveCount(0);
+  await milk.getByRole("button", { name: "Leer", exact: true }).click();
+  await expect(milk.locator("[data-doubtful]").first()).toBeVisible();
+}
 /** Whether nothing lies above the middle of its first line. */
 const isOnTop = (page: Page, find: (page: Page) => ReturnType<typeof notes>) =>
   find(page).evaluate((note) => {
@@ -66,8 +74,7 @@ for (const view of PHONES) {
     await line(page, "Kürbis").click();
     await expect(aboutList(page)).toBeVisible();
     await go("stock");
-    await page.route(SAID, (route) => route.abort());
-    await row(page, "Milch").getByRole("button", { name: "Leer", exact: true }).click();
+    await loseMilk(page);
     // One thing is wrong, so one note tells it, with one number and one way to try again.
     await expect(aboutList(page).getByText("2", { exact: false }).filter({ visible: true }).first()).toBeVisible();
     await expect(aboutStock(page)).toHaveCount(0);
@@ -164,11 +171,15 @@ test("without a connection, nothing is told twice, and what is still open then i
   await expect(aboutList(page)).toContainText("1 Änderung wartet.");
   await expect(aboutList(page)).toContainText(t.shopping.trouble.keepOpen);
   await page.getByRole("link", { name: t.navigation.stock, exact: true }).click();
-  await page.route(SAID, (route) => route.abort());
-  await row(page, "Milch").getByRole("button", { name: "Leer", exact: true }).click();
+  await loseMilk(page);
   await expect(aboutList(page)).toContainText("2 Änderungen warten.");
   await expect(aboutList(page)).not.toContainText(t.shopping.trouble.keepOpen);
   await expect(aboutStock(page)).toHaveCount(0);
+  // Only the list goes on by itself, so with the milk among them, nothing promises that.
+  await page.getByRole("link", { name: t.navigation.shopping, exact: true }).click();
+  await expect(line(page, "Kürbis")).toBeVisible();
+  await expect(aboutList(page)).toContainText("2 Änderungen warten.");
+  await expect(aboutList(page)).not.toContainText(t.shopping.trouble.keepOpen);
 
   // The list is reached again, the stock is not.
   await page.unroute(API);
