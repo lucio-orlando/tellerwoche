@@ -362,7 +362,7 @@ export const deCH = {
     },
   },
   setup: { title: "Haushalt einrichten", submit: "Einrichten" },
-  invitation: { title: "Einladung annehmen", submit: "Login erstellen", forPerson: "Dieses Login ist für {name}." },
+  invitation: { title: "Einladung annehmen", submit: "Login erstellen", about: "Tellerwoche plant Essen, Einkauf und Vorrat für euren Haushalt.", forPerson: "Dieses Login ist für {name}." },
   reset: { title: "Neues Passwort setzen", submit: "Passwort speichern" },
   settings: {
     title: "Einstellungen",
@@ -559,7 +559,7 @@ export const deCH = {
     text: "Beim Anmelden fragt die App zusätzlich nach einem Code aus einer Authenticator-App auf deinem Handy. Ein gestohlenes Passwort allein reicht dann nicht mehr.",
     start: "Einrichten",
     scan: "Authenticator-App verbinden",
-    scanText: "Scanne das Bild mit der Authenticator-App. Bist du gerade auf dem Handy, öffne sie direkt.",
+    scanText: "Auf dem Handy öffnest du die Authenticator-App direkt. Am Computer scannst du das Bild mit der App.",
     qrCode: "QR-Code für die Authenticator-App",
     openApp: "Authenticator-App öffnen",
     secret: "Schlüssel zum Eintippen",

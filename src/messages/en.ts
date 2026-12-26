@@ -348,7 +348,7 @@ export const en: Messages = {
     },
   },
   setup: { title: "Set up your household", submit: "Set up" },
-  invitation: { title: "Accept your invitation", submit: "Create account", forPerson: "This account is for {name}." },
+  invitation: { title: "Accept your invitation", submit: "Create account", about: "Tellerwoche plans meals, shopping and stock for your household.", forPerson: "This account is for {name}." },
   reset: { title: "Set a new password", submit: "Save password" },
   settings: {
     title: "Settings",
@@ -533,7 +533,7 @@ export const en: Messages = {
     text: "When you sign in, the app also asks for a code from an authenticator app on your phone. A stolen password alone is then no longer enough.",
     start: "Set up",
     scan: "Connect your authenticator app",
-    scanText: "Scan the image with your authenticator app. If you’re on your phone right now, open the app directly.",
+    scanText: "On your phone, open the authenticator app directly. On a computer, scan the image with the app.",
     qrCode: "QR code for the authenticator app",
     openApp: "Open authenticator app",
     secret: "Key to type in",

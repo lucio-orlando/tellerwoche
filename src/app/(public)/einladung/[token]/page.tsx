@@ -18,7 +18,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ tok
   const { name } = invitation;
   return (
     <>
-      <PageHeader title={t.invitation.title} text={name ? fill(t.invitation.forPerson, { name }) : undefined} />
+      <PageHeader title={t.invitation.title} text={[t.invitation.about, name && fill(t.invitation.forPerson, { name })].filter(Boolean).join(" ")} />
       <InvitationForm token={token} name={name ?? ""} />
     </>
   );

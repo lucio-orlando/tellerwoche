@@ -348,7 +348,7 @@ export const es: Messages = {
     },
   },
   setup: { title: "Configura tu hogar", submit: "Configurar" },
-  invitation: { title: "Acepta la invitación", submit: "Crear cuenta", forPerson: "Esta cuenta es para {name}." },
+  invitation: { title: "Acepta la invitación", submit: "Crear cuenta", about: "Tellerwoche organiza las comidas, la compra y la despensa de vuestro hogar.", forPerson: "Esta cuenta es para {name}." },
   reset: { title: "Elige una contraseña nueva", submit: "Guardar contraseña" },
   settings: {
     title: "Ajustes",
@@ -543,7 +543,7 @@ export const es: Messages = {
     text: "Al iniciar sesión, la app también pide un código de una app de autenticación en tu móvil. Así, robar la contraseña ya no basta para entrar.",
     start: "Configurar",
     scan: "Conecta tu app de autenticación",
-    scanText: "Escanea la imagen con tu app de autenticación. Si ahora mismo usas el móvil, ábrela directamente.",
+    scanText: "En el móvil, abre directamente la app de autenticación. En un ordenador, escanea la imagen con la app.",
     qrCode: "Código QR para la app de autenticación",
     openApp: "Abrir la app de autenticación",
     secret: "Clave para escribir a mano",

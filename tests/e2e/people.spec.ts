@@ -118,7 +118,7 @@ test("an added person gets goals and then a login of their own", async ({ page, 
 
   const guest = await (await browser.newContext()).newPage();
   await guest.goto(link);
-  await expect(guest.getByText(fill(t.invitation.forPerson, { name: "Leo" }))).toBeVisible();
+  await expect(guest.getByText(`${t.invitation.about} ${fill(t.invitation.forPerson, { name: "Leo" })}`)).toBeVisible();
   await expect(guest.getByLabel(t.fields.name)).toHaveValue("Leo");
   await guest.getByLabel(t.fields.email).fill("leo@example.ch");
   await guest.getByLabel(t.fields.password, { exact: true }).fill(admin.password);
@@ -129,10 +129,15 @@ test("an added person gets goals and then a login of their own", async ({ page, 
   await guest.context().close();
 });
 
-test("an invitation can be withdrawn, and asks first", async ({ page }) => {
+test("an invitation can be withdrawn, and asks first", async ({ page, browser }) => {
   await arrive(page);
   await page.goto("/einstellungen/personen");
   await page.getByRole("button", { name: t.people.inviteSubmit }).click();
+  // It says what for, also to somebody who has no name here yet.
+  const guest = await (await browser.newContext()).newPage();
+  await guest.goto(await page.getByLabel(t.link.label, { exact: true }).inputValue());
+  await expect(guest.getByText(t.invitation.about, { exact: true })).toBeVisible();
+  await guest.context().close();
   await page.getByRole("button", { name: t.actions.close }).click();
   const revoke = page.getByRole("button", { name: t.people.revoke });
   await revoke.click();
