@@ -13,10 +13,10 @@ import { oneLine } from "./input";
 import { changeList } from "./list-change";
 import { lookupOpenFoodFacts } from "./open-food-facts";
 import { bookPackage, type ListEffect } from "./purchases";
-import { isWithinLimit } from "./rate-limit";
+import { type Permit, tryAttempt } from "./rate-limit";
 import type { Reader, Transaction } from "./session";
 
-/** How often one person can make the server ask Open Food Facts. */
+/** How often a household, and one person of it, can make the server ask Open Food Facts. */
 const QUESTIONS_PER_MINUTE = 10;
 const QUESTIONS_PER_DAY = 300;
 const MINUTE_SEC = 60;
@@ -80,7 +80,8 @@ export type ScanAnswer =
   | NeedsFood
   | NeedsWeight
   | { result: "unknown"; code: string }
-  | { result: "not_reached"; code: string }
+  /** "limit": there were too many questions, and nobody was asked. "service": Open Food Facts gave no answer. */
+  | { result: "not_reached"; code: string; reason: "limit" | "service"; retryAfterSec: number }
   | { result: "shop_label" };
 
 export type LinkInput = {
@@ -95,7 +96,7 @@ export type ProductView = { id: string; version: number; code: string; name: str
 
 /**
  * What a scanned package is, which is booked if the household knows it. The same `opId` counts once and always
- * gets the same answer. No transaction is open while Open Food Facts is asked, which can take seconds.
+ * gets the same answer, but with another code it is a `ConflictError`. No transaction is open while Open Food Facts is asked, which can take seconds.
  */
 export async function handleScan(ctx: MemberCtx, input: { opId: string; barcode: string }): Promise<ScanAnswer> {
   const { opId, barcode } = scanInput.parse(input);
@@ -108,7 +109,8 @@ export async function handleScan(ctx: MemberCtx, input: { opId: string; barcode:
   // Somebody else can have scanned the same package and said what it is.
   const linked = await bookKnown(ctx, opId, code);
   if (linked) return linked;
-  if (!found.product) return { result: found.answered ? "unknown" : "not_reached", code };
+  if (!found.answered) return { result: "not_reached", code, reason: found.reason, retryAfterSec: found.retryAfterSec };
+  if (!found.product) return { result: "unknown", code };
   const { name, packageGrams, per100g } = found.product;
   return { result: "needs_food", code, name, grams: packageGrams, per100g, suggestion: name ? await suggest(ctx, name) : null };
 }
@@ -116,7 +118,8 @@ export async function handleScan(ctx: MemberCtx, input: { opId: string; barcode:
 /**
  * Says what a product is, and books the scan that waits for it. Whoever is first decides: if somebody has linked
  * the code before, only a missing weight is added, and no food is created. "no_values" if an own food would have
- * four zeros, which are usually values that nobody has entered. `isWithoutValues` confirms them.
+ * four zeros, which are usually values that nobody has entered. `isWithoutValues` confirms them. An `opId` that
+ * has booked a package of another code is a `ConflictError`, and nothing is saved.
  */
 export async function linkProduct(ctx: MemberCtx, input: LinkInput): Promise<Booked | NeedsWeight | { result: "no_values" }> {
   const { opId, barcode: code, name, grams, food } = linkInput.parse(input);
@@ -125,6 +128,8 @@ export async function linkProduct(ctx: MemberCtx, input: LinkInput): Promise<Boo
     return { result: "no_values" };
   }
   return changeList(ctx, async (tx) => {
+    const answered = await findBooked(tx, ctx, opId, code);
+    if (answered) return answered;
     if (await findProduct(tx, ctx, code)) await addWeight(tx, ctx, code, grams);
     else {
       const foodId = "id" in chosen ? await visibleFood(ctx, chosen.id, tx) : await createFood(ctx, chosen, tx);
@@ -187,7 +192,7 @@ async function addWeight(tx: Transaction, { householdId }: MemberCtx, code: stri
 
 /** Undefined if the household does not know the code. That is read first, so that a new one locks nothing. */
 async function bookKnown(ctx: MemberCtx, opId: string, code: string): Promise<Booked | NeedsWeight | undefined> {
-  const answered = await findBooked(db, ctx, opId);
+  const answered = await findBooked(db, ctx, opId, code);
   if (answered) return answered;
   if (!(await findProduct(db, ctx, code))) return undefined;
   return changeList(ctx, async (tx) => book(tx, ctx, opId, (await findProduct(tx, ctx, code))!));
@@ -195,25 +200,26 @@ async function bookKnown(ctx: MemberCtx, opId: string, code: string): Promise<Bo
 
 /** Part of a `changeList`, so the same request cannot be booked twice at once. */
 async function book(tx: Transaction, ctx: MemberCtx, opId: string, found: ProductRow): Promise<Booked | NeedsWeight> {
-  const answered = await findBooked(tx, ctx, opId);
+  const answered = await findBooked(tx, ctx, opId, found.code);
   if (answered) return answered;
   const food = (await lockFoods(tx, ctx, [found.foodId])).get(found.foodId)!;
   if (food.tracking === "amount" && found.packageGrams === null) {
     return { result: "needs_weight", code: found.code, product: named(found), food: named(food) };
   }
   await bookPackage(tx, ctx, food, { ...found, opId });
-  return (await findBooked(tx, ctx, opId))!;
+  return (await findBooked(tx, ctx, opId, found.code))!;
 }
 
-async function findBooked(reader: Reader, ctx: MemberCtx, opId: string): Promise<Booked | undefined> {
+async function findBooked(reader: Reader, ctx: MemberCtx, opId: string, code: string): Promise<Booked | undefined> {
   const [scan] = await reader
-    .select({ foodId: productScan.foodId, grams: productScan.grams, list: productScan.effect, product: { id: product.id, name: product.name } })
+    .select({ foodId: productScan.foodId, grams: productScan.grams, list: productScan.effect, product: { id: product.id, name: product.name, code: product.code } })
     .from(productScan)
     .innerJoin(product, eq(product.id, productScan.productId))
     .where(and(eq(productScan.householdId, ctx.householdId), eq(productScan.opId, opId)));
   if (!scan) return undefined;
+  if (scan.product.code !== code) throw new ConflictError();
   const food = (await getFoods(ctx, [scan.foodId], reader)).get(scan.foodId)!;
-  return { result: "booked", scanId: opId, product: scan.product, food: named(food), grams: scan.grams, list: scan.list };
+  return { result: "booked", scanId: opId, product: named(scan.product), food: named(food), grams: scan.grams, list: scan.list };
 }
 
 async function suggest(ctx: MemberCtx, name: string): Promise<NeedsFood["suggestion"]> {
@@ -223,7 +229,8 @@ async function suggest(ctx: MemberCtx, name: string): Promise<NeedsFood["suggest
   return food ? { ...named(food), confidence: match.confidence } : null;
 }
 
-/** The minute first, so that whoever is stopped there loses nothing of the day. */
-const mayAsk = async ({ personId }: MemberCtx): Promise<boolean> =>
-  (await isWithinLimit({ key: `product-minute:${personId}`, max: QUESTIONS_PER_MINUTE, windowSec: MINUTE_SEC })) &&
-  (await isWithinLimit({ key: `product-day:${personId}`, max: QUESTIONS_PER_DAY, windowSec: DAY_SEC }));
+const mayAsk = ({ householdId, personId }: MemberCtx): Promise<Permit> =>
+  tryAttempt([
+    { key: `product-minute:${householdId}`, max: QUESTIONS_PER_MINUTE, windowSec: MINUTE_SEC },
+    { key: `product-day:${personId}`, max: QUESTIONS_PER_DAY, windowSec: DAY_SEC },
+  ]);

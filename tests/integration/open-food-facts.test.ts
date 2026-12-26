@@ -42,7 +42,7 @@ const found = (product: object) => send({ code: CODE, status: 1, status_verbose:
 /** Somebody of one household who may ask, unless said otherwise. */
 const newLookup = (totalMs?: number) => {
   const lookup = createLookup(service.network.connect([PUBLIC_ADDRESS]), totalMs);
-  return (code: string, asker: Partial<Asker> = {}) => lookup(code, { household: "home", mayAsk: async () => true, ...asker });
+  return (code: string, asker: Partial<Asker> = {}) => lookup(code, { household: "home", mayAsk: async () => ({ release: async () => {} }), ...asker });
 };
 const lookUp = (code = CODE) => newLookup()(code);
 const productOf = async (product: object) => {
@@ -52,7 +52,8 @@ const productOf = async (product: object) => {
 
 const NOTHING = { name: null, packageGrams: null, per100g: {} };
 const UNKNOWN = { product: null, answered: true };
-const NOT_ANSWERED = { product: null, answered: false };
+const NOT_ANSWERED = { product: null, answered: false, reason: "service", retryAfterSec: 10 };
+const limited = (retryAfterSec: number) => ({ product: null, answered: false, reason: "limit", retryAfterSec });
 
 describe("a product", () => {
   test("comes with its name, size and values", async () => {
@@ -257,10 +258,10 @@ describe("the memory", () => {
     answer = send("", 503);
     expect(await lookup(CODE)).toEqual(NOT_ANSWERED);
     answer = found({ product_name: "Milch" });
-    vi.advanceTimersByTime(9_000);
-    expect(await lookup(CODE)).toEqual(NOT_ANSWERED);
+    vi.advanceTimersByTime(8_500);
+    expect(await lookup(CODE)).toEqual({ ...NOT_ANSWERED, retryAfterSec: 2 });
     expect(requests).toHaveLength(1);
-    vi.advanceTimersByTime(1_001);
+    vi.advanceTimersByTime(1_501);
     expect(await lookup(CODE)).toMatchObject({ product: { name: "Milch" }, answered: true });
   });
 
@@ -281,8 +282,11 @@ test("the service is asked at most 15 times a minute, as it wishes", async () =>
   const lookup = newLookup();
   const codes = differentCodes(17);
   const results = [];
-  for (const code of codes.slice(0, 16)) results.push(await lookup(code));
-  expect(results).toEqual([...Array(15).fill(UNKNOWN), NOT_ANSWERED]);
+  for (const code of codes.slice(0, 16)) {
+    results.push(await lookup(code));
+    vi.advanceTimersByTime(1_000);
+  }
+  expect(results).toEqual([...Array(15).fill(UNKNOWN), limited(45)]);
   expect(requests).toHaveLength(15);
   // What it knows needs no question.
   expect(await lookup(codes[0]!)).toEqual(UNKNOWN);
@@ -292,6 +296,9 @@ test("the service is asked at most 15 times a minute, as it wishes", async () =>
 });
 
 describe("who asks", () => {
+  const allowed: Asker["mayAsk"] = async () => ({ release: async () => {} });
+  const refused: Asker["mayAsk"] = async () => ({ retryAfterSec: 7 });
+
   test("gets no answer sooner because another household has asked, which would tell what it has scanned", async () => {
     answer = found({ product_name: "Milch" });
     const lookup = newLookup();
@@ -303,19 +310,50 @@ describe("who asks", () => {
   test("is counted only for a question that is really asked, and once for two at the same moment", async () => {
     answer = found({ product_name: "Milch" });
     const lookup = newLookup();
-    const mayAsk = vi.fn(async () => true);
+    const mayAsk = vi.fn(allowed);
     await Promise.all([lookup(CODE, { mayAsk }), lookup(CODE, { mayAsk })]);
     await lookup(CODE, { mayAsk });
     expect(mayAsk).toHaveBeenCalledTimes(1);
     expect(requests).toHaveLength(1);
   });
 
-  test("and may not takes no question away from the others, and can try again at once", async () => {
+  test("and may not takes nothing away from the others: no question, no place in the memory", async () => {
     answer = send({ status: 0 }, 404);
     const lookup = newLookup();
-    const codes = differentCodes(20);
-    for (const code of codes) expect(await lookup(code, { mayAsk: async () => false })).toEqual(NOT_ANSWERED);
-    expect(requests).toEqual([]);
-    for (const code of codes.slice(0, 15)) expect(await lookup(code)).toEqual(UNKNOWN);
+    await lookup(CODE);
+    for (const code of differentCodes(250)) expect(await lookup(code, { mayAsk: refused })).toEqual(limited(7));
+    await lookup(CODE);
+    expect(requests).toHaveLength(1);
+    for (const code of differentCodes(14)) expect(await lookup(code)).toEqual(UNKNOWN);
+  });
+
+  test("and may is not refused because somebody asks for the same who may not", async () => {
+    answer = send({ status: 0 }, 404);
+    const lookup = newLookup();
+    const asking = [refused, refused, allowed, allowed].map((mayAsk) => lookup(CODE, { mayAsk }));
+    expect(await Promise.all(asking)).toEqual([limited(7), limited(7), UNKNOWN, UNKNOWN]);
+    expect(requests).toHaveLength(1);
+  });
+
+  test("pays nothing if the limit of the server is reached, before or meanwhile", async () => {
+    answer = send({ status: 0 }, 404);
+    const lookup = newLookup();
+    const release = vi.fn(async () => {});
+    const mayAsk = vi.fn(async () => ({ release }));
+    const results = await Promise.all(differentCodes(17).map((code) => lookup(code, { mayAsk })));
+    expect(results.filter((result) => !result.answered)).toEqual([limited(60), limited(60)]);
+    expect(release).toHaveBeenCalledTimes(2);
+    expect(await lookup(OTHER_CODE, { mayAsk })).toEqual(limited(60));
+    expect(mayAsk).toHaveBeenCalledTimes(17);
+    expect(requests).toHaveLength(15);
+  });
+
+  test("and cannot be counted gets an error, and the next one may try", async () => {
+    answer = send({ status: 0 }, 404);
+    const lookup = newLookup();
+    const broken = lookup(CODE, { mayAsk: () => Promise.reject(new Error("no database")) });
+    const next = lookup(CODE);
+    await expect(broken).rejects.toThrow("no database");
+    expect(await next).toEqual(UNKNOWN);
   });
 });

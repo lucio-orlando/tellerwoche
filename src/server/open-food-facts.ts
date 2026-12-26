@@ -7,6 +7,7 @@ import type { Macros } from "@/domain/nutrition";
 import packageInfo from "../../package.json";
 import { describeError } from "./errors";
 import { cut } from "./import/html";
+import type { Permit } from "./rate-limit";
 
 // Asks the public database Open Food Facts what a package says. It learns the code and the name of this
 // app, and nothing about the household. Strangers write what it answers, so nothing of it is trusted.
@@ -32,10 +33,14 @@ const KJ_PER_KCAL = 4.184;
 export type ProductFacts = { name: string | null; packageGrams: number | null; per100g: Partial<Macros> };
 
 /** Without an answer, nobody knows yet whether there is such a product, and asking again later may help. */
-export type Lookup = { product: ProductFacts; answered: true } | { product: null; answered: boolean };
+export type Lookup = { product: ProductFacts; answered: true } | { product: null; answered: true } | NotAnswered;
+/** "limit": it was not even asked, as there were too many questions. */
+export type NotAnswered = { product: null; answered: false; reason: "limit" | "service"; retryAfterSec: number };
 
 const UNKNOWN: Lookup = { product: null, answered: true };
-const NOT_ANSWERED: Lookup = { product: null, answered: false };
+const NOT_ANSWERED: Lookup = {
+  product: null, answered: false, reason: "service", retryAfterSec: FAILURE_REMEMBERED_MS / 1000,
+};
 
 const text = z.string().catch("");
 // Numbers sometimes arrive as text. An empty one is unknown, not 0.
@@ -67,8 +72,8 @@ const serviceAnswer = z.union([
 export type Asker = {
   /** Answers are only remembered for the same household. A quick answer would tell others what it has scanned. */
   household: string;
-  /** Whether this person may cause one more question. Only asked if the answer is not known yet. */
-  mayAsk: () => Promise<boolean>;
+  /** Counts one more question for this person, which is taken back if it is not asked after all. */
+  mayAsk: () => Promise<Permit>;
 };
 
 /** What is known about a code of `parseBarcode`. Only `mayAsk` can fail: see `Lookup` for what happened instead. */
@@ -77,49 +82,78 @@ export const lookupOpenFoodFacts = createLookup();
 /** Tests replace how it connects. */
 export function createLookup(connect?: buildConnector.connector, totalMs = TOTAL_MS) {
   const agent = new Agent({ connect, maxResponseSize: MAX_BYTES });
-  const answers = new Map<string, { lookup: Promise<Lookup>; until: number }>();
-  const isWithinLimit = createLimit(QUESTIONS_PER_MINUTE, MINUTE_MS);
-  // The person first, so that somebody who may not ask takes nothing away from the others.
-  const mayAskNow = async (mayAsk: Asker["mayAsk"]) => (await mayAsk()) && isWithinLimit();
+  const answers = new Map<string, Answer>();
+  /** Who is just finding out whether they may ask, by the key of the answer. */
+  const deciding = new Map<string, Promise<unknown>>();
+  const limit = createLimit(QUESTIONS_PER_MINUTE, MINUTE_MS);
+
+  function remembered(key: string): Answer | undefined {
+    const known = answers.get(key);
+    return known && known.until > performance.now() ? known : undefined;
+  }
+
+  function askNow(key: string, code: string): Answer {
+    const lookup = ask(code, agent, totalMs).then((result) => {
+      if (!result.answered) answer.until = performance.now() + FAILURE_REMEMBERED_MS;
+      return result;
+    });
+    const answer = { lookup, until: performance.now() + REMEMBERED_MS };
+    answers.delete(key);
+    answers.set(key, answer);
+    if (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value!);
+    return answer;
+  }
+
+  /** Asks if neither the person nor the server has asked too often. Otherwise it counts for nobody. */
+  async function askIfAllowed(key: string, code: string, mayAsk: Asker["mayAsk"]): Promise<Answer | NotAnswered> {
+    if (limit.waitMs() > 0) return tooMany(limit.waitMs());
+    const permit = await mayAsk();
+    if ("retryAfterSec" in permit) return tooMany(permit.retryAfterSec * 1000);
+    // Others can have asked meanwhile.
+    const waitMs = limit.waitMs();
+    if (waitMs > 0) {
+      await permit.release();
+      return tooMany(waitMs);
+    }
+    limit.count();
+    return askNow(key, code);
+  }
 
   return async (input: string, { household, mayAsk }: Asker): Promise<Lookup> => {
     const barcode = parseBarcode(input);
     if (barcode?.kind !== "product") return UNKNOWN;
     const { code } = barcode;
     const key = `${household} ${code}`;
-    const known = answers.get(key);
-    if (known && known.until > performance.now()) return known.lookup;
-
-    const askIfAllowed = async () => {
-      let isAllowed = false;
-      try {
-        isAllowed = await mayAskNow(mayAsk);
-      } finally {
-        // Nobody was asked, so the next one may try at once.
-        if (!isAllowed) answers.delete(key);
-      }
-      return isAllowed ? ask(code, agent, totalMs) : NOT_ANSWERED;
-    };
-    const lookup = askIfAllowed();
-    answers.delete(key);
-    const answer = { lookup, until: performance.now() + REMEMBERED_MS };
-    answers.set(key, answer);
-    if (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value!);
-    const result = await lookup;
-    if (!result.answered) answer.until = performance.now() + FAILURE_REMEMBERED_MS;
-    return result;
+    // Whoever is first decides only for themselves: if they may not ask, the next one still may.
+    while (deciding.has(key)) await deciding.get(key)!.catch(() => {});
+    let answer: Answer | NotAnswered | undefined = remembered(key);
+    if (!answer) {
+      const decision = askIfAllowed(key, code, mayAsk).finally(() => deciding.delete(key));
+      deciding.set(key, decision);
+      answer = await decision;
+    }
+    if (!("lookup" in answer)) return answer;
+    const result = await answer.lookup;
+    return result.answered ? result : { ...result, retryAfterSec: secondsOf(answer.until - performance.now()) };
   };
 }
 
+type Answer = { lookup: Promise<Lookup>; until: number };
+
+const secondsOf = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
+const tooMany = (waitMs: number): NotAnswered => ({ product: null, answered: false, reason: "limit", retryAfterSec: secondsOf(waitMs) });
+
 /** Allows `times` within any period of `periodMs`. */
-function createLimit(times: number, periodMs: number): () => boolean {
+function createLimit(times: number, periodMs: number) {
   let recent: number[] = [];
-  return () => {
-    const now = performance.now();
-    recent = recent.filter((time) => time > now - periodMs);
-    if (recent.length >= times) return false;
-    recent.push(now);
-    return true;
+  return {
+    /** 0 if there is room for one more. */
+    waitMs(): number {
+      const now = performance.now();
+      recent = recent.filter((time) => time > now - periodMs);
+      return recent.length < times ? 0 : recent[0]! + periodMs - now;
+    },
+    count: () => void recent.push(performance.now()),
   };
 }
 

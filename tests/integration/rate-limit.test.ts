@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { login, LoginFailedError } from "@/server/auth";
 import { clientOf } from "@/server/client";
-import { enforceRateLimit, limitClient, RateLimitedError, reserveAttempt } from "@/server/rate-limit";
+import { enforceRateLimit, limitClient, RateLimitedError, reserveAttempt, tryAttempt } from "@/server/rate-limit";
 import { admin, countRows, emptyDatabase, PASSWORD, setup, startDatabase } from "./auth-helpers";
 
 let database: Awaited<ReturnType<typeof startDatabase>>;
@@ -52,6 +52,26 @@ test("an attempt counts against all limits or none, and can be taken back", asyn
   await release();
   await reserveAttempt([wide, narrow]);
   await expect(reserveAttempt([wide])).rejects.toThrow(RateLimitedError);
+});
+
+test("whoever is only told to wait learns for how long, and nothing counts then", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const wide = { key: "wide", max: 3, windowSec: 600 };
+    const narrow = { key: "narrow", max: 1, windowSec: 60 };
+    expect(await tryAttempt([wide, narrow])).toHaveProperty("release");
+    vi.setSystemTime(Date.now() + 14_500);
+    expect(await tryAttempt([wide, narrow])).toEqual({ retryAfterSec: 46 });
+    expect(await tryAttempt([wide])).toHaveProperty("release");
+    const last = await tryAttempt([wide]);
+    expect(await tryAttempt([narrow, wide])).toEqual({ retryAfterSec: 586 });
+    if ("release" in last) await last.release();
+    expect(await tryAttempt([wide])).toHaveProperty("release");
+    // It is no attack, so no event is recorded.
+    expect(await countRows("security_event")).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("without trusted proxies, the limit per account still works", async () => {

@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { rateLimit } from "@/db/schema/security";
 import type { Client } from "./client";
@@ -56,32 +56,57 @@ export async function reserveAttempt(
     delete from ${rateLimit} where key in (
       select key from ${rateLimit} where expires_at < ${timestamp(now)} for update skip locked
     )`);
-  try {
-    await db.transaction(async (tx) => {
-      for (const limit of limits) if (!(await recordAttempt(tx, limit, now))) throw new ReachedLimit(limit);
-    });
-  } catch (error) {
-    if (!(error instanceof ReachedLimit)) throw error;
+  const reached = await recordAgainstAll(limits, now);
+  if (reached) {
     // Once per limit, login and window, or a flood of attempts would become a flood of events.
-    const { key, windowSec } = error.limit;
+    const { key, windowSec } = reached;
     const event = { key: `event:${key}:${who.userId ?? "nobody"}`, max: 1, windowSec };
     if (await isWithinLimit(event)) await recordEvent(db, "limit_reached", who);
     throw new RateLimitedError();
   }
 
-  return async () => {
-    const position = sql`array_position(attempts, ${timestamp(now)})`;
-    try {
-      for (const { key } of limits) {
-        await db.execute(sql`
-          update ${rateLimit} set attempts = attempts[:${position} - 1] || attempts[${position} + 1:]
-          where key = ${key} and ${position} is not null`);
-      }
-    } catch (error) {
-      // What the attempt was for has worked already, and its answer must not get lost.
-      console.error("An attempt stays counted:", describeError(error));
+  return () => takeAttemptBack(limits, now);
+}
+
+/** An attempt that counts and can be taken back, or how long to wait for the next one. */
+export type Permit = { release: () => Promise<void> } | { retryAfterSec: number };
+
+/** Like `reserveAttempt`, for something that people may well do too often: it is no reason for an error or an event. */
+export async function tryAttempt(limits: Limit[]): Promise<Permit> {
+  const now = new Date();
+  if (!(await recordAgainstAll(limits, now))) return { release: () => takeAttemptBack(limits, now) };
+  const rows = await db.select().from(rateLimit).where(inArray(rateLimit.key, limits.map(({ key }) => key)));
+  const waits = limits.map(({ key, max, windowSec }) => {
+    const ends = (rows.find((row) => row.key === key)?.attempts ?? []).map((at) => at.getTime() + windowSec * 1000);
+    return (ends.at(-max) ?? 0) - now.getTime();
+  });
+  return { retryAfterSec: Math.max(1, Math.ceil(Math.max(...waits) / 1000)) };
+}
+
+/** Counts against all limits, or against none and returns the one that is reached. */
+async function recordAgainstAll(limits: Limit[], now: Date): Promise<Limit | undefined> {
+  try {
+    await db.transaction(async (tx) => {
+      for (const limit of limits) if (!(await recordAttempt(tx, limit, now))) throw new ReachedLimit(limit);
+    });
+  } catch (error) {
+    if (error instanceof ReachedLimit) return error.limit;
+    throw error;
+  }
+}
+
+async function takeAttemptBack(limits: Limit[], now: Date): Promise<void> {
+  const position = sql`array_position(attempts, ${timestamp(now)})`;
+  try {
+    for (const { key } of limits) {
+      await db.execute(sql`
+        update ${rateLimit} set attempts = attempts[:${position} - 1] || attempts[${position} + 1:]
+        where key = ${key} and ${position} is not null`);
     }
-  };
+  } catch (error) {
+    // What the attempt was for has worked already, and its answer must not get lost.
+    console.error("An attempt stays counted:", describeError(error));
+  }
 }
 
 class ReachedLimit extends Error {
