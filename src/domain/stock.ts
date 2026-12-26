@@ -1,7 +1,10 @@
 import type { Section, Tracking } from "./food";
 import { sumGrams } from "./grams";
 
-export type StockState = "have" | "low" | "out";
+export const STOCK_STATES = ["have", "low", "out"] as const;
+export type StockState = (typeof STOCK_STATES)[number];
+
+export const CHANGE_REASONS = ["scan", "bought", "cooked", "check"] as const;
 
 /** What a row of the ledger says. A `set` has either grams or a state. */
 export type LedgerEntry = {
@@ -15,7 +18,7 @@ export type LedgerEntry = {
   grams: number | null;
   /** For simply tracked foods, always with `set`. */
   state: StockState | null;
-  reason: "scan" | "bought" | "cooked" | "check";
+  reason: (typeof CHANGE_REASONS)[number];
   voidedAt: Date | null;
 };
 
