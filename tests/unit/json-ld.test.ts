@@ -121,6 +121,9 @@ describe("unusual data", () => {
 
   test.each([
     ["1. Kochen. 2. Essen.", ["Kochen.", "Essen."]],
+    ["1.) Kochen. 2.) Essen.", ["Kochen.", "Essen."]],
+    ["1). Kochen. 2). Essen.", ["Kochen.", "Essen."]],
+    ["1.)5 Eier kochen.", ["1.)5 Eier kochen."]],
     ["1) Kochen! 2) Essen. 3) Abwaschen.", ["Kochen!", "Essen.", "Abwaschen."]],
     ["1.Kochen. 2.Essen.", ["Kochen.", "Essen."]],
     ["1. Kochen.\n2. Essen. 3. Abwaschen.", ["Kochen.", "Essen.", "Abwaschen."]],
@@ -159,6 +162,13 @@ describe("unusual data", () => {
       expect(steps.join(gap)).toBe(text);
       expect(steps.every((step) => step.length <= 2000 && step.isWellFormed())).toBe(true);
     });
+  });
+
+  test("half a character pair at the end of a step does not survive", () => {
+    const { steps } = recipe({ recipeInstructions: ["Kochen \ud83c", `${"wort ".repeat(500)}\ud83c`] })!;
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toMatch(/^Kochen/);
+    expect(steps.every((step) => step.isWellFormed())).toBe(true);
   });
 
   test("the name of a single section is left out", () => {

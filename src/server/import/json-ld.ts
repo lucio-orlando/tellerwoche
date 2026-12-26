@@ -136,16 +136,17 @@ const readSteps = (value: unknown) =>
     .slice(0, STEPS.lines);
 
 /**
- * The app numbers the steps itself. "1. Kochen. 2. Essen." is two steps. A number only counts as one
- * at the start of a sentence, and if it is the next, or else "Am 2. Tag" would start a step, too.
+ * The app numbers the steps itself. "1. Kochen. 2. Essen." is two steps, also with "1)" or "1.)". A
+ * number only counts as one at the start of a sentence, and if it is the next, or else "Am 2. Tag"
+ * would start a step, too.
  */
 function withoutNumbers(line: string): string[] {
-  const first = /^(\d{1,2})[.)](?!\d) ?/.exec(line);
+  const first = /^(\d{1,2})[.)]{1,2}(?![\d.)]) ?/.exec(line);
   if (!first) return [line];
   const steps: string[] = [];
   let start = first[0].length;
   let next = Number(first[1]) + 1;
-  for (const { 0: marker, 1: number, index } of line.matchAll(/(?<=[.!?:;)] )(\d{1,2})[.)](?!\d) ?/g)) {
+  for (const { 0: marker, 1: number, index } of line.matchAll(/(?<=[.!?:;)] )(\d{1,2})[.)]{1,2}(?![\d.)]) ?/g)) {
     if (Number(number) !== next) continue;
     steps.push(line.slice(start, index).trim());
     start = index + marker.length;
@@ -168,7 +169,7 @@ function inPieces(text: string, max: number): string[] {
     pieces.push(piece);
     rest = rest.slice(piece.length).trimStart();
   }
-  return [...pieces, rest];
+  return [...pieces, cut(rest, max)];
 }
 
 /** A single text holds everything, one per line. Of several, each is one line, however it is wrapped. */
