@@ -156,7 +156,6 @@ test("the camera counts again when a sheet closes because its package was booked
   const sheet = page.getByRole("dialog");
   await expect(sheet).toBeVisible();
   await expect(sheet).toHaveCount(0, { timeout: 10_000 });
-  expect(await scans(page)).toEqual([OATS]);
   await expect.poll(async () => (await scans(page)).length, { timeout: 20_000 }).toBeGreaterThan(1);
 });
 

@@ -131,12 +131,16 @@ test("every state looks right", async ({ browser }) => {
     await expect(scan.sheet).toHaveCount(0);
 
     await page.getByRole("link", { name: t.navigation.stock, exact: true }).click();
-    // The heading is there while the page is still loading.
-    await expect(page.getByRole("link", { name: texts.title, exact: true })).toBeVisible();
+    const isShown = async (title: string) => {
+      await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+      // The heading of the stock is there while the rest is still loading.
+      await expect(page.getByRole("link", { name: texts.title, exact: true })).toBeVisible();
+    };
+    await isShown(t.stock.title);
     await expect(page.getByRole("link", { name: texts.toScans })).toBeVisible();
     await check("stock-with-note");
     await page.getByRole("link", { name: t.navigation.shopping, exact: true }).click();
-    await expect(page.getByRole("link", { name: texts.title, exact: true })).toBeVisible();
+    await isShown(t.shopping.title);
     await check("list-header");
   });
 });
