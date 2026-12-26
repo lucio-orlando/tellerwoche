@@ -5,6 +5,7 @@ import type { I18n } from "@/i18n/client";
 import { fill, formatNumber, plural } from "@/i18n/format";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
+import { searchText } from "@/server/input";
 import { listRecipes, type RecipeSummary } from "@/server/recipes";
 import { buttonClass } from "@/ui/button";
 import { Card } from "@/ui/card";
@@ -17,7 +18,7 @@ import { SearchField } from "./search-field";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.recipes.title });
 
-const query = z.object({ suche: z.string().trim().max(200).catch("") });
+const query = z.object({ suche: searchText.trim().catch("") });
 
 export default async function RecipesPage({ searchParams }: { searchParams: Promise<unknown> }) {
   const ctx = await requireMember();

@@ -8,6 +8,9 @@ import { tidyLines } from "./import/html";
 export const oneLine = (max: number) =>
   z.string().transform((text) => tidyLines(text).join(" ")).pipe(z.string().min(1).max(max));
 
+/** What somebody looks for. The database refuses the character NUL, which nobody can type. */
+export const searchText = z.string().max(200).regex(/^[^\0]*$/);
+
 /** A change has to say which version it is based on, or it could undo somebody else's. */
 export const existing = z.object({ id: idInput, version: z.int().positive() });
 /** Something new, or a change. */
