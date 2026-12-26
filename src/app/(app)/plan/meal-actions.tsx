@@ -106,8 +106,19 @@ export function Remove({ meal, leftovers, monday, onRemove }: RemoveProps) {
   );
 }
 
+type LeaveLinkProps = {
+  href: string;
+  isUnsaved: boolean;
+  /** What drops the changes and goes there. */
+  confirm: string;
+  className?: string;
+  children: ReactNode;
+};
+
+const TEXT_LINK = "inline-flex min-h-11 items-center font-semibold text-enamel underline underline-offset-4";
+
 /** Leads out of the sheet, and asks before that drops what is not saved yet. */
-export function LeaveLink({ href, isUnsaved, children }: { href: string; isUnsaved: boolean; children: ReactNode }) {
+export function LeaveLink({ href, isUnsaved, confirm, className = TEXT_LINK, children }: LeaveLinkProps) {
   const { t } = useI18n();
   const router = useRouter();
   const [isAsking, setIsAsking] = useState(false);
@@ -122,7 +133,7 @@ export function LeaveLink({ href, isUnsaved, children }: { href: string; isUnsav
           event.preventDefault();
           setIsAsking(true);
         }}
-        className="inline-flex min-h-11 items-center font-semibold text-enamel underline underline-offset-4"
+        className={className}
       >
         {children}
       </Link>
@@ -131,7 +142,7 @@ export function LeaveLink({ href, isUnsaved, children }: { href: string; isUnsav
         onOpenChange={setIsAsking}
         title={t.plan.leaveTitle}
         text={t.plan.leaveText}
-        confirm={t.plan.leave}
+        confirm={confirm}
         tone="danger"
         onConfirm={() => router.replace(href)}
       />

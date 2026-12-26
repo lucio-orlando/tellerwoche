@@ -1,6 +1,7 @@
 "use client";
 
-import { Apple, NotebookPen, Soup } from "lucide-react";
+import { Apple, CookingPot, NotebookPen, Soup } from "lucide-react";
+import Link from "next/link";
 import { leftoverAvailable } from "@/domain/portions";
 import { servingsOf } from "@/domain/dividing";
 import { type I18n, useI18n } from "@/i18n/client";
@@ -21,13 +22,14 @@ export function MealRow({ meal, week, isPast }: MealRowProps) {
   const isSkipped = meal.status === "skipped";
   // In the columns, a breakfast and a snack only get two lines, so that the totals stay in view.
   const isBig = isBigMeal(meal);
+  const isToCook = meal.type === "recipe" && meal.status === "planned" && meal.date === week.today;
   return (
-    <li>
+    <li className="flex items-stretch week:block">
       <button
         type="button"
         onClick={() => open({ meal })}
         title={isBig ? undefined : [meal.title, ...facts].join(" · ")}
-        className={`flex w-full gap-3 px-4 text-left -outline-offset-4 hover:bg-enamel-soft week:flex-col week:items-stretch week:gap-1 week:px-2 week:py-1.5 ${isPast ? "min-h-11 items-baseline py-2" : "items-center py-3"}`}
+        className={`flex w-full min-w-0 gap-3 px-4 text-left -outline-offset-4 hover:bg-enamel-soft week:flex-col week:items-stretch week:gap-1 week:px-2 week:py-1.5 ${isPast ? "min-h-11 items-baseline py-2" : "items-center py-3"}`}
       >
         <Picture meal={meal} isPast={isPast} />
         <span className="min-w-0 grow week:w-full">
@@ -52,6 +54,16 @@ export function MealRow({ meal, week, isPast }: MealRowProps) {
           </span>
         </span>
       </button>
+      {isToCook && (
+        <Link
+          href={`/plan/${meal.id}/kochen`}
+          aria-label={fill(t.cooking.of, { title: meal.title })}
+          className="flex min-h-11 shrink-0 flex-col items-center justify-center gap-0.5 px-4 text-sm font-semibold text-enamel -outline-offset-4 hover:bg-enamel-soft week:flex-row week:justify-start week:gap-1.5 week:px-2"
+        >
+          <CookingPot className="size-6 week:size-5" aria-hidden="true" />
+          {t.cooking.title}
+        </Link>
+      )}
     </li>
   );
 }

@@ -1,4 +1,4 @@
-import { ExternalLink, ListChecks, Pencil } from "lucide-react";
+import { CookingPot, ExternalLink, ListChecks, Pencil } from "lucide-react";
 import Link from "next/link";
 import { z } from "zod";
 import { ActionButton } from "@/forms/action-button";
@@ -39,10 +39,18 @@ export default async function RecipePage({ params, searchParams }: Params) {
         text={servings ? plural(t.recipes.servings, servings, locale) : t.recipes.noServings}
         back={{ href: "/rezepte", label: t.recipes.title }}
         action={
-          <Link href={`/rezepte/${recipe.id}/bearbeiten`} className={buttonClass("secondary")}>
-            <Pencil className="size-5" aria-hidden="true" />
-            {t.actions.edit}
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            {recipe.ingredients.length + recipe.steps.length > 0 && (
+              <Link href={`/rezepte/${recipe.id}/kochen`} className={buttonClass()}>
+                <CookingPot className="size-5" aria-hidden="true" />
+                {t.cooking.title}
+              </Link>
+            )}
+            <Link href={`/rezepte/${recipe.id}/bearbeiten`} className={buttonClass("secondary")}>
+              <Pencil className="size-5" aria-hidden="true" />
+              {t.actions.edit}
+            </Link>
+          </div>
         }
       />
       {done && (

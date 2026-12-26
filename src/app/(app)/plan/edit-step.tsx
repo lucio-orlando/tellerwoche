@@ -1,12 +1,13 @@
 "use client";
 
+import { CookingPot } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { isPlannable, type MealStatus } from "@/domain/meal";
 import { leftoverAvailable } from "@/domain/portions";
 import { useTimedAction } from "@/forms/use-timed-action";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
-import { Button } from "@/ui/button";
+import { Button, buttonClass } from "@/ui/button";
 import { DayField } from "@/ui/day-field";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
@@ -109,6 +110,7 @@ export function EditStep({
   const leftovers = leftoversOf(week.days.flatMap(({ meals }) => meals).find(({ id }) => id === meal?.id) ?? meal);
   const isOtherRecipe = meal?.type === "recipe" && plan.type === "recipe" && plan.recipe.id !== meal.recipeId;
   const recipeId = plan.type === "recipe" ? plan.recipe.id : plan.type === "leftover" ? plan.source.recipeId : undefined;
+  const canCook = meal?.type === "recipe" && meal.status !== "skipped" && meal.date >= today;
   const canPlanRest = meal?.type === "recipe" && meal.status !== "skipped" && !isUnsaved && hasRest(meal);
 
   return (
@@ -134,6 +136,17 @@ export function EditStep({
               />
               {meal.status === "skipped" && <p className="text-sm text-muted">{t.plan.settled.skipped}</p>}
               {staysCooked && meal.usedStock && <p className="text-sm text-muted">{t.plan.settled.cooked}</p>}
+              {canCook && (
+                <LeaveLink
+                  href={`/plan/${meal.id}/kochen`}
+                  isUnsaved={isUnsaved}
+                  confirm={t.cooking.leavePlan}
+                  className={buttonClass("secondary")}
+                >
+                  <CookingPot className="size-5 shrink-0" aria-hidden="true" />
+                  {t.cooking.title}
+                </LeaveLink>
+              )}
             </div>
           )}
           {isWhenOpen && (
@@ -150,7 +163,7 @@ export function EditStep({
           {isWithoutServings && (
             <div className="rounded-control bg-ground px-3.5 pt-2.5">
               <p>{t.plan.servingsGone}</p>
-              <LeaveLink href={`/rezepte/${plan.recipe.id}/pruefen`} isUnsaved={isUnsaved}>
+              <LeaveLink href={`/rezepte/${plan.recipe.id}/pruefen`} isUnsaved={isUnsaved} confirm={t.plan.leave}>
                 {t.plan.enterServings}
               </LeaveLink>
             </div>
@@ -170,7 +183,7 @@ export function EditStep({
             {!isWhenOpen && <TextButton onClick={() => setIsWhenOpen(true)}>{t.plan.changeWhen}</TextButton>}
             {meal?.type !== "leftover" && <TextButton onClick={() => !isBusy && onChooseAgain()}>{t.plan.chooseAgain}</TextButton>}
             {recipeId && (
-              <LeaveLink href={`/rezepte/${recipeId}`} isUnsaved={isUnsaved}>
+              <LeaveLink href={`/rezepte/${recipeId}`} isUnsaved={isUnsaved} confirm={t.plan.leave}>
                 {t.plan.viewRecipe}
               </LeaveLink>
             )}
