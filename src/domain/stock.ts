@@ -116,7 +116,56 @@ function isTrusted({ grams, state, trust }: Balance, at: Date): boolean {
   return isGone || at.getTime() < trust.until;
 }
 
-const inOrder = (changes: readonly LedgerEntry[]) =>
-  changes.filter(({ voidedAt }) => voidedAt === null).sort((a, b) => a.at.getTime() - b.at.getTime() || a.seq - b.seq);
+/** Doubtful stock counts as nothing. */
+export const knownGrams = ({ grams, doubtful }: Pick<Stock, "grams" | "doubtful">): number => (doubtful ? 0 : grams);
+
+/** A change that items of the shopping list have written has an ID, others do not need one. */
+type Listed = LedgerEntry & { id?: string };
+
+/**
+ * What later changes of the shopping list would have said without one that is taken back now, as they have
+ * counted it in. "Have it" says how much there is in all, so it goes down by what is gone. A purchase beside
+ * stock that is doubtful without the change is all that is sure then. Every change named in the result
+ * becomes a `set` with these grams.
+ *
+ * `booked` holds what each item has added, by the ID of its change. Whatever a person said with the stock
+ * itself stays, and so does everything after it.
+ */
+export function saidWithout(
+  changes: readonly Listed[],
+  taken: StockChange,
+  booked: ReadonlyMap<string, number>,
+  food: { section: Section; tracking: Tracking },
+): { id: string; grams: number }[] {
+  const rows = inOrder(changes.filter(({ id }) => id !== taken.id));
+  const start = rows.findIndex((row) => compare(taken, row) < 0);
+  if (food.tracking !== "amount" || taken.grams === null || start < 0) return [];
+  const before = (index: number) => currentStock(rows.slice(0, index), food, rows[index]!.at);
+  const anew: { id: string; grams: number }[] = [];
+  const say = (index: number, grams: number) => {
+    const row = rows[index]!;
+    rows[index] = { ...row, mode: "set", grams };
+    anew.push({ id: row.id!, grams });
+  };
+
+  let gone = booked.get(taken.id) ?? (taken.mode === "delta" ? taken.grams : taken.grams - knownGrams(before(start)));
+  for (let i = start; i < rows.length; i++) {
+    const { id = "", mode, grams } = rows[i]!;
+    const own = booked.get(id);
+    if (mode === "set") {
+      const counted = own === undefined ? 0 : sumGrams([grams ?? 0, -own]);
+      // Somebody has looked, or nothing was left by then. From here on, it makes no difference.
+      if (counted <= 0) break;
+      gone = Math.min(gone, counted);
+      say(i, sumGrams([grams!, -gone]));
+    } else if (own !== undefined && before(i).doubtful) say(i, own);
+  }
+  return anew;
+}
+
+const compare = (a: LedgerEntry, b: LedgerEntry) => a.at.getTime() - b.at.getTime() || a.seq - b.seq;
+
+const inOrder = <T extends LedgerEntry>(changes: readonly T[]): T[] =>
+  changes.filter(({ voidedAt }) => voidedAt === null).sort(compare);
 
 const isPurchase = ({ reason }: LedgerEntry) => reason === "bought" || reason === "scan";

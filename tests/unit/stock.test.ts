@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SECTIONS, type Section, type Tracking } from "@/domain/food";
-import { currentStock, type StockChange } from "@/domain/stock";
+import { currentStock, saidWithout, type StockChange } from "@/domain/stock";
 import { seeded } from "./seeded";
 
 const RICE = { section: "vorrat", tracking: "amount" } as const;
@@ -274,6 +274,72 @@ describe("a food that is known to be gone", () => {
     expect(currentStock([set(0, LONG_AGO), buy(300)], BREAD, NOW)).toEqual(stock);
     const corrected = buy(300, { reason: "check" });
     expect(currentStock([set(0, LONG_AGO), corrected], BREAD, NOW).doubtful).toBe(true);
+  });
+});
+
+describe("what items of the list have booked after a change that is taken back", () => {
+  /** What the items say then, and what is there. Every item is given with the amount that it has booked. */
+  function without(taken: StockChange, rows: StockChange[], booked: [StockChange, number][]) {
+    const anew = saidWithout(rows, voided(taken), new Map(booked.map(([{ id }, grams]) => [id, grams])), RICE);
+    const byId = new Map(anew.map(({ id, grams }) => [id, grams]));
+    const after = rows.map((row) => (row === taken ? voided(row) : byId.has(row.id) ? { ...row, mode: "set" as const, grams: byId.get(row.id)! } : row));
+    const { grams, doubtful } = currentStock(after, RICE, NOW);
+    return { said: anew.map(({ grams }) => grams), stock: doubtful ? `${grams}?` : grams };
+  }
+  const [at3, at2, at1] = [3, 2, 1].map((days) => ({ at: daysAgo(days) }));
+  const bought = (grams: number, more: Partial<StockChange>) => set(grams, { reason: "bought", ...more });
+
+  test("a find counted it in", () => {
+    const [first, found] = [bought(300, at3), set(500, at1)];
+    const items: [StockChange, number][] = [[first, 300], [found, 200]];
+    expect(without(first, [first, found], items)).toEqual({ said: [200], stock: 200 });
+    // The last one leaves the others alone.
+    expect(without(found, [first, found], items)).toEqual({ said: [], stock: 300 });
+  });
+
+  test("a find that counted another one in, too", () => {
+    const [first, second, third] = [bought(300, at3), set(500, at2), set(600, at1)];
+    const rows = [first, second, third];
+    expect(without(first, rows, [[first, 300], [second, 200], [third, 100]])).toEqual({ said: [200, 300], stock: 300 });
+    expect(without(second, rows, [[first, 300], [second, 200], [third, 100]])).toEqual({ said: [400], stock: 400 });
+  });
+
+  test("a find after some of it was used counted only the rest in", () => {
+    const [first, found] = [bought(300, at3), set(500, at1)];
+    expect(without(first, [first, cook(200), found], [[first, 300], [found, 400]])).toEqual({ said: [400], stock: 400 });
+    expect(without(first, [first, cook(400), found], [[first, 300], [found, 500]])).toEqual({ said: [], stock: 500 });
+  });
+
+  test("a find beside what was there before", () => {
+    const [before, first, found] = [set(100), buy(300, at2), set(600, at1)];
+    expect(without(first, [before, first, found], [[first, 300], [found, 200]])).toEqual({ said: [300], stock: 300 });
+    // A check that was a mistake has said how much there was, more or less than before.
+    const [known, wrong] = [set(100), set(900, at2)];
+    const later = set(1000, at1);
+    expect(without(wrong, [known, wrong, later], [[later, 100]])).toEqual({ said: [200], stock: 200 });
+    const [low, last] = [set(20, at2), set(120, at1)];
+    expect(without(low, [known, low, last], [[last, 100]])).toEqual({ said: [200], stock: 200 });
+  });
+
+  test("a purchase is sure by itself, if nothing else was", () => {
+    const [first, second] = [bought(300, at3), buy(200)];
+    expect(without(first, [first, second], [[first, 300], [second, 200]])).toEqual({ said: [200], stock: 200 });
+    // Without an item, it stays as it was written.
+    expect(without(first, [first, second], [[first, 300]])).toEqual({ said: [], stock: "200?" });
+    const known = set(1000, at3);
+    const extra = buy(300, at2);
+    expect(without(extra, [known, extra, second], [[extra, 300], [second, 200]])).toEqual({ said: [], stock: 1200 });
+  });
+
+  test("nothing after somebody has looked, or before the change", () => {
+    const [first, looked, found] = [bought(300, at3), set(450, at2), set(500, at1)];
+    expect(without(first, [first, looked, found], [[first, 300], [found, 50]])).toEqual({ said: [], stock: 500 });
+    expect(without(found, [first, looked, found], [[first, 300], [found, 50]])).toEqual({ said: [], stock: 450 });
+  });
+
+  test("nothing of a simply tracked food", () => {
+    const [first, second] = [change({ state: "have", reason: "bought", ...at3 }), change({ state: "have", ...at1 })];
+    expect(saidWithout([second], voided(first), new Map(), MILK)).toEqual([]);
   });
 });
 
