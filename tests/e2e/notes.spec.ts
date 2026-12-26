@@ -4,6 +4,7 @@ import { messages } from "@/messages";
 import { signIn } from "./household";
 import { fillPantry } from "./pantry";
 import { createKitchen } from "./recipes";
+import { scanPage, UNKNOWN } from "./scan-page";
 import { planShopping, startList } from "./shopping";
 import { API, line } from "./shopping-page";
 import { cookbook, planWeek } from "./swiss-week";
@@ -22,6 +23,7 @@ const PHONES = [
 const notes = (page: Page) => page.getByRole("banner").locator("> :first-child");
 const aboutStock = (page: Page) => notes(page).getByRole("alert").filter({ hasText: "Milch" }).locator("> *");
 const aboutList = (page: Page) => notes(page).getByRole("status").filter({ hasText: t.shopping.trouble.unreachable }).locator("> *");
+const aboutScans = (page: Page) => notes(page).getByRole("status").filter({ hasText: t.scan.toScans }).locator("> *");
 const done = (page: Page) => notes(page).getByRole("status").filter({ hasText: "Reis" }).locator("> *");
 const row = (page: Page, name: string) => page.locator("main li").filter({ has: page.getByText(name, { exact: true }) });
 const boxOf = async (page: Page, find: (page: Page) => ReturnType<typeof notes>) => (await find(page).boundingBox())!;
@@ -42,7 +44,15 @@ for (const view of PHONES) {
     await expect(page).toHaveURL("/");
     await lookThrough(page, view);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/einkauf");
+    const scan = scanPage(page, t);
+    await scan.open();
+    await scan.type(UNKNOWN);
+    await expect(scan.line(t.scan.newProduct)).toBeVisible();
+    const go = async (name: "shopping" | "stock" | "settings") => {
+      await page.getByRole("link", { name: t.navigation[name], exact: true }).click();
+      await expect(page.getByRole("heading", { level: 1, name: t[name].title })).toBeVisible();
+    };
+    await go("shopping");
     const standStill = () => notes(page).evaluate((column) => Promise.all(column.getAnimations({ subtree: true }).map(({ finished }) => finished)));
     const picture = async (name: string) => {
       if (!process.env.SCREENS) return;
@@ -55,7 +65,7 @@ for (const view of PHONES) {
     await page.route(API, (route) => route.abort());
     await line(page, "Kürbis").click();
     await expect(aboutList(page)).toBeVisible();
-    await page.getByRole("link", { name: t.navigation.stock, exact: true }).click();
+    await go("stock");
     await page.route(SAID, (route) => route.abort());
     const empty = row(page, "Milch").getByRole("button", { name: "Leer", exact: true });
     await empty.click();
@@ -63,17 +73,38 @@ for (const view of PHONES) {
     await expect(aboutStock(page)).toBeVisible();
     expect(await isOnTop(page, aboutStock)).toBe(true);
     await standStill();
-    await picture("both");
-    const [column, stock, list] = [await boxOf(page, notes), await boxOf(page, aboutStock), await boxOf(page, aboutList)];
+    await picture("stock");
+    const [column, stock, list, scans] = [await boxOf(page, notes), await boxOf(page, aboutStock), await boxOf(page, aboutList), await boxOf(page, aboutScans)];
     expect(column.height).toBeLessThanOrEqual(view.height / 2);
     // From its upper edge on.
     expect(stock.y).toBeGreaterThanOrEqual(column.y);
     expect(list.y - stock.y - stock.height).toBeCloseTo(view.text * 0.12, 0);
+    expect(scans.y - list.y - list.height).toBeCloseTo(view.text * 0.12, 0);
+    if (view.text === 100) {
+      for (const find of [aboutStock, aboutList, aboutScans]) {
+        await expect(find(page)).toBeInViewport({ ratio: 1 });
+        expect(await isOnTop(page, find)).toBe(true);
+      }
+    }
     await isInside(page, "body");
     // Everything in the column can be reached.
     for (const name of [t.plan.tryAgain, t.actions.dismiss, t.shopping.trouble.retry]) {
       await notes(page).getByRole("button", { name, exact: true }).click({ trial: true });
     }
+    await notes(page).getByRole("link", { name: t.scan.toScans }).click({ trial: true });
+
+    // They go along to the other pages. Only the scan screen does not need to be told of its own lines.
+    await go("settings");
+    for (const find of [aboutStock, aboutList, aboutScans]) await expect(find(page)).toBeVisible();
+    await picture("settings");
+    await isInside(page, "body");
+    await notes(page).getByRole("link", { name: t.scan.toScans }).click();
+    await expect(scan.line(t.scan.newProduct)).toBeVisible();
+    await expect(aboutScans(page)).toHaveCount(0);
+    for (const find of [aboutStock, aboutList]) await expect(find(page)).toBeVisible();
+    await picture("scan");
+    await isInside(page, "body");
+    await go("stock");
 
     // The end of the page is above the notes.
     const end = () => page.locator("main").evaluate((main) => {
@@ -106,6 +137,7 @@ for (const view of PHONES) {
     await page.unroute(API);
     await notes(page).getByRole("button", { name: t.shopping.trouble.retry, exact: true }).click();
     await notes(page).getByRole("button", { name: t.actions.dismiss }).click();
+    await notes(page).getByRole("link", { name: t.scan.toScans }).click();
     await expect(notes(page).locator("> * > *")).toHaveCount(0, { timeout: 8000 });
     await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--notes"))).toBe("0px");
   });
@@ -167,7 +199,7 @@ test("whatever speaks to screen readers is there before it says something, and h
   await expect(page).toHaveURL("/");
   // What has no box is not found by its role, and not every screen reader knows it.
   await expect(notes(page).getByRole("alert")).toHaveCount(2);
-  await expect(notes(page).getByRole("status")).toHaveCount(3);
+  await expect(notes(page).getByRole("status")).toHaveCount(4);
   await expect(notes(page).locator("[role] *")).toHaveCount(0);
 });
 

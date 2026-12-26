@@ -4,10 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import { plural } from "@/i18n/format";
+import { NOTE, NOTE_REGION } from "@/ui/notes";
 import { useScans } from "./scan-provider";
 import { openAmong } from "./scan-store";
 
-/** Says on every other page that scans are not in the stock yet, right above the navigation of a phone. */
+/** One of the `Notes`: says on every other page that scans are not in the stock yet. */
 export function ScanNote() {
   const { t, locale } = useI18n();
   const { entries } = useScans();
@@ -15,14 +16,11 @@ export function ScanNote() {
   const count = openAmong(entries).length;
   const isShown = count > 0 && path !== "/scannen";
   return (
-    // Always there, so that screen readers notice what appears in it.
-    <div
-      role="status"
-      data-note={isShown || undefined}
-      className="pointer-events-none absolute inset-x-0 bottom-full grid justify-items-center px-3 pb-3 wide:fixed wide:bottom-0 wide:left-60 wide:pb-6"
-    >
+    <div role="status" className={NOTE_REGION}>
       {isShown && (
-        <div className="pointer-events-auto flex w-full max-w-md animate-rise flex-wrap items-center justify-between gap-x-4 rounded-control border-2 border-enamel bg-surface px-4 py-1">
+        <div
+          className={`${NOTE} flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 border-2 border-enamel bg-surface px-4 py-1 @max-[15rem]:px-3 @max-[15rem]:text-sm`}
+        >
           <p className="min-w-0 grow basis-48 py-1">{plural(t.scan.note, count, locale)}</p>
           <Link href="/scannen" className="inline-flex min-h-11 items-center font-semibold text-enamel underline underline-offset-4">
             {t.scan.toScans}
