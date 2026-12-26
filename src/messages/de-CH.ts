@@ -131,7 +131,7 @@ export const deCH = {
       one: "Dann gibt es auch keinen Rest davon. Er verschwindet aus dem Plan: {when}.",
       other: "Dann gibt es auch keine Reste davon. Sie verschwinden aus dem Plan: {when}.",
     },
-    skip: "Ausgefallen",
+    skip: "Als ausgefallen markieren",
     leaveTitle: "Plan verwerfen?",
     leaveText: "Was du hier geändert hast, ist noch nicht gespeichert.",
     leave: "Verwerfen und Rezept ansehen",

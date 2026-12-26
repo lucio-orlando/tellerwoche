@@ -131,7 +131,7 @@ export const en: Messages = {
       one: "Then there are no leftovers either. They will disappear from the plan: {when}.",
       other: "Then there are no leftovers either. They will disappear from the plan: {when}.",
     },
-    skip: "Skipped",
+    skip: "Mark as skipped",
     leaveTitle: "Discard the plan?",
     leaveText: "What you have changed here is not saved yet.",
     leave: "Discard and view recipe",

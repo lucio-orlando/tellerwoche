@@ -131,7 +131,7 @@ export const es: Messages = {
       one: "Entonces tampoco hay sobras. Desaparecerán del plan: {when}.",
       other: "Entonces tampoco hay sobras. Desaparecerán del plan: {when}.",
     },
-    skip: "Cancelada",
+    skip: "Marcar como cancelada",
     leaveTitle: "¿Descartar el plan?",
     leaveText: "Lo que has cambiado aquí aún no está guardado.",
     leave: "Descartar y ver la receta",
