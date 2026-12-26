@@ -39,15 +39,16 @@ const gramsShown = async (ctx: MemberCtx, id: string) => {
   if (item?.state !== "needed" || item.foodId === null || item.grams === null) return item?.grams ?? null;
   return amountToBuy(item.grams, await getPortions(ctx, item.foodId));
 };
-/** Without `grams`, it is what a screen shows that is up to date. */
+/** Without `grams`, it is what a screen shows that is up to date, and nobody has said it. */
 export const setItem = async (
   ctx: MemberCtx,
   item: string | string[],
   state: Item["state"],
-  { grams, ...ids }: { grams?: number | null; opId?: string } = {},
+  { grams, isAssumed = grams === undefined, ...ids }: { grams?: number | null; isAssumed?: boolean; opId?: string } = {},
 ) => {
   const itemIds = [item].flat();
-  return apply(ctx, { ...base(), ...ids, kind: "set_state", itemIds, state, grams: grams === undefined ? await gramsShown(ctx, itemIds[0]!) : grams });
+  const amount = grams === undefined ? await gramsShown(ctx, itemIds[0]!) : grams;
+  return apply(ctx, { ...base(), ...ids, kind: "set_state", itemIds, state, grams: amount, isAssumed });
 };
 export const addItem = (ctx: MemberCtx, listId: string, text: string, ids: { itemId?: string; opId?: string } = {}) =>
   apply(ctx, { ...base(), itemId: crypto.randomUUID(), ...ids, kind: "add_manual", listId, text });

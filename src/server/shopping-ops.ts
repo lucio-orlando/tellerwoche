@@ -35,7 +35,7 @@ const amount = z.custom<number | null>((value) => value === null || typeof value
 const itemIds = z.array(idInput).min(1).max(MAX_ROW).transform((ids) => [...new Set(ids)]);
 const opInput = z.discriminatedUnion("kind", [
   z
-    .object({ ...opBase, kind: z.literal("set_state"), itemIds, state: z.enum(ITEM_STATES), grams: amount })
+    .object({ ...opBase, kind: z.literal("set_state"), itemIds, state: z.enum(ITEM_STATES), grams: amount, isAssumed: z.boolean().default(false) })
     .refine((op) => op.itemIds.length === 1 || op.grams === null, { path: ["grams"] }),
   z.object({ ...opBase, kind: z.literal("add_manual"), itemId: idInput, listId: idInput, text: oneLine(MAX_ITEM_TEXT) }),
   z.object({ ...opBase, kind: z.literal("remove_manual"), itemId: idInput }),
@@ -48,8 +48,8 @@ type Op = z.infer<typeof opInput>;
  * `itemIds` are all items of one row, see `ListItem`, of which only a food has an amount. `grams` is what was
  * bought, or found at home beside the known stock: the amount that the person saw, or has entered for a
  * larger package. It is null for an item without an amount, and says nothing for "needed". If it is null for
- * an item that has one, the amount on the list counts, see `amountToBuy`. Both that and the same amount in the
- * request come from the app, and nobody has said them.
+ * an item that has one, the amount on the list counts, see `amountToBuy`. `isAssumed` is for a tick that only
+ * repeats what the list shows, as nobody has said that amount: packages that are scanned afterwards replace it.
  */
 export type ItemOp = z.input<typeof opInput>;
 
@@ -126,7 +126,7 @@ type SetState = Extract<Op, { kind: "set_state" }>;
 const ownItem = (ctx: MemberCtx, id: string) => and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, id));
 
 /** Lines of one row are settled as far as they are still there. */
-async function setState(tx: Transaction, ctx: MemberCtx, { itemIds, state, grams }: SetState) {
+async function setState(tx: Transaction, ctx: MemberCtx, { itemIds, state, grams, isAssumed }: SetState) {
   const active = await findActiveList(tx, ctx);
   // Without a list, there has never been an item.
   if (!active) throw new Rejected("gone");
@@ -140,7 +140,7 @@ async function setState(tx: Transaction, ctx: MemberCtx, { itemIds, state, grams
       continue;
     }
     if (state === "needed") await untick(tx, ctx, active, item);
-    else await tick(tx, ctx, item, { state, grams, now });
+    else await tick(tx, ctx, item, { state, grams, isAssumed, now });
     done.add(item.id);
   }
   if (done.size === 0) throw new Rejected(refused[0]!);
@@ -205,11 +205,10 @@ async function sameOn(
   return candidates.find((item) => item.origin === origin) ?? candidates[0];
 }
 
-type Tick = { state: "bought" | "have"; grams: number | null; now: Date };
+type Tick = { state: "bought" | "have"; grams: number | null; isAssumed: boolean; now: Date };
 
-async function tick(tx: Transaction, ctx: MemberCtx, item: ItemRow, { state, grams, now }: Tick) {
+async function tick(tx: Transaction, ctx: MemberCtx, item: ItemRow, { state, grams, isAssumed, now }: Tick) {
   if (item.state === state) return;
-  const isAssumed = item.foodId !== null && (await isAsListed(tx, ctx, { ...item, foodId: item.foodId }, grams));
   if (item.stockChangeId) await voidChange(ctx, item.stockChangeId, tx);
   const booked = item.foodId ? await book(tx, ctx, item.foodId, state, grams ?? (await amountOnList(tx, ctx, item))) : NOTHING_BOOKED;
   const said = state === "bought" && booked.grams !== null
@@ -219,17 +218,6 @@ async function tick(tx: Transaction, ctx: MemberCtx, item: ItemRow, { state, gra
     .update(shoppingItem)
     .set({ ...REOPENED, state, ...booked, ...said, settledBy: ctx.personId, settledAt: now })
     .where(ownItem(ctx, item.id));
-}
-
-/**
- * Whether a tick only repeats what the list asked for, so that nobody has said how much was bought. A food that
- * is counted in pieces is shown in whole ones, and whoever ticks it has confirmed these. In case of doubt,
- * somebody has said it, as a package that is scanned afterwards then never adds anything too much.
- */
-async function isAsListed(tx: Transaction, ctx: MemberCtx, item: ItemRow & { foodId: string }, grams: number | null): Promise<boolean> {
-  if (item.state !== "needed" || grams === null || item.grams !== grams) return false;
-  const portions = (await getFoods(ctx, [item.foodId], tx)).get(item.foodId)?.portions ?? [];
-  return !portions.some(({ unit }) => unit === "stueck");
 }
 
 /** A manual item of a closed list moves to the active one, or nobody would see that it is needed again. */
