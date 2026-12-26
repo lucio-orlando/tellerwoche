@@ -5,10 +5,11 @@ import { fill, formatDate } from "@/i18n/format";
 import { messages } from "@/messages";
 import { setMealStatus } from "@/server/meal-status";
 import { saveMeal } from "@/server/plan";
+import { recordChange } from "@/server/stock";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
-import { cookbook, type RecipeName } from "./swiss-week";
+import { cookbook, foodNamed, type RecipeName } from "./swiss-week";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH" });
@@ -374,6 +375,7 @@ test("cooking more leaves the leftovers on other days as they are", async ({ pag
 });
 
 test("a dish is cooked, skipped and planned again", async ({ page }) => {
+  await recordChange(kitchen.ctx, { reason: "check", foodId: await foodNamed("Teigwaren"), grams: 1000 });
   await planRest(await cook({ servingsToCook: 4 }));
   await page.goto(weekUrl);
   await dish(page).click();
@@ -411,12 +413,14 @@ test("a dish is cooked, skipped and planned again", async ({ page }) => {
   expect(await db`select status from planned_meal`).toEqual([{ status: "planned" }]);
 });
 
-test("a dish that was not cooked after all says that its food is back", async ({ page }) => {
-  await setMealStatus(kitchen.ctx, await cook(), "cooked", { version: 1, removeLeftovers: false });
+test("marking a dish says nothing about the stock if nothing of it was there", async ({ page }) => {
+  await cook();
   await page.goto(weekUrl);
-  await dish(page).click();
-  await press(group(page, t.plan.status), t.plan.planned);
-  await expect(note(page, fill(t.plan.done.gaveBack, { done: "Eingeplant: Dienstag, Abendessen" }))).toBeVisible();
+  for (const [status, says] of [[t.week.cooked, "Gekocht: Dienstag, Abendessen"], [t.plan.planned, "Eingeplant: Dienstag, Abendessen"]] as const) {
+    await dish(page).click();
+    await press(group(page, t.plan.status), status);
+    await expect(note(page, says)).toHaveText(says);
+  }
 });
 
 test("marking a meal keeps what was changed and not saved yet", async ({ page }) => {
