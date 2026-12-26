@@ -17,6 +17,8 @@ export function useChoices(day: string, search: string): { results: Results | un
     const load = async () => {
       try {
         const response = await fetch(`/plan/auswahl?${new URLSearchParams({ tag: day, suche: search })}`, { signal: request.signal });
+        // Signed out meanwhile, on this device or from another one.
+        if (response.status === 401) return location.assign("/login");
         if (!response.ok) throw new Error(String(response.status));
         setResults({ search, choices: await response.json() });
       } catch {

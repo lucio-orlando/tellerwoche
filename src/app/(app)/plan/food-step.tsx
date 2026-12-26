@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { SheetBody, SheetHeader } from "@/ui/sheet";
 import { FoodField } from "../rezepte/[id]/pruefen/food-field";
@@ -14,6 +14,9 @@ type FoodStepProps = { title: string; onChoose: (food: FoodOption) => void; onBa
 export function FoodStep({ title, onChoose, onBack }: FoodStepProps) {
   const { t } = useI18n();
   const [ownFood, setOwnFood] = useState<string>();
+  const field = useRef<HTMLDivElement>(null);
+  // Somebody who comes here wants to type, and there is nothing else to do.
+  useEffect(() => field.current?.querySelector("input")?.focus(), []);
   return (
     <>
       <SheetHeader title={title}>
@@ -21,7 +24,7 @@ export function FoodStep({ title, onChoose, onBack }: FoodStepProps) {
       </SheetHeader>
       <SheetBody>
         {/* Room for the list below the field. */}
-        <div className="min-h-104">
+        <div ref={field} className="min-h-104">
           <FoodField label={t.plan.food} initialQuery="" food={null} onChange={(food) => food && onChoose(food)} onOwnFood={setOwnFood} />
         </div>
       </SheetBody>

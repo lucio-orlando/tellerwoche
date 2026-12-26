@@ -106,7 +106,7 @@ export function ChooseStep({ title, when, people, offers, onWhen, onChoose, onFo
                   {fill(t.plan.asNote, { search: results.search })}
                 </Button>
               )}
-              <Link href="/rezepte/neu" className={buttonClass("secondary")}>
+              <Link href="/rezepte/neu" replace className={buttonClass("secondary")}>
                 {t.recipes.add}
               </Link>
             </div>
@@ -115,7 +115,7 @@ export function ChooseStep({ title, when, people, offers, onWhen, onChoose, onFo
       </SheetBody>
       {offers.others && (
         <SheetFooter>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-3">
             <Button variant="secondary" onClick={onFood}>
               <Apple className="size-5 shrink-0" aria-hidden="true" />
               {t.plan.food}
@@ -139,7 +139,8 @@ function leftoverText({ available, servingsToCook, date }: LeftoverChoice, i18n:
 function recipeText({ servings, kcalPerServing, missing }: RecipeChoice, i18n: I18n): string {
   const { t } = i18n;
   if (!servings) return t.plan.needsServings;
-  return kcalPerServing === null ? "" : fill(t.plan.kcalPerServing, { amount: known(kcalPerServing, missing === 0, i18n) });
+  const amount = kcalPerServing !== null && known(kcalPerServing, missing === 0, i18n);
+  return amount ? fill(t.plan.kcalPerServing, { amount }) : "";
 }
 
 function Offers({ title, children }: { title?: string; children: ReactNode }) {
@@ -157,19 +158,19 @@ function Offer({ title, imageId, text, onChoose, href }: OfferProps) {
   const className = "flex w-full items-center gap-3 rounded-control px-2 py-2 text-left hover:bg-enamel-soft active:bg-enamel-soft";
   const content = (
     <>
-      <RecipePicture imageId={imageId} isSmall className="size-14 shrink-0 rounded-control" />
+      <RecipePicture imageId={imageId} isSmall className="size-14 shrink-0 rounded-control @max-[14rem]:hidden" />
       <span className="min-w-0">
         <span lang="de" className="block font-semibold hyphens-auto [font-stretch:88%]">
           {title}
         </span>
-        <span className="block text-sm text-muted">{text}</span>
+        {text && <span className="block text-sm text-muted">{text}</span>}
       </span>
     </>
   );
   return (
     <li>
       {href ? (
-        <Link href={href} className={className}>
+        <Link href={href} replace className={className}>
           {content}
         </Link>
       ) : (

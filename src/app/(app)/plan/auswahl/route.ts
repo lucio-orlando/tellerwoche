@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { currentMember } from "@/server/ctx";
 import { type LeftoverChoice, leftoversToPlan, type RecipeChoice, suggestRecipes } from "@/server/meal-choices";
+import { PLANNED_DAYS } from "@/domain/meal";
 import { dayWithin } from "@/server/meal-input";
 
 export type Choices = { recipes: RecipeChoice[]; leftovers: LeftoverChoice[] };
 
-const query = z.object({ tag: dayWithin(366), suche: z.string().max(200).default("") });
+/** The database refuses the character NUL, which nobody can type. */
+const query = z.object({ tag: dayWithin(PLANNED_DAYS), suche: z.string().max(200).regex(/^[^\0]*$/).default("") });
 
 /** What can be planned on a day. A route, as the browser can give up on an old search. */
 export async function GET(request: Request): Promise<Response> {
