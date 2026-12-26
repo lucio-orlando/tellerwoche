@@ -1,11 +1,13 @@
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { picture } from "../pictures";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { db } from "@/db/client";
+import { session, user } from "@/db/schema/auth";
 import { food } from "@/db/schema/foods";
 import { household, person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
+import { securityEvent } from "@/db/schema/security";
 import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { readLine } from "@/domain/ingredient-line";
 import * as tokens from "@/server/access-tokens";
@@ -54,7 +56,7 @@ import { NEW_PASSWORD, PASSWORD, SETUP_TOKEN, tokenOf } from "./auth-helpers";
 import { COMMON, type Home, type Homes, openHomes } from "./home";
 import {
   type AnyFunction, type Call, call, expectCovered, expectOutcome, goalsIn, householdsFromOutside, householdTables, outcomeOf, readersOutside, readRows,
-  rowsOutside, serverFunctions, textOf, titled,
+  rowsOutside, serverFunctions, textOf, titled, usedOutside,
 } from "./isolation-checks";
 import { activeList, itemsOn, newList, setItem } from "./list-helpers";
 import { grams, newHousehold } from "./plan-helpers";
@@ -65,8 +67,8 @@ vi.mock("next/cache", () => ({ refresh: () => {} }));
 vi.mock("@/server/open-food-facts", () => ({ lookupOpenFoodFacts: async () => ({ product: null, answered: true }) }));
 
 // The order matters, so run the whole file: each case finds what those before it have left. First come those that
-// are refused or only read, then the changes, of which the new password is the last, then single mistakes. The
-// very last test deletes both households.
+// are refused or only read, then the changes, first those of Anna's own and then those that sign Beat out, then
+// single mistakes. The very last test deletes both households.
 
 // Two complete households. `own` is the one that everything here is called for, by its administrator unless it
 // says otherwise. `foreign` is the one whose IDs they have found somewhere.
@@ -477,14 +479,24 @@ const CHANGES: Call[] = [
   call(reserve, "", (f) => f(own.anna, 1), anything),
   call(getAi, "", (f) => f(own.anna), null),
   call(saveLocale, "", (f) => f(own.anna, "es"), nothing),
-  // What an administrator may do, as far as it goes well.
+  call(accounts.dismissResetNotice, "", (f) => f(own.anna), nothing),
+  call(confirmation.confirmIdentity, "", (f) => f(own.anna, { password: PASSWORD }), nothing),
+  call(confirmation.whenConfirmed, "", (f) => f(own.anna, async (_tx, { id }) => id), expect.toSatisfy((id) => id === own.anna.userId)),
+  call(twoFactor.startTwoFactor, "", (f) => f(own.anna), anything),
+  call(twoFactor.confirmTwoFactor, "", (f) => f(own.anna, { code: "000000" }), InvalidCodeError),
+  call(twoFactor.renewRecoveryCodes, "", (f) => f(own.anna), twoFactor.TwoFactorStateError),
+  call(twoFactor.disableTwoFactor, "", (f) => f(own.anna), nothing),
+  call(twoFactor.dismissTwoFactorNotice, "", (f) => f(own.anna), nothing),
+  call(devices.endOtherDevices, "", (f) => f(own.anna), nothing),
+  call(accounts.changePassword, "", (f) => f(own.anna, { password: NEW_PASSWORD }), nothing),
+  // What an administrator may do, as far as it goes well. Afterwards, Beat is signed out.
   call(people.savePerson, "a new one", (f) => f(own.anna, { name: "Noa" }), anything),
   call(people.savePerson, "a new name", (f) => f(own.anna, { id: own.beat.personId, name: "Beat" }), anything),
   call(people.removePerson, "a new one", async (f) => f(own.anna, await people.savePerson(own.anna, { name: "Noa" })), nothing),
   call(people.saveGoals, "of Mia", (f) => f(own.anna, own.mia, { ...noGoals, kcal: 2000 }), nothing),
   call(people.setGoalVisibility, "of Mia", (f) => f(own.anna, own.mia, false), nothing),
   call(tokens.createInvitation, "", (f) => f(own.anna, {}), anything),
-  call(tokens.revokeInvitation, "", (f) => f(own.anna, own.invitationId), nothing),
+  call(tokens.revokeInvitation, "a new one", async (f) => f(own.anna, (await tokens.listInvitations(own.anna))[0]!.id), nothing),
   call(tokens.createResetLink, "", (f) => f(own.anna, own.beat.userId), anything),
   call(logins.setRole, "", (f) => f(own.anna, own.beat.userId, "member"), nothing),
   call(logins.turnOffTwoFactorFor, "", (f) => f(own.anna, own.beat.userId), nothing),
@@ -497,16 +509,6 @@ const CHANGES: Call[] = [
     },
     nothing,
   ),
-  call(accounts.dismissResetNotice, "", (f) => f(own.anna), nothing),
-  call(confirmation.confirmIdentity, "", (f) => f(own.anna, { password: PASSWORD }), nothing),
-  call(confirmation.whenConfirmed, "", (f) => f(own.anna, async (_tx, { id }) => id), expect.toSatisfy((id) => id === own.anna.userId)),
-  call(twoFactor.startTwoFactor, "", (f) => f(own.anna), anything),
-  call(twoFactor.confirmTwoFactor, "", (f) => f(own.anna, { code: "000000" }), InvalidCodeError),
-  call(twoFactor.renewRecoveryCodes, "", (f) => f(own.anna), twoFactor.TwoFactorStateError),
-  call(twoFactor.disableTwoFactor, "", (f) => f(own.anna), nothing),
-  call(twoFactor.dismissTwoFactorNotice, "", (f) => f(own.anna), nothing),
-  call(devices.endOtherDevices, "", (f) => f(own.anna), nothing),
-  call(accounts.changePassword, "", (f) => f(own.anna, { password: NEW_PASSWORD }), nothing),
 ];
 
 /** Exported functions that no table above calls, by the reason why that is enough. */
@@ -554,61 +556,90 @@ const FOR_ADMINISTRATORS: Call[] = [
   call(people.savePerson, "a new one", (f) => f(own.beat, { name: "X" }), ForbiddenError),
   call(people.savePerson, "somebody else", (f) => f(own.beat, { id: own.mia, name: "X" }), ForbiddenError),
   call(people.removePerson, "", (f) => f(own.beat, own.mia), ForbiddenError),
+  // Of somebody without a login.
+  call(people.getManagedGoals, "of Mia", (f) => f(own.beat, own.mia), ForbiddenError),
   call(people.saveGoals, "of Mia", (f) => f(own.beat, own.mia, noGoals), ForbiddenError),
+  call(people.setGoalVisibility, "of Mia", (f) => f(own.beat, own.mia, true), ForbiddenError),
   call(sections.saveSections, "", (f) => f(own.beat, own.sections, own.sections), ForbiddenError),
   call(getAiUsage, "", (f) => f(own.beat), ForbiddenError),
 ];
 
-/** Everything else, which any member may do, or which is a part of it. Whoever adds a function decides here. */
-const FOR_MEMBERS = [
-  "foods forgetFoodNames", "meal-choices likingOf", "recipes findRecipes", "stock readSettled", "suggestions recipesByStock", "suggestions suggestFor",
-  "access-tokens claimToken", "access-tokens invitedName", "access-tokens invitedPerson", "access-tokens resetLinkUser",
-  "accounts acceptInvitation", "accounts changePassword", "accounts completeSetup", "accounts dismissResetNotice",
-  "accounts getResetNotice", "accounts isSetupOpen", "accounts resetPassword", "ai/provider getAi", "ai/usage reserve",
-  "change-contents changeContents", "confirmation confirmIdentity", "confirmation whenConfirmed", "correct-meal correctMeal",
-  "correct-meal saveNewMeal", "devices endDevice", "devices endOtherDevices", "devices listDevices", "dishes planRecipe",
-  "foods confirmFoodName", "foods createFood", "foods findConfirmedNames", "foods getFoods", "foods getPortions", "foods lockFoods",
-  "foods matchFood", "foods savePortion", "foods searchFoods", "foods updateFoodPrefs", "foods visibleFood", "import/images loadImage",
-  "import/images removeImage", "import/images saveImage", "import/import-recipe importFromText", "import/import-recipe importFromUrl",
-  "import/import-recipe retrySplit", "import/import-recipe writeRecipe", "import/resolve-lines resolveLines", "list-change changeList",
-  "list-change findActiveList", "logins assertAdminLeft", "meal-choices findMeal", "meal-choices hasRecipes",
-  "meal-choices leftoversToPlan", "meal-choices suggestRecipes", "meal-choices whatIsGone", "meal-settling countFrom",
-  "meal-settling giveBack", "meal-settling markCooked", "meal-settling renewFigures", "meal-settling settlePastMeals",
-  "meal-shares leaveMeals", "meal-shares lockEaters", "meal-shares splitAgain", "meal-status setMealStatus", "needs readNeeds",
-  "pantry checkAmount", "pantry checkState", "pantry getPantry", "pantry getPantryFood", "pantry searchPantry", "pantry undoChange",
-  "people getManagedGoals", "people listEveryone", "people listPeople", "people needsWelcome", "people setGoalVisibility",
-  "plan changeMeal", "plan changePlan", "plan deleteMeal", "plan getPlannedLines", "plan getWeek", "plan lockWithSource", "plan saveMeal",
-  "planned-meals loadMeals", "products changeProduct", "products getProducts", "products handleScan", "products linkProduct",
-  "profile saveLocale", "purchases closePurchases", "purchases correctTick", "purchases lastScan", "purchases scansIn",
-  "purchases takeBackScan", "purchases takeOutScans", "quick-check answerQuickCheck", "quick-check getQuickCheck", "recipe-memory recall",
-  "recipe-memory rememberFood", "recipes archiveRecipe", "recipes fillUntouchedLines", "recipes findUntouchedLines", "recipes getRecipe",
-  "recipes getRecipes", "recipes listRecipes", "recipes removeIngredient", "recipes restoreRecipe", "recipes saveIngredient",
-  "recipes saveRecipe", "sections getSections", "security-events listSecurityEvents", "shopping changeRange", "shopping createList",
-  "shopping getActiveList", "shopping getClosedLists", "shopping getList", "shopping getMealDays", "shopping mealsOf",
-  "shopping-ops applyItemOp", "stock getStock", "stock knownFoods", "stock ledgersOf", "stock lockedStock", "stock readStock",
-  "stock recordChange", "stock restate", "stock setTracking", "stock stocksAt", "stock stocksOf", "stock takeOut", "stock voidChange",
-  "take-over getEarlierWeek", "take-over hasEarlierMeals", "take-over takeOver", "take-over undoTakeOver", "thumbnails loadThumbnail",
-  "two-factor confirmTwoFactor", "two-factor disableTwoFactor", "two-factor dismissTwoFactorNotice", "two-factor getTwoFactor",
-  "two-factor renewRecoveryCodes", "two-factor startTwoFactor",
+type Personal = {
+  fn: AnyFunction;
+  /** For a reading: changes what it answers to this person. */
+  change?: (whose: MemberCtx) => Promise<unknown>;
+  /** If it takes an ID: what comes of it with one that belongs to somebody else in the household. */
+  reach?: (me: MemberCtx, other: MemberCtx) => Call;
+  /** What an administrator sees of everybody, and members only of themselves. */
+  isForAdministrators?: boolean;
+};
+type Reach<F> = { reach: (fn: F, me: MemberCtx, other: MemberCtx) => unknown; expected: unknown };
+const personal = <F extends AnyFunction>(fn: F, { reach, expected, ...how }: Partial<Reach<F>> & Omit<Personal, "fn" | "reach"> = {}): Personal => ({
+  fn, ...how, reach: reach && ((me, other) => call(fn, "", (f) => reach(f, me, other), expected)),
+});
+
+/** Between not having chosen yet who sees the goals, and having hidden them. */
+const chooseAgain = ({ personId }: MemberCtx) =>
+  db.update(person).set({ goalsVisible: sql`case when ${person.goalsVisible} is null then false end` }).where(eq(person.id, personId));
+const changeLogin = (fields: Partial<typeof user.$inferInsert>) => ({ userId }: MemberCtx) => db.update(user).set(fields).where(eq(user.id, userId));
+
+/** What is only about the person themselves. Nobody else sees or changes it, not even an administrator. */
+const FOR_THEMSELVES: Personal[] = [
+  personal(people.getManagedGoals, { change: chooseAgain, reach: (f, me, other) => f(me, other.personId), expected: ForbiddenError }),
+  personal(people.saveGoals, { reach: (f, me, other) => f(me, other.personId, noGoals), expected: ForbiddenError }),
+  personal(people.setGoalVisibility, { reach: (f, me, other) => f(me, other.personId, true), expected: ForbiddenError }),
+  personal(people.needsWelcome, { change: chooseAgain }),
+  personal(devices.listDevices, { change: ({ userId }) => db.update(session).set({ userAgent: "Neu" }).where(eq(session.userId, userId)) }),
+  personal(devices.endDevice, { reach: (f, me, other) => f(me, other.sessionId), expected: nothing }),
+  personal(devices.endOtherDevices),
+  personal(listSecurityEvents, {
+    change: ({ householdId, personId }) => db.insert(securityEvent).values({ householdId, personId, type: "device_ended", createdAt: new Date() }),
+    isForAdministrators: true,
+  }),
+  personal(accounts.getResetNotice, { change: changeLogin({ resetLinkBy: "Neu", resetLinkAt: new Date() }) }),
+  personal(accounts.dismissResetNotice),
+  personal(accounts.changePassword),
+  personal(confirmation.confirmIdentity),
+  personal(confirmation.whenConfirmed),
+  personal(twoFactor.getTwoFactor, { change: changeLogin({ recoveryCodes: ["one", "two", "three"] }) }),
+  personal(twoFactor.startTwoFactor),
+  personal(twoFactor.confirmTwoFactor),
+  personal(twoFactor.renewRecoveryCodes),
+  personal(twoFactor.disableTwoFactor),
+  personal(twoFactor.dismissTwoFactorNotice),
+  personal(saveLocale),
 ];
 
-/** Goals that belong to somebody with a login are theirs, also for an administrator. */
-const HIDDEN_GOALS: Call[] = [
-  ["a member", () => own.beat, () => own.anna.personId] as const,
-  ["a member, of a person without a login", () => own.beat, () => own.mia] as const,
-  ["an administrator", () => own.anna, () => own.beat.personId] as const,
-].flatMap(([who, me, whose]) => [
-  call(people.getManagedGoals, who, (f) => f(me(), whose()), ForbiddenError),
-  call(people.saveGoals, who, (f) => f(me(), whose(), noGoals), ForbiddenError),
-  call(people.setGoalVisibility, who, (f) => f(me(), whose(), true), ForbiddenError),
-]);
+/** What pages, routes and actions use of everything else. Every member may do it, to the whole household. */
+const FOR_MEMBERS = [
+  "access-tokens invitedName", "accounts acceptInvitation", "accounts completeSetup", "accounts isSetupOpen", "accounts resetPassword",
+  "ai/provider getAi", "correct-meal correctMeal", "correct-meal saveNewMeal", "foods createFood", "foods getFoods", "foods searchFoods",
+  "foods updateFoodPrefs", "import/images loadImage", "import/import-recipe importFromText", "import/import-recipe importFromUrl",
+  "import/import-recipe retrySplit", "import/import-recipe writeRecipe", "meal-choices findMeal", "meal-choices hasRecipes",
+  "meal-choices leftoversToPlan", "meal-choices suggestRecipes", "meal-choices whatIsGone", "meal-status setMealStatus",
+  "pantry checkAmount", "pantry checkState", "pantry getPantry", "pantry getPantryFood", "pantry searchPantry", "pantry undoChange",
+  "people listEveryone", "people listPeople", "plan deleteMeal", "plan getWeek", "products handleScan", "quick-check answerQuickCheck",
+  "quick-check getQuickCheck", "recipes archiveRecipe", "recipes getRecipe", "recipes listRecipes", "recipes removeIngredient",
+  "recipes restoreRecipe", "recipes saveIngredient", "recipes saveRecipe", "sections getSections", "shopping changeRange",
+  "shopping createList", "shopping getActiveList", "shopping getClosedLists", "shopping getList", "shopping getMealDays",
+  "shopping-ops applyItemOp", "stock setTracking", "suggestions recipesByStock", "suggestions suggestFor", "take-over getEarlierWeek",
+  "take-over hasEarlierMeals", "take-over takeOver", "take-over undoTakeOver", "thumbnails loadThumbnail",
+];
+
+/** Or nobody would notice that something of Beat is seen or changed. */
+function expectBeatHasAll(rows: Awaited<ReturnType<typeof readRows>>) {
+  const tablesWith = ({ userId }: MemberCtx) => new Set(rows.filter(({ row }) => row.user_id === userId).map(({ table }) => table));
+  const [ofAnna, ofBeat] = [tablesWith(own.anna), tablesWith(own.beat)];
+  expect([...ofAnna].filter((table) => !ofBeat.has(table)), "Give Beat something in these tables as well, in home.ts").toEqual([]);
+}
 
 test("both households have something in every table, and it can be found in an answer", async () => {
   const rows = await readRows();
   const tablesOf = (home: Home) => new Set(rows.filter(({ owner }) => owner === home.householdId).map(({ table }) => table));
   const all = new Set((await householdTables()).map(({ name }) => name));
-  expect([tablesOf(own), tablesOf(foreign)]).toEqual([all, all]);
+  expect([tablesOf(own), tablesOf(foreign)], "Give both households something in every table, in home.ts").toEqual([all, all]);
   expect(all.size).toBeGreaterThan(20);
+  expectBeatHasAll(rows);
 });
 
 test("every function that can reach the data of a household is in one of these tables", async () => {
@@ -616,25 +647,39 @@ test("every function that can reach the data of a household is in one of these t
   expectCovered(await serverFunctions(), tested, Object.values(EXCEPTIONS).flat());
 });
 
-test("every one of them is only for administrators, or in the list of what members may do", async () => {
-  const onlyAdministrators = new Set<unknown>(FOR_ADMINISTRATORS.map(({ fn }) => fn));
-  const tested = new Set<unknown>([...ATTACKS, ...CHANGES, ...READINGS].map(({ fn }) => fn));
-  const others = [...(await serverFunctions())].filter(([, fn]) => tested.has(fn) && !onlyAdministrators.has(fn)).map(([name]) => name);
-  expect(others.filter((name) => !FOR_MEMBERS.includes(name)), "Add these to one of the two").toEqual([]);
-  expect(FOR_MEMBERS.filter((name) => !others.includes(name)), "Not in the list any more").toEqual([]);
+const has = (calls: { fn: AnyFunction }[], fn: unknown) => calls.some((one) => one.fn === fn);
+
+test("somebody has decided for whom each of them is that pages, routes and actions use", async () => {
+  const found = await serverFunctions();
+  const inUse = (await usedOutside(found)).filter((name) => has([...ATTACKS, ...CHANGES, ...READINGS], found.get(name)));
+  const others = inUse.filter((name) => !has([...FOR_ADMINISTRATORS, ...FOR_THEMSELVES], found.get(name)));
+  expect(
+    others.filter((name) => !FOR_MEMBERS.includes(name)),
+    "May every member do this to the whole household? Then add it to FOR_MEMBERS. If only administrators may, add a case to " +
+      "FOR_ADMINISTRATORS in which a member is refused. If it is only about the person themselves, add it to FOR_THEMSELVES",
+  ).toEqual([]);
+  expect(FOR_MEMBERS.filter((name) => !others.includes(name)), "Take these out of FOR_MEMBERS, as no page uses them or another table has them").toEqual([]);
+});
+
+test("whatever is only about one person is tried", () => {
+  const isTried = ({ fn, change, reach }: Personal) => (has(READINGS, fn) ? change : reach || has(CHANGES, fn));
+  expect(
+    FOR_THEMSELVES.filter((one) => !isTried(one)).map(({ fn }) => fn.name),
+    "For a reading, say in FOR_THEMSELVES what changes its answer. For a change, add a case to CHANGES, or `reach` if it takes an ID",
+  ).toEqual([]);
 });
 
 test("nothing else reads the database", async () => {
   // The route asks only whether the database answers.
-  expect(await readersOutside()).toEqual(["src/app/api/health/route.ts"]);
+  expect(await readersOutside(), "Move what these read into a function in src/server, which these tests then find").toEqual(["src/app/api/health/route.ts"]);
 });
 
 test("which household it is about comes from the session, never from whoever asks", async () => {
-  expect(await householdsFromOutside()).toEqual([]);
+  expect(await householdsFromOutside(), "Pass on the MemberCtx of requireMember as it is, and take the household from nowhere else").toEqual([]);
 });
 
-describe("nobody without the right changes or learns anything within the household", () => {
-  test.each(titled([...FOR_ADMINISTRATORS, ...HIDDEN_GOALS]))("$title", async ({ run, expected }) => {
+describe("what only administrators may do, a member can neither do nor learn anything by", () => {
+  test.each(titled(FOR_ADMINISTRATORS))("$title", async ({ run, expected }) => {
     const before = await readRows();
     const outcome = await outcomeOf(run);
     expectOutcome(outcome, expected);
@@ -643,6 +688,43 @@ describe("nobody without the right changes or learns anything within the househo
     expect(goalsIn(outcome, [...own.goals.Anna, ...own.goals.Beat, ...own.goals.Mia])).toEqual([]);
   });
 });
+
+/** Anna and Beat, each as the one who would like to know something about the other. */
+const PAIRS = [
+  { who: "a member", me: () => own.beat, other: () => own.anna },
+  { who: "an administrator", me: () => own.anna, other: () => own.beat },
+];
+
+describe.each(PAIRS)("what is only about one person is not for $who", ({ who, me, other }) => {
+  const readings = FOR_THEMSELVES.flatMap(({ fn, change, isForAdministrators }) =>
+    change && !(isForAdministrators && who === "an administrator") ? [{ change, title: fn.name, read: READINGS.find((one) => one.fn === fn)!.read }] : [],
+  );
+  test.each(readings)("to see: $title", async ({ read, change }) => {
+    vi.setSystemTime(new Date());
+    const [before, theirs] = [await readEverything(me(), own), textOf(await read(other(), own))];
+    await change(other());
+    expect(textOf(await read(other(), own)), "Nothing has changed for the person themselves").not.toBe(theirs);
+    expectSame(await readEverything(me(), own), before);
+    vi.useRealTimers();
+  });
+
+  const attempts = FOR_THEMSELVES.flatMap(({ fn, reach }) => (reach ? [{ reach, title: fn.name }] : []));
+  test.each(attempts)("to reach by its ID: $title", async ({ reach }) => {
+    const before = await readRows();
+    const { run, expected } = reach(me(), other());
+    expectOutcome(await outcomeOf(run), expected);
+    expect(await readRows()).toEqual(before);
+  });
+});
+
+/** Everything in the own household that belongs to somebody else than Anna. The links that Anna has made do not. */
+async function rowsOfOthers() {
+  const { userId, personId } = own.anna;
+  return (await readRows()).filter(({ table, owner, row }) => {
+    const whose = table === "user" || table === "person" ? row.id : (row.user_id ?? row.person_id);
+    return owner === own.householdId && row.issued_by !== userId && typeof whose === "string" && whose !== userId && whose !== personId;
+  });
+}
 
 describe("with an ID of another household", () => {
   test.each(titled(ATTACKS))("$title", async ({ run, expected }) => void (await expectSeparate(run, expected)));
@@ -691,7 +773,13 @@ test.each(VIEWERS)("no reading of $who depends on a goal that is hidden from the
 });
 
 describe("a change of one's own leaves other households alone", () => {
-  test.each(titled(CHANGES))("$title", async ({ run, expected }) => void (await expectSeparate(run, expected)));
+  test.each(titled(CHANGES))("$title", async ({ fn, run, expected }) => {
+    const isPersonal = has(FOR_THEMSELVES, fn) && !has(FOR_ADMINISTRATORS, fn);
+    if (isPersonal) expectBeatHasAll(await readRows());
+    const before = isPersonal && (await rowsOfOthers());
+    await expectSeparate(run, expected);
+    if (isPersonal) expect(await rowsOfOthers(), "It is about Anna, and has changed something of somebody else").toEqual(before);
+  });
 });
 
 /** Other households keep every row, and the answer to Anna holds nothing of them, nor what Beat hides from her. */
@@ -714,28 +802,43 @@ test("a foreign ID that got into an own recipe by mistake shows nothing of what 
   expect(textOf(shown)).not.toContain(foreign.word);
 });
 
+/** One more food that both have. */
+async function sharedFood(sourceId: number, name: string, tracking: "amount" | "simple"): Promise<string> {
+  const values = { householdId: null, sourceId, name, section: "vorrat", tracking, kcal: 350, protein: 10, fat: 1, carbs: 72 } as const;
+  return (await db.insert(food).values(values).returning())[0]!.id;
+}
+const gramsOf = async (foodId: string) => (await stock.getStock(own.anna, [foodId])).get(foodId)!.grams;
+const eatTomorrow = async ({ anna }: Home, foodId: string) => {
+  await plan.saveMeal(anna, { type: "food", date: tomorrow, slot: "snack", foodId, gramsByPerson: { [anna.personId]: 500 } });
+  await newList(anna, tomorrow);
+};
+
 test("a corrected purchase leaves alone what others have said later about the same food", async () => {
-  const [flour] = await db.insert(food).values({
-    householdId: null, sourceId: 2, name: "Mehl", section: "vorrat", tracking: "amount", kcal: 350, protein: 10, fat: 1, carbs: 72,
-  }).returning();
+  const flour = await sharedFood(2, "Mehl", "amount");
   const itemOf = async (home: Home) => {
     const list = await activeList(home.anna);
-    return (await itemsOn(list!.id)).find(({ foodId }) => foodId === flour!.id)!.id;
+    return (await itemsOn(list!.id)).find(({ foodId }) => foodId === flour)!.id;
   };
-  for (const { anna } of [own, foreign]) {
-    await plan.saveMeal(anna, { type: "food", date: tomorrow, slot: "snack", foodId: flour!.id, gramsByPerson: { [anna.personId]: 500 } });
-    await newList(anna, tomorrow);
-  }
+  for (const home of [own, foreign]) await eatTomorrow(home, flour);
   await setItem(own.anna, await itemOf(own), "bought", { grams: 500 });
   await setItem(foreign.anna, await itemOf(foreign), "have", { grams: 500 });
   await expectSeparate(async () => setItem(own.anna, await itemOf(own), "bought", { grams: 2000, corrects: 500 }), "applied");
-  expect((await stock.getStock(own.anna, [flour!.id])).get(flour!.id)!.grams).toBe(2000);
+  expect(await gramsOf(flour)).toBe(2000);
+});
+
+test("a purchase that is corrected to more counts its packages, whatever others have looked at in between", async () => {
+  const oats = await sharedFood(4, "Haferflocken", "amount");
+  await eatTomorrow(own, oats);
+  await scanPackage(own.anna, oats, 500);
+  await stock.recordChange(foreign.anna, { reason: "check", foodId: oats, grams: 100 });
+  await scanPackage(own.anna, oats, 500);
+  const { id } = (await itemsOn((await activeList(own.anna))!.id)).find(({ foodId }) => foodId === oats)!;
+  await expectSeparate(() => setItem(own.anna, id, "bought", { grams: 1000, corrects: 500 }), "applied");
+  expect(await gramsOf(oats)).toBe(1000);
 });
 
 test("what they have taken back of the same food does not decide what can be undone", async () => {
-  const values = { householdId: null, sourceId: 3, name: "Griess", section: "vorrat", tracking: "simple", kcal: 350, protein: 10, fat: 1, carbs: 72 } as const;
-  const [semolina] = await db.insert(food).values(values).returning();
-  const foodId = semolina!.id;
+  const foodId = await sharedFood(3, "Griess", "simple");
   await stock.setTracking(foreign.anna, foodId, "amount");
   await stock.recordChange(own.anna, { reason: "check", foodId, state: "have" });
   await stock.voidChange(foreign.anna, await stock.recordChange(foreign.anna, { reason: "check", foodId, grams: 100 }));

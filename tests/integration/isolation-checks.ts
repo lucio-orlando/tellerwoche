@@ -63,7 +63,10 @@ const stringsIn = (value: unknown): string[] =>
   typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(stringsIn) : [];
 const isTime = (text: string) => /^\d{4}-\d\d-\d\d/.test(text);
 
-/** Those of these goals that are in an answer. */
+/**
+ * Those of these goals that are in an answer. It does not see what was worked out of one, such as "300 less than the
+ * goal". Of a reading, the test that changes the goals does.
+ */
 export function goalsIn(answer: unknown, goals: number[]): string[] {
   const text = textOf(answer);
   return goals.filter((goal) => new RegExp(`(?<![\\w.])${goal}(?![\\w.])`).test(text)).map(String);
@@ -186,6 +189,17 @@ export async function actions(): Promise<Map<string, AnyFunction>> {
 
 const isServer = (file: string) => /^src\/(server|db)\//.test(file);
 
+/** Which of these functions pages, routes and actions use. The others are steps of these. */
+export async function usedOutside(found: Map<string, AnyFunction>): Promise<string[]> {
+  const files = (await filesBelow("src")).filter((file) => !isServer(file));
+  const users = await Promise.all(files.map(async (file) => ({ code: await readFile(file, "utf8"), imports: await importsOf(file) })));
+  return [...found.keys()].filter((key) => {
+    const [file, name] = key.split(" ");
+    const isUsed = new RegExp(`\\b${name}\\b`);
+    return users.some(({ code, imports }) => imports.includes(resolve(`src/server/${file}.ts`)) && isUsed.test(code));
+  });
+}
+
 /** Files outside of src/server that read the database themselves, so that no test of its functions covers them. */
 export const readersOutside = async () =>
   filter((await filesBelow("src")).filter((file) => !isServer(file)), async (file) => (await importsOf(file)).some((name) => name.startsWith(DATA)));
@@ -203,6 +217,7 @@ export function expectCovered(found: Map<string, AnyFunction>, tested: AnyFuncti
   expect(found.size).toBeGreaterThan(5);
   const isTested = new Set<unknown>(tested);
   const open = [...found].filter(([name, value]) => !isTested.has(value) && !exceptions.includes(name)).map(([name]) => name);
-  expect(open, "Add these to a table of cases, or to its exceptions with a reason").toEqual([]);
-  expect(exceptions.filter((name) => !found.has(name) || isTested.has(found.get(name))), "No exceptions any more").toEqual([]);
+  expect(open, "Add these to the table of their area, with an ID of the other household for each ID they take. Without IDs: READINGS or CHANGES. " +
+    "If nothing can be tried, to the exceptions with a reason").toEqual([]);
+  expect(exceptions.filter((name) => !found.has(name) || isTested.has(found.get(name))), "Take these out of the exceptions, as they are gone or a table has them").toEqual([]);
 }
