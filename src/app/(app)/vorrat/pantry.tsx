@@ -19,7 +19,7 @@ import { FoodSheet, type Opened } from "./food-sheet";
 import { LoadingLine } from "./loading-line";
 import { arrange, findKnown, type Place, stateOfStock, stockText, withAnswers } from "./pantry-data";
 import { useStock } from "./stock-provider";
-import { useFoodSearch } from "./use-pantry";
+import { useFoodSearch, useLatestStock } from "./use-pantry";
 
 type PantryProps = {
   /** Everything that anything is known about. */
@@ -43,6 +43,7 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
   const [note, setNote] = useState<string>();
   const keepFocusOn = useFocusAfterSaving(foods, opened !== null);
   useFreshPage();
+  useLatestStock(readAt);
   const search = typed.trim();
 
   const openFood = (food: PantryFood) => {

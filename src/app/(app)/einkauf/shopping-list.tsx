@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { ListView } from "@/server/shopping";
 import { useI18n } from "@/i18n/client";
 import { useSections } from "../sections";
+import { useStock } from "../vorrat/stock-provider";
 import { AddItem } from "./add-item";
 import { ItemSheet } from "./item-sheet";
 import { LineGroup } from "./line-group";
@@ -25,8 +26,23 @@ type ScreenProps = {
 
 export function ShoppingScreen({ initial, mealDays, hasEarlier }: ScreenProps) {
   const list = useList(initial);
+  useStockAnswers();
   // Another list starts from the top, and nothing of the old one stays in its place.
   return list ? <ShoppingList key={list.id} list={list} mealDays={mealDays} hasEarlier={hasEarlier} /> : <NoList hasPlan={mealDays.length > 0} />;
+}
+
+/** Whoever says that something is used up and goes on to the list can be here before that is saved. */
+function useStockAnswers() {
+  const store = useShoppingStore();
+  const { getNews, subscribe } = useStock();
+  useEffect(() => {
+    let { answers } = getNews();
+    return subscribe(() => {
+      if (getNews().answers === answers) return;
+      answers = getNews().answers;
+      void store.refresh();
+    });
+  }, [store, getNews, subscribe]);
 }
 
 function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial"> & { list: ListView }) {
