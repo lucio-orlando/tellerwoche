@@ -248,7 +248,7 @@ describe("whoever forgets the list is found", () => {
     "recipes.ts createRecipe": "nobody can have planned a new recipe",
     "recipes.ts setArchived": "planned meals keep an archived recipe",
     "meal-settling.ts settle": "a meal that is over counts as eaten before it is settled",
-    "stock.ts readStock": "only reads",
+    "stock.ts readSettled": "only reads",
     "foods.ts confirmFoodName": "only new recipes use it",
     "people.ts saveGoals": "however a dish is split, as much of it is cooked",
     "logins.ts changeLogin": "the same, for the goals of a login",
