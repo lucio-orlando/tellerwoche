@@ -409,6 +409,40 @@ describe("ticking", () => {
     await expectRight(home);
   });
 
+  test("a scan beside a tick that is taken back is still there, and sure", async () => {
+    await eat(rice, 2000, day(2));
+    const id = await idOf("Reis");
+    await setItem(home, id, "bought", { grams: 300 });
+    const scan = await recordChange(home, { reason: "scan", foodId: rice, grams: 1000 });
+    await setItem(home, id, "needed");
+    expect(await stock(rice)).toMatchObject({ grams: 1000, doubtful: false });
+    expect(await riceOnly()).toEqual(["Reis 1500"]);
+    await setItem(home, await idOf("Reis"), "bought", { grams: 300 });
+    expect(await stock(rice)).toMatchObject({ grams: 1300, doubtful: false });
+    // It was written anew meanwhile, and its ID from the first time is still the right one.
+    await voidChange(home, scan);
+    expect(await gramsOf(home, rice)).toBe(300);
+    await voidChange(home, scan);
+    expect(await gramsOf(home, rice)).toBe(300);
+    await expectRight(home);
+  });
+
+  test("a tick that was written anew is undone by the ID that it had before", async () => {
+    const first = await idOf("Reis");
+    await setItem(home, first, "bought", { grams: 100 });
+    const second = await idOf("Reis");
+    await setItem(home, second, "have", { grams: 200 });
+    const change = (await ledgerOf(home)).at(-1)!;
+    await setItem(home, first, "needed");
+    const rows = await ledgerOf(home);
+    expect(rows.find(({ id }) => id === change.id)).toMatchObject({ grams: 200, voidedAt: null, at: change.at });
+    // What it said before can still be read.
+    expect(rows.filter(({ voidedAt }) => voidedAt).map(({ grams }) => grams)).toEqual([100, 300]);
+    await voidChange(home, change.id);
+    expect(await gramsOf(home, rice)).toBe(0);
+    expect(await riceOnly()).toEqual(["Reis 500"]);
+  });
+
   test("a purchase or find that is undone with the stock leaves the item open, and only that", async () => {
     for (const state of ["bought", "have"] as const) {
       const id = await idOf("Reis");

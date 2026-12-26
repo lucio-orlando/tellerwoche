@@ -164,7 +164,10 @@ export async function voidChange(ctx: MemberCtx, changeId: string, tx?: Transact
   await changeList(ctx, undo, tx);
 }
 
-/** Writes later changes of the shopping list anew that have counted this one in, see `saidWithout`. */
+/**
+ * Corrects later changes that have counted this one in, see `saidWithout`. They keep their IDs, so that
+ * whoever has entered them can still undo them.
+ */
 async function sayWithout(tx: Transaction, ctx: MemberCtx, food: TrackedFood, taken: typeof stockChange.$inferSelect): Promise<void> {
   const isOfFood = and(eq(stockChange.householdId, ctx.householdId), eq(stockChange.foodId, food.id), isNull(stockChange.voidedAt));
   const rows = await tx
@@ -177,9 +180,8 @@ async function sayWithout(tx: Transaction, ctx: MemberCtx, food: TrackedFood, ta
   const used = deductionsOf(await plannedUntil(tx, ctx, now), now).filter(({ foodId }) => foodId === food.id);
   for (const { id, grams } of saidWithout([...rows.map(({ change }) => change), ...used], taken, booked, food)) {
     const { id: _id, seq: _seq, ...before } = rows.find(({ change }) => change.id === id)!.change;
-    const [anew] = await tx.insert(stockChange).values({ ...before, mode: "set", grams }).returning({ id: stockChange.id });
-    await tx.update(shoppingItem).set({ stockChangeId: anew!.id }).where(eq(shoppingItem.stockChangeId, id));
-    await tx.update(stockChange).set({ voidedAt: now }).where(eq(stockChange.id, id));
+    await tx.insert(stockChange).values({ ...before, voidedAt: now });
+    await tx.update(stockChange).set({ mode: "set", grams }).where(eq(stockChange.id, id));
   }
 }
 

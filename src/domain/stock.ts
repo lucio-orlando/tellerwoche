@@ -22,7 +22,10 @@ export type LedgerEntry = {
   voidedAt: Date | null;
 };
 
-/** One row of the ledger. Rows are never deleted or changed, only voided. */
+/**
+ * One row of the ledger. Rows are never deleted, only voided. One that has to say something else because an
+ * earlier one was voided keeps its ID, and a voided copy keeps what it said before.
+ */
 export type StockChange = LedgerEntry & { id: string };
 
 export type Stock = {
@@ -119,20 +122,20 @@ function isTrusted({ grams, state, trust }: Balance, at: Date): boolean {
 /** Doubtful stock counts as nothing. */
 export const knownGrams = ({ grams, doubtful }: Pick<Stock, "grams" | "doubtful">): number => (doubtful ? 0 : grams);
 
-/** A change that items of the shopping list have written has an ID, others do not need one. */
-type Listed = LedgerEntry & { id?: string };
+/** What a meal has used can still be missing in the ledger, and then has no ID. */
+type Written = LedgerEntry & { id?: string };
 
 /**
- * What later changes of the shopping list would have said without one that is taken back now, as they have
- * counted it in. "Have it" says how much there is in all, so it goes down by what is gone. A purchase beside
- * stock that is doubtful without the change is all that is sure then. Every change named in the result
- * becomes a `set` with these grams.
+ * What later changes would have said without one that is taken back now, as they have counted it in. "Have it"
+ * on the shopping list says how much there is in all, so it goes down by what is gone. A purchase beside stock
+ * that is doubtful without the change is all that is sure then, wherever it was entered. Every change named in
+ * the result becomes a `set` with these grams.
  *
- * `booked` holds what each item has added, by the ID of its change. Whatever a person said with the stock
- * itself stays, and so does everything after it.
+ * `booked` holds what each item of a list has added, by the ID of its change. What a person has checked stays,
+ * and so does everything after it.
  */
 export function saidWithout(
-  changes: readonly Listed[],
+  changes: readonly Written[],
   taken: StockChange,
   booked: ReadonlyMap<string, number>,
   food: { section: Section; tracking: Tracking },
@@ -151,14 +154,14 @@ export function saidWithout(
   let gone = booked.get(taken.id) ?? (taken.mode === "delta" ? taken.grams : taken.grams - knownGrams(before(start)));
   for (let i = start; i < rows.length; i++) {
     const { id = "", mode, grams } = rows[i]!;
-    const own = booked.get(id);
     if (mode === "set") {
+      const own = booked.get(id);
       const counted = own === undefined ? 0 : sumGrams([grams ?? 0, -own]);
       // Somebody has looked, or nothing was left by then. From here on, it makes no difference.
       if (counted <= 0) break;
       gone = Math.min(gone, counted);
       say(i, sumGrams([grams!, -gone]));
-    } else if (own !== undefined && before(i).doubtful) say(i, own);
+    } else if (isPurchase(rows[i]!) && before(i).doubtful) say(i, grams!);
   }
   return anew;
 }

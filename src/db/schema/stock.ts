@@ -7,7 +7,7 @@ import { household } from "./people";
 import { plannedMeal } from "./plan";
 
 /**
- * The ledger of what came and went. Rows are never deleted or changed, only voided. `currentStock` in
+ * The ledger of what came and went. Rows are never deleted, only voided, see `StockChange`. `currentStock` in
  * src/domain/stock.ts says what they add up to.
  */
 export const stockChange = pgTable(

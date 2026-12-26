@@ -404,7 +404,17 @@ describe("any sequence of changes", () => {
     const dayOf = (time: number) => new Date(time).toLocaleDateString("sv", { timeZone: "Europe/Zurich" });
     /** What everybody would write down by now for meals that nobody has marked. */
     const pending = () => meals.filter((meal) => meal.status === "planned" && endOf(meal) <= now);
-    const all = () => [...entries, ...pending().map((meal) => ({ at: endOf(meal), delta: -meal.amount }))];
+    const all = (): Entry[] => [...entries, ...pending().map((meal) => ({ at: endOf(meal), delta: -meal.amount }))];
+    /** Purchases after it, until somebody has looked, are all that is sure if nothing before them is any more. */
+    const strikeOut = (entry: Entry) => {
+      entry.gone = true;
+      const left = all().filter(({ gone }) => !gone).toSorted((a, b) => a.at - b.at);
+      for (const [i, later] of left.entries()) {
+        if (later.at < entry.at) continue;
+        if (later.set !== undefined) break;
+        if (later.isPurchase && replay(left.slice(0, i), later.at).doubtful) [later.set, later.delta] = [later.delta, undefined];
+      }
+    };
     const settle = () => {
       for (const meal of pending().filter(({ date }) => date < dayOf(now))) {
         meal.entry = { at: endOf(meal), delta: -meal.amount };
@@ -443,7 +453,7 @@ describe("any sequence of changes", () => {
       } else if (action === "undo" && undoable.length > 0) {
         const { id, entry } = pick(undoable)!;
         await voidChange(home, id);
-        entry.gone = true;
+        if (!entry.gone) strikeOut(entry);
       }
       // Reading settles what is over. Not reading for a while must not change anything either.
       if (random() < 0.6) {

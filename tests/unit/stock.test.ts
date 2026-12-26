@@ -324,8 +324,9 @@ describe("what items of the list have booked after a change that is taken back",
   test("a purchase is sure by itself, if nothing else was", () => {
     const [first, second] = [bought(300, at3), buy(200)];
     expect(without(first, [first, second], [[first, 300], [second, 200]])).toEqual({ said: [200], stock: 200 });
-    // Without an item, it stays as it was written.
-    expect(without(first, [first, second], [[first, 300]])).toEqual({ said: [], stock: "200?" });
+    // Also one that belongs to no item.
+    expect(without(first, [first, second], [[first, 300]])).toEqual({ said: [200], stock: 200 });
+    expect(without(first, [first, cook(100), second, buy(50, { at: NOW, reason: "scan" })], [[first, 300]])).toEqual({ said: [200], stock: 250 });
     const known = set(1000, at3);
     const extra = buy(300, at2);
     expect(without(extra, [known, extra, second], [[extra, 300], [second, 200]])).toEqual({ said: [], stock: 1200 });
