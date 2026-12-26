@@ -1,6 +1,6 @@
 "use client";
 
-import { Apple, NotebookPen } from "lucide-react";
+import { Apple, ArrowUp, NotebookPen } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useRef, useState } from "react";
 import { type I18n, useI18n } from "@/i18n/client";
@@ -15,7 +15,10 @@ import { RecipePicture } from "../rezepte/recipe-picture";
 import { type Plan, planLeftover, planNote, planRecipe, type When } from "./draft";
 import { servingsOf } from "@/domain/dividing";
 import { known, portions } from "./texts";
+import { reasonsText } from "./reasons-text";
+import type { Table } from "./table";
 import { useChoices } from "./use-choices";
+import { useSuggestions } from "./use-suggestions";
 import { dayName, type Person } from "./week-data";
 import { SlotField } from "./slot-field";
 
@@ -23,6 +26,11 @@ type ChooseStepProps = {
   title: string;
   when: When;
   people: Person[];
+  viewerId: string;
+  /** The stored meal that becomes something else. */
+  mealId?: string;
+  /** Who eats how much of it, if somebody has said so already. */
+  table?: Table;
   /** A dish with planned leftovers can only become another dish, and a stored meal never a leftover. */
   offers: { leftovers: boolean; others: boolean };
   onWhen: (when: When) => void;
@@ -31,7 +39,7 @@ type ChooseStepProps = {
 };
 
 /** What there will be: something that is left over, a recipe, a single food or a note. */
-export function ChooseStep({ title, when, people, offers, onWhen, onChoose, onFood }: ChooseStepProps) {
+export function ChooseStep({ title, when, people, viewerId, mealId, table, offers, onWhen, onChoose, onFood }: ChooseStepProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const field = useRef<HTMLInputElement>(null);
@@ -40,6 +48,11 @@ export function ChooseStep({ title, when, people, offers, onWhen, onChoose, onFo
   const { results, retry } = useChoices(when.date, search);
   const choices = results?.choices;
   const recipes = choices?.recipes ?? [];
+  const list = useRef<HTMLDivElement>(null);
+  const { suggestions, isAbove } = useSuggestions({ ...when, insteadOf: mealId, table: table && seatsOf(table) }, list, Boolean(choices));
+  // Whoever searches knows what they want.
+  const suggested = search || results?.search ? [] : suggestions;
+  const company = { people, eaters: table?.eaters ?? people.map(({ id }) => id), viewerId };
   const isMatch = (name: string) => name.toLowerCase().includes((results?.search ?? "").toLowerCase());
   const leftovers = offers.leftovers ? (choices?.leftovers ?? []).filter((leftover) => isMatch(leftover.title)) : [];
   const isNothing = choices && recipes.length === 0;
@@ -51,6 +64,7 @@ export function ChooseStep({ title, when, people, offers, onWhen, onChoose, onFo
         <SearchField ref={field} label={t.plan.search} value={typed} onChange={setTyped} />
       </SheetHeader>
       <SheetBody>
+        {isAbove && suggested.length > 0 && <HintAbove text={t.suggestions.title} />}
         <div className="grid gap-5">
           {!results && <LoadingState />}
           {results && !choices && (
@@ -61,31 +75,52 @@ export function ChooseStep({ title, when, people, offers, onWhen, onChoose, onFo
               </Button>
             </div>
           )}
-          {leftovers.length > 0 && (
-            <Offers title={t.plan.leftovers}>
-              {leftovers.map((leftover) => (
-                <Offer
-                  key={leftover.mealId}
-                  title={leftover.title}
-                  imageId={leftover.imageId}
-                  text={leftoverText(leftover, i18n)}
-                  onChoose={() => onChoose(planLeftover(leftover, people))}
-                />
-              ))}
+          {suggested.length > 0 && (
+            <Offers title={t.suggestions.title}>
+              {suggested.map(({ recipe, reasons }) => {
+                const why = reasonsText(reasons, company, i18n);
+                return (
+                  <Offer
+                    key={recipe.id}
+                    title={recipe.title}
+                    imageId={recipe.imageId}
+                    reasons={why.reasons}
+                    text={why.gaps}
+                    onChoose={() => onChoose(planRecipe(recipe, people))}
+                  />
+                );
+              })}
             </Offers>
           )}
-          {recipes.length > 0 && (
-            <Offers title={leftovers.length > 0 ? t.plan.recipes : undefined}>
-              {recipes.map((recipe) => (
-                <Offer
-                  key={recipe.id}
-                  title={recipe.title}
-                  imageId={recipe.imageId}
-                  text={recipeText(recipe, i18n)}
-                  {...(recipe.servings ? { onChoose: () => onChoose(planRecipe(recipe, people)) } : { href: `/rezepte/${recipe.id}/pruefen` })}
-                />
-              ))}
-            </Offers>
+          {recipes.length + leftovers.length > 0 && (
+            <div ref={list} className="grid content-start gap-5">
+              {leftovers.length > 0 && (
+                <Offers title={t.plan.leftovers}>
+                  {leftovers.map((leftover) => (
+                    <Offer
+                      key={leftover.mealId}
+                      title={leftover.title}
+                      imageId={leftover.imageId}
+                      text={leftoverText(leftover, i18n)}
+                      onChoose={() => onChoose(planLeftover(leftover, people))}
+                    />
+                  ))}
+                </Offers>
+              )}
+              {recipes.length > 0 && (
+                <Offers title={leftovers.length + suggested.length > 0 ? t.plan.recipes : undefined}>
+                  {recipes.map((recipe) => (
+                    <Offer
+                      key={recipe.id}
+                      title={recipe.title}
+                      imageId={recipe.imageId}
+                      text={recipeText(recipe, i18n)}
+                      {...(recipe.servings ? { onChoose: () => onChoose(planRecipe(recipe, people)) } : { href: `/rezepte/${recipe.id}/pruefen` })}
+                    />
+                  ))}
+                </Offers>
+              )}
+            </div>
           )}
           {isNothing && (
             <div className="grid justify-items-start gap-3">
@@ -122,6 +157,20 @@ export function ChooseStep({ title, when, people, offers, onWhen, onChoose, onFo
   );
 }
 
+const seatsOf = ({ eaters, guests, cooked, byHand }: Table) => ({ eaters, guests, servingsToCook: cooked, shares: byHand?.shares });
+
+/** Lies over the list without taking a tap from it. */
+function HintAbove({ text }: { text: string }) {
+  return (
+    <div aria-hidden="true" className="pointer-events-none sticky top-0 z-10 grid h-0 justify-items-end">
+      <span className="flex h-8 items-center gap-1.5 rounded-full bg-enamel px-3 text-sm font-semibold whitespace-nowrap text-on-enamel">
+        <ArrowUp className="size-4 shrink-0" />
+        {text}
+      </span>
+    </div>
+  );
+}
+
 function leftoverText({ available, servingsToCook, date }: LeftoverChoice, i18n: I18n): string {
   const { t } = i18n;
   return fill(t.plan.leftoverFrom, { portions: portions(t.recipes.servings, servingsOf(available, servingsToCook), i18n), day: dayName(date, i18n) });
@@ -143,9 +192,9 @@ function Offers({ title, children }: { title?: string; children: ReactNode }) {
   );
 }
 
-type OfferProps = { title: string; imageId: string | null; text: string; onChoose?: () => void; href?: string };
+type OfferProps = { title: string; imageId: string | null; reasons?: string; text: string; onChoose?: () => void; href?: string };
 
-function Offer({ title, imageId, text, onChoose, href }: OfferProps) {
+function Offer({ title, imageId, reasons, text, onChoose, href }: OfferProps) {
   const className = "flex w-full items-center gap-3 rounded-control px-2 py-2 text-left hover:bg-enamel-soft active:bg-enamel-soft";
   const content = (
     <>
@@ -154,6 +203,7 @@ function Offer({ title, imageId, text, onChoose, href }: OfferProps) {
         <span lang="de" className="block font-semibold hyphens-auto [font-stretch:88%]">
           {title}
         </span>
+        {reasons && <span className="block text-sm font-semibold text-enamel">{reasons}</span>}
         {text && <span className="block text-sm text-muted">{text}</span>}
       </span>
     </>

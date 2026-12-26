@@ -92,6 +92,9 @@ function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClos
       title={title}
       when={when}
       people={members}
+      viewerId={week.viewerId}
+      mealId={meal?.id}
+      table={plan?.type === "recipe" ? plan.table : undefined}
       offers={{ leftovers: !meal, others: !(meal?.type === "recipe" && meal.leftovers.length > 0) }}
       onWhen={setWhen}
       onChoose={choose}
