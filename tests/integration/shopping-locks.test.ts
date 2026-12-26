@@ -10,12 +10,14 @@ import type { MemberCtx } from "@/server/ctx";
 import { createFood, savePortion, updateFoodPrefs } from "@/server/foods";
 import { settlePastMeals } from "@/server/meal-settling";
 import { deleteMeal, saveMeal } from "@/server/plan";
+import { takeBackScan } from "@/server/purchases";
 import { getRecipe, saveIngredient, saveRecipe } from "@/server/recipes";
 import { createList } from "@/server/shopping";
 import { recordChange, setTracking, voidChange } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
 import { activeList, addItem, expectRight, itemsOn, newList, readList, removeItem, setItem } from "./list-helpers";
 import { grams, mark, newDish, newHousehold, outcome, plan } from "./plan-helpers";
+import { link, newProduct, scanPackage } from "./scan-helpers";
 import { clock, gramsOf, ledgerOf } from "./stock-helpers";
 
 const TODAY = "2026-12-30";
@@ -44,6 +46,8 @@ beforeEach(async () => {
   for (const id of foods) await check(id, 100);
   // There is enough of it. It is only planned so that every calculation has to lock the first food.
   await eat(first, 10, day(3));
+  // Known before, as saving a product already waits for the household.
+  await newProduct(home, second, 600);
   return () => void vi.useRealTimers();
 });
 
@@ -247,6 +251,99 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
     expect(await gramsOf(home, second)).toBe(100);
     await expectRight(home);
   });
+
+  test("scanning a package, and ticking the same item", async () => {
+    await eat(second, 500);
+    await start();
+    const { id } = await itemOf(second);
+    const done = await meet(stop, isReversed, () => scanPackage(home, second, 600), () => setItem(home, id, "bought", { grams: 400 }));
+    expect(done).toEqual(["done", "done"]);
+    expect(await gramsOf(home, second)).toBe(700);
+    expect(await itemOf(second)).toMatchObject({ id, state: "bought", grams: 600 });
+    await expectRight(home);
+  });
+
+  test("scanning a package, and unticking the item", async () => {
+    await eat(second, 500);
+    await start();
+    const { id } = await itemOf(second);
+    await setItem(home, id, "bought");
+    const done = await meet(stop, isReversed, () => scanPackage(home, second, 600), () => setItem(home, id, "needed"));
+    expect(done).toEqual(["done", "done"]);
+    // Scanned first, the package belonged to the tick and goes with it.
+    expect(await gramsOf(home, second)).toBe(isReversed ? 700 : 100);
+    await expectRight(home);
+  });
+
+  test("scanning a package, and a new list", async () => {
+    await eat(second, 500);
+    await start();
+    await setItem(home, (await itemOf(second)).id, "bought");
+    expect(await meet(stop, isReversed, () => scanPackage(home, second, 600), start)).toEqual(["done", "done"]);
+    expect(await gramsOf(home, second)).toBe(700);
+    await expectRight(home);
+  });
+
+  test("scanning a package, and settling", async () => {
+    await cookBoth(TODAY);
+    await eat(second, 500, day(2));
+    await start();
+    clock(day(1), "08:00");
+    const done = await meet(stop, isReversed, () => scanPackage(home, second, 600), () => settlePastMeals(home));
+    expect(done).toEqual(["done", "done"]);
+    expect((await ledgerOf(home)).filter(({ reason }) => reason === "cooked")).toHaveLength(2);
+    expect(await gramsOf(home, second)).toBe(100 - 40 + 600);
+    await expectRight(home);
+  });
+
+  test("the same package twice counts once", async () => {
+    await start();
+    const opId = crypto.randomUUID();
+    const scan = () => scanPackage(home, second, 600, opId);
+    expect(await meet(stop, isReversed, scan, scan)).toEqual(["done", "done"]);
+    expect(await gramsOf(home, second)).toBe(700);
+  });
+
+  test("two packages of the same product count twice", async () => {
+    await eat(second, 500);
+    await start();
+    await setItem(home, (await itemOf(second)).id, "bought");
+    const scan = () => scanPackage(home, second, 600);
+    expect(await meet(stop, isReversed, scan, scan)).toEqual(["done", "done"]);
+    expect(await gramsOf(home, second)).toBe(1300);
+    await expectRight(home);
+  });
+
+  test("taking a package back, twice at once", async () => {
+    await start();
+    const id = await scanPackage(home, second, 600);
+    const takeBack = () => takeBackScan(home, id);
+    expect(await meet(stop, isReversed, takeBack, takeBack)).toEqual(["done", "done"]);
+    expect(await gramsOf(home, second)).toBe(100);
+  });
+
+  test("taking a package back, and scanning the next one", async () => {
+    await eat(second, 500);
+    await start();
+    await setItem(home, (await itemOf(second)).id, "bought");
+    const scanned = await scanPackage(home, second, 600);
+    const done = await meet(stop, isReversed, () => takeBackScan(home, scanned), () => scanPackage(home, second, 600));
+    expect(done).toEqual(["done", "done"]);
+    expect(await gramsOf(home, second)).toBe(700);
+    await expectRight(home);
+  });
+});
+
+test.each([false, true])("taking a package back, and ticking what it has ticked, reversed: %s", async (isReversed) => {
+  await eat(second, 500);
+  await start();
+  const { id } = await itemOf(second);
+  const scanned = await scanPackage(home, second, 600);
+  const tick = () => setItem(home, id, "bought", { grams: 400 });
+  expect(await meet("list", isReversed, () => takeBackScan(home, scanned), tick)).toEqual(["done", "done"]);
+  // Ticked first, the item was ticked by the package, and is open again without it.
+  expect(await gramsOf(home, second)).toBe(isReversed ? 100 : 500);
+  await expectRight(home);
 });
 
 describe("the first list", () => {
@@ -275,7 +372,11 @@ describe("the first list", () => {
 describe("a change of the second food waits for the first without holding the second", () => {
   let meal: string;
   let change: string;
+  let scanned: string;
   const ACTIONS: Record<string, Work> = {
+    "a package": () => scanPackage(home, second, 600),
+    "a package less": () => takeBackScan(home, scanned),
+    "a new product": () => link(home, { food: { id: second } }),
     check: () => check(second, 50),
     purchase: () => recordChange(home, { reason: "bought", foodId: second, grams: 50 }),
     undo: () => voidChange(home, change),
@@ -304,6 +405,7 @@ describe("a change of the second food waits for the first without holding the se
     meal = await eat(second, 500);
     if (name === "planned again") await mark(home, meal, "cooked");
     else change = await check(second, 60);
+    scanned = await scanPackage(home, second, 5);
     await start();
     await waitsForFirst(ACTIONS[name]!);
   });

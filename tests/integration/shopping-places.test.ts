@@ -16,6 +16,7 @@ import { changeList } from "@/server/list-change";
 import type { MealInput } from "@/server/meal-input";
 import { removePerson, saveGoals } from "@/server/people";
 import { deleteMeal, saveMeal } from "@/server/plan";
+import { takeBackScan } from "@/server/purchases";
 import {
   archiveRecipe, fillUntouchedLines, findUntouchedLines, getRecipe, removeIngredient, saveIngredient, saveRecipe,
 } from "@/server/recipes";
@@ -24,6 +25,7 @@ import { recordChange, setTracking, voidChange } from "@/server/stock";
 import { emptyDatabase, setupAdmin, startDatabase } from "./auth-helpers";
 import { activeList, expectRight, itemsOn, newList, setItem } from "./list-helpers";
 import { grams, line, mark, newDish, newPerson, plan } from "./plan-helpers";
+import { link, scanPackage } from "./scan-helpers";
 
 vi.mock("next/headers", () => import("./next-headers"));
 
@@ -159,7 +161,13 @@ const PLACES: Record<string, { before?: () => Promise<unknown>; change: (before:
   "switching the tracking": { change: () => setTracking(home, rice, "simple") },
   "checking the stock": { change: () => check(300) },
   "buying without the list": { change: () => recordChange(home, { reason: "bought", foodId: rice, grams: 100 }) },
-  "scanning a package": { change: () => recordChange(home, { reason: "scan", foodId: rice, grams: 100 }) },
+  "scanning a package": { change: () => scanPackage(home, rice, 100) },
+  "scanning a package of something that is ticked": {
+    before: async () => setItem(home, (await itemOf(rice)).id, "bought"),
+    change: () => scanPackage(home, rice, 100),
+  },
+  "taking a package back": { before: () => scanPackage(home, rice, 100), change: (id) => takeBackScan(home, id as string) },
+  "saying what a new product is": { change: () => link(home, { food: { id: rice }, grams: 100 }) },
   "undoing a change of the stock": { before: () => check(300), change: (id) => voidChange(home, id as string) },
   "the last day of the list": { change: () => changeRange(home, { endDate: day(1) }) },
   "ticking an item": { change: async () => setItem(home, (await itemOf(rice)).id, "bought") },
