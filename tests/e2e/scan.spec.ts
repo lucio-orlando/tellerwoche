@@ -157,6 +157,10 @@ test("four zeros are asked about once", async ({ page }) => {
   const save = scan.sheet.getByRole("button", { name: t.actions.save });
   await save.click();
   await expect(scan.sheet.getByRole("alert")).toHaveText(texts.sheet.zeroNutrients);
+  // Also if the confirmed answer does not get through.
+  await page.route(`${API}/*`, (route) => route.abort(), { times: 1 });
+  await save.click();
+  await expect(scan.sheet.getByRole("alert")).toHaveText(texts.sheet.lost);
   await save.click();
   await expect(scan.sheet).toHaveCount(0);
   await expect(scan.line("Mineralwasser")).toContainText("1.5 kg");

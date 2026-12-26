@@ -66,7 +66,8 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
   useSheetLock(isSaving);
   useAskBeforeClosing(isTouched ? () => setIsLeaving(true) : null);
   const weighed = missing.result === "needs_weight" ? missing.food : null;
-  const isWithoutValues = answer !== null && "result" in answer && answer.result === "no_values";
+  // Once somebody has read the question, it is not asked again, also if the next answer is lost.
+  const [isWithoutValues, setIsWithoutValues] = useState(false);
 
   /** Whatever changes, the last answer was about something else. */
   const change = <T,>(set: (value: T) => void) => (value: T) => {
@@ -75,6 +76,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
     setIsTouched(true);
     setProblems([]);
     setAnswer(null);
+    setIsWithoutValues(false);
   };
   const openOwn = () => {
     const write = (value: number | undefined) => (value === undefined ? "" : formatNumber(value, locale, { useGrouping: false }));
@@ -82,11 +84,13 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
     setOwn({ name: facts.name ?? name, section: "sonstiges", per100g });
     setProblems([]);
     setAnswer(null);
+    setIsWithoutValues(false);
   };
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSaving) return;
+    const form = event.currentTarget;
     const link: Link = {
       barcode: entry.code!,
       name: facts.name ?? (name.trim() || null),
@@ -95,7 +99,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
     };
     const wrong = problemsOf(link, weighed !== null);
     setProblems(wrong);
-    if (wrong.length > 0) return focusProblem(event.currentTarget as HTMLElement);
+    if (wrong.length > 0) return focusProblem(form);
     setIsSaving(true);
     const result = await store.link(entry.id, link);
     setIsSaving(false);
@@ -103,7 +107,11 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
     setAnswer(result);
     // Then only the weight is still asked for, and everything else is saved.
     if ("result" in result && result.result === "needs_weight") setIsTouched(false);
-    if ("fields" in result) setProblems((result.fields ?? []) as Problem[]);
+    if ("result" in result && result.result === "no_values") setIsWithoutValues(true);
+    if ("fields" in result && result.fields?.length) {
+      setProblems(result.fields as Problem[]);
+      focusProblem(form);
+    }
   };
 
   const errorOf = (field: Problem, text: string) => (problems.includes(field) ? text : undefined);
