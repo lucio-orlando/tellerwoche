@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { answer, type FormState, text } from "@/forms/form-state";
-import { laterCookie } from "@/server/cookies";
+import { cookieName, deviceCookie, laterCookie } from "@/server/cookies";
 import { requireMember } from "@/server/ctx";
 import {
   confirmTwoFactor,
@@ -23,10 +23,16 @@ export async function startTwoFactorAction(_previous: SetupState, _form: FormDat
   return answer<SetupState>(() => startTwoFactor(ctx));
 }
 
-// Neither this nor the next one refreshes the page, which would take the codes away unread.
+/** The cookie also makes Next.js send the page again. two-factor.tsx keeps the codes on it. */
 export async function confirmTwoFactorAction(_previous: CodesState, form: FormData): Promise<CodesState> {
   const ctx = await requireMember();
-  return answer<CodesState>(() => confirmTwoFactor(ctx, { code: text(form, "code") }));
+  return answer<CodesState>(async () => {
+    const jar = await cookies();
+    const devices = jar.get(cookieName("known_device"))?.value;
+    const { recoveryCodes, device } = await confirmTwoFactor(ctx, { code: text(form, "code") }, devices);
+    jar.set(deviceCookie(device));
+    return { recoveryCodes };
+  });
 }
 
 export async function renewCodesAction(_previous: CodesState, _form: FormData): Promise<CodesState> {
@@ -37,7 +43,8 @@ export async function renewCodesAction(_previous: CodesState, _form: FormData): 
 export async function disableTwoFactorAction(_previous: FormState, _form: FormData): Promise<FormState> {
   const ctx = await requireMember();
   const result = await answer<FormState>(async () => {
-    await disableTwoFactor(ctx);
+    const jar = await cookies();
+    jar.set(deviceCookie(await disableTwoFactor(ctx, jar.get(cookieName("known_device"))?.value)));
     return {};
   });
   if (result.error) return result;

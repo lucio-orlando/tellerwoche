@@ -4,7 +4,8 @@ import { open, seal } from "./secret-box";
 
 // A browser in which somebody has signed in completely keeps a proof of that. It lets nobody in and replaces neither
 // the password nor the code. It only gives this browser a count of its own for wrong attempts, so that strangers
-// cannot use up the attempts of the owner. Whoever copies it gets that one count and nothing more.
+// cannot use up the attempts of the owner. Whoever copies it gets that one count and nothing more. Once it is used up,
+// the browser has the same attempts as any other.
 
 export const KNOWN_DEVICE_SEC = 365 * 24 * 60 * 60;
 
@@ -20,7 +21,8 @@ const proofsIn = (cookie = "") => cookie.split(".", MAX_PROOFS).filter((proof) =
 
 /**
  * A key per login. Two-factor login is part of it: whoever knew only the password could otherwise collect any
- * number of proofs before it was turned on, each of them with codes of its own to guess.
+ * number of proofs before it was turned on, each of them with codes of its own to guess. When it is turned off, those
+ * from before count again, which helps nobody: then there are no codes.
  */
 const keysOf = ({ id, passwordHash, totpEnabledAt }: Login) =>
   keysFor("known-device").map((key) =>
@@ -47,7 +49,8 @@ function readProof(proof: string, keys: Buffer[]): string | null {
 }
 
 /**
- * The cookie after a complete sign-in. The ID is new each time, or whoever has an old copy could go on using up
+ * The cookie after a complete sign-in, and after a change to the login by somebody who has just confirmed who they are,
+ * as that voids all from before. The ID is new each time, or whoever has an old copy could go on using up
  * the attempts of this browser. The proofs of others who use it stay.
  */
 export function rememberDevice(cookie: string | undefined, login: Login): string {

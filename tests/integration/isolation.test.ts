@@ -95,6 +95,8 @@ function part<F extends AnyFunction>(fn: F, as: string, use: (fn: F, tx: Transac
   return { fn, as, expected, run: () => listChange.changeList(own.anna, async (tx) => use(fn, tx)) };
 }
 
+/** That this browser is known, which says nothing about anybody. */
+const proof = expect.stringMatching(/^[\w-]{60,120}$/);
 const nothing = expect.toSatisfy((answer) => answer === undefined, "nothing");
 const anything = expect.toSatisfy((answer) => !(answer instanceof Error), "no error");
 
@@ -512,13 +514,13 @@ const CHANGES: Call[] = [
   call(twoFactor.startTwoFactor, "", (f) => f(own.anna), anything),
   call(
     twoFactor.confirmTwoFactor, "",
-    async (f) => f(own.anna, { code: codeFor((await twoFactor.startTwoFactor(own.anna)).uri) }), { recoveryCodes: anything },
+    async (f) => f(own.anna, { code: codeFor((await twoFactor.startTwoFactor(own.anna)).uri) }), { device: proof, recoveryCodes: anything },
   ),
   // From here on it is on, until it is turned off.
   call(twoFactor.renewRecoveryCodes, "", (f) => f(own.anna), { recoveryCodes: anything }),
-  call(twoFactor.disableTwoFactor, "", (f) => f(own.anna), nothing),
+  call(twoFactor.disableTwoFactor, "", (f) => f(own.anna), proof),
   call(twoFactor.dismissTwoFactorNotice, "", (f) => f(own.anna), nothing),
-  call(accounts.changePassword, "", (f) => f(own.anna, { password: NEW_PASSWORD }), nothing),
+  call(accounts.changePassword, "", (f) => f(own.anna, { password: NEW_PASSWORD }), proof),
   // Beat has weights on these days as well.
   call(
     weights.setWeight, "another", (f) => f(own.anna, { day: today, weight: 88_100 }),
@@ -551,8 +553,9 @@ const CHANGES: Call[] = [
 /** Exported functions that no table above calls, by the reason why that is enough. */
 const EXCEPTIONS = {
   "calculates with what it is given": [
-    "cookies challengeCookie", "cookies cookieName", "cookies expiredCookie", "cookies isPutAway", "cookies laterCookie", "cookies localeCookie",
-    "cookies sessionCookies", "dishes isSameMeal", "foods ownTerms", "foods readNewFood", "import/images toWebp", "import/resolve-lines aiProblemOf",
+    "cookies challengeCookie", "cookies cookieName", "cookies deviceCookie", "cookies expiredCookie", "cookies isPutAway", "cookies laterCookie",
+    "cookies localeCookie", "cookies sessionCookies", "dishes isSameMeal", "foods ownTerms", "foods readNewFood", "import/images toWebp",
+    "import/resolve-lines aiProblemOf",
     "meal-choices choiceOf", "person-rows columnsOf", "person-rows goalsOf", "person-rows inHousehold",
     "plan eatersOf", "planned-meals figuresOf", "planned-meals linesOf", "planned-meals linesOfRecipe", "planned-meals snapshotOf", "planned-meals viewOf",
     "rate-limit codeLimits", "rate-limit confirmationLimits", "rate-limit loginLimits", "rate-limit setupLimits", "rate-limit suspiciousCodes",

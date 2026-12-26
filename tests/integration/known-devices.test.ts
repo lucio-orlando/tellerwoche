@@ -2,6 +2,8 @@ import { hash } from "@node-rs/argon2";
 import { like, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { signOutAction } from "@/app/(app)/actions";
+import { changePasswordAction } from "@/app/(app)/einstellungen/passwort/actions";
+import { confirmTwoFactorAction, disableTwoFactorAction } from "@/app/(app)/einstellungen/zwei-faktor/actions";
 import { codeAction, loginAction } from "@/app/(public)/login/actions";
 import { db } from "@/db/client";
 import { user } from "@/db/schema/auth";
@@ -17,6 +19,7 @@ import {
 import { Browser } from "./browser";
 
 vi.mock("next/headers", () => import("./next-headers"));
+vi.mock("next/cache", () => ({ refresh: () => {} }));
 
 let database: Awaited<ReturnType<typeof startDatabase>>;
 beforeAll(async () => {
@@ -298,6 +301,41 @@ describe("a cookie that proves nothing", () => {
     expect(await enter(copyOf(beat), PASSWORD, guest.email)).toBe("loginFailed");
     await invite();
     expect(await isKnown(copyOf(beat), guest)).toBe(false);
+  });
+});
+
+describe("a browser in which the login changes", () => {
+  test("is known at once after a new password, and all others are not", async () => {
+    const owner = await annasBrowser();
+    const old = copyOf(owner);
+    expect(await owner.run(() => changePasswordAction({}, formOf({ password: NEW_PASSWORD })))).toEqual({ success: "passwordChanged" });
+    expect(await isKnown(copyOf(owner), { password: NEW_PASSWORD })).toBe(true);
+    expect(await isKnown(old, { password: NEW_PASSWORD })).toBe(false);
+  });
+
+  test("is known at once after two-factor login was turned on, and off again", async () => {
+    const owner = await annasBrowser();
+    uri = (await startTwoFactor(await owner.member())).uri;
+    const wrong = await owner.run(() => confirmTwoFactorAction({}, formOf({ code: "aaaaa" })));
+    expect(wrong.error).toBe("invalidCode");
+    const old = copyOf(owner);
+    const { recoveryCodes, ...rest } = await owner.run(() => confirmTwoFactorAction({}, formOf({ code: codeFor(uri) })));
+    expect(recoveryCodes).toHaveLength(10);
+    // The proof is only in the cookie, which no script can read.
+    expect(rest).toEqual({});
+    expect(await isKnown(copyOf(owner))).toBe(true);
+    expect(await isKnown(old)).toBe(false);
+    await expect(owner.run(() => disableTwoFactorAction({}, formOf({})))).rejects.toEqual(redirectTo("/einstellungen\\?done=twoFactorOff"));
+    expect(await isKnown(copyOf(owner))).toBe(true);
+  });
+
+  test("stays known to others who use it", async () => {
+    const owner = await annasBrowser();
+    await acceptInvitation({ token: tokenOf((await createInvitation(await owner.member(), {})).url), ...guest });
+    expect(await enter(owner, PASSWORD, guest.email)).toBe("in");
+    await owner.run(() => changePasswordAction({}, formOf({ password: NEW_PASSWORD })));
+    expect(await isKnown(copyOf(owner))).toBe(true);
+    expect(await isKnown(copyOf(owner), { ...guest, password: NEW_PASSWORD })).toBe(true);
   });
 });
 

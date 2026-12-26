@@ -11,6 +11,7 @@ import { whenConfirmed } from "./confirmation";
 import { emailInput, nameInput, passwordInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { sha256 } from "./hash";
+import { rememberDevice } from "./known-devices";
 import { assertStrongPassword, hashPassword } from "./password";
 import { forgetPasswordNotice } from "./password-notice";
 import { forgetGuesses } from "./rate-limit";
@@ -139,30 +140,32 @@ export async function dismissResetNotice(ctx: MemberCtx): Promise<void> {
 /**
  * Changes the member's own password, signs out their other devices and voids the links they issued.
  * Reset links from others keep working: if someone made this change on a stolen device, they are how
- * the owner gets back in.
+ * the owner gets back in. Returns the cookie with which this browser stays known, see known-devices.ts.
  */
-export async function changePassword(ctx: MemberCtx, input: { password: string }): Promise<void> {
+export async function changePassword(ctx: MemberCtx, input: { password: string }, devices?: string): Promise<string> {
   const password = passwordInput.parse(input.password);
-  await whenConfirmed(ctx, async (tx, locked) => {
+  return whenConfirmed(ctx, async (tx, locked) => {
     const links = await lockLinks(tx, { userId: locked.id });
-    await setPassword(tx, locked, password);
+    const passwordHash = await setPassword(tx, locked, password);
     await voidLinks(tx, links.filter(({ issuedBy }) => issuedBy === locked.id));
     await endSessions(tx, ctx.userId, ctx.sessionId);
     await recordEvent(tx, "password_changed", { userId: ctx.userId });
+    return rememberDevice(devices, { ...locked, passwordHash });
   });
 }
 
 /**
  * Also voids what may come from someone who knew the old password: logins that wait for a code, and a
  * two-factor setup that was not confirmed yet. Their wrong codes and the notice about them are forgotten. The callers
- * void open links.
+ * void open links. Returns the new hash.
  */
-async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: LockedUser, password: string): Promise<void> {
+async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: LockedUser, password: string): Promise<string> {
   assertStrongPassword(password, email);
+  const passwordHash = await hashPassword(password);
   await tx
     .update(user)
     .set({
-      passwordHash: await hashPassword(password),
+      passwordHash,
       resetLinkBy: null,
       resetLinkAt: null,
       ...(!totpEnabledAt && TWO_FACTOR_OFF),
@@ -171,6 +174,7 @@ async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: Locked
   await tx.delete(loginChallenge).where(eq(loginChallenge.userId, id));
   await forgetGuesses(tx, id);
   await forgetPasswordNotice(tx, id);
+  return passwordHash;
 }
 
 async function createUser(tx: Transaction, { email, password }: { email: string; password: string }): Promise<string> {

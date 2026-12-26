@@ -35,9 +35,11 @@ export function sessionCookies({ access, refresh, device }: Tokens) {
     cookies.push(cookie("refresh_token", refresh.token, maxAge));
   }
   // It stays after signing out, which is what it is for.
-  if (device) cookies.push(cookie("known_device", device, KNOWN_DEVICE_SEC));
+  if (device) cookies.push(deviceCookie(device));
   return cookies;
 }
+
+export const deviceCookie = (device: string) => cookie("known_device", device, KNOWN_DEVICE_SEC);
 
 export const challengeCookie = (challenge: string) => cookie("login_challenge", challenge, CHALLENGE_SEC);
 

@@ -6,6 +6,7 @@ import { codeInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { InvalidCodeError } from "./errors";
 import { keysFor } from "./keys";
+import { rememberDevice } from "./known-devices";
 import { reserveAttempt, setupLimits } from "./rate-limit";
 import { newRecoveryCodes } from "./recovery-codes";
 import { seal } from "./secret-box";
@@ -55,21 +56,30 @@ export async function startTwoFactor(ctx: MemberCtx): Promise<{ uri: string; sec
   return { uri: totpUri(secret, updated.email), secret };
 }
 
-/** Turns two-factor login on with a first code, and returns the recovery codes. They are shown only once. */
-export async function confirmTwoFactor(ctx: MemberCtx, input: { code: string }): Promise<{ recoveryCodes: string[] }> {
+/**
+ * Turns two-factor login on with a first code, and returns the recovery codes. They are shown only once. `device` is the
+ * cookie with which this browser stays known, see known-devices.ts.
+ */
+export async function confirmTwoFactor(
+  ctx: MemberCtx,
+  input: { code: string },
+  devices?: string,
+): Promise<{ recoveryCodes: string[]; device: string }> {
   const code = codeInput.parse(input.code).replace(/\s/g, "");
   const release = await reserveAttempt(setupLimits(ctx.userId), { userId: ctx.userId });
   const { codes, hashes } = newRecoveryCodes();
-  const turnOn = async (tx: Transaction, { totpSecret, totpStartedAt, totpEnabledAt }: LockedUser) => {
+  const turnOn = async (tx: Transaction, locked: LockedUser) => {
+    const { totpSecret, totpStartedAt, totpEnabledAt } = locked;
     const pending = !totpEnabledAt && totpStartedAt && Date.now() - totpStartedAt.getTime() <= SETUP_MS;
     if (!pending) throw new TwoFactorStateError();
     const secret = openTotpSecret(totpSecret);
     const step = secret && matchTotpStep(secret, code);
     if (!step) throw new InvalidCodeError();
+    const now = new Date();
     await tx
       .update(user)
       .set({
-        totpEnabledAt: new Date(),
+        totpEnabledAt: now,
         totpStartedAt: null,
         totpRemovedAt: null,
         totpLastStep: step,
@@ -78,24 +88,27 @@ export async function confirmTwoFactor(ctx: MemberCtx, input: { code: string }):
       .where(eq(user.id, ctx.userId));
     await endSessions(tx, ctx.userId, ctx.sessionId);
     await recordEvent(tx, "two_factor_enabled", { userId: ctx.userId });
+    return rememberDevice(devices, { ...locked, totpEnabledAt: now });
   };
+  let device: string;
   try {
-    await whenConfirmed(ctx, turnOn);
+    device = await whenConfirmed(ctx, turnOn);
   } catch (error) {
     // Only wrong codes count.
     if (!(error instanceof InvalidCodeError)) await release();
     throw error;
   }
   await release();
-  return { recoveryCodes: codes };
+  return { recoveryCodes: codes, device };
 }
 
-/** Turns two-factor login off. The confirmation it needs includes a code. */
-export async function disableTwoFactor(ctx: MemberCtx): Promise<void> {
-  await whenConfirmed(ctx, async (tx) => {
+/** Turns two-factor login off. The confirmation it needs includes a code. Returns the cookie for this browser as well. */
+export async function disableTwoFactor(ctx: MemberCtx, devices?: string): Promise<string> {
+  return whenConfirmed(ctx, async (tx, locked) => {
     await tx.update(user).set(TWO_FACTOR_OFF).where(eq(user.id, ctx.userId));
     await endSessions(tx, ctx.userId, ctx.sessionId);
     await recordEvent(tx, "two_factor_disabled", { userId: ctx.userId });
+    return rememberDevice(devices, { ...locked, totpEnabledAt: null });
   });
 }
 
