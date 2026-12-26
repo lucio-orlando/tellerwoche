@@ -11,7 +11,11 @@ const CHICKEN: ListedFood = { id: "chicken", name: "Poulet", section: "fleisch_f
 const RICE: ListedFood = { id: "rice", name: "Reis", section: "vorrat", tracking: "amount" };
 const YEAST: ListedFood = { id: "yeast", name: "Trockenhefe", section: "vorrat", tracking: "amount" };
 const OATS: RegularFood = { id: "oats", name: "Haferflocken", section: "vorrat", tracking: "amount", usualGrams: 500 };
-const FOODS = [CHICKEN, RICE, YEAST, OATS];
+/** Nobody plans it. It is eaten between meals, and the app only hears of it when somebody looks. */
+const BREAD: RegularFood = { id: "bread", name: "Brot", section: "brot", tracking: "amount", usualGrams: 400 };
+const REGULAR = [OATS, BREAD];
+const PLANNED = [CHICKEN, RICE, YEAST, OATS];
+const FOODS = [...PLANNED, BREAD];
 const SLOTS = Object.keys(MEAL_ENDS) as (keyof typeof MEAL_ENDS)[];
 /** Two weeks in which the clocks go forward on the first Sunday. */
 const DAYS = daysOf("2027-03-22", "2027-04-04");
@@ -28,8 +32,10 @@ class Household {
   #items: Item[] = [];
   #endDate = DAYS[0];
   #now = new Date(0);
-  /** Foods that were bought and not looked at since, and foods that left the list while nobody did anything. */
+  readonly #eaten = new Set<string>();
+  /** Foods that were bought at the last shop, that somebody found used up, and that left the list while nobody did anything. */
   readonly #bought = new Set<string>();
+  readonly #usedUp = new Set<string>();
   readonly #gone = new Set<string>();
   #written = 0;
 
@@ -38,7 +44,7 @@ class Household {
     for (const { id } of FOODS) this.#real.set(id, this.#upTo(2) * 150);
     this.#planned = DAYS.flatMap((date) =>
       SLOTS.filter(() => this.#random() < 0.5).flatMap((slot) =>
-        FOODS.filter(() => this.#random() < 0.5).map((food): PlannedLine => {
+        PLANNED.filter(() => this.#random() < 0.5).map((food): PlannedLine => {
           const grams = food === YEAST ? 0.5 : this.#upTo(9000) / 30 + 1;
           return { mealId: `${date} ${slot}`, date, slot, food, text: food.name, grams };
         }),
@@ -51,19 +57,23 @@ class Household {
     const events: { at: Date; happens: () => void }[] = [];
     const plan = (at: Date, happens: () => void) => events.push({ at, happens });
     const during = (date: string) => new Date(timeInZurich(date, "07:00").getTime() + this.#random() * 16.9 * HOUR);
+    const planShop = (at: Date, endDate: string) => {
+      plan(at, () => this.#shop(endDate));
+      // Some look into the cupboards while they put away what they bought.
+      if (this.#random() < 0.5) plan(new Date(at.getTime() + HOUR / 20), () => this.#lookIntoCupboards());
+    };
 
-    plan(timeInZurich(DAYS[0], "00:01"), () => this.#shop(DAYS[0]));
     for (let day = 0; day < DAYS.length; ) {
       const isWeekly = this.#random() < 0.5;
       const next = Math.min(day + (isWeekly ? 7 : 1 + this.#upTo(5)), DAYS.length - 1);
       // A new list reaches to the day of the next shop, whose hour nobody knows yet.
-      if (day > 0) plan(during(DAYS[day]), () => this.#shop(DAYS[next]));
-      else plan(timeInZurich(DAYS[0], "00:02"), () => this.#shop(DAYS[next]));
+      planShop(day > 0 ? during(DAYS[day]) : timeInZurich(DAYS[0], "00:01"), DAYS[next]);
       day = next === day ? DAYS.length : next;
     }
     for (const date of DAYS) {
-      for (let i = this.#upTo(2); i > 0; i--) plan(during(date), () => this.#lookIntoCupboards());
+      if (this.#random() < 0.5) plan(during(date), () => this.#lookIntoCupboards());
       plan(timeInZurich(date, "00:00"), () => this.#passMidnight());
+      if (this.#random() < 0.3) plan(during(date), () => this.#real.set(BREAD.id, 0));
       for (const slot of SLOTS) {
         const end = timeInZurich(date, MEAL_ENDS[slot]);
         const early = this.#random() * 2.5 * HOUR;
@@ -84,8 +94,9 @@ class Household {
     this.#recalculate();
     for (const [id, was] of before) {
       const [stock, listed] = [this.#stockOf(id), this.#listed(id)];
+      if (this.#usedUp.has(id)) expect(listed, `${this.#context(id)} is forgotten`).toBeGreaterThan(0);
       // A regular food comes on the list when the last of it is eaten.
-      if (id === OATS.id && stock.grams < 1) continue;
+      if (REGULAR.some((food) => food.id === id) && stock.grams < 1) continue;
       if (this.#bought.has(id) || this.#gone.has(id)) expect(listed, `${this.#context(id)} is back`).toBe(0);
       if (was.listed > 0 && listed === 0) this.#gone.add(id);
       // Meals that are over leave the needs and the stock together, so what is missing stays the same.
@@ -104,6 +115,7 @@ class Household {
   }
 
   #eat(mealId: string): void {
+    this.#eaten.add(mealId);
     const lines = this.#planned.filter((line) => line.mealId === mealId);
     for (const { food, grams } of lines) {
       const [id, there] = [food?.id ?? "", this.#real.get(food?.id ?? "") ?? 0];
@@ -120,15 +132,22 @@ class Household {
   #shop(endDate: string): void {
     this.#endDate = endDate;
     this.#recalculate();
-    for (const item of this.#items) {
+    // Bread is often sold out, so it can stay on the list for more than a week.
+    const isInBag = ({ foodId, state }: Item) =>
+      state === "needed" && (foodId !== BREAD.id || this.#random() < 0.3);
+    const bag = this.#items.filter(isInBag);
+    // The trust in a purchase only has to last until the next shop.
+    this.#bought.clear();
+    for (const item of bag) {
       const [id, grams] = [item.foodId ?? "", item.grams ?? 0];
       this.#record(id, this.#stockOf(id).doubtful ? "set" : "delta", grams, "bought");
       this.#real.set(id, (this.#real.get(id) ?? 0) + grams);
       this.#bought.add(id);
+      this.#usedUp.delete(id);
     }
-    this.#items = this.#items.map((item) => ({ ...item, state: "bought" }));
+    this.#items = this.#items.map((item) => (bag.includes(item) ? { ...item, state: "bought" } : item));
     this.#recalculate();
-    expect(this.#items.filter(({ state }) => state === "needed"), "bought food comes back").toEqual([]);
+    for (const { foodId } of bag) expect(this.#listed(foodId ?? ""), `${foodId} is back at once`).toBe(0);
   }
 
   #lookIntoCupboards(): void {
@@ -137,11 +156,17 @@ class Household {
       const needed = this.#needs().foods.find(({ food }) => food.id === id)?.needed ?? 0;
       const isEnough = needed > 0 && there >= needed && this.#random() < 0.5;
       this.#record(id, "set", isEnough ? needed : there, "check");
-      this.#bought.delete(id);
+      // Whoever eats early and looks before the meal is over has it taken off twice.
+      const isTakenOffTwice = this.#planned.some(
+        (line) => line.food?.id === id && this.#eaten.has(line.mealId) && !isOver(line, this.#now),
+      );
+      if (isTakenOffTwice || there < 1) this.#bought.delete(id);
+      if (id === BREAD.id && there < 1) this.#usedUp.add(id);
+      else this.#usedUp.delete(id);
     }
   }
 
-  #needs = () => needsOf(this.#planned, [OATS], { endDate: this.#endDate, now: this.#now });
+  #needs = () => needsOf(this.#planned, REGULAR, { endDate: this.#endDate, now: this.#now });
 
   #stockOf(id: string): Stock {
     const food = FOODS.find((some) => some.id === id) ?? RICE;
