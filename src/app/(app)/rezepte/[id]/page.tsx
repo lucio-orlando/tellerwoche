@@ -139,7 +139,7 @@ function Steps({ steps }: { steps: string[] }) {
 /** Where the recipe comes from, and how to put it away. */
 function Around({ recipe: { id, sourceUrl, isArchived }, i18n: { t } }: { recipe: RecipeView; i18n: I18n }) {
   return (
-    <div className="grid gap-4 px-1">
+    <div className="grid gap-4">
       {sourceUrl && (
         <a href={sourceUrl} rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-2 font-medium text-enamel underline">
           <ExternalLink className="size-5 shrink-0" aria-hidden="true" />

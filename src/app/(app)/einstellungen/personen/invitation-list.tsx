@@ -7,6 +7,7 @@ import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { List, ListRow } from "@/ui/list";
+import { ListHeading } from "@/ui/list-heading";
 import { PendingButton } from "@/ui/pending-button";
 import { revokeInvitationAction } from "./actions";
 
@@ -24,9 +25,13 @@ export function InvitationList({ invitations }: { invitations: Invitation[] }) {
     setIsAsking(true);
   };
   return (
-    <div ref={body} className="grid gap-2 empty:hidden">
-      {invitations.length > 0 && <h2 className="px-1 text-base">{t.people.invitations}</h2>}
-      <AnswerMessage state={state} />
+    <div ref={body} className="empty:hidden">
+      {invitations.length > 0 && <ListHeading>{t.people.invitations}</ListHeading>}
+      {(state.error || state.success) && (
+        <div className="mb-2">
+          <AnswerMessage state={state} />
+        </div>
+      )}
       {invitations.length > 0 && (
         <List>
           {invitations.map(({ id, title, text }) => (

@@ -39,7 +39,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         {page > 1 && <PageLink page={page - 1} label={t.activity.newer} />}
         {hasMore && <PageLink page={page + 1} label={t.activity.older} />}
       </div>
-      <p className="mt-4 px-1 text-sm text-muted">{t.activity.kept}</p>
+      <p className="mt-4 text-sm text-muted">{t.activity.kept}</p>
     </>
   );
 }

@@ -36,7 +36,7 @@ export function Products({ products }: { products: ProductView[] }) {
   return (
     <div className="grid max-w-2xl gap-5">
       <SearchField ref={field} label={t.products.search} value={typed} onChange={setTyped} />
-      <p role="status" className={shown.length > 0 ? "sr-only" : "px-1 text-muted"}>
+      <p role="status" className={shown.length > 0 ? "sr-only" : "text-muted"}>
         {search && (shown.length > 0 ? plural(t.products.results, shown.length, locale) : fill(t.products.nothingFound, { search }))}
       </p>
       {shown.length > 0 && (

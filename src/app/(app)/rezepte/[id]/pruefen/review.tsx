@@ -8,6 +8,7 @@ import { plural } from "@/i18n/format";
 import type { IngredientView, RecipeView } from "@/server/recipes";
 import { buttonClass } from "@/ui/button";
 import { List } from "@/ui/list";
+import { ListHeading } from "@/ui/list-heading";
 import { Section } from "@/ui/section";
 import type { FoodOption } from "../../food-option";
 import { LineSummary } from "../../line-summary";
@@ -108,7 +109,7 @@ function LineList({ title, lines, onChoose }: LineListProps) {
   if (lines.length === 0) return null;
   return (
     <section>
-      <h2 className="mb-2 px-1 text-base">{title}</h2>
+      <ListHeading>{title}</ListHeading>
       <List>
         {lines.map((line) => (
           <li key={line.id}>

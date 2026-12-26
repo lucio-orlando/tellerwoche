@@ -67,7 +67,7 @@ export function FoodPicker({ chosen, suggested, onChoose }: FoodPickerProps) {
         </ul>
       )}
       {isDone && results.foods?.length === 0 && (
-        <p role="status" className="px-1 text-muted">
+        <p role="status" className="text-muted">
           {fill(texts.nothingFound, { search })}
         </p>
       )}

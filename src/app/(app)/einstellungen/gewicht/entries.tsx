@@ -8,6 +8,7 @@ import { fill, formatDate } from "@/i18n/format";
 import { Button } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
 import { List } from "@/ui/list";
+import { ListHeading } from "@/ui/list-heading";
 import { PendingButton } from "@/ui/pending-button";
 import { Sheet, SheetBody, SheetFooter, SheetHeader, useSheetLock } from "@/ui/sheet";
 import { dayText, kilos } from "./texts";
@@ -68,10 +69,10 @@ export function Entries({ weighings, today, send, onDone, focusAfter }: EntriesP
   return (
     <>
       {weighings.length > 0 && (
-        <section aria-labelledby={HEADING_ID} className="grid gap-2">
-          <h2 id={HEADING_ID} tabIndex={-1} className="px-1 text-base outline-none">
+        <section aria-labelledby={HEADING_ID}>
+          <ListHeading id={HEADING_ID} tabIndex={-1}>
             {t.weight.entries}
-          </h2>
+          </ListHeading>
           <List>
             {shown.map((entry) => {
               const [day, weight] = [dayText(entry.day, today, locale), kilos(entry.weight, locale)];
@@ -96,9 +97,11 @@ export function Entries({ weighings, today, send, onDone, focusAfter }: EntriesP
             })}
           </List>
           {shown.length < weighings.length && (
-            <Button variant="secondary" onClick={showAll}>
-              {fill(t.weight.showAll, { count: weighings.length })}
-            </Button>
+            <div className="mt-2 grid">
+              <Button variant="secondary" onClick={showAll}>
+                {fill(t.weight.showAll, { count: weighings.length })}
+              </Button>
+            </div>
           )}
         </section>
       )}

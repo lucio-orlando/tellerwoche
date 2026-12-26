@@ -4,7 +4,7 @@ import { useI18n } from "@/i18n/client";
 export function LoadingLine() {
   const { t } = useI18n();
   return (
-    <p role="status" className="animate-late px-1 text-muted">
+    <p role="status" className="animate-late text-muted">
       {t.loading}
     </p>
   );

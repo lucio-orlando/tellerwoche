@@ -7,6 +7,7 @@ import { useComingBack } from "@/client/use-fresh-page";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { Button } from "@/ui/button";
+import { ListHeading } from "@/ui/list-heading";
 import { ProductCredit } from "@/ui/product-credit";
 import { useStock } from "../vorrat/stock-provider";
 import { LinkSheet } from "./link-sheet";
@@ -64,29 +65,27 @@ export function ScanScreen() {
         )}
       </Scanner>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6" onClickCapture={ignoreMistaps}>
-        {!latest && <p className="px-1 text-muted">{t.scan.empty}</p>}
+        {!latest && <p className="text-muted">{t.scan.empty}</p>}
         {open.length > 0 && (
-          <section aria-labelledby="open-scans" className="grid gap-3">
-            <h2 id="open-scans" className="text-lg">
-              {fill(t.scan.open, { count: openAmong(entries).length })}
-            </h2>
+          <section aria-labelledby="open-scans">
+            <ListHeading id="open-scans">{fill(t.scan.open, { count: openAmong(entries).length })}</ListHeading>
             {lost.length > 1 && (
-              <Button variant="secondary" onClick={() => lost.forEach(({ id }) => store.retry(id))}>
-                {t.scan.retryAll}
-              </Button>
+              <div className="mb-3 grid">
+                <Button variant="secondary" onClick={() => lost.forEach(({ id }) => store.retry(id))}>
+                  {t.scan.retryAll}
+                </Button>
+              </div>
             )}
             <ul className="grid gap-3">{open.map(line)}</ul>
           </section>
         )}
         {done.length > 0 && (
           <section aria-labelledby="scans">
-            <h2 id="scans" className="mb-3 text-lg">
-              {t.scan.list}
-            </h2>
+            <ListHeading id="scans">{t.scan.list}</ListHeading>
             <ul className="grid gap-3">{done.map(line)}</ul>
           </section>
         )}
-        <div className="px-1">
+        <div>
           <Link href="/einstellungen/produkte" className="inline-flex min-h-11 items-center font-semibold text-enamel underline underline-offset-4">
             {t.products.title}
           </Link>

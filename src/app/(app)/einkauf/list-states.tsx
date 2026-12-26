@@ -79,7 +79,7 @@ export function Uncovered({ list }: { list: ListView }) {
   const i18n = useI18n();
   if (list.uncovered.length === 0) return null;
   return (
-    <div className="px-1 text-sm text-muted">
+    <div className="text-sm text-muted">
       <p>
         {i18n.t.shopping.uncovered}: {occasionsText(list.uncovered, i18n)}
       </p>

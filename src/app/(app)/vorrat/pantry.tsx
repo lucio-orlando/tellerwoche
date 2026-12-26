@@ -11,6 +11,7 @@ import { DoneNote } from "@/ui/done-note";
 import { EmptyState } from "@/ui/empty-state";
 import { FormMessage } from "@/ui/form-message";
 import { List } from "@/ui/list";
+import { ListHeading } from "@/ui/list-heading";
 import { SearchField } from "@/ui/search-field";
 import { OwnFoodDialog } from "../rezepte/[id]/pruefen/own-food-dialog";
 import { useSections } from "../sections";
@@ -102,7 +103,7 @@ function Shelves({ foods, open, onFold, onOpen }: ShelvesProps) {
   );
   return (
     <div className="grid gap-6">
-      {groups.length === 0 && <p className="px-1 text-muted">{t.stock.nothingLeft}</p>}
+      {groups.length === 0 && <p className="text-muted">{t.stock.nothingLeft}</p>}
       <div className="gap-6 *:mb-6 *:break-inside-avoid *:last:mb-0 wide:columns-2">
         {groups.map((group) => (
           <Shelf key={group.section} title={sections.find(({ section }) => section === group.section)!.name}>
@@ -133,9 +134,7 @@ function Shelf({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className="mb-2 px-1 text-base">
-        {title}
-      </h2>
+      <ListHeading id={id}>{title}</ListHeading>
       <List>{children}</List>
     </section>
   );
@@ -152,12 +151,12 @@ function Fold({ title, text, isOpen, onToggle, children }: FoldProps) {
           event.preventDefault();
           onToggle(!isOpen);
         }}
-        className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control px-1 font-semibold [&::-webkit-details-marker]:hidden"
+        className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control font-semibold [&::-webkit-details-marker]:hidden"
       >
         <ChevronDown className="size-5 shrink-0 -rotate-90 text-enamel transition-transform group-open:rotate-0" aria-hidden="true" />
         {title}
       </summary>
-      {text && <p className="mb-3 px-1 text-muted">{text}</p>}
+      {text && <p className="mb-3 text-muted">{text}</p>}
       <div className="mt-1 wide:max-w-[calc(50%-0.75rem)]">
         <List>{children}</List>
       </div>
@@ -203,7 +202,7 @@ function Found({ search, foods, onOpen, onOwnFood }: FoundProps) {
         </Shelf>
       )}
       {isDone && results.foods && count === 0 && (
-        <p role="status" className="px-1 text-muted">
+        <p role="status" className="text-muted">
           {fill(t.stock.nothingFound, { search })}
         </p>
       )}

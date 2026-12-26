@@ -10,6 +10,7 @@ import { getI18n } from "@/server/i18n";
 import { getEmail } from "@/server/profile";
 import { getTwoFactor } from "@/server/two-factor";
 import { List, ListRow } from "@/ui/list";
+import { ListHeading } from "@/ui/list-heading";
 import { PageHeader } from "@/ui/page-header";
 import { ProductCredit } from "@/ui/product-credit";
 import { SignOut } from "./sign-out";
@@ -55,7 +56,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <ListRow href="/einstellungen/aktivitaet" icon={History} title={t.activity.title} />
         </Group>
         <div className="grid gap-3">
-          <p className="px-1 text-sm wrap-anywhere text-muted">{fill(t.settings.signedInAs, { email })}</p>
+          <p className="text-sm wrap-anywhere text-muted">{fill(t.settings.signedInAs, { email })}</p>
           <SignOut />
         </div>
         <FoodSource {...t.foodSource} products={t.productSource} />
@@ -67,7 +68,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-2 px-1 text-base">{title}</h2>
+      <ListHeading>{title}</ListHeading>
       <List>{children}</List>
     </section>
   );
@@ -76,7 +77,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 /** The credit for the food data, which its terms of use ask for. */
 function FoodSource({ title, text, products }: { title: string; text: string; products: { text: string; privacy: string } }) {
   return (
-    <section className="px-1 text-sm text-muted">
+    <section className="text-sm text-muted">
       <h2 className="mb-1 text-base text-ink">{title}</h2>
       <p className="text-pretty">{text}</p>
       <p lang="de-CH" className="mt-1">

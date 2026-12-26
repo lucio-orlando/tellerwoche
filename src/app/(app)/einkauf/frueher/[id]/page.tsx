@@ -6,6 +6,7 @@ import { requireMember } from "@/server/ctx";
 import { NotFoundError } from "@/server/errors";
 import { getI18n } from "@/server/i18n";
 import { getList } from "@/server/shopping";
+import { ListHeading } from "@/ui/list-heading";
 import { PageHeader } from "@/ui/page-header";
 import { rowsOf } from "../../rows";
 import { amountText, settledText } from "../../texts";
@@ -34,9 +35,7 @@ export default async function EarlierListPage({ params }: Params) {
           ({ state, title, rows: lines }) =>
             lines.length > 0 && (
               <section key={state} aria-labelledby={state}>
-                <h2 id={state} className="mb-1.5 px-1 text-base text-enamel [font-stretch:90%]">
-                  {title}
-                </h2>
+                <ListHeading id={state}>{title}</ListHeading>
                 <ul className="divide-y-2 divide-ground overflow-hidden rounded-card border-2 border-rim bg-surface">
                   {lines.map((row) => (
                     <li key={row.id} className="flex min-h-14 items-center justify-between gap-4 px-4 py-2.5">
