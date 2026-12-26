@@ -44,7 +44,7 @@ export function ScanScreen() {
   const lost = entries.filter((entry) => ["unconfirmed", "signedOut", "otherPerson"].includes(failureOf(entry)?.error ?? ""));
   const line = (entry: ScanEntry) => <ScanLine key={entry.id} entry={entry} onAssign={() => setAssigning(entry.id)} />;
   return (
-    <div onFocus={keepFocus} className="grid items-start gap-6 wide:grid-cols-2 wide:gap-8">
+    <div onFocus={keepFocus} className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 wide:grid-cols-2 wide:gap-8">
       <Scanner onCode={add} onShopLabel={store.addLabel} isPaused={assigned !== null}>
         {latest && (
           <section aria-labelledby="latest-scan" onClickCapture={ignoreMistaps}>
@@ -57,7 +57,7 @@ export function ScanScreen() {
           </section>
         )}
       </Scanner>
-      <div className="grid gap-6" onClickCapture={ignoreMistaps}>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6" onClickCapture={ignoreMistaps}>
         {!latest && <p className="px-1 text-muted">{t.scan.empty}</p>}
         {open.length > 0 && (
           <section aria-labelledby="open-scans" className="grid gap-3">
