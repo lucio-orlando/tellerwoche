@@ -218,7 +218,7 @@ The product data comes from Open Food Facts under the [ODbL](https://opendatacom
 
 Without AI, you sort the ingredients of imported recipes by hand; everything else works the same. With an API key from Anthropic, Claude reads recipes from pages without structured data and splits ingredient lines into amount, unit and food. A person checks the result.
 
-**What is sent:** the text of the recipe page, or only its ingredient lines if the page has structured data. The text of a page can include the comments below the recipe. Text that somebody pastes is sent as it is, and of a recipe written by hand, the ingredient lines. The app never adds names of your household, plans or goals.
+**What is sent:** the text of the recipe page, or only its ingredient lines if the page has structured data. The text of a page can include the comments below the recipe. Text that somebody pastes is sent as it is, and of a recipe written by hand, the ingredient lines. The app never adds names of your household, plans, goals or weights.
 
 | Setting in `.env` | Default | |
 |---|---|---|
@@ -307,7 +307,7 @@ docker compose exec backup scripts/backup.sh   # make one now
 
 **If the disk is full,** the backup fails, leaves nothing unfinished behind, and keeps all older ones. Make room with `docker image prune` and `docker builder prune`, or move old backups to another device. The next attempt follows within the hour. If the database stopped as well, `docker compose up -d` starts it again.
 
-**A backup contains everything:** names, emails, goals, plans, password hashes and the encrypted two-factor secrets. Only user 1000 and root can read the files. Keep copies just as private, best on an encrypted disk.
+**A backup contains everything:** names, emails, goals, weights, plans, password hashes and the encrypted two-factor secrets. Only user 1000 and root can read the files. Keep copies just as private, best on an encrypted disk.
 
 ### Copies on another device
 
@@ -332,7 +332,7 @@ docker compose up -d
 
 The archive is checked and the data prepared on the side first. If anything goes wrong, the running data stays as it is. A backup from an older version is brought up to date at the next start. One from a newer version is refused until you update the app. If a restore is interrupted, for example by a power failure, the app does not start until `docker compose run --rm restore` has finished or undone it.
 
-**Accounts go back in time as well.** The passwords from the time of the backup are valid again, and so are recovery codes used since then and accounts removed since then. Two-factor sign-in is on or off as it was. Open Settings → People afterwards, remove accounts that should be gone, and ask everyone to renew what they have changed since, above all a password that somebody else had learned.
+**Accounts go back in time as well.** The passwords from the time of the backup are valid again, and so are recovery codes used since then and accounts removed since then. Two-factor sign-in is on or off as it was. Weight entries deleted since then are back too. Open Settings → People afterwards, remove accounts that should be gone, and ask everyone to renew what they have changed since, above all a password that somebody else had learned.
 
 If the current data might still be needed, make a backup of it first. Restore only backups you made yourself: the database part of a foreign file could run commands on your database server.
 
