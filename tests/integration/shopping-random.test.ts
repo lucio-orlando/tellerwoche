@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { db } from "@/db/client";
 import { household } from "@/db/schema/people";
 import { plannedMeal } from "@/db/schema/plan";
+import { productScan } from "@/db/schema/products";
 import { shoppingItem } from "@/db/schema/shopping";
 import { addDays, timeInZurich, todayInZurich } from "@/domain/dates";
 import { sumGrams } from "@/domain/grams";
@@ -13,6 +14,7 @@ import type { MemberCtx } from "@/server/ctx";
 import { createFood, getFoods, savePortion, updateFoodPrefs } from "@/server/foods";
 import { changeList } from "@/server/list-change";
 import { deleteMeal, getPlannedLines, saveMeal } from "@/server/plan";
+import { takeBackScan } from "@/server/purchases";
 import { getRecipe, removeIngredient, saveIngredient, saveRecipe } from "@/server/recipes";
 import { changeRange, getClosedLists, getList } from "@/server/shopping";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
@@ -20,6 +22,7 @@ import { seeded } from "../unit/seeded";
 import { startDatabase } from "./auth-helpers";
 import { activeList, addItem, expectRight, itemsOn, newList, removeItem, setItem, shown } from "./list-helpers";
 import { grams, line, mark, newDish, newHousehold, plan } from "./plan-helpers";
+import { newProduct, scanPackage } from "./scan-helpers";
 import { ledgerOf } from "./stock-helpers";
 
 let database: Awaited<ReturnType<typeof startDatabase>>;
@@ -99,6 +102,9 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
   let ticks = 0;
   const meals = () => db.select().from(plannedMeal).where(eq(plannedMeal.householdId, home.householdId));
   const items = () => db.select().from(shoppingItem).where(eq(shoppingItem.householdId, home.householdId));
+  const packages = async () => (await db.select().from(productScan).where(eq(productScan.householdId, home.householdId))).sort((a, b) => a.seq - b.seq);
+  /** A few sizes, so that the same product comes again. */
+  const scan = async (foodId = pick(foods)) => scanPackage(home, foodId, pick([0.7, 250, 500, 1000]));
   const trackingOf = async (id: string) => (await getFoods(home, [id])).get(id)!.tracking;
   const eaters = [home.personId];
 
@@ -198,10 +204,46 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     },
     buy: async () => {
       const foodId = pick(foods);
-      const reason = pick(["bought", "scan"] as const);
-      const id = await recordChange(home, { reason, foodId, grams: amountOf(foodId) });
+      const id = await recordChange(home, { reason: "bought", foodId, grams: amountOf(foodId) });
       undoable.push(id);
-      if (reason === "bought") bought.add(id);
+      bought.add(id);
+    },
+    scan: async () => {
+      const id = await scan();
+      if (random() < 0.7) return;
+      const before = await ledgerOf(home);
+      const { foodId, grams } = (await packages()).at(-1)!;
+      await scanPackage(home, foodId, grams ?? 500, id);
+      expect(await ledgerOf(home), "the same request again").toEqual(before);
+    },
+    // Whoever unpacks at home scans what is ticked.
+    "scan what is ticked": async () => {
+      const item = await someItem(({ state, foodId, listId }) => state === "bought" && foodId !== null && listId === activeId);
+      if (!item) return false;
+      for (let i = 0; i <= upTo(2); i++) await scan(item.foodId!);
+    },
+    "one more or less": async () => {
+      const last = (await packages()).findLast(({ takenBackAt, isClosed }) => !takenBackAt && !isClosed);
+      if (!last) return false;
+      return random() < 0.5 ? takeBackScan(home, last.opId) : scanPackage(home, last.foodId, last.grams ?? 500);
+    },
+    "take a package back": async () => {
+      const some = (await packages()).filter(({ isClosed }) => !isClosed);
+      return some.length > 0 && takeBackScan(home, pick(some).opId);
+    },
+    "undo a package with the stock": async () => {
+      const some = (await packages()).filter(({ stockChangeId }) => stockChangeId !== null);
+      return some.length > 0 && voidChange(home, pick(some).stockChangeId!);
+    },
+    "scan by mistake": async () => {
+      const before = { stock: await getStock(home, foods), items: await items() };
+      const foodId = pick(foods);
+      const ids: string[] = [];
+      for (let i = 0; i <= upTo(2); i++) ids.push(await scan(foodId));
+      while (ids.length > 0) await takeBackScan(home, ids.splice(upTo(ids.length - 1), 1)[0]!);
+      expect(await getStock(home, foods), "after packages by mistake").toEqual(before.stock);
+      const isTicked = ({ state }: { state: string }) => state !== "needed";
+      expect((await items()).filter(isTicked), "what was ticked before").toEqual(before.items.filter(isTicked));
     },
     undo: async () => {
       if (undoable.length === 0) return false;
@@ -249,9 +291,10 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     },
     nothing: async () => false,
   };
-  const often = ["plan", "plan", "plan", "plan", "plan", "plan", "plan", "plan", "move", "mark", "mark", "tick", "tick", "tick", "tick", "tick", "tick", "tick", "untick", "untick", "tick two of one food by mistake", "undo with the stock", "check", "check", "edit a recipe", "edit a recipe", "new list", "correct", "correct", "add", "remove"];
+  const often = ["plan", "plan", "plan", "plan", "plan", "plan", "plan", "plan", "move", "mark", "mark", "tick", "tick", "tick", "tick", "tick", "tick", "tick", "untick", "untick", "tick two of one food by mistake", "undo with the stock", "scan", "scan", "scan what is ticked", "scan what is ticked", "scan what is ticked", "one more or less", "take a package back", "check", "check", "edit a recipe", "edit a recipe", "new list", "correct", "correct", "add", "remove"];
   const names = [...Object.keys(ACTIONS), ...often];
 
+  for (const id of foods) await newProduct(home, id, 500);
   await newList(home, addDays(today(), 5));
   /** What was on the closed lists. Only a tap changes them. */
   let closed = new Map<string, string>();
@@ -279,7 +322,7 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     expect(await itemsOn(listId), `${context}, settled`).toEqual(before);
 
     const lists = await Promise.all((await getClosedLists(home)).map(({ id }) => getList(home, id)));
-    const isTap = ["tick on any list", "untick", "undo with the stock", "remove"].includes(name);
+    const isTap = ["tick on any list", "untick", "undo with the stock", "remove"].includes(name) || name.includes("scan") || name.includes("package") || name === "one more or less";
     for (const { id, isClosed, items: those } of lists) {
       expect(isClosed, context).toBe(true);
       // The weights of a unit are those of now.
@@ -291,14 +334,39 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
 
     const ledger = new Map((await ledgerOf(home)).map((row) => [row.id, row]));
     const all = await items();
+    const scanned = await packages();
+    const tickedBy = new Set(scanned.map(({ stockChangeId }) => stockChangeId));
     for (const { state, origin, foodId, stockChangeId, grams: booked } of all) {
       expect(stockChangeId !== null, context).toBe(state !== "needed" && origin === "plan" && foodId !== null);
-      if (stockChangeId) expect(ledger.get(stockChangeId), context).toMatchObject({ voidedAt: null, foodId, reason: state === "have" ? "check" : "bought" });
+      if (stockChangeId) expect(ledger.get(stockChangeId), context).toMatchObject({ voidedAt: null, foodId, reason: state === "have" ? "check" : tickedBy.has(stockChangeId) ? "scan" : "bought" });
       if (stockChangeId && state === "bought") expect(ledger.get(stockChangeId)!.grams, context).toBe(booked);
     }
     const purchases = [...ledger.values()].filter(({ reason, voidedAt }) => reason === "bought" && !voidedAt);
-    const ticked = all.filter(({ state, stockChangeId }) => state === "bought" && stockChangeId);
+    const ticked = all.filter(({ state, stockChangeId }) => state === "bought" && stockChangeId && !tickedBy.has(stockChangeId));
     expect(purchases.length, `${context}, purchases`).toBe(ticked.length + bought.size);
+
+    const alone = scanned.filter(({ stockChangeId }) => stockChangeId !== null);
+    const scans = [...ledger.values()].filter(({ reason, voidedAt }) => reason === "scan" && !voidedAt);
+    expect(scans.map(({ id }) => id).sort(), `${context}, packages`).toEqual(alone.map(({ stockChangeId }) => stockChangeId).sort());
+    for (const { stockChangeId, grams: weight } of alone) expect(ledger.get(stockChangeId!)!.grams, context).toBe(weight);
+    for (const foodId of foods) {
+      const counting = scanned.filter((one) => one.foodId === foodId && one.grams !== null && !one.takenBackAt && !one.isClosed);
+      const ticks = all.filter((item) => item.foodId === foodId && item.tickedGrams !== null);
+      const total = sumGrams([...ticks.map((item) => item.grams!), ...counting.filter((one) => one.stockChangeId).map((one) => one.grams!)]);
+      const inPackages = sumGrams(counting.map((one) => one.grams!));
+      const said = sumGrams(ticks.filter((item) => !item.isAssumed).map((item) => item.tickedGrams!));
+      // Nothing that was scanned or said is missing, and nothing counts more than once for each of them.
+      expect(total + 0.01, `${context}, counted too little`).toBeGreaterThanOrEqual(Math.max(inPackages, said));
+      expect(total - 0.01, `${context}, counted too much`).toBeLessThanOrEqual(inPackages + sumGrams(ticks.map((item) => item.tickedGrams!)));
+      for (const item of ticks) expect(item.grams, context).toBeGreaterThan(0);
+      if (counting.length === 0) for (const item of ticks) expect(item.grams, `${context}, without packages`).toBe(item.tickedGrams);
+    }
   }
   expect(ticks, "a run without a purchase proves little").toBeGreaterThan(0);
+
+  // Without any package, only what was ticked is left.
+  for (const { opId, isClosed } of await packages()) if (!isClosed) await takeBackScan(home, opId);
+  await expectRight(home, "without packages");
+  await expectStockRight("without packages");
+  for (const { grams: counted, tickedGrams } of (await items()).filter((item) => item.tickedGrams !== null)) expect(counted).toBe(tickedGrams);
 });
