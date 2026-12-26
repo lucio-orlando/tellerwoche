@@ -94,6 +94,17 @@ test("a suggestion is accepted with one tap, and only then counts as certain", a
   expect(ingredients[1]).toMatchObject({ foodName: "Rindshackfleisch", uncertain: false, grams: 300 });
 });
 
+test("a line says why less is suggested than stands on the can", async ({ page }) => {
+  const chickpeas = { ...LEEK_PIE.lines["2 dl Rahm"], quantity: { min: 2, max: 2 }, unit: "dose", foodName: "Kichererbsen" } as const;
+  const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, lines: { "2 Dosen Kichererbsen à 400 g": chickpeas } });
+  await page.goto(`/rezepte/${id}/pruefen`);
+  await expect(page.getByText(t.review.includesLiquid)).toBeVisible();
+  await expect(page.getByText("Kichererbsen, gekocht · 500 g")).toBeVisible();
+  await page.getByRole("button", { name: t.review.accept }).click();
+  await expect(page.getByRole("heading", { name: t.review.allDone })).toBeVisible();
+  await expect(page.getByText(t.review.includesLiquid)).toHaveCount(0);
+});
+
 test("a second food in a line is named, and what the AI read into the text is asked about", async ({ page }) => {
   const line = "100 g Butter und 200 g Zucker";
   const butter = { ...LEEK_PIE.lines["500 g Lauch, in Ringen"], quantity: { min: 100, max: 100 }, foodName: "Butter", note: "und 200 g Zucker" };
