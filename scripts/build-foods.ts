@@ -22,6 +22,7 @@ const { data, skipped } = convertFoods(
   await readJson("portions.json"),
   await readJson("own-foods.json"),
   await readJson("translations.json"),
+  await readJson("no-liquid.json"),
 );
 await writeFile("data/foods.json", print(data));
 console.log(`${data.foods.length} foods written, ${skipped.length} skipped`);

@@ -20,12 +20,16 @@ export type Piece = {
 /** Common English and Spanish words for a food. `suggest` holds those that can mean another one. See data/translations.json. */
 export type Translation = { food: number; source: string; en?: string[]; es?: string[]; suggest?: string[] };
 
+/** Foods that are sold in cans or jars without any liquid. See data/no-liquid.json. */
+export type NoLiquid = { food: number; source: string };
+
 export function convertFoods(
   rows: Cell[][],
   sourceDecisions: Decisions,
   pieces: Piece[],
   own: OwnFoods = NO_OWN_FOODS,
   translations: Translation[] = [],
+  noLiquid: NoLiquid[] = [],
 ): { data: FoodData; skipped: Skipped[] } {
   const { foods: sourceFoods, skipped } = readSource(rows);
   assertKnown(sourceFoods, [
@@ -33,11 +37,11 @@ export function convertFoods(
     ...own.varieties.map(({ like, source }) => ({ id: like, source })),
   ]);
   const { foods, decisions: germanDecisions } = addOwnFoods(sourceFoods, sourceDecisions, own);
-  assertKnown(foods, [...pieces, ...translations].map(({ food, source }) => ({ id: food, source })));
+  assertKnown(foods, [...pieces, ...translations, ...noLiquid].map(({ food, source }) => ({ id: food, source })));
   const decisions = translated(germanDecisions, translations);
   const originOf = new Map(own.varieties.map(({ id, source }) => [id, source]));
   const names = displayNames(foods, decisions);
-  const canned = new Set(pieces.filter(({ unit }) => unit === "dose").map(({ food }) => food));
+  const canned = new Set([...pieces.filter(({ unit }) => unit === "dose"), ...noLiquid].map(({ food }) => food));
   const terms = termsOf(foods, names, decisions, canned);
   const piecesOf = groupBy(pieces, ({ food }) => food);
   const seeds = foods.map((food) => {

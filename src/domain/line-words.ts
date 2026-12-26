@@ -80,6 +80,10 @@ const FRYING =
 /** Most of the oil for this stays in the pan. */
 export const isForFrying = (line: string) => FRYING.test(wordingOf(line));
 
+const SMALL = /(?:^| )(?:klein(?:e[nmrs]?)?|kl|mini|döschen|small|little|pequen[ao]s?)(?: |$)/;
+/** Whether something in the line is small. The word may stand far from what it is about. */
+export const saysSmall = (line: string) => SMALL.test(wordingOf(line));
+
 /** Lines consisting only of these need no food: "1 Bogen Backpapier", "baking paper". */
 const NO_FOOD = setOf(
   `backpapier backtrennpapier pergamentpapier alufolie aluminiumfolie frischhaltefolie klarsichtfolie küchenpapier

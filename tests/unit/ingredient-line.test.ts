@@ -159,9 +159,14 @@ describe("cans and jars", () => {
   ])("%j is %s, %i with %i g each", (line, name, count, each) => {
     const { can, isCanned, isClear, ...found } = readLine(line);
     expect({ can, isCanned, isClear, name: found.name }).toEqual({
-      can: { count: one(count), each: { quantity: one(each), unit: "g" } }, isCanned: true, isClear: true, name,
+      can: { count: one(count), each: { quantity: one(each), unit: "g" }, isSmall: false }, isCanned: true, isClear: true, name,
     });
   });
+
+  test.each([
+    "1 kleine Dose Linsen (220 g)", "1 kl. Dose Linsen (220 g)", "2 small (215 g) cans lentils",
+    "1 mini Dose Linsen (125 g)", "1 Dose Linsen, klein (220 g)", "1 lata pequeña de lentejas (220 g)", "2 botes pequeños de lentejas de 220 g", "1 Döschen Linsen (125 g)",
+  ])("%j is small", (line) => expect(readLine(line).can).toMatchObject({ isSmall: true }));
 
   test.each<[string, boolean]>([
     ["1 Dose Linsen", true], ["1 Glas Linsen", true], ["2 Dosen Linsen (400 g)", true],
@@ -182,10 +187,6 @@ describe("cans and jars", () => {
   });
 });
 
-test("a small word of another language is no other word with an ending", () => {
-  expect(readLine("200 ml ginger ale")).toMatchObject({ name: "ginger ale", plainName: "ginger ale" });
-});
-
 describe("oil for frying", () => {
   test.each([
     "Öl zum Frittieren", "Öl fürs Frittieren", "Öl zum Ausbacken", "Öl zum schwimmend Backen", "Öl zum schwimmend Ausbacken",
@@ -202,6 +203,10 @@ test.each<[string, count: number, grams: number]>([
   ["2 Kugeln Mozzarella (250 g)", 2, 250], ["2 Stangen Lauch (300 g)", 2, 300], ["3 Knollen Fenchel (ca. 900 g)", 3, 900],
 ])("%j are pieces with a weight", (line, count, grams) => {
   expect(readLine(line).pieces).toEqual({ count: one(count), written: { quantity: one(grams), unit: "g" } });
+});
+
+test("a small word of another language is no other word with an ending", () => {
+  expect(readLine("200 ml ginger ale")).toMatchObject({ name: "ginger ale", plainName: "ginger ale" });
 });
 
 test("slices of a food are none of its usual pieces", () => {

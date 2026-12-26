@@ -9,6 +9,7 @@ import type { Quantity } from "@/domain/units";
 import { fakeAi } from "@/server/ai/fake";
 import type { SplitLine } from "@/server/ai/provider";
 import type { MemberCtx } from "@/server/ctx";
+import { savePortion } from "@/server/foods";
 import { writeRecipe } from "@/server/import/import-recipe";
 import { getRecipe, type IngredientView, saveIngredient } from "@/server/recipes";
 import { startDatabase } from "./auth-helpers";
@@ -155,6 +156,41 @@ describe("what a household has answered", () => {
     expect(await next("1 Dose Kichererbsen (400 g)", chickpeas)).toBe("250 g Kichererbsen, gekocht, ask");
     expect(await next("1 Dose Kichererbsen (240 g)", chickpeas)).toBe("240 g Kichererbsen, gekocht, sure");
     expect(await next("2 Dosen Kichererbsen", [2, "dose", "Kichererbsen"])).toBe("2 dose Kichererbsen, gekocht, sure");
+  });
+
+  test("a small can of drained goods stays a question, even if the food is known", async () => {
+    const [chickpeas, tuna]: Reading[] = [[1, "dose", "Kichererbsen"], [1, "dose", "Thon"]];
+    await answered("1 Dose Kichererbsen (400 g)", chickpeas);
+    await answered("1 can chickpeas", chickpeas);
+    await answered("1 Dose Thon", tuna);
+    expect(await next("215g can chickpeas, drained", [215, "g", "Kichererbsen"])).toBe("130 g Kichererbsen, gekocht, ask");
+    expect(await next("1 kleine Dose Kichererbsen (220 g)", chickpeas)).toBe("130 g Kichererbsen, gekocht, ask");
+    expect(await next("1 kleine Dose Kichererbsen (240 g)", chickpeas)).toBe("140 g Kichererbsen, gekocht, ask");
+    expect(await next("1 Dose Kichererbsen (125 g)", chickpeas)).toBe("80 g Kichererbsen, gekocht, ask");
+    expect(await next("1 Dose Kichererbsen (265 g), abgetropft", chickpeas)).toBe("265 g Kichererbsen, gekocht, sure");
+    expect(await next("1 Dose Thon (120 g)", tuna)).toBe("70 g Thon im Wasser, ask");
+    expect(await next("1 Dose Thon (112 g)", tuna)).toBe("112 g Thon im Wasser, sure");
+  });
+
+  test("drained without a can stays a weight without liquid", async () => {
+    const chickpeas: Reading = [240, "g", "Kichererbsen"];
+    await answered("240 g Kichererbsen, abgetropft", chickpeas);
+    expect(await next("215 g Kichererbsen, abgetropft", [215, "g", "Kichererbsen"])).toBe("215 g Kichererbsen, gekocht, sure");
+  });
+
+  test("a light can of its own does not make a food a drained one", async () => {
+    const canOf = async (name: string, grams: number) => savePortion(home, await idOf(name), "dose", grams);
+    await canOf("Kokosmilch", 200);
+    await canOf("Tomatenpüree", 70);
+    await canOf("Kondensmilch, gezuckert", 300);
+    await canOf("Champignon (Konserve)", 115);
+    expect(await next("1 Dose Kokosmilch (400 g)", [1, "dose", "Kokosmilch"])).toBe("400 g Kokosmilch, sure");
+    expect(await next("1 Dose Tomatenpüree (140 g)", [1, "dose", "Tomatenpüree"])).toBe("140 g Tomatenpüree, sure");
+    expect(await next("1 Dose gezuckerte Kondensmilch (400 g)", [1, "dose", "Kondensmilch"])).toBe("400 g Kondensmilch, gezuckert, sure");
+    // Nobody has said whether this weight is a drained one, so twice as much is no usual size.
+    await answered("1 Dose Champignons", [1, "dose", "Champignons"]);
+    expect(await next("1 Dose Champignons (230 g)", [1, "dose", "Champignons"])).toBe("230 g Champignon (Konserve), ask");
+    expect(await next("1 Dose Champignons (115 g)", [1, "dose", "Champignons"])).toBe("115 g Champignon (Konserve), sure");
   });
 
   test("a line says that the weight on the can includes the liquid, until somebody has answered it", async () => {

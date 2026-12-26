@@ -5,7 +5,6 @@ import type { FoodData } from "@/db/seed-foods";
 import { candidatesOf, termOf } from "@/domain/food-words";
 import { type Line, sumLines } from "@/domain/nutrition";
 import { toGrams, type Unit } from "@/domain/units";
-import { isDrainedWeight } from "@/domain/written-weight";
 import { convertFoods, type Piece, print, type Translation } from "../../scripts/foods/convert";
 import type { OwnFoods } from "../../scripts/foods/own-foods";
 import type { Cell } from "../../scripts/foods/read-source";
@@ -191,20 +190,23 @@ describe("words that follow from others", () => {
 test("what is sold in cans is the same with the word for it, and so is what counts as nothing", () => {
   const rows = sheet(
     { id: 1, name: "Pelati" }, { id: 2, name: "Linse, getrocknet" }, { id: 3, name: "Wasser", values: [0, 0, 0, 0] },
+    { id: 4, name: "Honig" },
   );
   const own = { spices: [{ id: -1, name: "Chili" }], varieties: [] };
   const can: Piece = { food: 1, source: "Pelati", unit: "dose", grams: 400, basis: "whole" };
-  const [tomatoes, lentils, water, chili] = convertFoods(
-    rows, { 1: { source: "Pelati", suggest: ["Passata"] } }, [can], own,
+  const [tomatoes, lentils, water, honey, chili] = convertFoods(
+    rows, { 1: { source: "Pelati", suggest: ["Passata"] } }, [can], own, [], [{ food: 4, source: "Honig" }],
   ).data.foods;
   expect(tomatoes).toMatchObject({
     portions: [{ unit: "dose", grams: 400 }], terms: { "pelati konserve": "same", "passata konserve": "suggest" },
   });
   expect(water!.terms).toMatchObject({ "wasser konserve": "same" });
+  expect(honey!.terms).toMatchObject({ "honig konserve": "same" });
   // Nobody buys a can of a spice. A can of chili is a dish.
   for (const { terms } of [lentils!, chili!]) {
     expect(Object.keys(terms).filter((term) => term.includes("konserve"))).toEqual([]);
   }
+  expect(() => convertFoods(rows, {}, [], own, [], [{ food: 4, source: "Pelati" }])).toThrow('Not in the source: 4 "Pelati"');
 });
 
 test("translations are added to the other words of a food, also of our own ones", () => {
@@ -313,8 +315,8 @@ describe("the data that the app ships", () => {
   });
 
   test("holds everything decided by hand, so that nobody forgets to build it again", async () => {
-    const [words, pieces, own, translations] = await Promise.all(
-      ["food-words", "portions", "own-foods", "translations"].map(readData),
+    const [words, pieces, own, translations, noLiquid] = await Promise.all(
+      ["food-words", "portions", "own-foods", "translations", "no-liquid"].map(readData),
     );
     const foods = new Map(data.foods.map((food) => [food.id, food]));
     const uses = { same: "same", suggest: "suggest", search: "search" } as const;
@@ -339,8 +341,12 @@ describe("the data that the app ships", () => {
     }
     for (const { food, unit, grams, basis } of pieces as Piece[]) {
       expect(foods.get(food)!.portions).toContainEqual({ unit, grams });
-      // The app tells them apart by their weight alone.
-      if (unit === "dose") expect(basis, foods.get(food)!.name).toBe(isDrainedWeight(grams) ? "drained" : "whole");
+      // Without it, the app would not know what the weight on a can means.
+      if (unit === "dose") expect(basis, foods.get(food)!.name).toMatch(/^(?:whole|drained)$/);
+    }
+    for (const { food, source } of noLiquid as { food: number; source: string }[]) {
+      expect(foods.get(food)).toMatchObject({ sourceName: source });
+      expect(Object.keys(foods.get(food)!.terms).some((term) => term.split(" ").includes("konserve")), source).toBe(true);
     }
   });
 

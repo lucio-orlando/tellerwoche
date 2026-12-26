@@ -359,7 +359,7 @@ function viewOf(row: LineRow, food: WeighedFood | undefined): IngredientView {
     foodName: food?.name ?? null,
     grams: line.grams,
     isMissing: sumLines([line]).missing > 0,
-    includesLiquid: uncertain && food !== undefined && weighWritten(readLine(originalLine), food.portions)?.includesLiquid === true,
+    includesLiquid: uncertain && food !== undefined && weighWritten(readLine(originalLine), food)?.includesLiquid === true,
     isUnread: status === "unresolved" && row.editedAt === null && row.foodWord === null,
   };
 }

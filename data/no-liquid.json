@@ -1,0 +1,19 @@
+[
+  {"food": 472, "source": "Honig (Blütenhonig)"},
+  {"food": 696, "source": "Konfitüre"},
+  {"food": 697, "source": "Konfitüre, energievermindert mit Süssstoffen"},
+  {"food": 732, "source": "Melasse, Melassesirup"},
+  {"food": 751, "source": "Erdnussbutter"},
+  {"food": 703, "source": "Haselnuss-Schokolade-Brotaufstrich"},
+  {"food": 526, "source": "Kondensmilch, gezuckert"},
+  {"food": 527, "source": "Kondensmilch, ungezuckert"},
+  {"food": 636, "source": "Tomatenpüree"},
+  {"food": 627, "source": "Apfelmus, gezuckert (Konserve)"},
+  {"food": 628, "source": "Apfelmus, ungezuckert (Konserve)"},
+  {"food": 13459, "source": "Pestosauce, grün"},
+  {"food": 13447, "source": "Pestosauce, rot"},
+  {"food": 13464, "source": "Senf"},
+  {"food": 771, "source": "Mayonnaise"},
+  {"food": 635, "source": "Ketchup"},
+  {"food": 52, "source": "Joghurt, nature"}
+]

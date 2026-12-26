@@ -1,5 +1,5 @@
-import { isForFrying, isNoFood, kindsOf } from "./line-words";
-import { isContainer, isMeasureWord, type Measure, measureOf } from "./measures";
+import { isForFrying, isNoFood, kindsOf, saysSmall } from "./line-words";
+import { CONTAINER_NAMES, isContainer, isMeasureWord, type Measure, measureOf } from "./measures";
 import { GRAMS, MILLILITRES, type Quantity, type Unit } from "./units";
 
 // Reads an ingredient line without AI: every amount in it, and all words that matter. What the app may
@@ -22,7 +22,7 @@ const AMOUNT = String.raw`(${NUMBER})(?: ?(?:[-‐-―−]|bis|oder|to|or|a|à|o
 const TYPED = new RegExp(`^${AMOUNT}$`, "iu");
 /** An amount anywhere in a line, or two that are multiplied, as in "2 x 250 g", and the word after it. No "70 %", "180 °C" or "200-g-Packung". */
 const WRITTEN = new RegExp(
-  String.raw`(?<![\d.,’'/⁄${SIGNS}\p{L}])${AMOUNT}(?! ?[%°]|-\p{L})(?: ?[x×](?= ?\d) ?${AMOUNT})?(?: ?[x×](?!\p{L}))?(?: (?:gestr\p{L}*|level|rasa?s?)\.?)?((?: (gross\p{L}{0,2}|klein\p{L}{0,2}|large|small|big)(?= ))?(?: ?(\p{L}+)(\.?))?)`,
+  String.raw`(?<![\d.,’'/⁄${SIGNS}\p{L}])${AMOUNT}(?! ?[%°]|-\p{L})(?: ?[x×](?= ?\d) ?${AMOUNT})?(?: ?[x×](?!\p{L}))?(?: (?:gestr\p{L}*|level|rasa?s?)\.?)?((?: (gross\p{L}{0,2}|klein\p{L}{0,2}|mittel(?:gross\p{L}{0,2})?|mittlere?|mini|large|medium|small|big|(?:gr|kl)\.(?= ?(?:${CONTAINER_NAMES})(?!\p{L})))(?= ))?(?: ?(\p{L}+)(\.?))?)`,
   "giu",
 );
 
@@ -51,7 +51,7 @@ export type ReadLine = Amount & {
   /** Whether the food comes from a can or a jar, which can make it another one: canned lentils are cooked. */
   isCanned: boolean;
   /** What stands on each can or jar, and how many there are. Null if the line does not say. */
-  can: { count: NonNullable<Quantity>; each: Amount } | null;
+  can: { count: NonNullable<Quantity>; each: Amount; isSmall: boolean } | null;
   /** Several pieces with a weight, as in "4 Pouletbrüstchen (600 g)". It can be that of all of them, or of each. */
   pieces: { count: NonNullable<Quantity>; written: Amount } | null;
   isForFrying: boolean;
@@ -80,7 +80,7 @@ export function readLine(line: string): ReadLine {
   const meant = isRead ? meaningOf(joined) : undefined;
   const first = found[0] && partOf(found[0]);
   const { quantity, unit } = meant ?? first ?? NOTHING;
-  const can = meant ? canIn(joined, meant) : null;
+  const can = meant ? canIn(joined, meant, saysSmall(line)) : null;
   return {
     quantity, unit,
     name: name.replace(JOINED_TYPE, "Typ $1"),
@@ -221,7 +221,7 @@ function piecesIn(found: Found[]): ReadLine["pieces"] {
 }
 
 /** What stands on one can, if all of them together weigh what is `meant`. */
-function canIn(found: Found[], meant: Amount): ReadLine["can"] {
+function canIn(found: Found[], meant: Amount, isSmall: boolean): ReadLine["can"] {
   const container = found.find(isInContainer);
   if (!container || !meant.quantity || !isWeightUnit(meant.unit)) return null;
   // In "2 x 400 g cans" and "1 (400 g) can", the word follows the weight.
@@ -229,7 +229,7 @@ function canIn(found: Found[], meant: Amount): ReadLine["can"] {
   const first = isNamedAfter && container !== found[0] ? found[0]!.each : ONE;
   const count = isNamedAfter ? (container.count ?? first) : container.each;
   const { min, max } = meant.quantity;
-  return { count, each: { quantity: { min: min / count.min, max: max / count.max }, unit: meant.unit } };
+  return { count, each: { quantity: { min: min / count.min, max: max / count.max }, unit: meant.unit }, isSmall };
 }
 
 const isBeforeContainer = (found: Found) => isWeight(found) && isContainer(NEXT_WORD.exec(found.after)?.[1] ?? "");

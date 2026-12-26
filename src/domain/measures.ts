@@ -18,6 +18,8 @@ const words = <const T>(value: T, names: string) => names.split(" ").map((name) 
 const CANS = "dose dosen döschen büchse büchsen konserve konserven can cans tin tins lata latas";
 const JARS = "glas gläser jar jars bote botes tarro tarros frasco frascos";
 const CONTAINERS = new Set(`${CANS} ${JARS}`.split(" "));
+/** For patterns. */
+export const CONTAINER_NAMES = [...CONTAINERS].join("|");
 export const isContainer = (word: string) => CONTAINERS.has(word.toLowerCase());
 
 const UNIT_WORDS = new Map<string, Unit>([

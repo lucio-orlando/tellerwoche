@@ -161,7 +161,7 @@ function amountOf(
   const { quantity, unit } = line;
   if (!line.hasAmount) return { quantity: null, unit: null, isSure: true };
   const isBacked = !parts || line.amounts.some((amount) => isSameAmount(amount, parts));
-  const written = weighWritten(line, food?.portions ?? []);
+  const written = weighWritten(line, food);
   if ((line.isClear || written) && (isKnownFood || isBacked)) {
     return written ? { ...written, isSure: written.isSure && isBacked } : { quantity, unit, isSure: isBacked };
   }

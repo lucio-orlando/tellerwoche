@@ -9,6 +9,8 @@ import {
 } from "@/domain/food-words";
 import type { Macros } from "@/domain/nutrition";
 import { MILLILITRES, type Portion, type Unit, UNITS } from "@/domain/units";
+import type { Weighable } from "@/domain/written-weight";
+import { canContentOf } from "./can-content";
 import { nameInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { NotFoundError } from "./errors";
@@ -222,16 +224,25 @@ export async function getPortions(ctx: MemberCtx, foodId: string): Promise<Porti
 }
 
 /** A food with what is needed to weigh it. */
-export type WeighedFood = FoodView & { portions: Portion[] };
+export type WeighedFood = FoodView & Weighable;
 
 /** The foods with these IDs that the household can see, by ID. */
 export async function getFoods(ctx: MemberCtx, ids: string[]): Promise<Map<string, WeighedFood>> {
   if (ids.length === 0) return new Map();
   const [foods, portions] = await Promise.all([
-    foodViews(ctx).where(and(inArray(food.id, ids), visibleTo(ctx, food.householdId))),
+    db
+      .select({ ...viewFields, sourceId: food.sourceId })
+      .from(food)
+      .leftJoin(foodPref, isPrefOf(ctx))
+      .where(and(inArray(food.id, ids), visibleTo(ctx, food.householdId))),
     portionsOf(ctx, ids),
   ]);
-  return new Map(foods.map((view) => [view.id, { ...view, portions: portions.get(view.id) ?? [] }]));
+  return new Map(
+    foods.map(({ sourceId, ...view }) => [
+      view.id,
+      { ...view, portions: portions.get(view.id) ?? [], canContent: canContentOf(sourceId) },
+    ]),
+  );
 }
 
 async function portionsOf(ctx: MemberCtx, foodIds: string[]): Promise<Map<string, Portion[]>> {
@@ -281,19 +292,17 @@ export async function visibleFood(ctx: MemberCtx, foodId: string, executor: Exec
   return id;
 }
 
-const foodViews = (ctx: MemberCtx) =>
-  db
-    .select({
-      id: food.id,
-      name: sql<string>`coalesce(${foodPref.displayName}, ${food.name})`,
-      section: sql<Section>`coalesce(${foodPref.section}, ${food.section})`,
-      tracking: sql<Tracking>`coalesce(${foodPref.tracking}, ${food.tracking})`,
-      regular: sql<boolean>`coalesce(${foodPref.regular}, false)`,
-      per100g: { kcal: food.kcal, protein: food.protein, fat: food.fat, carbs: food.carbs },
-      ownedByHousehold: sql<boolean>`${food.householdId} is not null`,
-    })
-    .from(food)
-    .leftJoin(foodPref, and(eq(foodPref.foodId, food.id), eq(foodPref.householdId, ctx.householdId)));
+const viewFields = {
+  id: food.id,
+  name: sql<string>`coalesce(${foodPref.displayName}, ${food.name})`,
+  section: sql<Section>`coalesce(${foodPref.section}, ${food.section})`,
+  tracking: sql<Tracking>`coalesce(${foodPref.tracking}, ${food.tracking})`,
+  regular: sql<boolean>`coalesce(${foodPref.regular}, false)`,
+  per100g: { kcal: food.kcal, protein: food.protein, fat: food.fat, carbs: food.carbs },
+  ownedByHousehold: sql<boolean>`${food.householdId} is not null`,
+};
+const isPrefOf = (ctx: MemberCtx) => and(eq(foodPref.foodId, food.id), eq(foodPref.householdId, ctx.householdId));
+const foodViews = (ctx: MemberCtx) => db.select(viewFields).from(food).leftJoin(foodPref, isPrefOf(ctx));
 
 function ownTerms(ctx: MemberCtx, foodId: string, names: string[]): (typeof foodTerm.$inferInsert)[] {
   // A name made only of words such as "roh" has no term, but can still be typed.
