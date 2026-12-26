@@ -558,7 +558,7 @@ export const deCH = {
     by: "durch {name}",
     from: "von {address}",
   },
-  /** Until a scan changes the stock, this page only lists the numbers. */
+  /** Packages into the stock, one after the other. */
   scan: {
     title: "Scannen",
     latest: "Zuletzt gescannt",
@@ -578,6 +578,7 @@ export const deCH = {
       includedWithStock: "war schon mitgezählt, im Vorrat: {stock}",
       noneWithStock: "im Vorrat: {stock}",
     },
+    takingBack: "wird zurückgenommen",
     takenBack: "zurückgenommen",
     reopened: "auf der Liste wieder offen",
     act: "{action}: {name}",

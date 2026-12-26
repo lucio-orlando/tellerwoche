@@ -553,6 +553,7 @@ export const en: Messages = {
       includedWithStock: "already counted, in stock: {stock}",
       noneWithStock: "in stock: {stock}",
     },
+    takingBack: "being taken back",
     takenBack: "taken back",
     reopened: "open on the list again",
     act: "{action}: {name}",

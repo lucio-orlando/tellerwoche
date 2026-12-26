@@ -563,6 +563,7 @@ export const es: Messages = {
       includedWithStock: "ya estaba contado, en la despensa: {stock}",
       noneWithStock: "en la despensa: {stock}",
     },
+    takingBack: "deshaciendo",
     takenBack: "deshecho",
     reopened: "otra vez pendiente en la lista",
     act: "{action}: {name}",

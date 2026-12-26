@@ -10,12 +10,11 @@ import { ProductCredit } from "@/ui/product-credit";
 import { LinkSheet } from "./link-sheet";
 import { ScanLine, lineId } from "./scan-line";
 import { useScans } from "./scan-provider";
-import { failureOf, type ScanEntry, statusOf } from "./scan-store";
+import { failureOf, openAmong, type ScanEntry } from "./scan-store";
 import { useAnnouncements } from "./use-announcements";
 
 /** So long after a line has come in, a finger was still meant for the one that stood there before. */
 const MOVING_MS = 500;
-const DONE = ["waiting", "booked", "takenBack"];
 
 /** Packages into the stock, one after the other. Only what the app does not know needs a word. */
 export function ScanScreen() {
@@ -23,7 +22,9 @@ export function ScanScreen() {
   const { entries, store } = useScans();
   const announcements = useAnnouncements();
   const [assigning, setAssigning] = useState<string | null>(null);
-  const keepFocus = useKeptFocus(entries, assigning !== null);
+  // The package can be booked while its sheet is open, which then closes by itself.
+  const assigned = entries.find(({ id, missing }) => id === assigning && missing) ?? null;
+  const keepFocus = useKeptFocus(entries, assigned !== null);
   const cameInAt = useRef(-MOVING_MS);
   useEffect(() => store.tidy(), [store]);
 
@@ -38,13 +39,13 @@ export function ScanScreen() {
     store.add(code);
   };
   const [latest, ...earlier] = entries;
-  const open = earlier.filter((entry) => !DONE.includes(statusOf(entry)));
-  const done = earlier.filter((entry) => DONE.includes(statusOf(entry)));
+  const open = openAmong(earlier);
+  const done = earlier.filter((entry) => !open.includes(entry));
   const lost = entries.filter((entry) => ["unconfirmed", "signedOut", "otherPerson"].includes(failureOf(entry)?.error ?? ""));
   const line = (entry: ScanEntry) => <ScanLine key={entry.id} entry={entry} onAssign={() => setAssigning(entry.id)} />;
   return (
     <div onFocus={keepFocus} className="grid items-start gap-6 wide:grid-cols-2 wide:gap-8">
-      <Scanner onCode={add} onShopLabel={store.addLabel} isPaused={assigning !== null}>
+      <Scanner onCode={add} onShopLabel={store.addLabel} isPaused={assigned !== null}>
         {latest && (
           <section aria-labelledby="latest-scan" onClickCapture={ignoreMistaps}>
             <h2 id="latest-scan" className="sr-only">
@@ -61,7 +62,7 @@ export function ScanScreen() {
         {open.length > 0 && (
           <section aria-labelledby="open-scans" className="grid gap-3">
             <h2 id="open-scans" className="text-lg">
-              {fill(t.scan.open, { count: open.length })}
+              {fill(t.scan.open, { count: openAmong(entries).length })}
             </h2>
             {lost.length > 1 && (
               <Button variant="secondary" onClick={() => lost.forEach(({ id }) => store.retry(id))}>
@@ -86,7 +87,7 @@ export function ScanScreen() {
           <ProductCredit text={t.productSource.text} />
         </div>
       </div>
-      <LinkSheet entry={entries.find(({ id, missing }) => id === assigning && missing) ?? null} onClose={() => setAssigning(null)} />
+      <LinkSheet entry={assigned} onClose={() => setAssigning(null)} />
       <div role="status" aria-atomic="false" className="sr-only">
         {announcements.map(({ id, text }) => (
           <p key={id}>{text}</p>

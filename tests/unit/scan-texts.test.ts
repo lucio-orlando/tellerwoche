@@ -85,3 +85,10 @@ test("a failure says what is not sure, and of which package", () => {
   expect(new Set([first, more, back, never, signedOut]).size).toBe(5);
   expect(titleOf(entryOf(), i18n.t)).toBe(CODE);
 });
+
+test("a package that is being taken back does not look as if it were still there", () => {
+  const entry = bookedOf("ticked", { packages: [{ ...packageOf("ticked"), doing: "takingBack" }] });
+  expect(detailsOf(entry, stock, i18n)).toEqual({ amount: null, food: null, effect: "wird zurückgenommen …" });
+  expect(spoken(entry)).toBe("Basmati, wird zurückgenommen …");
+  expect(detailsOf(bookedOf("ticked", { packages: [] }), stock, i18n)).toMatchObject({ amount: null, food: null });
+});

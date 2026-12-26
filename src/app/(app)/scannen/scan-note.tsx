@@ -5,14 +5,14 @@ import { usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import { plural } from "@/i18n/format";
 import { useScans } from "./scan-provider";
-import { statusOf } from "./scan-store";
+import { openAmong } from "./scan-store";
 
 /** Says on every other page that scans are not in the stock yet, right above the navigation of a phone. */
 export function ScanNote() {
   const { t, locale } = useI18n();
   const { entries } = useScans();
   const path = usePathname();
-  const count = entries.filter((entry) => ["open", "failed"].includes(statusOf(entry))).length;
+  const count = openAmong(entries).length;
   const isShown = count > 0 && path !== "/scannen";
   return (
     // Always there, so that screen readers notice what appears in it.

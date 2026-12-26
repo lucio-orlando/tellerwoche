@@ -9,7 +9,7 @@ import { Button, buttonClass } from "@/ui/button";
 import { Stepper } from "@/ui/stepper";
 import { useStock } from "../vorrat/stock-provider";
 import { useScans } from "./scan-provider";
-import { canDismiss, countOf, failureOf, isBusy, type ScanEntry, type ScanStatus, statusOf } from "./scan-store";
+import { canDismiss, countOf, failureOf, isBusy, openAmong, type ScanEntry, type ScanStatus, statusOf } from "./scan-store";
 import { detailsOf, titleOf, troubleOf } from "./scan-texts";
 
 /** `Pantry` then puts the focus into its search. */
@@ -19,6 +19,7 @@ export const lineId = (entryId: string) => `scan-${entryId}`;
 const LOOKS: Record<ScanStatus, { Icon: LucideIcon; sign: string; card: string }> = {
   waiting: { Icon: Hourglass, sign: "text-muted", card: "border-rim bg-surface" },
   booked: { Icon: Check, sign: "text-success", card: "border-rim bg-surface" },
+  takingBack: { Icon: Undo2, sign: "text-muted", card: "border-rim bg-surface" },
   takenBack: { Icon: Undo2, sign: "text-muted", card: "border-rim bg-surface" },
   open: { Icon: CircleHelp, sign: "text-enamel", card: "border-enamel bg-enamel-soft" },
   label: { Icon: Tag, sign: "text-enamel", card: "border-enamel bg-enamel-soft" },
@@ -43,7 +44,7 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
   const { Icon, sign, card } = LOOKS[status];
   const title = titleOf(entry, t);
   const details = entry.booked && detailsOf(entry, answers.get(entry.booked.food.id), i18n);
-  const isDone = status === "booked" || status === "takenBack";
+  const isOpenStill = openAmong([entry]).length > 0;
   const isFoldable = status === "booked" && !isLatest;
   // Long names of strangers would fill the screen, and with large text the words would not fit.
   const size = isLatest && title.length <= 24 ? "text-lg @min-[15rem]:text-xl" : "text-lg";
@@ -54,23 +55,26 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
       tabIndex={-1}
       className={`@container rounded-card border-2 px-4 py-3 ${isLatest ? "animate-rise" : ""} ${card}`}
     >
-      <div className="flex items-start gap-3">
+      {/* With large text, the sign and the arrow share a row, and the name below has the full width for itself. */}
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
         <Icon className={`mt-0.5 shrink-0 ${isLatest ? "size-7" : "size-6"} ${sign}`} strokeWidth={status === "booked" ? 3 : 2} aria-hidden="true" />
-        <div className="min-w-0 grow">
+        <div className="order-last min-w-0 grow basis-full @min-[15rem]:order-none @min-[15rem]:basis-0">
           <h3 className={`font-bold [font-stretch:80%] ${size} ${status === "takenBack" ? "text-muted line-through" : ""}`}>{title}</h3>
-          {status === "waiting" && <p className={`text-muted ${isLatest ? "text-lg" : ""}`}>{t.scan.waiting} …</p>}
+          {!details && !isOpenStill && (
+            <p className={`text-muted ${isLatest ? "text-lg" : ""}`}>{status === "takingBack" ? t.scan.takingBack : t.scan.waiting} …</p>
+          )}
           {details && (
             <p className={isLatest ? "text-lg" : ""}>
-              {status !== "takenBack" && details.amount && <strong className="font-semibold">{withoutBreaks(details.amount)}, </strong>}
+              {details.amount && <strong className="font-semibold">{withoutBreaks(details.amount)}, </strong>}
               {withoutBreaks(details.effect)}
             </p>
           )}
-          {details?.food && status !== "takenBack" && (
+          {details?.food && (
             <p className="text-sm text-muted">
               <FoodName text={t.scan.countsAs} food={details.food} />
             </p>
           )}
-          {!isDone && status !== "waiting" && <p className="text-pretty">{troubleOf(entry, i18n)}</p>}
+          {isOpenStill && <p className="text-pretty">{troubleOf(entry, i18n)}</p>}
         </div>
         {isFoldable && (
           <button
@@ -78,14 +82,14 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
             aria-expanded={isOpen}
             aria-label={fill(t.scan.act, { action: t.scan.change, name: title })}
             onClick={() => setIsOpen(!isOpen)}
-            className="group -my-1 -mr-2 grid size-12 shrink-0 place-items-center rounded-control text-enamel hover:bg-enamel-soft"
+            className="group -my-1 -mr-2 ml-auto grid size-12 shrink-0 place-items-center rounded-control text-enamel hover:bg-enamel-soft"
           >
             <ChevronDown className="size-6 transition-transform group-aria-expanded:rotate-180" aria-hidden="true" />
           </button>
         )}
       </div>
       {status === "booked" && (isLatest || isOpen) && <Change entry={entry} name={title} />}
-      {!isDone && status !== "waiting" && <Solve entry={entry} status={status} name={title} onAssign={onAssign} />}
+      {isOpenStill && <Solve entry={entry} status={status} name={title} onAssign={onAssign} />}
     </li>
   );
 }
@@ -117,6 +121,7 @@ function Change({ entry, name }: { entry: ScanEntry; name: string }) {
   return (
     <Actions>
       <Stepper
+        isQuiet
         less={act(t.scan.less)}
         more={act(t.scan.more)}
         value={String(count)}

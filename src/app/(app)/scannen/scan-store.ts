@@ -5,7 +5,7 @@ import type { ListEffect } from "@/server/purchases";
 
 /** Why something did not work. "unconfirmed": nobody knows whether it did. */
 export type ScanError = "unconfirmed" | "signedOut" | "otherPerson" | "conflict" | "notFound" | "refused";
-type Failed = { error: ScanError; code?: Refusal["error"]; fields?: string[] };
+export type Failed = { error: ScanError; code?: Refusal["error"]; fields?: string[] };
 type WithBooked<A> = Exclude<A, Booked> | (Booked & WithStock);
 
 export type ScanResult = WithBooked<ScanAnswer> | Failed;
@@ -33,7 +33,7 @@ type Package = {
   failure: { during: Doing; error: ScanError } | null;
   /** An answer was lost, so it can be booked without anybody knowing. */
   isUnsure: boolean;
-  /** Somebody has taken it back before it was booked. */
+  /** Somebody has taken it back before it was booked, or before anybody knew. It goes as soon as that is known. */
   isUnwanted: boolean;
 };
 
@@ -54,16 +54,18 @@ export type ScanEntry = {
   hasAskedByItself: boolean;
 };
 
-export type ScanStatus = "label" | "waiting" | "open" | "failed" | "booked" | "takenBack";
+export type ScanStatus = "label" | "waiting" | "open" | "failed" | "booked" | "takingBack" | "takenBack";
 
 /** Nobody stands in the kitchen and waits for longer. */
 const SHORT_WAIT_SEC = 60;
 /** What was put away an hour ago is no news any more. */
 const OLD_MS = 3_600_000;
 
-export function statusOf({ code, packages, booked }: ScanEntry): ScanStatus {
+export function statusOf(entry: ScanEntry): ScanStatus {
+  const { code, packages, booked } = entry;
   if (code === null) return "label";
   if (packages.some(({ failure }) => failure)) return "failed";
+  if (packages.length > 0 && countOf(entry) === 0) return "takingBack";
   if (booked) return packages.length > 0 ? "booked" : "takenBack";
   return packages.some(({ doing }) => doing) ? "waiting" : "open";
 }
@@ -79,9 +81,13 @@ export const effectOf = ({ packages }: ScanEntry): ListEffect =>
 
 export const isBusy = ({ packages }: ScanEntry): boolean => packages.some(({ doing }) => doing);
 export const failureOf = ({ packages }: ScanEntry) => packages.find(({ failure }) => failure)?.failure ?? null;
-/** If taking back got no answer, the package can be gone, and must not stand there as if it were not. */
+/** If taking back got no answer, the package can be gone or not, and the line must not say either. */
 export const canDismiss = ({ packages }: ScanEntry): boolean =>
-  packages.every(({ isBooked, failure }) => !(isBooked && failure?.error === "unconfirmed"));
+  packages.every(({ failure }) => !(failure?.during === "takingBack" && failure.error === "unconfirmed"));
+
+/** The scans that still need somebody. */
+export const openAmong = (entries: readonly ScanEntry[]): ScanEntry[] =>
+  entries.filter((entry) => ["open", "failed", "label"].includes(statusOf(entry)));
 
 /** Whether something would be lost with the page. */
 export const hasUnfinished = (entries: readonly ScanEntry[]): boolean =>
@@ -98,6 +104,8 @@ export function createScanStore(server: ScanServer) {
   const listeners = new Set<() => void>();
   const stockListeners = new Set<(stock: PantryDetails) => void>();
   const queue: string[] = [];
+  /** The codes that were booked since the last scan was sent, whose answer may not know of them yet. */
+  const justBooked = new Set<string>();
   let isSending = false;
 
   const set = (next: readonly ScanEntry[]) => {
@@ -134,13 +142,32 @@ export function createScanStore(server: ScanServer) {
   async function sendAll() {
     if (isSending) return;
     isSending = true;
-    for (let opId = queue.shift(); opId; opId = queue.shift()) {
-      const found = locate(opId);
-      if (!found || found.one.doing !== "booking") continue;
-      if (found.one.isUnwanted && !found.one.isUnsure) drop(opId);
-      else receive(opId, await server.scan(opId, found.entry.code!));
+    try {
+      for (let opId = queue.shift(); opId; opId = queue.shift()) {
+        const found = locate(opId);
+        if (!found || found.one.doing !== "booking") continue;
+        if (found.one.isUnwanted && !found.one.isUnsure) drop(opId);
+        else await send(opId, found.entry.code!);
+      }
+    } finally {
+      isSending = false;
     }
-    isSending = false;
+  }
+
+  async function send(opId: string, code: string) {
+    justBooked.clear();
+    try {
+      receive(opId, await server.scan(opId, code));
+    } catch {
+      // What cannot be read is no answer.
+      fail(opId, "booking", "unconfirmed");
+    }
+    if (justBooked.has(code)) lookUpAgain(code);
+  }
+
+  /** Once the household has said what a product is, nobody has to say it again for the next package. */
+  function lookUpAgain(code: string) {
+    for (const entry of entries) if (entry.code === code && entry.missing && !isBusy(entry)) retry(entry);
   }
 
   function receive(opId: string, answer: ScanResult | LinkResult) {
@@ -149,8 +176,8 @@ export function createScanStore(server: ScanServer) {
     if (!found || (found.one.isBooked && !("scanId" in answer))) return;
     if ("error" in answer) return fail(opId, "booking", answer.error);
     if (answer.result === "booked") return receiveBooked(opId, answer);
-    if (answer.result === "shop_label" || answer.result === "no_values") return updatePackage(opId, { doing: null });
     if (found.one.isUnwanted) return drop(opId);
+    if (answer.result === "shop_label" || answer.result === "no_values") return updatePackage(opId, { doing: null });
     if (found.entry.booked) split(opId);
     updatePackage(opId, { doing: null, isUnsure: false }, { missing: answer });
     if (answer.result === "not_reached") plan(opId, answer.reason, answer.retryAfterSec);
@@ -162,16 +189,22 @@ export function createScanStore(server: ScanServer) {
     const { entry, one } = locate(opId)!;
     updatePackage(
       opId,
-      { isBooked: true, list: booked.list, doing: null, failure: null, isUnsure: false },
+      { isBooked: true, list: booked.list, doing: null, failure: null, isUnsure: false, isUnwanted: false },
       { booked, missing: null, askAgain: null, hasTicked: entry.hasTicked || booked.list === "ticked" },
     );
     tellStock(stock);
     if (one.isUnwanted) void sendBack(opId);
+    justBooked.add(entry.code!);
+    lookUpAgain(entry.code!);
   }
 
-  function fail(opId: string, during: Doing, error: ScanError) {
-    const isUnsure = error === "unconfirmed" || locate(opId)!.one.isUnsure;
-    updatePackage(opId, { doing: null, failure: { during, error }, isUnsure });
+  function fail(opId: string, doing: Doing, error: ScanError) {
+    const one = locate(opId)?.one;
+    if (!one) return;
+    // Refused, it is not booked, and nothing has to be taken back.
+    if (one.isUnwanted && ["refused", "conflict", "notFound"].includes(error)) return drop(opId);
+    const during = one.isUnwanted ? "takingBack" : doing;
+    updatePackage(opId, { doing: null, failure: { during, error }, isUnsure: error === "unconfirmed" || one.isUnsure });
   }
 
   /** The household has changed what is in it since the first package of the line. */
@@ -198,12 +231,24 @@ export function createScanStore(server: ScanServer) {
     const found = locate(opId);
     if (!found) return;
     updatePackage(opId, { doing: "takingBack", failure: null });
-    const answer = await server.takeBack(opId, found.entry.booked?.food.id ?? null);
-    // It was never booked, or somebody else was faster.
-    if ("error" in answer && answer.error !== "notFound") return fail(opId, "takingBack", answer.error);
-    drop(opId);
-    if ("stock" in answer) tellStock(answer.stock);
+    try {
+      const answer = await server.takeBack(opId, found.entry.booked?.food.id ?? null);
+      // Not found, somebody else was faster.
+      if ("error" in answer && answer.error !== "notFound") return fail(opId, "takingBack", answer.error);
+      drop(opId);
+      if ("stock" in answer) tellStock(answer.stock);
+    } catch {
+      fail(opId, "takingBack", "unconfirmed");
+    }
   }
+
+  function sendAgain({ opId, isBooked, failure }: Package) {
+    if (isBooked && failure?.during === "takingBack") void sendBack(opId);
+    else book(opId);
+  }
+
+  /** Sends again what has failed, or asks again what the package is. */
+  const retry = ({ packages }: ScanEntry) => packages.filter(({ doing, failure, isBooked }) => !doing && (failure || !isBooked)).forEach(sendAgain);
 
   function giveUp({ opId, doing, isBooked }: Package) {
     if (doing === "booking") updatePackage(opId, { isUnwanted: true });
@@ -244,29 +289,30 @@ export function createScanStore(server: ScanServer) {
     /** All packages of the line. */
     takeBack: (id: string) => find(id)?.packages.forEach(giveUp),
     link: async (id: string, link: Link): Promise<LinkResult> => {
-      const answer = await server.link(id, link);
-      if (!("error" in answer)) receive(id, answer);
+      let answer: LinkResult;
+      try {
+        answer = await server.link(id, link);
+        if (!("error" in answer)) receive(id, answer);
+      } catch {
+        answer = { error: "unconfirmed" };
+      }
       // The sheet says so itself, and the question stays.
-      else if (answer.error === "unconfirmed") updatePackage(id, { isUnsure: true });
+      if ("error" in answer && answer.error === "unconfirmed") updatePackage(id, { isUnsure: true });
       return answer;
     },
-    /** Sends again what has failed, or asks again what the package is. */
     retry: (id: string) => {
-      for (const { opId, doing, failure, isBooked } of find(id)?.packages ?? []) {
-        if (doing || (isBooked && !failure)) continue;
-        if (failure?.during === "takingBack") void sendBack(opId);
-        else book(opId);
-      }
+      const entry = find(id);
+      if (entry) retry(entry);
     },
     /** Everything that got no answer, as soon as there is a connection again. */
     retryLost: () => {
-      for (const { opId, failure } of entries.toReversed().flatMap(({ packages }) => packages)) {
-        if (failure?.error !== "unconfirmed") continue;
-        if (failure.during === "takingBack") void sendBack(opId);
-        else book(opId);
-      }
+      const packages = entries.toReversed().flatMap((entry) => entry.packages);
+      packages.filter(({ failure }) => failure?.error === "unconfirmed").forEach(sendAgain);
     },
-    /** Leaves it at what is there. What can be booked without anybody knowing is taken back for that. */
+    /**
+     * Leaves it at what is there. What can be booked without anybody knowing is sent once more and then taken back,
+     * as the first request can still arrive, but only counts if the server has not seen its ID yet.
+     */
     dismiss: (id: string) => {
       const entry = find(id);
       if (!entry || !canDismiss(entry)) return;
@@ -274,8 +320,10 @@ export function createScanStore(server: ScanServer) {
       for (const { opId, isBooked, isUnsure, doing } of entry.packages) {
         if (doing) continue;
         if (isBooked) updatePackage(opId, { failure: null });
-        else if (isUnsure) void sendBack(opId);
-        else drop(opId);
+        else if (isUnsure) {
+          updatePackage(opId, { isUnwanted: true });
+          book(opId);
+        } else drop(opId);
       }
     },
     /** Removes what is done and long ago. */

@@ -1,9 +1,7 @@
 import type { Refusal } from "@/app/api/scan/handle";
 import { patiently } from "@/client/patiently";
 import { PERSON_HEADER } from "@/person-header";
-import type { ScanError, ScanServer } from "./scan-store";
-
-type Failed = { error: ScanError; code?: Refusal["error"]; fields?: string[] };
+import type { Failed, ScanServer } from "./scan-store";
 
 /** Scans for this person. If somebody else has signed in meanwhile, the server refuses. Failures are answers too. */
 export function scanServerFor(personId: string): ScanServer {

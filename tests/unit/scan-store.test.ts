@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
-  countOf, createScanStore, effectOf, hasUnfinished, type LinkResult, type ScanResult, type ScanStore, statusOf, type TakeBackResult,
+  canDismiss, countOf, createScanStore, effectOf, failureOf, hasUnfinished, type LinkResult, openAmong, type ScanResult, type ScanStore,
+  statusOf, type TakeBackResult,
 } from "@/app/(app)/scannen/scan-store";
 import type { PantryDetails } from "@/server/pantry";
 import type { ListEffect } from "@/server/purchases";
@@ -178,12 +179,17 @@ describe("one more and one less", () => {
     const more = next("scan");
     await more.answer({ error: "unconfirmed" });
     expect(lines()).toEqual([`${RICE} failed 1`]);
-    // Nobody knows whether it was booked, so it has to be taken back.
+    // Nobody knows whether it was booked, or still will be. Once it is for sure, it can be taken back.
     store.dismiss(id);
+    expect(lines()).toEqual([`${RICE} booked 1`]);
+    const again = next("scan");
+    expect(again.opId).toBe(more.opId);
+    await again.answer(booked(more.opId));
     const undo = next("takeBack");
     expect(undo.opId).toBe(more.opId);
-    await undo.answer({ error: "notFound" });
+    await undo.answer({});
     expect(lines()).toEqual([`${RICE} booked 1`]);
+    expect(requests).toEqual([]);
   });
 
   test("of a product that is another one by now stands on a line of its own", async () => {
@@ -208,6 +214,7 @@ describe("taking back", () => {
     store.takeBack(id);
     store.takeBack(id);
     expect(requests).toHaveLength(2);
+    expect(lines()).toEqual([`${RICE} takingBack 0`]);
     await next("takeBack").answer({});
     // Somebody else was faster.
     await next("takeBack").answer({ error: "notFound" });
@@ -290,14 +297,93 @@ describe("a new product", () => {
     store.dismiss(entry().id);
     expect([lines(), requests]).toEqual([[], []]);
 
+    // The first request can still arrive. After this one it changes nothing any more.
     store.add(OATS);
+    const lost = next("scan");
+    await lost.answer({ error: "unconfirmed" });
+    store.dismiss(entry().id);
+    expect(lines()).toEqual([`${OATS} takingBack 0`]);
+    const again = next("scan");
+    expect(again.opId).toBe(lost.opId);
+    await again.answer(booked(lost.opId));
+    expect(lines()).toEqual([`${OATS} takingBack 0`]);
+    const undo = next("takeBack");
+    expect(undo.opId).toBe(lost.opId);
+    await undo.answer({});
+    expect(lines()).toEqual([`${OATS} takenBack 0`]);
+  });
+
+  test("that is left out and was never booked goes without a trace", async () => {
+    for (const answer of [needsFood(OATS), { error: "refused" as const }]) {
+      store.add(OATS);
+      await next("scan").answer({ error: "unconfirmed" });
+      store.dismiss(entry().id);
+      await next("scan").answer(answer);
+      expect([lines(), requests]).toEqual([[], []]);
+    }
+  });
+
+  test("that is left out without an answer does not count when it is tried again", async () => {
+    store.add(OATS);
+    const { opId, answer } = next("scan");
+    await answer({ error: "unconfirmed" });
+    store.dismiss(entry().id);
     await next("scan").answer({ error: "unconfirmed" });
-    store.dismiss(entry().id);
-    await next("takeBack").answer({ error: "unconfirmed" });
     expect(lines()).toEqual([`${OATS} failed 0`]);
+    expect(failureOf(entry())).toEqual({ during: "takingBack", error: "unconfirmed" });
+    expect(canDismiss(entry())).toBe(false);
+    store.retryLost();
+    await next("scan").answer(booked(opId));
+    await next("takeBack").answer({ error: "conflict" });
+    // It is there and cannot go any more, and has to count then.
     store.dismiss(entry().id);
-    await next("takeBack").answer({ error: "notFound" });
-    expect(lines()).toEqual([]);
+    expect(lines()).toEqual([`${OATS} booked 1`]);
+  });
+
+  test("is explained once, however many packages of it wait", async () => {
+    for (const code of [OATS, OATS, RICE]) {
+      store.add(code);
+      await next("scan").answer(needsFood(code));
+    }
+    store.add(OATS);
+    const [, , second, first] = store.getEntries();
+    const late = next("scan");
+    void store.link(first!.id, LINK);
+    await next("link").answer(booked(first!.id));
+    expect(lines()).toEqual([`${OATS} waiting 1`, `${RICE} open 1`, `${OATS} waiting 1`, `${OATS} booked 1`]);
+    // It was looked up before anybody had said what it is.
+    await late.answer(needsFood(OATS));
+    const again = next("scan");
+    expect(again.opId).toBe(second!.id);
+    await again.answer(booked(second!.id));
+    const last = next("scan");
+    expect(last.opId).toBe(late.opId);
+    // If the product is gone again by now, that is no reason to ask for ever.
+    await last.answer(needsFood(OATS));
+    expect(requests).toEqual([]);
+    expect(lines()).toEqual([`${OATS} open 1`, `${RICE} open 1`, `${OATS} booked 1`, `${OATS} booked 1`]);
+  });
+});
+
+describe("an answer that cannot be read", () => {
+  test("is none, and does not hold up the next one", async () => {
+    store.add(RICE);
+    store.add(OATS);
+    await next("scan").answer(null as unknown as ScanResult);
+    await next("scan").answer(needsFood(OATS));
+    expect(lines()).toEqual([`${OATS} open 1`, `${RICE} failed 0`]);
+    expect(failureOf(entry(1))).toEqual({ during: "booking", error: "unconfirmed" });
+    const linking = store.link(entry().id, LINK);
+    await next("link").answer(null as unknown as LinkResult);
+    expect(await linking).toEqual({ error: "unconfirmed" });
+  });
+
+  test("leaves open whether a package is taken back", async () => {
+    const id = await scanned();
+    store.takeBack(id);
+    await next("takeBack").answer(null as unknown as TakeBackResult);
+    expect(lines()).toEqual([`${RICE} failed 1`]);
+    expect(failureOf(entry())).toEqual({ during: "takingBack", error: "unconfirmed" });
   });
 });
 
@@ -358,6 +444,17 @@ test("what was lost is sent again when the connection is back, and nothing else"
   store.retryLost();
   expect(requests).toHaveLength(1);
   expect(lines()).toEqual([`${OATS} open 1`, `${RICE} failed 0`, `${RICE} waiting 1`]);
+});
+
+test("what still needs somebody is the same everywhere", async () => {
+  await scanned();
+  store.add(OATS);
+  await next("scan").answer(needsFood(OATS));
+  store.add(RICE);
+  await next("scan").answer({ error: "unconfirmed" });
+  store.addLabel();
+  store.add(OATS);
+  expect(openAmong(store.getEntries()).map(statusOf)).toEqual(["label", "failed", "open"]);
 });
 
 test("what is done and long ago goes, and what is open stays", async () => {

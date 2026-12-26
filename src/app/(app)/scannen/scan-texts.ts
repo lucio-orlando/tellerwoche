@@ -3,7 +3,7 @@ import { fill, plural } from "@/i18n/format";
 import type { Messages } from "@/messages";
 import type { PantryDetails } from "@/server/pantry";
 import { amountText, stockText } from "../vorrat/pantry-data";
-import { countOf, effectOf, failureOf, type ScanEntry, statusOf } from "./scan-store";
+import { countOf, effectOf, failureOf, openAmong, type ScanEntry, statusOf } from "./scan-store";
 
 /** What the line is about. Names of products come from strangers or from the household, and are only ever text. */
 export function titleOf({ booked, missing, code }: ScanEntry, t: Messages): string {
@@ -26,13 +26,16 @@ type Details = {
 export function detailsOf(entry: ScanEntry, stock: PantryDetails | undefined, i18n: I18n): Details {
   const { t, locale } = i18n;
   const { grams, food, product } = entry.booked!;
+  const status = statusOf(entry);
+  if (status === "takingBack") return { amount: null, food: null, effect: `${t.scan.takingBack} …` };
+  if (status === "takenBack") return { amount: null, food: null, effect: takenBackText(entry, t) };
   const count = countOf(entry);
   const weight = grams === null ? null : amountText(grams, { gramsPerPiece: null }, i18n);
   const several = weight ? fill(t.scan.times, { count, amount: weight }) : plural(t.scan.packages, count, locale);
   return {
     amount: count > 1 ? several : weight,
     food: food.name === product.name ? null : food.name,
-    effect: statusOf(entry) === "takenBack" ? takenBackText(entry, t) : effectText(entry, stock, i18n),
+    effect: effectText(entry, stock, i18n),
   };
 }
 
@@ -71,7 +74,8 @@ export function announce(entry: ScanEntry, stock: PantryDetails | undefined, i18
   const status = statusOf(entry);
   const title = titleOf(entry, i18n.t);
   if (status === "waiting") return i18n.t.scanner.counted;
-  if (status !== "booked" && status !== "takenBack") return `${title}. ${troubleOf(entry, i18n)}`;
+  if (openAmong([entry]).length > 0) return `${title}. ${troubleOf(entry, i18n)}`;
+  if (!entry.booked) return `${title}, ${i18n.t.scan.takingBack} …`;
   const { amount, effect } = detailsOf(entry, stock, i18n);
-  return [title, status === "booked" && amount, effect].filter(Boolean).join(", ");
+  return [title, amount, effect].filter(Boolean).join(", ");
 }
