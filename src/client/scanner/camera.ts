@@ -49,3 +49,12 @@ export async function openCamera(signal: AbortSignal): Promise<Camera> {
 /** The types of the browser do not know the light yet, and older browsers have no list of abilities. */
 const hasLight = (track: MediaStreamTrack) =>
   (track.getCapabilities?.() as { torch?: boolean } | undefined)?.torch === true;
+
+/** Whether the browser says that it need not ask. Not all of them tell. */
+export async function isCameraAllowed(): Promise<boolean> {
+  try {
+    return (await navigator.permissions.query({ name: "camera" })).state === "granted";
+  } catch {
+    return false;
+  }
+}
