@@ -8,10 +8,10 @@ import type { TERM_USES } from "./schema/foods";
 /** The content of data/foods.json, made by scripts/build-foods.ts. */
 export type FoodData = { source: { title: string; version: string; publisher: string; url: string }; foods: SeedFood[] };
 export type SeedFood = {
-  /** The source's own ID. */
+  /** The source's own ID, or a number below 0 for our own additions. */
   id: number;
   name: string;
-  sourceName: string;
+  sourceName: string | null;
   section: Section;
   tracking: Tracking;
   per100g: Macros;

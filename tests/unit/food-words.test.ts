@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { candidatesOf, mainWordsOf, plainWords, searchWordsOf, termOf, wordingOf } from "@/domain/food-words";
+import { candidatesOf, mainWordsOf, plainWords, searchWordsOf, termOf, withoutUmlauts, wordingOf } from "@/domain/food-words";
 
 const wholes = (name: string) => candidatesOf(name).filter(({ whole }) => whole).map(({ term }) => term);
 const parts = (name: string) => candidatesOf(name).filter(({ whole }) => !whole).map(({ term }) => term);
@@ -30,7 +30,9 @@ describe("words", () => {
 describe("terms", () => {
   test.each([
     ["Zwiebel, roh", "zwiebel"],
-    ["Reis poliert, trocken", "reis poliert"],
+    ["Reis poliert, trocken", "reis poliert getrocknet"],
+    ["trockene Tomaten", "tomaten getrocknet"],
+    ["gruene Bohnen, geroestet", "bohnen geröstet grün"],
     ["Erbse, grün, roh", "erbse grün"],
     ["grüne Erbse", "erbse grün"],
     ["Tomate, getrocknet", "tomate getrocknet"],
@@ -83,6 +85,25 @@ describe("candidates", () => {
     expect(wholes("Erdnussbutter")).not.toContain("butter");
   });
 
+  test("what is fresh is looked up as such first, as some foods are only known dried or in oil", () => {
+    const terms = wholes("grosse frische Datteln");
+    expect(terms).toEqual(expect.arrayContaining(["dattel frisch", "dattel"]));
+    expect(terms.indexOf("dattel frisch")).toBeLessThan(terms.indexOf("dattel"));
+  });
+
+  test("dry is not left out, as a dried food is another one", () => {
+    expect(wholes("trockene Tomaten")).toContain("tomate getrocknet");
+    expect(wholes("trockene Tomaten")).not.toContain("tomate");
+    expect(parts("trockene Tomaten")).toContain("tomate");
+  });
+
+  test.each([
+    ["Rueebli", "Rüebli"], ["Ruebli", "Rübli"], ["Kaese", "Käse"], ["Kase", "Käse"], ["Oel", "Öl"],
+    ["Nuesslisalat", "Nüsslisalat"], ["Nusslisalat", "Nüsslisalat"], ["Sossen-Pulver", "Sossen-Pulver"],
+  ])("%s and %s meet in the spelling without umlauts", (typed, stored) => {
+    expect(wholes(typed)).toContain(withoutUmlauts(termOf(stored)));
+  });
+
   test("nothing comes from nothing", () => {
     for (const name of ["", " ", "!?", "roh", "frisch"]) expect(candidatesOf(name)).toEqual([]);
   });
@@ -103,12 +124,14 @@ test("other spellings are compared by the main words only", () => {
 });
 
 describe("words being typed", () => {
-  test("lose their endings and what goes without saying", () => {
-    expect(searchWordsOf("grüne Erb")).toEqual(["grün", "erb"]);
-    expect(searchWordsOf("rohe Zwie")).toEqual(["zwie"]);
+  test("may lose their endings and umlauts, and what goes without saying", () => {
+    expect(searchWordsOf("grüne Erb")).toEqual([["grün", "grüne", "grune"], ["erb"]]);
+    expect(searchWordsOf("rohe Zwie")).toEqual([["zwie"]]);
+    expect(searchWordsOf("oel")).toEqual([["oel", "ol"]]);
   });
 
   test("keep the last word, which may go on", () => {
-    expect(searchWordsOf("roh")).toEqual(["roh"]);
+    expect(searchWordsOf("roh")).toEqual([["roh"]]);
+    expect(searchWordsOf("trocken")).toEqual([["getrocknet", "trocken"]]);
   });
 });

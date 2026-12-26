@@ -68,11 +68,16 @@ describe("matching", () => {
     ["Zuchetti", "Zucchetti", "fuzzy"],
     ["Mozarella", "Mozzarella", "fuzzy"],
     ["Rosmarien", "Rosmarin", "fuzzy"],
+    ["Rueebli", "Karotte", "exact"],
+    ["trockene Tomaten", "Tomate, getrocknet", "exact"],
+    ["trockene Steinpilze", "Steinpilz", "fuzzy"],
+    ["Borlotti-Bohnen", "Bohnen, gekocht", "fuzzy"],
+    ["Pfeffer", "Pfeffer", "exact"],
   ])("%s is %s, %s", async (name, expected, confidence) => {
     expect(await answer(home, name)).toEqual([expected, confidence]);
   });
 
-  test.each(["xyzabc", "", "  ", "%", "_", "Pfeffer", "Backpapier"])("%j matches nothing", async (name) => {
+  test.each(["xyzabc", "", "  ", "%", "_", "Backpapier", "Amaretto", "Meerrettich", "Couscous"])("%j matches nothing", async (name) => {
     expect(await matchFood(home, name)).toBeNull();
   });
 
@@ -138,6 +143,18 @@ describe("searching", () => {
     expect((await namesOf(home, "Ei"))[0]).toBe("Ei");
     expect(await namesOf(home, "grüne erb")).toContain("Erbse, grün");
     expect(await namesOf(home, "roh")).toContain("Rohschinken");
+  });
+
+  test("reads short ends of words and keyboards without umlauts", async () => {
+    for (const query of ["öl", "oel"]) {
+      expect(await namesOf(home, query, 50), query).toEqual(expect.arrayContaining(["Olivenöl", "Sonnenblumenöl", "Rapsöl"]));
+    }
+    expect(await namesOf(home, "rueeb")).toContain("Karotte");
+    expect(await namesOf(home, "kaes", 50)).toContain("Hart- und Halbhartkäse");
+    expect(await namesOf(home, "gruene erb")).toContain("Erbse, grün");
+    expect(await namesOf(home, "trocken", 50)).toContain("Trockenfleisch");
+    expect((await namesOf(home, "tomaten trocken"))[0]).toBe("Tomate, getrocknet");
+    expect(await namesOf(home, "couscous")).toContain("Couscous-Körner, gekocht");
   });
 
   test("gives each food once and no more than asked for", async () => {

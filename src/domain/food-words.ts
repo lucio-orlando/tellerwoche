@@ -7,30 +7,46 @@ const MAX_LENGTH = 200;
 const MAX_WORDS = 8;
 const MAX_WORD_LENGTH = 40;
 
-/** Foods are bought raw and dry, so the source's words for that say nothing new. */
-const IMPLIED = new Set(["roh", "trocken"]);
+/** Foods are bought raw, so the source's word for that says nothing new. */
+const IMPLIED = ["roh"];
+
+/** Leaves most foods the same, but not those that are only known dried or in oil. */
+const FRESH = "frisch";
 
 /** Words that leave the food and its values the same. */
-const NEUTRAL = new Set([
-  "frisch", "bio", "gross", "mittelgross", "klein", "reif", "kalt", "warm", "lauwarm", "heiss", "weich",
+const NEUTRAL = [
+  FRESH, "bio", "gross", "mittelgross", "klein", "reif", "kalt", "warm", "lauwarm", "heiss", "weich",
   "extra", "vergine", "nativ", "kaltgepresst",
-]);
+];
 
 /** Words that make it another food, or perhaps another one. */
-const DISTINGUISHING = new Set([
+const DISTINGUISHING = [
   "rot", "grün", "gelb", "weiss", "schwarz", "braun", "hell", "dunkel", "süss", "mager", "ganz", "fein", "grob",
   "gekocht", "gedämpft", "gedünstet", "gebraten", "gebacken", "geschmort", "geröstet", "frittiert", "geräuchert",
   "getrocknet", "gefriergetrocknet", "tiefgekühlt", "konserve", "eingelegt", "abgetropft", "gemahlen", "gehackt",
   "gerieben", "gewürfelt", "geschnitten", "geschält", "ungeschält", "gesalzen", "ungesalzen", "gezuckert", "ungezuckert",
-]);
+];
 
 /** Different words for the same quality. */
 const SAME_QUALITY: Record<string, string> = {
   dose: "konserve", dosen: "konserve", büchse: "konserve", tk: "tiefgekühlt", gefroren: "tiefgekühlt",
-  gedörrt: "getrocknet", dunkle: "dunkel", dunkler: "dunkel", dunkles: "dunkel", dunklen: "dunkel",
+  gedörrt: "getrocknet", trocken: "getrocknet", dunkle: "dunkel", dunkler: "dunkel", dunkles: "dunkel", dunklen: "dunkel",
 };
 
 const ENDINGS = ["", "e", "er", "es", "en", "em"];
+
+/**
+ * As typed on a keyboard without umlauts, with "ue" for "ü" or just "u". Both sides are written this
+ * way before they are compared, so it does not matter that this also shortens the "ue" in "Steuer".
+ */
+export const withoutUmlauts = (text: string) =>
+  text.replace(/ä|ae/g, "a").replace(/ö|oe/g, "o").replace(/ü|ue/g, "u");
+
+const QUALITIES = new Map(
+  [...IMPLIED, ...NEUTRAL, ...DISTINGUISHING].map((word) => [word, word] as const)
+    .concat(Object.entries(SAME_QUALITY))
+    .map(([word, quality]) => [withoutUmlauts(word), quality]),
+);
 
 /** Lower case, without punctuation and accents. Umlauts stay, as "Öl" is no "Ol". */
 function allWords(text: string): string[] {
@@ -65,17 +81,17 @@ function partsOf(text: string): Parts {
   for (const word of words) {
     const quality = qualityOf(word);
     if (quality === undefined) parts.nouns.push(word);
-    else if (!IMPLIED.has(quality)) parts.qualities.push(quality);
+    else if (!IMPLIED.includes(quality)) parts.qualities.push(quality);
   }
   parts.qualities.sort();
   return parts;
 }
 
 function qualityOf(word: string): string | undefined {
-  if (Object.hasOwn(SAME_QUALITY, word)) return SAME_QUALITY[word];
-  return ENDINGS.filter((ending) => word.endsWith(ending))
-    .map((ending) => word.slice(0, word.length - ending.length))
-    .find((stem) => IMPLIED.has(stem) || NEUTRAL.has(stem) || DISTINGUISHING.has(stem));
+  const plain = withoutUmlauts(word);
+  return ENDINGS.filter((ending) => plain.endsWith(ending))
+    .map((ending) => QUALITIES.get(plain.slice(0, plain.length - ending.length)))
+    .find((quality) => quality !== undefined);
 }
 
 const joined = (nouns: string[], qualities: string[]) => [...nouns, ...qualities].join(" ");
@@ -98,11 +114,12 @@ export function candidatesOf(name: string): Candidate[] {
   const { nouns, qualities } = partsOf(name);
   const [first, last] = [nouns[0], nouns.at(-1)];
   if (first === undefined || last === undefined) return [];
-  const telling = qualities.filter((quality) => !NEUTRAL.has(quality));
+  const telling = qualities.filter((quality) => !NEUTRAL.includes(quality));
+  const tellingOrFresh = qualities.filter((quality) => quality === FRESH || !NEUTRAL.includes(quality));
   const before = nouns.slice(0, -1);
   const phrases = singulars(last).map((noun) => [...before, noun]);
 
-  const whole = [qualities, telling].flatMap((some) => phrases.map((phrase) => joined(phrase, some)));
+  const whole = [qualities, tellingOrFresh, telling].flatMap((some) => phrases.map((phrase) => joined(phrase, some)));
   const parts = [
     ...phrases.map((phrase) => joined(phrase, [])),
     // "Poulet-Brust"
@@ -111,31 +128,43 @@ export function candidatesOf(name: string): Candidate[] {
     ...[last, first].flatMap(endsOf),
   ];
   const found = new Map<string, Candidate>();
-  for (const term of whole) if (!found.has(term)) found.set(term, { term, whole: true });
-  for (const term of parts) if (!found.has(term)) found.set(term, { term, whole: false });
+  for (const term of whole.flatMap(spellings)) if (!found.has(term)) found.set(term, { term, whole: true });
+  for (const term of parts.flatMap(spellings)) if (!found.has(term)) found.set(term, { term, whole: false });
   return [...found.values()];
+}
+
+const spellings = (term: string) => [term, withoutUmlauts(term)];
+
+/** The same term in the singular and with its words joined: "Borlotti-Bohnen" and "Borlottibohne". */
+export function formsOf(term: string): string[] {
+  const { nouns, qualities } = partsOf(term);
+  const before = nouns.slice(0, -1);
+  return singulars(nouns.at(-1) ?? "").flatMap((noun) =>
+    [" ", ""].map((space) => joined([[...before, noun].join(space)], qualities)),
+  );
 }
 
 /** The word, and what it could be the plural of, with the longest first: "Kirschen" is from "Kirsche", not "Kirsch". */
 function singulars(word: string): string[] {
-  const stems = ["", "n", "en", "e", "er", "s"]
+  return ["", "n", "en", "e", "er", "s"]
     // Short words would become others: "Eis" is no "Ei", and "Reis" nothing at all.
     .filter((ending) => word.endsWith(ending) && word.length - ending.length >= (ending === "s" ? 4 : ending ? 3 : 1))
     .map((ending) => word.slice(0, word.length - ending.length));
-  return stems.flatMap((stem) => [stem, withoutUmlauts(stem)]);
 }
-
-const withoutUmlauts = (word: string) =>
-  word.replaceAll("ä", "a").replaceAll("ö", "o").replaceAll("ü", "u");
 
 /** What to compare with other spellings if no candidate is known. */
 export const mainWordsOf = (name: string) => partsOf(name).nouns.join(" ");
 
-/** The words of somebody who is still typing. All of them have to be somewhere in the term. */
-export function searchWordsOf(query: string): string[] {
-  const words = plainWords(query).map((word) => qualityOf(word) ?? word);
-  // "roh" may be the beginning of "Rohschinken".
-  return words.filter((word, index) => !IMPLIED.has(word) || index === words.length - 1);
+/**
+ * The words of somebody who is still typing, each with its other spellings. One spelling of every word
+ * has to be somewhere in the term.
+ */
+export function searchWordsOf(query: string): string[][] {
+  const words = plainWords(query);
+  return words
+    // "roh" may be the beginning of "Rohschinken".
+    .filter((word, index) => !IMPLIED.includes(qualityOf(word) ?? "") || index === words.length - 1)
+    .map((word) => [...new Set([qualityOf(word) ?? word, ...spellings(word)])]);
 }
 
 const MIN_END = 4;

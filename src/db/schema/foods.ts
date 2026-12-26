@@ -14,7 +14,7 @@ export const food = pgTable(
   "food",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** The Swiss database's own ID, by which an update finds the food again. See src/db/seed-foods.ts. */
+    /** The Swiss database's own ID, by which an update finds the food again. Our own additions are below 0. */
     sourceId: integer("source_id").unique(),
     householdId: householdId(),
     name: text("name").notNull(),

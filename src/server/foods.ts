@@ -5,7 +5,7 @@ import { db } from "@/db/client";
 import { food, foodName, foodPortion, foodPref, foodTerm } from "@/db/schema/foods";
 import { defaultTracking, type Section, SECTIONS, type Tracking, TRACKINGS } from "@/domain/food";
 import {
-  candidatesOf, mainWordsOf, MAX_WORDING_LENGTH, plainWords, searchWordsOf, termOf, wordingOf,
+  candidatesOf, mainWordsOf, MAX_WORDING_LENGTH, plainWords, searchWordsOf, termOf, withoutUmlauts, wordingOf,
 } from "@/domain/food-words";
 import type { Macros } from "@/domain/nutrition";
 import { MILLILITRES, type Portion, type Unit, UNITS } from "@/domain/units";
@@ -56,13 +56,13 @@ export async function searchFoods(ctx: MemberCtx, query: string, limit = 20): Pr
   const words = searchWordsOf(query);
   if (words.length === 0) return [];
   const { term, use } = foodTerm;
-  const text = words.join(" ");
+  const texts = [...new Set([0, -1].map((spelling) => words.map((word) => word.at(spelling)).join(" ")))];
   const names = textArray(candidatesOf(query).filter(({ whole }) => whole).map((candidate) => candidate.term));
   const rank = sql<number>`case
     when ${term} = any(${names}) then 0
-    when starts_with(${term}, ${text}) then 1
-    when ${and(...words.map(startsWord))} then 2
-    when ${and(...words.map(contains))} then 3
+    when ${or(...texts.map((text) => sql`starts_with(${term}, ${text})`))} then 1
+    when ${and(...words.map((word) => or(...word.map(startsWord))))} then 2
+    when ${containsAll(words)} then 3
     else 4 end`;
   const hit = db
     .selectDistinctOn([foodTerm.foodId], {
@@ -75,7 +75,7 @@ export async function searchFoods(ctx: MemberCtx, query: string, limit = 20): Pr
     .where(
       and(
         visibleTo(ctx, foodTerm.householdId),
-        or(sql`${term} = any(${names})`, and(...words.map(contains)), isSimilar(text)),
+        or(sql`${term} = any(${names})`, containsAll(words), ...texts.map(isSimilar)),
       ),
     )
     .orderBy(foodTerm.foodId, sql`rank`, sql`use_rank`, sql`term_length`)
@@ -88,7 +88,10 @@ export async function searchFoods(ctx: MemberCtx, query: string, limit = 20): Pr
 
 /** The food that a name in a recipe means. The name comes from outside and may be anything. */
 export async function matchFood(ctx: MemberCtx, name: string): Promise<Match> {
-  return (await confirmedMatch(ctx, name)) ?? (await knownMatch(ctx, name)) ?? (await similarMatch(ctx, name));
+  const confirmed = await confirmedMatch(ctx, name);
+  if (confirmed) return confirmed;
+  const known = await knownMatch(ctx, name);
+  return known === undefined ? similarMatch(ctx, name) : known;
 }
 
 async function confirmedMatch(ctx: MemberCtx, name: string): Promise<Match> {
@@ -100,9 +103,10 @@ async function confirmedMatch(ctx: MemberCtx, name: string): Promise<Match> {
   return found ? { ...found, confidence: "confirmed" } : null;
 }
 
-async function knownMatch(ctx: MemberCtx, name: string): Promise<Match> {
+/** Null if the word is known to mean no food that we have, and undefined if nobody knows it. */
+async function knownMatch(ctx: MemberCtx, name: string): Promise<Match | undefined> {
   const candidates = candidatesOf(name);
-  if (candidates.length === 0) return null;
+  if (candidates.length === 0) return undefined;
   const hits = await db
     .select()
     .from(foodTerm)
@@ -110,11 +114,12 @@ async function knownMatch(ctx: MemberCtx, name: string): Promise<Match> {
       and(
         sql`${foodTerm.term} = any(${textArray(candidates.map(({ term }) => term))})`,
         visibleTo(ctx, foodTerm.householdId),
-        isOffered,
       ),
     );
   for (const { term, whole } of candidates) {
-    const all = hits.filter((hit) => hit.term === term);
+    const known = hits.filter((hit) => hit.term === term);
+    const all = known.filter(({ use }) => use !== "search");
+    if (whole && known.length > 0 && all.length === 0) return null;
     const own = all.filter(({ householdId }) => householdId !== null);
     const [first, ...others] = own.length > 0 ? own : all;
     if (first) {
@@ -122,7 +127,7 @@ async function knownMatch(ctx: MemberCtx, name: string): Promise<Match> {
       return { foodId: first.foodId, confidence: isCertain ? "exact" : "fuzzy" };
     }
   }
-  return null;
+  return undefined;
 }
 
 async function similarMatch(ctx: MemberCtx, name: string): Promise<Match> {
@@ -165,7 +170,7 @@ export async function createFood(
       .insert(food)
       .values({ householdId: ctx.householdId, name, section, tracking: defaultTracking(section), ...per100g })
       .returning({ id: food.id });
-    await tx.insert(foodTerm).values(ownTerm(ctx, added!.id, name));
+    await tx.insert(foodTerm).values(ownTerms(ctx, added!.id, [name]));
     return added!.id;
   });
 }
@@ -187,7 +192,7 @@ export async function updateFoodPrefs(
       .onConflictDoUpdate({ target: [foodPref.householdId, foodPref.foodId], set: change });
     if (change.displayName === undefined) return;
     await tx.delete(foodTerm).where(and(eq(foodTerm.foodId, id), eq(foodTerm.householdId, ctx.householdId)));
-    await tx.insert(foodTerm).values(ownTerm(ctx, id, change.displayName));
+    await tx.insert(foodTerm).values(ownTerms(ctx, id, [change.displayName]));
   });
 }
 
@@ -244,13 +249,13 @@ const foodViews = (ctx: MemberCtx) =>
     .from(food)
     .leftJoin(foodPref, and(eq(foodPref.foodId, food.id), eq(foodPref.householdId, ctx.householdId)));
 
-const ownTerm = (ctx: MemberCtx, foodId: string, name: string): typeof foodTerm.$inferInsert => ({
-  foodId,
-  householdId: ctx.householdId,
+function ownTerms(ctx: MemberCtx, foodId: string, names: string[]): (typeof foodTerm.$inferInsert)[] {
   // A name made only of words such as "roh" has no term, but can still be typed.
-  term: termOf(name) || wordingOf(name),
-  use: "same",
-});
+  const terms = names.map((name) => termOf(name) || wordingOf(name));
+  return [...new Set([...terms, ...terms.map(withoutUmlauts)])].map((term) => ({
+    foodId, householdId: ctx.householdId, term, use: "same",
+  }));
+}
 
 /** Shared rows have no household. */
 const visibleTo = (ctx: MemberCtx, householdId: PgColumn) =>
@@ -265,8 +270,13 @@ const isSimilar = (text: string) =>
 // The words consist of letters and digits only, so they hold no signs of a pattern.
 const startsWord = (word: string): SQL =>
   sql`(${foodTerm.term} like ${`${word}%`} or ${foodTerm.term} like ${`% ${word}%`})`;
-/** Fewer than three letters have no use for the index in the middle of a word, and are in every other one. */
-const contains = (word: string): SQL =>
-  word.length < 3 ? startsWord(word) : sql`${foodTerm.term} like ${`%${word}%`}`;
+const endsWord = (word: string): SQL =>
+  sql`(${foodTerm.term} like ${`%${word}`} or ${foodTerm.term} like ${`%${word} %`})`;
+/** In the middle of a word, one or two letters say nothing. Two can be a whole end, as in "Olivenöl". */
+function contains(word: string): SQL | undefined {
+  if (word.length === 1) return startsWord(word);
+  return word.length === 2 ? or(startsWord(word), endsWord(word)) : sql`${foodTerm.term} like ${`%${word}%`}`;
+}
+const containsAll = (words: string[][]) => and(...words.map((word) => or(...word.map(contains))));
 
 const textArray = (texts: string[]) => sql`${sql.param(texts)}::text[]`;

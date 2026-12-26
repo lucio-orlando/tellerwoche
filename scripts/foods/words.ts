@@ -1,4 +1,5 @@
-import { termOf } from "@/domain/food-words";
+import { formsOf, termOf, withoutUmlauts } from "@/domain/food-words";
+import { SPICE_CATEGORY } from "./own-foods";
 import type { SourceFood } from "./read-source";
 
 /** What people decided about single foods, see data/food-words.json. */
@@ -14,6 +15,8 @@ export type Decision = {
   /** Words of the source that mean something else in a recipe, so they only find the food when typing. */
   search?: string[];
   section?: string;
+  /** Why, where that is not obvious. */
+  note?: string;
 };
 export type Decisions = Record<string, Decision>;
 
@@ -66,6 +69,7 @@ export function termsOf(foods: SourceFood[], names: Map<number, string>, decisio
   const claims = foods.flatMap((food) => claimsOf(food, names.get(food.id)!, decisions[food.id]));
   const byTerm = groupBy(claims, (claim) => claim.term);
   assertDecidedOnce(byTerm);
+  assertFormsAgree(byTerm);
   const terms = new Map<number, Terms>(foods.map(({ id }) => [id, {}]));
   for (const [term, all] of byTerm) {
     const kind = CLAIMS.find((one) => all.some((claim) => claim.kind === one))!;
@@ -77,8 +81,47 @@ export function termsOf(foods: SourceFood[], names: Map<number, string>, decisio
       own[term] = food !== winner || kind === "decidedSearch" ? "search" : isCertain ? "same" : "suggest";
     }
   }
+  addQualities(foods, terms);
+  addPlainSpellings(terms);
   return terms;
 }
+
+/** What goes without saying for a food, and what makes it another one, in the way it is kept. */
+function impliedBy({ name, category }: SourceFood): Record<string, TermUse> {
+  // A spice weighs so little that its form makes no difference.
+  if (category === SPICE_CATEGORY) return { getrocknet: "same", gemahlen: "same", gerieben: "same", ganz: "same" };
+  const isDry = /, (?:trocken|getrocknet)\b/.test(name);
+  const isPreserved = isDry || /Konserve|eingelegt|im Öl|im Wasser, abgetropft/.test(name);
+  return { ...(isDry && { getrocknet: "same" }), ...(isPreserved && { frisch: "suggest" }) };
+}
+
+/** "Reis, trocken" is the same as "Reis", but fresh dates are not the dried ones that "Datteln" means. */
+function addQualities(foods: SourceFood[], terms: Map<number, Terms>) {
+  const taken = new Set([...terms.values()].flatMap(offered));
+  for (const food of foods) {
+    const own = terms.get(food.id)!;
+    for (const term of offered(own)) {
+      for (const [quality, use] of Object.entries(impliedBy(food))) {
+        const more = termOf(`${term} ${quality}`);
+        if (!taken.has(more) && !/getrocknet|frisch/.test(term)) own[more] = own[term] === "same" ? use : "suggest";
+      }
+    }
+  }
+}
+
+/** Every term once more as it is typed without umlauts. If that could mean two foods, it needs a look. */
+function addPlainSpellings(terms: Map<number, Terms>) {
+  const all = [...terms.values()].flatMap((own) => Object.entries(own).map(([term, use]) => ({ own, term, use })));
+  for (const [plain, sharing] of groupBy(all, ({ term }) => withoutUmlauts(term))) {
+    const claims = sharing.filter(({ use }) => use !== "search");
+    // The word itself comes before the words that only look like it.
+    const winner = claims.find(({ term }) => term === plain) ?? claims.find(({ use }) => use === "same") ?? claims[0];
+    const isCertain = winner?.use === "same" && claims.every(({ own }) => own === winner.own);
+    for (const { own } of sharing) own[plain] = own !== winner?.own ? "search" : isCertain ? "same" : "suggest";
+  }
+}
+
+const offered = (terms: Terms) => Object.keys(terms).filter((term) => terms[term] !== "search");
 
 function assertDecidedOnce(byTerm: Map<string, Claim[]>) {
   const twice = [...byTerm].flatMap(([term, all]) => {
@@ -86,6 +129,24 @@ function assertDecidedOnce(byTerm: Map<string, Claim[]>) {
     return deciding.length > 1 ? [`"${term}" (${deciding.map(({ id }) => id).join(", ")})`] : [];
   });
   if (twice.length > 0) throw new Error(`Decided for more than one food: ${twice.join(", ")}`);
+}
+
+/**
+ * "Borlotti-Bohnen" from the source has to mean what was decided for "Borlottibohnen". Whoever sees this
+ * error adds the other form to data/food-words.json as well.
+ */
+function assertFormsAgree(byTerm: Map<string, Claim[]>) {
+  const decided = [...byTerm.values()].flatMap((all) => all.filter(({ kind }) => kind.startsWith("decided")));
+  const open = [...byTerm.values()].filter((all) => all.every(({ kind }) => !kind.startsWith("decided"))).flat()
+    .filter(({ kind }) => kind === "synonym");
+  const byForm = groupBy(decided.flatMap((claim) => formsOf(claim.term).map((form) => ({ form, claim }))), ({ form }) => form);
+  const problems = open.flatMap((synonym) =>
+    formsOf(synonym.term)
+      .flatMap((form) => byForm.get(form) ?? [])
+      .filter(({ claim }) => claim.food !== synonym.food || claim.kind !== "decided")
+      .map(({ claim }) => `"${synonym.term}" (${synonym.food.id}) and "${claim.term}" (${claim.food.id})`),
+  );
+  if (problems.length > 0) throw new Error(`Decided differently: ${[...new Set(problems)].join(", ")}`);
 }
 
 function claimsOf(food: SourceFood, displayName: string, decision?: Decision): Claim[] {

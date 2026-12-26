@@ -2,6 +2,7 @@ import type { FoodData } from "@/db/seed-foods";
 import { defaultTracking, SECTIONS } from "@/domain/food";
 import { FOOD_SOURCE } from "@/domain/food-source";
 import { type Portion, UNITS } from "@/domain/units";
+import { addOwnFoods, NO_OWN_FOODS, type OwnFoods } from "./own-foods";
 import { type Cell, readSource, type Skipped, type SourceFood } from "./read-source";
 import { isFruit, sectionOf } from "./sections";
 import { type Decision, type Decisions, displayNames, groupBy, termsOf } from "./words";
@@ -11,14 +12,18 @@ export type Piece = { food: number; source: string; unit: string; grams: number 
 
 export function convertFoods(
   rows: Cell[][],
-  decisions: Decisions,
+  sourceDecisions: Decisions,
   pieces: Piece[],
+  own: OwnFoods = NO_OWN_FOODS,
 ): { data: FoodData; skipped: Skipped[] } {
-  const { foods, skipped } = readSource(rows);
-  assertKnown(foods, [
-    ...Object.entries(decisions).map(([id, { source }]) => ({ id: Number(id), source })),
-    ...pieces.map(({ food, source }) => ({ id: food, source })),
+  const { foods: sourceFoods, skipped } = readSource(rows);
+  assertKnown(sourceFoods, [
+    ...Object.entries(sourceDecisions).map(([id, { source }]) => ({ id: Number(id), source })),
+    ...own.varieties.map(({ like, source }) => ({ id: like, source })),
   ]);
+  const { foods, decisions } = addOwnFoods(sourceFoods, sourceDecisions, own);
+  assertKnown(foods, pieces.map(({ food, source }) => ({ id: food, source })));
+  const originOf = new Map(own.varieties.map(({ id, source }) => [id, source]));
   const names = displayNames(foods, decisions);
   const terms = termsOf(foods, names, decisions);
   const piecesOf = groupBy(pieces, ({ food }) => food);
@@ -27,7 +32,7 @@ export function convertFoods(
     return {
       id: food.id,
       name: names.get(food.id)!,
-      sourceName: food.name,
+      sourceName: food.id < 0 ? (originOf.get(food.id) ?? null) : food.name,
       section,
       tracking: isFruit(food.category) ? ("simple" as const) : defaultTracking(section),
       per100g: food.per100g,

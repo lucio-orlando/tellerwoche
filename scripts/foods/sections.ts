@@ -23,6 +23,7 @@ const SECTION_OF_CATEGORY: [string, Section][] = [
   ["Gemüse/Gemüse tiefgekühlt", "tiefkuehl"],
   ["Gemüse", "gemuese_fruechte"],
   ["Gerichte", "sonstiges"],
+  ["Gewürze", "gewuerze_oel"],
   ["Getreideprodukte, Hülsenfrüchte und Kartoffeln/Kartoffeln", "gemuese_fruechte"],
   ["Getreideprodukte, Hülsenfrüchte und Kartoffeln/Teige", "brot"],
   ["Getreideprodukte, Hülsenfrüchte und Kartoffeln", "vorrat"],

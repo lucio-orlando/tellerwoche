@@ -2,9 +2,11 @@ import { readFile } from "node:fs/promises";
 import { readSheet } from "read-excel-file/node";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { FoodData } from "@/db/seed-foods";
-import { candidatesOf } from "@/domain/food-words";
-import { convertFoods, print } from "../../scripts/foods/convert";
+import { candidatesOf, termOf } from "@/domain/food-words";
+import { convertFoods, type Piece, print } from "../../scripts/foods/convert";
+import type { OwnFoods } from "../../scripts/foods/own-foods";
 import type { Cell } from "../../scripts/foods/read-source";
+import type { Decision, Decisions } from "../../scripts/foods/words";
 
 const TITLE = "Schweizer Nährwertdatenbank – Generische Lebensmittel V 7.1 (01.07.2026)";
 const HEADER = [
@@ -156,11 +158,92 @@ describe("names and terms", () => {
   });
 });
 
+describe("words that follow from others", () => {
+  const termsOf = (food: Row, decision = {}) =>
+    convertFoods(sheet({ id: 1, ...food }), { 1: { source: food.name!, ...decision } }, []).data.foods[0]!.terms;
+
+  test("dry goods are the same with and without the word, but suggested if somebody wants them fresh", () => {
+    expect(termsOf({ name: "Reis, trocken" }, { suggest: ["Basmati"] })).toMatchObject({
+      reis: "same", "reis getrocknet": "same", "reis frisch": "suggest",
+      basmati: "suggest", "basmati getrocknet": "suggest", "basmati frisch": "suggest",
+    });
+  });
+
+  test("dried foods are not meant by their bare name", () => {
+    const { foods } = convert({ id: 1, name: "Tomate, roh" }, { id: 2, name: "Tomate, getrocknet" }).data;
+    expect(foods[0]!.terms).toMatchObject({ tomate: "same" });
+    expect(foods[0]!.terms).not.toHaveProperty("tomate getrocknet");
+    expect(foods[0]!.terms).not.toHaveProperty("tomate frisch");
+    expect(foods[1]!.terms).toMatchObject({ tomate: "search", "tomate getrocknet": "same" });
+  });
+
+  test("umlauts may be left out, and need a look where that could mean two foods", () => {
+    expect(termsOf({ name: "Käse" })).toMatchObject({ käse: "same", kase: "same" });
+    const { foods } = convert({ id: 1, name: "Nüsse" }, { id: 2, name: "Nusse" }).data;
+    expect(foods[0]!.terms.nusse).toBe("search");
+    expect(foods[1]!.terms.nusse).toBe("suggest");
+  });
+});
+
+describe("a synonym that was decided differently in another form", () => {
+  const convertDecided = (synonyms: string, word: string) =>
+    convertFoods(
+      sheet({ id: 1, name: "Trockenware", synonyms }, { id: 2, name: "Dosenware" }),
+      { 2: { source: "Dosenware", suggest: [word] } },
+      [],
+    );
+
+  test.each([
+    ["Borlotti-Bohnen", "Borlottibohnen"], ["Borlottibohne", "Borlottibohnen"],
+    ["weisse Bohne", "weisse Bohnen"], ["weisse Bohnen", "weisse Bohne"],
+  ])("%s stops the conversion if %s is a suggestion", (synonym, word) => {
+    expect(() => convertDecided(synonym, word)).toThrow("Decided differently");
+  });
+
+  test("other words are no problem", () => {
+    expect(() => convertDecided("rote Bohnen", "weisse Bohnen")).not.toThrow();
+  });
+});
+
+describe("foods of our own", () => {
+  const rows = sheet({ id: 1, name: "Dattel, getrocknet", category: "Früchte/Früchte getrocknet", values: [287, 0.5, 65, 2] });
+  const dill = { id: -1, name: "Dill", same: ["Dillspitzen"] };
+  const add = (own: Partial<OwnFoods>, pieces: Piece[] = []) =>
+    convertFoods(rows, {}, pieces, { spices: [], varieties: [], ...own }).data.foods;
+
+  test("spices count as nothing, whole, ground or dried", () => {
+    const [, spice] = add({ spices: [dill] });
+    expect(spice).toMatchObject({
+      id: -1, name: "Dill", sourceName: null, section: "gewuerze_oel", tracking: "simple",
+      per100g: { kcal: 0, protein: 0, fat: 0, carbs: 0 },
+      terms: { dill: "same", dillspitzen: "same", "dill getrocknet": "same", "dill gemahlen": "same" },
+    });
+  });
+
+  test("varieties take over everything but the name and the weight of a piece", () => {
+    const variety = { id: -2, like: 1, source: "Dattel, getrocknet", name: "Medjool-Dattel" };
+    const [date, medjool] = add({ varieties: [variety] }, [{ food: -2, source: "Medjool-Dattel", unit: "stueck", grams: 20 }]);
+    expect(medjool).toMatchObject({
+      name: "Medjool-Dattel", section: "vorrat", tracking: "simple", per100g: date!.per100g, portions: [{ unit: "stueck", grams: 20 }],
+    });
+    expect(() => add({ varieties: [{ ...variety, source: "Feige" }] })).toThrow('Not in the source: 1 "Feige"');
+  });
+
+  test("their numbers can never be those of the source", () => {
+    expect(() => add({ spices: [{ ...dill, id: 5 }] })).toThrow("below 0");
+    expect(() => add({ spices: [dill, { ...dill, name: "Kerbel" }] })).toThrow("twice");
+  });
+});
+
+const readData = async (name: string) => JSON.parse(await readFile(`data/${name}.json`, "utf8"));
+
 describe("the data that the app ships", () => {
   let data: FoodData;
+  let refused: Set<string>;
   let known: Map<string, { name: string; certain: boolean }>;
   beforeAll(async () => {
-    data = JSON.parse(await readFile("data/foods.json", "utf8"));
+    data = await readData("foods");
+    refused = new Set(data.foods.flatMap(({ terms }) => Object.keys(terms)));
     known = new Map(
       data.foods.flatMap(({ name, terms }) =>
         Object.entries(terms)
@@ -169,15 +252,18 @@ describe("the data that the app ships", () => {
       ),
     );
   });
+  /** The same choice as in src/server/foods.ts, without typing errors. */
   const answer = (word: string) => {
-    const found = candidatesOf(word).find(({ term }) => known.has(term));
+    const found = candidatesOf(word).find(({ term, whole }) => known.has(term) || (whole && refused.has(term)));
+    if (found && !known.has(found.term)) return null;
     const food = found && known.get(found.term)!;
     return food ? `${found.whole && food.certain ? "=" : "?"} ${food.name}` : null;
   };
 
   test("is complete, plausible and has names that nobody can mix up", () => {
-    expect(data.foods).toHaveLength(1216);
-    expect(new Set(data.foods.map(({ name }) => name)).size).toBe(1216);
+    expect(data.foods.filter(({ id }) => id > 0)).toHaveLength(1216);
+    expect(new Set(data.foods.map(({ name }) => name)).size).toBe(data.foods.length);
+    expect(new Set(data.foods.map(({ id }) => id)).size).toBe(data.foods.length);
     for (const { per100g, portions, name } of data.foods) {
       const { kcal, protein, fat, carbs } = per100g;
       expect(kcal, name).toBeLessThanOrEqual(900);
@@ -191,6 +277,42 @@ describe("the data that the app ships", () => {
   test("gives each word to one food at most", () => {
     const words = data.foods.flatMap(({ terms }) => Object.entries(terms).filter(([, use]) => use !== "search"));
     expect(new Set(words.map(([word]) => word)).size).toBe(words.length);
+  });
+
+  test("holds everything decided by hand, so that nobody forgets to build it again", async () => {
+    const [words, pieces, own] = await Promise.all(["food-words", "portions", "own-foods"].map(readData));
+    const foods = new Map(data.foods.map((food) => [food.id, food]));
+    const uses = { same: "same", suggest: "suggest", search: "search" } as const;
+    const decisions = [
+      ...Object.entries(words as Decisions).map(([id, decision]) => ({ ...decision, id: Number(id) })),
+      ...[...(own as OwnFoods).spices, ...(own as OwnFoods).varieties],
+    ];
+    for (const { id, name, section, ...decision } of decisions as (Decision & { id: number })[]) {
+      const food = foods.get(id)!;
+      if (id > 0) expect(food.sourceName).toBe(decision.source);
+      if (name) expect(food.name).toBe(name);
+      if (section) expect(food.section, food.name).toBe(section);
+      for (const [list, use] of Object.entries(uses)) {
+        for (const word of decision[list as keyof typeof uses] ?? []) {
+          expect(food.terms[termOf(word)], `${word} for ${food.name}`).toBe(use);
+        }
+      }
+    }
+    for (const { food, unit, grams } of pieces as Piece[]) {
+      expect(foods.get(food)!.portions).toContainEqual({ unit, grams });
+    }
+  });
+
+  test("adds only spices without energy and varieties with the values of the source", async () => {
+    const own = data.foods.filter(({ id }) => id < 0);
+    const dates = own.filter(({ section }) => section !== "gewuerze_oel");
+    expect(dates.map(({ name, sourceName }) => [name, sourceName])).toEqual([["Medjool-Dattel", "Dattel, getrocknet"]]);
+    expect(dates[0]!.per100g).toEqual(data.foods.find(({ name }) => name === "Dattel")!.per100g);
+    for (const food of own.filter((one) => !dates.includes(one))) {
+      expect(food, food.name).toMatchObject({
+        sourceName: null, tracking: "simple", per100g: { kcal: 0, protein: 0, fat: 0, carbs: 0 },
+      });
+    }
   });
 
   test("is printed the way it was built", () => {
@@ -208,10 +330,50 @@ describe("the data that the app ships", () => {
     ["Hackfleisch", "? Rindshackfleisch"], ["Reisessig", "? Essig"], ["Peperoni", "? Peperoni, rot"],
     ["rote Zwiebeln", "? Zwiebel"], ["Basmatireis", "? Reis"], ["Spaghetti", "? Teigwaren"],
     ["Butternusskürbis", "? Kürbis"], ["Schinken", "? Hinterschinken"], ["Himbeereis", "? Rahmglace, Frucht"],
+    // Dried is another food than fresh, however it is written.
+    ["trockene Tomaten", "= Tomate, getrocknet"], ["Feigen, trocken", "= Feige, getrocknet"],
+    ["trockene Aprikosen", "= Aprikose, getrocknet"], ["trockene Pflaumen", "= Pflaume, getrocknet"],
+    ["trockene Mango", "= Mango, getrocknet"], ["trockener Rosmarin", "= Rosmarin, getrocknet"],
+    ["trockene Steinpilze", "? Steinpilz"], ["Hefe, trocken", "? Bierhefe, getrocknet"], ["trockenes Brot", "? Brot"],
+    ["Kichererbsen, trocken", "= Kichererbsen, getrocknet"], ["Erbsen, getrocknet", "= Erbse, reif, getrocknet"], ["Kidneybohnen, trocken", "= Bohnen, getrocknet"],
+    ["Reis, trocken", "= Reis"], ["trockene Teigwaren", "= Teigwaren"], ["Quinoa, trocken", "= Quinoa"],
+    ["rote Linsen, trocken", "= Rote Linsen"], ["Spaghetti, trocken", "? Teigwaren"],
+    ["trockener Weisswein", "= Weisswein"], ["trockener Rotwein", "= Rotwein"],
+    // Fresh is another food where only the dried or preserved one is known.
+    ["frische Eiernudeln", "? Eierteigwaren"], ["frische Datteln", "? Dattel"], ["frische Vollkornpasta", "? Vollkornteigwaren"],
+    ["frische Sardellenfilets", "? Sardellen in Öl"], ["frische Tomaten", "= Tomate"], ["frischer Rosmarin", "= Rosmarin"],
+    // Dry or from the tin, in every spelling.
+    ["Borlotti-Bohnen", "? Bohnen, gekocht"], ["Borlottibohnen", "? Bohnen, gekocht"], ["Borlottibohne", "? Bohnen, gekocht"],
+    ["weisse Bohne", "? Bohnen, gekocht"], ["weisse Bohnen", "? Bohnen, gekocht"], ["rote Bohne", "? Bohnen, gekocht"],
+    ["rote Bohnen", "? Bohnen, gekocht"], ["schwarze Bohnen", "? Bohnen, gekocht"], ["schwarze Bohne", "? Bohnen, gekocht"],
+    ["Bäckerhefe", "= Hefe"], ["Bierhefe", "? Bierhefe, getrocknet"], ["Hefe", "= Hefe"],
+    // The source has the liquid, a spoon of it in a recipe is powder.
+    ["Gemüsebouillon", "? Gemüsebouillon, zubereitet"], ["Hühnerbouillon", "? Hühnerbouillon, zubereitet"],
+    // Without umlauts, as on other keyboards.
+    ["Rueebli", "= Karotte"], ["Ruebli", "= Karotte"], ["Rubli", "= Karotte"], ["Nuesslisalat", "= Nüsslisalat"],
+    ["Kaese", "? Hart- und Halbhartkäse"], ["Oel", "? Rapsöl"], ["Olivenoel", "= Olivenöl"], ["gruene Bohnen", "= Bohne, grün"],
+    ["Aepfel", "= Apfel"], ["Suesskartoffeln", "= Süsskartoffel"],
+    ["Bölle", "= Zwiebel"], ["Nori", "= Alge, Nori, getrocknet"], ["Noriblätter", "= Alge, Nori, getrocknet"],
+    ["Müesli", "? Müeslimischung, Getreideflocken mit Früchten und Nüssen, ungesüsst"], ["Cranberries", "? Preiselbeere"],
+    ["Radicchio", "= Cicorino rot"], ["Nutella", "= Haselnuss-Schokolade-Brotaufstrich"],
+    ["Coca-Cola", "= Colagetränk, gezuckert"], ["Zopf", "= Butterzopf"], ["Cidre", "? Apfelwein, 4 vol%"],
+    ["Ovomaltine", "= Malzgetränk mit Kakao, mit Vitaminen und Mineralien angereichert, Pulver"],
+    ["Barbecuesauce", "= Barbecue Grillsauce"], ["Barbecue-Sauce", "= Barbecue Grillsauce"],
+    ["Weggli", "? Butterweggli"], ["Brötchen", "? Semmeli"], ["Limette", "? Zitrone"],
+    ["veganes Hack", "= Gehacktes, vegan aus Soja-oder Erbsenprotein"], ["Mandelmus", "? Mandel"], ["Cannelloni", "? Teigwaren"],
+    ["Amaretto", null], ["Meerrettich", null], ["Bambussprossen", null],
     // The source only has it cooked, with half the calories of what is bought.
-    ["Couscous", null],
+    ["Couscous", null], ["Bulgur", null],
+    // Spices that the source does not have.
+    ["Pfeffer", "= Pfeffer"], ["frisch gemahlener schwarzer Pfeffer", "= Pfeffer"], ["Salz und Pfeffer", "? Pfeffer"],
+    ["Chiliflocken", "= Chili"], ["Peperoncini", "? Chili"], ["Curry", "= Currypulver"], ["Kreuzkümmel", "= Kreuzkümmel"],
+    ["Kümmel", "= Kümmel"], ["gemahlener Koriander", "= Koriander, gemahlen"], ["Koriander", "? Koriander, gemahlen"],
+    ["Muskatnuss", "= Muskatnuss"], ["Oregano", "= Oregano"], ["getrockneter Oregano", "= Oregano"], ["Majoran", "= Majoran"],
+    ["Dill", "= Dill"], ["Lorbeerblätter", "= Lorbeerblatt"], ["Nelken", "= Gewürznelke"], ["Kurkuma", "= Kurkuma"],
+    ["Backpulver", "= Backpulver"], ["Natron", "= Natron"], ["trockener Thymian", "= Thymian, getrocknet"],
+    ["Thymian", "= Thymian"], ["Paprikapulver", "= Paprikapulver"], ["Zimt", "= Zimt"], ["Ingwer", "= Ingwer"],
     // Something else, even if it is similar or shares its end.
-    ["Koriander", null], ["Limette", null], ["Muskatnuss", null], ["Gänsekeule", null], ["Backpapier", null], ["Backpulver", null], ["Kohl", null], ["xyzabc", null],
+    ["Hirschpfeffer", null], ["Currypaste", null], ["Gänsekeule", null], ["Backpapier", null], ["Kohl", null], ["xyzabc", null],
   ])("%s is %s", (word, expected) => {
     expect(answer(word)).toBe(expected);
   });

@@ -16,7 +16,12 @@ if (!file) {
 
 const readJson = async (name: string) => JSON.parse(await readFile(`data/${name}`, "utf8"));
 const rows = (await readSheet(file, SHEET)) as Cell[][];
-const { data, skipped } = convertFoods(rows, await readJson("food-words.json"), await readJson("portions.json"));
+const { data, skipped } = convertFoods(
+  rows,
+  await readJson("food-words.json"),
+  await readJson("portions.json"),
+  await readJson("own-foods.json"),
+);
 await writeFile("data/foods.json", print(data));
 console.log(`${data.foods.length} foods written, ${skipped.length} skipped`);
 for (const { id, name, reason } of skipped) console.log(`  ${id} ${name}: ${reason}`);
