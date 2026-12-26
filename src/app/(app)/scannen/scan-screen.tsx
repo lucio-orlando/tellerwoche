@@ -46,7 +46,10 @@ export function ScanScreen() {
     <div onFocus={keepFocus} className="grid items-start gap-6 wide:grid-cols-2 wide:gap-8">
       <Scanner onCode={add} onShopLabel={store.addLabel} isPaused={assigning !== null}>
         {latest && (
-          <section aria-label={t.scan.latest} onClickCapture={ignoreMistaps}>
+          <section aria-labelledby="latest-scan" onClickCapture={ignoreMistaps}>
+            <h2 id="latest-scan" className="sr-only">
+              {t.scan.latest}
+            </h2>
             <ul>
               <ScanLine key={latest.id} entry={latest} isLatest onAssign={() => setAssigning(latest.id)} />
             </ul>
