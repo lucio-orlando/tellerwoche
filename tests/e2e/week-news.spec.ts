@@ -42,7 +42,8 @@ async function open(page: Page) {
   page.on("request", (request) => void (new URL(request.url()).pathname === "/plan/woche" && asked.push(request.url())));
   return asked;
 }
-const minute = (page: Page) => page.clock.runFor(61_000);
+/** A jump, and not every second of it: the app would give up on an answer that takes no more than a moment. */
+const minute = (page: Page) => page.clock.fastForward(61_000);
 
 test("shows what others plan, change and delete, without a touch", async ({ page }) => {
   const dish = await cook("magronen", 0);
