@@ -4,6 +4,7 @@ import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { buttonClass } from "@/ui/button";
 import { Logo } from "@/ui/logo";
+import { ShoppingProvider } from "./einkauf/shopping-provider";
 import { LoginNotices } from "./login-notices";
 import { Navigation } from "./navigation";
 
@@ -35,7 +36,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       >
         <ConfirmationProvider>
           <LoginNotices ctx={ctx} />
-          {children}
+          <ShoppingProvider>{children}</ShoppingProvider>
         </ConfirmationProvider>
       </main>
     </div>

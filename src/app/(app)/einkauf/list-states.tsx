@@ -1,0 +1,137 @@
+"use client";
+
+import { Check } from "lucide-react";
+import Link from "next/link";
+import { suggestedEnd } from "@/domain/list-days";
+import type { FormState } from "@/forms/form-state";
+import { useAction } from "@/forms/use-action";
+import { useI18n } from "@/i18n/client";
+import { fill, plural } from "@/i18n/format";
+import type { ListMeal, ListView } from "@/server/shopping";
+import { buttonClass } from "@/ui/button";
+import { Card } from "@/ui/card";
+import { EmptyState } from "@/ui/empty-state";
+import { FormMessage } from "@/ui/form-message";
+import { PendingButton } from "@/ui/pending-button";
+import { Plate } from "@/ui/plate";
+import { changeRangeAction } from "./actions";
+import type { Row } from "./rows";
+import { useShoppingStore } from "./shopping-provider";
+import { dayText, occasionsText, occasionText } from "./texts";
+
+/** The end of the shopping: the plate is full. */
+export function AllDone({ list, rows }: { list: ListView; rows: Row[] }) {
+  const i18n = useI18n();
+  const { t, locale } = i18n;
+  const texts = t.shopping.done;
+  const count = (state: Row["state"]) => rows.filter((row) => row.state === state).length;
+  const counts = [
+    count("bought") > 0 && plural(texts.bought, count("bought"), locale),
+    count("have") > 0 && plural(texts.have, count("have"), locale),
+  ].filter(Boolean);
+  return (
+    <div role="status" className="grid animate-rise justify-items-center gap-1 px-2 pt-2 pb-4 text-center">
+      <span className="relative mb-3 grid place-items-center">
+        <Plate className="size-28 rounded-full bg-plate p-0.5 text-rim" />
+        <Check className="absolute size-14 text-rim" strokeWidth={2.5} aria-hidden="true" />
+      </span>
+      <h2 className="text-lg">{texts.title}</h2>
+      <p className="text-muted">{counts.join(", ")}.</p>
+      <p className="text-muted">{fill(texts.text, { day: dayText(list.endDate, i18n) })}</p>
+    </div>
+  );
+}
+
+export function NothingMissing({ list }: { list: ListView }) {
+  const i18n = useI18n();
+  const { title, text } = i18n.t.shopping.nothing;
+  return <EmptyState title={fill(title, { day: dayText(list.endDate, i18n) })} text={text} />;
+}
+
+/** The last day is over, so what is not on the list says nothing about what is missing. */
+export function Ended({ list }: { list: ListView }) {
+  const i18n = useI18n();
+  const { t } = i18n;
+  return (
+    <Card>
+      <div className="grid gap-3">
+        <h2 className="text-lg">{fill(t.shopping.ended.title, { day: dayText(list.endDate, i18n) })}</h2>
+        {list.uncovered.length > 0 ? <Meals title={t.shopping.ended.uncovered} meals={list.uncovered} /> : <p className="text-muted">{t.shopping.ended.text}</p>}
+        <div className="mt-1 grid gap-3">
+          <Link href="/einkauf/check" className={buttonClass()}>
+            {t.shopping.newList}
+          </Link>
+          {list.uncovered.length > 0 && <Extend list={list} />}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** A quiet hint, as the plan goes on after the last day most of the time. */
+export function Uncovered({ list }: { list: ListView }) {
+  const i18n = useI18n();
+  if (list.uncovered.length === 0) return null;
+  return (
+    <div className="px-1 text-sm text-muted">
+      <p>
+        {i18n.t.shopping.uncovered}: {occasionsText(list.uncovered, i18n)}
+      </p>
+      <Extend list={list} isQuiet />
+    </div>
+  );
+}
+
+const MAX_NAMED = 3;
+
+function Meals({ title, meals }: { title: string; meals: ListMeal[] }) {
+  const i18n = useI18n();
+  const more = meals.length - MAX_NAMED;
+  return (
+    <div>
+      <p className="font-semibold">{title}</p>
+      <ul className="text-muted">
+        {meals.slice(0, MAX_NAMED).map((meal) => (
+          <li key={meal.id}>{occasionText(meal, i18n)}</li>
+        ))}
+        {more > 0 && <li>{plural(i18n.t.shopping.moreMeals, more, i18n.locale)}</li>}
+      </ul>
+    </div>
+  );
+}
+
+/** One tap takes in what is planned for the week after the last day. */
+function Extend({ list: { uncovered }, isQuiet }: { list: ListView; isQuiet?: boolean }) {
+  const i18n = useI18n();
+  const { t } = i18n;
+  const store = useShoppingStore();
+  const [state, run, isBusy] = useAction<FormState>(async (previous, form) => {
+    const next = await changeRangeAction(previous, form);
+    if (!next.error) await store.read();
+    return next;
+  }, {});
+  const endDate = suggestedEnd(uncovered.map(({ date }) => date), uncovered[0]!.date);
+  const text = fill(t.shopping.extend, { day: dayText(endDate, i18n) });
+  const extend = () => {
+    if (!isBusy) run({ endDate });
+  };
+  return (
+    <div className="grid gap-3">
+      {state.error && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}
+      {isQuiet ? (
+        <button
+          type="button"
+          onClick={extend}
+          aria-disabled={isBusy || undefined}
+          className="min-h-11 justify-self-start rounded-control text-left text-base font-semibold text-enamel underline underline-offset-4 aria-disabled:opacity-60"
+        >
+          {text}
+        </button>
+      ) : (
+        <PendingButton variant="secondary" pending={isBusy} onClick={extend}>
+          {text}
+        </PendingButton>
+      )}
+    </div>
+  );
+}

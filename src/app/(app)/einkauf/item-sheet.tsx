@@ -1,0 +1,158 @@
+"use client";
+
+import { type FormEvent, useState } from "react";
+import { packageSizes } from "@/domain/package-sizes";
+import { decimalNumber } from "@/forms/typed-number";
+import { useI18n } from "@/i18n/client";
+import { fill, formatNumber } from "@/i18n/format";
+import type { ListMeal } from "@/server/shopping";
+import { Button } from "@/ui/button";
+import { Sheet, SheetBody, SheetFooter, SheetHeader } from "@/ui/sheet";
+import { TextField } from "@/ui/text-field";
+import type { Row } from "./rows";
+import { useShoppingStore } from "./shopping-provider";
+import { amountText, dayText, mayBeThere, settledText } from "./texts";
+
+/** Ten tons, as on the server. */
+const MAX_GRAMS = 10_000_000;
+
+type ItemSheetProps = { row: Row | null; meals: ListMeal[]; onClose: () => void };
+
+/** Everything about a line but the plain tick: another amount, that it is still there, and what it is for. */
+export function ItemSheet({ row, meals, onClose }: ItemSheetProps) {
+  return (
+    <Sheet open={row !== null} onClose={onClose} isShort>
+      {row && <Details row={row} meals={meals.filter(({ id }) => row.mealIds.includes(id))} onClose={onClose} />}
+    </Sheet>
+  );
+}
+
+function Details({ row, meals, onClose }: ItemSheetProps & { row: Row }) {
+  const i18n = useI18n();
+  const { t, locale } = i18n;
+  const store = useShoppingStore();
+  const shown = row.grams;
+  const written = shown === null ? "" : formatNumber(shown, locale, { useGrouping: false, maximumFractionDigits: 1 });
+  const [typed, setTyped] = useState(written);
+  const [isWrong, setIsWrong] = useState(false);
+  const isOpen = row.state === "needed";
+  // What stands there already is the exact amount, which the field only shows rounded.
+  const grams = typed === written ? shown : decimalNumber(typed);
+  const isPossible = shown === null || (grams !== null && grams > 0 && grams <= MAX_GRAMS);
+  const isOther = typed !== written;
+
+  const settle = (state: "bought" | "have", amount: number | null) => {
+    // The server keeps the first amount of a tick, so another one needs a new tick.
+    if (!isOpen) store.setState(row, "needed", null);
+    store.setState(row, state, amount);
+    onClose();
+  };
+  const settleTyped = (state: "bought" | "have") => (isPossible ? settle(state, grams) : setIsWrong(true));
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    settleTyped(row.state === "have" ? "have" : "bought");
+  };
+  const takeBack = () => {
+    store.setState(row, "needed", null);
+    onClose();
+  };
+  const remove = () => {
+    store.remove(row);
+    onClose();
+  };
+  const boughtText = isPossible && grams !== null ? fill(t.shopping.boughtAmount, { amount: amountText(grams, row.portions, i18n) }) : t.shopping.bought;
+
+  return (
+    <form onSubmit={submit} noValidate className="contents">
+      <SheetHeader title={row.text} lang={row.origin === "plan" ? "de" : undefined}>
+        {!isOpen && <p className="-mt-4 text-muted">{settledText(row, i18n)}</p>}
+      </SheetHeader>
+      <SheetBody>
+        <div className="grid gap-5">
+          <AtHome row={row} />
+          {meals.length > 0 && (
+            <section>
+              <h3 className="font-semibold">{t.shopping.neededFor}</h3>
+              <ul>
+                {meals.map(({ id, title, date }) => (
+                  <li key={id}>
+                    <span lang="de">{title}</span> <span className="text-muted first-letter:uppercase">{dayText(date, i18n)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {shown !== null && (
+            <div className="grid gap-3">
+              {isOpen && (
+                <div role="group" aria-label={t.shopping.larger} className="flex flex-wrap gap-2">
+                  <p aria-hidden="true" className="w-full font-semibold">{t.shopping.larger}</p>
+                  {packageSizes(shown, row.portions).map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => settle("bought", size)}
+                      className="min-h-12 grow rounded-control border-2 border-outline px-3 font-semibold hover:bg-enamel-soft active:bg-enamel-soft"
+                    >
+                      {amountText(size, row.portions, i18n)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <TextField
+                label={t.shopping.grams}
+                error={isWrong && !isPossible ? t.errors.invalidWeight : undefined}
+                inputMode="decimal"
+                autoComplete="off"
+                value={typed}
+                maxLength={12}
+                onChange={(event) => setTyped(event.target.value)}
+                onFocus={(event) => event.target.select()}
+              />
+            </div>
+          )}
+        </div>
+      </SheetBody>
+      <SheetFooter>
+        {isOpen ? (
+          <>
+            <Button type="submit">{boughtText}</Button>
+            {row.origin === "plan" ? (
+              <Button variant="secondary" onClick={() => settleTyped("have")}>
+                {t.shopping.have}
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={remove}>
+                {t.shopping.remove}
+              </Button>
+            )}
+          </>
+        ) : (
+          <>
+            {isOther && <Button type="submit">{t.shopping.changeAmount}</Button>}
+            <Button variant="secondary" onClick={takeBack}>
+              {t.shopping.takeBack}
+            </Button>
+            {row.origin === "manual" && (
+              <Button variant="secondary" onClick={remove}>
+                {t.shopping.remove}
+              </Button>
+            )}
+          </>
+        )}
+      </SheetFooter>
+    </form>
+  );
+}
+
+/** What the stock says, as far as it helps to decide. */
+function AtHome({ row: { state, atHome, portions } }: { row: Row }) {
+  const i18n = useI18n();
+  const { t } = i18n;
+  if (state !== "needed" || !atHome) return null;
+  const amount = atHome.grams >= 1 ? amountText(atHome.grams, portions, i18n) : null;
+  const text = mayBeThere(atHome)
+    ? amount && fill(t.shopping.doubtAtHome, { amount })
+    : !atHome.doubtful && (atHome.state === "low" ? t.shopping.lowAtHome : amount && fill(t.shopping.atHome, { amount }));
+  return text ? <p className="rounded-control bg-ground px-3.5 py-2.5">{text}</p> : null;
+}

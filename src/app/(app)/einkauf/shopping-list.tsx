@@ -1,0 +1,70 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import type { ListView } from "@/server/shopping";
+import { useI18n } from "@/i18n/client";
+import { AddItem } from "./add-item";
+import { ItemSheet } from "./item-sheet";
+import { LineGroup } from "./line-group";
+import { ListHeader } from "./list-header";
+import { ListOptions } from "./list-options";
+import { AllDone, Ended, NothingMissing, Uncovered } from "./list-states";
+import { NoList } from "./no-list";
+import { type Row, rowsOf } from "./rows";
+import { useList, useShoppingStore } from "./shopping-provider";
+import { useSteadyLayout } from "./use-steady-layout";
+
+type ScreenProps = {
+  initial: ListView | null;
+  /** The days from today on with a meal to shop for. */
+  mealDays: string[];
+  hasEarlier: boolean;
+};
+
+export function ShoppingScreen({ initial, mealDays, hasEarlier }: ScreenProps) {
+  const list = useList(initial);
+  // Another list starts from the top, and nothing of the old one stays in its place.
+  return list ? <ShoppingList key={list.id} list={list} mealDays={mealDays} hasEarlier={hasEarlier} /> : <NoList hasPlan={mealDays.length > 0} />;
+}
+
+function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial"> & { list: ListView }) {
+  const { t } = useI18n();
+  const store = useShoppingStore();
+  const rows = useMemo(() => rowsOf(list.items), [list.items]);
+  const { layout, isMoving, rowOf, isLeaving } = useSteadyLayout(rows);
+  const [opened, setOpened] = useState<Row | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+
+  const toggle = (row: Row) => {
+    if (row.state === "needed") store.setState(row, "bought", row.grams);
+    else store.setState(row, "needed", null);
+  };
+  const lines = { meals: list.meals, rowOf, isLeaving, onToggle: toggle, onOpen: setOpened };
+  const isEverythingSettled = layout.open.length === 0;
+  const own = layout.open.find(({ key }) => key === "own");
+
+  return (
+    <div className="@container isolate mx-auto max-w-5xl">
+      <ListHeader list={list} rows={rows} onAdd={() => field.current?.focus()} />
+      <div className={`grid items-start gap-x-8 gap-y-6 wide:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] ${isMoving ? "pointer-events-none" : ""}`}>
+        <div className="grid gap-5">
+          {list.hasEnded && <Ended list={list} />}
+          {!list.hasEnded && isEverythingSettled && (layout.settled.length > 0 ? <AllDone list={list} rows={rows} /> : <NothingMissing list={list} />)}
+          {layout.open.map(({ key, ids }) => key !== "own" && <LineGroup key={key} title={t.sections[key]} ids={ids} {...lines} />)}
+          <LineGroup title={t.shopping.own} ids={own?.ids ?? []} {...lines}>
+            <AddItem ref={field} onAdd={store.add} />
+          </LineGroup>
+          {!list.hasEnded && <Uncovered list={list} />}
+        </div>
+        <div className="flex flex-col gap-6">
+          {layout.settled.length > 0 && <LineGroup title={t.shopping.settled} ids={layout.settled} {...lines} isSettled />}
+          {/* Beside the list, the end of a long column would be out of sight. */}
+          <div className="wide:-order-1">
+            <ListOptions list={list} mealDays={mealDays} hasEarlier={hasEarlier} />
+          </div>
+        </div>
+      </div>
+      <ItemSheet row={opened && (rows.find(({ id }) => id === opened.id) ?? opened)} meals={list.meals} onClose={() => setOpened(null)} />
+    </div>
+  );
+}
