@@ -28,7 +28,8 @@ import { lockList } from "./user-lock";
 
 /**
  * `grams` is what to buy of an open item, see `amountToBuy`, and what was booked of a settled one. Round it only
- * to show it, with `displayAmount` and `portions`.
+ * to show it, with `displayAmount` and `portions`. An open item of a closed list is still what is missing, in
+ * whole pieces of now, as `portions` weigh now as well: the old weight would make 2.7 onions of three.
  */
 export type ListItem = Omit<Item, "stockChangeId"> & {
   /**

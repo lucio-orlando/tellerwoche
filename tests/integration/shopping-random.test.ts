@@ -181,6 +181,17 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
       const item = await someItem(({ state }) => state !== "needed");
       return item !== null && (await setItem(home, item.id, pick(["needed", "needed", "have", "bought"]))) === "applied";
     },
+    "correct a tick": async () => {
+      const item = await someItem(({ state, grams }) => state !== "needed" && grams !== null);
+      if (!item || (await trackingOf(item.foodId!)) === "simple") return false;
+      const said = pick([item.grams!, item.grams! / 3, item.grams! * 2, 700]);
+      const others = async () => (await items()).filter(({ id, state }) => id !== item.id && state === "have").map(({ id, grams }) => [id, grams]);
+      const before = await others();
+      expect(await setItem(home, item.id, item.state, { grams: said, corrects: item.grams! })).toBe("applied");
+      const [after] = (await items()).filter(({ id }) => id === item.id);
+      expect(after, "a corrected tick").toMatchObject({ state: item.state, grams: said, isAssumed: false, settledAt: item.settledAt, settledBy: item.settledBy, listId: item.listId });
+      expect(await others(), "what else is said to be there").toEqual(before);
+    },
     "tick by mistake": async () => {
       const item = await someItem(isOnScreen);
       if (!item) return false;
@@ -200,10 +211,11 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
       // A regular food that is used up asks for a whole package, but a third can be enough.
       const rest = await someItem((some) => isOnScreen(some) && some.foodId === item.foodId);
       if (rest) await setItem(home, rest.id, pick(["bought", "have"]));
+      const booked = (await items()).find(({ id }) => id === rest?.id)?.grams;
       await setItem(home, item.id, "needed");
       if (rest) {
         const left = (await getStock(home, foods)).get(item.foodId!);
-        expect(left, "the second one is still there").toMatchObject({ grams: expect.closeTo(rest.grams! + sure(before.get(item.foodId!)!), 2), doubtful: false });
+        expect(left, "the second one is still there").toMatchObject({ grams: expect.closeTo(booked! + sure(before.get(item.foodId!)!), 2), doubtful: false });
         await setItem(home, rest.id, "needed");
       }
       expect(await getStock(home, foods), "after two mistakes").toEqual(before);
@@ -338,7 +350,7 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     },
     nothing: async () => false,
   };
-  const often = ["plan", "plan", "plan", "plan", "plan", "plan", "plan", "plan", "move", "mark", "mark", "tick", "tick", "tick", "tick", "tick", "tick", "tick", "untick", "untick", "tick two of one food by mistake", "undo with the stock", "scan", "scan", "scan what is ticked", "shop and unpack", "shop and unpack", "shop and unpack", "shop and unpack", "one more or less", "take a package back", "check", "check", "edit a recipe", "edit a recipe", "new list", "correct", "correct", "add", "remove"];
+  const often = ["plan", "plan", "plan", "plan", "plan", "plan", "plan", "plan", "move", "mark", "mark", "tick", "tick", "tick", "tick", "tick", "tick", "tick", "untick", "untick", "correct a tick", "correct a tick", "correct a tick", "tick two of one food by mistake", "undo with the stock", "scan", "scan", "scan what is ticked", "shop and unpack", "shop and unpack", "shop and unpack", "shop and unpack", "shop and unpack", "one more or less", "take a package back", "check", "check", "edit a recipe", "edit a recipe", "new list", "correct", "correct", "add", "remove"];
   const names = [...Object.keys(ACTIONS), ...often];
 
   for (const id of foods) await newProduct(home, id, 500);
@@ -366,12 +378,13 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     // Settling is no reason to change the list either.
     expect(await itemsOn(listId), `${context}, settled`).toEqual(before);
 
+    const stored = new Map((await items()).map((item) => [item.id, item.grams]));
     const lists = await Promise.all((await getClosedLists(home)).map(({ id }) => getList(home, id)));
-    const isTap = ["tick on any list", "untick", "undo with the stock", "remove"].includes(name) || /scan|pack|one more/.test(name);
+    const isTap = ["tick on any list", "untick", "correct a tick", "undo with the stock", "remove"].includes(name) || /scan|pack|one more/.test(name);
     for (const { id, isClosed, items: those } of lists) {
       expect(isClosed, context).toBe(true);
-      // The weights of a unit are those of now.
-      const kept = JSON.stringify(those.map(({ portions: _now, ...item }) => item));
+      // The weights of a unit are those of now, and so are the whole pieces of what was never bought.
+      const kept = JSON.stringify(those.map(({ portions: _now, ...item }) => ({ ...item, grams: stored.get(item.id) })));
       if (!isTap) expect(kept, `${context}, a closed list`).toBe(closed.get(id) ?? kept);
       closed.set(id, kept);
     }
