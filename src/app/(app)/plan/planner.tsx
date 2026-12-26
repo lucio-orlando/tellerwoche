@@ -1,10 +1,12 @@
 "use client";
 
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createContext, type ReactNode, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { mondayOf } from "@/domain/dates";
 import type { Slot } from "@/domain/meal";
 import { useI18n } from "@/i18n/client";
 import { plural } from "@/i18n/format";
+import type { RecipeToPlan } from "@/server/meal-choices";
 import { DoneNote } from "@/ui/done-note";
 import { MealSheet } from "./meal-sheet";
 import { TakeOverSheet } from "./take-over-sheet";
@@ -13,7 +15,7 @@ import { useLatestWeek } from "./use-latest-week";
 import type { Meal, WeekData } from "./week-data";
 
 /** What the sheet is opened for. */
-export type Target = { date: string; slot: Slot } | { meal: Meal };
+export type Target = { date: string; slot: Slot } | RecipeToPlan | { meal: Meal };
 /** What has changed. `date` is the day where the meal is now, or null if it is gone. */
 export type Done = { message: string; date: string | null };
 
@@ -31,8 +33,16 @@ export function usePlanner(): Planner {
   return planner;
 }
 
-/** `week` is what the page has read. Stays when another week comes into view, as it does at midnight after a Sunday. */
-export function PlannerProvider({ week: read, children }: { week: WeekData; children: ReactNode }) {
+type PlannerProviderProps = {
+  /** What the page has read. */
+  week: WeekData;
+  /** What the address of the page asks to plan. */
+  asked: RecipeToPlan | null;
+  children: ReactNode;
+};
+
+/** Stays when another week comes into view, as it does at midnight after a Sunday. */
+export function PlannerProvider({ week: read, asked, children }: PlannerProviderProps) {
   const [target, setTarget] = useState<Target | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [isTakingOver, setIsTakingOver] = useState(false);
@@ -52,6 +62,7 @@ export function PlannerProvider({ week: read, children }: { week: WeekData; chil
     setDone(null);
     setTarget(next);
   };
+  useAskedRecipe(asked, week, open);
   const takeOver = () => {
     setDone(null);
     // Only what is taken over now gets the focus, and not what is there from before if somebody closes the sheet.
@@ -87,6 +98,33 @@ export function PlannerProvider({ week: read, children }: { week: WeekData; chil
       </DoneNote>
     </PlannerContext>
   );
+}
+
+/**
+ * Opens the sheet for a recipe that comes from its own page. Before that, the address goes back to the one of the week,
+ * so that nobody plans it a second time by loading the page again or coming back to it. A real change of the page, as
+ * Next would otherwise take the next answer for another page, and start it from the top.
+ */
+function useAskedRecipe(asked: RecipeToPlan | null, { monday, today }: WeekData, open: (target: Target) => void) {
+  const router = useRouter();
+  const waiting = useRef<RecipeToPlan>(null);
+  const move = useEffectEvent(() => {
+    if (asked) {
+      waiting.current = asked;
+      router.replace(monday === mondayOf(today) ? "/" : `/?woche=${monday}`, { scroll: false });
+    } else if (waiting.current) {
+      const recipe = waiting.current;
+      waiting.current = null;
+      // Closing the sheet brings the week back to where it was.
+      document.getElementById(addButtonId(recipe.date))?.scrollIntoView({ block: "center" });
+      open(recipe);
+    }
+  });
+  useEffect(() => {
+    // Once the address has changed, as the sheet adds its own entry after it.
+    const timer = setTimeout(move);
+    return () => clearTimeout(timer);
+  }, [asked]);
 }
 
 /** The button that adds a meal to a day. */

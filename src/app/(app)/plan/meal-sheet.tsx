@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/client";
 import { formatDate } from "@/i18n/format";
 import { Sheet } from "@/ui/sheet";
 import { ChooseStep } from "./choose-step";
-import { leftoverChoiceOf, type Plan, planFood, planLeftover, planOf, type When } from "./draft";
+import { leftoverChoiceOf, type Plan, planFood, planLeftover, planOf, planRecipe, type When } from "./draft";
 import { EditStep } from "./edit-step";
 import { FoodStep } from "./food-step";
 import { newId } from "./new-id";
@@ -32,12 +32,15 @@ export function MealSheet({ target, onClose, ...props }: MealSheetProps) {
 type Step = "choose" | "food" | "edit";
 const freshMeal = () => ({ newId: newId(), isAgain: false });
 
-/** First what there will be, then who eats how much of it. A stored meal starts with the second step. */
+/** First what there will be, then who eats how much of it. A stored meal and a recipe from its own page start with the second step. */
 function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClose"> & { target: Target }) {
   const { locale } = useI18n();
   const [meal, setMeal] = useState<Meal | null>("meal" in target ? target.meal : null);
   const [when, setWhen] = useState<When>("meal" in target ? target.meal : target);
-  const [plan, setPlan] = useState<Plan | null>("meal" in target ? planOf(target.meal) : null);
+  const [plan, setPlan] = useState<Plan | null>(() => {
+    if ("meal" in target) return planOf(target.meal);
+    return "recipe" in target ? planRecipe(target.recipe, week.people) : null;
+  });
   const [step, setStep] = useState<Step>(plan ? "edit" : "choose");
   // Counts what the second step was started for, so that nothing of the last time stays in it.
   const [round, setRound] = useState(0);
@@ -73,6 +76,7 @@ function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClos
         fresh={fresh}
         plan={plan}
         when={when}
+        isWhenGuessed={!meal && (plan.type === "leftover" || "recipe" in target)}
         onPlan={setPlan}
         onWhen={setWhen}
         onSent={() => setFresh({ ...fresh, isAgain: true })}

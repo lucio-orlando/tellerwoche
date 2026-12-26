@@ -961,6 +961,7 @@ export const en: Messages = {
     edit: "Edit recipe",
   },
   recipe: {
+    plan: "Plan",
     ingredients: "Ingredients",
     steps: "Method",
     noSteps: "This recipe has no method.",

@@ -30,6 +30,8 @@ type EditStepProps = {
   fresh: Extract<SaveTarget, { newId: string }>;
   plan: Plan;
   when: When;
+  /** Nobody has chosen the day yet. */
+  isWhenGuessed: boolean;
   onPlan: (plan: Plan) => void;
   onWhen: (when: When) => void;
   /** Somebody has tried to save it as a new one. */
@@ -48,15 +50,14 @@ type Act = keyof typeof ACTIONS;
 
 /** When it is, who eats and how much. */
 export function EditStep({
-  week, meal, fresh, plan: chosen, when, onPlan, onWhen, onSent, onMarked, onLoad, onChooseAgain, onPlanRest, onDone,
+  week, meal, fresh, plan: chosen, when, isWhenGuessed, onPlan, onWhen, onSent, onMarked, onLoad, onChooseAgain, onPlanRest, onDone,
 }: EditStepProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const { monday, today } = week;
   // What the next save replaces. Somebody else may have changed or deleted the meal since it was opened.
   const [based, setBased] = useState(meal && { id: meal.id, version: meal.version });
-  // Seldom needed, except for a leftover that is new: nobody has chosen a day for that one yet.
-  const [isWhenOpen, setIsWhenOpen] = useState(meal === null && chosen.type === "leftover");
+  const [isWhenOpen, setIsWhenOpen] = useState(isWhenGuessed);
   const whenFields = useRef<HTMLDivElement>(null);
   const toggleWhen = () => {
     flushSync(() => setIsWhenOpen(!isWhenOpen));

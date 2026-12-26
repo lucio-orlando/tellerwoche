@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, CircleCheck } from "lucide-react";
+import { CalendarPlus, ChevronRight, CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { useI18n } from "@/i18n/client";
@@ -12,6 +12,7 @@ import { Section } from "@/ui/section";
 import type { FoodOption } from "../../food-option";
 import { LineSummary } from "../../line-summary";
 import { isOpen } from "../../line-text";
+import { canBePlanned, planHref } from "../plan-link";
 import { AddLine } from "./add-line";
 import { LineCard } from "./line-card";
 import { ServingsForm } from "./servings-form";
@@ -47,6 +48,7 @@ export function Review({ recipe, foods, notice, nutrition }: ReviewProps) {
     setLater([...later.filter((other) => other !== id), id]);
     choose();
   };
+  const isPlannable = canBePlanned(recipe);
   const others = (lines: IngredientView[]) => lines.filter((line) => line !== current);
 
   return (
@@ -71,9 +73,17 @@ export function Review({ recipe, foods, notice, nutrition }: ReviewProps) {
         ) : (
           ingredients.length > 0 && (
             <Section title={t.review.allDone} text={t.review.allDoneText} icon={CircleCheck}>
-              <Link href={`/rezepte/${recipe.id}`} className={buttonClass()}>
-                {t.review.toRecipe}
-              </Link>
+              <div className="flex flex-wrap gap-3 *:grow">
+                {isPlannable && (
+                  <Link href={planHref(recipe.id)} className={buttonClass()}>
+                    <CalendarPlus className="size-5" aria-hidden="true" />
+                    {t.recipe.plan}
+                  </Link>
+                )}
+                <Link href={`/rezepte/${recipe.id}`} className={buttonClass(isPlannable ? "secondary" : "primary")}>
+                  {t.review.toRecipe}
+                </Link>
+              </div>
             </Section>
           )
         )}

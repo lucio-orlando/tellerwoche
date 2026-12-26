@@ -1008,6 +1008,7 @@ export const deCH = {
     edit: "Rezept bearbeiten",
   },
   recipe: {
+    plan: "Einplanen",
     ingredients: "Zutaten",
     steps: "Zubereitung",
     noSteps: "Bei diesem Rezept steht keine Zubereitung.",

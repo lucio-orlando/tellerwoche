@@ -1,4 +1,4 @@
-import { CookingPot, ExternalLink, ListChecks, Pencil } from "lucide-react";
+import { CalendarPlus, CookingPot, ExternalLink, ListChecks, Pencil } from "lucide-react";
 import Link from "next/link";
 import { z } from "zod";
 import { ActionButton } from "@/forms/action-button";
@@ -17,6 +17,7 @@ import { isOpen } from "../line-text";
 import { Nutrition } from "../nutrition";
 import { SettledLine } from "../settled-line";
 import { openRecipe } from "./open-recipe";
+import { canBePlanned, planHref } from "./plan-link";
 
 type Params = { params: Promise<{ id: string }>; searchParams: Promise<unknown> };
 
@@ -40,16 +41,22 @@ export default async function RecipePage({ params, searchParams }: Params) {
         text={servings ? plural(t.recipes.servings, servings, locale) : t.recipes.noServings}
         back={{ href: "/rezepte", label: t.recipes.title }}
         action={
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-2 wide:gap-3">
             {recipe.ingredients.length + recipe.steps.length > 0 && (
               <Link href={`/rezepte/${recipe.id}/kochen`} className={buttonClass()}>
                 <CookingPot className="size-5" aria-hidden="true" />
                 {t.cooking.title}
               </Link>
             )}
-            <Link href={`/rezepte/${recipe.id}/bearbeiten`} className={buttonClass("secondary")}>
+            {canBePlanned(recipe) && (
+              <Link href={planHref(recipe.id)} className={buttonClass("secondary")}>
+                <CalendarPlus className="size-5" aria-hidden="true" />
+                {t.recipe.plan}
+              </Link>
+            )}
+            <Link href={`/rezepte/${recipe.id}/bearbeiten`} className={`${buttonClass("secondary")} max-wide:px-3`}>
               <Pencil className="size-5" aria-hidden="true" />
-              {t.actions.edit}
+              <span className="sr-only wide:not-sr-only">{t.actions.edit}</span>
             </Link>
           </div>
         }

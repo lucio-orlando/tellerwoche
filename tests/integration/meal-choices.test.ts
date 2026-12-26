@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { db } from "@/db/client";
 import { household, person } from "@/db/schema/people";
 import { plannedMeal } from "@/db/schema/plan";
@@ -7,7 +7,7 @@ import { recipe } from "@/db/schema/recipes";
 import { addDays } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
 import { createFood } from "@/server/foods";
-import { findMeal, hasRecipes, leftoversToPlan, suggestRecipes, whatIsGone } from "@/server/meal-choices";
+import { findMeal, hasRecipes, leftoversToPlan, recipeToPlan, suggestRecipes, whatIsGone } from "@/server/meal-choices";
 import { saveMeal } from "@/server/plan";
 import { archiveRecipe } from "@/server/recipes";
 import { startDatabase } from "./auth-helpers";
@@ -127,4 +127,47 @@ test("says what is gone when a meal cannot be saved", async () => {
   expect(await whatIsGone(home, note)).toBe("notFound");
   await db.update(person).set({ removedAt: new Date() }).where(eq(person.id, beat));
   expect(await whatIsGone(home, note)).toBe("eaterGone");
+});
+
+describe("a recipe that somebody plans from its own page", () => {
+  const at = (time: string) => vi.setSystemTime(new Date(`${TODAY}T${time}+01:00`));
+  const dinner = (date: string, more: Partial<Parameters<typeof plan>[1]> = {}) => plan(home, { date, slot: "abendessen", recipeId: other, eaters: [anna], ...more });
+  let other: string;
+  beforeEach(async () => {
+    other = await oldDish("Anderes", 1);
+  });
+
+  test("comes on the first day from today without a dinner, also in the next week", async () => {
+    const id = await oldDish("Neu", 1);
+    expect(await recipeToPlan(home, id)).toEqual({
+      date: TODAY, slot: "abendessen",
+      recipe: { id, title: "Neu", imageId: null, servings: 2, kcalPerServing: 350, missing: 0, uncertain: 0 },
+    });
+    await dinner(TODAY);
+    // A lunch leaves the evening free.
+    await dinner(day(1), { slot: "mittagessen" });
+    expect(await recipeToPlan(home, id)).toMatchObject({ date: day(1) });
+    for (const offset of [1, 2, 3, 4]) await dinner(day(offset));
+    expect(await recipeToPlan(home, id)).toMatchObject({ date: day(5) });
+    // What was skipped does not take the evening.
+    await settle(await dinner(day(5)), null, "skipped");
+    expect(await recipeToPlan(home, id)).toMatchObject({ date: day(5) });
+    for (let offset = 5; offset < 14; offset++) await dinner(day(offset));
+    expect(await recipeToPlan(home, id)).toMatchObject({ date: TODAY });
+  });
+
+  test("comes on the next day once the dinner of today is over", async () => {
+    at("20:59:00");
+    expect(await recipeToPlan(home, other)).toMatchObject({ date: TODAY });
+    at("21:00:00");
+    expect(await recipeToPlan(home, other)).toMatchObject({ date: day(1) });
+  });
+
+  test("cannot be planned without servings, archived or if there is none", async () => {
+    expect(await recipeToPlan(home, await oldDish("Ohne Portionen", 1, null))).toBe("notReady");
+    await archiveRecipe(home, other);
+    expect(await recipeToPlan(home, other)).toBe("notReady");
+    expect(await recipeToPlan(home, await newDish(neighbours, []))).toBeNull();
+    expect(await recipeToPlan(home, crypto.randomUUID())).toBeNull();
+  });
 });

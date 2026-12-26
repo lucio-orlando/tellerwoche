@@ -971,6 +971,7 @@ export const es: Messages = {
     edit: "Editar receta",
   },
   recipe: {
+    plan: "Planificar",
     ingredients: "Ingredientes",
     steps: "Preparación",
     noSteps: "Esta receta no tiene preparación.",

@@ -5,6 +5,7 @@ import type { Total } from "@/domain/nutrition";
 import type { I18n } from "@/i18n/client";
 import { formatDate, formatDays } from "@/i18n/format";
 import type { MemberCtx } from "@/server/ctx";
+import { idInput } from "@/server/ids";
 import { hasRecipes } from "@/server/meal-choices";
 import { dayWithin } from "@/server/meal-input";
 import { type DayTotal, getWeek } from "@/server/plan";
@@ -13,13 +14,23 @@ import { hasEarlierMeals } from "@/server/take-over";
 import { weekName } from "./texts";
 import { dayName, type PersonTotal, type WeekData } from "./week-data";
 
-/** Any day of the week will do. Anything else shows the current one. */
-const query = z.object({ woche: dayWithin(20 * 366).optional().catch(undefined) });
+const query = z.object({
+  /** Any day of the week will do. Anything else shows the current one. */
+  woche: dayWithin(20 * 366).optional().catch(undefined),
+  /** The recipe that somebody wants to plan from its own page. */
+  planen: idInput.optional().catch(undefined),
+});
 
 /** The day that the address of the page asks for. */
 export function dayAsked(params: unknown): string | undefined {
   const { woche } = query.parse(params);
   return woche;
+}
+
+/** The recipe that it asks to plan. */
+export function recipeAsked(params: unknown): string | undefined {
+  const { planen } = query.parse(params);
+  return planen;
 }
 
 export async function loadWeekFor(ctx: MemberCtx, day: string | undefined, i18n: I18n): Promise<WeekData> {

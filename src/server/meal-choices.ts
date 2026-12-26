@@ -1,8 +1,10 @@
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, between, eq, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { addDays, todayInZurich } from "@/domain/dates";
+import type { Slot } from "@/domain/meal";
+import { isOver } from "@/domain/planned";
 import { leftoverAvailable } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { idInput } from "./ids";
@@ -10,7 +12,7 @@ import { dayWithin, type MealInput } from "./meal-input";
 import { listEveryone } from "./people";
 import { eatersOf } from "./plan";
 import { loadMeals, type MealView, viewOf } from "./planned-meals";
-import { listRecipes, type RecipeSummary } from "./recipes";
+import { getRecipes, listRecipes, type RecipeSummary, summaryOf } from "./recipes";
 
 // What the week offers to somebody who plans a meal. Nothing here changes anything.
 
@@ -63,6 +65,36 @@ export async function likingOf(ctx: MemberCtx): Promise<Map<string, number>> {
 export async function hasRecipes(ctx: MemberCtx): Promise<boolean> {
   const isOnOffer = and(eq(recipe.householdId, ctx.householdId), isNull(recipe.archivedAt));
   return (await db.select({ id: recipe.id }).from(recipe).where(isOnOffer).limit(1)).length > 0;
+}
+
+/** A recipe that somebody plans from its own page, and for when. */
+export type RecipeToPlan = { recipe: RecipeChoice; date: string; slot: Slot };
+
+const LOOKS_AHEAD_DAYS = 14;
+
+/**
+ * For the first evening to come without a dinner, or the very next one if there is none. "notReady" if the recipe is
+ * archived or has no servings, and null if it is not there.
+ */
+export async function recipeToPlan(ctx: MemberCtx, id: string): Promise<RecipeToPlan | "notReady" | null> {
+  const [found] = (await getRecipes(ctx, [idInput.parse(id)])).values();
+  if (!found) return null;
+  if (found.isArchived || found.servings === null) return "notReady";
+  const today = todayInZurich();
+  const slot = "abendessen";
+  const next = isOver({ date: today, slot }, new Date()) ? addDays(today, 1) : today;
+  const evenings = Array.from({ length: LOOKS_AHEAD_DAYS }, (_, i) => addDays(next, i));
+  const dinners = await db
+    .select({ date: plannedMeal.date })
+    .from(plannedMeal)
+    .where(
+      and(
+        eq(plannedMeal.householdId, ctx.householdId), eq(plannedMeal.slot, slot), ne(plannedMeal.status, "skipped"),
+        between(plannedMeal.date, next, evenings.at(-1)!),
+      ),
+    );
+  const taken = new Set(dinners.map(({ date }) => date));
+  return { recipe: choiceOf(summaryOf(found)), date: evenings.find((date) => !taken.has(date)) ?? next, slot };
 }
 
 /** What is left over of a dish and not planned yet. Shares are basis points of the whole dish. */

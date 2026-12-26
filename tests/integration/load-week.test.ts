@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { dayAsked, loadWeek, loadWeekFor } from "@/app/(app)/plan/load-week";
+import { dayAsked, loadWeek, loadWeekFor, recipeAsked } from "@/app/(app)/plan/load-week";
 import { db } from "@/db/client";
 import { household, person } from "@/db/schema/people";
 import type { I18n } from "@/i18n/client";
@@ -89,4 +89,9 @@ test("an open page gets the same week as text, and can tell by that whether ther
   expect(await read()).not.toBe(JSON.stringify(before));
   // Whatever else the address holds, it is the current week.
   expect(await loadWeekFor(home, dayAsked({ woche: "x" }), de)).toEqual(await loadWeekFor(home, undefined, de));
+});
+
+test("the address can ask for a recipe to plan", () => {
+  expect(recipeAsked({ planen: dish })).toBe(dish);
+  for (const planen of [undefined, "x", [dish, dish]]) expect(recipeAsked({ planen })).toBeUndefined();
 });
