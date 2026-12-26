@@ -3,13 +3,12 @@ import { foodPref } from "@/db/schema/foods";
 import { productScan } from "@/db/schema/products";
 import { todayInZurich } from "@/domain/dates";
 import { type Needs, needsOf } from "@/domain/needs";
-import { neededAt } from "@/domain/planned";
-import type { ForList, Stock } from "@/domain/stock";
+import type { Stock } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
 import { getFoods, lockFoods } from "./foods";
 import { getPlannedLines } from "./plan";
 import type { Transaction } from "./session";
-import { stocksOf } from "./stock";
+import { stocksForList } from "./stock";
 
 /** For a regular food of which nobody knows what a package holds. */
 const USUAL_GRAMS = 500;
@@ -37,11 +36,8 @@ export async function readNeeds(tx: Transaction, ctx: MemberCtx, endDate: string
   // Not before, or a stock change of this transaction could be later than now.
   const now = new Date();
   const needs = needsOf(planned, regularFoods, { endDate, now });
-  const forLists = needs.foods.map(({ food, mealIds }): [string, ForList] => {
-    const meals = planned.filter(({ mealId }) => mealIds.includes(mealId));
-    return [food.id, { neededAt: neededAt(meals, now), madeAt: madeAt ?? now }];
-  });
-  const stocks = await stocksOf(tx, ctx, needs.foods.map(({ food }) => food), planned, now, new Map(forLists));
+  const meals = new Map(needs.foods.map(({ food, mealIds }) => [food.id, planned.filter(({ mealId }) => mealIds.includes(mealId))]));
+  const stocks = await stocksForList(tx, ctx, needs.foods.map(({ food }) => food), { madeAt: madeAt ?? now, meals }, now, planned);
   return { needs, regularIds, stocks, now };
 }
 

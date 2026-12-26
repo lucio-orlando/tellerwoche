@@ -1,16 +1,19 @@
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { ZodError } from "zod";
 import { db } from "@/db/client";
+import { food } from "@/db/schema/foods";
 import { household } from "@/db/schema/people";
 import { addDays, timeInZurich } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { createFood, updateFoodPrefs } from "@/server/foods";
+import { setMealStatus } from "@/server/meal-status";
 import { saveMeal } from "@/server/plan";
 import { answerQuickCheck, getQuickCheck } from "@/server/quick-check";
-import { recordChange, setTracking } from "@/server/stock";
+import { getStock, recordChange, setTracking } from "@/server/stock";
 import { startDatabase } from "./auth-helpers";
-import { newList, readList } from "./list-helpers";
+import { expectRight, newList, readList, shown } from "./list-helpers";
 import { grams, newDish, newHousehold, plan } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf } from "./stock-helpers";
 
@@ -49,6 +52,69 @@ const regular = (foodId: string) => updateFoodPrefs(home, foodId, { regular: tru
 const check = (foodId: string, amount: number) => recordChange(home, { reason: "check", foodId, grams: amount });
 const say = (foodId: string, state: "have" | "low" | "out") => recordChange(home, { reason: "check", foodId, state });
 const asked = async (endDate = SUNDAY) => (await getQuickCheck(home, { endDate })).map(({ name }) => name);
+
+describe("a food without an amount that a meal has used since somebody looked", () => {
+  const herbs = () => createFood(home, { name: "Oregano", section: "gewuerze_oel", per100g: { kcal: 100, protein: 1, fat: 1, carbs: 1 } });
+  /** Said to be there on day 0, used the same evening, and needed again on day 3. */
+  async function usedAndNeeded(foodId: string) {
+    clock(TODAY, "08:00");
+    await setTracking(home, foodId, "simple");
+    await say(foodId, "have");
+    await eat(foodId, 50, day(0));
+    await eat(foodId, 50, day(3));
+  }
+
+  test("is asked about before the next list, and is on it without an answer", async () => {
+    await usedAndNeeded(rice);
+    expect(await asked()).toEqual([]);
+    // On the same evening, before the meal is settled, and on the days after.
+    for (const [days, time] of [[0, "23:00"], [1, "12:00"]] as const) {
+      clock(day(days), time);
+      expect(await asked(), `day ${days}`).toEqual(["Reis"]);
+    }
+    await newList(home, SUNDAY);
+    expect((await shown(home)).items).toMatchObject([{ text: "Reis", atHome: { state: "have", doubtful: true } }]);
+    await expectRight(home);
+    await answerQuickCheck(home, rice, { kind: "enough", grams: null });
+    expect(await readList(home)).toEqual([]);
+  });
+
+  test("stays off a list that somebody has looked or shopped for, however often it is cooked", async () => {
+    await newList(home, SUNDAY);
+    await usedAndNeeded(milk);
+    clock(day(1), "12:00");
+    expect(await readList(home)).toEqual([]);
+    await expectRight(home);
+  });
+
+  test("is left alone if the meal was skipped or needs none of it, and if it lasts for many meals", async () => {
+    const oregano = await herbs();
+    await usedAndNeeded(oregano);
+    await setTracking(home, milk, "simple");
+    await say(milk, "have");
+    const skipped = await eat(milk, 50, day(0));
+    await eat(milk, 50, day(3));
+    await setMealStatus(home, skipped, "skipped", { version: 1, removeLeftovers: false });
+    clock(day(1), "12:00");
+    expect(await asked()).toEqual([]);
+  });
+
+  test("in another household, says nothing here", async () => {
+    const [millet] = await db.insert(food).values({ sourceId: 1, name: "Hirse", section: "vorrat", tracking: "simple", kcal: 1, protein: 1, fat: 1, carbs: 1 }).returning();
+    try {
+      await say(millet!.id, "have");
+      await saveMeal(neighbours, { type: "food", date: day(0), slot: "abendessen", foodId: millet!.id, gramsByPerson: { [neighbours.personId]: 50 } });
+      await eat(millet!.id, 50, day(3));
+      clock(day(1), "12:00");
+      // Which settles their meal.
+      await getStock(neighbours);
+      expect(await asked()).toEqual([]);
+    } finally {
+      await db.delete(household);
+      await db.delete(food).where(eq(food.id, millet!.id));
+    }
+  });
+});
 
 describe("the quick check asks about", () => {
   test("nothing, if nothing is planned and nothing regular", async () => {
@@ -133,6 +199,20 @@ describe("the quick check asks about", () => {
     for (const id of vegetables.slice(0, 15)) await answerQuickCheck(home, id, { kind: "enough", grams: 100 });
     await newList(home, SUNDAY);
     expect(await readList(home)).toEqual(["Gemüse 25 100"]);
+  });
+
+  test("first of all what may still be there, as an answer saves buying it again", async () => {
+    const vegetables = await Promise.all(Array.from({ length: 16 }, (_, i) => add(`Gemüse ${10 + i}`, "gemuese_fruechte")));
+    // Seen long ago: a vegetable is hardly there any more, and rice may well be. Nobody has ever seen the others.
+    await check(vegetables[15]!, 300);
+    await check(rice, 500);
+    await say(milk, "have");
+    clock(day(20), "12:00");
+    const dish = await newDish(home, [...vegetables, rice, milk].map((id) => grams(100, id)), { servings: 1 });
+    await plan(home, { date: day(21), recipeId: dish, eaters: [anna] });
+    const names = await asked(day(23));
+    expect(names).toHaveLength(15);
+    expect(names.slice(-4)).toEqual(["Gemüse 21", "Gemüse 25", "Milch", "Reis"]);
   });
 
   test("every regular food beside those, as nothing would put it on the list if nobody was asked", async () => {

@@ -2,13 +2,15 @@ import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { expect } from "vitest";
 import { db } from "@/db/client";
 import { foodPref } from "@/db/schema/foods";
+import { plannedMeal } from "@/db/schema/plan";
 import { productScan } from "@/db/schema/products";
+import { recipeIngredient } from "@/db/schema/recipes";
 import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { isNoticeable } from "@/domain/grams";
 import { needsOf, wantedItems } from "@/domain/needs";
 import { amountToBuy } from "@/domain/shop-amount";
 import { type Item, mergeItems } from "@/domain/shopping-merge";
-import { neededAt } from "@/domain/planned";
+import { isOver, neededAt, type PlannedLine, usedAt } from "@/domain/planned";
 import type { ForList } from "@/domain/stock";
 import type { MemberCtx } from "@/server/ctx";
 import { getFoods, getPortions } from "@/server/foods";
@@ -69,6 +71,21 @@ export const read = (items: Shown[]) =>
   items.map(({ text, grams, state }) => [text, grams, state === "needed" ? null : state].filter((part) => part !== null).join(" "));
 export const readList = async (ctx: MemberCtx) => read((await shown(ctx)).items);
 
+/** When a meal has last used each food, from all meals that are cooked, or over and not settled yet. */
+async function lastUsesOf(ctx: MemberCtx, planned: PlannedLine[], now: Date): Promise<Map<string, Date>> {
+  const cooked = await db.select().from(plannedMeal).where(and(eq(plannedMeal.householdId, ctx.householdId), eq(plannedMeal.status, "cooked")));
+  const lines = (await db.select().from(recipeIngredient)).filter(({ status }) => status !== "ignored" && status !== "unresolved");
+  const uses = [
+    ...cooked.flatMap((meal) =>
+      [meal.foodId, ...lines.filter(({ recipeId }) => recipeId === meal.recipeId).map(({ foodId }) => foodId)].map((id) => ({ id, at: usedAt(meal, meal.cookedAt!) })),
+    ),
+    ...planned.filter((line) => isOver(line, now)).map((line) => ({ id: line.food?.id, at: usedAt(line, now) })),
+  ];
+  const last = new Map<string, Date>();
+  for (const { id, at } of uses.toSorted((a, b) => a.at.getTime() - b.at.getTime())) if (id) last.set(id, at);
+  return last;
+}
+
 /** The open items of the plan, from all plans, settings and changes there are, without looking at the open items. */
 async function fromNothing(ctx: MemberCtx, list: { endDate: string; createdAt: Date }) {
   const now = new Date();
@@ -83,8 +100,10 @@ async function fromNothing(ctx: MemberCtx, list: { endDate: string; createdAt: D
     return { id, name, section, tracking, usualGrams: tracking === "simple" ? null : usual };
   });
   const needs = needsOf(planned, regular, { endDate: list.endDate, now });
+  const uses = await lastUsesOf(ctx, planned, now);
   const forLists = needs.foods.map(({ food, mealIds }): [string, ForList] => [
-    food.id, { neededAt: neededAt(planned.filter(({ mealId }) => mealIds.includes(mealId)), now), madeAt: list.createdAt },
+    food.id,
+    { neededAt: neededAt(planned.filter(({ mealId }) => mealIds.includes(mealId)), now), usedAt: uses.get(food.id) ?? null, madeAt: list.createdAt },
   ]);
   const stocks = await stocksOf(db, ctx, needs.foods.map(({ food }) => food), planned, now, new Map(forLists));
   const portions = new Map([...(await getFoods(ctx, needs.foods.map(({ food }) => food.id))).values()].map((food) => [food.id, food.portions]));

@@ -234,6 +234,7 @@ const STOCK: Call[] = [
   call(stock.ledgersOf, "their food", (f) => f(db, own.anna, [foreign.lentils], [], new Date()), new Map()),
   call(stock.stocksOf, "their food", async (f) => [...(await f(db, own.anna, [tracked(foreign.lentils)], [], new Date())).values()], [isUnknown]),
   call(stock.stocksAt, "their food", async (f) => [...(await f(db, own.anna, [tracked(foreign.lentils)], new Date())).values()], [isUnknown]),
+  call(stock.stocksForList, "their food", async (f) => [...(await f(db, own.anna, [tracked(foreign.lentils)], { madeAt: new Date(), meals: new Map() }, new Date())).values()], [isUnknown]),
   part(stock.lockedStock, "their food", (f, tx) => f(tx, own.anna, tracked(foreign.lentils), new Date()), isUnknown),
   part(stock.takeOut, "their change", (f, tx) => f(tx, own.anna, tracked(foreign.lentils), foreign.change)),
   part(stock.restate, "their change", (f, tx) => f(tx, own.anna, tracked(foreign.lentils), { stockChangeId: foreign.change, grams: 400 }, 1)),

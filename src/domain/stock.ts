@@ -46,11 +46,12 @@ export type Stock = {
 };
 
 const DAY_MS = 86_400_000;
+const FRESH_DAYS = 5;
 const DOUBTFUL_AFTER_DAYS: Partial<Record<Section, number>> = {
-  gemuese_fruechte: 5,
-  fleisch_fisch: 5,
-  milch_eier: 5,
-  brot: 5,
+  gemuese_fruechte: FRESH_DAYS,
+  fleisch_fisch: FRESH_DAYS,
+  milch_eier: FRESH_DAYS,
+  brot: FRESH_DAYS,
   gewuerze_oel: 60,
 };
 const USUALLY_DOUBTFUL_AFTER_DAYS = 14;
@@ -66,8 +67,16 @@ type Balance = { grams: number | null; state: StockState | null; trust: Trust | 
 /** Whoever comes back after an answer, or after shopping, is not asked again. */
 export const SURE_FOR_MS = 12 * 3_600_000;
 
-/** What a list needs of a food: `neededAt` is when the first meal does, and `madeAt` when the list was made. */
-export type ForList = { neededAt: Date | null; madeAt: Date };
+/**
+ * What a list has to know about a food: `neededAt` is when the first meal needs it, `usedAt` when the last one has
+ * used it, and `madeAt` when the list was made.
+ */
+export type ForList = { neededAt: Date | null; usedAt: Date | null; madeAt: Date };
+
+/** Oil and salt last for many meals. */
+const LASTING: Section = "gewuerze_oel";
+/** Whether it is most likely eaten or bad by the time that somebody has to look again. */
+export const isFresh = (section: Section): boolean => DOUBTFUL_AFTER_DAYS[section] === FRESH_DAYS;
 
 /**
  * What is there according to all changes of one food, in any order: the last `set` and the deltas after it.
@@ -75,6 +84,7 @@ export type ForList = { neededAt: Date | null; madeAt: Date };
  * the other way of tracking, or without any content, makes the stock unknown.
  *
  * A list is for the days ahead, so with `forList`, stock is also doubtful if it will be when it is first needed.
+ * So is a simply tracked food once a meal has used it, as nobody knows what that has left.
  * What somebody has looked at or bought for that list is left alone until its time is up, or it would be back on
  * the list right after the tick.
  */
@@ -88,7 +98,10 @@ export function currentStock(
   const stock = stockAt(balance, now);
   if (stock.doubtful || !forList?.neededAt) return stock;
   const isForThisList = forList.madeAt.getTime() - balance.trust!.at.getTime() <= SURE_FOR_MS;
-  return isForThisList ? stock : stockAt(balance, forList.neededAt);
+  if (isForThisList) return stock;
+  const isUsed = forList.usedAt !== null && forList.usedAt > balance.trust!.at;
+  if (tracking === "simple" && section !== LASTING && isUsed && balance.state !== "out") return { ...stock, doubtful: true };
+  return stockAt(balance, forList.neededAt);
 }
 
 const unknownBalance = (tracking: Tracking): Balance => ({ grams: tracking === "amount" ? 0 : null, state: null, trust: null });

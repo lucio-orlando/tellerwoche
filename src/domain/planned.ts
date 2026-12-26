@@ -17,7 +17,7 @@ export type PlannedLine = {
   grams: number | null;
 };
 
-type MealTime = Pick<PlannedLine, "date" | "slot">;
+export type MealTime = Pick<PlannedLine, "date" | "slot">;
 
 /** What a meal has used of a food: a row for the ledger, with the meal and the food it belongs to. */
 export type Deduction = LedgerEntry & { mealId: string; foodId: string };

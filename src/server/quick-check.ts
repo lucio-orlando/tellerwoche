@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SECTIONS, type Tracking } from "@/domain/food";
 import type { Need } from "@/domain/needs";
-import { knownGrams, type Stock, SURE_FOR_MS } from "@/domain/stock";
+import { isFresh, knownGrams, type Stock, SURE_FOR_MS } from "@/domain/stock";
 import type { Portion } from "@/domain/units";
 import type { MemberCtx } from "./ctx";
 import { ConflictError } from "./errors";
@@ -30,7 +30,8 @@ export type Question = {
 
 /**
  * So many foods that a meal needs. Only those in doubt are ever left out, as they go on the list if nobody is
- * asked. Any other would be missing without a word.
+ * asked. Any other would be missing without a word. Those stay that may well be there, as an answer saves buying
+ * them again.
  */
 const MAX_QUESTIONS = 15;
 
@@ -66,7 +67,8 @@ export async function getQuickCheck(ctx: MemberCtx, range: { endDate: string }):
     const ofThePlan = all.filter(({ mealIds }) => mealIds.length > 0);
     const isListedAnyway = (need: Need) => stockOf(need).doubtful;
     const room = Math.max(0, MAX_QUESTIONS - ofThePlan.filter((need) => !isListedAnyway(need)).length);
-    const leftOut = new Set(ofThePlan.filter(isListedAnyway).slice(room));
+    const doubted = ofThePlan.filter(isListedAnyway).sort((a, b) => chanceOf(b, stockOf(b)) - chanceOf(a, stockOf(a)));
+    const leftOut = new Set(doubted.slice(room));
     const asked = all.filter((need) => !leftOut.has(need));
     const foods = await getFoods(ctx, asked.map(({ food }) => food.id), tx);
     const meals = await mealsOf(tx, ctx, asked.flatMap(({ mealIds }) => mealIds));
@@ -87,6 +89,9 @@ const isGone = ({ grams, state }: Stock) => (state === null ? grams < 1 : state 
 
 const knownOf = (stock: Stock): Question["known"] =>
   stock.confirmedAt === null || isGone(stock) ? null : { grams: stock.grams, state: stock.state };
+
+/** Whether somebody may still find it: hardly what was never there or is gone, and rather rice than a salad. */
+const chanceOf = ({ food }: Need, stock: Stock) => (knownOf(stock) === null ? 0 : isFresh(food.section) ? 1 : 2);
 
 const byPlanAndSection = (a: Need, b: Need) =>
   Number(b.mealIds.length > 0) - Number(a.mealIds.length > 0) ||

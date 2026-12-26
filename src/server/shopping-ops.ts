@@ -2,7 +2,6 @@ import { and, asc, eq, gt, isNull, lt, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { ITEM_STATES, REOPENED, shoppingItem, shoppingList, shoppingOp } from "@/db/schema/shopping";
 import { sumGrams } from "@/domain/grams";
-import { neededAt } from "@/domain/planned";
 import { amountToBuy } from "@/domain/shop-amount";
 import { knownGrams, MAX_STOCK_GRAMS } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
@@ -14,7 +13,7 @@ import { changeList, findActiveList, type ListRow } from "./list-change";
 import { correctTick, lastScan } from "./purchases";
 import type { Transaction } from "./session";
 import { mealsOf } from "./shopping";
-import { lockedStock, type NewChange, recordChange, restate, type TrackedFood, voidChange } from "./stock";
+import { type NewChange, recordChange, restate, stocksForList, type TrackedFood, voidChange } from "./stock";
 
 /** There are so many manual items on the list that it can take no more. */
 export class ListFullError extends Error {
@@ -291,8 +290,8 @@ async function found(
 ): Promise<NewChange> {
   if (amount === null) return { reason: "check", foodId: food.id, state: "have" };
   const now = new Date();
-  const forList = { neededAt: neededAt(await mealsOf(tx, ctx, item.mealIds), now), madeAt: active.createdAt };
-  const known = knownGrams(await lockedStock(tx, ctx, food, now, forList));
+  const ofList = { madeAt: active.createdAt, meals: new Map([[food.id, await mealsOf(tx, ctx, item.mealIds)]]) };
+  const known = knownGrams((await stocksForList(tx, ctx, [food], ofList, now)).get(food.id)!);
   return { reason: "check", foodId: food.id, grams: possible(sumGrams([amount, known])) };
 }
 

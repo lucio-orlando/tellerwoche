@@ -10,7 +10,7 @@ import { addDays, todayInZurich } from "@/domain/dates";
 import type { Section } from "@/domain/food";
 import { isExtendable, isPossibleEnd } from "@/domain/list-days";
 import { type Slot, SLOTS } from "@/domain/meal";
-import { isOver, neededAt } from "@/domain/planned";
+import { isOver } from "@/domain/planned";
 import { amountToBuy } from "@/domain/shop-amount";
 import type { Item } from "@/domain/shopping-merge";
 import type { Stock } from "@/domain/stock";
@@ -23,7 +23,7 @@ import { changeList, findActiveList, type ListRow } from "./list-change";
 import { settlePastMeals } from "./meal-settling";
 import { getSections } from "./sections";
 import type { Reader, Transaction } from "./session";
-import { stocksAt } from "./stock";
+import { stocksForList } from "./stock";
 import { lockList } from "./user-lock";
 
 /**
@@ -178,10 +178,8 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, list: ListRow, rows: Item
   const now = new Date();
   const foods = await getFoods(ctx, [...new Set(rows.flatMap(({ item }) => item.foodId ?? []))], reader);
   const open = rows.map(({ item }) => item).filter(({ foodId, state }) => foodId !== null && state === "needed");
-  const forLists = new Map(
-    open.map(({ foodId, mealIds }) => [foodId!, { neededAt: neededAt(meals.filter(({ id }) => mealIds.includes(id)), now), madeAt: list.createdAt }]),
-  );
-  const stocks = list.closedAt ? new Map<string, Stock>() : await stocksAt(reader, ctx, [...foods.values()], now, forLists);
+  const mealsByFood = new Map(open.map(({ foodId, mealIds }) => [foodId!, meals.filter(({ id }) => mealIds.includes(id))]));
+  const stocks = list.closedAt ? new Map<string, Stock>() : await stocksForList(reader, ctx, [...foods.values()], { madeAt: list.createdAt, meals: mealsByFood }, now);
   const order = (await getSections(ctx, reader)).map(({ section }) => section);
   const settledFoods = new Set(rows.flatMap(({ item }) => (item.state === "needed" ? [] : item.foodId)));
   return rows

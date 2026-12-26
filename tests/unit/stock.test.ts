@@ -282,14 +282,14 @@ describe("doubt", () => {
 describe("for a list, stock", () => {
   const inDays = (days: number) => new Date(NOW.getTime() + days * DAY);
   const isDoubtful = (row: StockChange, neededAt: Date | null, madeAt = NOW) =>
-    currentStock([row], RICE, NOW, { neededAt, madeAt }).doubtful;
+    currentStock([row], RICE, NOW, { neededAt, usedAt: null, madeAt }).doubtful;
 
   test("is in doubt if it will be at the first meal", () => {
     // Rice is trusted for two weeks.
     const looked = set(500, { at: daysAgo(10) });
     expect([3.9, 4, 10].map((days) => isDoubtful(looked, inDays(days)))).toEqual([false, true, true]);
     expect(isDoubtful(looked, null)).toBe(false);
-    expect(currentStock([looked], RICE, NOW, { neededAt: inDays(10), madeAt: NOW })).toEqual({ ...currentStock([looked], RICE, NOW), doubtful: true });
+    expect(currentStock([looked], RICE, NOW, { neededAt: inDays(10), usedAt: null, madeAt: NOW })).toEqual({ ...currentStock([looked], RICE, NOW), doubtful: true });
   });
 
   test("is left alone if somebody has looked for this list, until its time is up", () => {
@@ -298,6 +298,17 @@ describe("for a list, stock", () => {
     expect(isDoubtful(looked, inDays(20), daysAgo(9.5))).toBe(false);
     expect(isDoubtful(looked, inDays(20), daysAgo(9.4))).toBe(true);
     expect(isDoubtful(set(500, { at: daysAgo(14) }), inDays(1), daysAgo(14))).toBe(true);
+  });
+
+  test("without an amount is in doubt once a meal has used it, unless somebody has looked since or for this list", () => {
+    const [looked, neededAt] = [change({ state: "have", at: daysAgo(3) }), inDays(1)];
+    const doubtful = (usedAt: Date | null, { row = looked, madeAt = NOW, food = { section: "vorrat", tracking: "simple" } as { section: Section; tracking: Tracking } } = {}) =>
+      currentStock([row], food, NOW, { neededAt, usedAt, madeAt }).doubtful;
+    expect([null, daysAgo(4), daysAgo(3), daysAgo(2)].map((at) => doubtful(at))).toEqual([false, false, false, true]);
+    expect(doubtful(daysAgo(2), { madeAt: daysAgo(3) })).toBe(false);
+    expect(doubtful(daysAgo(2), { row: { ...looked, state: "out" } })).toBe(false);
+    expect(doubtful(daysAgo(2), { food: { section: "gewuerze_oel", tracking: "simple" } })).toBe(false);
+    expect(currentStock([set(500)], RICE, NOW, { neededAt, usedAt: daysAgo(2), madeAt: NOW }).doubtful).toBe(false);
   });
 
   test("that is gone stays gone, whenever it is needed", () => {
