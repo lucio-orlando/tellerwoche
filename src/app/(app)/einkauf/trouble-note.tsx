@@ -29,6 +29,8 @@ export function TroubleNote() {
     booked?.settled?.by && booked.grams !== null
       ? fill(t.shopping.alreadyBy, { name: booked.settled.by, amount: amountText(booked.grams, booked.portions, i18n) })
       : reasons[reason];
+  // A tick and its corrections can all be refused for one reason, which is told once.
+  const told = refusals.filter((one, i) => refusals.findIndex(({ text, reason }) => text === one.text && reason === one.reason) === i);
   const change = (id: string) => {
     store.dismiss();
     store.open(id);
@@ -37,9 +39,9 @@ export function TroubleNote() {
   return (
     <>
       <div role="alert" className={NOTE_REGION}>
-        {refusals.length > 0 && (
+        {told.length > 0 && (
           <div className={`${NOTE} grid w-full max-w-md gap-1 border-2 border-danger bg-surface px-4 pt-3 pb-1`}>
-            {refusals.map((refusal, index) => (
+            {told.map((refusal, index) => (
               <div key={index} className="flex flex-wrap items-center gap-x-4">
                 <p className="grow basis-60">
                   <strong lang="de" className="block">

@@ -247,7 +247,7 @@ export const en: Messages = {
     refusals: {
       gone: "This is no longer on the list.",
       not_needed: "Not saved: there is a new list. If some of this is still open there, tick it off there.",
-      list_closed: "There is a new list. Put it back there.",
+      list_closed: "This is still ticked off, on the new list. Tap it there under “Done”, and it’s open again.",
       grams: "This amount doesn’t work. Take another look at the list.",
       from_plan: "This comes from the plan and can’t be deleted.",
       already_settled: "This is already ticked off with another amount.",

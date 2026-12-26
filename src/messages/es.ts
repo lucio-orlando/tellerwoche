@@ -247,7 +247,7 @@ export const es: Messages = {
     refusals: {
       gone: "Esto ya no está en la lista.",
       not_needed: "No se ha guardado: hay una lista nueva. Si allí todavía falta algo de esto, márcalo allí.",
-      list_closed: "Hay una lista nueva. Devuélvelo allí.",
+      list_closed: "Sigue marcado, en la lista nueva. Tócalo allí, en «Hecho», y volverá a estar pendiente.",
       grams: "Esta cantidad no es válida. Vuelve a mirar la lista.",
       from_plan: "Esto viene del plan y no se puede eliminar.",
       already_settled: "Esto ya está marcado con otra cantidad.",

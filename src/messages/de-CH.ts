@@ -255,7 +255,7 @@ export const deCH = {
     refusals: {
       gone: "Das steht nicht mehr auf der Liste.",
       not_needed: "Nicht eingetragen: Es gibt eine neue Liste. Ist dort noch etwas davon offen, hake es dort ab.",
-      list_closed: "Es gibt eine neue Liste. Nimm es dort zurück.",
+      list_closed: "Das ist noch abgehakt, auf der neuen Liste. Tipp es dort unter «Erledigt» an, dann ist es wieder offen.",
       grams: "Diese Menge geht nicht. Schau nochmals auf die Liste.",
       from_plan: "Das kommt aus dem Plan und lässt sich nicht löschen.",
       already_settled: "Das ist schon mit einer anderen Menge abgehakt.",

@@ -43,3 +43,8 @@ test("the comparison finds every kind of mistake", () => {
 test("German uses ss instead of the sharp s", () => {
   expect(JSON.stringify(messages["de-CH"])).not.toMatch(/[ßẞ]/);
 });
+
+test.each(LOCALES)("%s sends people to the group of the list that is on the screen", (locale) => {
+  const { refusals, settled } = messages[locale].shopping;
+  expect(refusals.list_closed).toMatch(new RegExp(`[«“]${settled}[»”]`));
+});
