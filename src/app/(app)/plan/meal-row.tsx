@@ -7,7 +7,7 @@ import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { RecipePicture } from "../rezepte/recipe-picture";
 import { usePlanner } from "./planner";
-import { eatersText, portions } from "./texts";
+import { eatersText, portions, statusText } from "./texts";
 import { dayName, type Meal, type WeekData } from "./week-data";
 
 type MealRowProps = { meal: Meal; week: WeekData; isPast: boolean };
@@ -62,7 +62,7 @@ const isBigMeal = ({ slot }: Meal) => slot === "mittagessen" || slot === "abende
 function factsOf(meal: Meal, isPast: boolean, i18n: I18n): (string | false)[] {
   const { t } = i18n;
   // That a past meal was cooked goes without saying.
-  const status = (meal.status === "skipped" || (meal.status === "cooked" && !isPast)) && t.week[meal.status];
+  const status = (meal.status === "skipped" || (meal.status === "cooked" && !isPast)) && statusText(meal.status, meal, i18n);
   if (meal.type === "leftover") return [fill(t.week.leftoverOf, { day: dayName(meal.source.date, i18n) }), status];
   if (meal.type !== "recipe") return [status];
   const left = servingsOf(leftoverAvailable(meal.leftoverShare, [meal.leftoverTaken]), meal.servingsToCook);

@@ -1,5 +1,6 @@
 import { mondayOf } from "@/domain/dates";
 import { roundPortion } from "@/domain/dividing";
+import type { MealStatus } from "@/domain/meal";
 import type { I18n } from "@/i18n/client";
 import { fill, formatDate, formatList, formatNumber, plural } from "@/i18n/format";
 import type { When } from "./draft";
@@ -47,6 +48,12 @@ export function whenText({ date, slot }: When, i18n: I18n, monday = mondayOf(dat
 
 export const occasionsText = (occasions: When[], i18n: I18n, monday?: string) =>
   formatList(occasions.map((occasion) => whenText(occasion, i18n, monday)), i18n.locale);
+
+/** Only a dish is cooked. Everything else is just eaten. */
+export function statusText(status: MealStatus, { type }: Pick<Meal, "type">, { t }: Pick<I18n, "t">): string {
+  if (status === "planned") return t.plan.planned;
+  return status === "cooked" && type !== "recipe" ? t.week.eaten : t.week[status];
+}
 
 export const nameOf = ({ name, isRemoved }: Person, { t }: I18n) => (isRemoved ? fill(t.week.formerly, { name }) : name);
 

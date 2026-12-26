@@ -8,7 +8,7 @@ import { fill, plural } from "@/i18n/format";
 import { boxClass } from "@/ui/field";
 import { Stepper } from "@/ui/stepper";
 import { TextField } from "@/ui/text-field";
-import { type FoodPlan, goalsOf, type LeftoverPlan, type NotePlan, type Plan, readGrams, type RecipePlan } from "./draft";
+import { type Figures, type FoodPlan, goalsOf, type LeftoverPlan, type NotePlan, type Plan, readGrams, type RecipePlan } from "./draft";
 import { type EaterRow, EaterRows } from "./eater-rows";
 import {
   cook, divideAutomatically, divideByHand, invite, leastToCook, leftoverOf, movePortion, nextPortion, plannedServings, reservedOf, splitOf, takesFromOthers,
@@ -17,7 +17,15 @@ import {
 import { doubtsText, known, portions, whole } from "./texts";
 import type { Person } from "./week-data";
 
-type FieldsProps<T extends Plan> = { plan: T; people: Person[]; isLocked: boolean; onChange: (plan: T) => void };
+type FieldsProps<T extends Plan> = {
+  plan: T;
+  /** What the portions are reckoned with. */
+  figures: Figures;
+  people: Person[];
+  isPast: boolean;
+  isLocked: boolean;
+  onChange: (plan: T) => void;
+};
 
 /** Who eats how much of what is planned. */
 export function PlanFields({ plan, ...props }: FieldsProps<Plan>) {
@@ -34,7 +42,7 @@ export function PlanFields({ plan, ...props }: FieldsProps<Plan>) {
 }
 
 /** Such as "1.25 Portionen · 780 kcal". Without the energy where somebody's day is hidden. */
-function usePortionText({ kcalPerServing, missing }: { kcalPerServing: number | null; missing: number }) {
+function usePortionText({ kcal: kcalPerServing, missing }: Figures) {
   const i18n = useI18n();
   const { t } = i18n;
   return (person: Person, share: number, cooked: number) => {
@@ -47,13 +55,13 @@ function usePortionText({ kcalPerServing, missing }: { kcalPerServing: number | 
 const MAX_GUESTS = 50;
 const MAX_COOKED = 200;
 
-function RecipeFields({ plan, people, isLocked, onChange }: FieldsProps<RecipePlan>) {
+function RecipeFields({ plan, figures, people, isPast, isLocked, onChange }: FieldsProps<RecipePlan>) {
   const i18n = useI18n();
   const { t, locale } = i18n;
   const { recipe, table } = plan;
   const { eaters, guests, cooked, byHand } = table;
   const reserved = reservedOf(table);
-  const portionText = usePortionText(recipe);
+  const portionText = usePortionText(figures);
   const goals = goalsOf(people);
   const split = splitOf(table, goals);
   const change = (next: typeof table) => onChange({ ...plan, table: next });
@@ -82,9 +90,14 @@ function RecipeFields({ plan, people, isLocked, onChange }: FieldsProps<RecipePl
   return (
     <div className="grid gap-5">
       <div>
-        <EaterRows rows={rows} onToggle={isLocked ? undefined : (id) => change(toggleEater(table, id))} aside={divided()} />
+        <EaterRows
+          rows={rows}
+          isPast={isPast}
+          onToggle={isLocked ? undefined : (id) => change(toggleEater(table, id))}
+          aside={divided()}
+        />
         {isDivided && !split && <p className="pt-2 text-sm text-muted">{t.plan.dividedLater}</p>}
-        <Doubts {...recipe} />
+        <Doubts {...figures} />
       </div>
       {!isLocked && (
         <div className="grid gap-3 border-t-2 border-ground pt-4">
@@ -97,13 +110,13 @@ function RecipeFields({ plan, people, isLocked, onChange }: FieldsProps<RecipePl
               onMore={guests < MAX_GUESTS ? () => change(invite(table, guests + 1)) : undefined}
             />
           </Amount>
-          <Amount label={t.plan.cook} hint={recipe.servings ? plural(t.plan.recipeFor, recipe.servings, locale) : undefined}>
+          <Amount label={isPast ? t.plan.cooked : t.plan.cook} hint={recipe.servings ? plural(t.plan.recipeFor, recipe.servings, locale) : undefined}>
             <Stepper
               value={whole(cooked, i18n)}
               less={t.plan.cookLess}
               more={t.plan.cookMore}
               onLess={cooked > least ? () => change(cook(table, Math.max(least, Math.ceil(cooked) - 1))) : undefined}
-              onMore={cooked < MAX_COOKED ? () => change(cook(table, Math.floor(cooked) + 1)) : undefined}
+              onMore={cooked < MAX_COOKED ? () => change(cook(table, Math.max(least, Math.floor(cooked) + 1))) : undefined}
             />
           </Amount>
           <Remains servings={left} planned={plannedServings(table)} isFromOthers={rows.some(({ steps }) => steps?.isMoreFromOthers)} />
@@ -113,10 +126,10 @@ function RecipeFields({ plan, people, isLocked, onChange }: FieldsProps<RecipePl
   );
 }
 
-function LeftoverFields({ plan, people, isLocked, onChange }: FieldsProps<LeftoverPlan>) {
-  const { source, split, reserved } = plan;
-  const { servingsToCook: cooked } = source;
-  const portionText = usePortionText(source);
+function LeftoverFields({ plan, figures, people, isPast, isLocked, onChange }: FieldsProps<LeftoverPlan>) {
+  const { split, reserved } = plan;
+  const { servingsToCook: cooked } = plan.source;
+  const portionText = usePortionText(figures);
   const change = (next: Split) => onChange({ ...plan, split: next });
   const step = (personId: string, direction: 1 | -1) => {
     const share = nextPortion(split, personId, cooked, direction, reserved);
@@ -134,8 +147,8 @@ function LeftoverFields({ plan, people, isLocked, onChange }: FieldsProps<Leftov
   return (
     <div className="grid gap-4">
       <div>
-        <EaterRows rows={rows} onToggle={isLocked ? undefined : toggle} />
-        <Doubts {...source} />
+        <EaterRows rows={rows} isPast={isPast} onToggle={isLocked ? undefined : toggle} />
+        <Doubts {...figures} />
       </div>
       {!isLocked && (
         <Remains servings={servingsOf(split.leftoverShare - reserved, cooked)} isFromOthers={rows.some(({ steps }) => steps?.isMoreFromOthers)} />
@@ -144,10 +157,10 @@ function LeftoverFields({ plan, people, isLocked, onChange }: FieldsProps<Leftov
   );
 }
 
-function FoodFields({ plan, people, isLocked, onChange }: FieldsProps<FoodPlan>) {
+function FoodFields({ plan, figures, people, isPast, isLocked, onChange }: FieldsProps<FoodPlan>) {
   const i18n = useI18n();
   const { t } = i18n;
-  const { food, grams, usualGrams } = plan;
+  const { grams, usualGrams } = plan;
   const change = (next: typeof grams) => onChange({ ...plan, grams: next });
   const toggle = (id: string) => {
     const { [id]: typed, ...others } = grams;
@@ -157,17 +170,19 @@ function FoodFields({ plan, people, isLocked, onChange }: FieldsProps<FoodPlan>)
     const typed = grams[person.id];
     if (typed === undefined) return { person, isEating: false };
     const weight = readGrams(typed);
-    const hasEnergy = person.goals && weight !== null;
     return {
       person,
       isEating: true,
-      portion: hasEnergy ? fill(t.goals.amounts.kcal, { amount: whole(kcalOfGrams(food.kcalPer100g, weight), i18n) }) : undefined,
+      portion:
+        person.goals && weight !== null && figures.kcal !== null
+          ? fill(t.goals.amounts.kcal, { amount: whole(kcalOfGrams(figures.kcal, weight), i18n) })
+          : undefined,
       field: (
         <GramsField label={fill(t.plan.gramsFor, { name: person.name })} value={typed} isLocked={isLocked} onChange={(value) => change({ ...grams, [person.id]: value })} />
       ),
     };
   });
-  return <EaterRows rows={rows} onToggle={isLocked ? undefined : toggle} />;
+  return <EaterRows rows={rows} isPast={isPast} onToggle={isLocked ? undefined : toggle} />;
 }
 
 function GramsField({ label, value, isLocked, onChange }: { label: string; value: string; isLocked: boolean; onChange: (value: string) => void }) {
@@ -191,7 +206,7 @@ function GramsField({ label, value, isLocked, onChange }: { label: string; value
   );
 }
 
-function NoteFields({ plan, people, isLocked, onChange }: FieldsProps<NotePlan>) {
+function NoteFields({ plan, people, isPast, isLocked, onChange }: FieldsProps<NotePlan>) {
   const { t } = useI18n();
   const { text, eaters } = plan;
   const toggle = (id: string) =>
@@ -200,7 +215,7 @@ function NoteFields({ plan, people, isLocked, onChange }: FieldsProps<NotePlan>)
     <div className="grid gap-5">
       {!isLocked && (
         <TextField
-          label={t.plan.noteText}
+          label={isPast ? t.plan.noteTextPast : t.plan.noteText}
           hint={t.plan.noteHint}
           required={false}
           autoComplete="off"
@@ -209,7 +224,11 @@ function NoteFields({ plan, people, isLocked, onChange }: FieldsProps<NotePlan>)
           onChange={(event) => onChange({ ...plan, text: event.target.value })}
         />
       )}
-      <EaterRows rows={people.map((person) => ({ person, isEating: eaters.includes(person.id) }))} onToggle={isLocked ? undefined : toggle} />
+      <EaterRows
+        rows={people.map((person) => ({ person, isEating: eaters.includes(person.id) }))}
+        isPast={isPast}
+        onToggle={isLocked ? undefined : toggle}
+      />
     </div>
   );
 }

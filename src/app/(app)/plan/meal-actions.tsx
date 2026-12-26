@@ -9,7 +9,7 @@ import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import type { When } from "./draft";
-import { occasionsText } from "./texts";
+import { occasionsText, statusText } from "./texts";
 import { dayName, type Meal } from "./week-data";
 
 // What can be done with a stored meal besides changing it. Everything that takes something else along asks first.
@@ -38,7 +38,6 @@ export function StatusField({ meal, leftovers, monday, isPast, onMark }: StatusF
     if (status === "skipped" && leftovers.length > 0) setIsAsking(true);
     else onMark(status, { removeLeftovers: false });
   };
-  const names = { planned: t.plan.planned, cooked: t.week.cooked, skipped: t.week.skipped };
   const statuses: MealStatus[] = isPast ? ["cooked", "skipped"] : ["planned", "cooked", "skipped"];
   return (
     <div role="group" aria-labelledby={id}>
@@ -54,7 +53,7 @@ export function StatusField({ meal, leftovers, monday, isPast, onMark }: StatusF
             onClick={() => press(status)}
             className="min-h-11 rounded-control border-2 border-outline px-1 text-sm font-semibold [font-stretch:88%] hover:bg-enamel-soft aria-pressed:border-enamel aria-pressed:bg-enamel-soft"
           >
-            {names[status]}
+            {statusText(status, meal, i18n)}
           </button>
         ))}
       </div>
@@ -79,11 +78,10 @@ export function Remove({ meal, leftovers, monday, onRemove }: RemoveProps) {
   const { t } = i18n;
   const [isAsking, setIsAsking] = useState(false);
   const has = leftovers.length > 0;
-  const hasUsedFood = meal.status === "cooked" && (meal.type === "recipe" || meal.type === "food");
   const text = [
     fill(t.plan.removeText, { day: dayName(meal.date, i18n) }),
     has && leftoversText(t.plan.removeWithLeftovers, leftovers, i18n, monday),
-    hasUsedFood && t.plan.removeCooked,
+    meal.usedStock && t.plan.removeCooked,
   ];
   return (
     <>

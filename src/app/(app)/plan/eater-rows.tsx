@@ -23,12 +23,14 @@ export type EaterRow = {
 type EaterRowsProps = {
   rows: EaterRow[];
   onToggle?: (personId: string) => void;
+  /** Then the question is who has eaten. */
+  isPast: boolean;
   /** How the dish is divided, beside the title. */
   aside?: ReactNode;
 };
 
 /** Who eats, and how much. In a household of one it is only the portion. */
-export function EaterRows({ rows, onToggle, aside }: EaterRowsProps) {
+export function EaterRows({ rows, onToggle, isPast, aside }: EaterRowsProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const id = useId();
@@ -42,7 +44,7 @@ export function EaterRows({ rows, onToggle, aside }: EaterRowsProps) {
       </p>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
         <h3 id={id} className="font-semibold">
-          {rows.length > 1 ? t.plan.who : t.plan.yours}
+          {rows.length === 1 ? t.plan.yours : isPast ? t.plan.whoAte : t.plan.who}
         </h3>
         {aside}
       </div>

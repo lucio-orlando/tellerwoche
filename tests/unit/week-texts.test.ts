@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { doubtsText, eatersText, known, occasionsText, portions, whenText } from "@/app/(app)/plan/texts";
+import { doubtsText, eatersText, known, occasionsText, portions, statusText, whenText } from "@/app/(app)/plan/texts";
 import type { Meal, Person } from "@/app/(app)/plan/week-data";
 import type { I18n } from "@/i18n/client";
 import { messages } from "@/messages";
@@ -62,7 +62,13 @@ test("a day outside the week in view comes with its date", () => {
 });
 
 test("everything that makes a number doubtful is said in one line", () => {
-  expect(doubtsText({ missing: 2, uncertain: 1 }, de)).toBe("2 Zutaten fehlen · 1 Zutat ist nur vermutet");
+  expect(doubtsText({ missing: 2, uncertain: 1 }, de)).toBe("Von 2 Zutaten fehlen die Nährwerte · 1 Zutat ist nur vermutet");
   expect(doubtsText({ missing: 0, uncertain: 0, uncounted: 1 }, de)).toBe("1 Mahlzeit nicht gezählt");
   expect(doubtsText({ missing: 0, uncertain: 0 }, de)).toBe("");
+});
+
+test("only a dish is cooked, everything else is eaten", () => {
+  const read = (type: Meal["type"]) => statusText("cooked", { type }, de);
+  expect((["recipe", "leftover", "food", "note"] as const).map(read)).toEqual(["Gekocht", "Gegessen", "Gegessen", "Gegessen"]);
+  expect((["planned", "skipped"] as const).map((status) => statusText(status, { type: "note" }, de))).toEqual(["Geplant", "Ausgefallen"]);
 });
