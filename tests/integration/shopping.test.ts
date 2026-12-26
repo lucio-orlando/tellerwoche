@@ -393,6 +393,35 @@ describe("ticking", () => {
     expect(await gramsOf(home, rice)).toBe(600);
   });
 
+  test.each(["bought", "have"] as const)("the first of two that are settled is open again after unticking it, the second %s", async (state) => {
+    const id = await idOf("Reis");
+    await setItem(home, id, "bought", { grams: 300 });
+    const second = await idOf("Reis");
+    await setItem(home, second, state);
+    expect(await gramsOf(home, rice)).toBe(500);
+    await setItem(home, id, "needed");
+    expect(await stock(rice)).toMatchObject({ grams: 200, doubtful: false });
+    expect((await riceOnly()).toSorted()).toEqual([`Reis 200 ${state}`, "Reis 300"].toSorted());
+    // The second one has still booked its own amount, and gives back that.
+    await setItem(home, second, "needed");
+    expect(await gramsOf(home, rice)).toBe(0);
+    expect(await riceOnly()).toEqual(["Reis 500"]);
+    await expectRight(home);
+  });
+
+  test("a purchase or find that is undone with the stock leaves the item open, and only that", async () => {
+    for (const state of ["bought", "have"] as const) {
+      const id = await idOf("Reis");
+      await setItem(home, id, state);
+      await voidChange(home, (await ledgerOf(home)).at(-1)!.id);
+      expect((await shown(home)).items.filter(({ text }) => text === "Reis")).toMatchObject([{ id, grams: 500, state: "needed" }]);
+      expect(await gramsOf(home, rice)).toBe(0);
+    }
+    await tick("Milch");
+    await voidChange(home, (await ledgerOf(home)).at(-1)!.id);
+    expect(await readList(home)).toEqual(["Milch", "Reis 500", "Salz"]);
+  });
+
   test("a manual item changes no stock", async () => {
     await addItem(home, (await shown(home)).id, "Reis");
     const manual = (await shown(home)).items.find(({ origin }) => origin === "manual")!;

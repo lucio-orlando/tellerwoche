@@ -2,6 +2,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { z } from "zod";
 import { ITEM_STATES, shoppingItem, shoppingList, shoppingOp } from "@/db/schema/shopping";
 import { sumGrams } from "@/domain/grams";
+import { knownGrams } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
 import { ConflictError } from "./errors";
 import { lockFoods } from "./foods";
@@ -117,9 +118,10 @@ async function setState(tx: Transaction, ctx: MemberCtx, { itemId, state, grams 
   // Whoever asks cannot tell whether it was never there, or belongs to others.
   if (!item) throw new Rejected("gone");
   if (item.state === state) return;
+  // This opens it again.
   if (item.stockChangeId) await voidChange(ctx, item.stockChangeId, tx);
   if (state === "needed") {
-    await tx.update(shoppingItem).set({ state, stockChangeId: null }).where(isItem);
+    await tx.update(shoppingItem).set({ state }).where(isItem);
     return;
   }
   const settled = item.foodId ? await book(tx, ctx, item.foodId, state, grams) : NOTHING_BOOKED;
@@ -141,8 +143,8 @@ async function book(tx: Transaction, ctx: MemberCtx, foodId: string, state: "bou
 /** The list shows what is missing beside the known stock, so "have it" means that there is as much more. */
 async function found(tx: Transaction, ctx: MemberCtx, food: TrackedFood, amount: number | null): Promise<NewChange> {
   if (amount === null) return { reason: "check", foodId: food.id, state: "have" };
-  const { grams: known, doubtful } = await lockedStock(tx, ctx, food, new Date());
-  return { reason: "check", foodId: food.id, grams: possible(sumGrams([amount, doubtful ? 0 : known])) };
+  const known = knownGrams(await lockedStock(tx, ctx, food, new Date()));
+  return { reason: "check", foodId: food.id, grams: possible(sumGrams([amount, known])) };
 }
 
 function possible(grams: number | null): number {

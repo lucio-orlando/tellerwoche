@@ -2,11 +2,12 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { foodPref } from "@/db/schema/foods";
+import { shoppingItem } from "@/db/schema/shopping";
 import { stockChange } from "@/db/schema/stock";
 import { todayInZurich } from "@/domain/dates";
 import { type Tracking, TRACKINGS } from "@/domain/food";
 import { deductionsOf, type PlannedLine } from "@/domain/planned";
-import { currentStock, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
+import { currentStock, saidWithout, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
 import { changeContents } from "./change-contents";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -140,8 +141,9 @@ export class MealDeletedError extends Error {
 }
 
 /**
- * Takes a change back, as if it had never been written. Doing it twice is harmless. What a meal has used
- * only comes back with `setMealStatus`, or the meal would stay cooked without any food.
+ * Takes a change back, as if it had never been written. Doing it twice is harmless. An item of a shopping list
+ * that has written it is open again. What a meal has used only comes back with `setMealStatus`, or the meal
+ * would stay cooked without any food.
  */
 export async function voidChange(ctx: MemberCtx, changeId: string, tx?: Transaction): Promise<void> {
   const own = and(eq(stockChange.id, idInput.parse(changeId)), eq(stockChange.householdId, ctx.householdId));
@@ -150,10 +152,31 @@ export async function voidChange(ctx: MemberCtx, changeId: string, tx?: Transact
     if (!found) throw new NotFoundError();
     if (found.voidedAt) return;
     if (found.reason === "cooked") throw found.mealId ? new MealSettledError() : new MealDeletedError();
-    await lockFoods(inner, ctx, [found.foodId]);
-    await inner.update(stockChange).set({ voidedAt: new Date() }).where(and(own, isNull(stockChange.voidedAt)));
+    const food = (await lockFoods(inner, ctx, [found.foodId])).get(found.foodId)!;
+    await sayWithout(inner, ctx, food, found);
+    await inner.update(stockChange).set({ voidedAt: new Date() }).where(own);
+    await inner.update(shoppingItem).set({ state: "needed", stockChangeId: null }).where(eq(shoppingItem.stockChangeId, found.id));
   };
   await changeList(ctx, undo, tx);
+}
+
+/** Writes later changes of the shopping list anew that have counted this one in, see `saidWithout`. */
+async function sayWithout(tx: Transaction, ctx: MemberCtx, food: TrackedFood, taken: typeof stockChange.$inferSelect): Promise<void> {
+  const isOfFood = and(eq(stockChange.householdId, ctx.householdId), eq(stockChange.foodId, food.id), isNull(stockChange.voidedAt));
+  const rows = await tx
+    .select({ change: stockChange, booked: shoppingItem.grams })
+    .from(stockChange)
+    .leftJoin(shoppingItem, eq(shoppingItem.stockChangeId, stockChange.id))
+    .where(isOfFood);
+  const booked = new Map(rows.flatMap(({ change, booked }) => (booked === null ? [] : [[change.id, booked] as const])));
+  const now = new Date();
+  const used = deductionsOf(await plannedUntil(tx, ctx, now), now).filter(({ foodId }) => foodId === food.id);
+  for (const { id, grams } of saidWithout([...rows.map(({ change }) => change), ...used], taken, booked, food)) {
+    const { id: _id, seq: _seq, ...before } = rows.find(({ change }) => change.id === id)!.change;
+    const [anew] = await tx.insert(stockChange).values({ ...before, mode: "set", grams }).returning({ id: stockChange.id });
+    await tx.update(shoppingItem).set({ stockChangeId: anew!.id }).where(eq(shoppingItem.stockChangeId, id));
+    await tx.update(stockChange).set({ voidedAt: now }).where(eq(stockChange.id, id));
+  }
 }
 
 /**
