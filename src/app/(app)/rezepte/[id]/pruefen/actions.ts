@@ -133,7 +133,7 @@ export async function addIngredientAction(_previous: AddedState, form: FormData)
   const values = { originalLine: text(form, "originalLine") };
   return answer<AddedState>(async () => {
     const open = { quantity: null, unit: null, foodId: null, status: "unresolved" } as const;
-    const id = await saveIngredient(ctx, text(form, "recipeId"), { ...values, ...open });
+    const id = await saveIngredient(ctx, text(form, "recipeId"), { ...values, ...open, newId: text(form, "newId") });
     refresh();
     return { id };
   }, values);
@@ -157,7 +157,7 @@ export async function createFoodAction(_previous: OwnFoodState, form: FormData):
   const { values, food, question } = readFood(form);
   return answer<OwnFoodState>(async () => {
     if (question) return { error: question, values };
-    const id = await createFood(ctx, food);
+    const id = await createFood(ctx, { ...food, newId: text(form, "newId") });
     return { food: toOption((await getFoods(ctx, [id])).get(id)!) };
   }, values);
 }

@@ -2,6 +2,7 @@
 
 import { FormBody } from "@/forms/action-form";
 import { useFormAction } from "@/forms/use-form-action";
+import { useNewId } from "@/forms/use-new-id";
 import { useI18n } from "@/i18n/client";
 import { TextArea } from "@/ui/text-area";
 import { writeRecipeAction } from "../actions";
@@ -10,7 +11,7 @@ import { ServingsField, StepsField, TitleField } from "../../recipe-fields";
 
 export function WriteForm() {
   const { t } = useI18n();
-  const [state, write, isPending] = useFormAction(writeRecipeAction, {});
+  const [state, write, isPending] = useFormAction(useNewId(writeRecipeAction, "title"), {});
   return (
     <form action={write}>
       <FormBody state={state} pending={isPending} submit={t.recipeForm.submit}>

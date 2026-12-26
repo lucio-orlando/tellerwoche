@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FormBody } from "@/forms/action-form";
 import { isQuestion, sureOf } from "@/forms/food-values";
 import { useFormAction } from "@/forms/use-form-action";
+import { useNewId } from "@/forms/use-new-id";
 import { useI18n } from "@/i18n/client";
 import { Dialog } from "@/ui/dialog";
 import { SelectField } from "@/ui/select-field";
@@ -45,7 +46,7 @@ function OwnFoodForm({ name = "", onCreated }: { name?: string; onCreated: (food
     if (isQuestion(state.error)) setSure(sureOf(state.values ?? {}));
     return state;
   };
-  const [state, dispatch, isPending] = useFormAction(create, {});
+  const [state, dispatch, isPending] = useFormAction(useNewId(create, "name"), {});
   return (
     <form action={dispatch}>
       <FormBody state={state} initial={{ name, section: "sonstiges" }} pending={isPending} submit={t.ownFood.submit}>

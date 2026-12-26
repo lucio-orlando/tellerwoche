@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { messages } from "@/messages";
 import { getRecipe } from "@/server/recipes";
 import { db } from "./db";
@@ -39,6 +39,86 @@ test("a recipe written by hand survives a lost connection", async ({ page }) => 
   await page.getByRole("button", { name: t.recipeForm.submit }).click();
   await expect(page).toHaveURL(/pruefen/);
   expect(await db`select title from recipe`).toMatchObject([{ title: "Fladen" }]);
+});
+
+/** The server gets what the next press sends, but its answer is lost on the way. */
+async function loseNextAnswer(page: Page) {
+  let isLost = false;
+  await page.route("**/*", async (route) => {
+    if (isLost || route.request().method() !== "POST") return route.fallback();
+    isLost = true;
+    await route.fetch({ maxRedirects: 0 });
+    await route.abort("connectionreset");
+  });
+}
+
+test("what was stored although the answer was lost is not added twice by trying again", async ({ page }) => {
+  await arrive(page);
+  const twice = async (name: string, scope: Page | Locator = page.locator("main")) => {
+    await loseNextAnswer(page);
+    const button = scope.getByRole("button", { name, exact: true });
+    await button.click();
+    await expect(scope.getByRole("alert")).toHaveText(t.errors.noConnection);
+    await button.click();
+  };
+  const namesIn = async (table: "recipe" | "recipe_ingredient" | "person" | "food") => {
+    const column = { recipe: "title", recipe_ingredient: "original_line", person: "name", food: "name" }[table];
+    const rows = await db`select ${db(column)} as name from ${db(table)} where household_id = ${kitchen.ctx.householdId}`;
+    return rows.map(({ name }) => name).sort();
+  };
+
+  for (const title of ["Fladen", "Suppe"]) {
+    await page.goto("/rezepte/neu/selbst");
+    await page.getByLabel(t.recipeForm.title).fill(title);
+    await page.getByLabel(t.recipeForm.ingredients).fill("Salz");
+    await twice(t.recipeForm.submit);
+    await expect(page).toHaveURL(/pruefen/);
+  }
+  expect(await namesIn("recipe")).toEqual(["Fladen", "Suppe"]);
+  await page.goto("/rezepte/neu");
+  await page.getByLabel(t.newRecipe.text).fill("Tee\nZutaten\n1 Prise Salz\nZubereitung\nZiehen lassen.");
+  await twice(t.newRecipe.read);
+  await expect(page).toHaveURL(/pruefen/);
+  expect(await namesIn("recipe")).toEqual(["Fladen", "Suppe", "Tee"]);
+
+  await db`delete from recipe_ingredient`;
+  await page.reload();
+  const line = page.getByLabel(t.review.line).last();
+  await line.fill("2 Eier");
+  await twice(t.review.add);
+  await expect(line).toHaveValue("");
+  // The same line once more is meant, and another one after a lost answer is another one.
+  await line.fill("2 Eier");
+  await page.getByRole("button", { name: t.review.add }).click();
+  await expect(line).toHaveValue("");
+  await line.fill("1 Zwiebel");
+  await loseNextAnswer(page);
+  await page.getByRole("button", { name: t.review.add }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.noConnection);
+  await line.fill("3 Rüebli");
+  await page.getByRole("button", { name: t.review.add }).click();
+  await expect(line).toHaveValue("");
+  expect(await namesIn("recipe_ingredient")).toEqual(["1 Zwiebel", "2 Eier", "2 Eier", "3 Rüebli"]);
+
+  await page.goto("/einstellungen/personen");
+  await page.getByLabel(t.fields.name).fill("Nora");
+  await twice(t.people.addSubmit);
+  await expect(page).toHaveURL(/personen\/./);
+  expect((await namesIn("person")).filter((name) => name === "Nora")).toHaveLength(1);
+
+  const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, lines: { "2 EL Zauberpulver": LEEK_PIE.lines["2 EL Zauberpulver"] } });
+  await page.goto(`/rezepte/${id}/pruefen`);
+  const food = page.getByRole("combobox", { name: t.review.food });
+  await food.fill("Zauberpulver");
+  await page.getByRole("option", { name: t.review.ownFood }).click();
+  const dialog = page.getByRole("dialog");
+  for (const [name, value] of Object.entries({ kcal: "170", protein: "10", fat: "10", carbs: "10" })) {
+    await dialog.getByLabel(t.goals.fields[name as "kcal"]).fill(value);
+  }
+  await twice(t.ownFood.submit, dialog);
+  await expect(dialog).toHaveCount(0);
+  await expect(food).toHaveValue("Zauberpulver");
+  expect(await namesIn("food")).toEqual(["Zauberpulver"]);
 });
 
 test("so do a link, a pasted text and one that is far too long to be sent", async ({ page }) => {

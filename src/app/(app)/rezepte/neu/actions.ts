@@ -31,7 +31,7 @@ export async function importLinkAction(_previous: FormState, form: FormData): Pr
   const ctx = await currentMember();
   const values = { link: text(form, "link").trim() };
   if (!ctx) return { error: "signedOut", values };
-  return showRecipe(await attempt(() => importFromUrl(ctx, values.link)), values, (failed, ai) =>
+  return showRecipe(await attempt(() => importFromUrl(ctx, values.link, { newId: text(form, "newId") })), values, (failed, ai) =>
     failed === "ai_unavailable" ? PAGE_NEEDS_AI[ai ?? "failed"] : LINK_ERRORS[failed],
   );
 }
@@ -41,8 +41,8 @@ export async function importTextAction(_previous: FormState, form: FormData): Pr
   const { t } = await getI18n();
   const values = { text: text(form, "text") };
   if (!ctx) return { error: "signedOut", values };
-  const source = { link: text(form, "link"), untitled: t.newRecipe.untitled };
-  return showRecipe(await attempt(() => importFromText(ctx, values.text, source)), values, (failed) =>
+  const more = { link: text(form, "link"), untitled: t.newRecipe.untitled, newId: text(form, "newId") };
+  return showRecipe(await attempt(() => importFromText(ctx, values.text, more)), values, (failed) =>
     failed === "no_recipe" ? "textNoRecipe" : LINK_ERRORS[failed as "busy"],
   );
 }
@@ -57,6 +57,7 @@ export async function writeRecipeAction(_previous: FormState, form: FormData): P
   };
   if (!ctx) return { error: "signedOut", values };
   const recipe = {
+    newId: text(form, "newId"),
     title: values.title,
     servings: wholeNumber(values.servings),
     ingredientLines: values.ingredientLines.split("\n"),

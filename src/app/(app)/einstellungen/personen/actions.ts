@@ -18,7 +18,7 @@ export async function addPersonAction(_previous: FormState, form: FormData): Pro
   const values = { name: text(form, "name") };
   let added = "";
   const result = await answer<FormState>(async () => {
-    added = await savePerson(ctx, values);
+    added = await savePerson(ctx, { ...values, newId: text(form, "newId") });
     return {};
   }, values);
   if (result.error) return result;

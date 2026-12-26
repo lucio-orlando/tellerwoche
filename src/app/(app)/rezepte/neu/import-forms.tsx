@@ -5,6 +5,7 @@ import { MAX_TEXT_LENGTH } from "@/domain/recipe-text";
 import { FormBody } from "@/forms/action-form";
 import type { FormAction } from "@/forms/form-state";
 import { useFormAction } from "@/forms/use-form-action";
+import { useNewId } from "@/forms/use-new-id";
 import { useI18n } from "@/i18n/client";
 import { Card } from "@/ui/card";
 import { Section } from "@/ui/section";
@@ -22,8 +23,8 @@ const importShortText: FormAction = async (previous, form) => {
 /** A link first. If a page cannot be read, its text can be pasted below, and the link stays with it. */
 export function ImportForms() {
   const { t } = useI18n();
-  const [linkState, importLink, isOpening] = useFormAction(importLinkAction, {});
-  const [textState, importText, isReading] = useFormAction(importShortText, {});
+  const [linkState, importLink, isOpening] = useFormAction(useNewId(importLinkAction, "link"), {});
+  const [textState, importText, isReading] = useFormAction(useNewId(importShortText, "text"), {});
   const source = linkState.error === "pageUnsafe" ? "" : (linkState.values?.link ?? "");
   return (
     <>
