@@ -42,6 +42,8 @@ function OwnFoodForm({ food, onClose, onDone }: OwnFoodSheetProps & { food: OwnF
   const [isTouched, setIsTouched] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
   const [error, setError] = useState<FormState["error"]>();
+  /** The values that somebody has read the question about. */
+  const [asked, setAsked] = useState("");
   const [busyWith, setBusyWith] = useState<"saving" | "removing" | null>(null);
   const [asking, setAsking] = useState<"leave" | "remove" | null>(null);
   useSheetLock(busyWith !== null);
@@ -52,7 +54,6 @@ function OwnFoodForm({ food, onClose, onDone }: OwnFoodSheetProps & { food: OwnF
     setDraft(next);
     setIsTouched(true);
     setProblems([]);
-    // Whoever changes something has not answered the question.
     setError(undefined);
   };
   const send = async (doing: "saving" | "removing", work: ReturnType<typeof timed>, note: string) => {
@@ -63,6 +64,7 @@ function OwnFoodForm({ food, onClose, onDone }: OwnFoodSheetProps & { food: OwnF
     setBusyWith(null);
     if (!state.error) return onDone(note);
     setError(state.error);
+    if (isQuestion(state.error)) setAsked(sureOf(draft.per100g));
     setProblems(state.fields ?? []);
   };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -73,7 +75,9 @@ function OwnFoodForm({ food, onClose, onDone }: OwnFoodSheetProps & { food: OwnF
     setProblems(wrong);
     if (wrong.length === 0) {
       const { name, section, per100g } = draft;
-      const sure = isQuestion(error) ? sureOf(per100g) : "";
+      const typed = sureOf(per100g);
+      const isAnswered = typed === asked || typed === sureOf(typedValues(food.per100g, locale));
+      const sure = isAnswered ? typed : "";
       const sent = { id: food.id, version: String(food.version), name, section, ...per100g, sure };
       await send("saving", timed(changeOwnFoodAction, sent), fill(t.ownFoods.saved, { name: name.trim() }));
     }

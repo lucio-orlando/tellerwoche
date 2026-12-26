@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { FormBody } from "@/forms/action-form";
 import { isQuestion, sureOf } from "@/forms/food-values";
 import { useFormAction } from "@/forms/use-form-action";
@@ -36,9 +37,12 @@ const NUTRIENTS = ["kcal", "protein", "fat", "carbs"] as const;
 function OwnFoodForm({ name = "", onCreated }: { name?: string; onCreated: (food: FoodOption) => void }) {
   const { t } = useI18n();
   const sections = useSections();
+  // Whoever has read the question about some values is not asked again, also if the next try fails on something else.
+  const [sure, setSure] = useState("");
   const create = async (previous: OwnFoodState, form: FormData) => {
     const state = await createFoodAction(previous, form);
     if (state.food) onCreated(state.food);
+    if (isQuestion(state.error)) setSure(sureOf(state.values ?? {}));
     return state;
   };
   const [state, dispatch, isPending] = useFormAction(create, {});
@@ -47,8 +51,7 @@ function OwnFoodForm({ name = "", onCreated }: { name?: string; onCreated: (food
       <FormBody state={state} initial={{ name, section: "sonstiges" }} pending={isPending} submit={t.ownFood.submit}>
         {(field) => (
           <>
-            {/* The second time, somebody has read the question. */}
-            {isQuestion(state.error) && <input type="hidden" name="sure" value={sureOf(state.values ?? {})} />}
+            <input type="hidden" name="sure" value={sure} />
             <TextField label={t.ownFood.name} autoComplete="off" maxLength={100} {...field("name")} />
             <SelectField
               label={t.ownFood.section}

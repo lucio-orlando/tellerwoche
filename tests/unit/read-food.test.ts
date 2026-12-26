@@ -16,6 +16,8 @@ test("a food is read as it was typed, and an empty value is not 0", () => {
   // The server refuses it, so there is nothing to ask.
   expect(question).toBeNull();
   expect(read({ protein: "95", carbs: "10" }).question).toBeNull();
+  expect(read({ kcal: "901" }).question).toBeNull();
+  expect(read({ kcal: "0", carbs: "101" }).question).toBeNull();
 });
 
 test("values that are hardly true are asked about once, and again if they change", () => {
@@ -24,6 +26,6 @@ test("values that are hardly true are asked about once, and again if they change
   expect(isQuestion(question!)).toBe(true);
   const sure = sureOf(values);
   expect(read({ sure }).question).toBeNull();
-  expect(read({ sure, kcal: "970" }).question).toBe("oddEnergy");
+  expect(read({ sure, kcal: "870" }).question).toBe("oddEnergy");
   expect(read({ sure, kcal: "0" }).question).toBe("zeroNutrients");
 });

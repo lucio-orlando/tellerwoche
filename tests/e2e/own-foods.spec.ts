@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
 import { createFood } from "@/server/foods";
 import { db } from "./db";
@@ -51,6 +52,11 @@ test("an own food can be corrected, a change by somebody else is not lost silent
   await field("kcal").fill("704");
   await save();
   await expect(sheet.getByRole("alert")).toHaveText(texts.oddEnergy);
+  // One that is impossible is no question.
+  await field("kcal").fill("1704");
+  await save();
+  await expect(field("kcal")).toBeFocused();
+  await expect(field("kcal")).toHaveAccessibleDescription(fill(texts.nutrientWrong, { max: 900 }));
   await field("kcal").fill("172");
   await field("protein").fill("95");
   await save();
@@ -73,6 +79,31 @@ test("an own food can be corrected, a change by somebody else is not lost silent
   await row(page, LONG).click();
   await expect(sheet.getByText(t.ownFoods.used)).toBeVisible();
   await expect(sheet.getByRole("button", { name: t.ownFoods.remove })).toHaveCount(0);
+});
+
+test("the question about odd values comes once, and never about those that are saved already", async ({ page }) => {
+  const texts = t.scan.sheet;
+  await db`update food set kcal = 231, protein = 0, fat = 0, carbs = 0 where name = 'Räuchertofu'`;
+  await signIn({ page, t });
+  await expect(page.getByRole("navigation", { name: t.navigation.label })).toBeVisible();
+  await page.goto("/einstellungen/lebensmittel");
+  const sheet = page.getByRole("dialog");
+  const save = () => sheet.getByRole("button", { name: t.actions.save }).click();
+  await row(page, "Räuchertofu").click();
+  await sheet.getByLabel(t.ownFood.name).fill("Rum");
+  await save();
+  await expect(sheet).toHaveCount(0);
+
+  await row(page, "Rum").click();
+  await sheet.getByLabel(t.goals.fields.kcal).fill("240");
+  await save();
+  await expect(sheet.getByRole("alert")).toHaveText(texts.oddEnergy);
+  await db`update food set version = version + 1 where name = 'Rum'`;
+  await save();
+  await expect(sheet.getByRole("alert")).toContainText("Jetzt gilt: Rum");
+  await save();
+  await expect(sheet).toHaveCount(0);
+  await expect(row(page, "Rum")).toContainText("240 kcal pro 100 g");
 });
 
 test("the own foods look right", async ({ browser }) => {

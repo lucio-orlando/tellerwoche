@@ -194,6 +194,11 @@ test("a food of one's own needs all values, and a second look if they are all 0"
   await dialog.getByLabel(t.goals.fields.carbs).fill("0");
   await dialog.getByRole("button", { name: t.ownFood.submit }).click();
   await expect(dialog.getByText(t.errors.zeroNutrients)).toBeVisible();
+  // It is answered by the next try, also if that fails on something else.
+  await dialog.getByLabel(t.ownFood.name).fill(" ");
+  await dialog.getByRole("button", { name: t.ownFood.submit }).click();
+  await expect(dialog.getByText(t.errors.zeroNutrients)).toHaveCount(0);
+  await dialog.getByLabel(t.ownFood.name).fill("Zauberpulver");
   await dialog.getByRole("button", { name: t.ownFood.submit }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: t.review.food })).toHaveValue("Zauberpulver");

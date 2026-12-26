@@ -1,4 +1,4 @@
-import { isTooHeavy, questionAbout } from "@/domain/label";
+import { arePossible, isTooHeavy, questionAbout } from "@/domain/label";
 import type { Macros } from "@/domain/nutrition";
 import type { FormState } from "./form-state";
 
@@ -7,7 +7,7 @@ type Question = (typeof QUESTIONS)[keyof typeof QUESTIONS];
 
 /** What to ask once about values that are hardly true. About those that the server refuses anyway, there is nothing to ask. */
 export function questionOf(per100g: Macros): Question | null {
-  const isRefused = Object.values(per100g).some(Number.isNaN) || isTooHeavy(per100g);
+  const isRefused = !arePossible(per100g) || isTooHeavy(per100g);
   const question = isRefused ? null : questionAbout(per100g);
   return question && QUESTIONS[question];
 }

@@ -48,6 +48,10 @@ const MAX_KCAL = 900;
 /** The energy of 1 g of protein, fat and carbohydrates, and of one percent of alcohol by volume, in kcal. */
 const ENERGY = { protein: 4, fat: 9, carbs: 4, alcohol: 5.5 };
 
+const isPossible = (name: string, value: number) => value >= 0 && value <= (name === "kcal" ? MAX_KCAL : 100);
+/** Whether each value on its own can be true: 100 g hold no more than 100 g of anything, and no more energy than fat. */
+export const arePossible = (values: Macros): boolean => Object.entries(values).every(([name, value]) => isPossible(name, value));
+
 /** Protein, fat and carbohydrates cannot weigh more than the food. Added up, 100 g can be a little more. */
 export const isTooHeavy = ({ protein, fat, carbs }: Omit<Macros, "kcal">): boolean => protein + fat + carbs > 100.001;
 
@@ -67,7 +71,7 @@ function isOddEnergy({ kcal, protein, fat, carbs }: Macros, alcoholPercent = 0):
  */
 export function plausibleValues(values: Partial<Macros>, alcoholPercent = 0): Partial<Macros> {
   const possible: Partial<Macros> = Object.fromEntries(
-    Object.entries(values).filter(([name, value]) => value >= 0 && value <= (name === "kcal" ? MAX_KCAL : 100)),
+    Object.entries(values).filter(([name, value]) => isPossible(name, value)),
   );
   const { kcal, protein, fat, carbs } = possible;
   if (protein === undefined || fat === undefined || carbs === undefined) return possible;
