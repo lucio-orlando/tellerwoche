@@ -225,9 +225,9 @@ export function createScanStore(server: ScanServer) {
     tellStock(stock);
     if (one.isUnwanted) void sendBack(opId);
     learn(entry.code!, "booked");
-    // With one more, the others have to be right as well. What an earlier line says about the list may not be true any
-    // more, and a question under way can have been answered before.
-    if (before || isChecking || entries.some(({ isOnList, booked: earlier }) => isOnList && earlier?.food.id === booked.food.id)) void check();
+    // With one more, the others have to be right as well. Sent once more, it can have been taken back meanwhile. What an
+    // earlier line says about the list may not be true any more, and a question under way can have been answered before.
+    if (before || one.isUnsure || isChecking || entries.some(({ isOnList, booked: earlier }) => isOnList && earlier?.food.id === booked.food.id)) void check();
   }
 
   function fail(opId: string, doing: Doing, error: ScanError) {

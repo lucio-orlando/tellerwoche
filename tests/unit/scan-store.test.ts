@@ -728,3 +728,13 @@ test("what waits stays the same number while it is sent once more, also for a li
   await more.answer(booked(more.opId));
   expect(waiting()).toBe(1);
 });
+
+test("a repeated scan asks whether the package still counts, as somebody can have taken it back meanwhile", async () => {
+  store.add(RICE);
+  const lost = next("scan");
+  await lost.answer({ error: "unconfirmed" });
+  store.retry(entry().id);
+  await next("scan").answer(booked(lost.opId));
+  await next("check").answer({ counting: [], openFoods: [], stocks: [] });
+  expect(lines()).toEqual([`${RICE} takenBack 0`]);
+});
