@@ -73,12 +73,25 @@ describe("a tick", () => {
     fake.sent[0]!.answer({ result: "rejected", reason: "gone", list: listOf([itemOf("mehl")]) });
     await settle();
     expect(states()).toEqual(["mehl bought 200"]);
-    expect(store.getState().refusals).toEqual([{ text: "reis", reason: "gone" }]);
+    expect(store.getState().refusals).toEqual([{ text: "reis", reason: "gone", booked: null }]);
     fake.sent[1]!.answer(applied(bought("mehl")));
     await settle();
     expect(store.getState().refusals).toHaveLength(1);
     store.dismiss();
     expect(store.getState().refusals).toEqual([]);
+  });
+
+  test("that comes after one with another amount says what is booked, and leads there", async () => {
+    tick("reis", 500);
+    const booked = bought("reis", { grams: 300, settled: { by: "Beat", at: "2026-12-30T10:00:00.000Z" } });
+    fake.sent[0]!.answer({ result: "rejected", reason: "already_settled", list: listOf([booked, itemOf("mehl")]) });
+    await settle();
+    expect(states()).toEqual(["reis bought 300", "mehl needed 200"]);
+    expect(store.getState().refusals).toEqual([{ text: "reis", reason: "already_settled", booked }]);
+    store.open("reis");
+    expect(store.getState().opened).toBe("reis");
+    store.open(null);
+    expect(store.getState().opened).toBeNull();
   });
 
   test("follows its food if taking it back has left another item", async () => {
@@ -126,7 +139,7 @@ describe("own items", () => {
     fake.sent[0]!.fail(new ServerProblem("refused", "listFull"));
     await settle();
     expect(states()).toHaveLength(2);
-    expect(store.getState().refusals).toEqual([{ text: "Kerzen", reason: "listFull" }]);
+    expect(store.getState().refusals).toEqual([{ text: "Kerzen", reason: "listFull", booked: null }]);
   });
 });
 

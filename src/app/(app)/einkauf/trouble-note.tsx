@@ -1,24 +1,38 @@
 "use client";
 
 import { CloudOff, Hourglass, LogIn } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
-import { plural } from "@/i18n/format";
+import { fill, plural } from "@/i18n/format";
 import { useShoppingStore } from "./shopping-provider";
 import type { Refusal, Trouble } from "./shopping-store";
+import { amountText } from "./texts";
 
 const ICONS = { slow: Hourglass, unreachable: CloudOff, signedOut: LogIn } satisfies Record<Trouble, unknown>;
 
 /** Stands right above the navigation of a phone, and says what is not saved yet and why, and which changes were refused. */
 export function TroubleNote() {
   const store = useShoppingStore();
-  const { t, locale } = useI18n();
+  const i18n = useI18n();
+  const { t, locale } = i18n;
+  const router = useRouter();
+  const path = usePathname();
   const { trouble, unsaved, refusals } = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const texts = t.shopping.trouble;
   const Icon = trouble && ICONS[trouble];
   const button = "ml-auto min-h-11 shrink-0 rounded-control font-semibold underline underline-offset-4 outline-ground";
   // Together, so that a new reason of the server needs a text before anything is built.
   const reasons: Record<Refusal["reason"], string> = { ...t.errors, ...t.shopping.refusals };
+  const why = ({ reason, booked }: Refusal) =>
+    booked?.settled?.by && booked.grams !== null
+      ? fill(t.shopping.alreadyBy, { name: booked.settled.by, amount: amountText(booked.grams, booked.portions, i18n) })
+      : reasons[reason];
+  const change = (id: string) => {
+    store.dismiss();
+    store.open(id);
+    if (path !== "/einkauf") router.push("/einkauf");
+  };
   return (
     <div
       data-note={trouble || refusals.length > 0 || undefined}
@@ -28,10 +42,17 @@ export function TroubleNote() {
       <div role="alert" className="contents">
         {refusals.length > 0 && (
           <div className="pointer-events-auto grid w-full max-w-md animate-rise gap-1 rounded-control border-2 border-danger bg-surface px-4 pt-3 pb-1">
-            {refusals.map(({ text, reason }, index) => (
-              <p key={index}>
-                <strong lang="de">{text}</strong>: {reasons[reason]}
-              </p>
+            {refusals.map((refusal, index) => (
+              <div key={index} className="flex flex-wrap items-center gap-x-4">
+                <p className="grow">
+                  <strong lang="de">{refusal.text}</strong>: {why(refusal)}
+                </p>
+                {refusal.booked && (
+                  <button type="button" onClick={() => change(refusal.booked!.id)} className={`${button} text-enamel outline-enamel`}>
+                    {t.shopping.changeAmount}
+                  </button>
+                )}
+              </div>
             ))}
             <button type="button" onClick={store.dismiss} className={`${button} justify-self-end text-enamel outline-enamel`}>
               {t.actions.dismiss}

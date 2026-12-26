@@ -250,6 +250,24 @@ test.describe("with weak reception", () => {
     await expect(line(page, "Kerzen")).toHaveCount(0, { timeout: 8000 });
   });
 
+  test("whoever comes second with another amount sees what is booked, and can change it", async ({ page }) => {
+    await openList(page);
+    await page.route(API, posts(async (route) => {
+      await tick(kitchen.ctx, "Kürbis");
+      const list = JSON.parse(JSON.stringify(await getActiveList(kitchen.ctx)));
+      await route.fulfill({ json: { result: "rejected", reason: "already_settled", list } });
+      await page.unroute(API);
+    }));
+    await details(page, "Kürbis").click();
+    await sheet(page).getByRole("button", { name: /^2.kg$/ }).click();
+    const amount = Math.round((await itemNamed(kitchen.ctx, "Kürbis")).grams!);
+    await expect(alert(page)).toContainText(new RegExp(`Kürbis: ${fill(texts.alreadyBy, { name: "Anna", amount: `${amount}.g` })}`));
+    await alert(page).getByRole("button", { name: texts.changeAmount }).click();
+    await sheet(page).getByLabel(texts.grams).fill("2000");
+    await sheet(page).getByRole("button", { name: texts.changeAmount }).click();
+    await expect.poll(() => bookedOf("Kürbis")).toEqual([2000]);
+  });
+
   test("what waits goes along to other pages, and is sent once there is reception", async ({ page }) => {
     await openList(page);
     await page.getByRole("link", { name: t.navigation.week }).click();

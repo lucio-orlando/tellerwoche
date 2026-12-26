@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useSyncExternalStore } from "react";
 import type { ListView } from "@/server/shopping";
 import { useI18n } from "@/i18n/client";
 import { AddItem } from "./add-item";
@@ -32,14 +32,14 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
   const store = useShoppingStore();
   const rows = useMemo(() => rowsOf(list.items), [list.items]);
   const { layout, isMoving, rowOf, isLeaving } = useSteadyLayout(rows);
-  const [opened, setOpened] = useState<Row | null>(null);
+  const { opened } = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const field = useRef<HTMLInputElement>(null);
 
   const toggle = (row: Row) => {
     if (row.state === "needed") store.setState(row, "bought", row.grams);
     else store.setState(row, "needed", null);
   };
-  const lines = { meals: list.meals, rowOf, isLeaving, onToggle: toggle, onOpen: setOpened };
+  const lines = { meals: list.meals, rowOf, isLeaving, onToggle: toggle, onOpen: ({ id }: Row) => store.open(id) };
   const isEverythingSettled = layout.open.length === 0;
   const own = layout.open.find(({ key }) => key === "own");
 
@@ -64,7 +64,7 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
           </div>
         </div>
       </div>
-      <ItemSheet row={opened && (rows.find(({ id }) => id === opened.id) ?? opened)} meals={list.meals} onClose={() => setOpened(null)} />
+      <ItemSheet row={rows.find(({ itemIds }) => opened !== null && itemIds.includes(opened)) ?? null} meals={list.meals} onClose={() => store.open(null)} />
     </div>
   );
 }

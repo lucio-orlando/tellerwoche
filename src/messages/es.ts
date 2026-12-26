@@ -238,8 +238,10 @@ export const es: Messages = {
       list_closed: "Hay una lista nueva. Devuélvelo allí.",
       grams: "Esta cantidad no es válida. Vuelve a mirar la lista.",
       from_plan: "Esto viene del plan y no se puede eliminar.",
+      already_settled: "Esto ya está marcado con otra cantidad.",
       unknown_product: "La app aún no conoce este producto.",
     },
+    alreadyBy: "{name} ya ha marcado {amount}.",
     notSaved: "No se ha podido guardar. Vuelve a tocarlo.",
   },
   newList: {

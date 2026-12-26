@@ -4,8 +4,10 @@ import type { ItemOp, OpResult, RejectReason } from "@/server/shopping-ops";
 import type { Row } from "./rows";
 import { withUnsaved } from "./unsaved";
 
+/** "already_settled": somebody has ticked the item before, with another amount. */
+type Reason = RejectReason | "already_settled";
 /** What the server says to a change, with the list as it is then. */
-export type SentAnswer = OpResult & { list: ListView | null };
+export type SentAnswer = (OpResult | { result: "rejected"; reason: Reason }) & { list: ListView | null };
 export type ListServer = { send: (op: ItemOp) => Promise<SentAnswer>; read: () => Promise<ListView | null> };
 
 /**
@@ -21,8 +23,8 @@ export class ServerProblem extends Error {
   }
 }
 
-/** A change that is not on the list, and what it was about. */
-export type Refusal = { text: string; reason: RejectReason | ErrorCode };
+/** A change that is not on the list, and what it was about. `booked` is the item that somebody else has ticked before. */
+export type Refusal = { text: string; reason: Reason | ErrorCode; booked: ListItem | null };
 export type Trouble = "slow" | "unreachable" | "signedOut";
 export type ShoppingState = {
   /** With all changes, also those on their way. Null if there is no list, and undefined while no screen shows it. */
@@ -31,6 +33,8 @@ export type ShoppingState = {
   unsaved: number;
   trouble: Trouble | null;
   refusals: Refusal[];
+  /** The item whose details are open. */
+  opened: string | null;
 };
 
 /** `foodId` finds the item again if the server has put two of the same food together meanwhile. */
@@ -55,7 +59,8 @@ export function createShoppingStore(server: ListServer) {
   let unsaved: Unsaved[] = [];
   let trouble: Trouble | null = null;
   let refusals: Refusal[] = [];
-  let state: ShoppingState = { list: undefined, unsaved: 0, trouble, refusals };
+  let opened: string | null = null;
+  let state: ShoppingState = { list: undefined, unsaved: 0, trouble, refusals, opened };
   const listeners = new Set<() => void>();
   /** Counts the changes with an answer, as a list that was read before one is out of date. */
   let answered = 0;
@@ -65,7 +70,7 @@ export function createShoppingStore(server: ListServer) {
   let endPause = () => {};
 
   function publish() {
-    state = { list: stored && withUnsaved(stored, unsaved.map(({ op }) => op)), unsaved: unsaved.length, trouble, refusals };
+    state = { list: stored && withUnsaved(stored, unsaved.map(({ op }) => op)), unsaved: unsaved.length, trouble, refusals, opened };
     for (const listener of listeners) listener();
   }
 
@@ -85,7 +90,7 @@ export function createShoppingStore(server: ListServer) {
       const next = unsaved[0]!;
       try {
         const { list, ...answer } = await noticing(server.send(next.op));
-        if (answer.result === "rejected") refuse(next, answer.reason);
+        if (answer.result === "rejected") refuse(next, answer.reason, list);
         finish(list);
         failures = 0;
       } catch (error) {
@@ -114,8 +119,10 @@ export function createShoppingStore(server: ListServer) {
     return work.finally(() => clearTimeout(timer));
   }
 
-  function refuse({ text }: Unsaved, reason: Refusal["reason"]) {
-    refusals = [...refusals, { text, reason }];
+  function refuse({ op, text }: Unsaved, reason: Refusal["reason"], list: ListView | null = null) {
+    const isMeant = ({ id }: ListItem) => op.kind === "set_state" && op.itemIds.includes(id);
+    const booked = reason === "already_settled" ? list?.items.find(isMeant) : undefined;
+    refusals = [...refusals, { text, reason, booked: booked ?? null }];
   }
 
   function finish(list: ListView | null | undefined) {
@@ -186,6 +193,11 @@ export function createShoppingStore(server: ListServer) {
     },
     remove({ id, text }: ListItem) {
       change({ op: { ...base(), kind: "remove_manual", itemId: id }, text, foodId: null });
+    },
+    /** Shows the details of an item, or closes them. */
+    open(id: string | null) {
+      opened = id;
+      publish();
     },
     dismiss() {
       refusals = [];

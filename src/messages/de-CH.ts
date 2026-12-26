@@ -244,8 +244,11 @@ export const deCH = {
       list_closed: "Es gibt eine neue Liste. Nimm es dort zurück.",
       grams: "Diese Menge geht nicht. Schau nochmals auf die Liste.",
       from_plan: "Das kommt aus dem Plan und lässt sich nicht löschen.",
+      already_settled: "Das ist schon mit einer anderen Menge abgehakt.",
       unknown_product: "Dieses Produkt kennt die App noch nicht.",
     },
+    /** Instead of `already_settled`, if the name is known. */
+    alreadyBy: "{name} hat schon {amount} abgehakt.",
     notSaved: "Das liess sich nicht speichern. Tipp es nochmals an.",
   },
   /** What is asked before a new list is made. */
