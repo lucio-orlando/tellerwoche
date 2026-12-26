@@ -3,17 +3,21 @@
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import type { Person, PersonTotal, WeekData } from "./week-data";
-import { doubtsText, known, nameOf, whole } from "./texts";
+import { doubtsOfDay, doubtsText, energyText, nameOf, nutrientsText } from "./texts";
 
 /** More than these would hide the meals of the next day. */
 const SHOWN = 3;
-const NUTRIENTS = ["protein", "fat", "carbs"] as const;
 
 type Row = PersonTotal & { person: Person };
 
-/** What everybody is planned to eat that day, or has eaten if it is over, beside their goals. The viewer comes first. */
+/**
+ * What everybody is planned to eat that day, or has eaten if it is over, beside their goals. The viewer comes first.
+ * Why numbers are too low stands once below all of them. In the narrow columns, the unit stands in the heading, and
+ * only the viewer gets more than the energy.
+ */
 export function DayTotals({ totals, week, isPast }: { totals: PersonTotal[]; week: WeekData; isPast: boolean }) {
-  const { t, locale } = useI18n();
+  const i18n = useI18n();
+  const { t, locale } = i18n;
   const rows = totals
     .flatMap((total) => week.people.filter(({ id }) => id === total.personId).map((person) => ({ ...total, person })))
     .sort((a, b) => Number(b.personId === week.viewerId) - Number(a.personId === week.viewerId));
@@ -21,16 +25,21 @@ export function DayTotals({ totals, week, isPast }: { totals: PersonTotal[]; wee
   const list = (some: Row[]) => (
     <dl className="grid gap-3">
       {some.map((row) => (
-        <TotalRow key={row.personId} row={row} hasName={hasNames} isPast={isPast} />
+        <TotalRow key={row.personId} row={row} hasName={hasNames} isPast={isPast} isViewer={row.personId === week.viewerId} />
       ))}
     </dl>
   );
   // One more is no reason to hide it behind a line that needs as much room.
   const shown = rows.length === SHOWN + 1 ? rows : rows.slice(0, SHOWN);
   const more = rows.slice(shown.length);
+  const heading = isPast ? t.week.totalsPast : t.week.totals;
+  const doubts = doubtsOfDay(rows, i18n);
   return (
     <div className="grid content-start gap-2 border-t-2 border-ground px-4 pt-2.5 pb-3.5 week:px-2">
-      <h3 className="text-sm text-muted">{isPast ? t.week.totalsPast : t.week.totals}</h3>
+      <h3 className="text-sm text-muted">
+        <span className="week:hidden">{heading}</span>
+        <span className="hidden week:inline">{fill(t.goals.amounts.kcal, { amount: `${heading},` })}</span>
+      </h3>
       {list(shown)}
       {more.length > 0 && (
         <details>
@@ -40,42 +49,34 @@ export function DayTotals({ totals, week, isPast }: { totals: PersonTotal[]; wee
           <div className="pt-1">{list(more)}</div>
         </details>
       )}
+      {doubts && <p className="text-sm text-muted">{doubts}</p>}
     </div>
   );
 }
 
-function TotalRow({ row, hasName, isPast }: { row: Row; hasName: boolean; isPast: boolean }) {
+function TotalRow({ row, hasName, isPast, isViewer }: { row: Row; hasName: boolean; isPast: boolean; isViewer: boolean }) {
   const i18n = useI18n();
-  const { t } = i18n;
   const { person, total: { macros, missing }, uncounted, uncertain } = row;
   const { goals } = person;
-  const isComplete = missing === 0 && uncounted === 0;
-  const amount = (name: "kcal" | (typeof NUTRIENTS)[number]) => {
-    const goal = goals?.[name];
-    const value = known(macros[name], isComplete, i18n);
-    return value && fill(t.goals.amounts[name], { amount: goal ? fill(t.week.ofGoal, { amount: value, goal: whole(goal, i18n) }) : value });
-  };
-  const doubts = doubtsText({ missing, uncertain, uncounted }, i18n);
-  const why = doubts && <span className="block w-full text-sm font-medium">{doubts}</span>;
-  // Of some days nothing is known at all.
-  if (amount("kcal") === null) {
+  const name = <dt className={hasName ? "font-semibold" : "sr-only"}>{nameOf(person, i18n)}</dt>;
+  const energy = energyText(row, goals, i18n);
+  if (energy === null) {
     return (
       <div>
-        <dt className={hasName ? "font-semibold" : "sr-only"}>{nameOf(person, i18n)}</dt>
-        <dd>{why}</dd>
+        {name}
+        <dd className="text-sm text-muted">{doubtsText({ missing, uncertain, uncounted }, i18n)}</dd>
       </div>
     );
   }
-  // Protein always, and the others for those who have a goal for them.
-  const others = NUTRIENTS.filter((name) => name === "protein" || goals?.[name]);
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 week:block">
-      <dt className={hasName ? "font-semibold" : "sr-only"}>{nameOf(person, i18n)}</dt>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 week:gap-x-1.5">
+      {name}
       <dd className="contents">
-        <span className="block tabular-nums [font-stretch:92%]">{amount("kcal")}</span>
+        <span className="tabular-nums [font-stretch:92%] week:hidden">{fill(i18n.t.goals.amounts.kcal, { amount: energy })}</span>
+        <span className="hidden text-sm tabular-nums [font-stretch:85%] week:inline">{energy}</span>
         {goals?.kcal && !isPast ? <Bar value={macros.kcal} goal={goals.kcal} /> : null}
-        <span className="block w-full text-sm text-muted tabular-nums">{others.flatMap((name) => amount(name) ?? []).join(" · ")}</span>
-        {why}
+        {/* A space, so that nothing reads the end of one number and the start of the next as a single one. */}{" "}
+        <span className={`block w-full text-sm text-muted tabular-nums ${isViewer ? "" : "week:hidden"}`}>{nutrientsText(row, goals, i18n)}</span>
       </dd>
     </div>
   );

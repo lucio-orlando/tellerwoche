@@ -42,8 +42,8 @@ test("a household of one sees neither names nor who eats", async ({ page }) => {
   await cook("magronen", [kitchen.anna]);
   await open(page);
   await expect(meal(page, /Älplermagronen/)).toHaveAccessibleName("Abendessen Älplermagronen mit Apfelmus");
-  // Without a goal, the number stands alone.
-  await expect(day(page, "Montag").getByRole("definition")).toHaveText(/^\d+ kcal\d+ g Protein$/);
+  // Without a goal, the number stands alone. It is there twice, for a phone with its unit, and for the columns without.
+  await expect(day(page, "Montag").getByRole("definition")).toHaveText(/^(\d+) kcal\1 \d+ g Protein$/);
   await meal(page, /Älplermagronen/).click();
   await expect(sheet(page).getByRole("group", { name: t.plan.yours })).toBeVisible();
   await expect(sheet(page).getByText(t.plan.automatic)).toHaveCount(0);

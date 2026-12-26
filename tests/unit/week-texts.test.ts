@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { doubtsText, eatersText, known, occasionsText, portions, statusText, whenText } from "@/app/(app)/plan/texts";
-import type { Meal, Person } from "@/app/(app)/plan/week-data";
+import { doubtsOfDay, doubtsText, eatersText, energyText, known, nutrientsText, occasionsText, portions, statusText, whenText } from "@/app/(app)/plan/texts";
+import type { Meal, Person, PersonTotal } from "@/app/(app)/plan/week-data";
 import type { I18n } from "@/i18n/client";
 import { messages } from "@/messages";
 
@@ -45,6 +45,31 @@ test("a number that lacks something says so", () => {
   expect(known(0, false, de)).toBeNull();
   expect(known(0.4, false, de)).toBeNull();
   expect(known(0, true, de)).toBe("0");
+});
+
+const dayOf = (kcal: number, doubts: Partial<Record<"missing" | "uncertain" | "uncounted", number>> = {}): PersonTotal => {
+  const { missing = 0, uncertain = 0, uncounted = 0 } = doubts;
+  return { personId: "Anna", total: { macros: { kcal, protein: 72, fat: 75, carbs: 0 }, missing }, uncertain, uncounted };
+};
+const goals = { kcal: 2000, protein: 130, fat: 90, carbs: null };
+
+test("a day says once that its numbers are too low, and not before each of them", () => {
+  expect(energyText(dayOf(1135), goals, de)).toBe("1’135 / 2’000");
+  expect(energyText(dayOf(1135, { missing: 1 }), goals, de)).toBe("mind. 1’135 / 2’000");
+  expect(energyText(dayOf(1135, { uncounted: 1 }), null, de)).toBe("mind. 1’135");
+  expect(energyText(dayOf(0, { uncounted: 1 }), goals, de)).toBeNull();
+  expect(nutrientsText(dayOf(1135), goals, de)).toBe("72 / 130 g Protein · 75 / 90 g Fett");
+  expect(nutrientsText(dayOf(1135, { missing: 1 }), goals, de)).toBe("mind. 72 / 130 g Protein · 75 / 90 g Fett");
+  // Protein is for everybody, the rest for those who have a goal for it.
+  expect(nutrientsText(dayOf(1135, { missing: 1 }), null, de)).toBe("mind. 72 g Protein");
+});
+
+test("why numbers are too low is said once for everybody", () => {
+  expect(doubtsOfDay([dayOf(900, { missing: 1 }), dayOf(800, { missing: 2, uncertain: 1 }), dayOf(700)], de))
+    .toBe("Von 2 Zutaten fehlen die Nährwerte · 1 Zutat ist nur vermutet");
+  expect(doubtsOfDay([dayOf(900), dayOf(700)], de)).toBe("");
+  // Whoever has no number at all has the reason below the name.
+  expect(doubtsOfDay([dayOf(900), dayOf(0, { uncounted: 1 })], de)).toBe("");
 });
 
 test("only German keeps the capital letter of a meal", () => {

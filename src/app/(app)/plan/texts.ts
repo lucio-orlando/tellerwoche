@@ -4,7 +4,7 @@ import type { MealStatus } from "@/domain/meal";
 import type { I18n } from "@/i18n/client";
 import { fill, formatDate, formatList, formatNumber, plural } from "@/i18n/format";
 import type { When } from "./draft";
-import { dayName, type Meal, type Person } from "./week-data";
+import { dayName, type Meal, type Person, type PersonTotal } from "./week-data";
 
 // How the week puts numbers and people into words, wherever they appear.
 
@@ -17,13 +17,16 @@ export function portions(forms: { one: string; other: string }, servings: number
 
 export const whole = (value: number, { locale }: Pick<I18n, "locale">) => formatNumber(value, locale, { maximumFractionDigits: 0 });
 
+/** Rounds to 0. */
+const isNothing = (value: number) => value < 0.5;
+
 /**
  * "mind." in front as soon as something is missing, so that no number looks complete that is not. Null where
  * nothing is known at all, as "at least 0" says nothing.
  */
 export function known(value: number, isComplete: boolean, i18n: I18n): string | null {
   if (isComplete) return whole(value, i18n);
-  return value < 0.5 ? null : fill(i18n.t.week.atLeast, { amount: whole(value, i18n) });
+  return isNothing(value) ? null : fill(i18n.t.week.atLeast, { amount: whole(value, i18n) });
 }
 
 type Doubts = { missing: number; uncertain: number; uncounted?: number };
@@ -35,6 +38,38 @@ export function doubtsText({ missing, uncertain, uncounted = 0 }: Doubts, { t, l
     uncounted > 0 && plural(t.week.uncounted, uncounted, locale),
     uncertain > 0 && plural(t.nutrition.uncertain, uncertain, locale),
   ].filter(Boolean).join(" · ");
+}
+
+type Goals = Person["goals"];
+const NUTRIENTS = ["protein", "fat", "carbs"] as const;
+
+const isComplete = ({ total, uncounted }: PersonTotal) => total.missing === 0 && uncounted === 0;
+/** Of some days nothing is known at all. */
+const isUnknown = (day: PersonTotal) => !isComplete(day) && isNothing(day.total.macros.kcal);
+const besideGoal = (value: number, goal: number | null | undefined, i18n: I18n) =>
+  goal ? fill(i18n.t.week.ofGoal, { amount: whole(value, i18n), goal: whole(goal, i18n) }) : whole(value, i18n);
+const orMore = (amount: string, day: PersonTotal, { t }: I18n) => (isComplete(day) ? amount : fill(t.week.atLeast, { amount }));
+
+/** Such as "mind. 1’135 / 2’000", without the unit. Null if nothing is known. */
+export function energyText(day: PersonTotal, goals: Goals, i18n: I18n): string | null {
+  return isUnknown(day) ? null : orMore(besideGoal(day.total.macros.kcal, goals?.kcal, i18n), day, i18n);
+}
+
+/** Protein always, and the others for those who have a goal for them. "mind." in front counts for all of them. */
+export function nutrientsText(day: PersonTotal, goals: Goals, i18n: I18n): string {
+  const { total: { macros } } = day;
+  const amounts = NUTRIENTS
+    .filter((name) => (name === "protein" || goals?.[name]) && (isComplete(day) || !isNothing(macros[name])))
+    .map((name) => fill(i18n.t.goals.amounts[name], { amount: besideGoal(macros[name], goals?.[name], i18n) }));
+  return amounts.length > 0 ? orMore(amounts.join(" · "), day, i18n) : "";
+}
+
+/** The most that is doubtful about anybody, said once for all. Whoever has no number has the reason beside the name. */
+export function doubtsOfDay(days: PersonTotal[], i18n: I18n): string {
+  const counted = days.filter((day) => !isUnknown(day));
+  const most = (count: (day: PersonTotal) => number) => Math.max(0, ...counted.map(count));
+  const [missing, uncertain, uncounted] = [most(({ total }) => total.missing), most((day) => day.uncertain), most((day) => day.uncounted)];
+  return doubtsText({ missing, uncertain, uncounted }, i18n);
 }
 
 /** "Diese Woche" and the two beside it, or the number. */
