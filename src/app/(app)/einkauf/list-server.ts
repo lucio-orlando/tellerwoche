@@ -1,5 +1,5 @@
-import { PERSON_HEADER } from "@/app/api/shopping/person-header";
 import type { ErrorCode } from "@/messages";
+import { PERSON_HEADER } from "@/person-header";
 import type { ListView } from "@/server/shopping";
 import { type ListServer, type SentAnswer, ServerProblem } from "./shopping-store";
 

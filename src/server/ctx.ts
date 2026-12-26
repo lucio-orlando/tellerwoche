@@ -31,6 +31,16 @@ export async function requireMember(): Promise<MemberCtx> {
   return (await currentMember()) ?? redirect("/login");
 }
 
+/**
+ * The member who acts on a page that was made for `personId`. Somebody else can have signed in since, in another
+ * tab, and must not do under their name what is left on that page.
+ */
+export async function memberOfPage(personId: string | null): Promise<MemberCtx | "signedOut" | "otherPerson"> {
+  const ctx = await currentMember();
+  if (!ctx) return "signedOut";
+  return ctx.personId === personId ? ctx : "otherPerson";
+}
+
 export async function requireAdmin(): Promise<MemberCtx> {
   const ctx = await requireMember();
   if (ctx.role !== "admin") throw new ForbiddenError();

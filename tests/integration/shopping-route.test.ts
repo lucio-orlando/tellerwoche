@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { GET, POST } from "@/app/api/shopping/route";
-import { PERSON_HEADER } from "@/app/api/shopping/person-header";
+import { PERSON_HEADER } from "@/person-header";
 import { addDays, todayInZurich } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
 import { createList } from "@/server/shopping";
