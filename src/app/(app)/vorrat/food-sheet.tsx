@@ -71,7 +71,7 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
   useSheetLock(isBusy);
   // What was just pressed counts as done until the server says something else.
   const [pressed, setPressed] = useState<Partial<PantryFood>>({});
-  const [answer, setAnswer] = useState<{ to: Act | AmountButton; state: FoodState } | null>(null);
+  const [answer, setAnswer] = useState<{ to: Act | AmountButton; state: FoodState; says?: Partial<PantryFood> } | null>(null);
 
   const isAmount = food?.tracking === "amount";
   const stands = food && stateOfStock(food) !== "unclear" ? writeGrams(food.grams, locale) : "";
@@ -130,7 +130,7 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
     if (kind === "tracking" && !state.error) setDraft(null);
     setDoing(null);
     setPressed({});
-    setAnswer({ to: kind, state });
+    setAnswer({ to: kind, state, says });
   };
 
   const tap = (state: StockState) => {
@@ -147,10 +147,11 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
     // The latest comes first, and that is an answer to one of the actions.
     if (failure && !(answer && error && answer.to in ACTIONS)) return { error: failure.error, text: failureText(failure, i18n) };
     if (!answer || isBusy) return null;
-    const { to, state } = answer;
+    const { to, state, says } = answer;
     if (!error) return to === "undo" ? { text: fill(t.stock.undone, { stock: stockText(state.details!, i18n) }) } : null;
-    // Whether it is regular can be seen at its switch.
-    if (isKnownAgain) return to === "regular" ? null : { text: fill(t.stock.now, { food: opened.name, stock: stockText(food!, i18n) }) };
+    // At the switch, it can be seen that it has arrived. If it goes back, somebody has to say why.
+    const isInDoubt = to === "regular" && food!.regular !== says?.regular;
+    if (isKnownAgain && !isInDoubt) return to === "regular" ? null : { text: fill(t.stock.now, { food: opened.name, stock: stockText(food!, i18n) }) };
     const facts = { stock: state.details ? stockText(state.details, i18n) : "", button: to === "usedUp" ? t.stock.usedUp : submitText };
     return { error, text: fill(t.errors[error], facts) };
   }

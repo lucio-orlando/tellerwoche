@@ -65,6 +65,7 @@ const LATE = { timeout: 13_000 };
 /** What was tapped shows at once, so only this tells that the server has answered. */
 const answered = (page: Page, method: "GET" | "PUT") =>
   page.waitForResponse((response) => response.request().method() === method && /\/vorrat\/[0-9a-f-]{36}$/.test(response.url()));
+/** Only once it says something: Playwright takes a live region without anything in it for hidden. */
 const note = (page: Page) => page.getByRole("banner").getByRole("alert");
 
 test("the first food is found, entered and shown", async ({ page }) => {
@@ -346,7 +347,7 @@ test.describe("on a bad connection", () => {
     await expect(state(page, "Banane", "Knapp")).toHaveAttribute("aria-pressed", "true");
     await reconnect(page);
     await note(page).getByRole("button", { name: t.plan.tryAgain }).click();
-    await expect(note(page)).toBeEmpty();
+    await expect(note(page)).toHaveCount(0);
     await expect(state(page, "Milch", "Leer")).toHaveAttribute("aria-pressed", "true");
     await expect.poll(async () => [(await stockOf("Milch")).state, (await stockOf("Banane")).state, (await stockOf("Apfel")).state]).toEqual(["out", "out", "low"]);
     // The page that the browser has kept does not know of it.
@@ -387,7 +388,7 @@ test.describe("on a bad connection", () => {
     await expect(state(page, "Milch", "Knapp")).toHaveAttribute("data-doubtful", "true");
     await expect(row(page, "Milch")).toContainText(t.stock.unconfirmed);
     await note(page).getByRole("button", { name: t.actions.dismiss }).click();
-    await expect(note(page)).toBeEmpty();
+    await expect(note(page)).toHaveCount(0);
     // Without an answer, it stays like that.
     await expect(state(page, "Milch", "Knapp")).toHaveAttribute("data-doubtful", "true");
     await reconnect(page);
@@ -401,7 +402,7 @@ test.describe("on a bad connection", () => {
     await read;
     await expect(state(page, "Banane", "Leer")).not.toHaveAttribute("data-doubtful");
     await expect(state(page, "Banane", "Leer")).toHaveAttribute("aria-pressed", "true");
-    await expect(note(page)).toBeEmpty();
+    await expect(note(page)).toHaveCount(0);
   });
 
   test("after a lost answer, a tap on what is shown counts", async ({ page }) => {
@@ -415,7 +416,7 @@ test.describe("on a bad connection", () => {
     await state(page, "Milch", "Knapp").click();
     await expect.poll(async () => (await stockOf("Milch")).state).toBe("low");
     await expect(state(page, "Milch", "Knapp")).toHaveAttribute("aria-pressed", "true");
-    await expect(note(page)).toBeEmpty();
+    await expect(note(page)).toHaveCount(0);
     await expect(row(page, "Milch")).not.toContainText(t.stock.unconfirmed);
   });
 
@@ -439,7 +440,7 @@ test.describe("on a bad connection", () => {
     await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unconfirmed);
     await close(true);
     await expect(row(page, "Reis")).toContainText("300 g", { timeout: 3000 });
-    await expect(note(page)).toBeEmpty();
+    await expect(note(page)).toHaveCount(0);
 
     await open(page, "Mehl");
     await loseAnswers(page);
@@ -489,7 +490,7 @@ test.describe("on a bad connection", () => {
     await state(page, "Milch", "Knapp").click();
     await newer;
     await expect(row(page, "Milch")).not.toContainText(t.stock.unconfirmed);
-    await expect(note(page)).toBeEmpty();
+    await expect(note(page)).toHaveCount(0);
     release();
     expect(await late).toBe(409);
     expect((await stockOf("Milch")).state).toBe("low");
@@ -517,7 +518,7 @@ test.describe("on a bad connection", () => {
     await expect(sheet(page).getByRole("alert")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(sheet(page)).toHaveCount(0);
-    await expect(note(page)).toBeEmpty();
+    await expect(note(page)).toHaveCount(0);
   });
 
   test("a tap after somebody else was faster says so and shows what counts", async ({ page }) => {
@@ -529,7 +530,7 @@ test.describe("on a bad connection", () => {
     await expect(state(page, "Milch", "Da")).toHaveAttribute("aria-pressed", "true");
     await state(page, "Milch", "Leer").click();
     await expect.poll(async () => (await stockOf("Milch")).state).toBe("out");
-    await expect(note(page)).toBeEmpty();
+    await expect(note(page)).toHaveCount(0);
   });
 
   test("a tap that no longer fits says so and shows what is true", async ({ page }) => {
@@ -541,7 +542,7 @@ test.describe("on a bad connection", () => {
     await expect(note(page).getByRole("button", { name: t.plan.tryAgain })).toHaveCount(0);
     await expect(row(page, "Milch")).toContainText(t.stock.enter);
     await note(page).getByRole("button", { name: t.actions.dismiss }).click();
-    await expect(note(page)).toBeEmpty();
+    await expect(note(page)).toHaveCount(0);
   });
 
   test("whoever is signed out meanwhile can sign in beside it and try the tap again", async ({ page, context }) => {
@@ -620,7 +621,8 @@ test.describe("on a bad connection", () => {
     await expect(sheet(page).locator("[aria-busy]")).toHaveAttribute("aria-busy", "false");
     await pressed("Da");
     await expect(sheet(page).getByRole("switch")).toBeChecked();
-    expect((await stockOf("Milch")).state).toBe("have");
+    // The second tap goes out after the answer to the first one, and nothing in the sheet waits for it.
+    await expect.poll(async () => (await stockOf("Milch")).state).toBe("have");
   });
 
   test("an amount whose answer is lost can be saved again", async ({ page }) => {
@@ -665,6 +667,19 @@ test.describe("on a bad connection", () => {
     await expect(sheet(page).getByRole("alert")).toHaveCount(0);
     await expect(amount(page)).toHaveValue("500");
     await expect(undo(page, "Geprüft: 300 g")).toHaveCount(0);
+  });
+
+  test("a food that is bought again and again stays so after a lost answer, and nothing more is said", async ({ page }) => {
+    await check("Reis", 500);
+    await arrive(page);
+    await open(page, "Reis");
+    await loseNextAnswer(page);
+    const read = answered(page, "GET");
+    await sheet(page).getByRole("switch").click();
+    await read;
+    await expect(sheet(page).locator("[aria-busy=true]")).toHaveCount(0);
+    await expect(sheet(page).getByRole("switch")).toBeChecked();
+    await expect(sheet(page).getByRole("alert")).toHaveCount(0);
   });
 
   test("a search that fails says so and can be repeated", async ({ page }) => {
