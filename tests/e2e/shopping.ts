@@ -53,9 +53,10 @@ export async function itemNamed(ctx: MemberCtx, text: string): Promise<ListItem>
   return item;
 }
 
-/** As somebody else would tick it on another phone. */
-export async function tick(ctx: MemberCtx, text: string, state: ListItem["state"] = "bought") {
-  const { id, grams } = await itemNamed(ctx, text);
+/** As somebody else would tick it on another phone, with the amount on the list unless another one is given. */
+export async function tick(ctx: MemberCtx, text: string, state: ListItem["state"] = "bought", other?: number) {
+  const { id, grams: listed } = await itemNamed(ctx, text);
+  const grams = other ?? listed;
   const op: ItemOp = { ...base(), kind: "set_state", itemIds: [id], state, grams: state === "needed" ? null : grams };
   return applyItemOp(ctx, op);
 }

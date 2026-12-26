@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, type Route, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { addDays, todayInZurich } from "@/domain/dates";
 import { fill, plural } from "@/i18n/format";
 import { messages } from "@/messages";
@@ -8,6 +8,7 @@ import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { itemNamed, itemsOf, monday, planShopping, startList, sunday, tick, write } from "./shopping";
+import { alert, API, bookedOf, details, group, line, openList as openListOf, place, posts, saved as savedOf, sheet } from "./shopping-page";
 import { foodNamed } from "./swiss-week";
 
 test.describe.configure({ timeout: 60_000 });
@@ -24,26 +25,9 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL("/");
 });
 
-const API = "**/api/shopping";
-const line = (page: Page, name: string) => page.getByRole("checkbox", { name: new RegExp(`^${name}(?!\\p{L})`, "u") });
-const group = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
-const details = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`mehr zu ${name}`, "i") });
-const sheet = (page: Page) => page.getByRole("dialog");
-const alert = (page: Page) => page.getByRole("alert").filter({ hasText: /./ });
-const openList = async (page: Page, notes: string[] = []) => {
-  await startList(kitchen.ctx, sunday, notes);
-  await page.goto("/einkauf");
-  await expect(line(page, "Lauch")).toBeVisible();
-};
+const openList = (page: Page, notes?: string[]) => openListOf(page, kitchen.ctx, notes);
 const stateOf = async (text: string) => (await itemNamed(kitchen.ctx, text)).state;
-const saved = (text: string, state: string) => expect.poll(() => stateOf(text)).toBe(state);
-/** What was booked as bought of a food and still counts, in grams. */
-const bookedOf = async (food: string) => {
-  const rows = await db`select grams from stock_change where food_id = ${await foodNamed(food)} and reason = 'bought' and voided_at is null`;
-  return rows.map(({ grams }) => Math.round(grams));
-};
-const posts = (handle: (route: Route) => Promise<void>) => (route: Route) =>
-  route.request().method() === "POST" ? handle(route) : route.fallback();
+const saved = (text: string, state: string) => savedOf(kitchen.ctx, text, state);
 
 test("from the plan to a full bag", async ({ page }) => {
   await page.getByRole("link", { name: t.navigation.shopping }).click();
@@ -92,16 +76,15 @@ test("a larger package takes two taps, and can be corrected", async ({ page }) =
 
 test("nothing moves while somebody taps, and it does as soon as the hand rests", async ({ page }) => {
   await openList(page);
-  const place = (name: string) => line(page, name).evaluate((element) => element.getBoundingClientRect().top + scrollY);
-  const before = await place("Lauch");
+  const before = await place(page, "Lauch");
   await line(page, "Broccoli").click();
   await line(page, "Kartoffel").click();
   // Also not when somebody else ticks something above.
   await tick(kitchen.ctx, "Heidelbeere");
   await page.waitForTimeout(1500);
-  expect(await place("Lauch")).toBe(before);
+  expect(await place(page, "Lauch")).toBe(before);
   await expect(line(page, "Broccoli")).toBeChecked();
-  await expect.poll(() => place("Lauch"), { timeout: 10_000 }).toBeLessThan(before - 100);
+  await expect.poll(() => place(page, "Lauch"), { timeout: 10_000 }).toBeLessThan(before - 100);
   await expect(group(page, texts.settled).getByRole("checkbox")).toHaveCount(3);
 });
 
@@ -239,7 +222,7 @@ test.describe("with weak reception", () => {
     await page.route(API, posts((route) => route.fulfill({ status: 500, json: { error: "unavailable" } })));
     await line(page, "Kürbis").click();
     await expect(line(page, "Kürbis")).toBeChecked();
-    await expect(alert(page)).toContainText(`Kürbis: ${t.errors.unavailable}`, { timeout: 10_000 });
+    await expect(alert(page)).toContainText(`Kürbis${t.errors.unavailable}`, { timeout: 10_000 });
     await expect(line(page, "Kürbis")).not.toBeChecked();
     await page.unroute(API);
     await page.getByRole("button", { name: t.actions.dismiss }).click();
@@ -253,7 +236,7 @@ test.describe("with weak reception", () => {
     await page.route(API, (route) => (route.request().method() === "GET" ? route.abort() : route.fallback()));
     await db`delete from shopping_item where text = 'Kerzen'`;
     await line(page, "Kerzen").click();
-    await expect(alert(page)).toContainText(`Kerzen: ${texts.refusals.gone}`);
+    await expect(alert(page)).toContainText(`Kerzen${texts.refusals.gone}`);
     await expect(line(page, "Kerzen")).toHaveCount(0, { timeout: 8000 });
   });
 
@@ -268,7 +251,7 @@ test.describe("with weak reception", () => {
     await details(page, "Kürbis").click();
     await sheet(page).getByRole("button", { name: /^2.kg$/ }).click();
     const amount = Math.round((await itemNamed(kitchen.ctx, "Kürbis")).grams!);
-    await expect(alert(page)).toContainText(new RegExp(`Kürbis: ${fill(texts.alreadyBy, { name: "Anna", amount: `${amount}.g` })}`));
+    await expect(alert(page)).toContainText(new RegExp(`Kürbis${fill(texts.alreadyBy, { name: "Anna", amount: `${amount}.g` })}`));
     await alert(page).getByRole("button", { name: texts.changeAmount }).click();
     await sheet(page).getByLabel(texts.grams).fill("2000");
     await sheet(page).getByRole("button", { name: texts.changeAmount }).click();

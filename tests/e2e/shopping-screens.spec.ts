@@ -6,6 +6,7 @@ import { everywhere, type Visit } from "./everywhere";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { planShopping, startList, sunday, tick, tickAll } from "./shopping";
+import { API, gets } from "./shopping-page";
 
 test.describe.configure({ timeout: 400_000 });
 test.use({ actionTimeout: 10_000 });
@@ -133,5 +134,33 @@ test("so do the states without anything to buy, and the way to a new list", asyn
     await page.locator("main li a").first().click();
     await expect(page.getByRole("heading", { name: t.shopping.closed.bought, exact: true })).toBeVisible();
     await check("earlier-list");
+  });
+});
+
+test("so does what is said about ticks that are not saved", async ({ browser }) => {
+  await planShopping(kitchen);
+  await everywhere(browser, async (visit) => {
+    const { page, t, check } = visit;
+    await db`delete from shopping_list`;
+    await db`delete from stock_change where reason = 'bought'`;
+    await startList(kitchen.ctx);
+    await enter(visit);
+    await open(visit);
+    // This phone has not noticed yet that there is another list, on which a part has been bought.
+    await page.route(API, gets((route) => route.abort()));
+    await startList(kitchen.ctx);
+    await tick(kitchen.ctx, "Kürbis", "bought", 100);
+    await line(page, "Kürbis").click();
+    await expect(page.getByText(t.shopping.refusals.not_needed)).toBeVisible();
+    await expect(line(page, "Kürbis")).toHaveCount(2);
+    await check("list-refused");
+    await page.getByRole("button", { name: t.actions.dismiss }).click();
+
+    await page.route(API, (route) => route.abort());
+    await line(page, "Broccoli").click();
+    await page.getByRole("link", { name: t.navigation.settings }).click();
+    await page.getByRole("button", { name: t.actions.signOut }).click();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await check("sign-out-question");
   });
 });
