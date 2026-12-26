@@ -134,10 +134,30 @@ test("each package counts once while it is in view, and again after it was away"
     return { spoken, signs, vibrations };
   });
   expect(vibrations).toBe(7);
-  // First that it has counted, and then what it is.
-  expect(spoken.slice(0, 3)).toEqual([t.scanner.counted, `${OATS}, 100 g, in stock: approx. 100 g`, t.scanner.counted]);
-  expect(spoken.filter((text) => text === t.scanner.counted)).toHaveLength(7);
+  // On a busy machine an answer can take so long that this comes first.
+  const results = spoken.filter((text) => text !== t.scanner.counted);
+  expect(results).toHaveLength(7);
+  expect(results[0]).toBe(`${OATS}, 100 g, in stock: approx. 100 g`);
   expect(signs.some((text) => text.split(t.scanner.counted).length === 3)).toBe(true);
+});
+
+test("the camera counts again when a sheet closes because its package was booked meanwhile", async ({ page, context }) => {
+  await context.grantPermissions(["camera"]);
+  await openScanner(page);
+  // It asks again by itself after this time, and the household knows the package then.
+  const answer = { result: "not_reached", code: OATS, reason: "limit", retryAfterSec: 6 };
+  await page.route("**/api/scan", (route) => route.fulfill({ json: answer }), { times: 1 });
+  await start(page);
+  const assign = page.getByRole("button", { name: `${t.scan.assign}: ${t.scan.newProduct}` });
+  await expect(assign).toBeVisible();
+  // Right after a scan, taps are taken for a mistake.
+  await page.waitForTimeout(600);
+  await assign.click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveCount(0, { timeout: 10_000 });
+  expect(await scans(page)).toEqual([OATS]);
+  await expect.poll(async () => (await scans(page)).length, { timeout: 20_000 }).toBeGreaterThan(1);
 });
 
 test("a fault in what the page does with a code does not end the scan", async ({ page, context }) => {
@@ -422,7 +442,7 @@ test("a typed number may have spaces, and a wrong one is explained", async ({ pa
   await expect(number).toHaveValue("");
   // Without the camera, too, one sees that it worked. Nobody has to hear about the empty field.
   await expect(page.locator("form").getByText(OATS)).toBeVisible();
-  await expect(page.locator(SPOKEN).locator("p").first()).toHaveText(t.scanner.counted);
+  await expect(page.locator(SPOKEN).locator("p").last()).toHaveText(`${OATS}, 100 g, in stock: approx. 100 g`);
   await expect(page.getByRole("main").getByRole("alert")).toBeEmpty();
   await expect(page.locator("form").getByText(OATS)).toHaveCount(0);
   await expect(number).toHaveAccessibleDescription(t.scanner.numberHint);

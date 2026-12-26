@@ -49,7 +49,7 @@ export async function everywhere(browser: Browser, visit: (visit: Visit) => Prom
           expect(problems, where).toEqual([]);
           expect(foreign, `${where}: asks another host`).toEqual([]);
           if (process.env.SCREENS) {
-            await page.screenshot({ path: `${process.env.SCREENS}/${name}-${locale}-${size}-${colorScheme}.png` });
+            await page.screenshot({ path: `${process.env.SCREENS}/${name}-${locale}-${size}-${colorScheme}.png`, animations: "disabled" });
           }
         };
         await visit({ page, t: messages[locale], check });

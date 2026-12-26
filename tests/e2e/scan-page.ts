@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { Messages } from "@/messages";
 import type { MemberCtx } from "@/server/ctx";
 import { db } from "./db";
@@ -59,6 +59,12 @@ export function scanPage(page: Page, t: Messages) {
       await expect(page.getByRole("heading", { level: 1, name: t.scan.title })).toBeVisible();
     },
   };
+}
+
+/** In German, the text while it is on its way contains the one for afterwards. */
+export async function isTakenBack(line: Locator, { scan }: Messages) {
+  await expect(line).toContainText(scan.takenBack);
+  await expect(line).not.toContainText(scan.takingBack);
 }
 
 /** What was booked of a food by scans that still count, in grams. */

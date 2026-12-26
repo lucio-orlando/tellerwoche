@@ -1,12 +1,12 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { messages } from "@/messages";
 import { updateFoodPrefs } from "@/server/foods";
-import { member } from "./app";
+import { admin, member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import {
-  addPackages, addProduct, codeOf, NEW_OATS, NEW_SPREAD, NOT_REACHED, PACKAGES, scanPage, scansOf, SHOP_LABEL, UNKNOWN,
+  addPackages, addProduct, codeOf, isTakenBack, NEW_OATS, NEW_SPREAD, NOT_REACHED, PACKAGES, scanPage, scansOf, SHOP_LABEL, UNKNOWN,
 } from "./scan-page";
 import { itemNamed, planShopping, startList, tick, tickAll } from "./shopping";
 import { foodNamed } from "./swiss-week";
@@ -28,6 +28,8 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL("/");
 });
 
+/** What screen readers hear came of the scans, whether or not it took long. */
+const results = async (page: Page) => (await spoken(page)).filter((text) => text !== t.scanner.counted);
 /** Lets the server do its work, and loses the answer. */
 const loseAnswer = async (route: Route) => {
   await route.fetch();
@@ -90,7 +92,7 @@ test("earlier lines keep their buttons, and a package that was ticked before say
   await expect(scan.button(texts.takeBack, "Broccoli")).toHaveCount(0);
   await scan.button(texts.change, "Broccoli").click();
   await scan.button(texts.takeBack, "Broccoli").click();
-  await expect(scan.line("Broccoli")).toContainText(texts.takenBack);
+  await isTakenBack(scan.line("Broccoli"), t);
 });
 
 test("a new product with the right suggestion takes two taps, and is known from then on", async ({ page }) => {
@@ -166,6 +168,22 @@ test("four zeros are asked about once", async ({ page }) => {
   await expect(scan.line("Mineralwasser")).toContainText("1.5 kg");
 });
 
+test("a food of one's own is still there after a look at the others", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.type(UNKNOWN);
+  await scan.button(texts.assign, texts.newProduct).click();
+  const own = scan.sheet.getByRole("button", { name: texts.sheet.ownFood });
+  await own.click();
+  await scan.sheet.getByLabel(t.ownFood.name).fill("Mineralwasser");
+  await scan.sheet.getByLabel(t.goals.fields.fat).fill("0,1");
+  await scan.sheet.getByRole("button", { name: texts.sheet.existing }).click();
+  await expect(scan.sheet.getByRole("searchbox")).toBeVisible();
+  await own.click();
+  await expect(scan.sheet.getByLabel(t.ownFood.name)).toHaveValue("Mineralwasser");
+  await expect(scan.sheet.getByLabel(t.goals.fields.fat)).toHaveValue("0,1");
+});
+
 test("a lost answer stays with its line, and trying again books once", async ({ page }) => {
   const scan = scanPage(page, t);
   await scan.open();
@@ -184,7 +202,59 @@ test("a lost answer stays with its line, and trying again books once", async ({ 
   await scan.type(RICE);
   await scan.button(texts.leaveOut, RICE).click();
   await expect(scan.line(RICE)).toHaveCount(0);
+  await isTakenBack(scan.line(RICE_NAME).first(), t);
   expect(await scansOf("Reis")).toEqual([500]);
+});
+
+test("a package that was left out is not booked by its first request, which arrives after all", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  let late: { data: string; headers: Record<string, string> };
+  await page.route(API, async (route) => {
+    late = { data: route.request().postData()!, headers: await route.request().allHeaders() };
+    await route.abort();
+  }, { times: 1 });
+  await scan.type(RICE);
+  await scan.button(texts.leaveOut, RICE).click();
+  await isTakenBack(scan.line(RICE_NAME), t);
+  const answer = await page.evaluate(
+    async ({ data, headers }) => (await fetch("/api/scan", { method: "POST", body: data, headers })).status,
+    { data: late!.data, headers: Object.fromEntries(Object.entries(late!.headers).filter(([name]) => /^(x-|content-type)/.test(name))) },
+  );
+  expect(answer).toBe(200);
+  expect(await scansOf("Reis")).toEqual([]);
+});
+
+test("two packages of the same new product are explained once", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.type(NEW_OATS);
+  await scan.type(NEW_OATS);
+  const name = "Haferflocken";
+  await expect(scan.button(texts.assign, name)).toHaveCount(2);
+  await scan.button(texts.assign, name).first().click();
+  await scan.sheet.getByRole("button", { name: t.actions.save }).click();
+  await expect(scan.line(name).filter({ hasText: "500 g" })).toHaveCount(2);
+  await expect(scan.button(texts.assign, name)).toHaveCount(0);
+  await expect.poll(async () => (await db`select count(*)::int from product_scan`)[0]!.count).toBe(2);
+});
+
+test("a package that is on its way back says so", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.type(RICE);
+  let answer = () => {};
+  await page.route(`${API}/*`, async (route) => {
+    await new Promise<void>((resolve) => (answer = resolve));
+    await route.continue();
+  }, { times: 1 });
+  await scan.button(texts.takeBack, RICE_NAME).click();
+  const line = scan.line(RICE_NAME);
+  await expect(line).toContainText("wird zurückgenommen …");
+  await expect(line.getByRole("button")).toHaveCount(0);
+  await expect(line).not.toContainText("500 g");
+  answer();
+  await isTakenBack(line, t);
 });
 
 test("a link whose answer is lost can be saved again, and counts once", async ({ page }) => {
@@ -284,6 +354,28 @@ test("whoever leaves while something is sent loses nothing", async ({ page }) =>
   await expect(scan.line(RICE_NAME)).toContainText("500 g");
 });
 
+test("whoever has signed out is still asked before open scans are lost", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.type(UNKNOWN);
+  await expect(scan.line(texts.newProduct)).toBeVisible();
+  await page.getByRole("link", { name: t.navigation.settings }).click();
+  await page.getByRole("button", { name: t.actions.signOut }).click();
+  await expect(page).toHaveURL(/\/login/);
+  const question = page.waitForEvent("dialog", { timeout: 10_000 });
+  void page.close({ runBeforeUnload: true });
+  const dialog = await question;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+
+  // And they are there for whoever comes back.
+  await page.getByLabel(t.fields.email).fill(admin.email);
+  await page.getByLabel(t.fields.password, { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: t.login.submit }).click();
+  await page.getByRole("status").getByRole("link", { name: texts.toScans }).click();
+  await expect(scan.line(texts.newProduct)).toBeVisible();
+});
+
 test("two people scan at the same time, and whoever is first says what a product is", async ({ page, browser }) => {
   const scan = scanPage(page, t);
   await scan.open();
@@ -343,7 +435,9 @@ test("everything works with the keyboard and is read out", async ({ page }) => {
   await page.keyboard.type(RICE);
   await page.keyboard.press("Enter");
   await expect(scan.line(RICE_NAME)).toContainText("500 g");
-  await expect.poll(() => spoken(page)).toEqual([t.scanner.counted, `${RICE_NAME}, 500 g, im Vorrat: ca. 500 g`]);
+  await expect.poll(() => results(page)).toEqual([`${RICE_NAME}, 500 g, im Vorrat: ca. 500 g`]);
+  // The status says the new number, so the one between the buttons must not say it as well.
+  await expect(scan.line(RICE_NAME).locator("[aria-live]")).toHaveCount(0);
   await scan.button(texts.more, RICE_NAME).focus();
   await page.keyboard.press("Enter");
   await expect(scan.button(texts.more, RICE_NAME)).toBeFocused();
@@ -362,6 +456,25 @@ test("everything works with the keyboard and is read out", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(scan.sheet).toHaveCount(0);
   await expect(assign).toBeFocused();
+});
+
+test("screen readers hear once what came of a scan, and only if that takes long, first that it has counted", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  let waitMs = 0;
+  await page.route(API, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    await route.fulfill({ json: { result: "unknown", code: UNKNOWN } });
+  });
+  const result = `${texts.newProduct}. ${texts.questions.unknown}`;
+  await scan.type(UNKNOWN);
+  await expect.poll(() => spoken(page)).toEqual([result]);
+  await page.waitForTimeout(1_500);
+  expect(await spoken(page)).toEqual([result]);
+  waitMs = 2_500;
+  await scan.type(UNKNOWN);
+  await expect.poll(() => spoken(page)).toEqual([result, t.scanner.counted]);
+  await expect.poll(() => spoken(page)).toEqual([result, t.scanner.counted, result]);
 });
 
 test("stock and list lead to the scanner, above all when everything is ticked", async ({ page }) => {

@@ -4,7 +4,7 @@ import { db } from "./db";
 import { everywhere } from "./everywhere";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
-import { addPackages, codeOf, scanPage } from "./scan-page";
+import { addPackages, codeOf, isTakenBack, scanPage } from "./scan-page";
 import { planShopping, startList, tick, tickAll } from "./shopping";
 import { foodNamed } from "./swiss-week";
 import { isInside, lookThrough, VIEWS } from "./views";
@@ -69,8 +69,16 @@ test("every state looks right", async ({ browser }) => {
     await scan.line("Knospe Rüebli").scrollIntoViewIfNeeded();
     await check("scan-earlier");
     await page.evaluate(() => scrollTo(0, 0));
+    let answer = () => {};
+    await page.route("**/api/scan/*", async (route) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      await route.fallback();
+    }, { times: 1 });
     await scan.button(texts.takeBack, "Broccoli").click();
-    await expect(scan.line("Broccoli")).toContainText(texts.takenBack);
+    await expect(scan.line("Broccoli")).toContainText(texts.takingBack);
+    await check("scan-taking-back");
+    answer();
+    await isTakenBack(scan.line("Broccoli"), t);
     await check("scan-taken-back");
 
     for (const [name, code, text] of [
@@ -123,11 +131,12 @@ test("every state looks right", async ({ browser }) => {
     await expect(scan.sheet).toHaveCount(0);
 
     await page.getByRole("link", { name: t.navigation.stock, exact: true }).click();
-    await expect(page.getByRole("heading", { level: 1, name: t.stock.title })).toBeVisible();
+    // The heading is there while the page is still loading.
+    await expect(page.getByRole("link", { name: texts.title, exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: texts.toScans })).toBeVisible();
     await check("stock-with-note");
     await page.getByRole("link", { name: t.navigation.shopping, exact: true }).click();
-    await expect(page.getByRole("heading", { level: 1, name: t.shopping.title })).toBeVisible();
+    await expect(page.getByRole("link", { name: texts.title, exact: true })).toBeVisible();
     await check("list-header");
   });
 });
@@ -164,6 +173,20 @@ test("the products and the ways to the scanner look right", async ({ browser }) 
   });
 });
 
+/** Words in the names of the lines that go on in the next row. A number is none, and has no place where it could break. */
+const brokenWords = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("main li h3")].flatMap((heading) => {
+      const text = heading.firstChild!;
+      return [...text.textContent!.matchAll(/\p{L}+/gu)].flatMap(({ 0: word, index }) => {
+        const range = document.createRange();
+        range.setStart(text, index);
+        range.setEnd(text, index + word.length);
+        return range.getClientRects().length > 1 ? [word] : [];
+      });
+    }),
+  );
+
 for (const view of VIEWS) {
   test(`nothing is cut off on ${view.name}`, async ({ page }) => {
     test.setTimeout(120_000);
@@ -176,12 +199,13 @@ for (const view of VIEWS) {
     await expect(page).toHaveURL("/");
     await scan.open();
     const look = async (name: string, scope: string) => {
-      if (process.env.SCREENS) await page.screenshot({ path: `${process.env.SCREENS}/narrow-${name}-${view.width}-${view.text}.png` });
+      if (process.env.SCREENS) await page.screenshot({ path: `${process.env.SCREENS}/narrow-${name}-${view.width}-${view.text}.png`, animations: "disabled" });
       await isInside(page, scope);
     };
     for (const code of [codeOf(6), NEW!, NO_WEIGHT!, LOST!, REFUSED!, codeOf(4)]) await scan.type(code);
     await expect(scan.line("Knospe Rüebli")).toContainText("1 kg");
     await look("scan", "main");
+    if (view.width >= 320) expect(await brokenWords(page)).toEqual([]);
     await scan.button(texts.change, "Festkochende Kartoffeln").click();
     await look("scan-earlier", "main");
     await scan.button(texts.assign, "Bio Thai Hom Mali Jasminreis aus kontrolliertem Anbau").click();
