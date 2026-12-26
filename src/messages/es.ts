@@ -451,7 +451,7 @@ export const es: Messages = {
     yes: "Sí, todos pueden verlos",
     yesHint: "Por ejemplo, tus calorías y proteínas al día.",
     no: "No, solo yo",
-    noHint: "Tus totales diarios se pueden calcular igualmente a partir de las porciones y las recetas, y tu objetivo de calorías a partir de las porciones repartidas automáticamente.",
+    noHint: "No son del todo secretos: quien administra la app o restablece tu cuenta podría ver tus objetivos. Tus totales diarios se pueden calcular a partir de las porciones y las recetas, y tu objetivo de calorías a partir de las porciones repartidas automáticamente.",
     submit: "Continuar",
   },
   people: {

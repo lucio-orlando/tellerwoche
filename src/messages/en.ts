@@ -441,7 +441,7 @@ export const en: Messages = {
     yes: "Yes, everyone can see them",
     yesHint: "For example your calories and protein per day.",
     no: "No, only me",
-    noHint: "Your daily totals can still be worked out from portions and recipes, and your calorie goal from automatically divided portions.",
+    noHint: "They aren’t completely secret: whoever runs the app or resets your account could see your goals. Your daily totals can be worked out from portions and recipes, and your calorie goal from automatically divided portions.",
     submit: "Continue",
   },
   people: {

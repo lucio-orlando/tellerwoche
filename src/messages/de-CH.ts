@@ -467,7 +467,7 @@ export const deCH = {
     yes: "Ja, alle dürfen sie sehen",
     yesHint: "Zum Beispiel deine Kalorien und dein Protein pro Tag.",
     no: "Nein, nur ich",
-    noHint: "Aus Portionen und Rezepten lassen sich deine Tageswerte trotzdem ausrechnen, und aus automatisch aufgeteilten Portionen auch dein Kalorienziel.",
+    noHint: "Ganz geheim sind sie nicht: Wer die App betreibt oder dein Login zurücksetzt, könnte deine Ziele sehen. Aus Portionen und Rezepten lassen sich deine Tageswerte ausrechnen, und aus automatisch aufgeteilten Portionen auch dein Kalorienziel.",
     submit: "Weiter",
   },
   people: {

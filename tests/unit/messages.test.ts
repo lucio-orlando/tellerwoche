@@ -48,3 +48,13 @@ test.each(LOCALES)("%s sends people to the group of the list that is on the scre
   const { refusals, settled } = messages[locale].shopping;
   expect(refusals.list_closed).toMatch(new RegExp(`[«“]${settled}[»”]`));
 });
+
+test.each([
+  ["de-CH", /Wer die App betreibt oder \S+ Login zurücksetzt, könnte /],
+  ["en", /whoever runs the app or resets \S+ account could /],
+  ["es", /quien administra la app o restablece \S+ cuenta podría /],
+] as const)("whoever hides their goals learns who could see them all the same, at the first choice as well (%s)", (locale, words) => {
+  const { goals, welcome } = messages[locale];
+  expect(goals.notSecret).toMatch(words);
+  expect(welcome.noHint).toMatch(words);
+});
