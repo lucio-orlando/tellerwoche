@@ -9,7 +9,7 @@ import { db } from "@/db/client";
 import { household, person } from "@/db/schema/people";
 import type { MemberCtx } from "@/server/ctx";
 import { NotFoundError } from "@/server/errors";
-import { InvalidImageError, loadImage, saveImage } from "@/server/import/images";
+import { InvalidImageError, loadImage, removeImage, saveImage } from "@/server/import/images";
 import { phonePicture, picture } from "../pictures";
 import { countRows, emptyDatabase, setupAdmin, startDatabase } from "./auth-helpers";
 import { Browser } from "./browser";
@@ -64,6 +64,15 @@ test("a saved picture is shown to its household", async () => {
 test("each picture has an ID of its own", async () => {
   const input = await picture().png().toBuffer();
   expect(await saveImage(anna, input)).not.toBe(await saveImage(anna, input));
+});
+
+test("a removed picture leaves nothing behind, and only its household can remove it", async () => {
+  const id = await saveImage(anna, await picture().png().toBuffer());
+  await expect(removeImage({ ...anna, householdId: anna.personId }, id)).rejects.toThrow(NotFoundError);
+  expect(await files()).toEqual([`${id}.webp`]);
+  await removeImage(anna, id);
+  expect([await countRows("image"), await files()]).toEqual([0, []]);
+  await expect(removeImage(anna, id)).rejects.toThrow(NotFoundError);
 });
 
 test("another household does not find it", async () => {

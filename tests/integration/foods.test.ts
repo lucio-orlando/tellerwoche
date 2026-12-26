@@ -12,6 +12,7 @@ import { NotFoundError } from "@/server/errors";
 import {
   confirmFoodName,
   createFood,
+  getFoods,
   getPortions,
   matchFood,
   savePortion,
@@ -290,6 +291,21 @@ describe("portions", () => {
     for (const unit of ["g", "kg"] as const) await expect(savePortion(home, id, unit, 5)).rejects.toThrow(ZodError);
     for (const grams of [0, -1, Number.NaN, 1e9]) await expect(savePortion(home, id, "bund", grams)).rejects.toThrow(ZodError);
   });
+});
+
+test("several foods come at once with the weights and names of this household only", async () => {
+  const [onion, flour] = [await idOf("Zwiebel"), await idOf("Mehl")];
+  const per100g = { kcal: 380, protein: 33, fat: 12, carbs: 35 };
+  const foreign = await createFood(neighbours, { name: "Riegel", section: "snacks", per100g });
+  await savePortion(home, onion, "bund", 300);
+  await savePortion(neighbours, onion, "bund", 999);
+  await updateFoodPrefs(neighbours, onion, { displayName: "Bölle" });
+  const found = await getFoods(home, [onion, flour, foreign]);
+  expect([...found.keys()].sort()).toEqual([onion, flour].sort());
+  expect(found.get(onion)).toMatchObject({ name: "Zwiebel" });
+  expect(found.get(onion)!.portions).toEqual(await getPortions(home, onion));
+  expect(found.get(onion)!.portions).toContainEqual({ unit: "bund", grams: 300 });
+  expect(await getFoods(home, [])).toEqual(new Map());
 });
 
 test("foods of another household, and unknown ones, do not exist", async () => {

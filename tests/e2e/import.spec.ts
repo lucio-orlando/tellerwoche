@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { fill, plural } from "@/i18n/format";
 import { messages } from "@/messages";
+import { createFood } from "@/server/foods";
 import { getRecipe, saveIngredient } from "@/server/recipes";
 import { picture } from "../pictures";
 import { db } from "./db";
@@ -196,7 +197,7 @@ test("a recipe is written by hand, changed, archived and brought back", async ({
   await expect(page.getByText(t.recipe.archiveText)).toBeVisible();
 });
 
-test("nobody reaches the recipes of another household", async ({ page }) => {
+test("nobody reaches the recipes and foods of another household", async ({ page, playwright, baseURL }) => {
   const [other] = await db`insert into household (name) values ('Nebenan') returning id`;
   const id = await importRecipe({ ...kitchen.ctx, householdId: other!.id, personId: kitchen.beat }, LEEK_PIE);
   for (const path of ["", "/pruefen", "/bearbeiten"]) {
@@ -205,6 +206,17 @@ test("nobody reaches the recipes of another household", async ({ page }) => {
   }
   await page.goto("/rezepte");
   await expect(page.getByText(LEEK_PIE.title)).toHaveCount(0);
+
+  const found = async () => (await page.request.get("/rezepte/lebensmittel?q=proteinriegel")).json();
+  const add = (householdId: string) => createFood({ ...kitchen.ctx, householdId }, { name: "Proteinriegel", section: "snacks", per100g });
+  const per100g = { kcal: 380, protein: 33, fat: 12, carbs: 35 };
+  const foreign = await add(other!.id);
+  expect((await found()).map((food: { id: string }) => food.id)).not.toContain(foreign);
+  const own = await add(kitchen.ctx.householdId);
+  expect((await found())[0]).toMatchObject({ id: own, name: "Proteinriegel", per100g, portions: [] });
+  const stranger = await playwright.request.newContext({ baseURL });
+  expect((await stranger.get("/rezepte/lebensmittel?q=mehl")).status()).toBe(401);
+  await stranger.dispose();
 });
 
 test.describe("links", () => {
