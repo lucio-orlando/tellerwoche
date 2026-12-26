@@ -22,6 +22,8 @@ export function ScanProvider({ personId, children }: { personId: string; childre
   const { learn } = useStock();
   useEffect(() => store.onStock(learn), [store, learn]);
   useEffect(() => {
+    // Whoever has just signed in again may have left something that only they can send.
+    store.retryLost();
     addEventListener("online", store.retryLost);
     return () => removeEventListener("online", store.retryLost);
   }, [store]);

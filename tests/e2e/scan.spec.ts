@@ -429,6 +429,25 @@ test("somebody else who signs in meanwhile does not get the scans", async ({ pag
   expect(await scansOf("Reis")).toEqual([500]);
 });
 
+test("a scan that failed under somebody else is sent once the right person is back", async ({ page, context }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  const beside = await context.newPage();
+  await signIn({ page: beside, t }, member);
+  await expect(beside).toHaveURL("/");
+  await scan.type(RICE);
+  await expect(scan.line(RICE)).toContainText(texts.failures.otherPerson);
+  // Whoever that was has signed out again.
+  await context.clearCookies();
+  await page.getByRole("link", { name: t.navigation.settings }).click();
+  await expect(page).toHaveURL(/\/login/);
+  expect(await scansOf("Reis")).toEqual([]);
+  await page.getByLabel(t.fields.email).fill(admin.email);
+  await page.getByLabel(t.fields.password, { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: t.login.submit }).click();
+  await expect.poll(() => scansOf("Reis")).toEqual([500]);
+});
+
 test("everything works with the keyboard and is read out", async ({ page }) => {
   const scan = scanPage(page, t);
   await scan.open();

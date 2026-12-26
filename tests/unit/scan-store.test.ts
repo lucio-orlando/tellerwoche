@@ -509,6 +509,16 @@ describe("a service that gives no answer", () => {
   });
 });
 
+test("what failed because of who was signed in is sent again as well", async () => {
+  await scanned();
+  store.takeBack(entry().id);
+  await next("takeBack").answer({ error: "signedOut" });
+  store.add(OATS);
+  await next("scan").answer({ error: "otherPerson" });
+  store.retryLost();
+  expect(requests.map(({ kind }) => kind)).toEqual(["takeBack", "scan"]);
+});
+
 test("what was lost is sent again when the connection is back, and nothing else", async () => {
   store.add(RICE);
   await next("scan").answer({ error: "unconfirmed" });

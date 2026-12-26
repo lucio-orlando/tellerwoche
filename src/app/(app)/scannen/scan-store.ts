@@ -85,6 +85,8 @@ export const isBusy = ({ packages }: ScanEntry): boolean => packages.some(({ doi
 export const failureOf = ({ packages }: ScanEntry) => packages.find(({ failure }) => failure)?.failure ?? null;
 /** With these, the server has decided that nothing happens. */
 const isRefusal = (error: ScanError) => ["refused", "conflict", "notFound"].includes(error);
+/** With these, the same can work the next time. */
+export const canPass = (error: ScanError | undefined): boolean => error === "unconfirmed" || error === "signedOut" || error === "otherPerson";
 /** If taking back got no answer, the package can be gone or not, and the line must not say either. */
 export const canDismiss = ({ packages }: ScanEntry): boolean =>
   packages.every(({ failure, isUnsure }) => failure?.during !== "takingBack" || !isUnsure || isRefusal(failure.error));
@@ -317,10 +319,10 @@ export function createScanStore(server: ScanServer) {
       const entry = find(id);
       if (entry) retry(entry);
     },
-    /** Everything that got no answer, as soon as there is a connection again. */
+    /** Everything that got no answer or came under the wrong person, once there is a connection or the person is back. */
     retryLost: () => {
       const packages = entries.toReversed().flatMap((entry) => entry.packages);
-      packages.filter(({ failure }) => failure?.error === "unconfirmed").forEach(sendAgain);
+      packages.filter(({ failure }) => canPass(failure?.error)).forEach(sendAgain);
     },
     /**
      * Leaves it at what is there. What can be booked without anybody knowing is sent once more and then taken back,

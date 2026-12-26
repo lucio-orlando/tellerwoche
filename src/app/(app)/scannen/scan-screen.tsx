@@ -10,7 +10,7 @@ import { ProductCredit } from "@/ui/product-credit";
 import { LinkSheet } from "./link-sheet";
 import { ScanLine, lineId } from "./scan-line";
 import { useScans } from "./scan-provider";
-import { failureOf, openAmong, type ScanEntry } from "./scan-store";
+import { canPass, failureOf, openAmong, type ScanEntry } from "./scan-store";
 import { useAnnouncements } from "./use-announcements";
 
 /** So long after a line has come in, a finger was still meant for the one that stood there before. */
@@ -41,7 +41,7 @@ export function ScanScreen() {
   const [latest, ...earlier] = entries;
   const open = openAmong(earlier);
   const done = earlier.filter((entry) => !open.includes(entry));
-  const lost = entries.filter((entry) => ["unconfirmed", "signedOut", "otherPerson"].includes(failureOf(entry)?.error ?? ""));
+  const lost = entries.filter((entry) => canPass(failureOf(entry)?.error));
   const line = (entry: ScanEntry) => <ScanLine key={entry.id} entry={entry} onAssign={() => setAssigning(entry.id)} />;
   return (
     <div onFocus={keepFocus} className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 wide:grid-cols-2 wide:gap-8">
