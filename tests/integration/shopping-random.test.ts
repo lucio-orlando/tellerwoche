@@ -12,7 +12,6 @@ import { correctMeal } from "@/server/correct-meal";
 import type { MemberCtx } from "@/server/ctx";
 import { createFood, getFoods, savePortion, updateFoodPrefs } from "@/server/foods";
 import { changeList } from "@/server/list-change";
-import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, getPlannedLines, saveMeal } from "@/server/plan";
 import { getRecipe, removeIngredient, saveIngredient, saveRecipe } from "@/server/recipes";
 import { changeRange, getClosedLists, getList } from "@/server/shopping";
@@ -20,7 +19,7 @@ import { getStock, recordChange, setTracking, voidChange } from "@/server/stock"
 import { seeded } from "../unit/seeded";
 import { startDatabase } from "./auth-helpers";
 import { activeList, addItem, expectRight, itemsOn, newList, removeItem, setItem, shown } from "./list-helpers";
-import { grams, line, newDish, newHousehold, plan } from "./plan-helpers";
+import { grams, line, mark, newDish, newHousehold, plan } from "./plan-helpers";
 import { ledgerOf } from "./stock-helpers";
 
 let database: Awaited<ReturnType<typeof startDatabase>>;
@@ -129,7 +128,7 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     mark: async () => {
       const some = await meals();
       if (some.length === 0) return false;
-      return setMealStatus(home, pick(some).id, pick(["planned", "cooked", "cooked", "skipped"]));
+      return mark(home, pick(some).id, pick(["planned", "cooked", "cooked", "skipped"]));
     },
     delete: async () => {
       const some = await meals();

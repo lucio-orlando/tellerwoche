@@ -12,14 +12,13 @@ import type { MemberCtx } from "@/server/ctx";
 import { NotFoundError } from "@/server/errors";
 import { createFood, savePortion, updateFoodPrefs } from "@/server/foods";
 import { changeList } from "@/server/list-change";
-import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, saveMeal } from "@/server/plan";
 import { changeRange, createList, getActiveList, getClosedLists, getList } from "@/server/shopping";
 import { applyItemOp, ListFullError } from "@/server/shopping-ops";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
 import { activeList, addItem, expectRight, itemsOn, newList, read, readList, removeItem, scanItem, setItem, shown } from "./list-helpers";
-import { grams, line, newDish, newHousehold, newPerson, plan } from "./plan-helpers";
+import { grams, line, mark, newDish, newHousehold, newPerson, plan } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf } from "./stock-helpers";
 
 // A Wednesday
@@ -250,7 +249,7 @@ describe("a changed plan", () => {
     const id = await eat(rice, 500);
     await start();
     for (const [status, listed] of [["skipped", []], ["planned", ["Reis 400"]], ["cooked", []], ["planned", ["Reis 400"]]] as const) {
-      await setMealStatus(home, id, status);
+      await mark(home, id, status);
       expect(await readList(home), status).toEqual(listed);
     }
   });
@@ -1093,7 +1092,7 @@ describe("the end of a list", () => {
     clock(day(1), "12:00");
     const dishes = [await cook([grams(500, rice)], day(2)), await cook([grams(500, rice)], day(3))];
     expect(await end()).toEqual([true, day(2)]);
-    for (const [i, status] of (["cooked", "skipped"] as const).entries()) await setMealStatus(home, dishes[i]!, status);
+    for (const [i, status] of (["cooked", "skipped"] as const).entries()) await mark(home, dishes[i]!, status);
     await saveMeal(home, { type: "note", date: day(1), slot: "abendessen", text: "Pizzeria", eaters: [anna] });
     expect(await end()).toEqual([true, null]);
     await eat(rice, 500, day(1));

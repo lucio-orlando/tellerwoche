@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
@@ -8,12 +9,11 @@ import { plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { addDays, timeInZurich } from "@/domain/dates";
 import { changeContents } from "@/server/change-contents";
-import { correctMeal } from "@/server/correct-meal";
+import { correctMeal, saveNewMeal } from "@/server/correct-meal";
 import type { MemberCtx } from "@/server/ctx";
 import { createFood, lockFoods, savePortion, updateFoodPrefs } from "@/server/foods";
 import { changeList } from "@/server/list-change";
 import type { MealInput } from "@/server/meal-input";
-import { setMealStatus } from "@/server/meal-status";
 import { removePerson, saveGoals } from "@/server/people";
 import { deleteMeal, saveMeal } from "@/server/plan";
 import {
@@ -23,7 +23,7 @@ import { changeRange } from "@/server/shopping";
 import { recordChange, setTracking, voidChange } from "@/server/stock";
 import { emptyDatabase, setupAdmin, startDatabase } from "./auth-helpers";
 import { activeList, expectRight, itemsOn, newList, setItem } from "./list-helpers";
-import { grams, line, newDish, newPerson, plan } from "./plan-helpers";
+import { grams, line, mark, newDish, newPerson, plan } from "./plan-helpers";
 
 vi.mock("next/headers", () => import("./next-headers"));
 
@@ -79,12 +79,15 @@ const itemOf = async (foodId: string) => (await itemsOn((await activeList(home))
 /** Removing a person leaves cooked meals alone. The stock is known, so what is given back changes the list. */
 async function cookedThenRemoved(mealId: string): Promise<void> {
   await check(300);
-  await setMealStatus(home, mealId, "cooked");
+  await mark(home, mealId, "cooked");
   await removePerson(home, mia);
 }
 
 const PLACES: Record<string, { before?: () => Promise<unknown>; change: (before: unknown) => Promise<unknown> }> = {
   "planning a meal": { change: () => plan(home, { date: day(3), recipeId: dish, eaters: [mia] }) },
+  "planning a meal from the browser": {
+    change: () => saveNewMeal(home, { ...dinnerInput, date: day(3) }, { newId: randomUUID(), isAgain: false }),
+  },
   "changing a meal": {
     change: () => plan(home, { id: dinner, version: 1, date: day(1), recipeId: dish, eaters: [home.personId, mia], servingsToCook: 4 }),
   },
@@ -92,24 +95,24 @@ const PLACES: Record<string, { before?: () => Promise<unknown>; change: (before:
     change: () => correctMeal(home, { ...dinnerInput, id: dinner, version: 1, servingsToCook: 6 }),
   },
   "correcting a cooked meal to a later day": {
-    before: () => setMealStatus(home, dinner, "cooked"),
-    change: () => correctMeal(home, { ...dinnerInput, id: dinner, version: 1, date: day(2) }),
+    before: () => mark(home, dinner, "cooked"),
+    change: (version) => correctMeal(home, { ...dinnerInput, id: dinner, version: version as number, date: day(2) }),
   },
   "deleting a meal": { change: () => deleteMeal(home, dinner, { version: 1, withLeftovers: false }) },
-  "marking a meal as cooked": { change: () => setMealStatus(home, dinner, "cooked") },
-  "skipping a meal": { change: () => setMealStatus(home, dinner, "skipped") },
-  "planning a meal again": { before: () => setMealStatus(home, dinner, "cooked"), change: () => setMealStatus(home, dinner, "planned") },
+  "marking a meal as cooked": { change: () => mark(home, dinner, "cooked") },
+  "skipping a meal": { change: () => mark(home, dinner, "skipped") },
+  "planning a meal again": { before: () => mark(home, dinner, "cooked"), change: () => mark(home, dinner, "planned") },
   "planning a meal again whose recipe has another food by now": {
     before: async () => {
-      await setMealStatus(home, dinner, "cooked");
+      await mark(home, dinner, "cooked");
       await saveIngredient(home, dish, { ...(await ingredient(0)), foodId: milk });
     },
-    change: () => setMealStatus(home, dinner, "planned"),
+    change: () => mark(home, dinner, "planned"),
   },
   ...Object.fromEntries(
     (["planned", "skipped"] as const).map((status) => [
       `a meal that is ${status} after somebody who shared it was removed`,
-      { before: () => cookedThenRemoved(snack), change: () => setMealStatus(home, snack, status) },
+      { before: () => cookedThenRemoved(snack), change: () => mark(home, snack, status) },
     ]),
   ),
   ...Object.fromEntries(
@@ -122,7 +125,7 @@ const PLACES: Record<string, { before?: () => Promise<unknown>; change: (before:
           return id;
         },
         change: async (id: unknown) => {
-          await setMealStatus(home, id as string, status);
+          await mark(home, id as string, status);
           expect(await db.$count(plannedMeal, eq(plannedMeal.id, id as string))).toBe(0);
         },
       },

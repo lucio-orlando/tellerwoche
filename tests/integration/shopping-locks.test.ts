@@ -9,14 +9,13 @@ import { correctMeal } from "@/server/correct-meal";
 import type { MemberCtx } from "@/server/ctx";
 import { createFood, savePortion, updateFoodPrefs } from "@/server/foods";
 import { settlePastMeals } from "@/server/meal-settling";
-import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, saveMeal } from "@/server/plan";
 import { getRecipe, saveIngredient, saveRecipe } from "@/server/recipes";
 import { createList } from "@/server/shopping";
 import { recordChange, setTracking, voidChange } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
 import { activeList, addItem, expectRight, itemsOn, newList, readList, removeItem, setItem } from "./list-helpers";
-import { grams, newDish, newHousehold, outcome, plan } from "./plan-helpers";
+import { grams, mark, newDish, newHousehold, outcome, plan } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf } from "./stock-helpers";
 
 const TODAY = "2026-12-30";
@@ -117,7 +116,7 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
     const id = await eat(second, 20, day(1));
     await start();
     clock(day(1), "08:00");
-    const done = await meet(stop, isReversed, () => setMealStatus(home, id, "cooked"), () => settlePastMeals(home));
+    const done = await meet(stop, isReversed, () => mark(home, id, "cooked"), () => settlePastMeals(home));
     expect(done).toEqual(["done", "done"]);
     await expectRight(home);
     expect([await gramsOf(home, first), await gramsOf(home, second)]).toEqual([70, 40]);
@@ -128,12 +127,12 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
     await cookBoth(TODAY);
     await start();
     clock(day(1), "08:00");
-    await setMealStatus(home, id, "cooked");
+    const version = (await mark(home, id, "cooked"))!;
     await cookBoth(TODAY);
     const recipeId = await newDish(home, [grams(5, first), grams(6, second)], { servings: 1 });
     const correct = () =>
       correctMeal(home, {
-        id, version: 1, type: "recipe", date: TODAY, slot: "abendessen", recipeId, servingsToCook: 1, guests: 0,
+        id, version, type: "recipe", date: TODAY, slot: "abendessen", recipeId, servingsToCook: 1, guests: 0,
         eaters: [home.personId],
       });
     expect(await meet(stop, isReversed, correct, () => settlePastMeals(home))).toEqual(["done", "done"]);
@@ -282,8 +281,8 @@ describe("a change of the second food waits for the first without holding the se
     undo: () => voidChange(home, change),
     tick: async () => setItem(home, (await itemOf(second)).id, "bought"),
     "have it": async () => setItem(home, (await itemOf(second)).id, "have"),
-    cooked: () => setMealStatus(home, meal, "cooked"),
-    "planned again": () => setMealStatus(home, meal, "planned"),
+    cooked: () => mark(home, meal, "cooked"),
+    "planned again": () => mark(home, meal, "planned"),
     tracking: () => setTracking(home, second, "simple"),
     settings: () => updateFoodPrefs(home, second, { regular: true }),
     weight: () => savePortion(home, second, "stueck", 50),
@@ -303,7 +302,7 @@ describe("a change of the second food waits for the first without holding the se
   test.each(Object.keys(ACTIONS))("%s", async (name) => {
     await cookBoth(day(1));
     meal = await eat(second, 500);
-    if (name === "planned again") await setMealStatus(home, meal, "cooked");
+    if (name === "planned again") await mark(home, meal, "cooked");
     else change = await check(second, 60);
     await start();
     await waitsForFirst(ACTIONS[name]!);
@@ -333,19 +332,19 @@ describe("the first food is locked with the second, whatever the reason:", () =>
 
   test("a cooked meal that is corrected and needs it no more", async () => {
     const id = await eat(first, 10);
-    await setMealStatus(home, id, "cooked");
+    const version = (await mark(home, id, "cooked"))!;
     const corrected = { type: "food", date: day(1), slot: "abendessen", foodId: second, gramsByPerson: { [home.personId]: 20 } } as const;
-    await waitsForFirst(() => correctMeal(home, { ...corrected, id, version: 1 }));
+    await waitsForFirst(() => correctMeal(home, { ...corrected, id, version }));
     expect(await gramsOf(home, first)).toBe(100);
   });
 
   test("a recipe that has got it since it was cooked", async () => {
     const recipeId = await newDish(home, [grams(30, second)], { servings: 1 });
     const id = await plan(home, { date: day(1), recipeId, eaters: [home.personId] });
-    await setMealStatus(home, id, "cooked");
+    await mark(home, id, "cooked");
     const added = { originalLine: "5 g", quantity: { min: 5, max: 5 }, unit: "g", foodId: first, status: "ok" } as const;
     await saveIngredient(home, recipeId, added);
-    await waitsForFirst(() => setMealStatus(home, id, "planned"));
+    await waitsForFirst(() => mark(home, id, "planned"));
   });
 });
 
