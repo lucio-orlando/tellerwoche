@@ -6,7 +6,7 @@ import { fill, formatDate, plural } from "@/i18n/format";
 import type { ListItem, ListMeal } from "@/server/shopping";
 import type { Row } from "./rows";
 
-const NO_BREAK = "\u00a0";
+export const NO_BREAK = "\u00a0";
 
 /** Such as "Sonntag, 3. Januar". In two parts, as browsers and the server put them together differently. */
 export function dayText(day: string, { locale }: I18n): string {

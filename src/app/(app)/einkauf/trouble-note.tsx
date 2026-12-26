@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import { useShoppingStore } from "./shopping-provider";
 import type { Refusal, Trouble } from "./shopping-store";
-import { amountText } from "./texts";
+import { amountText, NO_BREAK } from "./texts";
 
 const ICONS = { slow: Hourglass, unreachable: CloudOff, signedOut: LogIn, otherPerson: UserRound } satisfies Record<Trouble, unknown>;
 
@@ -69,7 +69,7 @@ export function TroubleNote() {
             <p className="flex min-w-0 grow basis-72 items-start gap-2.5 py-1">
               <Icon className="mt-0.5 size-5 shrink-0 @max-[15rem]:hidden" aria-hidden="true" />
               <span>
-                <strong className="font-semibold">{texts[trouble]}</strong> {unsaved > 0 && plural(texts.unsaved, unsaved, locale)}{" "}
+                <strong className="font-semibold">{texts[trouble]}</strong> {unsaved > 0 && plural(texts.unsaved, unsaved, locale).replace(" ", NO_BREAK)}{" "}
                 {/* With large text, this would leave little of the list. */}
                 {trouble === "unreachable" && <span className="@max-[15rem]:hidden">{unsaved > 0 ? texts.keepOpen : texts.old}</span>}
               </span>
