@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   arrange, doubtText, failureText, findKnown, problemOf, readGrams, stateOfStock, stepAmount, stockText, withAnswers, writeGrams,
+  writeWeight,
 } from "@/app/(app)/vorrat/pantry-data";
 import type { Said } from "@/app/(app)/vorrat/stock-store";
 import { LOCALES } from "@/i18n/locale";
@@ -161,4 +162,10 @@ describe("why somebody should look", () => {
     expect(why({ isDoubtful: true, grams: 0, confirmedAt: null })).toBe("Noch nicht eingetragen");
     expect(why({})).toBeNull();
   });
+});
+
+test("the weight of a package stays the same when it is written and read again", () => {
+  for (const grams of [0.1, 2.5, 12.5, 99.75, 500, 1500, 50_000]) {
+    for (const locale of ["de-CH", "en", "es"] as const) expect(readGrams(writeWeight(grams, locale))).toBe(grams);
+  }
 });

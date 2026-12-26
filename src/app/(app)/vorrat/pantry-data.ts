@@ -52,14 +52,15 @@ export function arrange(foods: PantryFood[], sections: Section[], kept: Readonly
   };
 }
 
+type Named = { name: string };
 // The names are German in every language.
-const byName = (a: PantryFood, b: PantryFood) => a.name.localeCompare(b.name, "de");
+const byName = (a: Named, b: Named) => a.name.localeCompare(b.name, "de");
 
-/** The foods with this in their name, those that begin with it first. */
-export function findKnown(foods: PantryFood[], search: string): PantryFood[] {
+/** The foods, or whatever else has a name, with this in it, those that begin with it first. */
+export function findKnown<T extends Named>(foods: T[], search: string): T[] {
   const wanted = spellingsOf(search.trim());
   if (search.trim() === "") return [];
-  const placeIn = ({ name }: PantryFood) => {
+  const placeIn = ({ name }: Named) => {
     const places = spellingsOf(name).flatMap((spelling) => wanted.map((part) => spelling.indexOf(part)));
     return Math.min(...places.filter((place) => place >= 0));
   };
@@ -92,6 +93,10 @@ export const amountText = (grams: number, { gramsPerPiece }: Pick<PantryFood, "g
 /** For the field: nobody weighs to a tenth of a gram, except for yeast. */
 export const writeGrams = (grams: number, locale: Locale): string =>
   formatNumber(grams, locale, { useGrouping: false, maximumFractionDigits: grams < 10 ? 1 : 0 });
+
+/** The weight of a package as it is printed on it, so that saving it again changes nothing. */
+export const writeWeight = (grams: number, locale: Locale): string =>
+  formatNumber(grams, locale, { useGrouping: false, maximumFractionDigits: 2 });
 
 const STEP_GRAMS = 100;
 

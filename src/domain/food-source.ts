@@ -5,3 +5,11 @@ export const FOOD_SOURCE = {
   publisher: "Bundesamt für Lebensmittelsicherheit und Veterinärwesen BLV",
   url: "https://naehrwertdaten.ch",
 } as const;
+
+/** The same for the products of scanned packages. */
+export const PRODUCT_SOURCE = {
+  title: "Open Food Facts (openfoodfacts.org)",
+  url: "https://openfoodfacts.org",
+  licence: "ODbL",
+  licenceUrl: "https://opendatacommons.org/licenses/odbl/1-0/",
+} as const;

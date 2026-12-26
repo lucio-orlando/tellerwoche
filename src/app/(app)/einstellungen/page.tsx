@@ -1,4 +1,4 @@
-import { History, KeyRound, MonitorSmartphone, ShieldCheck, Sparkles, Store, Target, User, Users } from "lucide-react";
+import { History, KeyRound, MonitorSmartphone, ScanBarcode, ShieldCheck, Sparkles, Store, Target, User, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 import { FOOD_SOURCE } from "@/domain/food-source";
@@ -9,6 +9,7 @@ import { getI18n } from "@/server/i18n";
 import { getTwoFactor } from "@/server/two-factor";
 import { List, ListRow } from "@/ui/list";
 import { PageHeader } from "@/ui/page-header";
+import { ProductCredit } from "@/ui/product-credit";
 import { SignOut } from "./sign-out";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.settings.title });
@@ -33,6 +34,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </Group>
         <Group title={t.settings.household}>
           <ListRow href="/einstellungen/personen" icon={Users} title={t.people.title} />
+          <ListRow href="/einstellungen/produkte" icon={ScanBarcode} title={t.products.title} />
           {ctx.role === "admin" && <ListRow href="/einstellungen/abteilungen" icon={Store} title={t.shopSections.title} />}
           {ai && (
             <ListRow href="/einstellungen/ki" icon={Sparkles} title={t.ai.title} text={ai.isOn ? t.ai.on : t.ai.off} />
@@ -49,7 +51,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <ListRow href="/einstellungen/geraete" icon={MonitorSmartphone} title={t.devices.title} />
           <ListRow href="/einstellungen/aktivitaet" icon={History} title={t.activity.title} />
         </Group>
-        <FoodSource {...t.foodSource} />
+        <FoodSource {...t.foodSource} products={t.productSource} />
         <SignOut />
       </div>
     </>
@@ -66,7 +68,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The credit for the food data, which its terms of use ask for. */
-function FoodSource({ title, text }: { title: string; text: string }) {
+function FoodSource({ title, text, products }: { title: string; text: string; products: { text: string; privacy: string } }) {
   return (
     <section className="px-1 text-sm text-muted">
       <h2 className="mb-1 text-base text-ink">{title}</h2>
@@ -77,6 +79,10 @@ function FoodSource({ title, text }: { title: string; text: string }) {
         </a>
         <span className="block">{FOOD_SOURCE.publisher}</span>
       </p>
+      <div className="mt-4">
+        <ProductCredit text={products.text} />
+        <p className="text-pretty">{products.privacy}</p>
+      </div>
     </section>
   );
 }

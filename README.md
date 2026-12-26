@@ -9,7 +9,7 @@ This is the guide for whoever runs the server.
 - A server with Docker Engine 28 or newer and Docker Compose 2.33.1 or newer.
 - A domain or subdomain, for example `essen.example.ch`. The app needs an address of its own, without a path behind it.
 - One way for visitors to reach it: a reverse proxy you already run, the included Caddy, or a tunnel.
-- Outgoing connections for the app: DNS, and ports 80 and 443 to import recipes and for the optional [AI](#ai-for-recipes-optional).
+- Outgoing connections for the app: DNS, and ports 80 and 443 to import recipes, for the optional [AI](#ai-for-recipes-optional), and to [look up new barcodes](#scanning-packages) at `world.openfoodfacts.org`.
 
 ## First start
 
@@ -203,6 +203,16 @@ Tellerwoche can be put on the Home Screen of a phone, where it opens like an app
 - Android, in Chrome: the menu, then "Add to Home screen" or "Install".
 
 It still needs a connection to your server.
+
+## Scanning packages
+
+In the stock and on the shopping list, *Scannen* opens the camera. Browsers only allow that for an address with HTTPS. Without it, or without a camera, the number below the barcode can be typed.
+
+The pictures stay on the phone. If your household has not scanned a barcode before, the server asks the public database [Open Food Facts](https://openfoodfacts.org) what it stands for. It sends the number of the barcode and the name and version of this app, and nothing about you. Open Food Facts also sees the public address of your server, as every website does. After that, the app knows the product and does not ask again.
+
+These requests go to `world.openfoodfacts.org`, port 443. That is the name to look for in the logs of your router or DNS server, and the one to block there if you do not want this. Everything else keeps working: you then say yourself what a new package is.
+
+The product data comes from Open Food Facts under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 
 ## AI for recipes (optional)
 
