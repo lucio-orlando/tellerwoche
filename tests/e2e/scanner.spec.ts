@@ -9,8 +9,10 @@ import { APP_URL } from "./app";
 import { type Scene, writeFilm } from "./camera-film";
 import { db } from "./db";
 import { everywhere } from "./everywhere";
-import { createHousehold, signIn } from "./household";
+import { signIn } from "./household";
 import { allowViolations } from "./policy";
+import { createKitchen } from "./recipes";
+import { addProduct } from "./scan-page";
 
 const t = messages.en;
 const OATS = "7610200337450";
@@ -52,7 +54,11 @@ const test = base.extend<object, { film: string }>({
   ],
 });
 
-test.beforeEach(createHousehold);
+// The household knows all of them, so nothing asks what they are. They are called like their number.
+test.beforeEach(async () => {
+  const { ctx } = await createKitchen();
+  for (const [code, food] of [[OATS, "Haferflocken"], [RICE, "Reis"], [GUM, "Zucker"]] as const) await addProduct(ctx, code, code, food, 100);
+});
 
 /** Counts what the page does with the camera. */
 type Watched = Window & {
@@ -88,7 +94,8 @@ const forgetPermission = (page: Page) =>
     navigator.permissions.query = async () => ({ state: "prompt" }) as PermissionStatus;
   });
 /** The oldest first. */
-const scans = async (page: Page) => (await page.getByRole("main").getByRole("listitem").allInnerTexts()).reverse();
+const scans = async (page: Page) => (await page.getByRole("main").getByRole("heading", { level: 3 }).allInnerTexts()).reverse();
+const SPOKEN = "main [role=status][aria-atomic=false]";
 const cameras = (page: Page) =>
   page.evaluate(() => (window as unknown as Watched).cameras.map(({ readyState }) => readyState));
 const setHidden = (page: Page, hidden: boolean) =>
@@ -101,19 +108,19 @@ test("each package counts once while it is in view, and again after it was away"
   test.setTimeout(90_000);
   await context.grantPermissions(["camera"]);
   await openScanner(page);
-  await page.evaluate(() => {
+  await page.evaluate((spoken) => {
     const picture = document.querySelector<HTMLElement>("main [role=group]")!;
     new MutationObserver(() => (window as unknown as Watched).signs.push(picture.innerText)).observe(picture, {
       childList: true,
       subtree: true,
     });
-    const status = document.querySelector("main [role=status]")!;
+    const status = document.querySelector(spoken)!;
     new MutationObserver((changes) => {
       for (const { addedNodes } of changes) {
         for (const node of addedNodes) (window as unknown as Watched).spoken.push(node.textContent!);
       }
     }).observe(status, { childList: true });
-  });
+  }, SPOKEN);
   await start(page);
   await reading(page);
   // Longer than the film, whose first package comes again at the end.
@@ -127,10 +134,10 @@ test("each package counts once while it is in view, and again after it was away"
     return { spoken, signs, vibrations };
   });
   expect(vibrations).toBe(7);
-  expect(spoken.map((text) => text.replace(/\D/g, ""))).toEqual(codes);
-  expect(spoken[1]).toBe("Scanned: 9 6 3 8 5 0 7 4");
-  expect(signs.some((text) => text.includes(RICE) && text.includes(GUM))).toBe(true);
-  await expect(page.getByRole("main").getByRole("status")).toHaveAttribute("aria-atomic", "false");
+  // First that it has counted, and then what it is.
+  expect(spoken.slice(0, 3)).toEqual([t.scanner.counted, `${OATS}, 100 g, in stock: approx. 100 g`, t.scanner.counted]);
+  expect(spoken.filter((text) => text === t.scanner.counted)).toHaveLength(7);
+  expect(signs.some((text) => text.split(t.scanner.counted).length === 3)).toBe(true);
 });
 
 test("a fault in what the page does with a code does not end the scan", async ({ page, context }) => {
@@ -415,7 +422,7 @@ test("a typed number may have spaces, and a wrong one is explained", async ({ pa
   await expect(number).toHaveValue("");
   // Without the camera, too, one sees that it worked. Nobody has to hear about the empty field.
   await expect(page.locator("form").getByText(OATS)).toBeVisible();
-  await expect(page.getByRole("main").getByRole("status")).toHaveText(`Scanned: ${[...OATS].join(" ")}`);
+  await expect(page.locator(SPOKEN).locator("p").first()).toHaveText(t.scanner.counted);
   await expect(page.getByRole("main").getByRole("alert")).toBeEmpty();
   await expect(page.locator("form").getByText(OATS)).toHaveCount(0);
   await expect(number).toHaveAccessibleDescription(t.scanner.numberHint);
@@ -491,9 +498,11 @@ test("every state looks right", async ({ browser }) => {
       MediaStreamTrack.prototype.getCapabilities = () => ({ torch: true }) as MediaTrackCapabilities;
     });
     await page.getByRole("button", { name: t.error.retry }).click();
-    await expect(page.getByText(OATS).nth(1)).toBeVisible();
+    const sign = page.getByRole("group", { name: t.scanner.camera }).getByText(t.scanner.counted);
+    await expect(sign).toBeVisible();
+    await expect(page.getByRole("main").getByText("100 g").first()).toBeVisible();
     await check("counted");
-    await expect(page.getByRole("group", { name: t.scanner.camera }).getByText(OATS)).toHaveCount(0);
+    await expect(sign).toHaveCount(0);
     await page.getByLabel(t.scanner.number).fill("7610200337451");
     await check("reading-and-wrong-number");
 

@@ -35,6 +35,11 @@ describe("a booked package", () => {
     expect(detailsOf(bookedOf("included"), undefined, i18n).effect).toBe("war schon mitgezählt");
   });
 
+  test("of a food that is only there or not needs no amount", () => {
+    const simple = { ...stock, tracking: "simple", state: "have" } as unknown as PantryDetails;
+    expect(announce(bookedOf("none", {}, null), simple, i18n)).toBe("Basmati, im Vorrat");
+  });
+
   test("counts, also without a weight, and names its food only if that is another name", () => {
     const three = { packages: [packageOf(), packageOf(), packageOf()] };
     expect(detailsOf(bookedOf("none", three), stock, i18n)).toMatchObject({ amount: "3 × 500 g", food: "Reis" });

@@ -8,17 +8,17 @@ const HOST = "world.openfoodfacts.org";
 
 /** By barcode. All others are unknown. The names are used in scan.spec.ts. */
 const PRODUCTS = {
-  7610000000109: {
-    product_name: "Jasmin Reis <b>extra</b>", quantity: "1 kg",
-    nutriments: { "energy-kcal_100g": 350, proteins_100g: 7, fat_100g: 0.6, carbohydrates_100g: 78 },
+  7610000090012: {
+    product_name: "Haferflocken", quantity: "500 g",
+    nutriments: { "energy-kcal_100g": 372, proteins_100g: 13.5, fat_100g: 7, carbohydrates_100g: 58.7 },
   },
-  7610000000116: {
-    product_name: "Kichererbsen-Aufstrich Curry", quantity: "",
+  7610000090029: {
+    product_name: "Kichererbsen-Aufstrich <b>Curry</b>", quantity: "",
     nutriments: { "energy-kcal_100g": 245.5, proteins_100g: 8.1, carbohydrates_100g: 12 },
   },
 };
 /** The service is in trouble for these. */
-const FAILING = new Set(["7610000000123"]);
+const FAILING = new Set(["7610000090036"]);
 
 const service = createServer((request, response) => {
   const code = request.url.match(/\/product\/(\d+)/)?.[1];

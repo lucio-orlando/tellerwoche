@@ -1,0 +1,204 @@
+import { expect, type Page, type Route, test } from "@playwright/test";
+import { messages } from "@/messages";
+import { db } from "./db";
+import { everywhere } from "./everywhere";
+import { signIn } from "./household";
+import { createKitchen } from "./recipes";
+import { addPackages, codeOf, scanPage } from "./scan-page";
+import { planShopping, startList, tick, tickAll } from "./shopping";
+import { foodNamed } from "./swiss-week";
+import { isInside, lookThrough, VIEWS } from "./views";
+
+const [NEW, UNKNOWN, NO_SERVICE, LIMIT, LONG_LIMIT, NO_WEIGHT, LOST, REFUSED, SLOW] = Array.from({ length: 9 }, (_, place) => codeOf(500 + place));
+
+let kitchen: Awaited<ReturnType<typeof createKitchen>>;
+test.beforeEach(async () => {
+  kitchen = await createKitchen();
+  await addPackages(kitchen.ctx);
+  await planShopping(kitchen);
+  await startList(kitchen.ctx);
+  await tick(kitchen.ctx, "Broccoli", "bought", 5000);
+  await db`truncate rate_limit`;
+});
+
+/** Known packages go to the server, and for every other state there is a code that brings it. */
+async function answerFor(page: Page) {
+  const rice = { id: await foodNamed("Reis"), name: "Reis" };
+  const notReached = (reason: string, retryAfterSec: number) => ({ result: "not_reached", reason, retryAfterSec });
+  const answers: Record<string, object> = {
+    [NEW!]: {
+      result: "needs_food", name: "Bio Thai Hom Mali Jasminreis aus kontrolliertem Anbau", grams: 1000,
+      per100g: { kcal: 350, protein: 7.2, carbs: 78 }, suggestion: { ...rice, confidence: "fuzzy" },
+    },
+    [UNKNOWN!]: { result: "unknown" },
+    [NO_SERVICE!]: notReached("service", 1),
+    [LIMIT!]: notReached("limit", 50),
+    [LONG_LIMIT!]: notReached("limit", 50_400),
+    [NO_WEIGHT!]: { result: "needs_weight", product: { id: rice.id, name: "Quinoa bunt" }, food: rice },
+  };
+  await page.route("**/api/scan", async (route: Route) => {
+    const code = route.request().postDataJSON().barcode as string;
+    if (code === LOST) return route.abort();
+    if (code === REFUSED) return route.fulfill({ status: 401, json: null });
+    if (code === SLOW) return;
+    const answer = answers[code];
+    return answer ? route.fulfill({ json: { code, ...answer } }) : route.fallback();
+  });
+}
+
+test("every state looks right", async ({ browser }) => {
+  test.setTimeout(900_000);
+  await everywhere(browser, async (visit) => {
+    const { page, t, check } = visit;
+    const texts = t.scan;
+    const scan = scanPage(page, t);
+    await signIn(visit);
+    await expect(page.getByRole("navigation", { name: t.navigation.label })).toBeVisible();
+    await answerFor(page);
+    await scan.open();
+    await check("scan-empty");
+    const named = { needsFood: "Bio Thai Hom Mali Jasminreis aus kontrolliertem Anbau", needsWeight: "Quinoa bunt" };
+
+    for (const place of [0, 4, 6]) await scan.type(codeOf(place));
+    await scan.type(codeOf(13));
+    await expect(scan.line("Broccoli")).toContainText("450 g");
+    await check("scan-booked");
+    await scan.button(texts.change, "Knospe Rüebli").click();
+    await scan.button(texts.more, "Knospe Rüebli").click();
+    await expect(scan.line("Knospe Rüebli")).toContainText("2 × 1 kg");
+    await scan.line("Knospe Rüebli").scrollIntoViewIfNeeded();
+    await check("scan-earlier");
+    await page.evaluate(() => scrollTo(0, 0));
+    await scan.button(texts.takeBack, "Broccoli").click();
+    await expect(scan.line("Broccoli")).toContainText(texts.takenBack);
+    await check("scan-taken-back");
+
+    for (const [name, code, text] of [
+      ["new", NEW, texts.questions.needsFood], ["unknown", UNKNOWN, texts.questions.unknown], ["weight", NO_WEIGHT, texts.questions.needsWeight],
+      ["limit", LIMIT, texts.questions.limitShort], ["long-limit", LONG_LIMIT, texts.questions.limitLong],
+      ["signed-out", REFUSED, texts.failures.signedOut], ["lost", LOST, texts.failures.lost], ["service", NO_SERVICE, texts.questions.service],
+    ] as const) {
+      await scan.type(code!);
+      await expect(page.getByRole("region", { name: texts.latest }).getByText(text)).toBeVisible();
+      if (name === "service") await expect(page.getByRole("button", { name: new RegExp(`^${texts.askAgain}`) })).toBeVisible();
+      await check(`scan-${name}`);
+    }
+    await scan.type("2100000012343");
+    await check("scan-label");
+    await scan.type(SLOW!);
+    await expect(page.getByText(`${texts.waiting} …`)).toBeVisible();
+    await check("scan-waiting-and-open");
+    await page.getByRole("button", { name: texts.retryAll }).scrollIntoViewIfNeeded();
+    await check("scan-open");
+
+    await scan.button(texts.assign, named.needsFood).click();
+    await expect(scan.sheet).toBeVisible();
+    await check("sheet-suggestion");
+    await scan.sheet.getByRole("searchbox").fill("Teig");
+    await expect(scan.sheet.getByRole("listitem").first()).toBeVisible();
+    await check("sheet-search");
+    await scan.sheet.getByRole("searchbox").fill("xyzq");
+    await expect(scan.sheet.getByText("xyzq")).toBeVisible();
+    await check("sheet-nothing-found");
+    await scan.sheet.getByRole("button", { name: t.actions.save }).click();
+    await expect(scan.sheet.getByRole("alert")).toBeVisible();
+    await scan.sheet.getByRole("button", { name: texts.sheet.ownFood }).click();
+    await check("sheet-own-food");
+    await scan.sheet.getByRole("button", { name: t.actions.save }).click();
+    await expect(scan.sheet.getByLabel(t.goals.fields.fat)).toBeFocused();
+    await check("sheet-own-food-missing");
+    for (const nutrient of ["kcal", "protein", "fat", "carbs"] as const) await scan.sheet.getByLabel(t.goals.fields[nutrient]).fill("0");
+    await scan.sheet.getByRole("button", { name: t.actions.save }).click();
+    await expect(scan.sheet.getByRole("alert")).toHaveText(texts.sheet.zeroNutrients);
+    await check("sheet-zeros");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await check("sheet-discard");
+    await page.getByRole("button", { name: texts.sheet.discard }).click();
+    await expect(scan.sheet).toHaveCount(0);
+    await scan.button(texts.addWeight, named.needsWeight).click();
+    await expect(scan.sheet).toBeVisible();
+    await check("sheet-weight");
+    await page.keyboard.press("Escape");
+    await expect(scan.sheet).toHaveCount(0);
+
+    await page.getByRole("link", { name: t.navigation.stock, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: t.stock.title })).toBeVisible();
+    await expect(page.getByRole("link", { name: texts.toScans })).toBeVisible();
+    await check("stock-with-note");
+    await page.getByRole("link", { name: t.navigation.shopping, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: t.shopping.title })).toBeVisible();
+    await check("list-header");
+  });
+});
+
+test("the products and the ways to the scanner look right", async ({ browser }) => {
+  test.setTimeout(400_000);
+  await tickAll(kitchen.ctx);
+  await everywhere(browser, async (visit) => {
+    const { page, t, check } = visit;
+    await signIn(visit);
+    await expect(page.getByRole("navigation", { name: t.navigation.label })).toBeVisible();
+    await page.goto("/einkauf");
+    await expect(page.getByText(t.shopping.done.scan)).toBeVisible();
+    await page.getByText(t.shopping.done.scan).scrollIntoViewIfNeeded();
+    await check("list-done");
+    await page.goto("/einstellungen/produkte");
+    await expect(page.getByRole("button", { name: /^Broccoli/ })).toBeVisible();
+    await check("products");
+    await page.getByRole("button", { name: /^Broccoli/ }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await check("products-sheet");
+    await page.goto("/einstellungen");
+    await page.getByText(t.productSource.privacy).scrollIntoViewIfNeeded();
+    await check("settings-credit");
+  });
+  await db`delete from product`;
+  await everywhere(browser, async (visit) => {
+    const { page, t, check } = visit;
+    await signIn(visit);
+    await expect(page.getByRole("navigation", { name: t.navigation.label })).toBeVisible();
+    await page.goto("/einstellungen/produkte");
+    await expect(page.getByText(t.products.empty)).toBeVisible();
+    await check("products-empty");
+  });
+});
+
+for (const view of VIEWS) {
+  test(`nothing is cut off on ${view.name}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const t = messages.en;
+    const texts = t.scan;
+    const scan = scanPage(page, t);
+    await answerFor(page);
+    await lookThrough(page, view);
+    await signIn({ page, t });
+    await expect(page).toHaveURL("/");
+    await scan.open();
+    const look = async (name: string, scope: string) => {
+      if (process.env.SCREENS) await page.screenshot({ path: `${process.env.SCREENS}/narrow-${name}-${view.width}-${view.text}.png` });
+      await isInside(page, scope);
+    };
+    for (const code of [codeOf(6), NEW!, NO_WEIGHT!, LOST!, REFUSED!, codeOf(4)]) await scan.type(code);
+    await expect(scan.line("Knospe Rüebli")).toContainText("1 kg");
+    await look("scan", "main");
+    await scan.button(texts.change, "Festkochende Kartoffeln").click();
+    await look("scan-earlier", "main");
+    await scan.button(texts.assign, "Bio Thai Hom Mali Jasminreis aus kontrolliertem Anbau").click();
+    await look("sheet", "[role=dialog]");
+    await scan.sheet.getByRole("button", { name: texts.sheet.ownFood }).click();
+    await scan.sheet.getByRole("button", { name: t.actions.save }).click();
+    await expect(scan.sheet.getByLabel(t.goals.fields.fat)).toBeFocused();
+    await look("sheet-own-food", "[role=dialog]");
+    await page.goto("/einstellungen/produkte", { waitUntil: "commit" });
+    await expect(page.getByRole("button", { name: /^Broccoli/ })).toBeVisible();
+    await look("products", "main");
+    await page.getByRole("button", { name: /^Broccoli/ }).click();
+    await look("products-sheet", "[role=dialog]");
+    await page.goto("/vorrat");
+    await look("stock", "main");
+    await page.goto("/einkauf");
+    await expect(page.getByRole("link", { name: texts.title })).toBeVisible();
+    await look("list", "main");
+  });
+}

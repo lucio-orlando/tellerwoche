@@ -1,0 +1,399 @@
+import { expect, type Page, type Route, test } from "@playwright/test";
+import { messages } from "@/messages";
+import { updateFoodPrefs } from "@/server/foods";
+import { member } from "./app";
+import { db } from "./db";
+import { signIn } from "./household";
+import { createKitchen } from "./recipes";
+import {
+  addPackages, addProduct, codeOf, NEW_OATS, NEW_SPREAD, NOT_REACHED, PACKAGES, scanPage, scansOf, SHOP_LABEL, UNKNOWN,
+} from "./scan-page";
+import { itemNamed, planShopping, startList, tick, tickAll } from "./shopping";
+import { foodNamed } from "./swiss-week";
+
+test.describe.configure({ timeout: 90_000 });
+
+const t = messages["de-CH"];
+const texts = t.scan;
+const API = "**/api/scan";
+const RICE = codeOf(0);
+const RICE_NAME = PACKAGES[0][0];
+test.use({ locale: "de-DE" });
+
+let kitchen: Awaited<ReturnType<typeof createKitchen>>;
+test.beforeEach(async ({ page }) => {
+  kitchen = await createKitchen();
+  await addPackages(kitchen.ctx);
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+});
+
+/** Lets the server do its work, and loses the answer. */
+const loseAnswer = async (route: Route) => {
+  await route.fetch();
+  await route.abort();
+};
+const spoken = (page: Page) => page.getByRole("main").locator("> div > [role=status], [role=status][aria-atomic=false]").last().locator("p").allInnerTexts();
+
+test("fifteen known packages in a row are in the stock, and the list is ticked", async ({ page }) => {
+  await planShopping(kitchen);
+  await startList(kitchen.ctx);
+  const scan = scanPage(page, t);
+  await scan.open();
+  const began = Date.now();
+  for (const [place] of PACKAGES.entries()) await scan.type(codeOf(place));
+  await expect.poll(async () => (await db`select count(*)::int from product_scan`)[0]!.count, { timeout: 20_000 }).toBe(15);
+  console.log(`Fifteen packages took ${Date.now() - began} ms`);
+  const lines = await scan.lines();
+  expect(lines).toHaveLength(15);
+  // The newest first, each with its name, its weight and what happened to the list.
+  expect(lines.map((text) => text.split("\n")[0])).toEqual(PACKAGES.map(([name]) => name).toReversed());
+  await expect(scan.line("Broccoli")).toContainText(`450 g, ${texts.effects.ticked}`);
+  await expect(scan.line("Haferflocken fein")).toContainText("500 g, ");
+  expect((await itemNamed(kitchen.ctx, "Broccoli")).state).toBe("bought");
+  await expect(page.getByText(texts.waiting)).toHaveCount(0);
+  await expect(scan.number).toBeFocused();
+});
+
+test("one more, one less and taking back say which product, and the list follows", async ({ page }) => {
+  await planShopping(kitchen);
+  await startList(kitchen.ctx);
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.type(codeOf(13));
+  const line = scan.line("Broccoli");
+  await expect(line).toContainText(texts.effects.ticked);
+  await scan.button(texts.more, "Broccoli").click();
+  await scan.button(texts.more, "Broccoli").click();
+  await expect(line).toContainText("3 × 450 g");
+  await expect.poll(() => scansOf("Broccoli")).toEqual([450, 450, 450]);
+  await scan.button(texts.less, "Broccoli").click();
+  await expect(line).toContainText("2 × 450 g");
+  await expect.poll(() => scansOf("Broccoli")).toEqual([450, 450]);
+  await scan.button(texts.takeBack, "Broccoli").click();
+  await expect(line).toContainText(`${texts.takenBack}, ${texts.reopened}`);
+  await expect(line).toBeFocused();
+  expect(await scansOf("Broccoli")).toEqual([]);
+  expect((await itemNamed(kitchen.ctx, "Broccoli")).state).toBe("needed");
+});
+
+test("earlier lines keep their buttons, and a package that was ticked before says what is there", async ({ page }) => {
+  await planShopping(kitchen);
+  await startList(kitchen.ctx);
+  await tick(kitchen.ctx, "Broccoli", "bought", 5000);
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.type(codeOf(13));
+  await expect(scan.line("Broccoli")).toContainText("450 g, war schon mitgezählt, im Vorrat: ");
+  await scan.type(RICE);
+  await expect(scan.line(RICE_NAME)).toContainText("500 g");
+  await expect(scan.button(texts.takeBack, "Broccoli")).toHaveCount(0);
+  await scan.button(texts.change, "Broccoli").click();
+  await scan.button(texts.takeBack, "Broccoli").click();
+  await expect(scan.line("Broccoli")).toContainText(texts.takenBack);
+});
+
+test("a new product with the right suggestion takes two taps, and is known from then on", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.type(NEW_OATS);
+  const name = "Haferflocken";
+  await expect(scan.line(name)).toContainText(texts.questions.needsFood);
+  await expect(scan.sheet).toHaveCount(0);
+  await scan.button(texts.assign, name).click();
+  const suggestion = scan.sheet.getByRole("button", { name: new RegExp(`${texts.sheet.suggestion}$`) });
+  await expect(suggestion).toHaveAttribute("aria-pressed", "true");
+  await expect(scan.sheet.getByLabel(texts.sheet.weight)).toHaveValue("500");
+  await scan.sheet.getByRole("button", { name: t.actions.save }).click();
+  await expect(scan.sheet).toHaveCount(0);
+  await expect(scan.line(name)).toContainText("500 g");
+  await scan.type(NEW_OATS);
+  await expect(scan.line(name)).toHaveCount(2);
+  await expect(page.getByRole("listitem").getByText(texts.questions.needsFood)).toHaveCount(0);
+  await expect.poll(async () => (await db`select count(*)::int from product_scan`)[0]!.count).toBe(2);
+});
+
+test("a product becomes a food of its own, whose missing values stay missing", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.type(NEW_SPREAD);
+  // Strangers have written the name, and it stays text.
+  const name = "Kichererbsen-Aufstrich <b>Curry</b>";
+  await scan.button(texts.assign, name).click();
+  await scan.sheet.getByRole("button", { name: texts.sheet.ownFood }).click();
+  await expect(scan.sheet.getByLabel(t.ownFood.name)).toHaveValue(name);
+  await expect(scan.sheet.getByLabel(t.goals.fields.kcal)).toHaveValue("245.5");
+  const fat = scan.sheet.getByLabel(t.goals.fields.fat);
+  await expect(fat).toHaveValue("");
+  await scan.sheet.getByLabel(t.ownFood.section).selectOption("vorrat");
+  await scan.sheet.getByRole("button", { name: t.actions.save }).click();
+  await expect(fat).toHaveAccessibleDescription("Eine Zahl von 0 bis 100.");
+  await expect(fat).toBeFocused();
+  expect((await db`select count(*)::int from product where code = ${NEW_SPREAD}`)[0]!.count).toBe(0);
+  await fat.fill("14,2");
+  await scan.sheet.getByRole("button", { name: t.actions.save }).click();
+  // The household tracks new foods by their amount, and nobody has said how much is in it.
+  await expect(scan.sheet.getByText("Darum braucht es das Gewicht")).toBeVisible();
+  await scan.sheet.getByRole("button", { name: t.actions.save }).click();
+  await expect(scan.sheet.getByLabel(texts.sheet.weight)).toHaveAccessibleDescription(new RegExp("^Eine Zahl über 0"));
+  await scan.sheet.getByLabel(texts.sheet.weight).fill("180");
+  await scan.sheet.getByRole("button", { name: t.actions.save }).click();
+  await expect(scan.sheet).toHaveCount(0);
+  await expect(scan.line(name)).toContainText("180 g");
+  const [food] = await db`select * from food where name = ${name}`;
+  expect(food).toMatchObject({ household_id: kitchen.ctx.householdId, section: "vorrat" });
+});
+
+test("four zeros are asked about once", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.type(UNKNOWN);
+  await expect(scan.line(texts.newProduct)).toContainText(texts.questions.unknown);
+  await scan.button(texts.assign, texts.newProduct).click();
+  await scan.sheet.getByRole("button", { name: texts.sheet.ownFood }).click();
+  await scan.sheet.getByLabel(t.ownFood.name).fill("Mineralwasser");
+  for (const nutrient of ["kcal", "protein", "fat", "carbs"] as const) await scan.sheet.getByLabel(t.goals.fields[nutrient]).fill("0");
+  await scan.sheet.getByLabel(texts.sheet.weight).fill("1,5 kg");
+  const save = scan.sheet.getByRole("button", { name: t.actions.save });
+  await save.click();
+  await expect(scan.sheet.getByRole("alert")).toHaveText(texts.sheet.zeroNutrients);
+  await save.click();
+  await expect(scan.sheet).toHaveCount(0);
+  await expect(scan.line("Mineralwasser")).toContainText("1.5 kg");
+});
+
+test("a lost answer stays with its line, and trying again books once", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  await page.route(API, loseAnswer, { times: 1 });
+  await scan.type(RICE);
+  await expect(scan.line(RICE)).toContainText(texts.failures.lost);
+  await scan.type(codeOf(1));
+  await expect(scan.line(PACKAGES[1][0])).toContainText("500 g");
+  expect(await scansOf("Reis")).toEqual([500]);
+  await scan.button(t.plan.tryAgain, RICE).click();
+  await expect(scan.line(RICE_NAME)).toContainText("500 g");
+  expect(await scansOf("Reis")).toEqual([500]);
+
+  // Left out, it is taken back, as it is booked without anybody knowing.
+  await page.route(API, loseAnswer, { times: 1 });
+  await scan.type(RICE);
+  await scan.button(texts.leaveOut, RICE).click();
+  await expect(scan.line(RICE)).toHaveCount(0);
+  expect(await scansOf("Reis")).toEqual([500]);
+});
+
+test("a link whose answer is lost can be saved again, and counts once", async ({ page }) => {
+  await updateFoodPrefs(kitchen.ctx, await foodNamed("Reis"), {});
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.type(UNKNOWN);
+  await scan.button(texts.assign, texts.newProduct).click();
+  await scan.sheet.getByRole("searchbox").fill("Reis");
+  await scan.sheet.getByRole("button", { name: "Reis", exact: true }).click();
+  await scan.sheet.getByLabel(texts.sheet.weight).fill("750");
+  await page.route(`${API}/*`, loseAnswer, { times: 1 });
+  const save = scan.sheet.getByRole("button", { name: t.actions.save });
+  await save.click();
+  await expect(scan.sheet.getByRole("alert")).toHaveText(texts.sheet.lost);
+  await save.click();
+  await expect(scan.sheet).toHaveCount(0);
+  await expect(scan.line("Reis")).toContainText("750 g");
+  expect(await scansOf("Reis")).toEqual([750]);
+});
+
+test("a label of the shop, a service in trouble and a missing weight each say what to do", async ({ page }) => {
+  await addProduct(kitchen.ctx, UNKNOWN, "Quinoa bunt", "Reis", null);
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.type(NOT_REACHED);
+  await expect(scan.line(texts.newProduct)).toContainText(texts.questions.service);
+  // It would get the same answer for a while.
+  await expect(scan.button(texts.askAgain, texts.newProduct)).toHaveCount(0);
+  await expect(scan.button(texts.assign, texts.newProduct)).toBeVisible();
+
+  await scan.type(UNKNOWN);
+  await scan.button(texts.addWeight, "Quinoa bunt").click();
+  await scan.sheet.getByLabel(texts.sheet.weight).fill("400");
+  await page.keyboard.press("Enter");
+  await expect(scan.line("Quinoa bunt")).toContainText("400 g");
+  await expect(scan.button(texts.askAgain, texts.newProduct)).toBeVisible({ timeout: 12_000 });
+
+  await scan.type(SHOP_LABEL);
+  await expect(scan.line(t.scanner.shopLabel)).toContainText("Das ist eine Etikette aus dem Laden. Trag die Menge im Vorrat ein.");
+  await page.getByRole("link", { name: texts.findInStock }).click();
+  await expect(page).toHaveURL(/\/vorrat/);
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  // What is still open is not forgotten there.
+  await page.getByRole("status").getByRole("link", { name: texts.toScans }).click();
+  await expect(scan.line(texts.newProduct)).toBeVisible();
+});
+
+test("a limit for hours waits for nobody, and a short one asks again by itself once", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  let asked = 0;
+  let retryAfterSec = 50_400;
+  await page.route(API, (route) => {
+    asked++;
+    return route.fulfill({ json: { result: "not_reached", code: UNKNOWN, reason: "limit", retryAfterSec } });
+  });
+  await scan.type(UNKNOWN);
+  await expect(scan.line(texts.newProduct)).toContainText(texts.questions.limitLong);
+  await expect(scan.button(texts.assign, texts.newProduct)).toBeVisible();
+  retryAfterSec = 2;
+  await scan.type(UNKNOWN);
+  const main = page.getByRole("region");
+  await expect(main.getByText(texts.questions.limitShort)).toBeVisible();
+  await expect(main.getByText(texts.questions.limitLong)).toHaveCount(2);
+  await page.waitForTimeout(3_000);
+  expect(asked).toBe(3);
+});
+
+test("whoever leaves while something is sent loses nothing", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  let answer = () => {};
+  await page.route(API, async (route) => {
+    await new Promise<void>((resolve) => (answer = resolve));
+    await route.continue();
+  }, { times: 1 });
+  await scan.type(RICE);
+  await scan.type(codeOf(1));
+  await expect(page.getByText(texts.waiting)).toHaveCount(2);
+
+  // Closing the page asks first.
+  const question = page.waitForEvent("dialog");
+  const leaving = page.goto("/vorrat").catch(() => {});
+  const dialog = await question;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+  await leaving;
+
+  // Another page of the app needs no question, as the scans go on.
+  await page.getByRole("link", { name: t.navigation.settings }).click();
+  await expect(page.getByRole("heading", { level: 1, name: t.settings.title })).toBeVisible();
+  answer();
+  await expect.poll(() => scansOf("Teigwaren")).toEqual([500]);
+  expect(await scansOf("Reis")).toEqual([500]);
+  await page.goBack();
+  await expect(scan.line(RICE_NAME)).toContainText("500 g");
+});
+
+test("two people scan at the same time, and whoever is first says what a product is", async ({ page, browser }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.type(UNKNOWN);
+  await scan.button(texts.assign, texts.newProduct).click();
+
+  const context = await browser.newContext({ locale: "de-DE" });
+  const other = await context.newPage();
+  await signIn({ page: other, t }, member);
+  await expect(other).toHaveURL("/");
+  const second = scanPage(other, t);
+  await second.open();
+  await second.type(UNKNOWN);
+  await second.button(texts.assign, texts.newProduct).click();
+  await second.sheet.getByRole("searchbox").fill("Zucker");
+  await second.sheet.getByRole("button", { name: "Zucker", exact: true }).click();
+  await second.sheet.getByLabel(texts.sheet.productName).fill("Rohrzucker");
+  await second.sheet.getByLabel(texts.sheet.weight).fill("800");
+  await second.sheet.getByRole("button", { name: t.actions.save }).click();
+  await expect(second.line("Rohrzucker")).toContainText("800 g");
+
+  await scan.sheet.getByRole("searchbox").fill("Reis");
+  await scan.sheet.getByRole("button", { name: "Reis", exact: true }).click();
+  await scan.sheet.getByLabel(texts.sheet.weight).fill("500");
+  await scan.sheet.getByRole("button", { name: t.actions.save }).click();
+  // What counts is what the first one has said.
+  await expect(scan.line("Rohrzucker")).toContainText("800 g, im Vorrat: ca. 1.6 kg");
+  expect(await scansOf("Zucker")).toEqual([800, 800]);
+  expect(await scansOf("Reis")).toEqual([]);
+  await context.close();
+});
+
+test("somebody else who signs in meanwhile does not get the scans", async ({ page, context }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  await context.clearCookies();
+  await scan.type(RICE);
+  await expect(scan.line(RICE)).toContainText(texts.failures.signedOut);
+  const other = await context.newPage();
+  await signIn({ page: other, t }, member);
+  await expect(other).toHaveURL("/");
+  await scan.button(t.plan.tryAgain, RICE).click();
+  await expect(scan.line(RICE)).toContainText(texts.failures.otherPerson);
+  expect(await scansOf("Reis")).toEqual([]);
+  await context.clearCookies();
+  await signIn({ page: other, t });
+  await expect(other).toHaveURL("/");
+  await scan.button(t.plan.tryAgain, RICE).click();
+  await expect(scan.line(RICE_NAME)).toContainText("500 g");
+  expect(await scansOf("Reis")).toEqual([500]);
+});
+
+test("everything works with the keyboard and is read out", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.number.focus();
+  await page.keyboard.type(RICE);
+  await page.keyboard.press("Enter");
+  await expect(scan.line(RICE_NAME)).toContainText("500 g");
+  await expect.poll(() => spoken(page)).toEqual([t.scanner.counted, `${RICE_NAME}, 500 g, im Vorrat: ca. 500 g`]);
+  await scan.button(texts.more, RICE_NAME).focus();
+  await page.keyboard.press("Enter");
+  await expect(scan.button(texts.more, RICE_NAME)).toBeFocused();
+  await expect.poll(async () => (await spoken(page)).at(-1)).toBe(`${RICE_NAME}, 2 × 500 g, im Vorrat: ca. 1 kg`);
+  await scan.button(texts.takeBack, RICE_NAME).focus();
+  await page.keyboard.press("Enter");
+  await expect(scan.line(RICE_NAME)).toBeFocused();
+  await expect.poll(async () => (await spoken(page)).at(-1)).toBe(`${RICE_NAME}, ${texts.takenBack}`);
+
+  await scan.type(UNKNOWN);
+  await expect.poll(async () => (await spoken(page)).at(-1)).toBe(`${texts.newProduct}. ${texts.questions.unknown}`);
+  const assign = scan.button(texts.assign, texts.newProduct);
+  await assign.focus();
+  await page.keyboard.press("Enter");
+  await expect(scan.sheet).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(scan.sheet).toHaveCount(0);
+  await expect(assign).toBeFocused();
+});
+
+test("stock and list lead to the scanner, above all when everything is ticked", async ({ page }) => {
+  await planShopping(kitchen);
+  await startList(kitchen.ctx);
+  const heading = page.getByRole("heading", { level: 1, name: texts.title });
+  await page.goto("/vorrat");
+  await page.getByRole("link", { name: texts.title, exact: true }).click();
+  await expect(heading).toBeVisible();
+  await page.goto("/einkauf");
+  await page.getByRole("link", { name: texts.title, exact: true }).click();
+  await expect(heading).toBeVisible();
+  await tickAll(kitchen.ctx);
+  await page.goto("/einkauf");
+  await page.getByRole("main").getByText(t.shopping.done.scan).locator("..").getByRole("link", { name: texts.title }).click();
+  await expect(heading).toBeVisible();
+  await expect(page.getByRole("navigation").getByRole("listitem")).toHaveCount(5);
+});
+
+test("a product can be corrected, and a change by somebody else is not lost silently", async ({ page }) => {
+  await page.goto("/einstellungen");
+  await expect(page.getByText("Produktdaten von Open Food Facts (openfoodfacts.org), Lizenz ODbL")).toBeVisible();
+  await page.getByRole("link", { name: t.products.title }).click();
+  await page.getByRole("searchbox").fill("reis");
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: new RegExp(`^${RICE_NAME}`) }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel(texts.sheet.weight).fill("0");
+  await sheet.getByRole("button", { name: t.actions.save }).click();
+  await expect(sheet.getByLabel(texts.sheet.weight)).toBeFocused();
+  await sheet.getByLabel(texts.sheet.weight).fill("1 kg");
+  await db`update product set name = 'Basmati Beutel', version = version + 1 where code = ${RICE}`;
+  await sheet.getByRole("button", { name: t.actions.save }).click();
+  await expect(sheet.getByRole("alert")).toContainText("Jetzt gilt: Basmati Beutel, Reis, 500 g.");
+  await sheet.getByRole("button", { name: t.actions.save }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole("button", { name: new RegExp(`^${RICE_NAME}.*1 kg`, "s") })).toBeVisible();
+  expect((await db`select name, package_grams, version from product where code = ${RICE}`)[0]).toEqual({ name: RICE_NAME, package_grams: 1000, version: 3 });
+});
