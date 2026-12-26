@@ -11,7 +11,7 @@ const NUTRIENTS = ["protein", "fat", "carbs"] as const;
 
 type Row = PersonTotal & { person: Person };
 
-/** What everybody is planned to eat that day, beside their goals. The viewer comes first. */
+/** What everybody is planned to eat that day, or has eaten if it is over, beside their goals. The viewer comes first. */
 export function DayTotals({ totals, week, isPast }: { totals: PersonTotal[]; week: WeekData; isPast: boolean }) {
   const { t, locale } = useI18n();
   const rows = totals
@@ -30,7 +30,7 @@ export function DayTotals({ totals, week, isPast }: { totals: PersonTotal[]; wee
   const more = rows.slice(shown.length);
   return (
     <div className="grid content-start gap-2 border-t-2 border-ground px-4 pt-2.5 pb-3.5 week:px-2">
-      <h3 className="text-sm text-muted">{t.week.totals}</h3>
+      <h3 className="text-sm text-muted">{isPast ? t.week.totalsPast : t.week.totals}</h3>
       {list(shown)}
       {more.length > 0 && (
         <details>

@@ -64,6 +64,18 @@ test("a recipe without servings says what is missing and where to enter it", asy
   await expect(sheet(page).getByRole("button", { name: t.plan.remove })).toBeVisible();
 });
 
+test("a day that is over tells what was eaten, and not what is planned", async ({ page }) => {
+  const yesterday = addDays(todayInZurich(), -1);
+  await cook("magronen", [kitchen.anna], { date: yesterday });
+  await cook("curry", [kitchen.anna], { date: monday });
+  await open(page, `/?woche=${yesterday}`);
+  const total = (words: string) => page.getByRole("heading", { level: 3, name: words, exact: true });
+  await expect(total("Gegessen")).toBeVisible();
+  await page.goto(weekUrl);
+  await expect(total("Geplant")).toBeVisible();
+  await expect(total("Gegessen")).toHaveCount(0);
+});
+
 test("an archived recipe stays in the plan and can still be changed", async ({ page }) => {
   await cook("magronen", [kitchen.anna, kitchen.beat]);
   await db`update recipe set archived_at = now() where id = ${recipes.magronen}`;

@@ -54,6 +54,7 @@ export const en: Messages = {
     eaten: "Eaten",
     skipped: "Skipped",
     totals: "Planned",
+    totalsPast: "Eaten",
     atLeast: "at least {amount}",
     ofGoal: "{amount} / {goal}",
     missing: { one: "{count} ingredient without nutrition values", other: "{count} ingredients without nutrition values" },
