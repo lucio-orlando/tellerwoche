@@ -85,9 +85,20 @@ describe("a correction", () => {
     expect(await own()).toMatchObject({ name: "Seitan", section: "milch_eier" });
     expect(await matchFood(home, "Seitan")).toEqual({ foodId: tofu, confidence: "exact" });
     expect(await searchFoods(home, "Seitan")).toMatchObject([{ id: tofu, name: "Seitan" }]);
-    // Whoever writes that now means something else. What somebody has said about a line still counts.
+    // Whoever writes that now means something else, also if somebody has once said on a line what it means.
     expect(await matchFood(home, "Räuchertofu")).toBeNull();
+    expect(await matchFood(home, "Rauchtofu vom Markt")).toBeNull();
+  });
+
+  test("keeps what somebody has said about a line as long as it has its name, and for every other food", async () => {
+    const tempeh = await createFood(home, { name: "Tempeh", section: "vorrat", per100g: TOFU });
+    await confirmFoodName(home, "Rauchtofu vom Markt", tofu);
+    await confirmFoodName(home, "Sojabohnenkuchen", tempeh);
+    await change({ per100g: { ...TOFU, kcal: 160 } });
     expect(await matchFood(home, "Rauchtofu vom Markt")).toEqual({ foodId: tofu, confidence: "confirmed" });
+    await change({ name: "Seitan" });
+    expect(await matchFood(home, "Rauchtofu vom Markt")).toBeNull();
+    expect(await matchFood(home, "Sojabohnenkuchen")).toEqual({ foodId: tempeh, confidence: "confirmed" });
   });
 
   test("shows on the shopping list", async () => {

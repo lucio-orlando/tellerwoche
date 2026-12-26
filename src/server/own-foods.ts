@@ -1,7 +1,7 @@
 import { and, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { food, foodPref, foodTerm } from "@/db/schema/foods";
+import { food, foodName, foodPref, foodTerm } from "@/db/schema/foods";
 import { plannedMeal } from "@/db/schema/plan";
 import { product, productScan } from "@/db/schema/products";
 import { recipeIngredient } from "@/db/schema/recipes";
@@ -66,6 +66,7 @@ export async function changeOwnFood(
   await changeContents(ctx, async (tx) => {
     await assertOwn(tx, ctx, id);
     await lockFoods(tx, ctx, [id]);
+    const shown = (await getFoods(ctx, [id], tx)).get(id)!.name;
     const changed = await tx
       .update(food)
       .set({ name, section, ...per100g, version: version + 1 })
@@ -73,8 +74,9 @@ export async function changeOwnFood(
       .returning({ id: food.id });
     if (changed.length === 0) throw new ConflictError();
     await tx.update(foodPref).set({ displayName: null, section: null }).where(and(eq(foodPref.householdId, ctx.householdId), eq(foodPref.foodId, id)));
-    // A name that was wrong must not find it any longer.
+    // A name that was wrong must not find it any longer, nor what somebody has said on a line about that name.
     await tx.delete(foodTerm).where(eq(foodTerm.foodId, id));
+    if (name !== shown) await tx.delete(foodName).where(and(eq(foodName.householdId, ctx.householdId), eq(foodName.foodId, id)));
     await tx.insert(foodTerm).values(ownTerms(ctx, id, [name]));
   });
 }
