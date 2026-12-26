@@ -4,15 +4,15 @@ import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { addDays } from "@/domain/dates";
 import { useI18n } from "@/i18n/client";
-import { fill } from "@/i18n/format";
+import { plural } from "@/i18n/format";
 import { Plate } from "@/ui/plate";
 import type { WeekData } from "./week-data";
 
 type WeekHeaderProps = { week: WeekData; onToday: () => void };
 
 /** Stays in sight on a phone. The rim of the plate shows which days are planned, and the text says how many. */
-export function WeekHeader({ week: { monday, today, title, range, days }, onToday }: WeekHeaderProps) {
-  const { t } = useI18n();
+export function WeekHeader({ week: { monday, today, title, range, shortRange, days }, onToday }: WeekHeaderProps) {
+  const { t, locale } = useI18n();
   const filled = days.map(({ meals }) => meals.some(({ status }) => status !== "skipped"));
   const count = filled.filter(Boolean).length;
   const isCurrent = days.some(({ date }) => date === today);
@@ -21,13 +21,14 @@ export function WeekHeader({ week: { monday, today, title, range, days }, onToda
       <Plate
         day={isCurrent ? days.findIndex(({ date }) => date === today) : undefined}
         filled={filled}
-        className="size-14 shrink-0 rounded-full bg-plate p-0.5 text-rim week:size-24"
+        className="size-14 shrink-0 rounded-full bg-plate p-0.5 text-rim week:size-20"
       />
       <div className="min-w-0 grow">
         <h1 className="text-lg leading-6 week:text-xl week:leading-9">{title}</h1>
         <p className="text-sm text-muted week:text-base">
-          <span className="block">{range}</span>
-          <span className="block">{count === 7 ? t.week.plannedAll : fill(t.week.planned, { count })}</span>
+          <span className="block week:hidden">{shortRange}</span>
+          <span className="hidden week:block">{range}</span>
+          <span className="block">{plural(t.week.planned, count, locale)}</span>
         </p>
       </div>
       <nav aria-label={t.week.change} className="flex shrink-0 divide-x-2 divide-rim overflow-hidden rounded-control border-2 border-rim bg-surface text-enamel">

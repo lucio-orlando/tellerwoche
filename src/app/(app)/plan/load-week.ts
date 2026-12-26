@@ -15,12 +15,14 @@ export async function loadWeek(ctx: MemberCtx, day: string, today: string, i18n:
   const withLeftovers = week.days.flatMap(({ meals }) => meals.filter((meal) => meal.type === "recipe" && meal.leftoverTaken > 0));
   const leftovers = await plannedLeftovers(ctx, withLeftovers.map(({ id }) => id));
   const eaten = new Set(week.days.flatMap(({ meals }) => meals.flatMap(({ eaters }) => eaters.map(({ personId }) => personId))));
+  const range = (month: "long" | "short") => formatDateRange(dateOf(monday), dateOf(addDays(monday, 6)), locale, { day: "numeric", month });
   return {
     monday,
     today,
     viewerId: ctx.personId,
     title: titleOf(monday, today, i18n),
-    range: formatDateRange(dateOf(monday), dateOf(addDays(monday, 6)), locale, { day: "numeric", month: "long" }),
+    range: range("long"),
+    shortRange: range("short"),
     // Whoever has left is only named where they ate.
     people: week.people
       .filter(({ id, isRemoved }) => !isRemoved || eaten.has(id))

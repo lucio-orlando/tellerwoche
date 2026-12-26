@@ -32,7 +32,7 @@ export function DayPanel({ day: { date, name, short, long, number, meals, totals
   const isToday = date === week.today;
   const isPast = date < week.today;
   const add = () => open({ date, slot: LIKELY.find((slot) => !meals.some((meal) => meal.slot === slot)) ?? "snack" });
-  const look = isPast || meals.length === 0 ? "border-outline" : "border-rim bg-surface";
+  const look = isPast || meals.length === 0 ? "border-rim/40" : "border-rim bg-surface";
   return (
     <section
       ref={ref}

@@ -68,6 +68,7 @@ export function EditStep({ week, meal, plan, when, onPlan, onWhen, onChooseAgain
   const leftovers = week.days.flatMap(({ meals }) => meals).find(({ id }) => id === meal?.id)?.leftovers ?? meal?.leftovers ?? [];
   const isOtherRecipe = meal?.type === "recipe" && plan.type === "recipe" && plan.recipe.id !== meal.recipeId;
   const recipeId = plan.type === "recipe" ? plan.recipe.id : plan.type === "leftover" ? plan.source.recipeId : undefined;
+  const canPlanRest = meal?.type === "recipe" && !isChanged && hasRest(meal);
   const title = titleOf(plan, i18n);
 
   const heading = useRef<HTMLFormElement>(null);
@@ -75,7 +76,7 @@ export function EditStep({ week, meal, plan, when, onPlan, onWhen, onChooseAgain
   return (
     <form ref={heading} tabIndex={-1} onSubmit={submit} className="contents" noValidate>
       <SheetHeader title={title} lang={plan.type === "note" ? undefined : "de"}>
-        <p className="text-muted">
+        <p className="-mt-4 text-muted">
           {whenText(when, i18n)}
           {plan.type === "leftover" && ` · ${fill(t.week.leftoverOf, { day: dayName(plan.source.date, i18n) })}`}
         </p>
@@ -128,14 +129,16 @@ export function EditStep({ week, meal, plan, when, onPlan, onWhen, onChooseAgain
               )}
             </div>
           )}
-          {meal?.type === "recipe" && !isChanged && hasRest(meal) && (
-            <Button variant="secondary" onClick={() => onPlanRest(meal)}>
-              {t.plan.planLeftover}
-            </Button>
-          )}
-          <PendingButton type="submit" pending={isSaving}>
-            {isSaving ? t.plan.pending : meal ? t.actions.save : t.plan.submit}
-          </PendingButton>
+          <div className="grid auto-cols-fr grid-flow-col gap-3">
+            {canPlanRest && (
+              <Button variant="secondary" onClick={() => onPlanRest(meal)}>
+                {t.plan.planLeftover}
+              </Button>
+            )}
+            <PendingButton type="submit" pending={isSaving}>
+              {isSaving ? t.plan.pending : meal ? t.actions.save : t.plan.submit}
+            </PendingButton>
+          </div>
         </SheetFooter>
       )}
     </form>

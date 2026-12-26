@@ -22,6 +22,7 @@ export type WeekData = {
   viewerId: string;
   title: string;
   range: string;
+  shortRange: string;
   people: Person[];
   days: Day[];
   hasRecipes: boolean;

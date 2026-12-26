@@ -29,7 +29,7 @@ export function DayTotals({ totals, week, isPast }: { totals: PersonTotal[]; wee
   const shown = rows.length === SHOWN + 1 ? rows : rows.slice(0, SHOWN);
   const more = rows.slice(shown.length);
   return (
-    <div className="grid gap-2 border-t-2 border-ground px-4 pt-2.5 pb-3.5 week:px-2">
+    <div className="grid content-start gap-2 border-t-2 border-ground px-4 pt-2.5 pb-3.5 week:px-2">
       <h3 className="text-sm text-muted">{t.week.totals}</h3>
       {list(shown)}
       {more.length > 0 && (
@@ -55,19 +55,28 @@ function TotalRow({ row, hasName, isPast }: { row: Row; hasName: boolean; isPast
     const value = known(macros[name], isComplete, i18n);
     return fill(t.goals.amounts[name], { amount: goal ? fill(t.week.ofGoal, { amount: value, goal: whole(goal, i18n) }) : value });
   };
-  // Protein always, and the others for those who have a goal for them.
-  const others = NUTRIENTS.filter((name) => name === "protein" || goals?.[name]);
-  return (
-    <div className="grid gap-1">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 week:block">
+  // Where nothing of the day is known, "at least 0" would only be noise.
+  if (!isComplete && macros.kcal === 0) {
+    return (
+      <div>
         <dt className={hasName ? "font-semibold" : "sr-only"}>{nameOf(person, i18n)}</dt>
-        <dd className="contents">
-          <span className="block tabular-nums [font-stretch:92%]">{amount("kcal")}</span>
-          {goals?.kcal && !isPast ? <Bar value={macros.kcal} goal={goals.kcal} /> : null}
-          <span className="block w-full text-sm text-muted tabular-nums">{others.map(amount).join(" · ")}</span>
+        <dd>
           <Doubts row={row} i18n={i18n} />
         </dd>
       </div>
+    );
+  }
+  // Protein always, and the others for those who have a goal for them.
+  const others = NUTRIENTS.filter((name) => name === "protein" || goals?.[name]);
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 week:block">
+      <dt className={hasName ? "font-semibold" : "sr-only"}>{nameOf(person, i18n)}</dt>
+      <dd className="contents">
+        <span className="block tabular-nums [font-stretch:92%]">{amount("kcal")}</span>
+        {goals?.kcal && !isPast ? <Bar value={macros.kcal} goal={goals.kcal} /> : null}
+        <span className="block w-full text-sm text-muted tabular-nums">{others.map(amount).join(" · ")}</span>
+        <Doubts row={row} i18n={i18n} />
+      </dd>
     </div>
   );
 }

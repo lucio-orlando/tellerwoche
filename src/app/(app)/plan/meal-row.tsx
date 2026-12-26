@@ -17,7 +17,7 @@ export function MealRow({ meal, week, isPast }: MealRowProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const { open } = usePlanner();
-  const facts = [eatersText(meal, week.people, i18n), ...factsOf(meal, i18n)].filter(Boolean);
+  const facts = [eatersText(meal, week.people, i18n), ...factsOf(meal, i18n)].flatMap((fact) => fact || []);
   const isSkipped = meal.status === "skipped";
   return (
     <li>
@@ -32,7 +32,13 @@ export function MealRow({ meal, week, isPast }: MealRowProps) {
           <span lang="de" className={`block font-semibold hyphens-auto [font-stretch:88%] ${isSkipped ? "text-muted line-through" : ""}`}>
             {meal.title}
           </span>
-          {facts.length > 0 && <span className="block text-sm text-muted">{facts.join(" · ")}</span>}
+          {/* One below the other in the narrow columns. */}
+          <span className="block text-sm text-muted week:hidden">{facts.join(" · ")}</span>
+          {facts.map((fact) => (
+            <span key={fact} className="hidden text-sm text-muted week:block">
+              {fact}
+            </span>
+          ))}
         </span>
       </button>
     </li>
@@ -55,9 +61,9 @@ function factsOf(meal: Meal, i18n: I18n): (string | false)[] {
 
 const ICONS = { food: Apple, note: NotebookPen };
 
-/** In the columns, only real pictures have room. */
+/** In the columns there is only room for real pictures of the two big meals. */
 function Picture({ meal, isPast }: { meal: Meal; isPast: boolean }) {
-  const place = `size-16 shrink-0 rounded-control week:h-18 week:w-full ${isPast ? "hidden week:block" : ""}`;
+  const place = `size-16 shrink-0 rounded-control week:h-16 week:w-full ${isPast ? "hidden week:block" : ""}`;
   if (meal.type === "food" || meal.type === "note") {
     const Icon = ICONS[meal.type];
     return (
@@ -66,8 +72,9 @@ function Picture({ meal, isPast }: { meal: Meal; isPast: boolean }) {
       </span>
     );
   }
+  const isBig = meal.slot === "mittagessen" || meal.slot === "abendessen";
   return (
-    <span className={`relative ${isPast ? "hidden week:block" : ""} ${meal.imageId ? "" : "week:hidden"} week:w-full`}>
+    <span className={`relative shrink-0 ${isPast ? "hidden week:block" : ""} ${meal.imageId && isBig ? "" : "week:hidden"} week:w-full`}>
       <RecipePicture imageId={meal.imageId} isSmall className={place} />
       {meal.type === "leftover" && (
         <span className="absolute -right-1.5 -bottom-1.5 grid size-7 place-items-center rounded-full border-2 border-surface bg-enamel text-on-enamel week:right-1 week:bottom-1">

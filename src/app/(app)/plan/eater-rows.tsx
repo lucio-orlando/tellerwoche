@@ -17,18 +17,31 @@ export type EaterRow = {
   field?: ReactNode;
 };
 
+type EaterRowsProps = {
+  rows: EaterRow[];
+  onToggle?: (personId: string) => void;
+  /** How the dish is divided, beside the title. */
+  aside?: ReactNode;
+};
+
 /** Who eats, and how much. In a household of one it is only the portion. */
-export function EaterRows({ rows, onToggle }: { rows: EaterRow[]; onToggle?: (personId: string) => void }) {
+export function EaterRows({ rows, onToggle, aside }: EaterRowsProps) {
   const { t } = useI18n();
+  const id = useId();
   return (
-    <fieldset>
-      <legend className="mb-1 font-semibold">{rows.length > 1 ? t.plan.who : t.plan.yours}</legend>
+    <div role="group" aria-labelledby={id}>
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <h3 id={id} className="font-semibold">
+          {rows.length > 1 ? t.plan.who : t.plan.yours}
+        </h3>
+        {aside}
+      </div>
       <ul className="divide-y-2 divide-ground">
         {rows.map((row) => (
           <Row key={row.person.id} row={row} onToggle={onToggle} />
         ))}
       </ul>
-    </fieldset>
+    </div>
   );
 }
 

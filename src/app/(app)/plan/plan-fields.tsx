@@ -65,27 +65,17 @@ function RecipeFields({ plan, people, isLocked, onChange }: FieldsProps<RecipePl
   const left = servingsOf(leftoverOf(table, goals), cooked);
   // The app has nothing to divide for a single person or for guests alone.
   const isDivided = eaters.length > 1;
+  const divided = () => {
+    if (isLocked || !(isDivided || byHand)) return null;
+    if (byHand) return <TextButton onClick={() => change({ ...table, byHand: null })}>{t.plan.divideAgain}</TextButton>;
+    if (!split) return <TextButton onClick={() => change(divideByHand(table))}>{t.plan.divideByHand}</TextButton>;
+    return <span className="text-sm text-muted">{t.plan.automatic}</span>;
+  };
   return (
     <div className="grid gap-5">
-      <div className="grid gap-1">
-        <EaterRows rows={rows} onToggle={isLocked ? undefined : (id) => change(toggleEater(table, id))} />
-        {(isDivided || byHand) && !isLocked && (
-          <div className="flex min-h-11 flex-wrap items-center gap-x-3 text-sm">
-            {byHand ? (
-              <>
-                <span className="text-muted">{t.plan.byHand}</span>
-                <TextButton onClick={() => change({ ...table, byHand: null })}>{t.plan.divideAgain}</TextButton>
-              </>
-            ) : split ? (
-              <span className="text-muted">{t.plan.automatic}</span>
-            ) : (
-              <>
-                <span className="text-muted">{t.plan.dividedLater}</span>
-                <TextButton onClick={() => change(divideByHand(table))}>{t.plan.divideByHand}</TextButton>
-              </>
-            )}
-          </div>
-        )}
+      <div>
+        <EaterRows rows={rows} onToggle={isLocked ? undefined : (id) => change(toggleEater(table, id))} aside={divided()} />
+        {isDivided && !split && <p className="pt-2 text-sm text-muted">{t.plan.dividedLater}</p>}
       </div>
       {!isLocked && (
         <div className="grid gap-3 border-t-2 border-ground pt-4">
