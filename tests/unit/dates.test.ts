@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  addDays, daysOf, MEAL_ENDS, mondayOf, startOfNextDay, startOfNextMonth, timeInZurich, todayInZurich, weekdayOf, weekNumberOf,
+  addDays, daysOf, isStillToday, MEAL_ENDS, mondayOf, startOfNextDay, startOfNextMonth, timeInZurich, todayInZurich, weekdayOf, weekNumberOf,
 } from "@/domain/dates";
 
 test("weeks start on Monday, and days at midnight in Zurich", () => {
@@ -167,4 +167,12 @@ test.each([
   ["2020-12-28", 53],
 ])("the week from %s has the number %i, as calendars here count", (monday, number) => {
   expect(weekNumberOf(monday)).toBe(number);
+});
+
+test("until four at night, the day before is still today", () => {
+  const at = (time: string) => ["2026-10-24", "2026-10-25", "2026-10-26"].filter((day) => isStillToday(day, new Date(time)));
+  expect(at("2026-10-24T23:59:00+02:00")).toEqual(["2026-10-24"]);
+  // The clocks change during this night, which makes it an hour longer.
+  expect(at("2026-10-25T03:59:00+01:00")).toEqual(["2026-10-24", "2026-10-25"]);
+  expect(at("2026-10-25T04:00:00+01:00")).toEqual(["2026-10-25"]);
 });

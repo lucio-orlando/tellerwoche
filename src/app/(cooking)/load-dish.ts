@@ -1,5 +1,5 @@
 import type { WrittenLine } from "@/domain/cooking";
-import { dateOf, mondayOf, todayInZurich } from "@/domain/dates";
+import { dateOf, isStillToday, mondayOf, todayInZurich } from "@/domain/dates";
 import { isSameAmount, readLine } from "@/domain/ingredient-line";
 import type { MealStatus } from "@/domain/meal";
 import { mentionsAmounts } from "@/domain/step-amounts";
@@ -33,7 +33,7 @@ export type MealToCook = {
   date: string;
   /** Such as "Mittwoch, Abendessen", with the date for a day of another week. */
   when: string;
-  /** Such as "Mittwoch, 6. Januar", unless it is planned for today. */
+  /** Such as "Mittwoch, 6. Januar", unless it is planned for today. Until four at night, yesterday counts as well. */
   otherDay: string | null;
   servings: number;
   /** Shares are basis points of the dish. */
@@ -80,7 +80,7 @@ export async function loadMealToCook(ctx: MemberCtx, mealId: string, i18n: I18n)
     meal: {
       id, version, status, usedStock, date, servings, eaters, guests, guestShare, leftoverShare,
       when: whenText(meal, i18n, mondayOf(today)),
-      otherDay: date === today ? null : formatDate(dateOf(date), i18n.locale, { weekday: "long", day: "numeric", month: "long" }),
+      otherDay: isStillToday(date) ? null : formatDate(dateOf(date), i18n.locale, { weekday: "long", day: "numeric", month: "long" }),
     },
   };
 }
@@ -93,7 +93,16 @@ function lineOf({ id, originalLine: text, foodName, quantity, unit, grams, statu
     return { id, text, hasAmount, food: foodName, amount: { quantity, unit, grams }, isAsWritten: isSameAmount(written, { quantity, unit }) };
   }
   // Often only the food is not certain. Then the amount counts all the same, with the food as the recipe calls it.
-  const isClear = hasAmount && read.isClear && (!quantity || isSameAmount(written, { quantity, unit }));
+  // Further on in the line, it can be one of something else: "Saft von 1 Zitrone".
+  const isClear = hasAmount && startsWithAmount(text) && read.isClear && (!quantity || isSameAmount(written, { quantity, unit }));
   if (!isClear || !read.quantity) return { id, text, hasAmount, food: foodName, amount: null, isAsWritten: false };
   return { id, text, hasAmount, food: read.name || foodName, amount: { quantity: read.quantity, unit: read.unit, grams: null }, isAsWritten: true };
+}
+
+const ABOUT = /^(?:ca|circa|etwa|about|approx|aprox)(?:\. ?| )/i;
+
+/** Whether the first word alone, such as "200", "2-3", "zwei" or "Prise", is already an amount of something. */
+function startsWithAmount(line: string): boolean {
+  const [first] = line.trim().replace(ABOUT, "").split(/\s/, 1);
+  return readLine(`${first} Ei`).hasAmount;
 }

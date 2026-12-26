@@ -33,6 +33,15 @@ export function todayInZurich(now: Date = new Date()): string {
   return ZURICH_DAY.format(now);
 }
 
+/** Who dishes up after midnight still cooks the dinner of the day before. */
+const NIGHT_ENDS = "04:00";
+
+/** Whether it is the day of today, or during the night the one before. */
+export function isStillToday(date: string, now: Date = new Date()): boolean {
+  const today = todayInZurich(now);
+  return date === today || (date === addDays(today, -1) && now < timeInZurich(today, NIGHT_ENDS));
+}
+
 /**
  * The moment at which clocks in Zurich show a time, written "HH:MM". Where they show it twice in autumn, it
  * is the first; the hour that is skipped in spring counts on, so that 02:30 is 03:30.

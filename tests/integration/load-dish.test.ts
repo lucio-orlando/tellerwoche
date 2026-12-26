@@ -44,6 +44,8 @@ beforeEach(async () => {
       line("100 g Lauch und 50 g Speck", { ...certain, quantity: one(100), uncertain: true }),
       line("300 g Spinat oder Mangold", { ...certain, quantity: one(300), uncertain: true }),
       line("2 EL Zauberpulver", { status: "unresolved" }),
+      line("ca. 2 Zwiebeln", { status: "unresolved" }),
+      line("Saft von 1 Zitrone", { status: "unresolved" }),
       line("200 g Mangold", { ...certain, quantity: one(20), uncertain: true }),
       line("Salz", { foodId: leek, status: "to_taste" }),
     ],
@@ -66,6 +68,9 @@ test("a dish has its steps and lines, with amounts only where somebody has confi
     // Only the food is not certain, so it keeps the name that it has in the recipe.
     { text: "300 g Spinat oder Mangold", food: "Spinat oder Mangold", amount: { quantity: one(300), unit: "g", grams: null }, isAsWritten: true, hasAmount: true },
     { text: "2 EL Zauberpulver", food: "Zauberpulver", amount: { quantity: one(2), unit: "el", grams: null }, isAsWritten: true, hasAmount: true },
+    { text: "ca. 2 Zwiebeln", food: "Zwiebeln", amount: { quantity: one(2), unit: null, grams: null }, isAsWritten: true, hasAmount: true },
+    // The amount is not one of juice.
+    { text: "Saft von 1 Zitrone", food: null, amount: null, isAsWritten: false, hasAmount: true },
     // It says something else than what was read from it.
     { text: "200 g Mangold", food: "Lauch", amount: null, isAsWritten: false, hasAmount: true },
     { text: "Salz", food: "Lauch", amount: null, isAsWritten: false, hasAmount: false },
@@ -96,6 +101,19 @@ test("a meal of another week has its date, as the name of the day would mislead"
   const id = await plan(home, { date: "2027-01-06", recipeId, eaters: [anna] });
   const { meal } = (await loadMealToCook(home, id, de))!;
   expect(meal).toMatchObject({ when: "Mittwoch, 6. Januar, Abendessen", otherDay: "Mittwoch, 6. Januar" });
+});
+
+test("after midnight, the dinner of yesterday is still the one of today", async () => {
+  const id = await plan(home, { date: TODAY, recipeId, eaters: [anna] });
+  const otherDayAt = async (time: string) => {
+    vi.setSystemTime(new Date(time));
+    return (await loadMealToCook(home, id, de))!.meal.otherDay;
+  };
+  expect(await otherDayAt("2026-12-31T03:59:00+01:00")).toBeNull();
+  expect(await otherDayAt("2026-12-31T04:00:00+01:00")).toBe("Mittwoch, 30. Dezember");
+  // The day before that one, and the next day, are other days all night.
+  expect(await otherDayAt("2027-01-01T01:00:00+01:00")).toBe("Mittwoch, 30. Dezember");
+  expect(await otherDayAt("2026-12-29T23:00:00+01:00")).toBe("Mittwoch, 30. Dezember");
 });
 
 test("nothing tells more about a person than their portion", async () => {
