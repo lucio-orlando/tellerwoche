@@ -84,14 +84,38 @@ export async function tryAttempt(limits: Limit[]): Promise<Permit> {
   return { retryAfterSec: Math.max(1, Math.ceil(Math.max(...waits) / 1000)) };
 }
 
-/** Whether the last attempt that one of these limits allows was made. */
-export async function isUsedUp(limits: Limit[]): Promise<boolean> {
-  const now = Date.now();
-  const rows = await db.select().from(rateLimit).where(inArray(rateLimit.key, limits.map(({ key }) => key)));
-  return limits.some(({ key, max, windowSec }) => {
-    const attempts = rows.find((row) => row.key === key)?.attempts ?? [];
-    return attempts.filter((at) => at.getTime() > now - windowSec * 1000).length >= max;
-  });
+/**
+ * An attempt to sign in. A browser that is known, see known-devices.ts, first has a count of its own, so that no
+ * stranger can keep its owner out. Once that is used up, for example by somebody with a copy of its cookie, it is like
+ * any other browser. The attempt counts in one of the two. `countedFor` is the device, or null for the ordinary limits.
+ */
+export async function reserveSignIn(
+  limitsOf: (deviceId: string | null) => Limit[],
+  deviceId: string | null,
+  who: { userId?: string; address?: string | null },
+): Promise<{ release: () => Promise<void>; countedFor: string | null }> {
+  let own: RateLimitedError | undefined;
+  if (deviceId) {
+    try {
+      return { release: await reserveAttempt(limitsOf(deviceId), who), countedFor: deviceId };
+    } catch (error) {
+      if (!(error instanceof RateLimitedError)) throw error;
+      own = error;
+    }
+  }
+  try {
+    return { release: await reserveAttempt(limitsOf(null), who), countedFor: null };
+  } catch (error) {
+    // Whichever has attempts again first.
+    throw own && error instanceof RateLimitedError && own.windowSec < error.windowSec ? own : error;
+  }
+}
+
+/** Whether so many attempts were made within the window. */
+export async function isReached({ key, max, windowSec }: Limit): Promise<boolean> {
+  const since = Date.now() - windowSec * 1000;
+  const [row] = await db.select().from(rateLimit).where(eq(rateLimit.key, key));
+  return (row?.attempts ?? []).filter((at) => at.getTime() > since).length >= max;
 }
 
 /** Counts against all limits, or against none and returns the one that is reached. */
@@ -130,9 +154,9 @@ export const WINDOW_SEC = 15 * 60;
 const DAY_SEC = 24 * 60 * 60;
 
 /**
- * Login attempts that do not end in a session. A browser that is known for this login, see known-devices.ts, only
- * has a count of its own, so that no stranger can keep its owner out. For all others, the email has a high limit,
- * as a low one would make that too easy. Clients without a known address share one high count.
+ * Login attempts that do not end in a session: those of a known device, or the ordinary ones, see `reserveSignIn`. The
+ * email has a high limit, as a low one would make it too easy to keep somebody out. Clients without a known address
+ * share one high count.
  */
 export function loginLimits(emailKey: string, { address }: Client, deviceId: string | null): Limit[] {
   const limit = (key: string, max: number) => ({ key: `login:${key}`, max, windowSec: WINDOW_SEC });
@@ -163,9 +187,18 @@ const guesses = (key: string): [perDay: Limit, inAWhile: Limit] => [
   { key, max: 10, windowSec: WINDOW_SEC },
 ];
 
-/** Wrong codes after the right password. A known device has counts of its own here as well, see `loginLimits`. */
+/** Wrong codes after the right password, of a known device or the ordinary ones, see `reserveSignIn`. */
 export const codeLimits = (userId: string, deviceId: string | null) =>
   guesses(deviceId ? `code:device:${deviceId}` : `code:${userId}`);
+
+/**
+ * So many wrong codes in a day mean that somebody else seems to know the password. That is far below the limit, or
+ * whoever stays just below it would never be noticed. On a known device, a clock that is wrong is more likely.
+ */
+export function suspiciousCodes(userId: string, deviceId: string | null): Limit {
+  const [perDay] = codeLimits(userId, deviceId);
+  return deviceId ? perDay : { ...perDay, max: 10 };
+}
 
 /** Wrong passwords or codes of somebody who is signed in. */
 export const confirmationLimits = (userId: string) => guesses(`confirmation:${userId}`);

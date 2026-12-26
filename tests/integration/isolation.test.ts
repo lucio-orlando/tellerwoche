@@ -555,7 +555,7 @@ const EXCEPTIONS = {
     "cookies sessionCookies", "dishes isSameMeal", "foods ownTerms", "foods readNewFood", "import/images toWebp", "import/resolve-lines aiProblemOf",
     "meal-choices choiceOf", "person-rows columnsOf", "person-rows goalsOf", "person-rows inHousehold",
     "plan eatersOf", "planned-meals figuresOf", "planned-meals linesOf", "planned-meals linesOfRecipe", "planned-meals snapshotOf", "planned-meals viewOf",
-    "rate-limit codeLimits", "rate-limit confirmationLimits", "rate-limit loginLimits", "rate-limit setupLimits",
+    "rate-limit codeLimits", "rate-limit confirmationLimits", "rate-limit loginLimits", "rate-limit setupLimits", "rate-limit suspiciousCodes",
     "recipes summaryOf", "second-factor openTotpSecret", "shopping endFrom", "user-lock assertListLocked",
   ],
   "part of a change, for rows that its caller has found as own ones": [
@@ -573,8 +573,8 @@ const EXCEPTIONS = {
     "session endSessions", "session refreshSession", "session verifyAccessToken",
   ],
   "counts attempts, and answers nothing else": [
-    "rate-limit enforceRateLimit", "rate-limit forgetGuesses", "rate-limit isUsedUp", "rate-limit isWithinLimit", "rate-limit limitClient",
-    "rate-limit reserveAttempt", "rate-limit tryAttempt",
+    "rate-limit enforceRateLimit", "rate-limit forgetGuesses", "rate-limit isReached", "rate-limit isWithinLimit", "rate-limit limitClient",
+    "rate-limit reserveAttempt", "rate-limit reserveSignIn", "rate-limit tryAttempt",
   ],
   "only for the command on the server": ["access-tokens createAdminResetLink"],
 };

@@ -1,13 +1,15 @@
 import { hash } from "@node-rs/argon2";
-import { sql } from "drizzle-orm";
+import { like, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { signOutAction } from "@/app/(app)/actions";
 import { codeAction, loginAction } from "@/app/(public)/login/actions";
 import { db } from "@/db/client";
 import { user } from "@/db/schema/auth";
+import { rateLimit } from "@/db/schema/security";
 import { createAdminResetLink, createInvitation } from "@/server/access-tokens";
 import { acceptInvitation, changePassword, resetPassword } from "@/server/accounts";
 import { removeLogin } from "@/server/logins";
+import { listSecurityEvents } from "@/server/security-events";
 import { confirmTwoFactor, startTwoFactor } from "@/server/two-factor";
 import {
   admin, codeFor, emptyDatabase, formOf, NEW_PASSWORD, PASSWORD, redirectTo, setup, startDatabase, tokenOf,
@@ -125,41 +127,54 @@ describe("a stranger with nothing but the email", () => {
 });
 
 describe("a known device", () => {
-  test("has ten tries in 15 minutes, which count nowhere else", async () => {
+  test("has ten tries in 15 minutes that count nowhere else, and then those of any other browser", async () => {
     const owner = await annasBrowser();
     await repeatedly(10, () => enter(owner, "wrong password"), "loginFailed");
-    expect(await enter(owner)).toBe("tooManyAttempts");
     const other = new Browser(owner.address);
-    await repeatedly(10, () => enter(other, "wrong password"), "loginFailed");
+    await repeatedly(9, () => enter(other, "wrong password"), "loginFailed");
+    // Both share the last one.
+    expect(await enter(owner, "wrong password")).toBe("loginFailed");
     expect(await enter(other)).toBe("tooManyAttempts");
+    expect(await enter(owner)).toBe("tooManyAttempts");
     pass(15 * MINUTE + 1000);
     expect(await enter(owner)).toBe("in");
   });
 
   test("gets no more with many requests at once, nor with copies", async () => {
     const owner = await annasBrowser();
-    const browsers = [owner, copyOf(owner, "198.51.100.1"), copyOf(owner, "198.51.100.2")];
-    const outcomes = await Promise.all(
-      Array.from({ length: 21 }, (_, n) => enter(browsers[n % 3]!, "wrong password")),
-    );
-    expect(tally(outcomes)).toEqual({ loginFailed: 10, tooManyAttempts: 11 });
+    const copies = [owner, copyOf(owner, owner.address), copyOf(owner, owner.address)];
+    const outcomes = await Promise.all(Array.from({ length: 21 }, (_, n) => enter(copies[n % 3]!, "wrong password")));
+    outcomes.push(...(await Promise.all(Array.from({ length: 12 }, (_, n) => enter(copies[n % 3]!, "wrong password")))));
+    // Ten of its own, and the ten that anybody has at this address.
+    expect(tally(outcomes)).toEqual({ loginFailed: 20, tooManyAttempts: 13 });
+  });
+
+  test("still gets in if a copy uses up its tries, and the activity shows that once", async () => {
+    const owner = await annasBrowser();
+    const ctx = await owner.member();
+    const thief = copyOf(owner);
+    await repeatedly(20, () => enter(thief, "wrong password"), "loginFailed");
+    const blocked = async () => (await listSecurityEvents(ctx)).events.filter(({ type }) => type === "limit_reached");
+    expect(await blocked()).toMatchObject([{ person: "Anna", address: thief.address }]);
+    expect(await enter(owner)).toBe("in");
+  });
+
+  test("gets an attempt back where it was counted", async () => {
+    const owner = await annasBrowser();
+    await repeatedly(10, () => enter(owner, "wrong password"), "loginFailed");
+    expect(await enter(owner)).toBe("in");
+    const rows = await db.select().from(rateLimit).where(like(rateLimit.key, "login:%"));
+    const counted = rows.map(({ key, attempts }) => [key.startsWith("login:device:"), attempts.length]).filter(([, count]) => count);
+    expect(counted).toEqual([[true, 10]]);
   });
 
   test("starts anew after a sign-in, so that an old copy cannot use up its tries", async () => {
     const owner = await annasBrowser();
     const thief = copyOf(owner);
     expect(await enter(owner)).toBe("in");
-    await repeatedly(10, () => enter(thief, "wrong password"), "loginFailed");
+    await repeatedly(20, () => enter(thief, "wrong password"), "loginFailed");
     expect(await enter(thief)).toBe("tooManyAttempts");
     expect(await isKnown(owner)).toBe(true);
-  });
-
-  test("can be left behind if a copy uses up its tries: without the cookie, everything is as for a new one", async () => {
-    const owner = await annasBrowser();
-    await repeatedly(10, () => enter(copyOf(owner), "wrong password"), "loginFailed");
-    expect(await enter(owner)).toBe("tooManyAttempts");
-    owner.jar.clear();
-    expect(await enter(owner)).toBe("in");
   });
 
   test("stays known after signing out, and for a year", async () => {
@@ -297,7 +312,7 @@ describe("two people who share a browser", () => {
   test("are both known there, each with tries of their own", async () => {
     const tablet = await sharedTablet();
     await repeatedly(10, () => enter(tablet, "wrong password"), "loginFailed");
-    expect(await enter(tablet)).toBe("tooManyAttempts");
+    expect(await isKnown(tablet)).toBe(false);
     expect(await isKnown(tablet, guest)).toBe(true);
     pass(15 * MINUTE + 1000);
     expect(await isKnown(tablet)).toBe(true);
@@ -353,7 +368,8 @@ describe("what a stranger learns", () => {
       [owner, admin.email], [new Browser("198.51.100.9"), admin.email], [invented, "nobody@example.ch"], [copyOf(owner), "nobody@example.ch"],
     ] as const) {
       const before = new Map(browser.jar);
-      await repeatedly(10, () => enter(browser, "wrong password", email), "loginFailed");
+      // Only whoever has a genuine cookie gets more, and thus learns nothing new.
+      await repeatedly(browser === owner ? 20 : 10, () => enter(browser, "wrong password", email), "loginFailed");
       expect(await enter(browser, "wrong password", email)).toBe("tooManyAttempts");
       // No cookie tells a difference either.
       expect(browser.jar).toEqual(before);

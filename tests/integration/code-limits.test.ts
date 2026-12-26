@@ -145,7 +145,7 @@ describe("wrong codes", () => {
     expect(await enterCode(owner, code())).toBe("in");
   });
 
-  test("on a known device have limits of their own, which are the same", async () => {
+  test("on a known device have limits of their own, which are the same, and then those of all others", async () => {
     const known = () => owner;
     expect(tally(await guess(10, known))).toEqual({ invalidCode: 10 });
     pass(15 * MINUTE + 1000);
@@ -155,9 +155,31 @@ describe("wrong codes", () => {
       expect(tally(await guess(10, known))).toEqual({ invalidCode: 10 });
       pass(15 * MINUTE + 1000);
     }
-    await enter(owner);
-    expect(await enterCode(owner, code())).toBe("tooManyCodes");
+    // Nine of ten are used up here, and thirty of its own.
+    expect(tally(await guess(2, known))).toEqual({ invalidCode: 2 });
     expect(await signInElsewhere()).toBe("in");
+    pass(STEP);
+    await enter(owner);
+    expect(await enterCode(owner, code())).toBe("in");
+  });
+
+  test("of somebody with a copied cookie do not keep the owner out", async () => {
+    const thief = new Browser("198.51.100.251");
+    thief.jar.set("known_device", owner.jar.get("known_device")!);
+    expect(tally(await guess(11, () => thief))).toEqual({ invalidCode: 11 });
+    await enter(owner);
+    expect(await enterCode(owner, code())).toBe("in");
+  });
+
+  test("ask for the shorter of two waits", async () => {
+    await useUpTheDay();
+    await guess(10, () => owner);
+    await enter(owner);
+    // Its own tries come back first.
+    expect(await enterCode(owner, code())).toBe("tooManyAttempts");
+    pass(15 * MINUTE + 1000);
+    await enter(owner);
+    expect(await enterCode(owner, code())).toBe("in");
   });
 
   test.each([
@@ -211,13 +233,20 @@ describe("the notice that somebody seems to know the password", () => {
     expect(await getPasswordNotice(ctx)).toBe(true);
   });
 
-  test("appears with the thirtieth in a day, for whoever stays below ten in 15 minutes", async () => {
-    for (let round = 1; round <= 5; round++) {
-      await guess(round === 5 ? 1 : 7);
-      pass(15 * MINUTE + 1000);
+  test("appears with the tenth in a day, for whoever stays below ten in 15 minutes", async () => {
+    for (const count of [5, 4]) {
+      expect(tally(await guess(count))).toEqual({ invalidCode: count });
+      pass(HOUR);
     }
     expect(await getPasswordNotice(ctx)).toBe(false);
     await guess(1);
+    expect(await getPasswordNotice(ctx)).toBe(true);
+  });
+
+  test("follows the count that was used, once a known device has used up its own", async () => {
+    await guess(19, () => owner);
+    expect(await getPasswordNotice(ctx)).toBe(false);
+    await guess(1, () => owner);
     expect(await getPasswordNotice(ctx)).toBe(true);
   });
 
@@ -241,10 +270,11 @@ describe("the notice that somebody seems to know the password", () => {
     await guess(10);
     await dismissPasswordNotice(ctx);
     expect(await getPasswordNotice(ctx)).toBe(false);
+    // Refused, so it says nothing new.
     await guess(1);
     expect(await getPasswordNotice(ctx)).toBe(false);
     pass(15 * MINUTE + 1000);
-    await guess(10);
+    await guess(1);
     expect(await getPasswordNotice(ctx)).toBe(true);
   });
 

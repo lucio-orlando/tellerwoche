@@ -10,7 +10,7 @@ import { sha256 } from "./hash";
 import { knownDevice, rememberDevice } from "./known-devices";
 import { hashPassword, needsRehash, verifyPassword } from "./password";
 import { notePasswordKnown } from "./password-notice";
-import { codeLimits, isUsedUp, isWithinLimit, loginLimits, reserveAttempt } from "./rate-limit";
+import { codeLimits, isReached, isWithinLimit, loginLimits, reserveSignIn, suspiciousCodes } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
 import { CHALLENGE_SEC, createSession, type Tokens, type Transaction } from "./session";
@@ -53,7 +53,8 @@ export async function login(
     .from(user)
     .where(eq(user.email, email));
   const who = { userId: found?.id, address: client.address };
-  const release = await reserveAttempt(loginLimits(sha256(email), client, knownDevice(devices, found)), who);
+  const limitsOf = (deviceId: string | null) => loginLimits(sha256(email), client, deviceId);
+  const { release } = await reserveSignIn(limitsOf, knownDevice(devices, found), who);
   if (!(await verifyPassword(found?.passwordHash, password)) || !found) {
     await recordFailedLogin(found?.id, client);
     throw new LoginFailedError();
@@ -143,9 +144,8 @@ export async function completeLogin(
   if (!found) throw new ChallengeEndedError();
   const event = { userId, address: client.address };
   // Someone with the password could otherwise go on guessing with new challenges.
-  const deviceId = knownDevice(devices, found);
-  const limits = codeLimits(userId, deviceId);
-  const release = await reserveAttempt(limits, event);
+  const limitsOf = (deviceId: string | null) => codeLimits(userId, deviceId);
+  const { release, countedFor } = await reserveSignIn(limitsOf, knownDevice(devices, found), event);
 
   const tokens = await db.transaction(async (tx) => {
     // This also locks the user's row, so a password reset comes either before or after this login.
@@ -160,8 +160,7 @@ export async function completeLogin(
   });
   if (!tokens) {
     await recordEvent(db, "second_factor_failed", event);
-    // On a known device, ten in a row are more likely a clock that is wrong than a thief. Thirty in a day are not.
-    if (await isUsedUp(deviceId ? limits.slice(0, 1) : limits)) await notePasswordKnown(userId, tokenHash);
+    if (await isReached(suspiciousCodes(userId, countedFor))) await notePasswordKnown(userId, tokenHash);
     throw new InvalidCodeError();
   }
   await release();
