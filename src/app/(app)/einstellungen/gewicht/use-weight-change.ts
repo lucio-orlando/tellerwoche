@@ -6,7 +6,7 @@ import { setWeightAction, type WeightState } from "./actions";
 
 /** What a day shows now and what it showed before. Null stands for nothing. */
 export type Change = { day: string; weight: number | null; before: number | null };
-/** `seen` is for taking a change back, see `setWeight`. `isToday` if the day is only that of the page, not a chosen one. */
+/** `seen` is what the day has to hold, or else what the page shows, see `setWeight`. `isToday` if the day is only that of the page, not a chosen one. */
 export type SendChange = (wanted: Omit<Change, "before"> & { seen?: number | null; isToday?: boolean }) => Promise<Change | { error: ErrorCode } | "leaving">;
 
 const fieldOf = (weight: number | null) => weight?.toString() ?? "none";
@@ -20,7 +20,7 @@ export function useWeightChange(personId: string, weighings: Weighing[]): SendCh
   return async ({ day, weight, seen, isToday }) => {
     const shown = weighings.find((one) => one.day === day)?.weight ?? null;
     const fields = {
-      person: personId, day, weight: fieldOf(weight), ...(seen !== undefined && { seen: fieldOf(seen) }), ...(isToday && { today: "yes" }),
+      person: personId, day, weight: fieldOf(weight), seen: fieldOf(seen === undefined ? shown : seen), ...(isToday && { today: "yes" }),
     };
     const { error, before = null } = await leavingAsError(timed(setWeightAction, fields));
     if (error === "leaving") return error;

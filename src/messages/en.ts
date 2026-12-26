@@ -1228,6 +1228,7 @@ export const en: Messages = {
     stockChanged: "Something has changed in the meantime. Now it is: {stock}. If your entry is still right, tap “{button}” again.",
     trackingChanged: "Somebody has switched what is counted here. Have another look.",
     newDay: "A new day has begun, so nothing is saved yet. Check the date, then save again.",
+    weightChanged: "This day has been changed in the meantime, so your change isn’t saved yet. If you try again, it counts.",
     invalidOwnWeight: "A number from 20 to 400 with one decimal at most, for example 72.4.",
     undoneAlready: "This has changed in the meantime. Here is how it is now.",
   },

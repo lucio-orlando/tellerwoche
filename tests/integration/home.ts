@@ -68,8 +68,8 @@ export async function newHome(word: string, { rice, riceGrams, goals, weights }:
   const mia = await newPerson("Mia");
   const otherDevice = (await signIn(anna.email)).sessionId;
   const weightsOf = { Anna: weights, Beat: weights.map((weight) => weight - 10_000) };
-  for (const [daysAgo, weight] of weightsOf.Anna.entries()) await setWeight(ctx, { day: addDays(todayInZurich(), -daysAgo), weight });
-  for (const [daysAgo, weight] of weightsOf.Beat.entries()) await setWeight(beat.ctx, { day: addDays(todayInZurich(), -daysAgo), weight });
+  for (const [daysAgo, weight] of weightsOf.Anna.entries()) await setWeight(ctx, { day: addDays(todayInZurich(), -daysAgo), weight, seen: null });
+  for (const [daysAgo, weight] of weightsOf.Beat.entries()) await setWeight(beat.ctx, { day: addDays(todayInZurich(), -daysAgo), weight, seen: null });
 
   const invitation = tokenOf((await createInvitation(ctx, { personId: mia })).url);
   const resetLink = tokenOf((await createResetLink(ctx, beat.ctx.userId)).url);

@@ -1286,6 +1286,7 @@ export const deCH = {
     trackingChanged: "Jemand hat inzwischen umgestellt, was hier gezählt wird. Schau nochmals hin.",
     /** On a page from yesterday, for a weight of today. */
     newDay: "Es hat ein neuer Tag begonnen, darum ist noch nichts gespeichert. Schau, ob das Datum stimmt, und speichere nochmals.",
+    weightChanged: "Dieser Tag wurde inzwischen geändert, darum ist deine Änderung noch nicht gespeichert. Versuchst du es nochmals, gilt sie.",
     invalidOwnWeight: "Eine Zahl von 20 bis 400 mit höchstens einer Stelle nach dem Punkt, zum Beispiel 72.4.",
     undoneAlready: "Das hat sich inzwischen geändert. Hier ist der neue Stand.",
   },

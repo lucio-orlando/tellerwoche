@@ -17,7 +17,7 @@ const weightInput = z.int().min(MIN_WEIGHT).max(MAX_WEIGHT).multipleOf(WEIGHT_ST
 const changeInput = z.object({
   day: z.iso.date({ abort: true }).refine((day) => day >= FIRST_DAY && day <= todayInZurich()),
   weight: weightInput,
-  seen: weightInput.optional(),
+  seen: weightInput,
 });
 export type WeightChange = z.input<typeof changeInput>;
 
@@ -27,9 +27,9 @@ export async function getWeights(ctx: MemberCtx): Promise<Weighing[]> {
 }
 
 /**
- * Sets the member's weight on a day, or deletes it with null, and answers what stood there before. To take a
- * change back, send that answer with `seen`, which is what has to stand there: if it was changed again since, it
- * is a `ConflictError`. All of it can be sent again when the answer was lost.
+ * Sets the member's weight on a day, or deletes it with null, and answers what stood there before. `seen` is what
+ * the person had in front of them: if another phone has changed the day since, it is a `ConflictError`. All of it
+ * can be sent again when the answer was lost.
  */
 export async function setWeight(ctx: MemberCtx, change: WeightChange): Promise<number | null> {
   const { day, weight: wanted, seen } = changeInput.parse(change);
@@ -38,7 +38,7 @@ export async function setWeight(ctx: MemberCtx, change: WeightChange): Promise<n
     const [stored] = await tx.select({ grams: weight.grams }).from(weight).where(isThisDay);
     const before = stored?.grams ?? null;
     if (before === wanted) return before;
-    if (seen !== undefined && before !== seen) throw new ConflictError();
+    if (before !== seen) throw new ConflictError();
     if (wanted === null) await tx.delete(weight).where(isThisDay);
     else if (stored) await tx.update(weight).set({ grams: wanted }).where(isThisDay);
     else await tx.insert(weight).values({ householdId: ctx.householdId, personId: ctx.personId, userId: ctx.userId, day, grams: wanted });

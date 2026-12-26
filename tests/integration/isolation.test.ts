@@ -531,10 +531,10 @@ const CHANGES: Call[] = [
   call(accounts.changePassword, "", (f) => f(own.anna, { password: NEW_PASSWORD }), proof),
   // Beat has weights on these days as well.
   call(
-    weights.setWeight, "another", (f) => f(own.anna, { day: today, weight: 88_100 }),
+    weights.setWeight, "another", (f) => f(own.anna, { day: today, weight: 88_100, seen: own.weights.Anna[0]! }),
     expect.toSatisfy((before) => before === own.weights.Anna[0], "what stood there"),
   ),
-  call(weights.setWeight, "none", (f) => f(own.anna, { day: today, weight: null }), 88_100),
+  call(weights.setWeight, "none", (f) => f(own.anna, { day: today, weight: null, seen: 88_100 }), 88_100),
   call(weights.deleteAllWeights, "", (f) => f(own.anna), nothing),
   // What an administrator may do, as far as it goes well. Afterwards, Beat is signed out.
   call(people.savePerson, "a new one", (f) => f(own.anna, { name: "Noa" }), anything),

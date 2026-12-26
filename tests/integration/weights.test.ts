@@ -43,7 +43,11 @@ async function join(invited: { personId?: string }) {
   await acceptInvitation({ token, name: "Beat", email: "beat@example.ch", password: PASSWORD });
   return signIn("beat@example.ch", PASSWORD, new Browser());
 }
-const weigh = (ctx: MemberCtx, weight: number | null, day = TODAY) => setWeight(ctx, { day, weight });
+/** From a screen that shows what is stored. */
+async function weigh(ctx: MemberCtx, weight: number | null, day = TODAY) {
+  const seen = (await getWeights(ctx)).find((one) => one.day === day)?.weight ?? null;
+  return setWeight(ctx, { day, weight, seen });
+}
 
 describe("one weight per day", () => {
   test("is kept, replaced and deleted, and says what stood there before", async () => {
@@ -68,8 +72,9 @@ describe("one weight per day", () => {
     ["no number", { day: TODAY, weight: Number.NaN }],
     ["a text", { day: TODAY, weight: "72000" }],
     ["nothing said about the weight", { day: TODAY }],
+    ["nothing said about what was on the screen", { day: TODAY, weight: 72_000, seen: undefined }],
   ])("%s is refused", async (_name, input) => {
-    await expect(setWeight(beat, input as Parameters<typeof setWeight>[1])).rejects.toThrow(ZodError);
+    await expect(setWeight(beat, { seen: null, ...(input as object) } as Parameters<typeof setWeight>[1])).rejects.toThrow(ZodError);
     expect(await countRows("weight")).toBe(0);
   });
 
@@ -114,16 +119,16 @@ describe("taking a change back", () => {
   });
 });
 
-test("two phones on the same day leave one weight, and each hears what it has replaced", async () => {
-  let results: Promise<number | null>[] = [];
+test("two phones on the same day: the later one replaces nothing that it did not show", async () => {
+  let results: Promise<unknown>[] = [];
   await whileLocked(sql`select 1 from "user" for update`, async (waiting) => {
-    results = [weigh(beat, 72_000)];
+    results = [outcome(weigh(beat, 72_000))];
     await waiting(1);
-    results.push(weigh(beat, 72_500));
+    results.push(outcome(setWeight(beat, { day: TODAY, weight: 72_500, seen: null })));
     await waiting(2);
   });
-  expect(await Promise.all(results)).toEqual([null, 72_000]);
-  expect(await getWeights(beat)).toEqual([{ day: TODAY, weight: 72_500 }]);
+  expect(await Promise.all(results)).toEqual(["done", expect.any(ConflictError)]);
+  expect(await getWeights(beat)).toEqual([{ day: TODAY, weight: 72_000 }]);
 });
 
 describe("nobody else", () => {

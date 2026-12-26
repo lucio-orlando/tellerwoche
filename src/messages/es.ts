@@ -1238,6 +1238,7 @@ export const es: Messages = {
     stockChanged: "Mientras tanto algo ha cambiado. Ahora queda así: {stock}. Si tu dato sigue siendo correcto, vuelve a tocar «{button}».",
     trackingChanged: "Alguien ha cambiado lo que se cuenta aquí. Échale otro vistazo.",
     newDay: "Ha empezado un nuevo día, así que todavía no hay nada guardado. Mira si la fecha es correcta y vuelve a guardar.",
+    weightChanged: "Este día se ha cambiado mientras tanto, así que tu cambio aún no está guardado. Si lo intentas otra vez, se aplicará.",
     invalidOwnWeight: "Un número de 20 a 400 con un decimal como máximo, por ejemplo 72,4.",
     undoneAlready: "Esto ha cambiado mientras tanto. Así está ahora.",
   },

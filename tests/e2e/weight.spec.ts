@@ -172,6 +172,33 @@ test("an entry is corrected and deleted, and both can be taken back", async ({ p
   await expect(page).toHaveURL("/");
 });
 
+test("a newer weight from another phone is not replaced before somebody has seen it", async ({ page }) => {
+  await weighed(people.beat, { 0: 72, 1: 71 });
+  await arrive(page);
+  await db`update weight set grams = grams + 800`;
+  await enter(page, "72.4");
+  await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.weightChanged);
+  await expect(page.locator("main").getByRole("alert")).toBeFocused();
+  await expect(field(page)).toHaveValue("72.4");
+  await expect(field(page)).toHaveAccessibleDescription(fill(t.weight.replaces, { weight: "72.8" }));
+  expect((await storedOf(people.beat))[0]).toEqual([today, 72.8]);
+  await save(page).click();
+  await expect(undo(page)).toBeVisible();
+  await undo(page).click();
+  await expect(entry(page, 0)).toContainText("72.8 kg");
+
+  await entry(page, 1).click();
+  await db`update weight set grams = grams + 100`;
+  const remove = sheet(page).getByRole("button", { name: t.weight.remove });
+  await remove.click();
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.weightChanged);
+  await expect(sheet(page).getByLabel(t.weight.field)).toHaveAccessibleDescription(fill(t.weight.replaces, { weight: "71.9" }));
+  expect(await storedOf(people.beat)).toHaveLength(2);
+  await remove.click();
+  await expect(sheet(page)).toHaveCount(0);
+  expect(await storedOf(people.beat)).toHaveLength(1);
+});
+
 test("taking back leaves alone what another phone has changed since", async ({ page }) => {
   await arrive(page);
   await enter(page, "72");

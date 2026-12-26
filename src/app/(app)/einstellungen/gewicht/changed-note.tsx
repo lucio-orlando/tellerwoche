@@ -29,7 +29,7 @@ export function ChangedNote({ text, button, onUndo, onUndone, onClose }: Changed
     if (answer === "leaving") return;
     setIsBusy(false);
     if (!("error" in answer)) onUndone(t.weight.undone);
-    else if (answer.error === "conflict") onUndone(t.weight.undoTooLate);
+    else if (answer.error === "weightChanged") onUndone(t.weight.undoTooLate);
     else setError(answer.error);
   };
   return (

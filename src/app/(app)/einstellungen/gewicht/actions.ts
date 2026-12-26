@@ -15,15 +15,17 @@ const NONE = "none";
 const gramsIn = (field: string) => (field === NONE ? null : Number(field));
 
 /**
- * Sends `day` and `weight`, in grams or "none", and to take a change back also `seen`, see `setWeight`. `today` says
- * that nobody has chosen the day: on a page that was left open over midnight, it is not the day that is meant.
+ * Sends `day` as well as `weight` and `seen`, in grams or "none", see `setWeight`. `today` says that nobody has chosen
+ * the day: on a page that was left open over midnight, it is not the day that is meant.
  */
 export async function setWeightAction(_previous: WeightState, form: FormData): Promise<WeightState> {
-  const wanted = { day: text(form, "day"), weight: gramsIn(text(form, "weight")), seen: form.has("seen") ? gramsIn(text(form, "seen")) : undefined };
+  const wanted = { day: text(form, "day"), weight: gramsIn(text(form, "weight")), seen: gramsIn(text(form, "seen")) };
   const isOutdated = form.has("today") && wanted.day !== todayInZurich();
-  return afterConflict(
+  const state = afterConflict(
     await change<WeightState>(form, async (ctx) => (isOutdated ? { error: "newDay" } : { before: await setWeight(ctx, wanted) })),
   );
+  // Nobody else can have changed it, only the same person on another phone.
+  return state.error === "conflict" ? { ...state, error: "weightChanged" } : state;
 }
 
 export async function deleteAllWeightsAction(_previous: FormState, form: FormData): Promise<FormState> {

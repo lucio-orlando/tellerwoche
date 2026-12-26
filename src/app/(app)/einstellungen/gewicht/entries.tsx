@@ -111,6 +111,7 @@ export function Entries({ weighings, today, send, onDone, focusAfter }: EntriesP
           <EntryForm
             key={opened.day}
             entry={opened}
+            stored={weighings.find(({ day }) => day === opened.day)?.weight}
             send={send}
             onDone={(change) => {
               setOpened(null);
@@ -123,8 +124,17 @@ export function Entries({ weighings, today, send, onDone, focusAfter }: EntriesP
   );
 }
 
+type EntryFormProps = {
+  /** As it was when somebody opened it. */
+  entry: Weighing;
+  /** What the day holds by now. */
+  stored: number | undefined;
+  send: SendChange;
+  onDone: (change: Change) => void;
+};
+
 /** Corrects or deletes one entry. Neither asks first, as both can be taken back. */
-function EntryForm({ entry: { day, weight }, send, onDone }: { entry: Weighing; send: SendChange; onDone: (change: Change) => void }) {
+function EntryForm({ entry: { day, weight }, stored, send, onDone }: EntryFormProps) {
   const { t, locale } = useI18n();
   const { typed, type, save, remove, isBusy, isWrong, failure, body } = useTypedWeight(kilos(weight, locale), send, onDone);
   useSheetLock(isBusy);
@@ -139,7 +149,12 @@ function EntryForm({ entry: { day, weight }, send, onDone }: { entry: Weighing; 
       <SheetBody>
         <div className="grid gap-4">
           {failure && <FormMessage tone="error">{t.errors[failure]}</FormMessage>}
-          <WeightField typed={typed} isWrong={isWrong} onType={type} />
+          <WeightField
+            typed={typed}
+            hint={stored && stored !== weight ? fill(t.weight.replaces, { weight: kilos(stored, locale) }) : undefined}
+            isWrong={isWrong}
+            onType={type}
+          />
         </div>
       </SheetBody>
       <SheetFooter>
