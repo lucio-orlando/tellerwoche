@@ -9,7 +9,7 @@ import type { MemberCtx } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { createFood, savePortion, updateFoodPrefs } from "@/server/foods";
 import { checkAmount, getPantry, getPantryFood, searchPantry, undoChange } from "@/server/pantry";
-import { deleteMeal, saveMeal } from "@/server/plan";
+import { deleteMeal, MealSettledError, saveMeal } from "@/server/plan";
 import { recordChange, setTracking } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
 import { addItem, itemsOn, newList, readList, setItem, shown } from "./list-helpers";
@@ -133,13 +133,51 @@ describe("the last changes of a food", () => {
     ]);
   });
 
-  test("switching the tracking is no change to take back, and hides what was before", async () => {
+  test("switching the tracking cannot be taken back, and neither can anything from before", async () => {
     await check(500);
+    clock(TODAY, "12:10");
+    await check(400);
     await setTracking(home, rice, "simple");
+    const first = await riceNow();
+    // The switch has carried over that there is some, which looks like a check.
+    expect(first).toMatchObject({ state: "have", changes: [{ state: "have", undo: "switched" }, { undo: "beforeSwitch" }, { undo: "beforeSwitch" }] });
+    for (const { id } of first.changes) await expect(undoChange(home, id!)).rejects.toThrow(ConflictError);
+    clock(TODAY, "12:20");
+    await recordChange(home, { reason: "check", foodId: rice, state: "low" });
     clock(TODAY, "12:30");
     await setTracking(home, rice, "amount");
-    const { changes } = await riceNow();
-    expect(changes.map(({ undo }) => undo)).toEqual(["switched", "overtaken", "overtaken"]);
+    await buy(300);
+    const undos = (await riceNow()).changes.map(({ undo }) => undo);
+    expect(undos).toEqual(["possible", "switched", "beforeSwitch", "switched", "beforeSwitch", "beforeSwitch"]);
+  });
+
+  test("a switch is one even if everything before it is taken back", async () => {
+    await cookTomorrow(300);
+    const listId = await newList(home, addDays(TODAY, 3));
+    const itemId = (await itemsOn(listId))[0]!.id;
+    await setItem(home, itemId, "bought");
+    clock(TODAY, "12:10");
+    await setTracking(home, rice, "simple");
+    expect((await riceNow()).changes.map(({ undo }) => undo)).toEqual(["switched", "beforeSwitch"]);
+    // On the list, it still can be.
+    await setItem(home, itemId, "needed");
+    expect((await riceNow()).changes.map(({ undo }) => undo)).toEqual(["switched"]);
+  });
+
+  test("a purchase from a closed list stays, whether somebody has looked since or not", async () => {
+    await cookTomorrow(300);
+    const listId = await newList(home, addDays(TODAY, 3));
+    await setItem(home, (await itemsOn(listId))[0]!.id, "bought");
+    await newList(home, addDays(TODAY, 4));
+    const bought = async () => (await riceNow()).changes.find(({ reason }) => reason === "bought")!;
+    expect((await bought()).undo).toBe("closedList");
+    await expect(undoChange(home, (await bought()).id!)).rejects.toThrow(ConflictError);
+    clock(TODAY, "12:30");
+    await check(100);
+    expect((await bought()).undo).toBe("overtaken");
+    await expect(undoChange(home, (await bought()).id!)).rejects.toThrow(ConflictError);
+    expect(await gramsOf(home, rice)).toBe(100);
+    expect(await itemsOn(listId)).toMatchObject([{ state: "bought", grams: 300 }]);
   });
 
   test("are at most ten, without those taken back", async () => {
@@ -155,6 +193,12 @@ describe("taking back", () => {
     clock(TODAY, "12:30");
     await undoChange(home, await check(50));
     expect(await riceNow()).toMatchObject({ grams: 500 });
+  });
+
+  test("what a meal has used is refused as before", async () => {
+    await check(500);
+    await cook(200);
+    await expect(undoChange(home, (await riceNow()).changes[0]!.id!)).rejects.toThrow(MealSettledError);
   });
 
   test("a second time says that somebody was faster", async () => {

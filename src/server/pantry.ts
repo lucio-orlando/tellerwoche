@@ -1,11 +1,11 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { foodPref } from "@/db/schema/foods";
-import { shoppingItem } from "@/db/schema/shopping";
+import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { stockChange } from "@/db/schema/stock";
 import { sumGrams } from "@/domain/grams";
 import type { PlannedLine } from "@/domain/planned";
-import { countingOf, currentStock, type Stock } from "@/domain/stock";
+import { countingOf, currentStock, type Stock, switchesOf } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import { type FoodView, getFoods, lockFoods, searchFoods, type WeighedFood } from "./foods";
@@ -32,9 +32,10 @@ export type PantryFood = Pick<FoodView, "id" | "name" | "section" | "tracking" |
 
 /**
  * Whether a change can be taken back, and if not, why: somebody has looked since, so that it makes no
- * difference any more, a meal has used it, that meal is deleted, or the change only switched the tracking.
+ * difference any more, a meal has used it, that meal is deleted, it was bought for a list that is closed, it
+ * switched the tracking, or it is from before that.
  */
-export type Undo = "possible" | "overtaken" | "cooked" | "mealDeleted" | "switched";
+export type Undo = "possible" | "overtaken" | "cooked" | "mealDeleted" | "closedList" | "switched" | "beforeSwitch";
 
 export type PantryChange = Pick<LedgerRow, "mode" | "grams" | "state" | "reason"> & {
   /** Null for a meal that is over, but not settled yet. */
@@ -77,7 +78,7 @@ export async function getPantryFood(ctx: MemberCtx, foodId: string, now = new Da
     const food = (await getFoods(ctx, [id], tx)).get(id);
     if (!food) throw new NotFoundError();
     const ledger = (await ledgersOf(tx, ctx, [id], planned, now)).get(id) ?? [];
-    return { ...withStock(food, ledger, now), changes: await lastChanges(tx, ctx, ledger) };
+    return { ...withStock(food, ledger, now), changes: await lastChanges(tx, ctx, id, ledger) };
   });
 }
 
@@ -99,34 +100,55 @@ function withStock(food: WeighedFood, ledger: LedgerRow[], now: Date): PantryFoo
   };
 }
 
-async function lastChanges(tx: Transaction, ctx: MemberCtx, ledger: LedgerRow[]): Promise<PantryChange[]> {
-  const last = ledger.toSorted((a, b) => b.at.getTime() - a.at.getTime() || b.seq - a.seq).slice(0, MAX_CHANGES);
+async function lastChanges(tx: Transaction, ctx: MemberCtx, foodId: string, ledger: LedgerRow[]): Promise<PantryChange[]> {
+  const undos = await undosOf(tx, ctx, foodId, ledger);
+  const last = ledger.toSorted(newestFirst).slice(0, MAX_CHANGES);
   const meals = new Map((await mealsOf(tx, ctx, last.flatMap(({ mealId }) => mealId ?? []))).map((meal) => [meal.id, meal]));
-  const listed = await listedAmong(tx, ctx, last.flatMap(({ id }) => id ?? []));
-  const counting = new Set(countingOf(ledger));
   return last.map((row) => {
     const { id = null, at, mode, grams, state, reason, mealId } = row;
     const meal = meals.get(mealId ?? "");
     return {
       id, at: at.toISOString(), mode, grams, state, reason,
       meal: meal ? { date: meal.date, slot: meal.slot, title: meal.title } : null,
-      undo: undoOf(row, counting.has(row) || listed.has(id ?? "")),
+      undo: undos.get(row)!,
     };
   });
 }
 
-/** `matters`: the stock or the shopping list would be another one without the change. */
-function undoOf({ reason, mealId, grams, state }: LedgerRow, matters: boolean): Undo {
-  if (!matters) return "overtaken";
-  if (reason === "cooked") return mealId ? "cooked" : "mealDeleted";
-  return grams === null && state === null ? "switched" : "possible";
+const newestFirst = (a: LedgerRow, b: LedgerRow) => b.at.getTime() - a.at.getTime() || b.seq - a.seq;
+
+/** What the screen offers for each change, and `undoChange` allows. `ledger` is all that counts for the food. */
+async function undosOf(tx: Transaction, ctx: MemberCtx, foodId: string, ledger: LedgerRow[]): Promise<Map<LedgerRow, Undo>> {
+  const isVoided = and(eq(stockChange.householdId, ctx.householdId), eq(stockChange.foodId, foodId), isNotNull(stockChange.voidedAt));
+  const switches = switchesOf<LedgerRow>([...ledger, ...(await tx.select().from(stockChange).where(isVoided))]);
+  const rows = ledger.toSorted(newestFirst);
+  const lastSwitch = rows.findIndex((row) => switches.has(row));
+  const lists = await listsOf(tx, ctx, ledger.flatMap(({ id }) => id ?? []));
+  const counting = new Set(countingOf(ledger));
+  return new Map(
+    rows.map((row, index) => {
+      if (switches.has(row)) return [row, "switched"];
+      if (lastSwitch >= 0 && index > lastSwitch) return [row, "beforeSwitch"];
+      return [row, undoOf(row, counting.has(row), lists.get(row.id ?? ""))];
+    }),
+  );
 }
 
-/** Those of these changes that an item of a shopping list has written. It is open again without them. */
-async function listedAmong(tx: Transaction, ctx: MemberCtx, changeIds: string[]): Promise<Set<string | null>> {
-  const isAmong = and(eq(shoppingItem.householdId, ctx.householdId), inArray(shoppingItem.stockChangeId, changeIds));
-  const items = await tx.select({ id: shoppingItem.stockChangeId }).from(shoppingItem).where(isAmong);
-  return new Set(items.map(({ id }) => id));
+function undoOf({ reason, mealId }: LedgerRow, isCounting: boolean, list: "open" | "closed" | undefined): Undo {
+  // Without a purchase, its item on the open list would be another one, whatever the stock is.
+  if (!isCounting && list !== "open") return "overtaken";
+  if (reason === "cooked") return mealId ? "cooked" : "mealDeleted";
+  return list === "closed" ? "closedList" : "possible";
+}
+
+/** For the changes that an item of a shopping list has written, whether that list is still open. */
+async function listsOf(tx: Transaction, ctx: MemberCtx, changeIds: string[]): Promise<Map<string, "open" | "closed">> {
+  const items = await tx
+    .select({ changeId: shoppingItem.stockChangeId, closedAt: shoppingList.closedAt })
+    .from(shoppingItem)
+    .innerJoin(shoppingList, eq(shoppingList.id, shoppingItem.listId))
+    .where(and(eq(shoppingItem.householdId, ctx.householdId), inArray(shoppingItem.stockChangeId, changeIds)));
+  return new Map(items.map(({ changeId, closedAt }) => [changeId!, closedAt ? "closed" : "open"]));
 }
 
 const amountInput = z.object({ foodId: idInput, grams: gramsInput, seen: z.number().min(0) });
@@ -147,12 +169,22 @@ export async function checkAmount(ctx: MemberCtx, amount: z.input<typeof amountI
   });
 }
 
-/** `voidChange` for a person, who has to learn if the change is already gone. Then it is a `ConflictError`. */
+/**
+ * `voidChange` for a person, who has to learn if there is nothing to take back any more, as the change is gone
+ * or no longer matters. Then it is a `ConflictError`, and `getPantryFood` says why.
+ */
 export async function undoChange(ctx: MemberCtx, changeId: string): Promise<void> {
-  const isOwn = and(eq(stockChange.id, idInput.parse(changeId)), eq(stockChange.householdId, ctx.householdId));
+  const id = idInput.parse(changeId);
   await changeList(ctx, async (tx) => {
-    const [found] = await tx.select({ voidedAt: stockChange.voidedAt }).from(stockChange).where(isOwn);
-    if (found?.voidedAt) throw new ConflictError();
-    await voidChange(ctx, changeId, tx);
+    const isOwn = and(eq(stockChange.id, id), eq(stockChange.householdId, ctx.householdId));
+    const [found] = await tx.select({ foodId: stockChange.foodId }).from(stockChange).where(isOwn);
+    if (!found) throw new NotFoundError();
+    await lockFoods(tx, ctx, [found.foodId]);
+    // Meals that are not settled yet only take away, which makes no difference here.
+    const ledger = (await ledgersOf(tx, ctx, [found.foodId], [], new Date())).get(found.foodId) ?? [];
+    const undo = [...(await undosOf(tx, ctx, found.foodId, ledger))].find(([row]) => row.id === id)?.[1];
+    // Of what a meal has used, `voidChange` says itself why it stays.
+    if (undo !== "possible" && undo !== "cooked" && undo !== "mealDeleted") throw new ConflictError();
+    await voidChange(ctx, id, tx);
   });
 }

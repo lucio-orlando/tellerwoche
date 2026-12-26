@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SECTIONS, type Section, type Tracking } from "@/domain/food";
-import { countingOf, currentStock, saidWithout, type StockChange } from "@/domain/stock";
+import { countingOf, currentStock, saidWithout, type StockChange, switchesOf } from "@/domain/stock";
 import { seeded } from "./seeded";
 
 const RICE = { section: "vorrat", tracking: "amount" } as const;
@@ -34,6 +34,22 @@ describe("what the stock is made of", () => {
   test("goes back to the beginning without a check, and leaves out what was taken back", () => {
     expect(countingOf([bought, voided(checked), old, cooked])).toEqual([old, cooked, bought]);
     expect(countingOf([])).toEqual([]);
+  });
+});
+
+describe("switching the tracking", () => {
+  const have = () => change({ state: "have" });
+
+  test("is told from a check by what comes before it, also if that was taken back", () => {
+    const [amount, toSimple, checked, toAmount, again, back] = [set(500), have(), have(), change({}), set(300, { at: NOW }), have()];
+    const rows = [amount, toSimple, checked, toAmount, again, back];
+    expect([...switchesOf(rows.toReversed())]).toEqual([toSimple, toAmount, back]);
+    expect([...switchesOf([voided(amount), toSimple, checked])]).toHaveLength(1);
+  });
+
+  test("is neither a purchase nor a first check, nor a check after a meal of earlier days", () => {
+    expect(switchesOf([have(), change({ state: "have", reason: "bought" }), cook(200, { at: daysAgo(-1) })]).size).toBe(0);
+    expect(switchesOf([change({}), cook(200), have()]).size).toBe(1);
   });
 });
 

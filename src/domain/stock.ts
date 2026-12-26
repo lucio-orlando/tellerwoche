@@ -125,6 +125,23 @@ export function countingOf<T extends LedgerEntry>(changes: readonly T[]): T[] {
   return rows.slice(Math.max(0, rows.findLastIndex(({ mode }) => mode === "set")));
 }
 
+/**
+ * The rows that switched how the food is tracked. One from an amount to simple also says whether something was
+ * there, and so looks like a check. It is told by what comes before it, also if that is voided, as nobody can
+ * say a state while amounts are tracked.
+ */
+export function switchesOf<T extends LedgerEntry>(changes: readonly T[]): Set<T> {
+  const switches = new Set<T>();
+  let wasAmount = false;
+  // Meals only take away, whatever is tracked by then.
+  for (const change of changes.filter(({ reason }) => reason !== "cooked").sort(compare)) {
+    const isAmount = change.grams !== null;
+    if (!isAmount && (change.state === null || (wasAmount && change.reason === "check"))) switches.add(change);
+    wasAmount = isAmount;
+  }
+  return switches;
+}
+
 /** Doubtful stock counts as nothing. */
 export const knownGrams = ({ grams, doubtful }: Pick<Stock, "grams" | "doubtful">): number => (doubtful ? 0 : grams);
 
