@@ -20,7 +20,7 @@ const FRYING = new RegExp(
   String.raw`frit+ier|frit+eu|fritur|ausback|rausback|schwimmend|brat|pfanne|fry|fried|sofre|(?:^| )(?:frei[rd]|frit[ao]s?(?: |$)|wok|fondu|skillet|sarten)|(?<!(?:^| )el)(?:^| )pan(?: |$)`,
 );
 /** Rice for that was cooked before. What only goes into a pan or a wok can be dry. */
-const FRIED = /(?:^| )(?:(?:zum|z) braten|for frying|para freir)(?: |$)/;
+const FRIED = /(?:^| )(?:(?:zum|z) braten|for (?:pan )?frying|to (?:pan )?fry|para freir)(?: |$)/;
 /** "200 g butter, plus extra for the pan": the amount is about the rest. */
 const MORE = /(?:^| )(?:plus|more|mehr|etwas|mas|extra(?! (?:virgin|virgen|vergine|nativ)))(?: |$)/;
 

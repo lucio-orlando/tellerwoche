@@ -373,6 +373,10 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
   ["200 g quinoa, toasted in a pan", [200, "g", "Quinoa"], "200 g Quinoa", "ask"],
   ["200 g Linsen für den Bratling", [200, "g", "Linsen"], "200 g Linsen", "ask"],
   ["300 g rice for frying", [300, "g", "Reis"], "300 g Reis, gekocht", "ask"],
+  ["300 g rice for pan frying", [300, "g", "Reis"], "300 g Reis, gekocht", "ask"],
+  ["300 g rice for pan-frying", [300, "g", "Reis"], "300 g Reis, gekocht", "ask"],
+  ["300 g rice to fry", [300, "g", "Reis"], "300 g Reis, gekocht", "ask"],
+  ["300 g rice, add to frying pan", [300, "g", "Reis"], "300 g Reis", "ask"],
   ["300 g de arroz para freír", [300, "g", "Reis"], "300 g Reis, gekocht", "ask"],
   ["200 g Reis, plus etwas Öl zum Braten", [200, "g", "Reis"], "200 g Reis", "ask"],
   // "Sieben" is also what is done with flour.
