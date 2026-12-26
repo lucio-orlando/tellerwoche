@@ -1,10 +1,11 @@
 import type { ComponentProps } from "react";
 
+/** Forced colours take the surface of a button away, and only a border is left to show it. */
 const VARIANTS = {
-  primary: "bg-enamel text-on-enamel hover:bg-enamel-strong",
+  primary: "forced-colors:border-2 bg-enamel text-on-enamel hover:bg-enamel-strong",
   secondary: "border-2 border-enamel text-enamel hover:bg-enamel-soft",
   /** Only inside a question. What opens it on an ordinary page is `dangerQuiet`. */
-  danger: "bg-danger text-on-danger hover:bg-danger-strong",
+  danger: "forced-colors:border-2 bg-danger text-on-danger hover:bg-danger-strong",
   dangerQuiet: "border-2 border-danger text-danger hover:bg-danger-soft",
 };
 
