@@ -59,6 +59,7 @@ describe("an amount", () => {
 
   test("below zero shows 0 and is doubtful", () => {
     expect(currentStock([set(100), cook(200)], RICE, NOW)).toMatchObject({ grams: 0, doubtful: true });
+    expect(currentStock([set(100), cook(100.01)], RICE, NOW)).toMatchObject({ grams: 0, doubtful: true });
     expect(currentStock([set(100), cook(100)], RICE, NOW)).toMatchObject({ grams: 0, doubtful: false });
   });
 

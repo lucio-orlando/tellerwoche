@@ -80,6 +80,10 @@ test("a camera that stands still for a while is no proof that the package was go
   expect(counted([...held, ["", 200], ...again])).toEqual(["a 100"]);
   expect(counted([...held, ["", 200], ["", 5200], ...again])).toEqual(["a 100"]);
   expect(counted([...held, ["", 5200], ["", 5300], ...again])).toEqual(["a 100"]);
+  // Two stalls count for half a second each.
+  const twice: Frame[] = [["", 200], ["", 3000], ["", 6000], ["", 6400]];
+  expect(counted([...held, ...twice, ...again])).toEqual(["a 100"]);
+  expect(counted([...held, ...twice, ["", 6500], ...again])).toEqual(["a 100", "a 8100"]);
 });
 
 test("a very slow phone still notices that the package is gone", () => {
