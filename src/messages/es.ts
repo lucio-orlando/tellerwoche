@@ -568,5 +568,8 @@ export const es: Messages = {
     leftoverTooEarly: "Las sobras solo se pueden planificar a partir del día en que se cocina el plato.",
     hasLeftovers: "Mientras tanto se han planificado sobras de este plato. Échale otro vistazo antes de cambiarlo o eliminarlo.",
     mealSettled: "Esta comida ya se ha cocinado o cancelado y no se puede cambiar.",
+    listFull: "En la lista ya hay 200 artículos añadidos a mano. Borra primero uno que ya no necesites.",
+    invalidEndDate: "Elige un día a partir de hoy, no antes del inicio de la lista y como máximo 8 semanas después.",
+    invalidText: "Escribe algo, como máximo 200 caracteres.",
   },
 };

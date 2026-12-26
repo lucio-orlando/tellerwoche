@@ -558,5 +558,8 @@ export const en: Messages = {
     leftoverTooEarly: "Leftovers can only be planned from the day the dish is cooked.",
     hasLeftovers: "Leftovers of this dish have been planned in the meantime. Have another look before you replace or delete it.",
     mealSettled: "This meal has already been cooked or skipped and can’t be changed any more.",
+    listFull: "There are already 200 items of your own on the list. Delete one you no longer need first.",
+    invalidEndDate: "Choose a day from today on, not before the list starts and at most 8 weeks ahead.",
+    invalidText: "Write something, at most 200 characters.",
   },
 };

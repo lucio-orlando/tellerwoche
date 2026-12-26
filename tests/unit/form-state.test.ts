@@ -6,6 +6,7 @@ import { LOCALES } from "@/i18n/locale";
 import { LeftoverMovedError } from "@/server/dishes";
 import { ConflictError } from "@/server/errors";
 import { HasLeftoversError, MealSettledError } from "@/server/plan";
+import { ListFullError } from "@/server/shopping-ops";
 import { MealDeletedError } from "@/server/stock";
 
 test.each([
@@ -71,6 +72,8 @@ test.each([
   ["servings", "invalidServings"],
   ["steps", "tooManySteps"],
   ["ingredientLines", "tooManyIngredients"],
+  ["endDate", "invalidEndDate"],
+  ["text", "invalidText"],
 ])("a wrong %s has its own sentence", async (field, error) => {
   const state = await answer(async () => {
     z.object({ [field]: z.int() }).parse({});
@@ -89,6 +92,7 @@ test.each([
   // There is nothing to save again, as with other conflicts, or nothing to set back any more.
   [new LeftoverMovedError(), "leftoverMoved"],
   [new MealDeletedError(), "mealDeleted"],
-])("a meal that cannot be changed has a text of its own: %s", (error, code) => {
+  [new ListFullError(), "listFull"],
+])("what cannot be changed has a text of its own: %s", (error, code) => {
   expect(errorCodeOf(error)).toBe(code);
 });

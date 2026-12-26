@@ -578,6 +578,9 @@ export const deCH = {
     leftoverTooEarly: "Ein Rest lässt sich erst ab dem Tag planen, an dem das Gericht gekocht wird.",
     hasLeftovers: "Von diesem Gericht ist inzwischen ein Rest geplant. Schau nochmals hin, bevor du es ersetzt oder löschst.",
     mealSettled: "Diese Mahlzeit ist schon gekocht oder ausgefallen und lässt sich nicht mehr ändern.",
+    listFull: "Auf der Liste stehen schon 200 eigene Einträge. Lösche zuerst einen, den du nicht mehr brauchst.",
+    invalidEndDate: "Wähle einen Tag ab heute und ab Beginn der Liste, höchstens 8 Wochen voraus.",
+    invalidText: "Schreib etwas hin, höchstens 200 Zeichen.",
   },
 };
 

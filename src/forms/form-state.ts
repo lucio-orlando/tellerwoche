@@ -13,6 +13,7 @@ import {
   HasLeftoversError, LeftoverTooEarlyError, MealSettledError, NoServingsError, NotEnoughLeftError, RecipeArchivedError,
 } from "@/server/plan";
 import { RateLimitedError } from "@/server/rate-limit";
+import { ListFullError } from "@/server/shopping-ops";
 import { MealDeletedError } from "@/server/stock";
 import { TwoFactorStateError } from "@/server/two-factor";
 
@@ -44,10 +45,13 @@ const INPUT_ERRORS: Record<string, ErrorCode> = {
   ingredientLines: "tooManyIngredients",
   quantity: "invalidAmount",
   grams: "invalidWeight",
+  endDate: "invalidEndDate",
+  text: "invalidText",
 };
 /** Of these, the error itself knows the fields. */
 const WITH_FIELDS = new Set<ErrorCode>([
   "invalidGoals", "invalidNutrients", "invalidServings", "tooManySteps", "tooManyIngredients", "invalidAmount", "invalidWeight",
+  "invalidEndDate", "invalidText",
 ]);
 
 export function text(form: FormData, name: string): string {
@@ -112,6 +116,7 @@ export function errorCodeOf(error: unknown): ErrorCode {
   if (error instanceof LeftoverMovedError) return "leftoverMoved";
   if (error instanceof MealDeletedError) return "mealDeleted";
   if (error instanceof ConflictError) return "conflict";
+  if (error instanceof ListFullError) return "listFull";
   if (error instanceof ImportRunningError) return "importRunning";
   if (error instanceof HasLeftoversError) return "hasLeftovers";
   if (error instanceof LeftoverTooEarlyError) return "leftoverTooEarly";
