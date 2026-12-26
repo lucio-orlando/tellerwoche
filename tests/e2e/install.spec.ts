@@ -83,3 +83,9 @@ test("whoever is signed in stays so when the app is closed and started from the 
   await expect(app.getByRole("navigation", { name: messages["de-CH"].navigation.label })).toBeVisible();
   await later.close();
 });
+
+test("the browser may keep the icons, also those of somebody who is signed out", async ({ request }) => {
+  for (const path of ["/favicon.ico", "/icon.svg", "/apple-icon.png"]) {
+    expect((await request.get(path)).headers()["cache-control"], path).not.toContain("no-store");
+  }
+});

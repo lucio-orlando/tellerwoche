@@ -11,7 +11,9 @@ import { refreshSession, verifyAccessToken } from "@/server/session";
 
 // Also runs for server actions, which are POST requests to their page. Everybody may see the icons. Everything
 // that can be a page has to be in here, or its scripts would lack the nonce.
-export const config = { matcher: ["/((?!_next/static/|icons/|api/health$).*)"] };
+export const config = {
+  matcher: ["/((?!_next/static/|icons/[\\w-]+\\.png$|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$|api/health$).*)"],
+};
 
 // These set or need no session. Renewing one here could overwrite the cookies of a new login.
 const PUBLIC = /^\/(login|setup|einladung|passwort)(\/|$)/;
