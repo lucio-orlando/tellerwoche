@@ -39,6 +39,8 @@ export function readAmount(typed: string): Quantity | undefined {
 
 export type Amount = { quantity: Quantity; unit: Unit | null };
 
+type Counted = { count: NonNullable<Quantity>; written: Amount };
+
 export type ReadLine = Amount & {
   /** What the line calls its food, with all other words that matter. */
   name: string;
@@ -61,7 +63,9 @@ export type ReadLine = Amount & {
   /** Whether the line speaks of a drained weight. Only "drained" can be what to do with the can. */
   isDrained: boolean;
   /** Several pieces with a weight, as in "4 Pouletbrüstchen (600 g)". It can be that of all of them, or of each. */
-  pieces: { count: NonNullable<Quantity>; written: Amount } | null;
+  pieces: Counted | null;
+  /** The same for several cans with one drained weight: "2 Dosen (Abtropfgewicht 480 g)". */
+  drainedCans: Counted | null;
   /** What can turn the food or its amount into something else. That depends on the food, see doubts.ts. */
   purpose: Purpose | null;
   state: State | null;
@@ -92,8 +96,10 @@ export function readLine(originalLine: string): ReadLine {
   const first = found[0] && partOf(found[0]);
   const { quantity, unit } = meant ?? first ?? NOTHING;
   const isDrained = SAYS_DRAINED_WEIGHT.test(text);
-  const content = (isRead ? drainedOf(joined, isDrained) : null) ?? (meant ? contentOf(joined, meant) : null);
-  const can = content && { isDrained, ...content, isSmall: saysSmall(line) };
+  const isSmall = saysSmall(line);
+  const drained = isRead ? drainedOf(joined, isDrained) : null;
+  const content = drained && isOfOneCan(joined, drained) ? drained : meant ? contentOf(joined, meant) : null;
+  const can = content && { isDrained, ...content, isSmall };
   return {
     quantity, unit,
     name: name.replace(JOINED_TYPE, "Typ $1"),
@@ -107,6 +113,7 @@ export function readLine(originalLine: string): ReadLine {
     can,
     isDrained,
     pieces: isRead && !meant ? piecesIn(joined) : null,
+    drainedCans: drained?.isDrained && !can && !isSmall ? { count: drained.count, written: drained.each } : null,
     purpose: purposeOf(readAddition(line).own),
     state: stateOf(line),
   };
@@ -184,11 +191,14 @@ function allOf(found: Found): Amount[] {
 function joinSame(found: Found[]): Found[] {
   return found.reduce<Found[]>((joined, amount) => {
     const last = joined.at(-1);
-    if (!last || !isAttached(amount) || !weighSame(last, amount)) return [...joined, amount];
+    if (!last || !isAttached(amount)) return [...joined, amount];
+    // In "2 x 400g/14oz tins", the second is the size of one.
+    const isEachSame = last.count !== null && weighSame({ ...last, count: null }, amount);
+    if (!isEachSame && !weighSame(last, amount)) return [...joined, amount];
     // Rather what the line says itself than what we converted.
     const isConverted = last.measure?.unit && last.measure.factor !== 1;
     const kept = isConverted ? amount : last;
-    return [...joined.slice(0, -1), { ...kept, before: last.before, after: amount.after }];
+    return [...joined.slice(0, -1), { ...kept, count: isEachSame ? last.count : kept.count, before: last.before, after: amount.after }];
   }, []);
 }
 
@@ -252,7 +262,7 @@ function countCans(found: Found[]): Quantity {
   return container.count ?? (container === found[0] ? ONE : found[0]!.each);
 }
 
-/** The drained weight of one can, alone or beside the one with the liquid: "400 g, Abtropfgewicht 240 g". */
+/** The drained weight, alone or beside the one with the liquid: "400 g, Abtropfgewicht 240 g". */
 function drainedOf(found: Found[], isNamed: boolean): Content | null {
   const count = countCans(found);
   const weights = found.filter(isWeight);
@@ -260,11 +270,13 @@ function drainedOf(found: Found[], isNamed: boolean): Content | null {
   const [whole, ...more] = weights.filter((weight) => weight !== drained);
   if (!count || !drained || others.length > 0 || more.length > 0) return null;
   if (whole && weightOf(whole)!.min <= weightOf(drained)!.max) return null;
-  // Of several cans, it can be the weight of all of them.
-  const isOfOne = count.max === 1 || weights.some((weight) => isEach(weight) || isBeforeContainer(weight));
   // "400 g abgetropft" alone can also be what to do with a can of 400 g.
-  return isOfOne ? { count, each: partOf(drained)!, isDrained: whole !== undefined || isNamed } : null;
+  return { count, each: partOf(drained)!, isDrained: whole !== undefined || isNamed };
 }
+
+/** Of several cans, it can be the weight of all of them. */
+const isOfOneCan = (found: Found[], { count }: Content) =>
+  count.max === 1 || found.some((amount) => isWeight(amount) && (isEach(amount) || isBeforeContainer(amount)));
 
 const isEach = ({ before, after }: Found) => EACH_BEFORE.test(before) || EACH_AFTER.test(after);
 const isDrained = ({ before, after }: Found) => DRAINED_BEFORE.test(before) || DRAINED_AFTER.test(after);

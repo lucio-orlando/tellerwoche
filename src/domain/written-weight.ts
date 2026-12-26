@@ -28,6 +28,7 @@ export type WrittenWeight = Amount & {
  */
 export function weighWritten(line: ReadLine, food: Weighable = { portions: [], canContent: null }): WrittenWeight | null {
   if (line.can) return weighCans(line, line.can, food);
+  if (line.drainedCans) return weighDrainedCans(line.drainedCans, food);
   if (line.isCanned && food.canContent === "drained") return weighFromCan(line, food.portions);
   return line.pieces && weighPieces(line.pieces, food.portions);
 }
@@ -43,19 +44,28 @@ function weighCans(line: ReadLine, { count, each, isSmall, isDrained }: Can, { p
   const usual = usualGrams("dose", portions);
   if (usual === undefined) return open;
   const written = gramsOf(each, portions);
-  const isCloseTo = (grams: number, tolerance: number) => Math.abs(written / grams - 1) < tolerance;
-  if (isFull) return [1, 1 / 2, 2].some((size) => isCloseTo(usual * size, TOLERANCE)) ? sure : open;
+  if (isFull) return [1, 1 / 2, 2].some((size) => isCloseTo(written, usual * size, TOLERANCE)) ? sure : open;
   // A small can may weigh as much with its liquid. So may one that is not called the drained weight.
-  if (isCloseTo(usual, DRAINED_TOLERANCE) && !isSmall) return isDrained ? sure : open;
+  if (isCloseTo(written, usual, DRAINED_TOLERANCE) && !isSmall) return isDrained ? sure : open;
   if (canContent === null || isDrained) return open;
   return { quantity: scaled(count, withoutLiquid(written, usual)), unit: "g", isSure: false, includesLiquid: true };
+}
+
+/** "2 Dosen (Abtropfgewicht 480 g)" weigh that together if one of them usually weighs half of it. */
+function weighDrainedCans({ count, written }: NonNullable<ReadLine["drainedCans"]>, { portions, canContent }: Weighable): WrittenWeight | null {
+  const usual = usualGrams("dose", portions);
+  if (canContent !== "drained" || usual === undefined) return null;
+  const grams = gramsOf(written, portions);
+  if (isCloseTo(grams / averageOf(count), usual, DRAINED_TOLERANCE)) return { ...written, isSure: true, includesLiquid: false };
+  if (!isCloseTo(grams, usual, DRAINED_TOLERANCE)) return null;
+  return { quantity: scaled(count, grams), unit: "g", isSure: false, includesLiquid: false };
 }
 
 /** "400 g canned chickpeas" can be the weight of one can too. */
 function weighFromCan({ quantity, unit, isClear, isDrained }: ReadLine, portions: Portion[]): WrittenWeight | null {
   if (!isClear || !quantity || !isWeightUnit(unit)) return null;
   const usual = usualGrams("dose", portions);
-  const isUsual = usual !== undefined && Math.abs(gramsOf({ quantity, unit }, portions) / usual - 1) < DRAINED_TOLERANCE;
+  const isUsual = usual !== undefined && isCloseTo(gramsOf({ quantity, unit }, portions), usual, DRAINED_TOLERANCE);
   return { quantity, unit, isSure: isDrained && isUsual, includesLiquid: false };
 }
 
@@ -70,11 +80,13 @@ function weighPieces({ count, written }: NonNullable<ReadLine["pieces"]>, portio
   const usual = usualGrams("stueck", portions);
   const grams = gramsOf(written, portions);
   const isUsual = (piece: number) => usual !== undefined && piece < usual * 1.6 && piece > usual / 1.6;
-  const [canBeAll, canBeEach] = [isUsual(grams / ((count.min + count.max) / 2)), isUsual(grams)];
+  const [canBeAll, canBeEach] = [isUsual(grams / averageOf(count)), isUsual(grams)];
   if (canBeEach && !canBeAll) return { quantity: scaled(count, grams), unit: "g", isSure: false, includesLiquid: false };
   return { ...written, isSure: canBeAll && !canBeEach, includesLiquid: false };
 }
 
+const averageOf = ({ min, max }: NonNullable<Quantity>) => (min + max) / 2;
+const isCloseTo = (grams: number, usual: number, tolerance: number) => Math.abs(grams / usual - 1) < tolerance;
 const usualGrams = (unit: Unit, portions: Portion[]) => portions.find((portion) => portion.unit === unit)?.grams;
 
 /** Without a density, a millilitre is close enough to a gram. */

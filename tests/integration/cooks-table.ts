@@ -89,7 +89,7 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
   ["1 Dose Thon in Öl (155 g, ATG 110 g)", [1, "dose", "Thon in Öl"], "110 g Thon in Öl", "sure"],
   ["2 Dosen Thon in Öl à 155 g (Abtropfgewicht je 112 g)", [2, "dose", "Thon in Öl"], "224 g Thon in Öl", "sure"],
   ["1 Dose Thon in Öl (200 g, Abtropfgewicht 150 g)", [1, "dose", "Thon in Öl"], "150 g Thon in Öl", "ask"],
-  ["2 Dosen Thon in Öl (310 g, Abtropfgewicht 220 g)", [2, "dose", "Thon in Öl"], "2 dose Thon in Öl", "ask"],
+  ["2 Dosen Thon in Öl (310 g, Abtropfgewicht 220 g)", [2, "dose", "Thon in Öl"], "220 g Thon in Öl", "sure"],
   ["1 Dose Zuckermais (285 g Abtropfgewicht)", [1, "dose", "Zuckermais"], "285 g Zuckermais (Konserve)", "sure"],
   ["1 Dose Zuckermais (285 g), Abtropfgewicht", [1, "dose", "Zuckermais"], "285 g Zuckermais (Konserve)", "sure"],
   ["1 Dose Zuckermais (285 g abgetropft gewogen)", [1, "dose", "Zuckermais"], "285 g Zuckermais (Konserve)", "sure"],
@@ -477,6 +477,9 @@ export const KNOWN_TABLE: [answered: string, food: string, line: string, ai: Rea
   ["400 g Spaghetti", "Teigwaren", "400 g kalte Spaghetti", [400, "g", "Spaghetti"], "400 g Teigwaren, gekocht", "ask"],
   ["400 g Spaghetti", "Teigwaren", "400 g Spaghetti", [400, "g", "Spaghetti"], "400 g Teigwaren", "sure"],
   ["300 g kalter Reis", "Reis, gekocht", "500 g kalter Reis", [500, "g", "Reis"], "500 g Reis, gekocht", "sure"],
+  ["1 Dose Kichererbsen", "Kichererbsen, gekocht", "2 Dosen Kichererbsen (Abtropfgewicht 480 g)", [2, "dose", "Kichererbsen"], "480 g Kichererbsen, gekocht", "sure"],
+  ["1 can chickpeas", "Kichererbsen, gekocht", "2 x 400g/14oz tins chickpeas, drained", [2, "dose", "Kichererbsen"], "500 g Kichererbsen, gekocht", "ask"],
+  ["1 can chickpeas", "Kichererbsen, gekocht", "2 x 400g/14oz tins chickpeas, drained", [null, null, null], "500 g Kichererbsen, gekocht", "ask"],
   // Somebody has said what is meant, although the food is also eaten cooked.
   ["500 g gekochte Kartoffeln", "Kartoffel", "800 g gekochte Kartoffeln", [800, "g", "Kartoffel"], "800 g Kartoffel", "sure"],
   ["2 Eier, hart gekocht", "Ei", "3 Eier, hart gekocht", [3, null, "Ei"], "3 Ei", "sure"],
