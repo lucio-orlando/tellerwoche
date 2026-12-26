@@ -45,11 +45,17 @@ describe("the servings", () => {
     ["a bare number", "4"],
     ["people who cooked it", "8 Personen haben das gekocht"],
     ["comments", "12 Kommentare\n5 Sterne"],
+    ["too much for some", "Für 2 Personen zu viel"],
+    ["enough for some", "War für 6 Personen mehr als genug, sehr fein!"],
+    ["too little for some", "Für 4 Portionen viel zu wenig"],
+    ["too much for some, in English", "Way too much, for 2 people it was too much"],
+    ["too much for some, in Spanish", "Para 2 personas es demasiado"],
     ["a time", "Zubereitungszeit: 35 Minuten"],
   ])("are not %s", (_name, intro) => expect(servingsOf(intro)).toBeNull());
 
   test.each([
     ["Für 4 Personen", 4], ["Portionen: 6", 6], ["Serves 4", 4], ["Rezept für 4 Personen, ganz einfach.", 4], ["4 raciones", 4],
+    ["Für 4 Personen. Nicht zu viel Salz nehmen!", 4],
   ])("are read in %j", (intro, count) => expect(servingsOf(intro)).toBe(count));
 
   test("stand best in the heading of the ingredients", () => {

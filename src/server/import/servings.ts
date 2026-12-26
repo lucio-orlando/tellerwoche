@@ -53,8 +53,10 @@ const STATED = new RegExp(
   String.raw`^(?:(?:${LEADS})[ .:(]+)*(?:(?:${FOR}|(?:${PERSONS})\p{L}*)[ :]+(?:ca\.? )?${NUMBERS}(?:${PEOPLE})?|${NUMBERS}${PEOPLE})[ .:)]*$`,
   "iu",
 );
+/** As in the comment "Für 2 Personen zu viel". */
+const JUDGED = String.raw`[^.,;:!?]{0,40}?(?<!\p{L})(?:zu ?(?:viel|wenig|gross|klein|knapp)|genug|too (?:much|little|big|small)|enough|plenty|demasiad\p{L}|(?:muy|más bien) poc[oa]|suficiente|de sobra)`;
 /** "8 Personen haben das gekocht" says something else, but nobody cooks "für 4 Personen" by chance. */
-const FOR_PEOPLE = new RegExp(String.raw`(?<!\p{L})(?:${FOR}) (?:ca\.? )?${NUMBERS}${PEOPLE}`, "giu");
+const FOR_PEOPLE = new RegExp(String.raw`(?<!\p{L})(?:${FOR}) (?:ca\.? )?${NUMBERS}${PEOPLE}(?!\p{L}|${JUDGED})`, "giu");
 
 /** All servings that a text states, line by line. A number alone is as likely a rating or a time. */
 export function statedServings(lines: string[]): number[] {
