@@ -31,7 +31,11 @@ export function needsOf(
   regular: readonly RegularFood[],
   { endDate, now }: { endDate: string; now: Date },
 ): Needs {
-  const ahead = planned.filter((line) => line.date <= endDate && !isOver(line, now));
+  return addUp(planned.filter((line) => line.date <= endDate && !isOver(line, now)), regular);
+}
+
+/** What these lines need together, whenever they are planned. */
+export function addUp(ahead: readonly PlannedLine[], regular: readonly RegularFood[] = []): Needs {
   const counted = ahead.filter(canBeCounted);
   const usual = new Map(regular.map(({ usualGrams, ...food }) => [food.id, { food, usualGrams }]));
   const foods = new Map([...counted, ...usual.values()].map(({ food }) => [food.id, food]));
