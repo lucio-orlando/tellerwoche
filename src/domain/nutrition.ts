@@ -1,3 +1,5 @@
+import { isAmount } from "./units";
+
 /** Energy in kcal, everything else in grams. */
 export type Macros = { kcal: number; protein: number; fat: number; carbs: number };
 
@@ -15,7 +17,7 @@ export function sumLines(lines: Line[]): Total {
 }
 
 function totalOf({ grams, per100g }: Line): Total {
-  if (grams === null || per100g === null) return { ...NOTHING, missing: 1 };
+  if (grams === null || !isAmount(grams) || per100g === null) return { ...NOTHING, missing: 1 };
   return { macros: times(per100g, grams / 100), missing: 0 };
 }
 

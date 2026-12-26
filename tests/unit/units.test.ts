@@ -44,6 +44,13 @@ test("without an amount or a known weight there is no answer", () => {
   for (const unit of ["ml", "dl", "l", "el", "tl"] as const) expect(toGrams(exactly(1), unit, [])).toBeNull();
 });
 
+test("an impossible amount has no weight", () => {
+  for (const amount of [-1, Number.NaN, Infinity]) {
+    expect(toGrams(exactly(amount), "g", [])).toBeNull();
+    expect(toGrams({ min: 1, max: amount }, "el", OIL)).toBeNull();
+  }
+});
+
 test("an amount of zero is known", () => {
   expect(toGrams(exactly(0), "g", [])).toBe(0);
 });

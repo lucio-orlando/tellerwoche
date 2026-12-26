@@ -28,6 +28,11 @@ test("lines to taste and ignored lines count as nothing, even with a food and a 
   ).toEqual({ macros: NOTHING, missing: 0 });
 });
 
+test("an impossible weight is missing and does not spoil the others", () => {
+  const lines = [-5, Number.NaN, Infinity, 100].map((grams): Line => ({ status: "ok", grams, per100g: POULET }));
+  expect(sumLines(lines)).toEqual({ macros: POULET, missing: 3 });
+});
+
 test("a food without calories is complete", () => {
   expect(sumLines([{ status: "ok", grams: 500, per100g: NOTHING }])).toEqual({ macros: NOTHING, missing: 0 });
 });

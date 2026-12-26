@@ -14,12 +14,15 @@ export const GRAMS: Partial<Record<Unit, number>> = { g: 1, kg: 1000 };
 export const MILLILITRES: Partial<Record<Unit, number>> = { ml: 1, dl: 100, l: 1000, el: 15, tl: 5 };
 const PINCH_GRAMS = 0.5;
 
-/** Null if the food's portions do not tell the weight. A range counts with its middle. */
+/** Null if the food's portions do not tell the weight, or the amount is impossible. A range counts with its middle. */
 export function toGrams(quantity: Quantity, unit: Unit | null, portions: Portion[]): number | null {
   // "2 Zwiebeln" has no unit and means pieces.
-  const grams = quantity && gramsOf(unit ?? "stueck", portions);
-  return quantity && grams !== null ? ((quantity.min + quantity.max) / 2) * grams : null;
+  const each = quantity && gramsOf(unit ?? "stueck", portions);
+  if (!quantity || each === null || !isAmount(quantity.min) || !isAmount(quantity.max)) return null;
+  return ((quantity.min + quantity.max) / 2) * each;
 }
+
+export const isAmount = (amount: number) => Number.isFinite(amount) && amount >= 0;
 
 function gramsOf(unit: Unit, portions: Portion[]): number | null {
   const known = (wanted: Unit) => portions.find((portion) => portion.unit === wanted)?.grams;
