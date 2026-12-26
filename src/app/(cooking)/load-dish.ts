@@ -1,0 +1,86 @@
+import { mentionsAmounts, type WrittenLine } from "@/domain/cooking";
+import { isSameAmount, readLine } from "@/domain/ingredient-line";
+import type { I18n } from "@/i18n/client";
+import type { MemberCtx } from "@/server/ctx";
+import { NotFoundError } from "@/server/errors";
+import { idInput } from "@/server/ids";
+import { findMeal } from "@/server/meal-choices";
+import { listEveryone } from "@/server/people";
+import { getRecipe, type IngredientView } from "@/server/recipes";
+import { nameOf, whenText } from "../(app)/plan/texts";
+
+// What the browser gets for cooking: no values and no goals, only what everybody sees in the week.
+
+export type DishLine = WrittenLine & { id: string; text: string; food: string | null };
+export type Dish = {
+  recipeId: string;
+  title: string;
+  /** All amounts are for this many. Null if the recipe does not say. */
+  servings: number | null;
+  lines: DishLine[];
+  /** `hasAmounts` if the text names amounts, which nobody converts. */
+  steps: { text: string; hasAmounts: boolean }[];
+};
+export type MealToCook = {
+  id: string;
+  version: number;
+  isCooked: boolean;
+  usedStock: boolean;
+  date: string;
+  /** Such as "Mittwoch, Abendessen". */
+  when: string;
+  servings: number;
+  /** Shares are basis points of the dish. */
+  eaters: { id: string; name: string; share: number }[];
+  guests: number;
+  /** For all guests together. */
+  guestShare: number;
+  leftoverShare: number;
+};
+
+/** Null if the household has no such recipe. */
+export async function loadDish(ctx: MemberCtx, recipeId: string): Promise<Dish | null> {
+  const id = idInput.safeParse(recipeId);
+  if (!id.success) return null;
+  try {
+    const { title, servings, ingredients, steps } = await getRecipe(ctx, id.data);
+    return {
+      recipeId: id.data, title, servings,
+      lines: ingredients.map(lineOf),
+      steps: steps.map((text) => ({ text, hasAmounts: mentionsAmounts(text) })),
+    };
+  } catch (error) {
+    if (error instanceof NotFoundError) return null;
+    throw error;
+  }
+}
+
+/** Null if the household has no such meal, or one that nobody cooks, such as a note or a leftover. */
+export async function loadMealToCook(ctx: MemberCtx, mealId: string, i18n: I18n): Promise<{ meal: MealToCook; dish: Dish } | null> {
+  if (!idInput.safeParse(mealId).success) return null;
+  const meal = await findMeal(ctx, mealId);
+  if (meal?.type !== "recipe") return null;
+  const [dish, everyone] = await Promise.all([loadDish(ctx, meal.recipeId), listEveryone(ctx)]);
+  if (!dish) return null;
+  const { id, version, status, usedStock, date, servingsToCook: servings, guests, guestShare, leftoverShare } = meal;
+  const shares = new Map(meal.eaters.map(({ personId, share }) => [personId, share ?? 0]));
+  const eaters = everyone.flatMap((person) => {
+    const share = shares.get(person.id);
+    return share === undefined ? [] : [{ id: person.id, name: nameOf(person, i18n), share }];
+  });
+  return {
+    dish,
+    meal: { id, version, isCooked: status === "cooked", usedStock, date, when: whenText(meal, i18n), servings, eaters, guests, guestShare, leftoverShare },
+  };
+}
+
+function lineOf({ id, originalLine: text, foodName: food, quantity, unit, grams, status, uncertain }: IngredientView): DishLine {
+  const read = readLine(text);
+  const isCertain = status === "ok" && !uncertain && quantity !== null;
+  return {
+    id, text, food,
+    amount: isCertain ? { quantity, unit, grams } : null,
+    isAsWritten: isCertain && isSameAmount(read, { quantity, unit }),
+    hasAmount: read.hasAmount && !read.isNoFood,
+  };
+}
