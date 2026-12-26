@@ -497,6 +497,8 @@ export const KNOWN_TABLE: [answered: string, food: string, line: string, ai: Rea
   ["1 Dose Kichererbsen", "Kichererbsen, gekocht", "3 grosse Dosen Kichererbsen (Abtropfgewicht 720 g)", [3, "dose", "Kichererbsen"], "720 g Kichererbsen, gekocht", "ask"],
   ["1 Glas Kapern", "Kapern", "1 Glas Kapern (Abtropfgewicht 60 g)", [1, "dose", "Kapern"], "60 g Kapern", "sure"],
   ["1 can chickpeas", "Kichererbsen, gekocht", "215 g canned chickpeas", [215, "g", "Kichererbsen"], "215 g Kichererbsen, gekocht", "ask"],
+  ["300 g Mehl", "Mehl", "300 g Mehl, sieben und beiseitestellen", [300, "g", "Mehl"], "300 g Mehl", "ask"],
+  ["300 g Mehl, sieben und beiseitestellen", "Mehl", "300 g Mehl, sieben und beiseitestellen", [300, "g", "Mehl"], "300 g Mehl", "sure"],
   ["1 can chickpeas", "Kichererbsen, gekocht", "2 x 400g/14oz tins chickpeas, drained", [2, "dose", "Kichererbsen"], "500 g Kichererbsen, gekocht", "ask"],
   ["1 can chickpeas", "Kichererbsen, gekocht", "2 x 400g/14oz tins chickpeas, drained", [null, null, null], "500 g Kichererbsen, gekocht", "ask"],
   // The weight can be that of the can, with its liquid. Somebody has seen that it is not.
