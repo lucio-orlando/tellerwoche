@@ -29,13 +29,8 @@ test.each([
   expect(chooseLocale({ acceptLanguage })).toBe(locale);
 });
 
-test.each([
-  ["spaces inside an entry", `a${" ".repeat(50_000)}b`],
-  ["spaces before a semicolon", `en${" ".repeat(50_000)};`],
-  ["many entries", "a,".repeat(50_000)],
-  ["many parameters", ";q=".repeat(50_000)],
-])("a hostile header costs no time: %s", (_name, acceptLanguage) => {
-  const start = performance.now();
-  chooseLocale({ acceptLanguage });
-  expect(performance.now() - start).toBeLessThan(20);
+test("only the start of a header is read, so a hostile one costs no time", () => {
+  const after = (length: number) => chooseLocale({ acceptLanguage: `${"a,".repeat(length / 2)}en` });
+  expect(after(198)).toBe("en");
+  expect(after(200)).toBe("de-CH");
 });
