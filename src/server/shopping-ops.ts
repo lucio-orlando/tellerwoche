@@ -10,9 +10,9 @@ import { getFoods, lockFoods } from "./foods";
 import { idInput } from "./ids";
 import { oneLine } from "./input";
 import { changeList, findActiveList, type ListRow } from "./list-change";
-import { lastScan } from "./purchases";
+import { correctTick, lastScan } from "./purchases";
 import type { Transaction } from "./session";
-import { lockedStock, type NewChange, recordChange, type TrackedFood, voidChange } from "./stock";
+import { lockedStock, type NewChange, recordChange, restate, type TrackedFood, voidChange } from "./stock";
 
 /** There are so many manual items on the list that it can take no more. */
 export class ListFullError extends Error {
@@ -35,8 +35,12 @@ const amount = z.custom<number | null>((value) => value === null || typeof value
 const itemIds = z.array(idInput).min(1).max(MAX_ROW).transform((ids) => [...new Set(ids)]);
 const opInput = z.discriminatedUnion("kind", [
   z
-    .object({ ...opBase, kind: z.literal("set_state"), itemIds, state: z.enum(ITEM_STATES), grams: amount, isAssumed: z.boolean().default(false) })
-    .refine((op) => op.itemIds.length === 1 || op.grams === null, { path: ["grams"] }),
+    .object({
+      ...opBase, kind: z.literal("set_state"), itemIds, state: z.enum(ITEM_STATES), grams: amount,
+      isAssumed: z.boolean().default(false), corrects: z.number().optional(),
+    })
+    .refine((op) => op.itemIds.length === 1 || op.grams === null, { path: ["grams"] })
+    .refine((op) => op.corrects === undefined || !op.isAssumed, { path: ["corrects"] }),
   z.object({ ...opBase, kind: z.literal("add_manual"), itemId: idInput, listId: idInput, text: oneLine(MAX_ITEM_TEXT) }),
   z.object({ ...opBase, kind: z.literal("remove_manual"), itemId: idInput }),
 ]);
@@ -50,6 +54,9 @@ type Op = z.infer<typeof opInput>;
  * larger package. It is null for an item without an amount, and says nothing for "needed". If it is null for
  * an item that has one, the amount on the list counts, see `amountToBuy`. `isAssumed` is for a tick that only
  * repeats what the list shows, as nobody has said that amount: packages that are scanned afterwards replace it.
+ *
+ * `corrects` is for another amount of an item that is settled already: the one that the person has seen as
+ * booked. If somebody has changed that since, theirs stays. Without it, the first amount stays.
  */
 export type ItemOp = z.input<typeof opInput>;
 
@@ -58,9 +65,9 @@ export type RejectReason =
   | "gone"
   /** It is open on a closed list, and the active one does not need it, or somebody has ticked it since. */
   | "not_needed"
-  /** Somebody has set the same state with another amount, and that one stays. */
+  /** Somebody has set the same state with another amount than this person knows of, and that one stays. */
   | "already_settled"
-  /** Unticking what is open on a closed list. Its tick, if there was one, is on the active list. */
+  /** Taking back what is open on a closed list, although this person has ticked it since, on a newer one. That tick stays. */
   | "list_closed"
   /** The amount is missing or absurd, or the household tracks the food in another way since. */
   | "grams"
@@ -126,7 +133,8 @@ type SetState = Extract<Op, { kind: "set_state" }>;
 const ownItem = (ctx: MemberCtx, id: string) => and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, id));
 
 /** Lines of one row are settled as far as they are still there. */
-async function setState(tx: Transaction, ctx: MemberCtx, { itemIds, state, grams, isAssumed }: SetState) {
+async function setState(tx: Transaction, ctx: MemberCtx, op: SetState) {
+  const { itemIds, state } = op;
   const active = await findActiveList(tx, ctx);
   // Without a list, there has never been an item.
   if (!active) throw new Rejected("gone");
@@ -134,15 +142,18 @@ async function setState(tx: Transaction, ctx: MemberCtx, { itemIds, state, grams
   const done = new Set<string>();
   const refused: RejectReason[] = [];
   for (const id of itemIds) {
-    const item = await meantBy(tx, ctx, active, id, { state, grams, done });
+    const item = await meantBy(tx, ctx, active, id, op, done);
     if (typeof item === "string") {
       refused.push(item);
       continue;
     }
-    if (state === "needed") await untick(tx, ctx, active, item);
-    else await tick(tx, ctx, item, { state, grams, isAssumed, now });
+    if (item.state === state) await sayAmount(tx, ctx, item, op);
+    else if (state === "needed") await untick(tx, ctx, active, item);
+    else await tick(tx, ctx, item, { ...op, state, now });
     done.add(item.id);
   }
+  // Nobody may think that a row is taken back of which one line is still ticked on another list.
+  if (refused.includes("list_closed")) throw new Rejected("list_closed");
   if (done.size === 0) throw new Rejected(refused[0]!);
 }
 
@@ -155,34 +166,42 @@ async function meantBy(
   ctx: MemberCtx,
   active: ListRow,
   id: string,
-  { state, grams, done }: Pick<SetState, "state" | "grams"> & { done: ReadonlySet<string> },
+  { state, grams, corrects }: SetState,
+  done: ReadonlySet<string>,
 ): Promise<ItemRow | RejectReason> {
   const [item] = await tx.select().from(shoppingItem).where(ownItem(ctx, id));
   // Whoever asks cannot tell whether it was never there, or belongs to others.
   if (!item) return "gone";
   if (item.state !== "needed") {
-    const isOtherAmount = item.state === state && item.grams !== null && grams !== null && item.grams !== grams;
-    return isOtherAmount ? "already_settled" : item;
+    const isKnown = [null, grams, corrects].includes(item.grams);
+    return item.state === state && grams !== null && !isKnown ? "already_settled" : item;
   }
   if (item.listId === active.id) return item;
+  const same = await sameSince(tx, ctx, active, item, done);
+  const settled = same.filter((one) => one.state !== "needed");
+  const own = settled.filter(({ settledBy }) => settledBy === ctx.personId);
   // What this phone has ticked is on the active list, so saying yes would leave the purchase in the stock.
-  if (state === "needed") return "list_closed";
-  return (await sameOn(tx, ctx, active, item, done)) ?? "not_needed";
+  if (state === "needed") return own.length > 0 ? "list_closed" : item;
+  if (settled.length === 0) return same.find(({ origin }) => origin === item.origin) ?? same[0] ?? "not_needed";
+  // The purchase that this phone corrects is there as well.
+  const corrected = corrects === undefined ? [] : own.filter((one) => one.state === state);
+  if (corrected.length === 0) return "not_needed";
+  return corrected.find((one) => one.grams === corrects) ?? "already_settled";
 }
 
 /**
- * The open item of the active list that stands for an open one of a closed list: the one for the same food,
- * or for the same line, or if that is gone, for another line with the same text. None if anybody has settled
- * such an item since the list was closed. It may well be this purchase, and nobody could tell afterwards why
+ * What stands for an open item of a closed list, on the active one and among what was settled since that was
+ * closed: the items for the same food, or for the same line, or if that is gone, for other lines with the same
+ * text. If anybody has settled one of them, it may well be this purchase, and nobody could tell afterwards why
  * it is in the stock twice. Whoever has really bought more finds the rest on the active list.
  */
-async function sameOn(
+async function sameSince(
   tx: Transaction,
   ctx: MemberCtx,
   active: ListRow,
-  { listId, foodId, text, origin, mealIds }: ItemRow,
+  { listId, foodId, text, mealIds }: ItemRow,
   done: ReadonlySet<string>,
-): Promise<ItemRow | undefined> {
+): Promise<ItemRow[]> {
   const [closed] = await tx.select({ at: shoppingList.closedAt }).from(shoppingList).where(eq(shoppingList.id, listId));
   const rows = await tx
     .select({ item: shoppingItem })
@@ -200,24 +219,32 @@ async function sameOn(
   const same = rows.map(({ item }) => item).filter(({ id }) => !done.has(id));
   // A manual item has no meal, and a line of a recipe has one.
   const lines = foodId ? [] : same.filter((item) => String(item.mealIds) === String(mealIds));
-  const candidates = lines.length > 0 ? lines : same;
-  if (candidates.some(({ state }) => state !== "needed")) return undefined;
-  return candidates.find((item) => item.origin === origin) ?? candidates[0];
+  return lines.length > 0 ? lines : same;
 }
 
-type Tick = { state: "bought" | "have"; grams: number | null; isAssumed: boolean; now: Date };
+type Tick = Pick<SetState, "grams" | "isAssumed"> & { state: "bought" | "have"; now: Date };
 
 async function tick(tx: Transaction, ctx: MemberCtx, item: ItemRow, { state, grams, isAssumed, now }: Tick) {
-  if (item.state === state) return;
   if (item.stockChangeId) await voidChange(ctx, item.stockChangeId, tx);
   const booked = item.foodId ? await book(tx, ctx, item.foodId, state, grams ?? (await amountOnList(tx, ctx, item))) : NOTHING_BOOKED;
   const said = state === "bought" && booked.grams !== null
-    ? { tickedGrams: booked.grams, isAssumed, afterScan: await lastScan(tx, ctx) }
+    ? { tickedGrams: booked.grams, isAssumed: isAssumed || grams === null, afterScan: await lastScan(tx, ctx) }
     : {};
   await tx
     .update(shoppingItem)
     .set({ ...REOPENED, state, ...booked, ...said, settledBy: ctx.personId, settledAt: now })
     .where(ownItem(ctx, item.id));
+}
+
+/** An amount for what is in this state already: another one, or the same, which nobody has said until now. */
+async function sayAmount(tx: Transaction, ctx: MemberCtx, item: ItemRow, { grams, isAssumed }: SetState) {
+  if (item.stockChangeId === null || item.grams === null || grams === null || isAssumed) return;
+  const said = item.isAssumed ? null : (item.tickedGrams ?? item.grams);
+  if (grams === item.grams && grams === said) return;
+  const food = (await lockFoods(tx, ctx, [item.foodId!])).get(item.foodId!)!;
+  if (food.tracking !== "amount") throw new Rejected("grams");
+  if (item.state === "bought") await correctTick(tx, ctx, food, item, possible(grams));
+  else await restate(tx, ctx, food, item, possible(grams));
 }
 
 /** A manual item of a closed list moves to the active one, or nobody would see that it is needed again. */
@@ -231,9 +258,9 @@ async function untick(tx: Transaction, ctx: MemberCtx, active: ListRow, item: It
     .where(ownItem(ctx, item.id));
 }
 
-/** As the list shows it. */
-async function amountOnList(tx: Transaction, ctx: MemberCtx, { foodId, grams }: ItemRow): Promise<number | null> {
-  if (foodId === null || grams === null) return null;
+/** As the list shows it. What is settled is already what was bought or found. */
+async function amountOnList(tx: Transaction, ctx: MemberCtx, { state, foodId, grams }: ItemRow): Promise<number | null> {
+  if (state !== "needed" || foodId === null || grams === null) return grams;
   return amountToBuy(grams, (await getFoods(ctx, [foodId], tx)).get(foodId)!.portions);
 }
 

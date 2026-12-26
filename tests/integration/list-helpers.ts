@@ -39,12 +39,12 @@ const gramsShown = async (ctx: MemberCtx, id: string) => {
   if (item?.state !== "needed" || item.foodId === null || item.grams === null) return item?.grams ?? null;
   return amountToBuy(item.grams, await getPortions(ctx, item.foodId));
 };
-/** Without `grams`, it is what a screen shows that is up to date, and nobody has said it. */
+/** Without `grams`, it is what a screen shows that is up to date, and nobody has said it. `corrects` is the amount that is booked. */
 export const setItem = async (
   ctx: MemberCtx,
   item: string | string[],
   state: Item["state"],
-  { grams, isAssumed = grams === undefined, ...ids }: { grams?: number | null; isAssumed?: boolean; opId?: string } = {},
+  { grams, isAssumed = grams === undefined, ...ids }: { grams?: number | null; isAssumed?: boolean; opId?: string; corrects?: number } = {},
 ) => {
   const itemIds = [item].flat();
   const amount = grams === undefined ? await gramsShown(ctx, itemIds[0]!) : grams;

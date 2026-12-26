@@ -654,6 +654,122 @@ describe("an item that is unticked, or undone with the stock", () => {
   });
 });
 
+describe("a corrected amount", () => {
+  const correct = async (id: string, corrects: number, grams: number) => {
+    later();
+    expect(await setItem(home, id, "bought", { grams, corrects })).toBe("applied");
+  };
+  const isTakenBack = async (scanId: string) => (await db.select().from(productScan).where(eq(productScan.opId, scanId)))[0]!.takenBackAt !== null;
+
+  test("keeps the packages that are scanned already, and those that follow", async () => {
+    await eat(rice, 300);
+    await start();
+    const id = await tick(rice);
+    const packages = [await packageOf(rice, 500)];
+    await correct(id, 500, 1200);
+    expect(await gramsOf(home, rice)).toBe(1200);
+    packages.push(await packageOf(rice, 500));
+    expect(await gramsOf(home, rice)).toBe(1200);
+    packages.push(await packageOf(rice, 500));
+    expect(await gramsOf(home, rice)).toBe(1500);
+    for (const scanned of packages) await takeBack(scanned);
+    expect(await gramsOf(home, rice)).toBe(1200);
+    await expectRight(home);
+  });
+
+  test("waits for its packages as long as the tick, and not anew", async () => {
+    await eat(rice, 300, day(4));
+    await start();
+    const id = await tick(rice, 300);
+    later(47 * 60);
+    await correct(id, 300, 400);
+    later(2 * 60);
+    await packageOf(rice, 500);
+    expect(await gramsOf(home, rice)).toBe(900);
+  });
+
+  test("of less than the packages is the last word, and takes them back", async () => {
+    await eat(rice, 300);
+    await start();
+    const id = await tick(rice);
+    const packages = [await packageOf(rice, 500), await packageOf(rice, 500)];
+    await correct(id, 1000, 600);
+    expect(await gramsOf(home, rice)).toBe(600);
+    expect(await readList(home)).toEqual(["Reis 600 bought"]);
+    for (const scanned of packages) expect(await isTakenBack(scanned)).toBe(true);
+    await expectRight(home);
+  });
+
+  test("of one of two purchases leaves the other its packages", async () => {
+    await eat(rice, 300);
+    await start();
+    const first = await tick(rice, 300);
+    await eat(rice, 500, day(2));
+    const second = await tick(rice, 500);
+    const [own, other] = [await packageOf(rice, 300), await packageOf(rice, 700)];
+    expect(await gramsOf(home, rice)).toBe(1000);
+    await correct(second, 700, 600);
+    expect(await gramsOf(home, rice)).toBe(900);
+    expect([await isTakenBack(own), await isTakenBack(other)]).toEqual([false, true]);
+    expect((await readList(home)).toSorted()).toEqual(["Reis 300 bought", "Reis 600 bought"]);
+    await correct(first, 300, 350);
+    expect(await gramsOf(home, rice)).toBe(950);
+    await expectRight(home);
+  });
+
+  test.each([1000, 750])("of what a package has ticked counts %d g for all packages of that unpacking", async (grams) => {
+    await eat(rice, 300);
+    await start();
+    const packages = [await packageOf(rice, 500), await packageOf(rice, 500)];
+    const { id } = await itemOf(rice);
+    await correct(id, 500, grams);
+    expect(await gramsOf(home, rice)).toBe(grams);
+    expect(await itemOf(rice)).toMatchObject({ state: "bought", grams, tickedGrams: grams });
+    const counting = (await ledgerOf(home)).filter(({ voidedAt }) => !voidedAt);
+    expect(counting).toMatchObject([{ reason: "bought", grams }]);
+    for (const scanned of packages) {
+      expect(await isTakenBack(scanned)).toBe(grams < 1000);
+      await takeBack(scanned);
+    }
+    expect(await gramsOf(home, rice)).toBe(grams);
+    await expectRight(home);
+  });
+
+  test("of one package, corrected to more, is not bought again by scanning the next one", async () => {
+    await eat(rice, 300);
+    await start();
+    await packageOf(rice, 500);
+    await correct((await itemOf(rice)).id, 500, 1000);
+    await packageOf(rice, 500);
+    expect(await gramsOf(home, rice)).toBe(1000);
+  });
+
+  test("that is the same as nobody has said is said from then on", async () => {
+    await eat(rice, 300);
+    await start();
+    const id = await tick(rice);
+    const before = await ledgerOf(home);
+    await correct(id, 300, 300);
+    expect(await ledgerOf(home)).toEqual(before);
+    await packageOf(rice, 200);
+    expect(await gramsOf(home, rice)).toBe(300);
+    // Another phone that only repeats what the list shows does not change that.
+    await setItem(home, id, "bought");
+    await packageOf(rice, 50);
+    expect(await gramsOf(home, rice)).toBe(300);
+  });
+
+  test("that is what the packages were stays without them", async () => {
+    await eat(rice, 300);
+    await start();
+    const id = await tick(rice, 300);
+    const scanned = await packageOf(rice, 500);
+    await correct(id, 500, 500);
+    await takeBack(scanned);
+    expect(await gramsOf(home, rice)).toBe(500);
+  });
+});
+
 describe("the products of a household", () => {
   test("are listed by name", async () => {
     await link(home, { name: "Vollmilch", food: { id: milk }, grams: 1000 });

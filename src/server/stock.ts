@@ -6,6 +6,7 @@ import { REOPENED, shoppingItem } from "@/db/schema/shopping";
 import { stockChange } from "@/db/schema/stock";
 import { todayInZurich } from "@/domain/dates";
 import { type Tracking, TRACKINGS } from "@/domain/food";
+import { sumGrams } from "@/domain/grams";
 import { deductionsOf, type PlannedLine } from "@/domain/planned";
 import { currentStock, type LedgerEntry, MAX_STOCK_GRAMS, saidInstead, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
 import { changeContents } from "./change-contents";
@@ -201,12 +202,23 @@ export async function takeOut(tx: Transaction, ctx: MemberCtx, food: TrackedFood
   await tx.update(shoppingItem).set(REOPENED).where(eq(shoppingItem.stockChangeId, change.id));
 }
 
-/** Lets a purchase of a locked food count for another amount, as if it had been that from the start. */
-export async function restate(tx: Transaction, ctx: MemberCtx, food: TrackedFood, changeId: string, grams: number): Promise<void> {
-  const change = await findChange(tx, changeId);
-  await correctLater(tx, ctx, food, change, grams);
-  await correct(tx, change, { grams });
+/** Lets what an item of a list has booked of a locked food count for another amount, as if it had been that from the start. */
+export async function restate(tx: Transaction, ctx: MemberCtx, food: TrackedFood, item: BookedItem, grams: number): Promise<void> {
+  const change = await findChange(tx, item.stockChangeId!);
+  const says = change.reason === "check" ? inAll(change, item, grams) : grams;
+  await correctLater(tx, ctx, food, change, says);
+  await correct(tx, change, { grams: says });
   await tx.update(shoppingItem).set({ grams }).where(eq(shoppingItem.stockChangeId, change.id));
+}
+
+/** An item of a list with an amount, and the change that it has written. */
+export type BookedItem = Pick<typeof shoppingItem.$inferSelect, "stockChangeId" | "grams">;
+
+/** "Have it" says how much there is beside what was known then. More than any stock can be is a `ConflictError`. */
+function inAll(change: StoredChange, item: BookedItem, grams: number): number {
+  const all = sumGrams([change.grams!, -item.grams!, grams]);
+  if (all > MAX_STOCK_GRAMS) throw new ConflictError();
+  return all;
 }
 
 /** Corrects later changes that have counted this one in, see `saidInstead`. */

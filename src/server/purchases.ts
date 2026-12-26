@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, max } from "drizzle-orm";
 import { type LIST_EFFECTS, type product, productScan } from "@/db/schema/products";
 import { REOPENED, shoppingItem } from "@/db/schema/shopping";
+import { stockChange } from "@/db/schema/stock";
 import { type Counted, countPurchases } from "@/domain/purchase";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -94,8 +95,38 @@ export async function scansIn(tx: Transaction, ctx: MemberCtx, { id, foodId }: {
   const alone = await tx.select({ opId: productScan.opId }).from(productScan).where(isOwn);
   const { ticks, counted } = await purchasesOf(tx, ctx, foodId);
   const ticked = ticks.find(({ stockChangeId }) => stockChangeId === id);
-  const parts = ticked ? [...counted.partOf].filter(([, tickIds]) => tickIds.includes(ticked.id)) : [];
-  return [...alone.map(({ opId }) => opId), ...parts.map(([opId]) => opId)];
+  return [...alone.map(({ opId }) => opId), ...(ticked ? partsOf(counted, ticked.id) : [])];
+}
+
+const partsOf = ({ partOf }: Counted, tickId: string) => [...partOf].filter(([, ticks]) => ticks.includes(tickId)).map(([opId]) => opId);
+
+/**
+ * Somebody says how much a ticked item of a locked food really was. It stays the purchase of that time, with its
+ * packages, as if they had said so from the start. Only whoever says less than what is in the packages means that
+ * these are wrong, so they are taken back.
+ */
+export async function correctTick(
+  tx: Transaction,
+  ctx: MemberCtx,
+  food: TrackedFood,
+  item: typeof shoppingItem.$inferSelect,
+  grams: number,
+): Promise<void> {
+  const { scans } = await purchasesOf(tx, ctx, food.id);
+  const tickedBy = scans.find(({ stockChangeId }) => stockChangeId === item.stockChangeId);
+  // From before the tracking was switched, so no package has to do with it any more.
+  if (!tickedBy && item.tickedGrams === null) return restate(tx, ctx, food, item, grams);
+  // What a package has ticked becomes a tick from right before it, to which the package then belongs.
+  if (tickedBy) await tx.update(productScan).set({ stockChangeId: null }).where(ownScan(ctx, tickedBy.opId));
+  const said = { tickedGrams: grams, isAssumed: false, ...(tickedBy && { afterScan: tickedBy.seq - 1 }) };
+  await tx.update(shoppingItem).set(said).where(and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, item.id)));
+  await recount(tx, ctx, food);
+  if (tickedBy) await tx.update(stockChange).set({ reason: "bought" }).where(eq(stockChange.id, item.stockChangeId!));
+  for (;;) {
+    const { counted } = await purchasesOf(tx, ctx, food.id);
+    if (counted.ticks.get(item.id)! <= grams) return;
+    await takeOutScans(tx, ctx, food, partsOf(counted, item.id));
+  }
 }
 
 /** The number of the last package, for a tick that comes after it. */
@@ -165,5 +196,5 @@ async function recount(tx: Transaction, ctx: MemberCtx, food: TrackedFood): Prom
     await takeOut(tx, ctx, food, stockChangeId);
   }
   const changed = ticks.filter(({ id, grams }) => counted.ticks.get(id) !== grams);
-  for (const { id, stockChangeId } of changed) await restate(tx, ctx, food, stockChangeId!, counted.ticks.get(id)!);
+  for (const tick of changed) await restate(tx, ctx, food, tick, counted.ticks.get(tick.id)!);
 }

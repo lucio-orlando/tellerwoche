@@ -223,6 +223,19 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
     await expectRight(home);
   });
 
+  test("two people who correct the same amount", async () => {
+    await eat(second, 500);
+    await start();
+    const { id } = await itemOf(second);
+    await setItem(home, id, "bought", { grams: 200 });
+    const answers: string[] = [];
+    const correct = (amount: number) => async () => answers.push(await setItem(home, id, "bought", { grams: amount, corrects: 200 }));
+    await meet(stop, isReversed, correct(400), correct(1000));
+    expect(answers.toSorted()).toEqual(["applied", "rejected: already_settled"]);
+    expect(await gramsOf(home, second)).toBe(isReversed ? 1100 : 500);
+    await expectRight(home);
+  });
+
   test("ticking on the active list, and on a phone with the closed one", async () => {
     await eat(second, 500);
     await start();
