@@ -81,7 +81,7 @@ export const connectTo: Network["connect"] = (addresses) =>
   });
 
 /** Asks the name servers directly. The system's own lookup would block a thread for as long as they stall. */
-async function resolve(hostname: string): Promise<string[]> {
+export async function resolve(hostname: string): Promise<string[]> {
   const resolver = new Resolver({ timeout: 2_000, tries: 2 });
   const [v4, v6] = await Promise.allSettled([resolver.resolve4(hostname), resolver.resolve6(hostname)]);
   if (v4.status === "rejected") throw v4.reason;
