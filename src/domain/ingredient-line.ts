@@ -1,3 +1,4 @@
+import { readAddition } from "./addition";
 import { type Purpose, purposeOf, saysDrained, saysSmall, type State, stateOf } from "./line-hints";
 import { isNoFood, kindsOf } from "./line-words";
 import { CONTAINER_NAMES, isContainer, isMeasureWord, type Measure, measureOf } from "./measures";
@@ -72,7 +73,7 @@ const JOINED_TYPE = /(?<!\p{L})Typ(\d+)/gu;
 export function readLine(line: string): ReadLine {
   const text = withDigits(tidy(line).replace(PLURAL, "$1").replace(FLOUR_TYPE, "Typ$1"));
   // How much fat or cocoa it has belongs to the name of the food.
-  const { found, rest: written } = findAmounts(text.replace(/(\d) %/g, "$1%"));
+  const { found, rest: written } = findAmounts(readAddition(text).named.replace(/(\d) %/g, "$1%"));
   const isCanned = found.some(isInContainer) || FROM_CAN.test(written);
   const rest = isCanned ? withoutContainer(written) : written;
   const { name, plainName, count } = namesIn(rest);
@@ -103,7 +104,7 @@ export function readLine(line: string): ReadLine {
     can,
     isDrained,
     pieces: isRead && !meant ? piecesIn(joined) : null,
-    purpose: purposeOf(line),
+    purpose: purposeOf(readAddition(line).own),
     state: stateOf(line),
   };
 }

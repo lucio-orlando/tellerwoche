@@ -41,8 +41,8 @@ export const PLACES = setOf(
   `garnieren garnitur dekoration dekorieren bestäuben bestreuen anbraten braten frittieren fritteuse wok schwimmend
    schwimmendbacken ausbacken herausbacken rausbacken andünsten dämpfen backen einfetten ausbuttern bestreichen servieren
    kochen form blech arbeitsfläche pfanne mühle belieben bedarf geschmack wahl
-   taste serve serving garnish dusting greasing fry frying fryer wok skillet fat deep deepfry deepfrying shallow shallowfrying
-   tin pan gusto molde decorar servir freír fritura freidora sartén espolvorear untar`,
+   taste serve serving garnish dusting greasing grease brushing drizzling fry frying fryer wok skillet fat deep deepfry deepfrying shallow shallowfrying
+   tin pan gusto molde decorar servir freír fritura freidora sartén espolvorear untar engrasar`,
 );
 /** Only after a preposition: "Mehl für den Teig" is flour, but "Pizza Teig" no pizza. */
 const AFTER_PREPOSITION = [SHAPES, AT_ROOM_TEMPERATURE, PLACES];
