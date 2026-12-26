@@ -5,6 +5,7 @@ import * as suggested from "@/app/(app)/plan/vorschlaege/route";
 import * as foodSearch from "@/app/(app)/rezepte/lebensmittel/route";
 import * as pantryFood from "@/app/(app)/vorrat/[id]/route";
 import * as pantrySearch from "@/app/(app)/vorrat/suche/route";
+import * as oneScan from "@/app/api/scan/[id]/route";
 import * as scan from "@/app/api/scan/route";
 import * as list from "@/app/api/shopping/route";
 import * as thumbnail from "@/app/bilder/[id]/klein/route";
@@ -15,6 +16,7 @@ import * as settings from "@/app/(app)/einstellungen/actions";
 import * as devices from "@/app/(app)/einstellungen/geraete/actions";
 import * as password from "@/app/(app)/einstellungen/passwort/actions";
 import * as people from "@/app/(app)/einstellungen/personen/actions";
+import * as products from "@/app/(app)/einstellungen/produkte/actions";
 import * as profile from "@/app/(app)/einstellungen/profil/actions";
 import * as twoFactor from "@/app/(app)/einstellungen/zwei-faktor/actions";
 import * as plan from "@/app/(app)/plan/actions";
@@ -34,10 +36,11 @@ import { PERSON_HEADER } from "@/person-header";
 import { currentMember, memberOfPage, requireAdmin, requireMember } from "@/server/ctx";
 import { NEW_PASSWORD, PASSWORD, redirectTo, SETUP_TOKEN } from "./auth-helpers";
 import { Browser } from "./browser";
-import { type Home, type Homes, openHomes } from "./home";
+import { COMMON, type Home, type Homes, openHomes } from "./home";
 import {
   actions, type AnyFunction, type Call, call, expectCovered, expectOutcome, outcomeOf, readRows, routes, rowsOutside, titled,
 } from "./isolation-checks";
+import { newCode } from "./scan-helpers";
 
 vi.mock("next/headers", () => import("./next-headers"));
 vi.mock("next/cache", () => ({ refresh: () => {} }));
@@ -74,6 +77,19 @@ const noPicture = containing(404, "");
 const change = () => ({ opId: crypto.randomUUID(), at: new Date().toISOString() });
 const asPerson = (home: Home) => ({ [PERSON_HEADER]: home.anna.personId });
 const isGone = containing(200, '"result":"rejected","reason":"gone"');
+
+/** What is in a package, as the scan screen sends it. */
+const contents = (foodId: string, barcode = newCode()) => ({ barcode, name: null, grams: 300, food: { id: foodId } });
+/** Scans can wait until somebody else has signed in, and must not count as theirs. Everything else about them is right. */
+const scansOf = (whose: string, page: () => string): Call[] => {
+  const headers = () => ({ [PERSON_HEADER]: page() });
+  const refused = answered(409, null);
+  return [
+    call(scan.POST, `/api/scan, as ${whose}`, (f) => f(send({ opId: crypto.randomUUID(), barcode: COMMON.barcode }, headers())), refused),
+    call(oneScan.PUT, `/api/scan/[id], as ${whose}`, (f) => f(send(contents(own.lentils), headers()), at(crypto.randomUUID())), refused),
+    call(oneScan.DELETE, `/api/scan/[id], as ${whose}`, (f) => f(get("/", headers()), at(own.scan)), refused),
+  ];
+};
 
 const ROUTES: Call[] = [
   call(picture.GET, "/bilder/[id], their picture", (f) => f(get(), at(foreign.image)), noPicture),
@@ -113,8 +129,24 @@ const ROUTES: Call[] = [
   ),
   call(
     scan.POST, "/api/scan, their barcode and scan",
-    (f) => f(send({ opId: foreign.scan, barcode: foreign.product.code })), containing(200, '"result":"unknown"'),
+    (f) => f(send({ opId: foreign.scan, barcode: foreign.product.code }, asPerson(own))), containing(200, '"result":"unknown"'),
   ),
+  call(
+    oneScan.PUT, "/api/scan/[id], their food",
+    (f) => f(send(contents(foreign.lentils), asPerson(own)), at(crypto.randomUUID())), answered(404, { error: "notFound" }),
+  ),
+  call(
+    oneScan.PUT, "/api/scan/[id], their barcode and scan, own food",
+    async (f) => {
+      const response = await f(send(contents(own.lentils, foreign.product.code), asPerson(own)), at(foreign.scan));
+      return { status: response.status, body: { ...(await response.json()), scanId: "as sent" } };
+    },
+    { status: 200, body: expect.objectContaining({ result: "booked", product: { id: expect.any(String), name: "Berglinsen Quitte" } }) },
+  ),
+  call(oneScan.DELETE, "/api/scan/[id], their scan", (f) => f(query("food", rice, asPerson(own)), at(foreign.riceScan)), answered(404, { error: "notFound" })),
+  ...scansOf("their person", () => foreign.anna.personId),
+  ...scansOf("Beat", () => own.beat.personId),
+  call(oneScan.DELETE, "/api/scan/[id], own scan, their food", (f) => f(query("food", foreign.lentils, asPerson(own)), at(own.scan)), answered(404, { error: "notFound" })),
 ];
 
 type Fields = Record<string, string | number>;
@@ -176,6 +208,8 @@ const ACTIONS: Call[] = [
   action(shopping.answerQuestionAction, "their food", () => ({ foodId: foreign.lentils, kind: "none" })),
   // The list that is active stays, as for anybody who sees an old one.
   call(shopping.createListAction, "in place of their list", (f) => f(...form({ endDate: tomorrow, replaces: foreign.list })), redirectTo("/einkauf")),
+  action(products.changeProductAction, "their product", () => ({ id: foreign.product.id, version: 1, name: "X", grams: 1, food: rice })),
+  action(products.changeProductAction, "own product, their food", () => ({ id: own.product.id, version: 1, name: "X", grams: 1, food: foreign.lentils })),
   action(settings.saveNameAction, "their person", () => ({ personId: foreign.mia, name: "X" })),
   action(settings.saveGoalsAction, "their person", () => ({ personId: foreign.mia, kcal: 1 })),
   action(settings.setVisibilityAction, "their person", () => ({ personId: foreign.mia, visible: "yes" })),
