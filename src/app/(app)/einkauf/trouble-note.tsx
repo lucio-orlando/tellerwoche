@@ -25,10 +25,12 @@ export function TroubleNote() {
   const button = "ml-auto min-h-11 shrink-0 rounded-control font-semibold underline underline-offset-4 outline-ground";
   // Together, so that a new reason of the server needs a text before anything is built.
   const reasons: Record<Refusal["reason"], string> = { ...t.errors, ...t.shopping.refusals };
-  const why = ({ reason, booked }: Refusal) =>
-    booked?.settled?.by && booked.grams !== null
-      ? fill(t.shopping.alreadyBy, { name: booked.settled.by, amount: amountText(booked.grams, booked.portions, i18n) })
-      : reasons[reason];
+  const why = ({ reason, booked, isCorrection }: Refusal) => {
+    if (!booked || booked.grams === null) return reasons[reason];
+    const amount = amountText(booked.grams, booked.portions, i18n);
+    if (isCorrection) return fill(t.shopping.changedMeanwhile, { amount });
+    return booked.settled?.by ? fill(t.shopping.alreadyBy, { name: booked.settled.by, amount }) : reasons[reason];
+  };
   // A tick and its corrections can all be refused for one reason, which is told once.
   const told = refusals.filter((one, i) => refusals.findIndex(({ text, reason }) => text === one.text && reason === one.reason) === i);
   const change = (id: string) => {

@@ -253,6 +253,7 @@ export const en: Messages = {
       already_settled: "This is already ticked off with another amount.",
     },
     alreadyBy: "{name} has already ticked off {amount}.",
+    changedMeanwhile: "Another amount has been entered in the meantime: {amount}.",
     notSaved: "This couldn’t be saved. Tap it again.",
   },
   newList: {

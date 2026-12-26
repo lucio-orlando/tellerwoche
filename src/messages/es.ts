@@ -253,6 +253,7 @@ export const es: Messages = {
       already_settled: "Esto ya está marcado con otra cantidad.",
     },
     alreadyBy: "{name} ya ha marcado {amount}.",
+    changedMeanwhile: "Entretanto se ha anotado otra cantidad: {amount}.",
     notSaved: "No se ha podido guardar. Vuelve a tocarlo.",
   },
   newList: {

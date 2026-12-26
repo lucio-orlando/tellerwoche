@@ -22,8 +22,11 @@ export class ServerProblem extends Error {
   }
 }
 
-/** A change that is not on the list, and what it was about. `booked` is the item that somebody else has ticked before. */
-export type Refusal = { text: string; reason: RejectReason | ErrorCode; booked: ListItem | null };
+/**
+ * A change that is not on the list, and what it was about. `booked` is the item that somebody else has ticked
+ * before, or if it was a correction, has corrected before.
+ */
+export type Refusal = { text: string; reason: RejectReason | ErrorCode; booked: ListItem | null; isCorrection: boolean };
 export type Trouble = "slow" | "unreachable" | "signedOut" | "otherPerson";
 export type ShoppingState = {
   /** With all changes, also those on their way. Null if there is no list, and undefined while no screen shows it. */
@@ -157,7 +160,8 @@ export function createShoppingStore(server: ListServer) {
   function refuse({ op, text }: Unsaved, reason: Refusal["reason"], list: ListView | null = null) {
     const isMeant = ({ id }: ListItem) => op.kind === "set_state" && op.itemIds.includes(id);
     const booked = reason === "already_settled" ? list?.items.find(isMeant) : undefined;
-    refusals = [...refusals, { text, reason, booked: booked ?? null }];
+    const isCorrection = op.kind === "set_state" && op.corrects !== undefined;
+    refusals = [...refusals, { text, reason, booked: booked ?? null, isCorrection }];
   }
 
   function finish(list: ListView | null | undefined) {

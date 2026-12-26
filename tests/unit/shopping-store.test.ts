@@ -93,7 +93,7 @@ describe("a tick", () => {
     fake.sent[0]!.answer({ result: "rejected", reason: "gone", list: listOf([itemOf("mehl")]) });
     await settle();
     expect(states()).toEqual(["mehl bought 200"]);
-    expect(store.getState().refusals).toEqual([{ text: "reis", reason: "gone", booked: null }]);
+    expect(store.getState().refusals).toEqual([{ text: "reis", reason: "gone", booked: null, isCorrection: false }]);
     fake.sent[1]!.answer(applied(bought("mehl")));
     await settle();
     expect(store.getState().refusals).toHaveLength(1);
@@ -107,7 +107,7 @@ describe("a tick", () => {
     fake.sent[0]!.answer({ result: "rejected", reason: "already_settled", list: listOf([booked, itemOf("mehl")]) });
     await settle();
     expect(states()).toEqual(["reis bought 300", "mehl needed 200"]);
-    expect(store.getState().refusals).toEqual([{ text: "reis", reason: "already_settled", booked }]);
+    expect(store.getState().refusals).toEqual([{ text: "reis", reason: "already_settled", booked, isCorrection: false }]);
     store.open("reis");
     expect(store.getState().opened).toBe("reis");
     store.open(null);
@@ -168,7 +168,7 @@ describe("a tick", () => {
     fake.sent[0]!.answer({ result: "rejected", reason: "already_settled", list: listOf([booked]) });
     await settle();
     expect(states()).toEqual(["reis bought 800"]);
-    expect(store.getState().refusals).toEqual([{ text: "reis", reason: "already_settled", booked }]);
+    expect(store.getState().refusals).toEqual([{ text: "reis", reason: "already_settled", booked, isCorrection: true }]);
   });
 
   test("does not take the place of another one of the same food that waits as well", async () => {
@@ -343,7 +343,7 @@ describe("own items", () => {
     fake.sent[0]!.fail(new ServerProblem("refused", "listFull"));
     await settle();
     expect(states()).toHaveLength(2);
-    expect(store.getState().refusals).toEqual([{ text: "Kerzen", reason: "listFull", booked: null }]);
+    expect(store.getState().refusals).toEqual([{ text: "Kerzen", reason: "listFull", booked: null, isCorrection: false }]);
   });
 });
 
