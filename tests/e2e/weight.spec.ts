@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { addDays, dateOf, mondayOf, todayInZurich } from "@/domain/dates";
 import { fill, formatDate } from "@/i18n/format";
 import { messages } from "@/messages";
@@ -44,6 +44,15 @@ async function enter(page: Page, typed: string) {
   await field(page).fill(typed);
   await save(page).click();
 }
+
+/** Whether nothing lies above any of its edges. Not at the corners, as these are round and belong to what is behind. */
+const isUncovered = (target: Locator) =>
+  target.evaluate((element) => {
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    const edges = [[left + 2, y], [right - 2, y], [x, top + 2], [x, bottom - 2]] as const;
+    return edges.map(([x, y]) => document.elementFromPoint(x, y)).every((found) => found !== null && element.contains(found));
+  });
 
 /** The server gets every change, but nobody hears of that. */
 const loseAnswers = (page: Page) =>
@@ -313,6 +322,25 @@ test("a weight that is typed on the page of one person never lands with another"
   expect(await storedOf(people.beat)).toEqual([[today, 77.7]]);
 });
 
+test("after the session has ended, what was typed stays until somebody is signed in again", async ({ page, context }) => {
+  await arrive(page);
+  await enter(page, "72");
+  await expect(undo(page)).toBeVisible();
+  await field(page).fill("78.1");
+  await db`delete from session`;
+  await save(page).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.signedOut);
+  await expect(field(page)).toHaveValue("78.1");
+  await undo(page).click();
+  await expect(page.getByRole("banner").getByText(t.stock.signedOut)).toBeVisible();
+  const beside = await context.newPage();
+  await signIn({ page: beside, t }, member);
+  await expect(beside).toHaveURL("/");
+  await save(page).click();
+  await expect(entry(page, 0)).toContainText("78.1 kg");
+  expect(await storedOf(people.beat)).toEqual([[today, 78.1]]);
+});
+
 test("the questions before a removal say what happens, but not whether there is anything", async ({ page }) => {
   await signIn({ page, t });
   await expect(page).toHaveURL("/");
@@ -399,8 +427,16 @@ for (const view of VIEWS) {
     await sheet(page).getByLabel(t.weight.field).fill("130");
     await sheet(page).getByRole("button", { name: t.actions.save }).click();
     await expect(undo(page)).toBeInViewport({ ratio: 1 });
-    await isInside(page, "body");
     await picture("undo");
+    // In the one column for all notes, and with nothing above it.
+    await expect(page.getByRole("banner").getByRole("status").filter({ has: undo(page) })).toHaveCount(1);
+    await expect.poll(() => isUncovered(undo(page))).toBe(true);
+    await isInside(page, "body");
+    // The end of the page can be reached all the same.
+    const removeAll = page.getByRole("button", { name: t.weight.removeAll });
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => isUncovered(removeAll)).toBe(true);
+    await picture("end");
     await undo(page).click();
     await expect(page.getByText(t.weight.undone)).toBeVisible();
   });
