@@ -2,9 +2,9 @@ import { and, asc, eq, gte, inArray, isNotNull, ne, or, type SQL, sql } from "dr
 import { person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { todayInZurich } from "@/domain/dates";
-import { keepLeftovers } from "@/domain/meal";
+import { keepLeftovers, withLeftoverShare } from "@/domain/meal";
 import { isOver } from "@/domain/planned";
-import { keepServings, suggestShares, WHOLE } from "@/domain/portions";
+import { keepServings, type Portions, suggestShares, WHOLE } from "@/domain/portions";
 import { cookedFor, plannedServings } from "@/domain/to-cook";
 import type { MealRow } from "./planned-meals";
 import type { Transaction } from "./session";
@@ -34,9 +34,14 @@ export function lockEaters(
     .for("share");
 }
 
-/** Divides the dishes again that are split automatically and that this person eats from today on, after a change of goals. */
+/**
+ * Divides the dishes again that are split automatically and that this person still is to eat, after a change of
+ * goals. What was eaten today does not change because of a new goal.
+ */
 export async function splitAgain(tx: Transaction, householdId: string, personId: string): Promise<void> {
-  await splitAutomatic(tx, await lockMealsOf(tx, householdId, personId));
+  const meals = await lockMealsOf(tx, householdId, personId);
+  const now = new Date();
+  await splitAutomatic(tx, meals.filter((meal) => !isOver(meal, now)));
 }
 
 /**
@@ -156,21 +161,28 @@ function lockMealsOf(tx: Transaction, householdId: string, personId: string): Pr
     .for("no key update");
 }
 
-/** Reads the goals only now that the dishes are locked, so that of two changes at once the last sees both. */
+/**
+ * Reads the goals only now that the dishes are locked, so that of two changes at once the last sees both. Who
+ * ate how much of a dish that is over, relative to the others, does not depend on the goals any more.
+ */
 async function split(tx: Transaction, dishes: MealRow[]): Promise<void> {
   if (dishes.length === 0) return;
   const ids = dishes.map(({ id }) => id);
   const eaters = await tx
-    .select({ mealId: mealShare.mealId, personId: mealShare.personId, kcalGoal: person.goalKcal })
+    .select({ mealId: mealShare.mealId, personId: mealShare.personId, share: mealShare.share, kcalGoal: person.goalKcal })
     .from(mealShare)
     .innerJoin(person, eq(person.id, mealShare.personId))
     .where(inArray(mealShare.mealId, ids));
   const eatersOf = Map.groupBy(eaters, ({ mealId }) => mealId);
   const takenOf = await takenFrom(tx, ids);
-  const portions = dishes.map(({ id, guests, servingsToCook }) => {
-    const suggested = suggestShares({ eaters: eatersOf.get(id) ?? [], guests: guests!, servingsToCook: servingsToCook! });
+  const now = new Date();
+  const portions = dishes.map((dish) => {
+    const seated = eatersOf.get(dish.id) ?? [];
+    const suggested = suggestShares({ eaters: seated, guests: dish.guests!, servingsToCook: dish.servingsToCook! });
     // Leftovers that somebody has planned stay, even if another split would leave less.
-    return { mealId: id, ...keepLeftovers(suggested, takenOf.get(id) ?? 0) };
+    const divided = keepLeftovers(suggested, takenOf.get(dish.id) ?? 0);
+    const eaten = isOver(dish, now) ? splitOf(dish, seated) : null;
+    return { mealId: dish.id, ...(eaten ? withLeftoverShare(eaten, divided.leftoverShare) : divided) };
   });
   const shares = portions.flatMap(({ mealId, shares }) =>
     Object.entries(shares).map(([personId, share]) => ({ mealId, personId, share })),
@@ -182,6 +194,13 @@ async function split(tx: Transaction, dishes: MealRow[]): Promise<void> {
     .from(sql`jsonb_to_recordset(${JSON.stringify(portions)}::jsonb) as new("mealId" uuid, "guestShare" int, "leftoverShare" int)`)
     .where(eq(plannedMeal.id, sql`new."mealId"`));
   await updateShares(tx, shares);
+}
+
+/** As it is stored. Null if it does not add up, as somebody was taken out, or if nobody got anything. */
+function splitOf({ guestShare, leftoverShare }: MealRow, eaters: { personId: string; share: number | null }[]): Portions<Record<string, number>> | null {
+  const eaten = eaters.reduce((sum, { share }) => sum + share!, guestShare!);
+  if (eaten === 0 || eaten + leftoverShare! !== WHOLE) return null;
+  return { shares: Object.fromEntries(eaters.map(({ personId, share }) => [personId, share!])), guestShare: guestShare!, leftoverShare: leftoverShare! };
 }
 
 /** What is planned of these dishes for another day, as a share. */

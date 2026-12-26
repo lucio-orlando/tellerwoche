@@ -5,6 +5,7 @@ import { recipe } from "@/db/schema/recipes";
 import { todayInZurich } from "@/domain/dates";
 import { divideLeftover } from "@/domain/dividing";
 import { keepLeftovers, withLeftoverShare } from "@/domain/meal";
+import { isOver } from "@/domain/planned";
 import { fitsRounded, leftoverAvailable, type Portions, suggestShares, WHOLE } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -123,7 +124,7 @@ type SameTable = Omit<Table, "eaters"> & { eaters: Pick<Eater, "personId">[] };
 export async function planRecipe(
   tx: Transaction,
   ctx: MemberCtx,
-  { date, recipeId, servingsToCook, guests, manualShares }: MealOf<"recipe">,
+  { date, slot, recipeId, servingsToCook, guests, manualShares }: MealOf<"recipe">,
   eaters: Eater[],
   stored: StoredMeal | undefined,
 ): Promise<Parts> {
@@ -137,7 +138,9 @@ export async function planRecipe(
   const today = todayInZurich();
   const isPast = stored !== undefined && stored.date < today && date < today;
   const isStillCooked = stored?.status === "cooked" && date <= stored.date;
-  const isEaten = isPast || (isStillCooked && isUnchanged);
+  const now = new Date();
+  const isStillOver = stored?.status === "planned" && isOver(stored, now) && isOver({ date, slot }, now);
+  const isEaten = isPast || ((isStillCooked || isStillOver) && isUnchanged);
   const portions = manualShares ?? (isEaten ? portionsEaten(stored!, table) : suggestShares(table));
   const lacking = taken - portions.leftoverShare;
   // How much there is of it is a fact. Whoever eats too shares what is not planned for another day.

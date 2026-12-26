@@ -7,6 +7,7 @@ import { household, person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { addDays, daysOf } from "@/domain/dates";
 import { keepLeftovers } from "@/domain/meal";
+import { isOver } from "@/domain/planned";
 import { suggestShares, validateShares, WHOLE } from "@/domain/portions";
 import { correctMeal } from "@/server/correct-meal";
 import type { MemberCtx } from "@/server/ctx";
@@ -270,6 +271,38 @@ test("a dish that is already settled today keeps its shares when a goal changes"
   const before = await sharesOf(id);
   await saveAsAnna(1000);
   expect(await sharesOf(id)).toEqual(before);
+});
+
+describe("a dish of today that is over", () => {
+  /** Breakfast is, and dinner is not. */
+  const eatenDish = () => plan(home, { date: TODAY, slot: "fruehstueck", recipeId: dish, eaters: [anna, beat], servingsToCook: 4 });
+  const equal = () => ({ [anna]: 2500, [beat]: 2500 });
+
+  test("keeps its shares when a goal changes, unlike what is still to come", async () => {
+    await setGoal(beat, 3000);
+    await setGoal(anna, 3000);
+    const [eaten, coming] = [await eatenDish(), await plan(home, { date: TODAY, recipeId: dish, eaters: [anna, beat] })];
+    await saveAsAnna(1000);
+    expect([await sharesOf(eaten), await sharesOf(coming)]).toEqual([equal(), { [anna]: 2500, [beat]: 7500 }]);
+    // Neither what is planned of it changes that, nor another part of the day.
+    const rest = await saveMeal(home, leftover(eaten, { [anna]: 5000 }));
+    expect(await sharesOf(eaten)).toEqual(equal());
+    await deleteMeal(home, rest, { version: 1, withLeftovers: false });
+    await plan(home, { id: eaten, version: 1, date: TODAY, slot: "fruehstueck", recipeId: dish, eaters: [anna, beat], servingsToCook: 4 });
+    expect(await sharesOf(eaten)).toEqual(equal());
+    // Whoever changes the table wants it divided anew.
+    await plan(home, { id: eaten, version: 2, date: TODAY, slot: "fruehstueck", recipeId: dish, eaters: [anna, beat], servingsToCook: 2 });
+    expect(await sharesOf(eaten)).toEqual({ [anna]: 2500, [beat]: 7500 });
+  });
+
+  test("moved to the evening, it is still to come", async () => {
+    await setGoal(beat, 3000);
+    await setGoal(anna, 3000);
+    const eaten = await eatenDish();
+    await saveAsAnna(1000);
+    await plan(home, { id: eaten, version: 1, date: TODAY, recipeId: dish, eaters: [anna, beat], servingsToCook: 4 });
+    expect(await sharesOf(eaten)).toEqual({ [anna]: 1250, [beat]: 3750 });
+  });
 });
 
 describe("leftovers", () => {
@@ -974,7 +1007,9 @@ describe("the day", () => {
     for (const date of days) ids.push(await plan(home, { date, recipeId: dish, eaters: [anna, beat] }));
     await setGoal(beat, 3000);
     await saveGoals(asAdmin(), anna, { ...NO_GOALS, kcal: 1000 });
-    expect((await Promise.all(ids.map(sharesOf))).map((shares) => shares[anna])).toEqual([5000, 2500, 2500]);
+    // In the last hour of a day, its dinner is over.
+    const ofToday = isOver({ date: today, slot: "abendessen" }, new Date()) ? 5000 : 2500;
+    expect((await Promise.all(ids.map(sharesOf))).map((shares) => shares[anna])).toEqual([5000, ofToday, 2500]);
     expect((await getWeek(home, today)).days).toHaveLength(7);
     expect(await mealOf(home, ids[1]!, today)).toMatchObject({ date: today });
   });
