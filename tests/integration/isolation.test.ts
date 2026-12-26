@@ -586,7 +586,7 @@ const FOR_ADMINISTRATORS: Call[] = [
 
 type Personal = {
   fn: AnyFunction;
-  /** For a reading: changes what it answers to this person. */
+  /** For a reading: changes all that it answers to this person, as another reading could tell any part of it. */
   change?: (whose: MemberCtx) => Promise<unknown>;
   /** If it takes an ID: what comes of it with one that belongs to somebody else in the household. */
   reach?: (me: MemberCtx, other: MemberCtx) => Call;
@@ -601,6 +601,10 @@ const personal = <F extends AnyFunction>(fn: F, { reach, expected, ...how }: Par
 /** Between not having chosen yet who sees the goals, and having hidden them. */
 const chooseAgain = ({ personId }: MemberCtx) =>
   db.update(person).set({ goalsVisible: sql`case when ${person.goalsVisible} is null then false end` }).where(eq(person.id, personId));
+const useOtherDevice = ({ userId }: MemberCtx) => {
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  return db.update(session).set({ userAgent: "Neu", createdAt: yesterday, rotatedAt: yesterday }).where(eq(session.userId, userId));
+};
 const changeLogin = (fields: Partial<typeof user.$inferInsert>) => ({ userId }: MemberCtx) => db.update(user).set(fields).where(eq(user.id, userId));
 
 /** What is only about the person themselves. Nobody else sees or changes it, not even an administrator. */
@@ -609,7 +613,7 @@ const FOR_THEMSELVES: Personal[] = [
   personal(people.saveGoals, { reach: (f, me, other) => f(me, other.personId, noGoals), expected: ForbiddenError }),
   personal(people.setGoalVisibility, { reach: (f, me, other) => f(me, other.personId, true), expected: ForbiddenError }),
   personal(people.needsWelcome, { change: chooseAgain }),
-  personal(devices.listDevices, { change: ({ userId }) => db.update(session).set({ userAgent: "Neu" }).where(eq(session.userId, userId)) }),
+  personal(devices.listDevices, { change: useOtherDevice }),
   personal(devices.endDevice, { reach: (f, me, other) => f(me, other.sessionId), expected: nothing }),
   personal(devices.endOtherDevices),
   personal(listSecurityEvents, {
@@ -621,7 +625,7 @@ const FOR_THEMSELVES: Personal[] = [
   personal(accounts.changePassword),
   personal(confirmation.confirmIdentity),
   personal(confirmation.whenConfirmed),
-  personal(twoFactor.getTwoFactor, { change: changeLogin({ recoveryCodes: ["one", "two", "three"] }) }),
+  personal(twoFactor.getTwoFactor, { change: changeLogin({ recoveryCodes: ["one", "two", "three"], totpRemovedAt: new Date() }) }),
   personal(twoFactor.startTwoFactor),
   personal(twoFactor.confirmTwoFactor),
   personal(twoFactor.renewRecoveryCodes),
@@ -649,8 +653,9 @@ const FOR_MEMBERS = [
   "quick-check getQuickCheck", "recipes archiveRecipe", "recipes getRecipe", "recipes listRecipes", "recipes removeIngredient",
   "recipes restoreRecipe", "recipes saveIngredient", "recipes saveRecipe", "sections getSections", "shopping changeRange",
   "shopping createList", "shopping getActiveList", "shopping getClosedLists", "shopping getList", "shopping getMealDays",
-  "shopping-ops applyItemOp", "stock setTracking", "suggestions recipesByStock", "suggestions suggestFor", "take-over getEarlierWeek",
-  "take-over hasEarlierMeals", "take-over takeOver", "take-over undoTakeOver", "thumbnails loadThumbnail",
+  "shopping-ops applyItemOp", "stock setTracking", "suggestions recipesByStock", "suggestions suggestFor",
+  "take-over getEarlierWeek", "take-over hasEarlierMeals", "take-over takeOver", "take-over undoTakeOver",
+  "thumbnails loadThumbnail",
 ];
 
 /** Or nobody would notice that something of Beat is seen or changed. */
@@ -689,6 +694,7 @@ test("somebody has decided for whom each of them is that pages, routes and actio
 });
 
 test("whatever is only about one person is tried", () => {
+  // It does not see parameters. One that is added later and says whose it is, such as a `userId`, needs `reach` as well.
   const isTried = ({ fn, change, reach }: Personal) => (has(READINGS, fn) ? change : reach || has(CHANGES, fn));
   expect(
     FOR_THEMSELVES.filter((one) => !isTried(one)).map(({ fn }) => fn.name),
