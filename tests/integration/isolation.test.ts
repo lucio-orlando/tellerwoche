@@ -38,7 +38,7 @@ import * as people from "@/server/people";
 import * as plan from "@/server/plan";
 import { loadMeals } from "@/server/planned-meals";
 import * as products from "@/server/products";
-import { saveLocale } from "@/server/profile";
+import { getEmail, saveLocale } from "@/server/profile";
 import * as purchases from "@/server/purchases";
 import * as quickCheck from "@/server/quick-check";
 import { recall, rememberFood } from "@/server/recipe-memory";
@@ -435,6 +435,7 @@ const READINGS: Reading[] = [
   reading(listSecurityEvents, (f, me) => f(me)),
   reading(twoFactor.getTwoFactor, (f, me) => f(me), aboutNobody),
   reading(accounts.getResetNotice, (f, me) => f(me), aboutNobody),
+  reading(getEmail, (f, me) => f(me)),
   reading(getAiUsage, (f, me) => f(me), aboutNobody),
   reading(weights.getWeights, (f, me) => f(me)),
 ];
@@ -633,6 +634,10 @@ const FOR_THEMSELVES: Personal[] = [
   personal(twoFactor.renewRecoveryCodes),
   personal(twoFactor.disableTwoFactor),
   personal(twoFactor.dismissTwoFactorNotice),
+  personal(getEmail, {
+    change: ({ userId }) => db.update(user).set({ email: sql`'neu-' || ${user.email}` }).where(eq(user.id, userId)),
+    isForAdministrators: true,
+  }),
   personal(saveLocale),
   personal(weights.getWeights, {
     change: ({ householdId, personId, userId }) =>

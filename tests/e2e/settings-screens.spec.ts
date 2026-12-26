@@ -3,7 +3,7 @@ import { FOOD_SOURCE } from "@/domain/food-source";
 import { fill } from "@/i18n/format";
 import type { Messages } from "@/messages";
 import { totpCode } from "./authenticator";
-import { member } from "./app";
+import { admin, member } from "./app";
 import { db } from "./db";
 import { everywhere } from "./everywhere";
 import { createHousehold, expireConfirmations, signIn } from "./household";
@@ -34,6 +34,7 @@ test("settings, name and goals look right", async ({ browser }) => {
     await expect(source).toHaveAttribute("href", FOOD_SOURCE.url);
     await expect(page.getByText(FOOD_SOURCE.publisher)).toBeVisible();
     await expect(page.getByText(t.foodSource.text)).toContainText("0 kcal");
+    await expect(page.getByText(fill(t.settings.signedInAs, { email: admin.email }))).toBeVisible();
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
     await check("food-source");
 

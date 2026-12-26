@@ -362,7 +362,13 @@ export const deCH = {
   setup: { title: "Haushalt einrichten", submit: "Einrichten" },
   invitation: { title: "Einladung annehmen", submit: "Login erstellen", forPerson: "Dieses Login ist für {name}." },
   reset: { title: "Neues Passwort setzen", submit: "Passwort speichern" },
-  settings: { title: "Einstellungen", you: "Für dich", household: "Haushalt", security: "Sicherheit" },
+  settings: {
+    title: "Einstellungen",
+    you: "Für dich",
+    household: "Haushalt",
+    security: "Sicherheit",
+    signedInAs: "Angemeldet mit {email}",
+  },
   /** For administrators. */
   ai: {
     title: "KI für Rezepte",

@@ -3,9 +3,11 @@ import type { ReactNode } from "react";
 import { z } from "zod";
 import { FOOD_SOURCE } from "@/domain/food-source";
 import { DoneMessage } from "@/forms/done-message";
+import { fill } from "@/i18n/format";
 import { getAiUsage } from "@/server/ai/usage";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
+import { getEmail } from "@/server/profile";
 import { getTwoFactor } from "@/server/two-factor";
 import { List, ListRow } from "@/ui/list";
 import { PageHeader } from "@/ui/page-header";
@@ -20,7 +22,7 @@ const query = z.object({ done: z.literal("twoFactorOff").optional().catch(undefi
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<unknown> }) {
   const ctx = await requireMember();
   const { t } = await getI18n();
-  const twoFactor = await getTwoFactor(ctx);
+  const [twoFactor, email] = await Promise.all([getTwoFactor(ctx), getEmail(ctx)]);
   const ai = ctx.role === "admin" && (await getAiUsage(ctx));
   const { done } = query.parse(await searchParams);
   return (
@@ -53,7 +55,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <ListRow href="/einstellungen/aktivitaet" icon={History} title={t.activity.title} />
         </Group>
         <FoodSource {...t.foodSource} products={t.productSource} />
-        <SignOut />
+        <div className="grid gap-3">
+          <p className="px-1 text-sm wrap-anywhere text-muted">{fill(t.settings.signedInAs, { email })}</p>
+          <SignOut />
+        </div>
       </div>
     </>
   );

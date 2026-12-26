@@ -348,7 +348,13 @@ export const en: Messages = {
   setup: { title: "Set up your household", submit: "Set up" },
   invitation: { title: "Accept your invitation", submit: "Create account", forPerson: "This account is for {name}." },
   reset: { title: "Set a new password", submit: "Save password" },
-  settings: { title: "Settings", you: "For you", household: "Household", security: "Security" },
+  settings: {
+    title: "Settings",
+    you: "For you",
+    household: "Household",
+    security: "Security",
+    signedInAs: "Signed in as {email}",
+  },
   ai: {
     title: "AI for recipes",
     on: "On",
