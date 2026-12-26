@@ -875,6 +875,13 @@ describe("secrets", () => {
     log.mockRestore();
   });
 
+  test("attempts on passwords that were made useless after a break-in are noted as well", async () => {
+    await setup();
+    await db.update(user).set({ passwordHash: "none" });
+    await expect(attempt(admin.email, PASSWORD)).rejects.toThrow("Login failed");
+    expect(await eventTypes()).toEqual(["household_set_up", "login_failed"]);
+  });
+
   test("events are noted without secrets and kept for 90 days", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     await setup();

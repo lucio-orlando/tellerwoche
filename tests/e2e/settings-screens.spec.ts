@@ -159,7 +159,9 @@ test("an administrator without two-factor login is encouraged to set it up, unti
     // Put away by `signIn`. Another browser asks again.
     await page.context().clearCookies({ name: "two_factor_later" });
     await page.goto("/einstellungen");
+    // It comes before the rest of the page.
     await expect(notice).toBeVisible();
+    await heading(page, t.settings.title);
     await check("two-factor-advised");
     await notice.getByRole("link", { name: t.twoFactor.start }).click();
     await expect(page).toHaveURL("/einstellungen/zwei-faktor");
@@ -198,6 +200,7 @@ test("whoever seems to have lost the password to somebody is told so before anyt
     await db`update "user" set totp_removed_at = null`;
     await page.goto("/einstellungen");
     await expect(notice).toBeVisible();
+    await heading(page, t.settings.title);
     await check("password-known");
     await notice.getByRole("link", { name: t.password.title }).click();
     await expect(page).toHaveURL("/einstellungen/passwort");
