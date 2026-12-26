@@ -1,6 +1,7 @@
 import { divideLeftover, leaveTable, type Split } from "@/domain/dividing";
 import { MAX_GRAMS, type Slot } from "@/domain/meal";
 import { leftoverAvailable, WHOLE } from "@/domain/portions";
+import { tidyLines } from "@/domain/tidy-lines";
 import { decimalNumber } from "@/forms/typed-number";
 import type { LeftoverChoice, RecipeChoice } from "@/server/meal-choices";
 import type { FoodOption } from "../rezepte/food-option";
@@ -185,10 +186,18 @@ function dishOf(plan: Plan) {
 }
 
 /** Whether the same people eat the same of the same thing, on whatever day. */
-export const isSamePlan = (a: Plan, b: Plan): boolean => inOrder(dishOf(a)) === inOrder(dishOf(b));
+export const isSamePlan = (a: Plan, b: Plan): boolean => inOrder(asRead(a)) === inOrder(asRead(b));
+
+/** As the server reads what was typed: "80,5" is 80.5, and a space at the end of a note is nothing. */
+function asRead(plan: Plan) {
+  const dish = dishOf(plan);
+  if (dish.type === "note") return { ...dish, text: tidyLines(dish.text).join(" ") };
+  if (dish.type !== "food") return dish;
+  return { ...dish, gramsByPerson: Object.fromEntries(Object.entries(dish.gramsByPerson).map(([id, typed]) => [id, decimalNumber(typed)])) };
+}
 
 /** Neither the order in which people were chosen matters, nor that of their shares. */
-const inOrder = (dish: ReturnType<typeof dishOf>) =>
+const inOrder = (dish: ReturnType<typeof asRead>) =>
   JSON.stringify(dish, (_key, value: unknown) => {
     if (Array.isArray(value)) return value.toSorted();
     if (typeof value !== "object" || value === null) return value;

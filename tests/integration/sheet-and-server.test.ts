@@ -6,6 +6,7 @@ import { db } from "@/db/client";
 import { household } from "@/db/schema/people";
 import { mealShare } from "@/db/schema/plan";
 import { addDays } from "@/domain/dates";
+import { decimalNumber } from "@/forms/typed-number";
 import { correctMeal } from "@/server/correct-meal";
 import { isSameMeal } from "@/server/dishes";
 import { findMeal } from "@/server/meal-choices";
@@ -48,7 +49,7 @@ const seen = async (id: string) => (await findMeal(kitchen.home, id))!;
 const sent = (plan: Plan, date: string, id: string, version: number) => {
   const input = inputOf(plan, { date, slot: "abendessen" }, { id, version });
   const typed = Object.entries(input.type === "food" ? input.gramsByPerson : {});
-  return { ...input, gramsByPerson: Object.fromEntries(typed.map(([person, amount]) => [person, Number(amount)])) } as MealInput & { id: string; version: number };
+  return { ...input, gramsByPerson: Object.fromEntries(typed.map(([person, amount]) => [person, decimalNumber(amount)])) } as MealInput & { id: string; version: number };
 };
 
 /** What the sheet thinks of this change, and what the server does. */
@@ -100,10 +101,23 @@ describe("is it only moved?", () => {
   test("a single food", async () => {
     const snack: MealInput = { type: "food", date: TODAY, slot: "snack", foodId: kitchen.rice, gramsByPerson: { [kitchen.anna]: 50, [kitchen.beat]: 80 } };
     const withGrams = (amounts: Record<string, string>) => (plan: Plan) => ({ ...plan, grams: amounts }) as Plan;
+    // However it is written.
+    for (const typed of ["50.0", "050", "50 ", "50,00"]) {
+      expect(await isSameForBoth(snack, withGrams({ [kitchen.anna]: typed, [kitchen.beat]: "80" })), typed).toEqual([true, true]);
+    }
+    const half: MealInput = { ...snack, gramsByPerson: { [kitchen.anna]: 80.5 } };
+    expect(await isSameForBoth(half, withGrams({ [kitchen.anna]: "80,5" }))).toEqual([true, true]);
+    expect(await isSameForBoth(half, withGrams({ [kitchen.anna]: "80,6" }))).toEqual([false, false]);
     expect(await isSameForBoth(snack, withGrams({ [kitchen.beat]: "80", [kitchen.anna]: "50" }))).toEqual([true, true]);
     expect(await isSameForBoth(snack, withGrams({ [kitchen.anna]: "50", [kitchen.beat]: "90" }))).toEqual([false, false]);
     expect(await isSameForBoth(snack, withGrams({ [kitchen.anna]: "50" }))).toEqual([false, false]);
     expect(await isSameForBoth(snack, (plan) => (plan.type === "food" ? { ...plan, food: { ...plan.food, id: kitchen.chicken } } : plan))).toEqual([false, false]);
+  });
+
+  test("a note, with spaces that are not kept", async () => {
+    const note: MealInput = { type: "note", date: TODAY, slot: "snack", text: "Fondue bei Oma", eaters: [kitchen.anna] };
+    const withText = (text: string) => (plan: Plan) => ({ ...plan, text }) as Plan;
+    for (const text of ["Fondue bei Oma ", "  Fondue  bei Oma"]) expect(await isSameForBoth(note, withText(text)), text).toEqual([true, true]);
   });
 });
 
