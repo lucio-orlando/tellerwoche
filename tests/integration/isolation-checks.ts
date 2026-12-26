@@ -61,6 +61,12 @@ const stringsIn = (value: unknown): string[] =>
   typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(stringsIn) : [];
 const isTime = (text: string) => /^\d{4}-\d\d-\d\d/.test(text);
 
+/** Those of these goals that are in an answer. */
+export function goalsIn(answer: unknown, goals: number[]): string[] {
+  const text = textOf(answer);
+  return goals.filter((goal) => new RegExp(`(?<![\\w.])${goal}(?![\\w.])`).test(text)).map(String);
+}
+
 /** Finds in an answer what only this household has: its IDs and hashes, its goals, and the word in all of its texts. */
 export async function finderOf({ householdId, word, goals }: Pick<Home, "householdId" | "word" | "goals">) {
   const rows = await readRows();
@@ -69,8 +75,7 @@ export async function finderOf({ householdId, word, goals }: Pick<Home, "househo
   const secrets = [...new Set(own)].filter((text) => text.length >= 20 && !isTime(text) && !elsewhere.has(text));
   return (answer: unknown): string[] => {
     const text = textOf(answer).toLowerCase();
-    const hasGoal = (goal: number) => new RegExp(`(?<![\\w.])${goal}(?![\\w.])`).test(text);
-    return [...[word, ...secrets].filter((secret) => text.includes(secret.toLowerCase())), ...goals.filter(hasGoal).map(String)];
+    return [...[word, ...secrets].filter((secret) => text.includes(secret.toLowerCase())), ...goalsIn(answer, Object.values(goals).flat())];
   };
 }
 

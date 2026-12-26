@@ -49,10 +49,11 @@ import * as stock from "@/server/stock";
 import * as takingOver from "@/server/take-over";
 import { loadThumbnail } from "@/server/thumbnails";
 import * as twoFactor from "@/server/two-factor";
-import { NEW_PASSWORD, PASSWORD, SETUP_TOKEN } from "./auth-helpers";
+import { NEW_PASSWORD, PASSWORD, SETUP_TOKEN, tokenOf } from "./auth-helpers";
 import { COMMON, type Home, type Homes, openHomes } from "./home";
 import {
-  type AnyFunction, type Call, call, expectCovered, expectOutcome, householdTables, outcomeOf, readRows, rowsOutside, serverFunctions, textOf, titled,
+  type AnyFunction, type Call, call, expectCovered, expectOutcome, goalsIn, householdTables, outcomeOf, readRows,
+  rowsOutside, serverFunctions, textOf, titled,
 } from "./isolation-checks";
 import { activeList, itemsOn, newList, setItem } from "./list-helpers";
 import { grams, newHousehold } from "./plan-helpers";
@@ -441,6 +442,26 @@ const CHANGES: Call[] = [
   call(reserve, "", (f) => f(own.anna, 1), anything),
   call(getAi, "", (f) => f(own.anna), null),
   call(saveLocale, "", (f) => f(own.anna, "es"), nothing),
+  // What an administrator may do, as far as it goes well.
+  call(people.savePerson, "a new one", (f) => f(own.anna, { name: "Noa" }), anything),
+  call(people.savePerson, "a new name", (f) => f(own.anna, { id: own.beat.personId, name: "Beat" }), anything),
+  call(people.removePerson, "a new one", async (f) => f(own.anna, await people.savePerson(own.anna, { name: "Noa" })), nothing),
+  call(people.saveGoals, "of Mia", (f) => f(own.anna, own.mia, { ...noGoals, kcal: 2000 }), nothing),
+  call(people.setGoalVisibility, "of Mia", (f) => f(own.anna, own.mia, false), nothing),
+  call(tokens.createInvitation, "", (f) => f(own.anna, {}), anything),
+  call(tokens.revokeInvitation, "", (f) => f(own.anna, own.invitationId), nothing),
+  call(tokens.createResetLink, "", (f) => f(own.anna, own.beat.userId), anything),
+  call(logins.setRole, "", (f) => f(own.anna, own.beat.userId, "member"), nothing),
+  call(logins.turnOffTwoFactorFor, "", (f) => f(own.anna, own.beat.userId), nothing),
+  call(
+    logins.removeLogin, "a new one",
+    async (f) => {
+      const token = tokenOf((await tokens.createInvitation(own.anna, {})).url);
+      await accounts.acceptInvitation({ token, name: "Noa", email: "noa@example.ch", password: PASSWORD });
+      return f(own.anna, (await logins.listLogins(own.anna)).find(({ email }) => email === "noa@example.ch")!.userId);
+    },
+    nothing,
+  ),
   call(accounts.dismissResetNotice, "", (f) => f(own.anna), nothing),
   call(confirmation.confirmIdentity, "", (f) => f(own.anna, { password: PASSWORD }), nothing),
   call(confirmation.whenConfirmed, "", (f) => f(own.anna, async (_tx, { id }) => id), expect.toSatisfy((id) => id === own.anna.userId)),
@@ -530,8 +551,11 @@ test("every function that can reach the data of a household is in one of these t
 describe("nobody without the right changes or learns anything within the household", () => {
   test.each(titled([...FOR_ADMINISTRATORS, ...HIDDEN_GOALS]))("$title", async ({ run, expected }) => {
     const before = await readRows();
-    expectOutcome(await outcomeOf(run), expected);
+    const outcome = await outcomeOf(run);
+    expectOutcome(outcome, expected);
     expect(await readRows()).toEqual(before);
+    // Whoever is refused does not even need their own.
+    expect(goalsIn(outcome, [...own.goals.Anna, ...own.goals.Beat, ...own.goals.Mia])).toEqual([]);
   });
 });
 
@@ -546,11 +570,17 @@ describe("a reading shows one's own household and nothing of others", () => {
   });
 });
 
-/** The answers of all readings, each with its name. */
-async function readEverything(me: MemberCtx, home: Home): Promise<string[]> {
-  const answers = [];
-  for (const { fn, read } of READINGS) answers.push(`${fn.name}: ${textOf(await outcomeOf(() => read(me, home)))}`);
+/** The answers of all readings by their names. */
+async function readEverything(me: MemberCtx, home: Home): Promise<Record<string, string>> {
+  const answers: Record<string, string> = {};
+  for (const [i, { fn, read }] of READINGS.entries()) answers[`${i} ${fn.name}`] = textOf(await outcomeOf(() => read(me, home)));
   return answers;
+}
+
+/** Says first which readings are different. */
+function expectSame(now: Record<string, string>, before: Record<string, string>) {
+  const different = Object.keys(before).filter((name) => now[name] !== before[name]);
+  expect(now, `No longer the same: ${different.join(", ")}`).toEqual(before);
 }
 
 /** Whose goals somebody may see: their own, and an administrator those of people without a login. */
@@ -563,14 +593,15 @@ test.each(VIEWERS)("no reading of $who depends on a goal that is hidden from the
   vi.setSystemTime(new Date());
   const others = and(eq(person.householdId, own.householdId), notInArray(person.id, seen()));
   const readAll = () => readEverything(me(), own);
+  const unchanged = await db.select().from(person).where(others);
   const before = await readAll();
   const change = { goalKcal: 1234, goalProtein: 123, goalFat: 45, goalCarbs: null };
   await db.update(person).set(change).where(others);
-  expect(await readAll()).toEqual(before);
+  expectSame(await readAll(), before);
   // Once they are visible, the same readings show them.
   await db.update(person).set({ goalsVisible: true }).where(others);
-  expect((await readAll()).join()).toContain("1234");
-  await db.update(person).set({ goalsVisible: false }).where(others);
+  expect(textOf(await readAll())).toContain("1234");
+  for (const one of unchanged) await db.update(person).set(one).where(eq(person.id, one.id));
   vi.useRealTimers();
 });
 
@@ -578,13 +609,14 @@ describe("a change of one's own leaves other households alone", () => {
   test.each(titled(CHANGES))("$title", async ({ run, expected }) => void (await expectSeparate(run, expected)));
 });
 
-/** Other households keep every row, and the answer holds nothing of them. */
+/** Other households keep every row, and the answer to Anna holds nothing of them, nor what Beat hides from her. */
 async function expectSeparate(run: () => Promise<unknown>, expected: unknown): Promise<unknown> {
   const before = await rowsOutside(own.householdId);
   const outcome = await outcomeOf(run);
   expect(await rowsOutside(own.householdId)).toEqual(before);
   expectOutcome(outcome, expected);
   expect(homes.findForeign(outcome)).toEqual([]);
+  expect(goalsIn(outcome, own.goals.Beat)).toEqual([]);
   return outcome;
 }
 
@@ -652,8 +684,8 @@ test("every reading answers the same once there is no other household any more",
   const remove = (home: Home) => db.delete(household).where(eq(household.id, home.householdId));
   const [ofOwn, ofNewcomer] = [await readEverything(own.anna, own), await readEverything(newcomer, foreign)];
   await remove(foreign);
-  expect(await readEverything(own.anna, own)).toEqual(ofOwn);
+  expectSame(await readEverything(own.anna, own), ofOwn);
   await remove(own);
-  expect(await readEverything(newcomer, foreign)).toEqual(ofNewcomer);
+  expectSame(await readEverything(newcomer, foreign), ofNewcomer);
   vi.useRealTimers();
 });

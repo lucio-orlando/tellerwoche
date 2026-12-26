@@ -40,18 +40,19 @@ export type Home = Awaited<ReturnType<typeof newHome>>;
  * A household that has used everything there is, with rows in every table. `word` stands in every name and
  * text of it, so that nothing of it can show up elsewhere unnoticed. What several households have in common is
  * where they could get mixed up: `rice`, a food they share, of which they buy `riceGrams` at a time, and the
- * same barcode and line of a recipe, with an answer of their own.
+ * same barcode and line of a recipe, with an answer of their own. `goals` are those of Anna, the others have less.
  */
 export async function newHome(word: string, { rice, riceGrams, goals }: { rice: string; riceGrams: number; goals: number[] }) {
   const [added] = await db.insert(household).values({ name: `Haus ${word}` }).returning();
   const householdId = added!.id;
   const passwordHash = await hashPassword(PASSWORD);
-  const [goalKcal, goalProtein, goalFat, goalCarbs] = goals;
-  const newPerson = async (name: string, fields: Partial<typeof person.$inferInsert> = {}) => {
+  const goalsOf = { Anna: goals, Beat: goals.map((goal) => goal - 100), Mia: goals.map((goal) => goal - 200) };
+  const newPerson = async (name: keyof typeof goalsOf, fields: Partial<typeof person.$inferInsert> = {}) => {
+    const [goalKcal, goalProtein, goalFat, goalCarbs] = goalsOf[name];
     const values = { householdId, name: `${name} ${word}`, goalsVisible: false, goalKcal, goalProtein, goalFat, goalCarbs, ...fields };
     return (await db.insert(person).values(values).returning())[0]!.id;
   };
-  const newLogin = async (name: string, role: "admin" | "member") => {
+  const newLogin = async (name: "Anna" | "Beat", role: "admin" | "member") => {
     const email = `${name}.${word}@example.ch`.toLowerCase();
     const [login] = await db.insert(user).values({ email, passwordHash }).returning();
     await newPerson(name, { userId: login!.id, role });
@@ -147,7 +148,7 @@ export async function newHome(word: string, { rice, riceGrams, goals }: { rice: 
   await db.insert(shoppingOp).values({ householdId, opId: crypto.randomUUID(), at: new Date("2026-01-01") });
 
   return {
-    word, goals, householdId, mia, otherDevice,
+    word, goals: goalsOf, householdId, mia, otherDevice,
     /** Administrator, and a member. Both have a login. */
     anna: ctx, beat: beat.ctx,
     browser: anna.browser, beatsBrowser: beat.browser,
