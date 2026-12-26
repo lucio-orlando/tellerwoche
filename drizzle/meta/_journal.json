@@ -78,6 +78,13 @@
       "when": 1798250241839,
       "tag": "0010_planned_meals",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798252255507,
+      "tag": "0011_stock_ledger",
+      "breakpoints": true
     }
   ]
 }
