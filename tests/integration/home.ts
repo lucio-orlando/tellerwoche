@@ -9,6 +9,7 @@ import { household, person } from "@/db/schema/people";
 import { plannedMeal } from "@/db/schema/plan";
 import { product } from "@/db/schema/products";
 import { recipeIngredient } from "@/db/schema/recipes";
+import { shoppingOp } from "@/db/schema/shopping";
 import { addDays, todayInZurich } from "@/domain/dates";
 import { SECTIONS } from "@/domain/food";
 import { createInvitation, createResetLink, listInvitations } from "@/server/access-tokens";
@@ -121,7 +122,7 @@ export async function newHome(word: string, { rice, riceGrams, goals }: { rice: 
   const code = await newProduct(ctx, salt, null, `Salzdose ${word}`);
   const [salts] = await db.select().from(product).where(eq(product.code, code));
   const scan = await scanPackage(ctx, lentils, 400);
-  await scanPackage(ctx, rice, riceGrams);
+  const riceScan = await scanPackage(ctx, rice, riceGrams);
   await db.insert(product).values({ householdId, code: COMMON.barcode, name: `Dose ${word}`, foodId: lentils });
   const changes = await ledgerOf(ctx);
   const sections = SECTIONS.map((section) => ({ section, label: null as string | null }));
@@ -138,6 +139,9 @@ export async function newHome(word: string, { rice, riceGrams, goals }: { rice: 
   const pastMeal = await saveMeal(ctx, { ...place, date: today, type: "food", foodId: rice, gramsByPerson: { [ctx.personId]: 60 } });
   await db.update(plannedMeal).set({ date: addDays(today, -1) }).where(eq(plannedMeal.id, pastMeal));
 
+  // So old that the next request of the household forgets it.
+  await db.insert(shoppingOp).values({ householdId, opId: crypto.randomUUID(), at: new Date("2026-01-01") });
+
   return {
     word, goals, householdId, mia, otherDevice,
     /** Administrator, and a member. Both have a login. */
@@ -149,6 +153,7 @@ export async function newHome(word: string, { rice, riceGrams, goals }: { rice: 
     list, closedList, item, manualItem,
     product: salts!, scan, sections: renamed,
     change: changes.find(({ reason }) => reason === "scan")!.id,
+    riceScan, riceChange: changes.findLast(({ foodId }) => foodId === rice)!.id,
   };
 }
 
