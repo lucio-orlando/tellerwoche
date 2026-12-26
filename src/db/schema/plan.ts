@@ -37,7 +37,7 @@ export const plannedMeal = pgTable(
     /** The planned recipe that a leftover is from. */
     sourceMealId: uuid("source_meal_id").references((): AnyPgColumn => plannedMeal.id),
     note: text("note"),
-    /** What everybody got, kept from the day on which the meal was settled. Without it, it is calculated. */
+    /** What everybody got of a cooked meal, as it was when it was settled. For all others it is calculated. */
     snapshot: jsonb("snapshot").$type<MealFigures>(),
     /** Counts the changes that people make, but not when a dish is only split again for new goals or leftovers. */
     version: integer("version").notNull().default(1),
@@ -46,6 +46,8 @@ export const plannedMeal = pgTable(
   (table) => [
     index("planned_meal_day").on(table.householdId, table.date),
     index("planned_meal_source").on(table.sourceMealId),
+    // Before every reading of the week, somebody looks for past meals that are still planned.
+    index("planned_meal_open").on(table.householdId, table.date).where(sql`${table.status} = 'planned'`),
     check("planned_meal_slot", sql`${table.slot} in ('fruehstueck', 'mittagessen', 'snack', 'abendessen')`),
     check("planned_meal_status", sql`${table.status} in ('planned', 'cooked', 'skipped')`),
     check(
@@ -65,7 +67,8 @@ export const plannedMeal = pgTable(
         and ${table.guestShare} + ${table.leftoverShare} <= 10000`,
     ),
     check("planned_meal_source_other", sql`${table.sourceMealId} <> ${table.id}`),
-    check("planned_meal_snapshot", sql`${table.snapshot} is null or ${table.status} <> 'planned'`),
+    // Without one, a cooked meal would go on following its recipe. Of a skipped one, nobody got anything.
+    check("planned_meal_snapshot", sql`(${table.snapshot} is not null) = (${table.status} = 'cooked')`),
   ],
 );
 
