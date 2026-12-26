@@ -5,6 +5,7 @@ import { test as base, type Browser, expect, type Page, type Request } from "@pl
 import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
 import { admin, member, SETUP_TOKEN } from "./app";
+import { lookAtIt } from "./dal";
 import { totpCode } from "./authenticator";
 import { writeFilm } from "./camera-film";
 import { emptyDatabase } from "./db";
@@ -483,8 +484,10 @@ test("a household lives through a whole week", async ({ browser, week }) => {
     await expect(plate("Anna")).toContainText(whole("300 g"));
     await expect(plate("Beat")).toContainText(whole("450 g"));
     await expect(plate(t.cooking.leftOver)).toContainText(whole("750 g"));
+    await lookAtIt(beat);
     await press(beat, t.week.cooked);
     await expect(beat.getByRole("status").getByText(t.cooking.isCooked)).toBeVisible();
+    await lookAtIt(beat);
     await beat.getByRole("link", { name: t.cooking.toWeek }).click();
     await expect(meal(beat, "Montag", STIR_FRY)).toContainText(t.week.cooked);
     await expectStock(anna, { Reis: "820 g", Pouletbrust: "50 g", Karotte: "20 g", Teigwaren: "500 g", Pelati: "800 g" });
