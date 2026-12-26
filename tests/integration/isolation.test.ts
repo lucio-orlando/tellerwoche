@@ -541,7 +541,7 @@ const EXCEPTIONS = {
   ],
   "part of a change, for rows that its caller has found as own ones": [
     "access-tokens lockLinks", "access-tokens voidLinks", "dishes leftoversOf", "dishes planLeftover", "dishes takeBack",
-    "list-calculation recalculate", "meal-shares leaveRemoved", "meal-shares raiseVersions",
+    "list-calculation recalculate", "meal-shares leaveRemoved", "meal-shares raiseVersions", "meal-shares sharesInServings",
     "meal-shares splitAutomatic", "meal-shares updateShares", "plan deleteLeftovers", "purchases bookPackage", "security-events recordEvent",
     "user-lock lockList", "user-lock lockPerson", "user-lock lockUser", "user-lock lockUsers",
   ],

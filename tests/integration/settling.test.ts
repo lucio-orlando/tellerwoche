@@ -163,8 +163,8 @@ describe("a day that is over", () => {
     clock(addDays(TODAY, 3), "08:00");
     expect((await mealOf(home, coming, addDays(TODAY, 2))).eaters.map(({ personId }) => personId)).toEqual([anna]);
     expect(Object.keys((await storedMeal(coming))!.snapshot!).sort()).toEqual([anna, "pot"].sort());
-    // What was planned to be cooked was cooked, whoever is there.
-    expect(await gramsOf(home, rice)).toBe(400);
+    // It was cooked for one less.
+    expect(await gramsOf(home, rice)).toBe(500);
   });
 
   test("can be planned afterwards, and counts unless somebody has checked since", async () => {
@@ -446,9 +446,9 @@ describe("going back", () => {
     });
     expect(await sharesOf(both)).toEqual({ [anna]: 5000, [cleo]: 5000 });
     for (const id of [both, tomorrow, alone, kept, past]) await mark(home, id, "planned");
-    expect(await sharesOf(both)).toEqual({ [anna]: 5000 });
-    expect(await sharesOf(tomorrow)).toEqual({ [anna]: 5000 });
-    expect(await storedMeal(tomorrow)).toMatchObject({ status: "planned", version: 4, sharesByHand: false, leftoverShare: 5000 });
+    expect(await sharesOf(both)).toEqual({ [anna]: 10_000 });
+    expect(await sharesOf(tomorrow)).toEqual({ [anna]: 10_000 });
+    expect(await storedMeal(tomorrow)).toMatchObject({ status: "planned", version: 4, sharesByHand: false, servingsToCook: 1, leftoverShare: 0 });
     expect(await storedMeal(alone)).toBeUndefined();
     // Something of it was to be left over.
     expect(await storedMeal(kept)).toMatchObject({ status: "planned", leftoverShare: 10_000 });
@@ -476,9 +476,11 @@ describe("going back", () => {
     for (const id of [both, divided, past]) for (const status of after) await mark(home, id, status);
     await mark(home, alone, after[0]);
     const status = after.at(-1);
+    // Only what is still to be cooked can become less.
+    const left = after[0] === "planned" ? { servingsToCook: 1, leftoverShare: 0 } : { servingsToCook: 2, leftoverShare: 5000 };
     for (const id of [both, divided]) {
-      expect(await sharesOf(id)).toEqual({ [anna]: 5000 });
-      expect(await storedMeal(id)).toMatchObject({ status, version: 3 + after.length, sharesByHand: false, leftoverShare: 5000 });
+      expect(await sharesOf(id)).toEqual({ [anna]: 10_000 - left.leftoverShare });
+      expect(await storedMeal(id)).toMatchObject({ status, version: 3 + after.length, sharesByHand: false, ...left });
     }
     expect(await storedMeal(alone)).toBeUndefined();
     expect(await sharesOf(past)).toEqual({ [anna]: 2000, [cleo]: 8000 });

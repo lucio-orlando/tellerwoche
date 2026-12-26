@@ -51,7 +51,7 @@ export async function setMealStatus(
       .where(eq(plannedMeal.id, meal.id));
     // Whatever it becomes, it first follows the goals and leftovers of today, like a meal that is planned.
     const dishes: MealRow[] = [...sources, { ...meal, status: "planned" }];
-    await leaveRemoved(tx, dishes);
+    await leaveRemoved(tx, dishes, { isCooked: wanted.status !== "planned" });
     if (wanted.status === "cooked") await markCooked(tx, ctx, [meal.id]);
     const [left] = await tx.select({ version: plannedMeal.version }).from(plannedMeal).where(eq(plannedMeal.id, meal.id));
     return left?.version ?? null;

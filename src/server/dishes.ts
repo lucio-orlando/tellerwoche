@@ -5,11 +5,11 @@ import { recipe } from "@/db/schema/recipes";
 import { todayInZurich } from "@/domain/dates";
 import { divideLeftover } from "@/domain/dividing";
 import { keepLeftovers, withLeftoverShare } from "@/domain/meal";
-import { fitsRounded, keepServings, leftoverAvailable, type Portions, suggestShares, WHOLE } from "@/domain/portions";
+import { fitsRounded, leftoverAvailable, type Portions, suggestShares, WHOLE } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import type { Meal, MealOf } from "./meal-input";
-import { type Eater, isTaking, type ShareRow, updateShares } from "./meal-shares";
+import { type Eater, isTaking, type ShareRow, sharesInServings, updateShares } from "./meal-shares";
 import type { EaterView, MealRow } from "./planned-meals";
 import type { Transaction } from "./session";
 
@@ -153,31 +153,6 @@ export async function planRecipe(
     eaters: withShares(shares),
     leftoverShares,
   };
-}
-
-/**
- * What is planned of a dish, in as many servings as before. Nothing if as much is cooked, or if the meal was no
- * dish. `taken` is without the skipped ones, which only keep their servings in case they come back.
- */
-async function sharesInServings(tx: Transaction, stored: StoredMeal, servingsToCook: number): Promise<{ rows?: ShareRow[]; taken?: number }> {
-  if (stored.servingsToCook === null || stored.servingsToCook === servingsToCook) return {};
-  const from = stored.servingsToCook;
-  const all = await tx
-    .select({ mealId: mealShare.mealId, personId: mealShare.personId, share: mealShare.share, status: plannedMeal.status })
-    .from(mealShare)
-    .innerJoin(plannedMeal, eq(plannedMeal.id, mealShare.mealId))
-    .where(eq(plannedMeal.sourceMealId, stored.id))
-    .orderBy(asc(mealShare.mealId), asc(mealShare.personId));
-  if (all.length === 0) return {};
-  const inServings = (some: typeof all): ShareRow[] => {
-    const shares = keepServings(some.map(({ share }) => share!), from, servingsToCook);
-    return some.map(({ mealId, personId }, i) => ({ mealId, personId, share: shares[i]! }));
-  };
-  const { skipped = [], counted = [] } = Object.groupBy(all, ({ status }) => (status === "skipped" ? "skipped" : "counted"));
-  const planned = inServings(counted);
-  // Nobody can eat more than the whole dish.
-  const kept = inServings(skipped).map((row) => ({ ...row, share: Math.min(row.share, WHOLE) }));
-  return { rows: [...planned, ...kept], taken: planned.reduce((sum, { share }) => sum + share, 0) };
 }
 
 /**

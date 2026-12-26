@@ -16,7 +16,9 @@ import { getWeek, saveMeal } from "@/server/plan";
 import { listSecurityEvents } from "@/server/security-events";
 import { countRows, emptyDatabase, PASSWORD, redirectTo, setupAdmin, signIn, startDatabase, tokenOf, whileLocked } from "./auth-helpers";
 import { Browser } from "./browser";
+import { newList, readList } from "./list-helpers";
 import { grams, mealOf, newDish, newPerson, outcome, plan, sharesOf } from "./plan-helpers";
+import { storedMeal } from "./stock-helpers";
 
 vi.mock("next/headers", () => import("./next-headers"));
 
@@ -210,6 +212,37 @@ describe("the plan without them", () => {
     expect(await visible()).toEqual(before);
   });
 
+  test("one serving for everybody stays one for everybody, and the list follows", async () => {
+    await newList(anna, addDays(TODAY, 5));
+    const at = (date: string, more = {}) => plan(anna, { date, recipeId: dish, eaters: everybody(), ...more });
+    const ids = [await at(TODAY), await at(TOMORROW, { guests: 1, servingsToCook: 4 }), await at(addDays(TODAY, 2), { servingsToCook: 5 })];
+    expect(await readList(anna)).toEqual(["Reis 2400"]);
+    await removePerson(anna, mia);
+    const cooked = async () => Promise.all(ids.map(async (id) => (await storedMeal(id))!.servingsToCook));
+    // Whoever has said how much is cooked keeps that.
+    expect(await cooked()).toEqual([2, 3, 5]);
+    expect(await sharesOf(ids[0]!)).toEqual({ [anna.personId]: 5000, [beat.personId]: 5000 });
+    expect(await storedMeal(ids[0]!)).toMatchObject({ leftoverShare: 0, version: 2 });
+    expect(await readList(anna)).toEqual(["Reis 2000"]);
+  });
+
+  test("less is cooked, but what is planned of it for others stays as many servings, and theirs is not needed", async () => {
+    const id = await plan(anna, { date: TODAY, recipeId: dish, eaters: everybody(), servingsToCook: 5 });
+    const rest = await saveMeal(anna, {
+      type: "leftover", date: TOMORROW, slot: "snack", sourceMealId: id, shares: { [beat.personId]: 2000, [mia]: 2000 },
+    });
+    await removePerson(anna, mia);
+    expect(await storedMeal(id)).toMatchObject({ servingsToCook: 3, leftoverShare: 3333 });
+    expect(await sharesOf(rest)).toEqual({ [beat.personId]: 3333 });
+    expect(await storedMeal(rest)).toMatchObject({ version: 2 });
+  });
+
+  test("what was cooked today stays as much once the meal is over", async () => {
+    const id = await plan(anna, { date: TODAY, slot: "fruehstueck", recipeId: dish, eaters: everybody() });
+    await removePerson(anna, mia);
+    expect(await storedMeal(id)).toMatchObject({ servingsToCook: 3, leftoverShare: 3333 });
+  });
+
   test("meals split by hand are split automatically again", async () => {
     const id = await plan(anna, {
       date: TOMORROW, recipeId: dish, eaters: everybody(), servingsToCook: 2,
@@ -236,7 +269,7 @@ describe("the plan without them", () => {
     await removePerson(anna, mia);
     const left = (await db.select({ id: plannedMeal.id }).from(plannedMeal)).map(({ id }) => id);
     expect(left.sort()).toEqual([...kept, reminder].sort());
-    expect(await mealOf(anna, source, TODAY)).toMatchObject({ eaters: [], leftoverShare: 10_000, leftoverTaken: 1000 });
+    expect(await mealOf(anna, source, TODAY)).toMatchObject({ eaters: [], servingsToCook: 1, leftoverShare: 10_000, leftoverTaken: 2000 });
   });
 
   test("leftovers that are planned stay, even if the automatic split would leave less", async () => {
@@ -268,7 +301,7 @@ describe("the plan without them", () => {
       await Promise.race([results[1], waiting(2)]);
     });
     expect(await Promise.all(results)).toEqual(["done", "done"]);
-    expect(await sharesOf(id)).toEqual({ [anna.personId]: 5000, [mia]: 1667 });
+    expect(await sharesOf(id)).toEqual({ [anna.personId]: 7500, [mia]: 2500 });
   });
 
   test("a meal that somebody has just taken them out of stays", async () => {

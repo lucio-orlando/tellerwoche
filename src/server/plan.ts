@@ -88,7 +88,7 @@ export async function changeMeal(
   const leftovers = stored ? await lockLeftovers(tx, id) : [];
   const isSameDish = meal.type !== "recipe" || meal.recipeId === stored?.recipeId;
   if (parts.leftoverShares) await updateShares(tx, parts.leftoverShares);
-  if (parts.leftoverShares || !isSameDish) await raiseVersions(tx, leftovers);
+  if (parts.leftoverShares || !isSameDish) await raiseVersions(tx, leftovers.map((leftover) => leftover.id));
   return { id, stored, leftovers, isOnlyMoved: stored !== undefined && isSameMeal(stored, meal) };
 }
 

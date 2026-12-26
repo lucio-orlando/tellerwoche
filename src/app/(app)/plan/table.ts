@@ -3,6 +3,7 @@ import {
 } from "@/domain/dividing";
 import { keepLeftovers, withLeftoverShare } from "@/domain/meal";
 import { keepServings, suggestShares, WHOLE } from "@/domain/portions";
+import * as toCook from "@/domain/to-cook";
 
 // Who eats a dish and how much, while somebody is changing it. Every function returns a new table.
 
@@ -47,9 +48,9 @@ export function automaticSplit(table: Table, goals: KcalGoals): Split | null {
 const equalSplit = ({ eaters, guests, cooked }: Table): Split =>
   suggestShares({ eaters: eaters.map((personId) => ({ personId, kcalGoal: null })), guests, servingsToCook: cooked });
 
-/** What is planned as leftovers, in servings: its share if just one were cooked. */
+/** What is planned as leftovers, in servings. */
 export const plannedServings = ({ planned }: Pick<Table, "planned">): number =>
-  planned ? keepServings([planned.share], planned.cooked, 1)[0]! / WHOLE : 0;
+  planned ? toCook.plannedServings(planned.share, planned.cooked) : 0;
 
 /** The part of the dish that nobody at the table gets, exactly as the server will reckon it. */
 export function reservedOf({ planned, cooked: now }: Table, cooked = now): number {
@@ -57,18 +58,11 @@ export function reservedOf({ planned, cooked: now }: Table, cooked = now): numbe
   return cooked === planned.cooked ? planned.share : keepServings([planned.share], planned.cooked, cooked)[0]!;
 }
 
-/** One serving for everybody at the table and for what is planned as leftovers. */
-const oneEach = ({ eaters, guests, planned }: Pick<Table, "eaters" | "guests" | "planned">) =>
-  Math.max(1, Math.ceil(eaters.length + guests + plannedServings({ planned })));
+const potOf = (table: Table): toCook.Pot => ({
+  people: table.eaters.length + table.guests, planned: plannedServings(table), cooked: table.cooked, isByHand: table.byHand !== null,
+});
 
-/**
- * With less, the planned leftovers would not be there. By hand, everybody at the table can get less instead.
- * If the dish is cooked already, it can be less than that.
- */
-export function leastToCook(table: Table): number {
-  if (!table.planned) return 1;
-  return table.byHand ? Math.floor(plannedServings(table)) + 1 : oneEach(table);
-}
+export const leastToCook = (table: Table): number => toCook.leastToCook(potOf(table));
 
 const isSameCompany = (now: Table, { eaters, guests }: NonNullable<Table["stored"]>) =>
   now.guests === guests && now.eaters.length === eaters.length && eaters.every((id) => now.eaters.includes(id));
@@ -112,12 +106,12 @@ function seat(
   return { ...table, ...next, cooked, byHand };
 }
 
-/** If there was one serving for everybody, that stays so. Otherwise somebody has said how much is cooked. */
+/** What is in the pot already stays as much, whoever eats. */
 function cookedFor(table: Table, next: Pick<Table, "eaters" | "guests">): number {
   if (table.cooked === table.inPot) return table.cooked;
-  const needed = oneEach({ ...table, ...next });
-  if (table.inPot === undefined && table.cooked === oneEach(table)) return needed;
-  return Math.max(table.cooked, leastToCook({ ...table, ...next }));
+  const after = potOf({ ...table, ...next });
+  if (table.inPot === undefined) return toCook.cookedFor(potOf(table), after);
+  return Math.max(table.cooked, toCook.leastToCook(after));
 }
 
 export function cook(table: Table, cooked: number): Table {
