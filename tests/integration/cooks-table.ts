@@ -366,7 +366,6 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
   ["200 g Mehl, Butter, Zucker", [200, "g", "Mehl"], "200 g Mehl", "ask"],
   ["200 g Butter oder Margarine", [200, "g", "Butter", "oder Margarine"], "200 g Butter", "ask"],
   ["1 Ei, 200 g Mehl", [1, null, "Ei"], "1 Ei", "ask"],
-  // What is not cooked yet is the food itself.
   // Dry food that goes into the pan. Only what the line calls for frying was cooked before.
   ["250 g Reis, in der Pfanne anrösten", [250, "g", "Reis"], "250 g Reis", "ask"],
   ["250 g Reisnudeln für den Wok", [250, "g", "Teigwaren"], "250 g Teigwaren", "ask"],
@@ -380,6 +379,7 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
   ["200 g Mehl, sieben", [200, "g", "Mehl"], "200 g Mehl", "sure"],
   ["sieben Eier", [7, null, "Ei"], "7 Ei", "sure"],
   ["elf Eier", [11, null, "Ei"], "11 Ei", "sure"],
+  // What is not cooked yet is the food itself.
   ["300 g Reis, ungekocht", [300, "g", "Reis"], "300 g Reis", "sure"],
   ["300 g Reis (nicht gekocht)", [300, "g", "Reis"], "300 g Reis", "sure"],
   ["300 g ungekochter Reis", [300, "g", "ungekochter Reis"], "300 g Reis", "sure"],
@@ -496,24 +496,26 @@ export const KNOWN_TABLE: [answered: string, food: string, line: string, ai: Rea
   ["1 Dose Kichererbsen", "Kichererbsen, gekocht", "3 Dosen Kichererbsen (Abtropfgewicht 720 g)", [3, "dose", "Kichererbsen"], "720 g Kichererbsen, gekocht", "sure"],
   ["1 can chickpeas", "Kichererbsen, gekocht", "2 x 400g/14oz tins chickpeas, drained", [2, "dose", "Kichererbsen"], "500 g Kichererbsen, gekocht", "ask"],
   ["1 can chickpeas", "Kichererbsen, gekocht", "2 x 400g/14oz tins chickpeas, drained", [null, null, null], "500 g Kichererbsen, gekocht", "ask"],
-  // The weight can be that of the can, with its liquid.
-  ["200 g Champignons (Dose)", "Champignon (Konserve)", "200 g Champignons (Dose)", [200, "g", "Champignons"], "200 g Champignon (Konserve)", "ask"],
+  // The weight can be that of the can, with its liquid. Somebody has seen that it is not.
+  ["200 g Champignons (Dose)", "Champignon (Konserve)", "200 g Champignons (Dose)", [200, "g", "Champignons"], "200 g Champignon (Konserve)", "sure"],
+  ["100 g Kapern aus dem Glas", "Kapern", "100 g Kapern aus dem Glas", [100, "g", "Kapern"], "100 g Kapern", "sure"],
+  ["200 g Mais aus der Dose", "Zuckermais (Konserve)", "200 g Mais aus der Dose", [200, "g", "Mais"], "200 g Zuckermais (Konserve)", "sure"],
   ["1 Dose Bier", "Bier", "330 ml Bier (Dose)", [330, "ml", "Bier"], "330 ml Bier", "sure"],
   // What is fried was cooked before, and dry rice weighs three times as much then.
   ["300 g Reis", "Reis", "300 g Reis zum Braten", [300, "g", "Reis"], "300 g Reis, gekocht", "ask"],
   ["300 g Reis zum Braten", "Reis, gekocht", "400 g Reis zum Braten", [400, "g", "Reis"], "400 g Reis, gekocht", "sure"],
   ["300 g Reis zum Braten", "Reis", "400 g Reis zum Braten", [400, "g", "Reis"], "400 g Reis", "sure"],
-  ["500 g Kartoffeln", "Kartoffel", "800 g Kartoffeln zum Braten", [800, "g", "Kartoffel"], "800 g Kartoffel", "sure"],
-  ["500 g Pouletbrust", "Pouletbrust", "600 g Pouletbrust zum Braten", [600, "g", "Pouletbrust"], "600 g Pouletbrust", "sure"],
-  // Somebody has said what is meant, although the food is also eaten cooked.
-  ["500 g gekochte Kartoffeln", "Kartoffel", "800 g gekochte Kartoffeln", [800, "g", "Kartoffel"], "800 g Kartoffel", "sure"],
-  ["2 Eier, hart gekocht", "Ei", "3 Eier, hart gekocht", [3, null, "Ei"], "3 Ei", "sure"],
   ["500 g Polenta zum Braten", "Polenta", "500 g Polenta, in Scheiben", [500, "g", "Polenta"], "500 g Maisgriess, gekocht", "ask"],
   ["500 g Polenta zum Braten", "Maisgriess, gekocht", "500 g Polenta, in Scheiben", [500, "g", "Polenta"], "500 g Maisgriess, gekocht", "ask"],
   // An answer for dry food counts for the same wording only.
   ["200 g Reis, warm", "Reis", "200 g Reis, warm", [200, "g", "Reis"], "200 g Reis", "sure"],
   ["200 g Reis, warm", "Reis", "200 g Reis, kalt", [200, "g", "Reis"], "200 g Reis, gekocht", "ask"],
   ["200 g Reis, warm", "Reis, gekocht", "200 g Reis, kalt", [200, "g", "Reis"], "200 g Reis, gekocht", "sure"],
+  ["500 g Kartoffeln", "Kartoffel", "800 g Kartoffeln zum Braten", [800, "g", "Kartoffel"], "800 g Kartoffel", "sure"],
+  ["500 g Pouletbrust", "Pouletbrust", "600 g Pouletbrust zum Braten", [600, "g", "Pouletbrust"], "600 g Pouletbrust", "sure"],
+  // Somebody has said what is meant, although the food is also eaten cooked.
+  ["500 g gekochte Kartoffeln", "Kartoffel", "800 g gekochte Kartoffeln", [800, "g", "Kartoffel"], "800 g Kartoffel", "sure"],
+  ["2 Eier, hart gekocht", "Ei", "3 Eier, hart gekocht", [3, null, "Ei"], "3 Ei", "sure"],
   ["400 g Kartoffeln, kalt", "Kartoffel", "300 g Kartoffeln, kalt", [300, "g", "Kartoffel"], "300 g Kartoffel", "sure"],
   ["400 g chicken breast, shredded", "Pouletbrust", "500 g chicken breast, shredded", [500, "g", "Pouletbrust"], "500 g Pouletbrust", "sure"],
   ["200 g de arroz frío", "Reis", "300 g de arroz frío", [300, "g", "Reis"], "300 g Reis", "sure"],

@@ -24,12 +24,17 @@ export type WrittenWeight = Amount & {
 
 /**
  * What a written weight means where that depends on the food: on a can or jar, or beside several pieces.
- * Null for all other lines. Certain is only what fits the usual weight of the food.
+ * Null for all other lines. Certain is only what fits the usual weight of the food, or is called the drained
+ * weight, or can only be that once the household has confirmed the food.
  */
-export function weighWritten(line: ReadLine, food: Weighable = { portions: [], canContent: null }): WrittenWeight | null {
+export function weighWritten(
+  line: ReadLine,
+  food: Weighable = { portions: [], canContent: null },
+  isConfirmed = false,
+): WrittenWeight | null {
   if (line.can) return weighCans(line, line.can, food);
   if (line.drainedCans) return weighDrainedCans(line.drainedCans, food);
-  if (line.isCanned && canHoldLiquid(line, food)) return weighFromCan(line, food.portions);
+  if (line.isCanned && canHoldLiquid(line, food)) return weighFromCan(line, food, isConfirmed);
   return line.pieces && weighPieces(line.pieces, food.portions);
 }
 
@@ -68,12 +73,16 @@ function weighDrainedCans({ count, written }: NonNullable<ReadLine["drainedCans"
 const canHoldLiquid = ({ unit }: ReadLine, { canContent }: Weighable) =>
   canContent === "drained" || (canContent === null && unit !== null && GRAMS[unit] !== undefined);
 
-/** "400 g canned chickpeas" can be the weight of one can too. */
-function weighFromCan({ quantity, unit, isClear, isDrained }: ReadLine, portions: Portion[]): WrittenWeight | null {
+/** "400 g canned chickpeas" can be the weight of one can too, whatever the food. "150 g" of them is less than a can. */
+function weighFromCan(
+  { quantity, unit, isClear, isDrained }: ReadLine,
+  { portions, canContent }: Weighable,
+  isConfirmed: boolean,
+): WrittenWeight | null {
   if (!isClear || !quantity || !isWeightUnit(unit)) return null;
-  const usual = usualGrams("dose", portions);
-  const isUsual = usual !== undefined && isCloseTo(gramsOf({ quantity, unit }, portions), usual, DRAINED_TOLERANCE);
-  return { quantity, unit, isSure: isDrained && isUsual, includesLiquid: false };
+  const usual = canContent === "drained" ? usualGrams("dose", portions) : undefined;
+  const canBeWhole = usual !== undefined && gramsOf({ quantity, unit }, portions) > usual * (1 - DRAINED_TOLERANCE);
+  return { quantity, unit, isSure: isDrained || (isConfirmed && !canBeWhole), includesLiquid: false };
 }
 
 /** The usual drained weight, unless the can is clearly a smaller or a bigger one. */

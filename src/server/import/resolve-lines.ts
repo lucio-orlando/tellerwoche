@@ -147,7 +147,7 @@ function toIngredient(
   if (kind === "not_food" && (line.isNoFood || !isKnown(match))) {
     return { ...open, foodWord: null, status: "ignored", uncertain: !line.isNoFood };
   }
-  const { quantity, unit, isSure } = amountOf(line, parts, food, isKnown(match));
+  const { quantity, unit, isSure } = amountOf(line, parts, food, match);
   const isRead = foodName !== null || match?.confidence === "confirmed";
   if (kind === "food" && !(match && isRead)) return { ...open, quantity, unit, status: "unresolved" };
 
@@ -165,13 +165,13 @@ function amountOf(
   line: ReadLine,
   parts: SplitLine | undefined,
   food: WeighedFood | undefined,
-  isKnownFood: boolean,
+  match: Match,
 ): Amount & { isSure: boolean } {
   const { quantity, unit } = line;
   if (!line.hasAmount) return { quantity: null, unit: null, isSure: true };
   const isBacked = !parts || line.amounts.some((amount) => isSameAmount(amount, parts));
-  const written = weighWritten(line, food);
-  if ((line.isClear || written) && (isKnownFood || isBacked)) {
+  const written = weighWritten(line, food, match?.confidence === "confirmed");
+  if ((line.isClear || written) && (isKnown(match) || isBacked)) {
     return written ? { ...written, isSure: written.isSure && isBacked } : { quantity, unit, isSure: isBacked };
   }
   return parts?.quantity ? { quantity: parts.quantity, unit: parts.unit, isSure: false } : { quantity, unit, isSure: false };
