@@ -37,10 +37,22 @@ export const hashPassword = (password: string) => inTurn(() => hash(password, CO
 const NO_PASSWORD =
   "$argon2id$v=19$m=65536,t=3,p=1$XjHSqZpAPd6gVTu5hODokw$xBqsFH2qH28z9SM0nMiQ/keqmy1ZYWiZdZxHasX7gpE";
 
-/** Without a hash, it takes as long and fails, so the time does not reveal which emails exist. */
+/**
+ * Without a hash, or with one that cannot be read, it takes as long and fails, so the time does not reveal which emails
+ * exist. After a break-in, the README replaces all hashes with something unreadable.
+ */
 export async function verifyPassword(passwordHash: string | undefined, password: string): Promise<boolean> {
-  const matches = await inTurn(() => verify(passwordHash ?? NO_PASSWORD, password));
-  return passwordHash !== undefined && matches;
+  return inTurn(async () => {
+    if (passwordHash !== undefined) {
+      try {
+        return await verify(passwordHash, password);
+      } catch {
+        // Nothing was calculated yet.
+      }
+    }
+    await verify(NO_PASSWORD, password);
+    return false;
+  });
 }
 
 export function needsRehash(passwordHash: string): boolean {

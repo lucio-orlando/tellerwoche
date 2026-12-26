@@ -50,6 +50,19 @@ test("hashes and verifies", async () => {
   expect(await verifyPassword(undefined, "correct horse battery")).toBe(false);
 });
 
+test.each(["none", "", "$argon2id$v=19$m=65536,t=3,p=1$XjHSqZpAPd6gVTu5hODokw$", "$2b$12$abc"])(
+  "a hash that cannot be read (%s) is like none: wrong, after the same work",
+  async (unreadable) => {
+    const timeOf = async (stored: string | undefined) => {
+      const start = performance.now();
+      expect(await verifyPassword(stored, "correct horse battery")).toBe(false);
+      return performance.now() - start;
+    };
+    await timeOf(undefined);
+    expect(await timeOf(unreadable)).toBeGreaterThan((await timeOf(undefined)) / 3);
+  },
+);
+
 test("only hashes with other settings need replacing", async () => {
   expect(needsRehash(await hashPassword("x"))).toBe(false);
   expect(needsRehash(await hash("x", { memoryCost: 19456, timeCost: 2 }))).toBe(true);
