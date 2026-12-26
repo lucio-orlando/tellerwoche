@@ -15,7 +15,7 @@ import { changeList } from "@/server/list-change";
 import { type Asker, type Lookup, lookupOpenFoodFacts } from "@/server/open-food-facts";
 import { saveMeal } from "@/server/plan";
 import { changeProduct, getProducts, handleScan } from "@/server/products";
-import { takeBackScan } from "@/server/purchases";
+import { correctTick, takeBackScan } from "@/server/purchases";
 import { getActiveList } from "@/server/shopping";
 import { applyItemOp } from "@/server/shopping-ops";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
@@ -751,6 +751,17 @@ describe("a corrected amount", () => {
     await correct((await itemOf(rice)).id, 500, 1000);
     expect(await gramsOf(home, rice)).toBe(1400);
     await expectRight(home);
+  });
+
+  test("is refused if the item is one of another food", async () => {
+    await eat(rice, 500);
+    await start();
+    await tick(rice);
+    const item = await itemOf(rice);
+    const millet = await createFood(home, { name: "Hirse", section: "vorrat", per100g: OATS.per100g });
+    const food = { id: millet, section: "vorrat", tracking: "amount" } as const;
+    await expect(changeList(home, (tx) => correctTick(tx, home, food, item, 100))).rejects.toThrow(NotFoundError);
+    expect(await itemOf(rice)).toEqual(item);
   });
 
   test("of one package, corrected to more, is not bought again by scanning the next one", async () => {
