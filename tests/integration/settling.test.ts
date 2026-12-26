@@ -16,8 +16,8 @@ import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, getWeek, HasLeftoversError, MealSettledError, NotEnoughLeftError, saveMeal } from "@/server/plan";
 import { getRecipe, saveIngredient } from "@/server/recipes";
 import { getStock, recordChange, setTracking } from "@/server/stock";
-import { startDatabase, whileLocked } from "./auth-helpers";
-import { grams, line, mealOf, newDish, newHousehold, newPerson, outcome, plan } from "./plan-helpers";
+import { startDatabase, untilBlocked, whileLocked } from "./auth-helpers";
+import { grams, line, mealOf, newDish, newHousehold, newPerson, outcome, plan, sharesOf } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf, storedMeal } from "./stock-helpers";
 
 // A Wednesday. Its week goes on into the next year.
@@ -393,6 +393,21 @@ describe("a meal marked as cooked", () => {
 });
 
 describe("going back", () => {
+  test("follows the goals and leftovers of now, also those of the dish that a leftover is from", async () => {
+    const id = await dinner(TODAY, { servingsToCook: 4 });
+    const rest = await saveMeal(home, leftover(id));
+    for (const meal of [id, rest]) await setMealStatus(home, meal, "cooked");
+    await db.update(person).set({ goalKcal: 3000 }).where(eq(person.id, beat));
+    await db.update(person).set({ goalKcal: 1000 }).where(eq(person.id, anna));
+    expect(await sharesOf(id)).toEqual({ [anna]: 2500, [beat]: 2500 });
+    await setMealStatus(home, id, "planned");
+    expect(await sharesOf(id)).toEqual({ [anna]: 1250, [beat]: 3750 });
+    await db.update(person).set({ goalKcal: 3000 }).where(eq(person.id, anna));
+    await setMealStatus(home, rest, "planned");
+    expect(await sharesOf(id)).toEqual({ [anna]: 2500, [beat]: 2500 });
+  });
+
+
   test("many times leaves everything as if nobody had touched it", async () => {
     await check(rice, 500);
     const id = await dinner();
