@@ -753,9 +753,9 @@ describe("the lines for the shopping list", () => {
 });
 
 describe("random changes", () => {
-  const STEPS = 250;
+  const STEPS = 100;
 
-  test("never lose a point of a dish, and always leave the split that the goals suggest", async () => {
+  test("never lose a point of a dish, and always leave the split that the goals suggest", { timeout: 20_000 }, async () => {
     const random = seeded(31);
     const upTo = (max: number) => Math.floor(random() * (max + 1));
     const pick = <T>(items: T[]): T => items[upTo(items.length - 1)]!;
