@@ -20,7 +20,9 @@ test.beforeAll(emptyDatabase);
 
 test("setup looks right and creates the household", async ({ browser, page }) => {
   await everywhere(browser, async ({ page, t, check }) => {
-    await page.goto("/setup");
+    // Where whoever opens the bare address of a new installation arrives.
+    await page.goto("/");
+    await expect(page).toHaveURL("/setup");
     await check("setup");
     await setUp(page, t, "wrong");
     await expect(page.getByLabel(t.fields.setupToken, { exact: true })).toBeFocused();
