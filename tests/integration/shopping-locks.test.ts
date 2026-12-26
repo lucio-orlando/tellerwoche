@@ -54,7 +54,7 @@ const eat = (foodId: string, amount: number, date = day(1), change: { id?: strin
 const cookBoth = async (date: string) =>
   plan(home, { date, recipeId: await newDish(home, [grams(30, first), grams(40, second)], { servings: 1 }), eaters: [home.personId] });
 const start = () => newList(home, day(4));
-const itemOf = async (foodId: string) => (await itemsOn((await activeList(home))!.id)).find((item) => item.foodId === foodId)!.id;
+const itemOf = async (foodId: string) => (await itemsOn((await activeList(home))!.id)).find((item) => item.foodId === foodId)!;
 
 type Work = () => Promise<unknown>;
 /** Where everybody stops until all are there: at the list, or later, at the first food. */
@@ -90,19 +90,20 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
   test("ticking, and saving a meal", async () => {
     await eat(second, 500);
     await start();
-    const id = await itemOf(second);
+    const { id, text: name } = await itemOf(second);
     const done = await meet(stop, isReversed, () => setItem(home, id, "bought"), () => eat(second, 300, day(2)));
     expect(done).toEqual(["done", "done"]);
     await expectRight(home);
-    // Whoever saves first makes the item larger before it is bought.
-    expect(await gramsOf(home, second)).toBe(isReversed ? 800 : 500);
+    // Whoever saves first makes the item larger, and still only what was on the screen is bought.
+    expect(await gramsOf(home, second)).toBe(500);
+    expect(await readList(home)).toContain(`${name} 300`);
   });
 
   test("ticking, and settling", async () => {
     await cookBoth(TODAY);
     await eat(second, 500, day(2));
     await start();
-    const id = await itemOf(second);
+    const id = (await itemOf(second)).id;
     clock(day(1), "08:00");
     const done = await meet(stop, isReversed, () => setItem(home, id, "bought"), () => settlePastMeals(home));
     expect(done).toEqual(["done", "done"]);
@@ -143,7 +144,7 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
   test("two people who tick the same item buy it once", async () => {
     await eat(second, 500);
     await start();
-    const id = await itemOf(second);
+    const id = (await itemOf(second)).id;
     const tick = () => setItem(home, id, "bought");
     expect(await meet(stop, isReversed, tick, tick)).toEqual(["done", "done"]);
     expect(await gramsOf(home, second)).toBe(500);
@@ -154,7 +155,7 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
     await eat(first, 500);
     await eat(second, 500);
     await start();
-    const [one, other] = [await itemOf(first), await itemOf(second)];
+    const [one, other] = [(await itemOf(first)).id, (await itemOf(second)).id];
     await setItem(home, other, "bought");
     const done = await meet(stop, isReversed, () => setItem(home, one, "bought"), () => setItem(home, other, "needed"));
     expect(done).toEqual(["done", "done"]);
@@ -165,7 +166,7 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
   test("the same request twice counts once", async () => {
     await eat(second, 500);
     await start();
-    const [id, opId] = [await itemOf(second), crypto.randomUUID()];
+    const [id, opId] = [(await itemOf(second)).id, crypto.randomUUID()];
     const answers: unknown[] = [];
     const tick = async () => answers.push(await setItem(home, id, "bought", { opId }));
     await meet(stop, isReversed, tick, tick);
@@ -176,7 +177,7 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
   test("ticking, and switching the tracking", async () => {
     await eat(second, 500);
     await start();
-    const id = await itemOf(second);
+    const id = (await itemOf(second)).id;
     const done = await meet(stop, isReversed, () => setItem(home, id, "bought"), () => setTracking(home, second, "simple"));
     expect(done).toEqual(["done", "done"]);
     await expectRight(home);
@@ -187,7 +188,7 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
   test("ticking, and a new list", async () => {
     await eat(second, 500);
     await start();
-    const id = await itemOf(second);
+    const id = (await itemOf(second)).id;
     expect(await meet(stop, isReversed, () => setItem(home, id, "bought"), start)).toEqual(["done", "done"]);
     expect((await readList(home)).filter((text) => !text.endsWith("bought"))).toEqual([]);
     expect(await gramsOf(home, second)).toBe(500);
@@ -224,8 +225,8 @@ describe("a change of the second food waits for the first without holding the se
     check: () => check(second, 50),
     purchase: () => recordChange(home, { reason: "bought", foodId: second, grams: 50 }),
     undo: () => voidChange(home, change),
-    tick: async () => setItem(home, await itemOf(second), "bought"),
-    "have it": async () => setItem(home, await itemOf(second), "have"),
+    tick: async () => setItem(home, (await itemOf(second)).id, "bought"),
+    "have it": async () => setItem(home, (await itemOf(second)).id, "have"),
     cooked: () => setMealStatus(home, meal, "cooked"),
     "planned again": () => setMealStatus(home, meal, "planned"),
     tracking: () => setTracking(home, second, "simple"),

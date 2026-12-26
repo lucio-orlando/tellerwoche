@@ -1,16 +1,15 @@
 import { and, eq, lt } from "drizzle-orm";
 import { z } from "zod";
 import { ITEM_STATES, shoppingItem, shoppingList, shoppingOp } from "@/db/schema/shopping";
-import { enoughGrams } from "@/domain/needs";
+import { sumGrams } from "@/domain/grams";
 import type { MemberCtx } from "./ctx";
 import { ConflictError } from "./errors";
 import { lockFoods } from "./foods";
 import { idInput } from "./ids";
 import { oneLine } from "./input";
 import { changeList, findActiveList } from "./list-change";
-import { readNeeds } from "./needs";
 import type { Transaction } from "./session";
-import { type NewChange, recordChange, stocksOf, voidChange } from "./stock";
+import { lockedStock, MAX_GRAMS, type NewChange, recordChange, type TrackedFood, voidChange } from "./stock";
 
 /** There are so many manual items on the list that it can take no more. */
 export class ListFullError extends Error {
@@ -27,14 +26,20 @@ const REMEMBERED_MS = 7 * 86_400_000;
 
 // `at` is what the phone believes. Order and stock go by the time of the server, so it is only checked.
 const opBase = { opId: idInput, at: z.iso.datetime({ offset: true }) };
+// Any number, as an absurd one is no broken request, but a rejected one.
+const amount = z.custom<number | null>((value) => value === null || typeof value === "number");
 const opInput = z.discriminatedUnion("kind", [
-  z.object({ ...opBase, kind: z.literal("set_state"), itemId: idInput, state: z.enum(ITEM_STATES) }),
+  z.object({ ...opBase, kind: z.literal("set_state"), itemId: idInput, state: z.enum(ITEM_STATES), grams: amount }),
   z.object({ ...opBase, kind: z.literal("add_manual"), itemId: idInput, listId: idInput, text: oneLine(MAX_ITEM_TEXT) }),
   z.object({ ...opBase, kind: z.literal("remove_manual"), itemId: idInput }),
   z.object({ ...opBase, kind: z.literal("scan"), barcode: z.string().max(MAX_BARCODE) }),
 ]);
 type Op = z.infer<typeof opInput>;
-/** One change of the list. The browser chooses `opId`, and `itemId` for a new item, and keeps both when it asks again. */
+/**
+ * One change of the list. The browser chooses `opId`, and `itemId` for a new item, and keeps both when it asks
+ * again. `grams` is what was bought, or found at home beside the known stock: the amount that the person saw,
+ * or has entered for a larger package. It is null for an item without an amount, and says nothing for "needed".
+ */
 export type ItemOp = z.input<typeof opInput>;
 
 export type RejectReason =
@@ -106,47 +111,43 @@ type ItemRow = typeof shoppingItem.$inferSelect;
 const ownItem = (ctx: MemberCtx, id: string) => and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, id));
 
 /** The item can be on a closed list, on a phone that has not noticed yet. */
-async function setState(tx: Transaction, ctx: MemberCtx, { itemId, state }: Extract<Op, { kind: "set_state" }>) {
+async function setState(tx: Transaction, ctx: MemberCtx, { itemId, state, grams }: Extract<Op, { kind: "set_state" }>) {
   const isItem = ownItem(ctx, itemId);
   const [item] = await tx.select().from(shoppingItem).where(isItem);
   // Whoever asks cannot tell whether it was never there, or belongs to others.
   if (!item) throw new Rejected("gone");
   if (item.state === state) return;
   if (item.stockChangeId) await voidChange(ctx, item.stockChangeId, tx);
-  const change = await changeFor(tx, ctx, item, state);
-  const stockChangeId = change && (await recordChange(ctx, change, tx));
-  await tx.update(shoppingItem).set({ state, stockChangeId }).where(isItem);
+  if (state === "needed") {
+    await tx.update(shoppingItem).set({ state, stockChangeId: null }).where(isItem);
+    return;
+  }
+  const settled = item.foodId ? await book(tx, ctx, item.foodId, state, grams) : NOTHING_BOOKED;
+  await tx.update(shoppingItem).set({ state, ...settled }).where(isItem);
 }
 
-/** What the new state says about the stock. Nothing for a manual item, and for a line that no stock knows. */
-async function changeFor(
-  tx: Transaction,
-  ctx: MemberCtx,
-  item: ItemRow,
-  state: ItemRow["state"],
-): Promise<NewChange | null> {
-  const { foodId, grams } = item;
-  if (!foodId || state === "needed") return null;
-  if (state === "bought") return { reason: "bought", foodId, grams };
-  return enoughOf(tx, ctx, { foodId, grams });
-}
+type Booked = Pick<ItemRow, "grams" | "stockChangeId">;
+/** A manual item, and a line that no stock knows. */
+const NOTHING_BOOKED: Booked = { grams: null, stockChangeId: null };
 
-/** "Have it" means that there is enough for the whole need, of which the item may be only the missing part. */
-async function enoughOf(
-  tx: Transaction,
-  ctx: MemberCtx,
-  { foodId, grams }: { foodId: string; grams: number | null },
-): Promise<NewChange> {
+/** Writes to the stock what somebody has bought or found, which can be more or less than what is needed. */
+async function book(tx: Transaction, ctx: MemberCtx, foodId: string, state: "bought" | "have", grams: number | null): Promise<Booked> {
   const food = (await lockFoods(tx, ctx, [foodId])).get(foodId)!;
-  if (food.tracking === "simple") return { reason: "check", foodId, state: "have" };
-  const list = await findActiveList(tx, ctx);
-  const { needs, planned, now } = await readNeeds(tx, ctx, list!.endDate);
-  const stock = (await stocksOf(tx, ctx, [food], planned, now)).get(foodId);
-  // An item of a closed list may be needed no more. Then only what it says itself is known.
-  const need = needs.foods.find((some) => some.food.id === foodId) ?? { needed: 0, usualGrams: grams };
-  const enough = enoughGrams(need, stock);
-  if (enough === 0) throw new Rejected("grams");
-  return { reason: "check", foodId, grams: enough };
+  const amount = food.tracking === "amount" ? possible(grams) : null;
+  const change: NewChange = state === "bought" ? { reason: "bought", foodId, grams: amount } : await found(tx, ctx, food, amount);
+  return { grams: amount, stockChangeId: await recordChange(ctx, change, tx) };
+}
+
+/** The list shows what is missing beside the known stock, so "have it" means that there is as much more. */
+async function found(tx: Transaction, ctx: MemberCtx, food: TrackedFood, amount: number | null): Promise<NewChange> {
+  if (amount === null) return { reason: "check", foodId: food.id, state: "have" };
+  const { grams: known, doubtful } = await lockedStock(tx, ctx, food, new Date());
+  return { reason: "check", foodId: food.id, grams: possible(sumGrams([amount, doubtful ? 0 : known])) };
+}
+
+function possible(grams: number | null): number {
+  if (grams === null || !(grams > 0 && grams <= MAX_GRAMS)) throw new Rejected("grams");
+  return grams;
 }
 
 /** A list is only closed by a new one. What somebody adds to it then belongs on that, or nobody would see it. */

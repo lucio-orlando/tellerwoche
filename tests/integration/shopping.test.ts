@@ -65,6 +65,7 @@ const idOf = async (text: string, state = "needed") => {
   return found.id;
 };
 const tick = async (text: string) => setItem(home, await idOf(text), "bought");
+const riceOnly = async () => (await readList(home)).filter((text) => text.startsWith("Reis"));
 const stock = async (foodId: string) => (await getStock(home, [foodId])).get(foodId)!;
 async function countQueries(work: () => Promise<unknown>): Promise<number> {
   const queries = vi.spyOn(PostgresJsPreparedQuery.prototype, "execute");
@@ -300,48 +301,84 @@ describe("ticking", () => {
     expect(await ledgerOf(home)).toHaveLength(1);
   });
 
-  test("'have it' means the whole need, and never less than is known", async () => {
+  test("books what the person has seen, whatever the plan needs by now", async () => {
     await check(rice, 200);
-    await setItem(home, await idOf("Reis"), "have");
+    const id = await idOf("Reis");
+    await eat(rice, 500, day(2));
+    expect(await setItem(home, id, "bought", { grams: 300 })).toBe("applied");
+    expect(await gramsOf(home, rice)).toBe(500);
+    expect((await riceOnly()).toSorted()).toEqual(["Reis 300 bought", "Reis 500"]);
+    await setItem(home, id, "needed");
+    expect(await gramsOf(home, rice)).toBe(200);
+    expect(await riceOnly()).toEqual(["Reis 800"]);
+  });
+
+  test.each([[1000, []], [499.8, []], [120, ["Reis 380"]]])("books %d g as well if somebody enters that", async (grams, open) => {
+    const id = await idOf("Reis");
+    await setItem(home, id, "bought", { grams });
+    expect(await gramsOf(home, rice)).toBe(grams);
+    expect((await riceOnly()).toSorted()).toEqual([...open, `Reis ${grams} bought`].toSorted());
+    // Somebody else has bought it already, so another amount is no second purchase.
+    expect(await setItem(home, id, "bought", { grams: 700 })).toBe("applied");
+    expect(await gramsOf(home, rice)).toBe(grams);
+    await setItem(home, id, "needed");
+    expect(await gramsOf(home, rice)).toBe(0);
+    await expectRight(home);
+  });
+
+  test("'have it' confirms the amount on the screen beside what is known", async () => {
+    await check(rice, 200);
+    const id = await idOf("Reis");
+    await eat(rice, 400, day(2));
+    await setItem(home, id, "have", { grams: 300 });
     expect(await gramsOf(home, rice)).toBe(500);
     expect((await ledgerOf(home)).at(-1)).toMatchObject({ reason: "check", mode: "set", grams: 500 });
-    await updateFoodPrefs(home, chicken, { regular: true });
-    await check(chicken, 0);
-    await setItem(home, await idOf("Poulet"), "have");
-    expect(await gramsOf(home, chicken)).toBe(500);
+    expect((await riceOnly()).toSorted()).toEqual(["Reis 300 have", "Reis 400"]);
+    await setItem(home, id, "bought", { grams: 1000 });
+    expect(await gramsOf(home, rice)).toBe(1200);
+    await setItem(home, id, "needed");
+    expect(await gramsOf(home, rice)).toBe(200);
   });
 
-  test("'have it' on a closed list, for a food that nobody needs any more", async () => {
-    const old = await idOf("Reis");
-    await start(day(8));
-    const [meal] = (await shown(home)).meals;
-    await deleteMeal(home, meal!.id, { version: 1, withLeftovers: false });
-    await check(rice, 800);
-    await setItem(home, old, "have");
-    expect(await gramsOf(home, rice)).toBe(800);
-    await setItem(home, old, "needed");
-    await check(rice, 20);
-    await setItem(home, old, "have");
-    expect(await gramsOf(home, rice)).toBe(500);
+  test("'have it' counts nothing that is doubtful", async () => {
+    await check(rice, 200);
+    clock(day(14), "12:00");
+    await eat(rice, 500, day(15));
+    await changeRange(home, { endDate: day(20) });
+    await setItem(home, await idOf("Reis"), "have");
+    expect(await stock(rice)).toMatchObject({ grams: 500, doubtful: false });
   });
 
-  test("'have it' says nothing if nobody knows of how much", async () => {
-    const old = await idOf("Milch");
-    await start(day(8));
-    const [meal] = (await shown(home)).meals;
-    await deleteMeal(home, meal!.id, { version: 1, withLeftovers: false });
-    await setTracking(home, milk, "amount");
-    const before = await ledgerOf(home);
-    expect(await setItem(home, old, "have")).toBe("rejected: grams");
-    expect(await ledgerOf(home)).toEqual(before);
+  test("with an amount that cannot be is rejected, and changes nothing", async () => {
+    const id = await idOf("Reis");
+    const listId = (await shown(home)).id;
+    const before = await itemsOn(listId);
+    for (const state of ["bought", "have"] as const) {
+      for (const grams of [0, -5, 10_000_001, 1e300, NaN, Infinity, null]) {
+        expect(await setItem(home, id, state, { grams }), `${state} ${grams}`).toBe("rejected: grams");
+      }
+    }
+    expect([await itemsOn(listId), await ledgerOf(home)]).toEqual([before, []]);
+    // Nor can both together be more than that.
+    await check(rice, 200);
+    expect(await setItem(home, id, "have", { grams: 9_999_900 })).toBe("rejected: grams");
+    expect(await setItem(home, id, "bought", { grams: 10_000_000 })).toBe("applied");
+  });
+
+  test("takes no amount for what is on the list without one", async () => {
+    await addItem(home, (await shown(home)).id, "Kerzen");
+    for (const text of ["Milch", "Salz", "Kerzen"]) {
+      expect(await setItem(home, await idOf(text), "bought", { grams: 700 }), text).toBe("applied");
+    }
+    expect(await readList(home)).toEqual(["Milch bought", "Reis 500", "Kerzen bought", "Salz bought"]);
+    expect(await ledgerOf(home)).toMatchObject([{ foodId: milk, grams: null, state: "have" }]);
   });
 
   test("after unticking, one open item is left, also if the plan had grown meanwhile", async () => {
-    const riceOnly = async () => (await readList(home)).filter((text) => text.startsWith("Reis")).toSorted();
     const id = await idOf("Reis");
     await setItem(home, id, "bought");
     await eat(rice, 100, day(2));
-    expect(await riceOnly()).toEqual(["Reis 100", "Reis 500 bought"]);
+    expect((await riceOnly()).toSorted()).toEqual(["Reis 100", "Reis 500 bought"]);
     const extra = await idOf("Reis");
     await setItem(home, id, "needed");
     expect(await riceOnly()).toEqual(["Reis 600"]);
@@ -378,9 +415,6 @@ describe("ticking", () => {
     const before = await ledgerOf(home);
     expect(await setItem(home, old, "bought")).toBe("rejected: grams");
     expect(await ledgerOf(home)).toEqual(before);
-    // The plan does, however.
-    expect(await setItem(home, old, "have")).toBe("applied");
-    expect(await gramsOf(home, milk)).toBe(20);
     await expectRight(home);
   });
 });
@@ -761,11 +795,13 @@ test("what is no change is refused", async () => {
   const base = { opId: crypto.randomUUID(), at: new Date().toISOString() };
   const itemId = crypto.randomUUID();
   const wrong = [
-    { ...base, kind: "set_state", itemId, state: "eaten" },
-    { ...base, kind: "set_state", itemId: "x", state: "have" },
+    { ...base, kind: "set_state", itemId, state: "eaten", grams: null },
+    { ...base, kind: "set_state", itemId, state: "bought", grams: "500" },
+    { ...base, kind: "set_state", itemId, state: "bought" },
+    { ...base, kind: "set_state", itemId: "x", state: "have", grams: null },
     { ...base, kind: "delete", itemId },
     { ...base, kind: "remove_manual", itemId: "x" },
-    { ...base, opId: "1", kind: "set_state", itemId, state: "have" },
+    { ...base, opId: "1", kind: "set_state", itemId, state: "have", grams: null },
     { ...base, at: "yesterday", kind: "add_manual", itemId, listId, text: "Kerzen" },
     { ...base, kind: "scan", barcode: "1".repeat(41) },
   ];
@@ -777,7 +813,7 @@ test("the time on the phone changes nothing", async () => {
   await eat(rice, 500);
   await start();
   const itemId = await idOf("Reis");
-  await applyItemOp(home, { opId: crypto.randomUUID(), at: "2020-01-01T00:00:00+01:00", kind: "set_state", itemId, state: "bought" });
+  await applyItemOp(home, { opId: crypto.randomUUID(), at: "2020-01-01T00:00:00+01:00", kind: "set_state", itemId, state: "bought", grams: 500 });
   expect((await ledgerOf(home))[0]!.at).toEqual(new Date());
 });
 

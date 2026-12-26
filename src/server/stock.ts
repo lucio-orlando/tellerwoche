@@ -27,15 +27,16 @@ export type NewChange =
   | { reason: "check"; foodId: string; state: StockState }
   | { reason: "bought" | "scan"; foodId: string; grams: number | null };
 
-// Ten tons. The limit only keeps out nonsense, as an item for a thousand servings has to pass.
-const grams = z.number().min(0).max(10_000_000);
+/** Ten tons. The limit only keeps out nonsense, as an item for a thousand servings has to pass. */
+export const MAX_GRAMS = 10_000_000;
+const grams = z.number().min(0).max(MAX_GRAMS);
 const changeInput = z.union([
   z.strictObject({ reason: z.literal("check"), foodId: idInput, grams }),
   z.strictObject({ reason: z.literal("check"), foodId: idInput, state: z.enum(STOCK_STATES) }),
   z.strictObject({ reason: z.enum(["bought", "scan"]), foodId: idInput, grams: grams.positive().nullable() }),
 ]);
 
-type TrackedFood = Pick<FoodView, "id" | "section" | "tracking">;
+export type TrackedFood = Pick<FoodView, "id" | "section" | "tracking">;
 
 /**
  * What is there of these foods, or of all that anything is known about. A food without any check is in it
@@ -121,7 +122,8 @@ async function purchased(tx: Transaction, ctx: MemberCtx, food: TrackedFood, amo
   return { mode: doubtful ? "set" : "delta", grams: amount };
 }
 
-async function lockedStock(tx: Transaction, ctx: MemberCtx, food: TrackedFood, now: Date): Promise<Stock> {
+/** The stock of a food that is locked. */
+export async function lockedStock(tx: Transaction, ctx: MemberCtx, food: TrackedFood, now: Date): Promise<Stock> {
   return (await stocksOf(tx, ctx, [food], await plannedUntil(tx, ctx, now), now)).get(food.id)!;
 }
 

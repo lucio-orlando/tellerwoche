@@ -33,8 +33,15 @@ const apply = async (ctx: MemberCtx, op: ItemOp) => {
   const answer = await applyItemOp(ctx, op);
   return answer.result === "rejected" ? `rejected: ${answer.reason}` : answer.result;
 };
-export const setItem = (ctx: MemberCtx, itemId: string, state: Item["state"], ids: { opId?: string } = {}) =>
-  apply(ctx, { ...base(), ...ids, kind: "set_state", itemId, state });
+const gramsShown = async (ctx: MemberCtx, id: string) =>
+  (await db.select().from(shoppingItem).where(and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, id))))[0]?.grams ?? null;
+/** Without `grams`, it is what a screen shows that is up to date. */
+export const setItem = async (
+  ctx: MemberCtx,
+  itemId: string,
+  state: Item["state"],
+  { grams, ...ids }: { grams?: number | null; opId?: string } = {},
+) => apply(ctx, { ...base(), ...ids, kind: "set_state", itemId, state, grams: grams === undefined ? await gramsShown(ctx, itemId) : grams });
 export const addItem = (ctx: MemberCtx, listId: string, text: string, ids: { itemId?: string; opId?: string } = {}) =>
   apply(ctx, { ...base(), itemId: crypto.randomUUID(), ...ids, kind: "add_manual", listId, text });
 export const removeItem = (ctx: MemberCtx, itemId: string, opId?: string) =>

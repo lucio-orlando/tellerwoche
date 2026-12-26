@@ -65,15 +65,6 @@ export function toBuy({ needed, stock, doubtful }: { needed: number; stock: numb
   return Math.max(0, sumGrams([needed, doubtful ? 0 : -stock]));
 }
 
-/**
- * What to write as the stock of a food by amount when somebody says that there is enough: at least all that
- * is needed, or what the household usually buys if only that is asked, and never less than is known.
- */
-export function enoughGrams({ needed, usualGrams }: Pick<Need, "needed" | "usualGrams">, stock: Stock | undefined): number {
-  const { grams, doubtful } = stock ?? UNKNOWN;
-  return Math.max(needed > 0 ? needed : (usualGrams ?? 0), doubtful ? 0 : grams);
-}
-
 const UNKNOWN: Stock = { grams: 0, state: null, confirmedAt: null, doubtful: true };
 
 /** What `mergeItems` puts on the list. A food without an entry in `stocks` counts as doubtful. */

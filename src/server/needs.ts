@@ -3,7 +3,6 @@ import { foodPref } from "@/db/schema/foods";
 import { stockChange } from "@/db/schema/stock";
 import { todayInZurich } from "@/domain/dates";
 import { type Needs, needsOf } from "@/domain/needs";
-import type { PlannedLine } from "@/domain/planned";
 import type { Stock } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
 import { getFoods, lockFoods } from "./foods";
@@ -14,8 +13,7 @@ import { stocksOf } from "./stock";
 /** For a regular food of which nobody knows what a package holds. */
 const USUAL_GRAMS = 500;
 
-/** `planned` holds the lines of all meals until the last day, or until today if that is later. */
-export type CurrentNeeds = { needs: Needs; stocks: Map<string, Stock>; planned: PlannedLine[]; now: Date };
+export type CurrentNeeds = { needs: Needs; stocks: Map<string, Stock>; now: Date };
 
 /**
  * What the household needs from now to the last day, and what is there of it. Part of a `changeList`, so
@@ -23,6 +21,7 @@ export type CurrentNeeds = { needs: Needs; stocks: Map<string, Stock>; planned: 
  */
 export async function readNeeds(tx: Transaction, ctx: MemberCtx, endDate: string): Promise<CurrentNeeds> {
   const today = todayInZurich();
+  // Today as well after the last day, as what a meal has used is gone before it is settled.
   const planned = await getPlannedLines(ctx, { to: endDate > today ? endDate : today }, tx);
   const isRegular = and(eq(foodPref.householdId, ctx.householdId), eq(foodPref.regular, true));
   const regular = await tx.select({ id: foodPref.foodId }).from(foodPref).where(isRegular);
@@ -37,7 +36,7 @@ export async function readNeeds(tx: Transaction, ctx: MemberCtx, endDate: string
   const now = new Date();
   const needs = needsOf(planned, regularFoods, { endDate, now });
   const stocks = await stocksOf(tx, ctx, needs.foods.map(({ food }) => food), planned, now);
-  return { needs, stocks, planned, now };
+  return { needs, stocks, now };
 }
 
 /** What the household buys at a time: the last scanned package, or else what a pack or a piece weighs. */
