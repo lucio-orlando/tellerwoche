@@ -15,6 +15,8 @@ const STEP_NUMBER = /^\d{1,2}[.)](?:\s+|$)/;
 const PICTURES = /^([-–•*·▢□☐✓]\s*)?(?:(?!☐)[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u{FE0F}\u{200D}]\s*)+/u;
 /** How chats write bold and italic. A star with a space behind it is a bullet, and one at the end leads to a footnote. */
 const EMPHASIS = /^([*_]+)(?=\S)([^*_]+)\1/;
+/** How an AI writes bold, also in the middle of a line. */
+const BOLD = /\*\*(?=\S)([^*]+)\*\*/g;
 /** The number of a step as a picture, such as 1️⃣. */
 const PICTURED_NUMBER = /^((?:\d\u{FE0F}?\u{20E3})+)[.):]?\s*/u;
 /** Sentences end with a full stop, and few ingredients are this long. */
@@ -59,6 +61,7 @@ export function readPlainText(text: string): RawRecipe | null {
 /** A line of a chat or a post as it would stand in a book. */
 const undecorated = (line: string) =>
   line
+    .replace(BOLD, "$1")
     .replace(PICTURES, "$1")
     .replace(EMPHASIS, "$2")
     .replace(PICTURED_NUMBER, (_all, number: string) => `${number.replace(/\D/g, "")}. `);

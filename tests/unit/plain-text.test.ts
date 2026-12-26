@@ -73,8 +73,17 @@ describe("a text from a chat or a post", () => {
     });
   });
 
+  test("with bold words behind a bullet or a number, as an AI writes them", () => {
+    const text = "**Brot**\n- **500 g** Mehl\n* **Salz**, nach Geschmack\n- 3 dl **lauwarmes** Wasser\n1. **Kneten:** 10 Minuten\n2. Im **heissen** Ofen **backen**";
+    expect(readPlainText(text)).toMatchObject({
+      title: "Brot",
+      ingredientLines: ["500 g Mehl", "Salz, nach Geschmack", "3 dl lauwarmes Wasser"],
+      steps: ["Kneten: 10 Minuten", "Im heissen Ofen backen"],
+    });
+  });
+
   test.each([
-    "500 g Mehl*", "7up", "1001-Nacht-Gewürz", "5-Korn-Flocken", "2 * 250 g Mehl", "1 Prise Salz ❤️", "2 Eier (Grösse *M*)", "Coca-Cola®",
+    "500 g Mehl**", "2 ** 250 g Mehl", "500 g Mehl*", "7up", "1001-Nacht-Gewürz", "5-Korn-Flocken", "2 * 250 g Mehl", "1 Prise Salz ❤️", "2 Eier (Grösse *M*)", "Coca-Cola®",
   ])("leaves %j as it is", (line) => {
     expect(readPlainText(`Brot\nZutaten\n${line}\nZubereitung\nKneten`)?.ingredientLines).toEqual([line]);
   });
@@ -85,7 +94,7 @@ describe("a text from a chat or a post", () => {
 
   test("is read quickly, however many signs it has", () => {
     const started = performance.now();
-    for (const sign of ["*", "_", "🔸", "1️⃣", "*a", "🔸 "]) readPlainText(`${sign.repeat(30_000)}\nZutaten\n1 Ei`);
+    for (const sign of ["*", "**a", "_", "🔸", "1️⃣", "*a", "🔸 "]) readPlainText(`${sign.repeat(30_000)}\nZutaten\n1 Ei`);
     expect(performance.now() - started).toBeLessThan(500);
   });
 });
