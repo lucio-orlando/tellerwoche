@@ -20,17 +20,17 @@ export type Scan = {
   seq: number;
   /** It counts for nothing, but still says when somebody was unpacking. */
   isTakenBack: boolean;
-  /** What of it belongs to which tick since a correction, see `correctPurchase`. Null as long as the rule decides. */
+  /** The ticks that it belongs to, with what of it counts for each. Null as long as `countPurchases` decides. */
   fixed: Parts | null;
 };
 
-/** Grams by the ID of the tick that they count with. */
+/** Grams by the ID of the tick that they count with. 0 for a tick of the same unpacking that got nothing. */
 export type Parts = ReadonlyMap<string, number>;
 
 export type Counted = {
   /** What each tick counts for, by its ID, and always above 0. */
   ticks: Map<string, number>;
-  /** What of each package belongs to which tick, by its ID. One without any part counts by itself. */
+  /** What of each package belongs to which tick, by its ID. One that belongs to no tick counts by itself. */
   partOf: Map<string, Parts>;
 };
 
@@ -42,59 +42,65 @@ const UNPACKING_MS = 3 * HOUR_MS;
 const LEAST_GRAMS = 0.001;
 
 /**
- * What was bought of one food. A purchase that was ticked and the packages of its unpacking are the same, so
- * these first stand for what was ticked:
- * - An amount that somebody said stays, until there is more in the packages.
- * - An assumed amount gives way to the packages. Beside one that was said, it only does so once that is
- *   covered, or a single package could make the stock smaller although everything was bought.
+ * What was bought of one food. A purchase that was ticked and the packages of its unpacking are the same:
+ * - An amount that somebody said counts as the larger of itself and its packages.
+ * - An assumed amount counts as its packages, or as itself as long as there are none.
  *
- * What is more than that counts with the tick as well, and so at its time: whoever has looked at the stock
- * while unpacking has seen all of it. Any other package counts by itself, at its own time.
+ * A package first goes to what was said and is not covered yet, or a single one could make the stock smaller
+ * although everything was bought. What is more than that counts with a tick as well, and so at its time: whoever
+ * has looked at the stock while unpacking has seen all of it. Any other package counts by itself, at its own time.
  *
- * Once somebody has corrected an amount, the packages around it stay with what they belonged to then, see
- * `correctPurchase`.
- *
- * A package that belongs to a tick never counts by itself later, whichever other packages or ticks, with their
- * packages, are taken back. New ones only join the last unpacking, so one that the tick has passed over stays empty.
+ * A new package never changes what the others belong to. If one is taken back or an amount is corrected, `keepParts`
+ * says what has to be fixed for that.
  */
 export function countPurchases(ticks: readonly Tick[], scans: readonly Scan[]): Counted {
-  const amounts = new Map(ticks.map(({ id, grams }) => [id, grams]));
-  const partOf = new Map(scans.map(({ id }) => [id, new Map<string, number>()]));
+  const partOf = new Map<string, Parts>();
+  const inPackages = (id: string) => sumGrams([...partOf.values()].map((parts) => parts.get(id) ?? 0));
   const ordered = scans.toSorted((a, b) => a.seq - b.seq);
-  const waiting = ticks
-    .map((tick) => ({ ...tick, left: tick.grams, packages: unpackingOf(tick, ordered) }))
-    .sort(inOrder);
-
-  for (const scan of ordered.filter(({ isTakenBack }) => !isTakenBack)) {
-    const parts = partOf.get(scan.id)!;
-    const give = (tick: (typeof waiting)[number], grams: number) => {
-      const isReplaced = tick.isAssumed && tick.left > 0;
-      const covered = tick.isAssumed ? 0 : Math.min(grams, tick.left);
-      tick.left = tick.isAssumed ? 0 : sumGrams([tick.left, -covered]);
-      if (isReplaced) amounts.set(tick.id, grams);
-      else if (grams > covered) amounts.set(tick.id, sumGrams([amounts.get(tick.id)!, grams, -covered]));
-      parts.set(tick.id, sumGrams([parts.get(tick.id) ?? 0, grams]));
-    };
-    if (scan.fixed) {
-      for (const [id, grams] of scan.fixed) give(waiting.find((tick) => tick.id === id)!, grams);
-      continue;
-    }
+  const waiting = ticks.map((tick) => ({ ...tick, packages: unpackingOf(tick, ordered) })).sort(inOrder);
+  for (const scan of ordered) {
     const meant = waiting.filter(({ packages }) => packages.has(scan));
-    let beyond = scan.grams;
-    let last = meant.at(-1);
-    for (const tick of meant.filter(({ isAssumed, left }) => !isAssumed && left > 0)) {
-      if (beyond === 0) break;
-      const covered = Math.min(beyond, tick.left);
-      give(tick, covered);
-      beyond = sumGrams([beyond, -covered]);
-      last = tick;
-    }
-    const assumed = meant.filter(({ isAssumed, left }) => isAssumed && left > 0);
-    if (beyond > 0 && assumed.length > 0) for (const [tick, share] of shares(beyond, assumed)) give(tick, share);
-    else if (beyond > 0 && last) give(last, beyond);
+    partOf.set(scan.id, scan.isTakenBack ? new Map() : (scan.fixed ?? divided(scan.grams, meant, inPackages)));
   }
-  return { ticks: amounts, partOf };
+  const amountOf = ({ id, grams, isAssumed }: Tick) => (isAssumed ? inPackages(id) || grams : Math.max(grams, inPackages(id)));
+  return { ticks: new Map(ticks.map((tick) => [tick.id, amountOf(tick)])), partOf };
 }
+
+/** Divides one package among the ticks that it belongs to. `inPackages` says what they have got before. */
+function divided(grams: number, ticks: Tick[], inPackages: (id: string) => number): Parts {
+  const parts = new Map(ticks.map(({ id }) => [id, 0]));
+  let beyond = grams;
+  let last = ticks.at(-1);
+  for (const tick of ticks.filter(({ isAssumed }) => !isAssumed)) {
+    const covered = Math.min(beyond, Math.max(0, sumGrams([tick.grams, -inPackages(tick.id)])));
+    if (covered === 0) continue;
+    parts.set(tick.id, covered);
+    beyond = sumGrams([beyond, -covered]);
+    last = tick;
+  }
+  const assumed = ticks.filter(({ id, isAssumed }) => isAssumed && inPackages(id) === 0);
+  if (beyond > 0 && assumed.length > 0) for (const [{ id }, share] of shares(beyond, assumed)) parts.set(id, share);
+  else if (beyond > 0 && last) parts.set(last.id, sumGrams([parts.get(last.id)!, beyond]));
+  return parts;
+}
+
+/**
+ * A tick that has lost all its packages waits again, but only for what is scanned from then on: a package that
+ * counts by itself or for another tick stays there. This says which ones have to be fixed, so that each belongs to
+ * the same ticks as in `before`.
+ */
+export function keepParts(ticks: readonly Tick[], scans: readonly Scan[], before: ReadonlyMap<string, Parts>): Map<string, Parts> {
+  const kept = new Map<string, Parts>();
+  for (;;) {
+    const { partOf } = countPurchases(ticks, scans.map((scan) => ({ ...scan, fixed: kept.get(scan.id) ?? scan.fixed })));
+    const moved = scans.filter(({ id, isTakenBack }) => !isTakenBack && !hasSameTicks(partOf.get(id)!, before.get(id)!));
+    if (moved.length === 0) return kept;
+    // Without these, the tick can reach for the next unpacking.
+    for (const { id } of moved) kept.set(id, before.get(id)!);
+  }
+}
+
+const hasSameTicks = (one: Parts, other: Parts) => one.size === other.size && [...one.keys()].every((id) => other.has(id));
 
 export type Correction = {
   /** What the tick says from now on. */
@@ -129,30 +135,31 @@ export function correctPurchase(
   const partsNow = (scan: Scan): Parts => {
     const parts = partOf.get(scan.id)!;
     if (joining.includes(scan)) return new Map([[tick.id, scan.grams]]);
-    return own > is ? new Map([...parts].filter(([id]) => id !== tick.id)) : parts;
+    return own > is && parts.has(tick.id) ? new Map([...parts, [tick.id, 0]]) : parts;
   };
+  const isEmpty = (parts: Parts) => parts.size > 0 && [...parts.values()].every((grams) => grams === 0);
   const fixed = new Map(around.map((scan) => [scan.id, partsNow(scan)]));
   // Of what was said, but is in no package, the packages that join it know nothing.
   const atLeast = own < was ? sumGrams([was, ...joining.map(({ grams }) => grams)]) : 0;
   return {
     says: is > was ? Math.max(is, atLeast) : is,
     fixed,
-    takenBack: around.map(({ id }) => id).filter((id) => partOf.get(id)!.size > 0 && fixed.get(id)!.size === 0),
+    takenBack: around.map(({ id }) => id).filter((id) => isEmpty(fixed.get(id)!)),
   };
 }
 
 /**
- * The packages of the first unpacking after the tick of which anything is left. None if that was too late. One
- * that has only lost its packages by a correction did take place.
+ * The packages of the first unpacking after the tick of which anything is left for it. None if that was too late.
+ * One that has only lost its packages by a correction did take place, and one that is fixed to others did not.
  */
-function unpackingOf(tick: Pick<Tick, "at" | "afterScan">, ordered: readonly Scan[]): Set<Scan> {
+function unpackingOf(tick: Pick<Tick, "id" | "at" | "afterScan">, ordered: readonly Scan[]): Set<Scan> {
   const unpackings: Scan[][] = [];
   for (const scan of ordered.filter(({ seq }) => seq > tick.afterScan)) {
     const current = unpackings.at(-1);
     if (current && isWithin(UNPACKING_MS, current[0]!, scan)) current.push(scan);
     else unpackings.push([scan]);
   }
-  const first = unpackings.find((packages) => packages.some(({ isTakenBack, fixed }) => !isTakenBack || fixed));
+  const first = unpackings.find((packages) => packages.some(({ isTakenBack, fixed }) => (fixed ? fixed.has(tick.id) : !isTakenBack)));
   return new Set(first && isWithin(WAITS_MS, tick, first[0]!) ? first : []);
 }
 

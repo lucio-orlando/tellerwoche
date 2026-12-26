@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
 import { type LIST_EFFECTS, type product, productScan } from "@/db/schema/products";
 import { REOPENED, shoppingItem } from "@/db/schema/shopping";
 import { stockChange } from "@/db/schema/stock";
-import { correctPurchase, type Counted, countPurchases, type Parts, type Scan } from "@/domain/purchase";
+import { correctPurchase, type Counted, countPurchases, keepParts, type Parts, type Scan, type Tick } from "@/domain/purchase";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import { lockFoods } from "./foods";
@@ -79,14 +79,28 @@ export async function takeBackScan(ctx: MemberCtx, scanId: string): Promise<void
   });
 }
 
-/** Without these packages, others can belong to a tick that had a change of their own until now. */
+/** Takes these packages out of what they counted for. All others stay with what they belong to. */
 export async function takeOutScans(tx: Transaction, ctx: MemberCtx, food: TrackedFood, opIds: string[]): Promise<void> {
   if (opIds.length === 0) return;
   const isAmong = and(eq(productScan.householdId, ctx.householdId), inArray(productScan.opId, opIds));
   const scans = await tx.select().from(productScan).where(isAmong);
+  const before = (await purchasesOf(tx, ctx, food.id)).counted.partOf;
   await tx.update(productScan).set({ takenBackAt: new Date(), stockChangeId: null, fixedParts: null }).where(isAmong);
   for (const { stockChangeId } of scans) if (stockChangeId) await takeOut(tx, ctx, food, stockChangeId);
+  await keep(tx, ctx, food, before);
   await recount(tx, ctx, food);
+}
+
+/** Whatever has changed, the packages of a food belong to what they have belonged to `before`. */
+async function keep(tx: Transaction, ctx: MemberCtx, food: TrackedFood, before: ReadonlyMap<string, Parts>): Promise<void> {
+  const { purchased, packages } = await purchasesOf(tx, ctx, food.id);
+  await fix(tx, ctx, keepParts(purchased, packages, before));
+}
+
+async function fix(tx: Transaction, ctx: MemberCtx, fixed: ReadonlyMap<string, Parts>): Promise<void> {
+  for (const [opId, parts] of fixed) {
+    await tx.update(productScan).set({ fixedParts: Object.fromEntries(parts) }).where(ownScan(ctx, opId));
+  }
 }
 
 /** The packages that a change of the stock counts. Whoever takes it back means these as well. */
@@ -98,7 +112,7 @@ export async function scansIn(tx: Transaction, ctx: MemberCtx, { id, foodId }: {
   return [...alone.map(({ opId }) => opId), ...(ticked ? partsOf(counted, ticked.id) : [])];
 }
 
-const partsOf = ({ partOf }: Counted, tickId: string) => [...partOf].filter(([, parts]) => parts.has(tickId)).map(([opId]) => opId);
+const partsOf = ({ partOf }: Counted, tickId: string) => [...partOf].filter(([, parts]) => (parts.get(tickId) ?? 0) > 0).map(([opId]) => opId);
 
 /**
  * Somebody says how much a ticked item of a locked food really was. It stays the purchase of that time.
@@ -127,14 +141,13 @@ export async function correctTick(
     await freeAfter(tx, ctx, food.id, item.stockChangeId!, scans),
   );
   if (tickedBy) await tx.update(productScan).set({ stockChangeId: null }).where(ownScan(ctx, tickedBy.opId));
-  for (const [opId, parts] of fixed) {
-    const takenBackAt = takenBack.includes(opId) ? new Date() : null;
-    await tx.update(productScan).set({ fixedParts: Object.fromEntries(parts), takenBackAt }).where(ownScan(ctx, opId));
-  }
+  await fix(tx, ctx, fixed);
+  for (const opId of takenBack) await tx.update(productScan).set({ takenBackAt: new Date() }).where(ownScan(ctx, opId));
   await tx
     .update(shoppingItem)
     .set({ tickedGrams: says, isAssumed: false, afterScan })
     .where(and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, item.id)));
+  await keep(tx, ctx, food, new Map([...partOf, ...fixed]));
   await recount(tx, ctx, food);
   if (tickedBy) await tx.update(stockChange).set({ reason: "bought" }).where(eq(stockChange.id, item.stockChangeId!));
 }
@@ -185,6 +198,8 @@ const ownScan = (ctx: MemberCtx, opId: string) => and(eq(productScan.householdId
 
 type Purchases = {
   ticks: (typeof shoppingItem.$inferSelect)[];
+  /** The same, as `countPurchases` takes them. */
+  purchased: Tick[];
   /** Without those that were taken back. */
   scans: (typeof productScan.$inferSelect)[];
   /** All of them, as `countPurchases` takes them. */
@@ -209,18 +224,15 @@ async function purchasesOf(tx: Transaction, { householdId }: MemberCtx, foodId: 
   const packages = scans.map(({ opId, at, grams, seq, takenBackAt, fixedParts }) => ({
     id: opId, at, grams: grams!, seq, isTakenBack: takenBackAt !== null, fixed: fixedParts && new Map(Object.entries(fixedParts)),
   }));
-  const counted = countPurchases(
-    ticks.map(({ id, settledAt, tickedGrams, isAssumed, afterScan }) => ({
-      id, at: settledAt!, grams: tickedGrams!, isAssumed, afterScan,
-    })),
-    packages,
-  );
-  return { ticks, scans: scans.filter(({ takenBackAt }) => !takenBackAt), packages, counted };
+  const purchased = ticks.map(({ id, settledAt, tickedGrams, isAssumed, afterScan }) => ({
+    id, at: settledAt!, grams: tickedGrams!, isAssumed, afterScan,
+  }));
+  return { ticks, purchased, scans: scans.filter(({ takenBackAt }) => !takenBackAt), packages, counted: countPurchases(purchased, packages) };
 }
 
 /**
- * Brings the ledger in line with what counts. A package can only move from its own change to a tick, never back,
- * see `countPurchases`. Should that ever be wrong, nothing is written, or the package would be lost.
+ * Brings the ledger in line with what counts. A package can only move from its own change to a tick, when an amount
+ * is corrected, and never back. Should that ever be wrong, nothing is written, or the package would be lost.
  */
 async function recount(tx: Transaction, ctx: MemberCtx, food: TrackedFood): Promise<void> {
   const { ticks, scans, counted } = await purchasesOf(tx, ctx, food.id);

@@ -122,19 +122,34 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     return some.length > 0 ? pick(some) : null;
   };
 
+  const purchasedOf = async (id: string) =>
+    sumGrams((await ledgerOf(home)).filter(({ foodId, voidedAt, reason }) => foodId === id && !voidedAt && ["bought", "scan"].includes(reason)).map(({ grams }) => grams ?? 0));
+  /** Only this package goes, and with it at most the line that it has ticked. */
+  const takeBackOne = async (opId: string) => {
+    const scanned = await packages();
+    const { stockChangeId, takenBackAt, grams, foodId } = scanned.find((one) => one.opId === opId)!;
+    const settled = async () => (await items()).filter((item) => item.state !== "needed").map(({ id }) => id).sort();
+    const own = (await items()).find((item) => stockChangeId !== null && item.stockChangeId === stockChangeId)?.id;
+    const alone = async () => (await packages()).filter((one) => one.stockChangeId !== null && one.opId !== opId).map((one) => one.opId);
+    const before = { settled: await settled(), alone: await alone(), purchased: await purchasedOf(foodId) };
+    await takeBackScan(home, opId);
+    expect(await settled(), "the other lines").toEqual(before.settled.filter((id) => id !== own));
+    expect(await alone(), "the packages that count by themselves").toEqual(before.alone);
+    const lost = before.purchased - (await purchasedOf(foodId));
+    expect(lost, "what is gone").toBeLessThanOrEqual((takenBackAt ? 0 : (grams ?? 0)) + 0.01);
+  };
   /** Speaks about this one line, whatever else is ticked or scanned. */
   const correctTo = async (item: Awaited<ReturnType<typeof items>>[number]) => {
     const said = pick([item.grams!, item.grams! / 3, item.grams! * 2, 700]);
     const others = async () => (await items()).filter(({ id, state }) => id !== item.id && state !== "needed")
       .map(({ id, state, grams, listId }) => [id, state, grams, listId]).sort();
     const inStock = async () => (await getStock(home, foods)).get(item.foodId!)!.grams;
-    const purchased = async () => sumGrams((await ledgerOf(home)).filter(({ foodId, voidedAt, reason }) => foodId === item.foodId && !voidedAt && ["bought", "scan"].includes(reason)).map(({ grams }) => grams!));
-    const before = { others: await others(), stock: await inStock(), purchased: await purchased() };
+    const before = { others: await others(), stock: await inStock(), purchased: await purchasedOf(item.foodId!) };
     expect(await setItem(home, item.id, item.state, { grams: said, corrects: item.grams! })).toBe("applied");
     const [after] = (await items()).filter(({ id }) => id === item.id);
     expect(after, "a corrected tick").toMatchObject({ state: item.state, isAssumed: false, settledAt: item.settledAt, settledBy: item.settledBy, listId: item.listId });
     expect(await others(), "the other lines").toEqual(before.others);
-    const [difference, change, inPurchases] = [said - item.grams!, (await inStock()) - before.stock, (await purchased()) - before.purchased];
+    const [difference, change, inPurchases] = [said - item.grams!, (await inStock()) - before.stock, (await purchasedOf(item.foodId!)) - before.purchased];
     // Never in the wrong direction, and never by more than was said.
     expect(change * Math.sign(difference), "the stock").toBeGreaterThanOrEqual(-0.01);
     expect(Math.abs(change), "the stock").toBeLessThanOrEqual(Math.abs(difference) + 0.01);
@@ -310,17 +325,17 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
       }
       wait();
       // Otherwise only time has passed, which the list finds out when somebody looks at it.
-      if (random() < 0.5) await takeBackScan(home, pick(ids));
+      if (random() < 0.5) await takeBackOne(pick(ids));
       else await shown(home);
     },
     "one more or less": async () => {
       const last = (await packages()).findLast(({ takenBackAt, isClosed }) => !takenBackAt && !isClosed);
       if (!last) return false;
-      return random() < 0.5 ? takeBackScan(home, last.opId) : scanPackage(home, last.foodId, last.grams ?? 500);
+      return random() < 0.5 ? takeBackOne(last.opId) : scanPackage(home, last.foodId, last.grams ?? 500);
     },
     "take a package back": async () => {
       const some = (await packages()).filter(({ isClosed }) => !isClosed);
-      return some.length > 0 && takeBackScan(home, pick(some).opId);
+      return some.length > 0 && takeBackOne(pick(some).opId);
     },
     "undo a package with the stock": async () => {
       const some = (await packages()).filter(({ stockChangeId }) => stockChangeId !== null);

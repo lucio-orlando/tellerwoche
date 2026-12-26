@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { sumGrams } from "@/domain/grams";
-import { correctPurchase, countPurchases, type Parts, type Scan, type Tick } from "@/domain/purchase";
+import { correctPurchase, countPurchases, keepParts, type Parts, type Scan, type Tick } from "@/domain/purchase";
 import { seeded } from "./seeded";
 
 const SATURDAY = new Date("2026-12-26T14:00:00Z");
@@ -99,7 +99,7 @@ test("says what of a package belongs to which tick", () => {
   const [one, two] = [tick(300, { at: later(0.5) }), assumed(200)];
   const { partOf } = countPurchases([two, one], scans(200, 200, 50));
   expect(partOf).toEqual(new Map([
-    ["scan 1", new Map([[one.id, 200]])], ["scan 2", new Map([[one.id, 100], [two.id, 100]])], ["scan 3", new Map([[one.id, 50]])],
+    ["scan 1", new Map([[one.id, 200], [two.id, 0]])], ["scan 2", new Map([[one.id, 100], [two.id, 100]])], ["scan 3", new Map([[one.id, 50], [two.id, 0]])],
   ]));
 });
 
@@ -132,6 +132,36 @@ describe("a corrected amount", () => {
   test("leaves the other tick of a shared package what it had", () => {
     expect(correct([tick(300), tick(500, { afterScan: 0, at: later(0.1) })], scans(800), 200)).toEqual({ ticks: [200, 500], alone: [], takenBack: [] });
     expect(correct([assumed(300), assumed(500, { at: later(0.1) })], scans(1600), 100)).toEqual({ ticks: [100, 1000], alone: [], takenBack: [] });
+  });
+});
+
+describe("a package that is taken back", () => {
+  /** What is left without the package of that number. */
+  function takeBack(ticks: Tick[], packages: Scan[], seq: number) {
+    const before = countPurchases(ticks, packages).partOf;
+    const left = without(packages, seq);
+    const kept = keepParts(ticks, left, before);
+    return left.map((scan) => ({ ...scan, fixed: kept.get(scan.id) ?? scan.fixed }));
+  }
+
+  test("makes the tick wait again, but not for what was scanned already, in however many unpackings", () => {
+    const one = tick(500);
+    const left = takeBack([one], at(1, 6, 11, 16), 1);
+    expect(count([one], left)).toEqual({ ticks: [500], alone: [500, 500, 500] });
+    const [next] = at(21) as [Scan];
+    expect(count([one], [...left, { ...next, id: "next", seq: 5, grams: 700 }])).toEqual({ ticks: [700], alone: [500, 500, 500] });
+  });
+
+  test("leaves the rest of its unpacking to be divided anew", () => {
+    const ticks = [assumed(300), assumed(200, { at: later(0.1) })];
+    expect(count(ticks, scans(500, 1000))).toEqual({ ticks: [300, 1200], alone: [] });
+    expect(count(ticks, takeBack(ticks, scans(500, 1000), 1))).toEqual({ ticks: [600, 400], alone: [] });
+  });
+
+  test("changes nothing for a tick that has its packages from another unpacking", () => {
+    const ticks = [assumed(300), assumed(200, { at: later(5), afterScan: 1 })];
+    expect(count(ticks, at(1, 6))).toEqual({ ticks: [500, 500], alone: [] });
+    expect(count(ticks, takeBack(ticks, at(1, 6), 1))).toEqual({ ticks: [300, 500], alone: [] });
   });
 });
 

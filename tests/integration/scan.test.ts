@@ -497,17 +497,21 @@ describe("a food that was ticked on the active list", () => {
     expect(await gramsOf(home, rice)).toBe(500);
   });
 
-  test("gets the packages of another unpacking once nothing is left of the first", async () => {
+  test.each([
+    { noticed: "before", stock: 500, lines: ["Reis 500 bought"] },
+    // Nobody knows by then what the second package was, so nothing of it may get lost.
+    { noticed: "after", stock: 800, lines: ["Reis 300 bought"] },
+  ])("by mistake, which is noticed $noticed the next unpacking: $stock g", async ({ noticed, stock, lines }) => {
     await eat(rice, 300);
     await start();
     await tick(rice);
     const mistake = await packageOf(rice, 900);
     later(5 * 60);
+    if (noticed === "before") await takeBack(mistake);
     await packageOf(rice, 500);
-    expect(await gramsOf(home, rice)).toBe(1400);
-    await takeBack(mistake);
-    expect(await gramsOf(home, rice)).toBe(500);
-    expect(await readList(home)).toEqual(["Reis 500 bought"]);
+    if (noticed === "after") await takeBack(mistake);
+    expect(await gramsOf(home, rice)).toBe(stock);
+    expect(await readList(home)).toEqual(lines);
     await expectRight(home);
   });
 
@@ -880,6 +884,95 @@ describe("a correction speaks about the line as the person saw it", () => {
     expect(await gramsOf(home, rice)).toBe(950);
     await correct(id, 1000);
     expect(await gramsOf(home, rice)).toBe(1000);
+  });
+});
+
+describe("a package that is taken back leaves the others where they are", () => {
+  const lines = async () => Object.fromEntries((await itemsOn((await activeList(home))!.id)).flatMap(({ id, state, grams }) => (state === "needed" ? [] : [[id, grams]])));
+  const twoLines = async () => {
+    await eat(rice, 300);
+    await start();
+    const first = await tick(rice);
+    const scanned = await packageOf(rice, 500);
+    later(4 * 60);
+    return { first, scanned };
+  };
+
+  test("also one that has ticked another line, once the first one was corrected", async () => {
+    await eat(rice, 900);
+    await start();
+    const scanned = await packageOf(rice, 500);
+    const [id] = Object.keys(await lines());
+    later(5 * 60);
+    await packageOf(rice, 500);
+    await setItem(home, id!, "bought", { grams: 600, corrects: 500 });
+    const before = await lines();
+    expect(Object.values(before).toSorted()).toEqual([500, 600]);
+    await takeBack(scanned);
+    expect(await gramsOf(home, rice)).toBe(1100);
+    expect(await lines()).toEqual(before);
+    await expectRight(home);
+  });
+
+  test("also one that counts by itself", async () => {
+    await eat(rice, 500);
+    await start();
+    const id = await tick(rice, 500);
+    const packages = [await packageOf(rice, 500)];
+    for (let i = 0; i < 2; i++) {
+      later(5 * 60);
+      packages.push(await packageOf(rice, 500));
+    }
+    expect(await gramsOf(home, rice)).toBe(1500);
+    await takeBack(packages[0]!);
+    expect(await gramsOf(home, rice)).toBe(1500);
+    // The tick waits again, but only for what is scanned from now on.
+    later(5 * 60);
+    packages.push(await packageOf(rice, 500));
+    expect(await gramsOf(home, rice)).toBe(1500);
+    expect(await lines()).toEqual({ [id]: 500 });
+    await takeBack(packages[1]!);
+    expect(await gramsOf(home, rice)).toBe(1000);
+    await expectRight(home);
+  });
+
+  test("also one that belongs to a later tick only", async () => {
+    const { first, scanned } = await twoLines();
+    await eat(rice, 900, day(2));
+    const second = await tick(rice);
+    later();
+    await packageOf(rice, 700);
+    expect(await lines()).toEqual({ [first]: 500, [second]: 700 });
+    await takeBack(scanned);
+    expect(await lines()).toEqual({ [first]: 300, [second]: 700 });
+    expect(await gramsOf(home, rice)).toBe(1000);
+    await expectRight(home);
+  });
+
+  test("but a tick that waits again takes what is scanned after that", async () => {
+    const { first, scanned } = await twoLines();
+    await takeBack(scanned);
+    await packageOf(rice, 700);
+    expect(await lines()).toEqual({ [first]: 700 });
+    expect(await gramsOf(home, rice)).toBe(700);
+  });
+
+  test("and a correction takes nothing away from a tick that has waited again", async () => {
+    const { first, scanned } = await twoLines();
+    await eat(rice, 900, day(2));
+    await packageOf(rice, 500);
+    const second = Object.keys(await lines()).find((id) => id !== first)!;
+    await takeBack(scanned);
+    later(5 * 60);
+    await packageOf(rice, 700);
+    expect(await lines()).toEqual({ [first]: 700, [second]: 500 });
+    for (const [corrects, grams] of [[500, 600], [600, 100]] as const) {
+      later();
+      expect(await setItem(home, second, "bought", { grams, corrects })).toBe("applied");
+      expect(await lines()).toEqual({ [first]: 700, [second]: grams });
+      expect(await gramsOf(home, rice)).toBe(700 + grams);
+    }
+    await expectRight(home);
   });
 });
 

@@ -61,8 +61,8 @@ export const productScan = pgTable(
     /** Null if it belongs to something that was ticked before, whose change then counts it. */
     stockChangeId: uuid("stock_change_id").references(() => stockChange.id),
     /**
-     * What of it belongs to which item of a list since an amount beside it was corrected, by the ID of the item.
-     * Null as long as `countPurchases` decides. See `correctPurchase` in src/domain/purchase.ts.
+     * What of it belongs to which item of a list, by the ID of the item, since an amount beside it was corrected or
+     * another package was taken back. Null as long as `countPurchases` decides, see src/domain/purchase.ts.
      */
     fixedParts: jsonb("fixed_parts").$type<Record<string, number>>(),
     effect: text("effect", { enum: LIST_EFFECTS }).notNull(),
