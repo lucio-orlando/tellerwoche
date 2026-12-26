@@ -1,0 +1,74 @@
+# Weekly, with one pull request per ecosystem for minor and patch updates. Major versions come one by
+# one. Security updates are not held back for a week and are not part of these groups.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      npm:
+        update-types:
+          - minor
+          - patch
+        # sharp reads pictures from strangers, so its updates never wait for others.
+        exclude-patterns:
+          - sharp
+    ignore:
+      # The types follow the version of Node.js, see .nvmrc.
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      docker:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # A new major version of Node.js is a decision: .nvmrc and @types/node go with it.
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      compose:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # A new major version cannot read the data of the old one.
+      - dependency-name: postgres
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        update-types:
+          - minor
+          - patch
