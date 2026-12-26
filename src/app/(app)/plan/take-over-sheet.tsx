@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { type RefObject, useId, useState } from "react";
+import { newId } from "@/client/new-id";
 import { addDays, dateOf, daysOf } from "@/domain/dates";
 import { MAX_TAKEN } from "@/domain/taking-over";
 import { useTimedAction } from "@/forms/use-timed-action";
@@ -15,7 +16,6 @@ import { FormMessage } from "@/ui/form-message";
 import { LoadingState } from "@/ui/loading-state";
 import { PendingButton } from "@/ui/pending-button";
 import { Sheet, SheetBody, SheetFooter, SheetHeader, useSheetLock } from "@/ui/sheet";
-import { newId } from "./new-id";
 import { takeOverAction } from "./take-over-actions";
 import { weekName } from "./texts";
 import { chosenNow, dayState, isWaiting, tick, type Ticks } from "./ticks";

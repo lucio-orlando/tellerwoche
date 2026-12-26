@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { newId } from "@/client/new-id";
 import { addDays, dateOf } from "@/domain/dates";
 import { useI18n } from "@/i18n/client";
 import { formatDate } from "@/i18n/format";
@@ -9,7 +10,6 @@ import { ChooseStep } from "./choose-step";
 import { leftoverChoiceOf, type Plan, planFood, planLeftover, planOf, planRecipe, type When } from "./draft";
 import { EditStep } from "./edit-step";
 import { FoodStep } from "./food-step";
-import { newId } from "./new-id";
 import type { Done, Target } from "./planner";
 import { type Meal, type MealOf, type WeekData } from "./week-data";
 
