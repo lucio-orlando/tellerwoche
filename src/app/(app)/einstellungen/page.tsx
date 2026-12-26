@@ -1,4 +1,4 @@
-import { History, KeyRound, MonitorSmartphone, ScanBarcode, ShieldCheck, Sparkles, Store, Target, User, Users, Weight } from "lucide-react";
+import { Carrot, History, KeyRound, MonitorSmartphone, ScanBarcode, ShieldCheck, Sparkles, Store, Target, User, Users, Weight } from "lucide-react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 import { backupStatus } from "@/domain/backup-schedule";
@@ -45,6 +45,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Group title={t.settings.household}>
           <ListRow href="/einstellungen/personen" icon={Users} title={t.people.title} />
           <ListRow href="/einstellungen/produkte" icon={ScanBarcode} title={t.products.title} />
+          <ListRow href="/einstellungen/lebensmittel" icon={Carrot} title={t.ownFoods.title} />
           {ctx.role === "admin" && <ListRow href="/einstellungen/abteilungen" icon={Store} title={t.shopSections.title} />}
           {ai && (
             <ListRow href="/einstellungen/ki" icon={Sparkles} title={t.ai.title} text={ai.isOn ? t.ai.on : t.ai.off} />

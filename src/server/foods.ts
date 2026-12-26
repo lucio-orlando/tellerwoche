@@ -52,7 +52,7 @@ const grams = z.number().min(0).max(100);
 const macrosInput = z
   .object({ kcal: z.number().min(0).max(900), protein: grams, fat: grams, carbs: grams })
   .refine((values) => !isTooHeavy(values));
-const foodInput = z.object({ name: foodNameInput, section: z.enum(SECTIONS), per100g: macrosInput });
+export const foodInput = z.object({ name: foodNameInput, section: z.enum(SECTIONS), per100g: macrosInput });
 const prefsInput = z.object({
   displayName: foodNameInput.optional(),
   section: z.enum(SECTIONS).optional(),
@@ -368,7 +368,8 @@ const prefsOf = (ctx: MemberCtx) => and(eq(foodPref.foodId, food.id), eq(foodPre
 
 const foodViews = (ctx: MemberCtx, reader: Reader = db) => reader.select(FOOD_VIEW).from(food).leftJoin(foodPref, prefsOf(ctx));
 
-function ownTerms(ctx: MemberCtx, foodId: string, names: string[]): (typeof foodTerm.$inferInsert)[] {
+/** The words that find an own food, or a shared one by the name that the household has given it. */
+export function ownTerms(ctx: MemberCtx, foodId: string, names: string[]): (typeof foodTerm.$inferInsert)[] {
   // A name made only of words such as "roh" has no term, but can still be typed.
   const terms = names.map((name) => termOf(name) || wordingOf(name));
   return [...new Set([...terms, ...terms.map(withoutUmlauts)])].map((term) => ({

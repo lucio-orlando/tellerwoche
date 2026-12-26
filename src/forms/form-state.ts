@@ -8,6 +8,7 @@ import { LeftoverMovedError } from "@/server/dishes";
 import {
   ConflictError, describeError, ForbiddenError, ImportRunningError, InvalidCodeError, NotFoundError,
 } from "@/server/errors";
+import { FoodInUseError } from "@/server/own-foods";
 import { BusyError, WeakPasswordError } from "@/server/password";
 import {
   HasLeftoversError, LeftoverTooEarlyError, MealSettledError, NoServingsError, NotEnoughLeftError, RecipeArchivedError,
@@ -99,6 +100,7 @@ export function errorCodeOf(error: unknown): ErrorCode {
   if (error instanceof LeftoverMovedError) return "leftoverMoved";
   if (error instanceof MealDeletedError) return "mealDeleted";
   if (error instanceof ConflictError) return "conflict";
+  if (error instanceof FoodInUseError) return "foodInUse";
   if (error instanceof ListFullError) return "listFull";
   if (error instanceof ImportRunningError) return "importRunning";
   if (error instanceof HasLeftoversError) return "hasLeftovers";

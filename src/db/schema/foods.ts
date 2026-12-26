@@ -29,6 +29,8 @@ export const food = pgTable(
     carbs: doublePrecision("carbs").notNull(),
     /** It comes out of the wall, so nobody buys it or looks whether there is any. */
     isTapWater: boolean("is_tap_water").notNull().default(false),
+    /** Goes up with every correction of a food that a household has typed in. */
+    version: integer("version").notNull().default(1),
     createdAt: time("created_at").notNull().defaultNow(),
   },
   (table) => [

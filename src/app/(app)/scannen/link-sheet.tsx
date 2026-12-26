@@ -6,7 +6,7 @@ import type { Section } from "@/domain/food";
 import type { Macros } from "@/domain/nutrition";
 import { decimalNumber } from "@/forms/typed-number";
 import { useI18n } from "@/i18n/client";
-import { fill, formatNumber } from "@/i18n/format";
+import { fill } from "@/i18n/format";
 import { Button } from "@/ui/button";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { FormMessage } from "@/ui/form-message";
@@ -16,7 +16,7 @@ import { Sheet, SheetBody, SheetFooter, SheetHeader, useAskBeforeClosing, useShe
 import { TextField } from "@/ui/text-field";
 import { FoodPicker, type PickedFood } from "../vorrat/food-picker";
 import { readGrams, writeWeight } from "../vorrat/pantry-data";
-import { NUTRIENTS, type OwnFood, OwnFoodFields } from "./own-food-fields";
+import { NUTRIENTS, type OwnFood, OwnFoodFields, problemsOfFood, typedValues } from "./own-food-fields";
 import { useScans } from "./scan-provider";
 import type { Link, LinkResult, Missing, ScanEntry } from "./scan-store";
 import { titleOf } from "./scan-texts";
@@ -86,9 +86,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
     setAnswer(null);
     setAreValuesSure(false);
     if (!nextIsOwn || own) return;
-    const write = (value: number | undefined) => (value === undefined ? "" : formatNumber(value, locale, { useGrouping: false }));
-    const per100g = Object.fromEntries(NUTRIENTS.map((nutrient) => [nutrient, write(facts.per100g[nutrient])])) as OwnFood["per100g"];
-    setOwn({ name: facts.name ?? name, section: "sonstiges", per100g });
+    setOwn({ name: facts.name ?? name, section: "sonstiges", per100g: typedValues(facts.per100g, locale) });
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -101,7 +99,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
       grams: grams.trim() === "" ? null : readGrams(grams),
       food: weighed ? { id: weighed.id } : isOwn && own ? readOwn(own, areValuesSure) : { id: food?.id ?? "" },
     };
-    const wrong = problemsOf(link, weighed !== null);
+    const wrong = [...("per100g" in link.food && own ? problemsOfFood(own) : []), ...problemsOf(link, weighed !== null)];
     setProblems(wrong);
     if (wrong.length > 0) return focusProblem(form);
     setIsSaving(true);
@@ -238,14 +236,10 @@ function readOwn({ name, section, per100g }: OwnFood, areValuesSure: boolean): L
   return { name: name.trim(), section: section as Section, per100g: values as Macros, areValuesSure };
 }
 
-/** What can be told without the server, which has the last word. */
+/** What else can be told without the server, which has the last word. */
 function problemsOf({ food, grams }: Link, isWeightNeeded: boolean): Problem[] {
   const problems: Problem[] = [];
   if ("id" in food && !food.id) problems.push("food");
-  if ("per100g" in food) {
-    if (!food.name) problems.push("name");
-    problems.push(...NUTRIENTS.filter((nutrient) => food.per100g[nutrient] === null || Number.isNaN(food.per100g[nutrient])));
-  }
   if (grams === null ? isWeightNeeded : !(grams > 0 && grams <= MAX_PACKAGE_GRAMS)) problems.push("grams");
   return problems;
 }

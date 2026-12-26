@@ -19,6 +19,7 @@ import * as devices from "@/app/(app)/einstellungen/geraete/actions";
 import * as weight from "@/app/(app)/einstellungen/gewicht/actions";
 import * as password from "@/app/(app)/einstellungen/passwort/actions";
 import * as people from "@/app/(app)/einstellungen/personen/actions";
+import * as ownFoods from "@/app/(app)/einstellungen/lebensmittel/actions";
 import * as products from "@/app/(app)/einstellungen/produkte/actions";
 import * as profile from "@/app/(app)/einstellungen/profil/actions";
 import * as twoFactor from "@/app/(app)/einstellungen/zwei-faktor/actions";
@@ -229,6 +230,8 @@ const ACTIONS: Call[] = [
   call(shopping.createListAction, "in place of their list", (f) => f(...form({ endDate: tomorrow, replaces: foreign.list })), redirectTo("/einkauf")),
   action(products.changeProductAction, "their product", () => ({ id: foreign.product.id, version: 1, name: "X", grams: 1, food: rice })),
   action(products.changeProductAction, "own product, their food", () => ({ id: own.product.id, version: 1, name: "X", grams: 1, food: foreign.lentils })),
+  action(ownFoods.changeOwnFoodAction, "their food", () => ({ id: foreign.lentils, version: 1, name: "X", section: "vorrat", kcal: 100, protein: 5, fat: 5, carbs: 5 })),
+  action(ownFoods.removeOwnFoodAction, "their food", () => ({ id: foreign.lentils })),
   action(settings.saveNameAction, "their person", () => ({ personId: foreign.mia, name: "X" })),
   action(settings.saveGoalsAction, "their person", () => ({ personId: foreign.mia, kcal: 1 })),
   action(settings.setVisibilityAction, "their person", () => ({ personId: foreign.mia, visible: "yes" })),

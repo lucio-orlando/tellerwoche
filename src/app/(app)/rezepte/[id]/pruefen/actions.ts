@@ -1,12 +1,11 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { SECTIONS } from "@/domain/food";
 import { readAmount } from "@/domain/ingredient-line";
 import { UNITS } from "@/domain/units";
-import { questionOf, sureOf } from "@/forms/food-values";
 import { afterConflict } from "@/forms/after-conflict";
 import { answer, errorCodeOf, type FormState, text } from "@/forms/form-state";
+import { readFood } from "@/forms/read-food";
 import { decimalNumber, wholeNumber } from "@/forms/typed-number";
 import { amountText, writeAmount } from "@/i18n/amount";
 import type { ErrorCode } from "@/messages";
@@ -155,16 +154,10 @@ export type OwnFoodState = FormState & { food?: FoodOption };
 
 export async function createFoodAction(_previous: OwnFoodState, form: FormData): Promise<OwnFoodState> {
   const ctx = await requireMember();
-  const names = ["name", "section", "kcal", "protein", "fat", "carbs"] as const;
-  const values = Object.fromEntries(names.map((name) => [name, text(form, name)])) as Record<(typeof names)[number], string>;
+  const { values, food, question } = readFood(form);
   return answer<OwnFoodState>(async () => {
-    // An empty field is not known, which must not count as 0.
-    const amount = (name: "kcal" | "protein" | "fat" | "carbs") => decimalNumber(values[name]) ?? Number.NaN;
-    const per100g = { kcal: amount("kcal"), protein: amount("protein"), fat: amount("fat"), carbs: amount("carbs") };
-    const { error } = questionOf(per100g);
-    if (error && text(form, "sure") !== sureOf(values)) return { error, values };
-    const section = SECTIONS.find((known) => known === values.section) ?? "sonstiges";
-    const id = await createFood(ctx, { name: values.name, section, per100g });
+    if (question) return { error: question, values };
+    const id = await createFood(ctx, food);
     return { food: toOption((await getFoods(ctx, [id])).get(id)!) };
   }, values);
 }

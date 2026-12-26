@@ -1,0 +1,29 @@
+import { expect, test } from "vitest";
+import { isQuestion, sureOf } from "@/forms/food-values";
+import { readFood } from "@/forms/read-food";
+
+const RUM = { name: "Rum", section: "getraenke", kcal: "231", protein: "0", fat: "0,0", carbs: "0" };
+const read = (typed: Partial<typeof RUM> & { sure?: string }) => {
+  const form = new FormData();
+  for (const [name, value] of Object.entries({ ...RUM, ...typed })) form.set(name, value);
+  return readFood(form);
+};
+
+test("a food is read as it was typed, and an empty value is not 0", () => {
+  const { values, food, question } = read({ kcal: "350", protein: "", fat: "1,5" });
+  expect(food).toEqual({ name: "Rum", section: "getraenke", per100g: { kcal: 350, protein: Number.NaN, fat: 1.5, carbs: 0 } });
+  expect(values).toMatchObject({ protein: "", fat: "1,5" });
+  // The server refuses it, so there is nothing to ask.
+  expect(question).toBeNull();
+  expect(read({ protein: "95", carbs: "10" }).question).toBeNull();
+});
+
+test("values that are hardly true are asked about once, and again if they change", () => {
+  const { question, values } = read({});
+  expect(question).toBe("oddEnergy");
+  expect(isQuestion(question!)).toBe(true);
+  const sure = sureOf(values);
+  expect(read({ sure }).question).toBeNull();
+  expect(read({ sure, kcal: "970" }).question).toBe("oddEnergy");
+  expect(read({ sure, kcal: "0" }).question).toBe("zeroNutrients");
+});

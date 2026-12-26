@@ -33,6 +33,7 @@ import * as settling from "@/server/meal-settling";
 import * as shares from "@/server/meal-shares";
 import { setMealStatus } from "@/server/meal-status";
 import { readNeeds } from "@/server/needs";
+import * as ownFoods from "@/server/own-foods";
 import * as pantry from "@/server/pantry";
 import * as people from "@/server/people";
 import * as plan from "@/server/plan";
@@ -102,6 +103,7 @@ const ingredient = { originalLine: "1 Stück", quantity: null, unit: null, foodI
 const tracked = (id: string) => ({ id, section: "vorrat", tracking: "amount" }) as const;
 const op = () => ({ opId: crypto.randomUUID(), at: new Date().toISOString() });
 const tick = { kind: "set_state", state: "bought", grams: null } as const;
+const FOOD = { name: "Mehl", section: "vorrat", per100g: { kcal: 1, protein: 1, fat: 1, carbs: 1 } } as const;
 const noGoals = { kcal: null, protein: null, fat: null, carbs: null };
 
 // ---- With the IDs of the other household
@@ -258,6 +260,10 @@ const STOCK: Call[] = [
     }),
     expect.objectContaining({ result: "booked", product: { id: anything, name: "Reis Quitte" } }),
   ),
+  call(ownFoods.changeOwnFood, "their food", (f) => f(own.anna, { id: foreign.lentils, version: 1, ...FOOD })),
+  call(ownFoods.changeOwnFood, "a shared food", (f) => f(own.anna, { id: rice, version: 1, ...FOOD })),
+  call(ownFoods.removeOwnFood, "their food", (f) => f(own.anna, foreign.salt)),
+  call(ownFoods.removeOwnFood, "a shared food", (f) => f(own.anna, rice)),
   call(products.changeProduct, "their product", (f) => f(own.anna, { id: foreign.product.id, version: 1, name: "X", grams: 1, foodId: rice })),
   call(
     products.changeProduct, "own product, their food",
@@ -419,6 +425,7 @@ const READINGS: Reading[] = [
   reading(stock.ledgersOf, (f, me, home) => f(db, me, [home.lentils], [], new Date())),
   reading(purchases.lastScan, (f, me) => f(db, me), aboutNobody),
   reading(products.getProducts, (f, me) => f(me)),
+  reading(ownFoods.getOwnFoods, (f, me) => f(me)),
   reading(purchases.scansNow, (f, me, { scan, riceScan, lentils }) => f(me, { opIds: [scan, riceScan], foodIds: [lentils, rice] })),
   reading(quickCheck.getQuickCheck, (f, me) => f(me, { endDate: tomorrow })),
   reading(shopping.getActiveList, (f, me) => f(me)),
@@ -485,7 +492,7 @@ const CHANGES: Call[] = [
   call(shopping.createList, "", (f) => f(own.anna, { endDate: tomorrow, carryOver: true, replaces: own.list }), anything),
   call(shopping.changeRange, "", (f) => f(own.anna, { endDate: addDays(today, 3) }), nothing),
   call(sections.saveSections, "", (f) => f(own.anna, own.sections, own.sections), nothing),
-  call(foods.createFood, "", (f) => f(own.anna, { name: "Mehl", section: "vorrat", per100g: { kcal: 1, protein: 1, fat: 1, carbs: 1 } }), anything),
+  call(foods.createFood, "", (f) => f(own.anna, FOOD), anything),
   call(images.saveImage, "", async (f) => f(own.anna, await picture().png().toBuffer()), anything),
   call(imports.writeRecipe, "", (f) => f(own.anna, { ...recipeText, ingredientLines: ["200 g Linsen"] }), anything),
   call(imports.importFromText, "", (f) => f(own.anna, "Suppe\nZutaten\n200 g Linsen\n1 Prise Salz"), anything),
@@ -541,7 +548,7 @@ const CHANGES: Call[] = [
 const EXCEPTIONS = {
   "calculates with what it is given": [
     "cookies challengeCookie", "cookies cookieName", "cookies expiredCookie", "cookies isPutAway", "cookies laterCookie", "cookies localeCookie",
-    "cookies sessionCookies", "dishes isSameMeal", "foods readNewFood", "import/images toWebp", "import/resolve-lines aiProblemOf",
+    "cookies sessionCookies", "dishes isSameMeal", "foods ownTerms", "foods readNewFood", "import/images toWebp", "import/resolve-lines aiProblemOf",
     "meal-choices choiceOf", "person-rows columnsOf", "person-rows goalsOf", "person-rows inHousehold",
     "plan eatersOf", "planned-meals figuresOf", "planned-meals linesOf", "planned-meals linesOfRecipe", "planned-meals snapshotOf", "planned-meals viewOf",
     "rate-limit loginLimits", "recipes summaryOf", "second-factor openTotpSecret", "shopping endFrom", "user-lock assertListLocked",
@@ -658,6 +665,7 @@ const FOR_MEMBERS = [
   "foods updateFoodPrefs", "import/images loadImage", "import/import-recipe importFromText", "import/import-recipe importFromUrl",
   "import/import-recipe retrySplit", "import/import-recipe writeRecipe", "meal-choices findMeal", "meal-choices hasRecipes",
   "meal-choices leftoversToPlan", "meal-choices recipeToPlan", "meal-choices suggestRecipes", "meal-choices whatIsGone", "meal-status setMealStatus",
+  "own-foods changeOwnFood", "own-foods getOwnFoods", "own-foods removeOwnFood",
   "pantry checkAmount", "pantry checkState", "pantry getPantry", "pantry getPantryFood", "pantry searchPantry", "pantry undoChange",
   "people listEveryone", "people listPeople", "plan deleteMeal", "plan getWeek", "products changeProduct", "products getProducts",
   "products handleScan", "products linkProduct", "purchases scansNow", "purchases takeBackScan", "quick-check answerQuickCheck",

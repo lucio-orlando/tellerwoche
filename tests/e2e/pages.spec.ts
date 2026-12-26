@@ -156,7 +156,7 @@ test("no page shows anything of another household", async ({ page, browser }) =>
   await arrive(theirs, stranger);
   const pages = [
     "/", "/einkauf", "/vorrat", "/rezepte", `/rezepte/${foreign.recipe}`, `/rezepte/${foreign.recipe}/kochen`,
-    `/plan/${foreign.meal}/kochen`, `/einkauf/frueher/${foreign.list}`, "/einstellungen/produkte",
+    `/plan/${foreign.meal}/kochen`, `/einkauf/frueher/${foreign.list}`, "/einstellungen/produkte", "/einstellungen/lebensmittel",
   ];
   for (const path of pages) {
     expect((await ask(theirs.request, path)).sent, path).toContain(WORD);
