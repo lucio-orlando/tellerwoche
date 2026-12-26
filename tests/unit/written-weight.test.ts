@@ -28,8 +28,17 @@ test.each<[string, Weighable, string | null]>([
   ["1 Dose (400 ml)", COCONUT_MILK, "400 ml"], ["1 Dose (4 dl)", TOMATOES, "4 dl"],
   ["3 Dosen à 400 g", TOMATOES, "1200 g"], ["1-2 Dosen à 400 g", TOMATOES, "400-800 g"],
   ["2 Dosen, insgesamt 800 g", TOMATOES, "800 g"], ["800 g (2 Dosen)", TOMATOES, "800 g"],
-  // Drained goods: within 8 % of the usual weight, unless something is small.
-  ["1 Dose (240 g)", CHICKPEAS, "240 g"], ["1 Dose (270 g)", CHICKPEAS, "270 g"], ["1 Dose (230 g)", CHICKPEAS, "230 g"],
+  // Drained goods: within 8 % of the usual weight, if the line says that they are drained and nothing is small.
+  ["1 Dose (240 g), abgetropft", CHICKPEAS, "240 g"], ["1 Dose (270 g), abgetropft", CHICKPEAS, "270 g"], ["1 can (230 g), drained", CHICKPEAS, "230 g"],
+  ["1 Dose (240 g)", CHICKPEAS, "240 g ?"], ["1 Dose (270 g)", CHICKPEAS, "270 g ?"], ["1 Dose (230 g)", CHICKPEAS, "230 g ?"],
+  ["1 kleine Dose (240 g), abgetropft", CHICKPEAS, "140 g ? liquid"], ["1 Dose (400 g), abgetropft", CHICKPEAS, "250 g ? liquid"],
+  // The drained weight itself is never made smaller.
+  ["1 Dose (400 g, Abtropfgewicht 240 g)", CHICKPEAS, "240 g"], ["2 Dosen à 400 g (240 g abgetropft)", CHICKPEAS, "480 g"],
+  ["1 Dose (800 g, Abtropfgewicht 480 g)", CHICKPEAS, "480 g ?"], ["1 kleine Dose (Abtropfgewicht 130 g)", CHICKPEAS, "130 g ?"],
+  ["1 Dose (Abtropfgewicht 240 g)", UNKNOWN, "240 g ?"], ["1 Dose (400 g, Abtropfgewicht 240 g)", TOMATOES, null],
+  // A weight from a can can be that of the can.
+  ["240 g aus der Dose", CHICKPEAS, "240 g ?"], ["240 g aus der Dose, abgetropft", CHICKPEAS, "240 g"],
+  ["400 g aus der Dose, abgetropft", CHICKPEAS, "400 g ?"], ["400 g aus der Dose", TOMATOES, null], ["3 EL aus der Dose", CHICKPEAS, null],
   ["1 kleine Dose (240 g)", CHICKPEAS, "140 g ? liquid"], ["2 kleine Dosen à 250 g", CHICKPEAS, "300 g ? liquid"],
   // Else the usual weight if that is likely, or 60 % of the written one.
   ["1 Dose (285 g)", CHICKPEAS, "250 g ? liquid"], ["1 Dose (225 g)", CHICKPEAS, "140 g ? liquid"],
@@ -40,7 +49,7 @@ test.each<[string, Weighable, string | null]>([
   // Without liquid, every weight is right.
   ["1 Glas (500 g)", HONEY, "500 g"], ["2 kleine Gläser à 125 g", HONEY, "250 g"], ["2 Gläser (500 g)", HONEY, null],
   // Nobody knows whether there is any.
-  ["1 Dose (115 g)", MUSHROOMS, "115 g"], ["1 Dose (230 g)", MUSHROOMS, "230 g ?"], ["1 Dose (400 g)", UNKNOWN, "400 g ?"],
+  ["1 Dose (115 g)", MUSHROOMS, "115 g ?"], ["1 Dose (115 g), abgetropft", MUSHROOMS, "115 g"], ["1 Dose (230 g)", MUSHROOMS, "230 g ?"], ["1 Dose (400 g)", UNKNOWN, "400 g ?"],
   // Pieces: together or each, or nobody knows.
   ["4 Stück (600 g)", BREASTS, "600 g"], ["4-6 Stück (750 g)", BREASTS, "750 g"], ["4 (150 g)", BREASTS, "600 g ?"],
   ["2 (200 g)", BREASTS, "200 g ?"], ["4 (3 kg)", BREASTS, "3 kg ?"], ["4 (600 g)", UNKNOWN, "600 g ?"],

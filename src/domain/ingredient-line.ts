@@ -1,4 +1,5 @@
-import { isForFrying, isNoFood, kindsOf, saysSmall } from "./line-words";
+import { saysDrained, saysSmall } from "./line-hints";
+import { isForFrying, isNoFood, kindsOf } from "./line-words";
 import { CONTAINER_NAMES, isContainer, isMeasureWord, type Measure, measureOf } from "./measures";
 import { GRAMS, MILLILITRES, type Quantity, type Unit } from "./units";
 
@@ -50,8 +51,12 @@ export type ReadLine = Amount & {
   isNoFood: boolean;
   /** Whether the food comes from a can or a jar, which can make it another one: canned lentils are cooked. */
   isCanned: boolean;
-  /** What stands on each can or jar, and how many there are. Null if the line does not say. */
-  can: { count: NonNullable<Quantity>; each: Amount; isSmall: boolean } | null;
+  /**
+   * What stands on each can or jar, and how many there are. Null if the line does not say. `drained` tells
+   * whether that is a "weight" without the liquid, or whether only a "word" somewhere speaks of draining.
+   */
+  can: { count: NonNullable<Quantity>; each: Amount; isSmall: boolean; drained: "weight" | "word" | null } | null;
+  isDrained: boolean;
   /** Several pieces with a weight, as in "4 Pouletbrüstchen (600 g)". It can be that of all of them, or of each. */
   pieces: { count: NonNullable<Quantity>; written: Amount } | null;
   isForFrying: boolean;
@@ -80,7 +85,9 @@ export function readLine(line: string): ReadLine {
   const meant = isRead ? meaningOf(joined) : undefined;
   const first = found[0] && partOf(found[0]);
   const { quantity, unit } = meant ?? first ?? NOTHING;
-  const can = meant ? canIn(joined, meant, saysSmall(line)) : null;
+  const content = (isRead ? drainedOf(joined) : null) ?? (meant ? contentOf(joined, meant) : null);
+  const isDrained = saysDrained(line);
+  const can = content && { drained: isDrained ? "word" as const : null, ...content, isSmall: saysSmall(line) };
   return {
     quantity, unit,
     name: name.replace(JOINED_TYPE, "Typ $1"),
@@ -92,6 +99,7 @@ export function readLine(line: string): ReadLine {
     isNoFood: isNoFood(line),
     isCanned,
     can,
+    isDrained,
     pieces: isRead && !meant ? piecesIn(joined) : null,
     isForFrying: isForFrying(line),
   };
@@ -197,8 +205,7 @@ function meaningOf(found: Found[]): Amount | undefined {
   const [weight, other] = isWeight(second) ? [second, first] : [first, second];
   if (!isWeight(weight) || isWeight(other)) return undefined;
   // "2 (400 g) cans" are cans of that size.
-  const isEach = EACH_BEFORE.test(second.before) || EACH_AFTER.test(second.after) || isBeforeContainer(second);
-  if (isEach) {
+  if (isEach(second) || isBeforeContainer(second)) {
     const { quantity, unit } = partOf(second) ?? NOTHING;
     return weight === second ? { quantity: times(quantity, times(first.each, first.count ?? ONE)), unit } : undefined;
   }
@@ -220,30 +227,61 @@ function piecesIn(found: Found[]): ReadLine["pieces"] {
   return isCounted ? { count: pieces.each, written: partOf(weight)! } : null;
 }
 
+type Content = { count: NonNullable<Quantity>; each: Amount; drained?: "weight" | "word" };
+
 /** What stands on one can, if all of them together weigh what is `meant`. */
-function canIn(found: Found[], meant: Amount, isSmall: boolean): ReadLine["can"] {
-  const container = found.find(isInContainer);
-  if (!container || !meant.quantity || !isWeightUnit(meant.unit)) return null;
-  // In "2 x 400 g cans" and "1 (400 g) can", the word follows the weight.
-  const isNamedAfter = isBeforeContainer(container);
-  const first = isNamedAfter && container !== found[0] ? found[0]!.each : ONE;
-  const count = isNamedAfter ? (container.count ?? first) : container.each;
+function contentOf(found: Found[], meant: Amount): Content | null {
+  const count = countCans(found);
+  if (!count || !meant.quantity || !isWeightUnit(meant.unit)) return null;
   const { min, max } = meant.quantity;
-  return { count, each: { quantity: { min: min / count.min, max: max / count.max }, unit: meant.unit }, isSmall };
+  return { count, each: { quantity: { min: min / count.min, max: max / count.max }, unit: meant.unit } };
 }
 
+function countCans(found: Found[]): Quantity {
+  const container = found.find(isInContainer);
+  if (!container) return null;
+  if (!isBeforeContainer(container)) return container.each;
+  // In "2 x 400 g cans" and "1 (400 g) can", the word follows the weight.
+  return container.count ?? (container === found[0] ? ONE : found[0]!.each);
+}
+
+/** The drained weight of one can, alone or beside the one with the liquid: "400 g, Abtropfgewicht 240 g". */
+function drainedOf(found: Found[]): Content | null {
+  const count = countCans(found);
+  const weights = found.filter(isWeight);
+  const [drained, ...others] = weights.filter((weight) => isDrainedWeight(weight) || isDrained(weight));
+  const [whole, ...more] = weights.filter((weight) => weight !== drained);
+  if (!count || !drained || others.length > 0 || more.length > 0) return null;
+  if (whole && weightOf(whole)!.min <= weightOf(drained)!.max) return null;
+  // Of several cans, it can be the weight of all of them.
+  const isOfOne = count.max === 1 || weights.some((weight) => isEach(weight) || isBeforeContainer(weight));
+  // "400 g abgetropft" alone can also be what to do with a can of 400 g.
+  return isOfOne ? { count, each: partOf(drained)!, drained: whole || isDrainedWeight(drained) ? "weight" : "word" } : null;
+}
+
+const isEach = ({ before, after }: Found) => EACH_BEFORE.test(before) || EACH_AFTER.test(after);
+const isDrainedWeight = ({ before, after }: Found) => DRAINED_WEIGHT_BEFORE.test(before) || DRAINED_WEIGHT_AFTER.test(after);
+const isDrained = ({ before, after }: Found) => DRAINED_BEFORE.test(before) || DRAINED_AFTER.test(after);
 const isBeforeContainer = (found: Found) => isWeight(found) && isContainer(NEXT_WORD.exec(found.after)?.[1] ?? "");
 const isInContainer = (found: Found) => found.measure?.isContainer === true || isBeforeContainer(found);
-const isWeightUnit = (unit: Unit | null) => unit !== null && (GRAMS[unit] !== undefined || isVolume(unit));
+/** Grams, and the volumes that are printed on a pack. */
+export const isWeightUnit = (unit: Unit | null) => unit !== null && (GRAMS[unit] !== undefined || isVolume(unit));
 const isWeight = ({ measure }: Found) => measure !== undefined && isWeightUnit(measure.unit);
 const isSpoonOrCup = ({ measure }: Found) =>
   measure !== undefined && (measure.unit === null ? measure.isCup : measure.unit === "el" || measure.unit === "tl");
 
+const ABOUT = String.raw`(?:(?:ca|circa|etwa|about|approx|aprox)\.? ?)?`;
 const SIZE_AFTER = /^ ?(?:grande|pequeñ[ao])s?(?!\p{L})/iu;
 const NEXT_WORD = /^[) ]*(\p{L}+)/u;
 const WORD_AFTER_AMOUNT = /\|([) ]*)(\p{L}+)/gu;
 /** What is drained is what counts of a can anyway. Without a can, drained lentils are cooked ones. */
-const DRAINED = /(?<!\p{L})(?:abgetropft\p{L}*|drained|escurrid[oa]s?)(?!\p{L})/giu;
+const DRAINED_WEIGHT = String.raw`(?:abtropfgew(?:icht)?|atg|einwaage|drained weight|peso (?:neto )?escurrido)`;
+const DRAINED_WORD = String.raw`(?:abgetropft\p{L}*|drained|escurrid[oa]s?)`;
+const DRAINED = new RegExp(String.raw`(?<!\p{L}|(?<!\p{L})(?:nicht|ohne|not|un|no)[ -])(?:${DRAINED_WEIGHT}|${DRAINED_WORD})(?!\p{L})`, "giu");
+const labelBefore = (words: string) => new RegExp(String.raw`(?<!\p{L}|(?<!\p{L})(?:nicht|ohne|not|un|no)[ -])${words}[.:]* ?(?:(?:à|je|jeweils|von|of|de) ?)?${ABOUT}$`, "iu");
+const labelAfter = (words: string) => new RegExp(String.raw`^ ?${words}(?!\p{L})`, "iu");
+const [DRAINED_WEIGHT_BEFORE, DRAINED_WEIGHT_AFTER] = [labelBefore(DRAINED_WEIGHT), labelAfter(DRAINED_WEIGHT)];
+const [DRAINED_BEFORE, DRAINED_AFTER] = [labelBefore(DRAINED_WORD), labelAfter(DRAINED_WORD)];
 /** Not every "tin", as that can be one for baking. */
 const FROM_CAN = /(?<!\p{L})(?:(?:aus (?:der|dem|einer|einem)|from (?:a|the)|de|en) (?:dose|büchse|glas|konserve|can|tin|jar|lata|bote)|canned|tinned)(?!\p{L})|\((?:dose|büchse|glas|konserve|can|tin|jar|lata|bote)\)/iu;
 const withoutContainer = (rest: string) =>
@@ -252,7 +290,6 @@ const withoutContainer = (rest: string) =>
     .replace(FROM_CAN, "")
     .replace(DRAINED, "");
 
-const ABOUT = String.raw`(?:(?:ca|circa|etwa|about|approx|aprox)\.? ?)?`;
 const START = new RegExp(`^${ABOUT}${AMOUNT}`, "iu");
 const EACH_BEFORE = new RegExp(String.raw`(?:^|[ (,])(?:à|a|á|je|jeweils|zu|de|of) ?(?:je |jeweils )?${ABOUT}$`, "iu");
 const EACH_AFTER = /^ ?(?:each|jeweils|pro|cada un[ao]|c\/u)(?!\p{L})/iu;

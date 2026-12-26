@@ -159,7 +159,7 @@ describe("cans and jars", () => {
   ])("%j is %s, %i with %i g each", (line, name, count, each) => {
     const { can, isCanned, isClear, ...found } = readLine(line);
     expect({ can, isCanned, isClear, name: found.name }).toEqual({
-      can: { count: one(count), each: { quantity: one(each), unit: "g" }, isSmall: false }, isCanned: true, isClear: true, name,
+      can: { count: one(count), each: { quantity: one(each), unit: "g" }, isSmall: false, drained: / abgetropft|, drained/.test(line) ? "word" : null }, isCanned: true, isClear: true, name,
     });
   });
 
@@ -167,6 +167,26 @@ describe("cans and jars", () => {
     "1 kleine Dose Linsen (220 g)", "1 kl. Dose Linsen (220 g)", "2 small (215 g) cans lentils",
     "1 mini Dose Linsen (125 g)", "1 Dose Linsen, klein (220 g)", "1 lata pequeña de lentejas (220 g)", "2 botes pequeños de lentejas de 220 g", "1 Döschen Linsen (125 g)",
   ])("%j is small", (line) => expect(readLine(line).can).toMatchObject({ isSmall: true }));
+
+  test.each<[string, count: number, each: number, drained: "weight" | "word" | null]>([
+    ["1 Dose Linsen (400 g, Abtropfgewicht 240 g)", 1, 240, "weight"], ["1 Dose Linsen (Abtropfgewicht: ca. 240 g)", 1, 240, "weight"],
+    ["1 Dose Linsen, ATG 240 g", 1, 240, "weight"], ["1 Dose Linsen (240 g Abtropfgew.)", 1, 240, "weight"],
+    ["2 Dosen Linsen à 400 g (240 g abgetropft)", 2, 240, "weight"], ["2 x 400g tins lentils (240 g drained)", 2, 240, "weight"],
+    ["1 can lentils (drained weight 240 g)", 1, 240, "weight"], ["1 bote de lentejas (400 g, 240 g escurridas)", 1, 240, "weight"],
+    ["1 bote de lentejas (peso neto escurrido 240 g)", 1, 240, "weight"],
+    // What to do with the can, perhaps.
+    ["1 Dose Linsen (400 g abgetropft)", 1, 400, "word"], ["1 Dose Linsen (400 g), abgetropft", 1, 400, "word"],
+    ["1 lata de atún escurrido (111 g)", 1, 111, "word"], ["1 can lentils (400 g), drained and rinsed", 1, 400, "word"],
+    ["1 Dose Linsen (400 g), nicht abgetropft", 1, 400, null], ["1 can lentils (400 g), undrained", 1, 400, null],
+    ["1 can lentils (400 g), not drained", 1, 400, null], ["1 Dose Linsen (400 g), abtropfen lassen", 1, 400, null],
+  ])("%j is %i with %i g each, drained: %s", (line, count, each, drained) => {
+    expect(readLine(line).can).toEqual({ count: one(count), each: { quantity: one(each), unit: "g" }, isSmall: false, drained });
+  });
+
+  test.each([
+    "2 Dosen Linsen (800 g, Abtropfgewicht 480 g)", "1 Dose Linsen (240 g, Abtropfgewicht 400 g)",
+    "1 Dose Linsen (Abtropfgewicht 240 g, abgetropft 250 g)", "1 Packung Linsen (400 g, Abtropfgewicht 240 g)",
+  ])("nobody knows what one can holds in %j", (line) => expect(readLine(line).can).toBeNull());
 
   test.each<[string, boolean]>([
     ["1 Dose Linsen", true], ["1 Glas Linsen", true], ["2 Dosen Linsen (400 g)", true],
@@ -279,7 +299,7 @@ test("the same amount in other units is recognised, and any part of the line", (
 
 test("long lines are quick", () => {
   const start = performance.now();
-  for (const part of ["1", "1 ", "1/", "½", "(", "a", " ", "1 bis ", "-", "1 x ", "in ", "1 g/", "à ", "1%", ", "]) {
+  for (const part of ["1", "1 ", "1/", "½", "(", "a", " ", "1 bis ", "-", "1 x ", "in ", "1 g/", "à ", "1%", ", ", "zum ", "abtropfgewicht ", "1 g drained ", "schwimmend "]) {
     readLine(part.repeat(200_000));
     readAmount(part.repeat(200_000));
   }
