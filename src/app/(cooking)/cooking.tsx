@@ -69,19 +69,15 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
   const swiping = useTurning(turn, sheet !== null);
   const marking = useMarking(meal, isGone);
   const { outcome, doubt, doubtId, mark, isBusy } = marking;
-  const next: Next = !isAtEnd
-    ? { icon: ChevronRight, label: place === steps ? t.cooking.dishUp : t.cooking.next, onPress: () => turn(1), isTurning: true }
-    : !meal
-      ? { icon: CookingPot, label: t.review.back }
-      : outcome === "planned"
-        ? {
-            icon: Check,
-            ...(doubt ? { label: t.cooking.markAnyway, describedBy: doubtId } : { label: t.week.cooked }),
-            onPress: () => void mark(),
-            isBusy,
-            seen: String(meal.version),
-          }
-        : { icon: CalendarDays, label: t.cooking.toWeek };
+  const nextButton = (): Next => {
+    if (!isAtEnd) {
+      return { icon: ChevronRight, label: place === steps ? t.cooking.dishUp : t.cooking.next, onPress: () => turn(1), isTurning: true };
+    }
+    if (!meal) return { icon: CookingPot, label: t.review.back };
+    if (outcome !== "planned") return { icon: CalendarDays, label: t.cooking.toWeek };
+    const marksCooked = { icon: Check, onPress: () => void mark(), isBusy, seen: String(meal.version) };
+    return doubt ? { ...marksCooked, label: t.cooking.markAnyway, describedBy: doubtId } : { ...marksCooked, label: t.week.cooked };
+  };
   const pot: Pot = {
     servings,
     ticked,
@@ -148,7 +144,7 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
         </main>
         <TurnButtons
           onBack={place !== 0 ? () => turn(-1) : undefined}
-          next={next}
+          next={nextButton()}
           onIngredients={step ? () => setSheet("ingredients") : undefined}
         />
         <Sheet open={sheet !== null} onClose={() => setSheet(null)}>
