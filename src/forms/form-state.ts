@@ -48,6 +48,7 @@ const INPUT_ERRORS: Record<string, ErrorCode> = {
   endDate: "invalidEndDate",
   text: "invalidText",
   date: "dayTooFar",
+  weight: "invalidOwnWeight",
 };
 /** Of these, the error itself knows the fields. */
 const WITH_FIELDS = new Set<ErrorCode>([

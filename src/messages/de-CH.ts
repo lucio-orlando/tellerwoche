@@ -408,6 +408,51 @@ export const deCH = {
     notSecret:
       "Verborgene Ziele zeigt die App sonst niemandem. Ganz geheim sind sie nicht: Wer die App betreibt oder das Login zurücksetzt, könnte sie sehen. Aus Portionen und Rezepten lassen sich die Tageswerte ausrechnen, und aus automatisch aufgeteilten Portionen auch das Kalorienziel.",
   },
+  /** For the eyes of one person only. No praise, no warnings and no advice. */
+  weight: {
+    title: "Gewicht",
+    onlyYou: "Nur du siehst es",
+    field: "Gewicht in kg",
+    example: "Zum Beispiel 72.4",
+    today: "Heute, {date}",
+    otherDay: "Anderer Tag",
+    /** At the field, if the day has a weight already. */
+    replaces: "Eingetragen sind {weight} kg. Ein neuer Wert ersetzt sie.",
+    average: "Durchschnitt der letzten 7 Tage",
+    /** Together with a number that stands before it. */
+    kg: "kg",
+    less: "{amount} kg weniger als vor einer Woche",
+    more: "{amount} kg mehr als vor einer Woche",
+    same: "Gleich viel wie vor einer Woche",
+    needed: "Einen Durchschnitt gibt es ab 3 Messungen in 7 Tagen.",
+    missing: { one: "Es fehlt noch {count} Messung.", other: "Es fehlen noch {count} Messungen." },
+    period: "Zeitraum",
+    periods: { month: "1 Monat", quarter: "3 Monate", year: "1 Jahr" },
+    measured: "Messung",
+    line: "7-Tage-Durchschnitt",
+    nothing: "In diesem Zeitraum gibt es keine Messungen.",
+    /** The chart in words, for screen readers. */
+    chart: { one: "{count} Messung vom {from} bis {to}, {lowest} kg.", other: "{count} Messungen vom {from} bis {to}, zwischen {lowest} und {highest} kg." },
+    chartLine: "Der 7-Tage-Durchschnitt liegt am Anfang bei {first} kg und am Ende bei {last} kg.",
+    entries: "Einträge",
+    entry: "{weight} kg",
+    change: "{day}, {weight} kg, ändern",
+    showAll: "Alle {count} Einträge zeigen",
+    remove: "Löschen",
+    saved: "Gespeichert: {day}, {weight} kg",
+    removed: "Gelöscht: {day}, {weight} kg",
+    removedAlready: "Gelöscht: {day}",
+    undo: "Rückgängig",
+    undone: "Rückgängig gemacht.",
+    undoUnconfirmed: "Es kam keine Bestätigung. Tipp nochmals darauf.",
+    undoTooLate: "Dieser Tag wurde inzwischen nochmals geändert, darum bleibt er, wie er ist.",
+    whoSees: "Wer sieht das?",
+    privacy:
+      "In der App siehst nur du dein Gewicht, auch Admins nicht. Ganz geheim ist es nicht: Wer den Server betreibt, kann die Datenbank und die Backups lesen, und dort bleibt auch Gelöschtes noch eine Weile. Wer dein Login zurücksetzt, könnte sich als du anmelden.",
+    removeAll: "Alle Einträge löschen",
+    removeAllTitle: "Alle deine Gewichtseinträge löschen?",
+    removeAllText: "Das lässt sich nicht rückgängig machen.",
+  },
   welcome: {
     title: "Willkommen",
     greeting: "Willkommen, {name}",
@@ -464,14 +509,14 @@ export const deCH = {
     removeText: "{name} bleibt als Person im Haushalt, kann sich aber nicht mehr anmelden.",
     removeTitle: "Login von {name} entfernen?",
     removeWarning:
-      "{name} wird überall abgemeldet. Verborgene Ziele werden gelöscht. Wer Admin-Rechte hat, sieht danach die Tageswerte von {name}. Das lässt sich nicht rückgängig machen, aber du kannst {name} neu einladen.",
+      "{name} wird überall abgemeldet. Verborgene Ziele und allfällige Gewichtseinträge werden gelöscht. Wer Admin-Rechte hat, sieht danach die Tageswerte von {name}. Das lässt sich nicht rückgängig machen, aber du kannst {name} neu einladen.",
     leave: "Aus dem Haushalt entfernen",
     leaveText: "Entferne {name}, wenn ihr nicht mehr zusammen esst. Vergangene Mahlzeiten bleiben, wie sie waren.",
     leaveTitle: "{name} aus dem Haushalt entfernen?",
     leaveWarning:
       "Ab heute ist {name} bei keiner Mahlzeit mehr dabei, und Mahlzeiten nur für {name} verschwinden. Was für andere geplant ist, wird neu aufgeteilt. {gone} Vergangene Mahlzeiten behalten den Namen und die Werte. Das lässt sich nicht rückgängig machen.",
     leaveGone: "Ziele und offene Einladungen werden gelöscht.",
-    leaveGoneWithLogin: "Ziele und Login werden gelöscht.",
+    leaveGoneWithLogin: "Ziele, Login und allfällige Gewichtseinträge werden gelöscht.",
   },
   link: {
     label: "Link",
@@ -1069,6 +1114,7 @@ export const deCH = {
     loginRemoved: "Das Login ist entfernt.",
     personRemoved: "Die Person ist aus dem Haushalt entfernt.",
     twoFactorOff: "Die Zwei-Faktor-Anmeldung ist ausgeschaltet.",
+    weightsDeleted: "Alle deine Gewichtseinträge sind gelöscht.",
   },
   errors: {
     /** Something was sent, but nobody knows whether it was stored. */
@@ -1156,6 +1202,8 @@ export const deCH = {
     takeOverNothing: "Wähle mindestens eine Mahlzeit.",
     stockChanged: "Inzwischen hat sich etwas geändert. Jetzt gilt: {stock}. Stimmt deine Angabe trotzdem, tipp nochmals auf «{button}».",
     trackingChanged: "Jemand hat inzwischen umgestellt, was hier gezählt wird. Schau nochmals hin.",
+    invalidOwnWeight: "Eine Zahl von 20 bis 400 mit höchstens einer Stelle nach dem Punkt, zum Beispiel 72.4.",
+    otherPerson: "Jetzt ist jemand anderes angemeldet, darum ist es nicht gespeichert. Melde dich selbst wieder an und versuch es dann nochmals.",
     undoneAlready: "Das hat sich inzwischen geändert. Hier ist der neue Stand.",
   },
 };
