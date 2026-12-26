@@ -2,6 +2,7 @@
 
 import { type ComponentProps, useState } from "react";
 import { useI18n } from "@/i18n/client";
+import { fill } from "@/i18n/format";
 import type { Button } from "@/ui/button";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { FormMessage } from "@/ui/form-message";
@@ -51,8 +52,8 @@ export function AnswerButton({ state, pending, onPress, label, variant = "second
 }
 
 /** What went wrong or well, above whatever caused it. */
-export function AnswerMessage({ state: { error, success } }: { state: FormState }) {
+export function AnswerMessage({ state: { error, success, facts = {} } }: { state: FormState }) {
   const { t } = useI18n();
-  if (error) return <FormMessage tone="error">{t.errors[error]}</FormMessage>;
+  if (error) return <FormMessage tone="error">{fill(t.errors[error], facts)}</FormMessage>;
   return success && <FormMessage tone="success">{t.success[success]}</FormMessage>;
 }

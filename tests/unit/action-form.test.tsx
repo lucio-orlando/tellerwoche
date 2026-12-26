@@ -45,3 +45,7 @@ test("a success is announced", () => {
 test("an error whose field is missing is shown above the form", () => {
   expect(render({ error: "invalidCode" })).toMatch(new RegExp(`role="alert".*${t.errors.invalidCode}`));
 });
+
+test("a message can name facts, such as a date", () => {
+  expect(render({ error: "aiMonth", facts: { date: "1 January" } })).toContain("1 January");
+});

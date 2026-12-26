@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
-import { answer, wholeNumber } from "@/forms/form-state";
+import { answer, decimalNumber, wholeNumber } from "@/forms/form-state";
 import { formatNumber } from "@/i18n/format";
 import { LOCALES } from "@/i18n/locale";
+import { ConflictError } from "@/server/errors";
 
 test.each([
   ["", null],
@@ -38,4 +39,43 @@ test("a wrong goal is marked at its own field, and only there", async () => {
     return {};
   }, { kcal: "viel" });
   expect(state).toEqual({ error: "invalidGoals", fields: ["kcal", "fat"], values: { kcal: "viel" } });
+});
+
+test.each([
+  ["", null],
+  ["0", 0],
+  ["12", 12],
+  ["1,5", 1.5],
+  [" 1.25 ", 1.25],
+])("%j is read as the number %s", (typed, number) => {
+  expect(decimalNumber(typed)).toBe(number);
+});
+
+test.each(["-1", "1e3", "viel", "1.2.3", ",5", "5,", "1’000", "<1"])("%j is no number for a field", (typed) => {
+  expect(decimalNumber(typed)).toBeNaN();
+});
+
+test("wrong nutrition values of a food are marked one by one", async () => {
+  const food = z.object({ name: z.string(), per100g: z.object({ kcal: z.number(), fat: z.number() }) });
+  const state = await answer(async () => {
+    food.parse({ name: "Riegel", per100g: { kcal: Number.NaN, fat: null } });
+    return {};
+  });
+  expect(state).toMatchObject({ error: "invalidNutrients", fields: ["kcal", "fat"] });
+});
+
+test.each([
+  ["servings", "invalidServings"],
+  ["steps", "tooManySteps"],
+  ["ingredientLines", "tooManyIngredients"],
+])("a wrong %s has its own sentence", async (field, error) => {
+  const state = await answer(async () => {
+    z.object({ [field]: z.int() }).parse({});
+    return {};
+  });
+  expect(state).toMatchObject({ error, fields: [field] });
+});
+
+test("a change that came second says so", async () => {
+  expect(await answer(() => Promise.reject(new ConflictError()))).toMatchObject({ error: "conflict" });
 });

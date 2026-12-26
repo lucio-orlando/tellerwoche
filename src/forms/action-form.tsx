@@ -2,6 +2,7 @@
 
 import { type ReactNode, useActionState, useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/client";
+import { fill } from "@/i18n/format";
 import type { ErrorCode } from "@/messages";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
@@ -19,6 +20,9 @@ const FIELD_OF: Partial<Record<ErrorCode, string>> = {
   wrongPassword: "password",
   wrongPasswordOrCode: "password",
   choiceNeeded: "visible",
+  foodMissing: "food",
+  textNoRecipe: "text",
+  textTooLong: "text",
 };
 
 /** What a field needs from its form: spread the result of `field("email")` into it. */
@@ -48,6 +52,7 @@ export function useFocusOnAnswer<E extends HTMLElement>(state: FormState) {
 export function FormBody({ state, initial, pending, submit, children }: FormBodyProps) {
   const { t } = useI18n();
   const { error, success, values } = state;
+  const message = error && fill(t.errors[error], state.facts ?? {});
   const wrongFields = state.fields ?? (error ? [FIELD_OF[error]] : []);
   const body = useFocusOnAnswer<HTMLDivElement>(state);
 
@@ -57,11 +62,11 @@ export function FormBody({ state, initial, pending, submit, children }: FormBody
     isShownAtField ||= isHere;
     const value = values?.[name] ?? initial?.[name];
     // Without a value, the key must be missing, or it would replace the default of the field.
-    return { name, ...(value !== undefined && { defaultValue: value }), ...(isHere && { error: t.errors[error] }) };
+    return { name, ...(value !== undefined && { defaultValue: value }), ...(isHere && { error: message }) };
   });
   return (
     <div ref={body} className="grid gap-5">
-      {error && !isShownAtField && <FormMessage tone="error">{t.errors[error]}</FormMessage>}
+      {error && !isShownAtField && <FormMessage tone="error">{message}</FormMessage>}
       {success && <FormMessage tone="success">{t.success[success]}</FormMessage>}
       {fields}
       <PendingButton type="submit" pending={pending}>
