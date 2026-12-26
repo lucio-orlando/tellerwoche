@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import {
-  arrange, doubtText, findKnown, problemOf, readGrams, stateOfStock, stepAmount, stockText, withAnswers, writeGrams,
+  arrange, doubtText, failureText, findKnown, problemOf, readGrams, stateOfStock, stepAmount, stockText, withAnswers, writeGrams,
 } from "@/app/(app)/vorrat/pantry-data";
+import type { Said } from "@/app/(app)/vorrat/stock-store";
 import { LOCALES } from "@/i18n/locale";
 import { messages } from "@/messages";
 import type { PantryDetails, PantryFood } from "@/server/pantry";
@@ -138,6 +139,12 @@ describe("the amount in the field", () => {
     // Three times 0.1 is a little more than 0.3.
     expect(stepAmount(0.3, 1, 0.1)).toBe(0.4);
   });
+});
+
+test("what was refused can be said again, in the way it was said", () => {
+  const refused = (said: Said) => failureText({ food: { id: "reis", name: "Reis" }, said, error: "stockChanged" }, de);
+  expect(refused({ state: "out", seenAt: null })).toMatch(/Stimmt sie trotzdem, tipp nochmals\.$/);
+  expect(refused({ grams: 300, seen: 500, seenAt: null })).toMatch(/Stimmt sie trotzdem, trag sie neu ein\.$/);
 });
 
 describe("why somebody should look", () => {

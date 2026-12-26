@@ -708,7 +708,8 @@ export const en: Messages = {
     overtaken: "No longer counts",
     overtakenText: "Somebody checked after this, and that has counted since.",
     unconfirmed: "The last entry may not be saved",
-    changedMeanwhile: "Something has changed in the meantime, so your entry doesn’t count. Have another look.",
+    changedMeanwhile: "Something has changed in the meantime, so your entry doesn’t count. If it’s still right, tap again.",
+    amountChangedMeanwhile: "Something has changed in the meantime, so your entry doesn’t count. If it’s still right, enter it again.",
     signedOut: "You are no longer signed in, so it isn’t saved. Sign in and try again.",
   },
   shopSections: {

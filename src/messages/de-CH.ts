@@ -743,7 +743,8 @@ export const deCH = {
     overtakenText: "Danach hat jemand nachgeschaut, und seither gilt das.",
     /** At a food after that, until the stock has been read again. */
     unconfirmed: "Letzte Angabe vielleicht nicht gespeichert",
-    changedMeanwhile: "Inzwischen hat sich etwas geändert, darum gilt deine Angabe nicht. Schau nochmals nach.",
+    changedMeanwhile: "Inzwischen hat sich etwas geändert, darum gilt deine Angabe nicht. Stimmt sie trotzdem, tipp nochmals.",
+    amountChangedMeanwhile: "Inzwischen hat sich etwas geändert, darum gilt deine Angabe nicht. Stimmt sie trotzdem, trag sie neu ein.",
     signedOut: "Du bist nicht mehr angemeldet, darum ist es nicht gespeichert. Melde dich an und versuch es nochmals.",
   },
   /** For administrators. */

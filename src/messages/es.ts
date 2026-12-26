@@ -718,7 +718,8 @@ export const es: Messages = {
     overtaken: "Ya no cuenta",
     overtakenText: "Después alguien lo revisó, y desde entonces vale eso.",
     unconfirmed: "Puede que lo último no esté guardado",
-    changedMeanwhile: "Mientras tanto algo ha cambiado, así que tu dato no cuenta. Échale otro vistazo.",
+    changedMeanwhile: "Mientras tanto algo ha cambiado, así que tu dato no cuenta. Si sigue siendo correcto, vuelve a tocar.",
+    amountChangedMeanwhile: "Mientras tanto algo ha cambiado, así que tu dato no cuenta. Si sigue siendo correcto, apúntalo de nuevo.",
     signedOut: "Ya no tienes la sesión iniciada, así que no está guardado. Iníciala y vuelve a intentarlo.",
   },
   shopSections: {
