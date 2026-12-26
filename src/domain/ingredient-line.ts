@@ -23,9 +23,12 @@ export const SIGNS = Object.keys(FRACTIONS).join("");
 const NUMBER = String.raw`(?:\d{1,3} \d{1,2}[/⁄]\d{1,2}|\d{1,2}[/⁄]\d{1,2}|(?:\d{1,3}(?:[’']\d{3})+|\d{1,6})(?:[.,]\d{1,2}| ?[${SIGNS}])?|[${SIGNS}])(?![.,’'/⁄]?[\d${SIGNS}])`;
 export const AMOUNT = String.raw`(${NUMBER})(?: ?(?:[-‐-―−]|bis|oder|to|or|a|à|o) ?(${NUMBER}))?`;
 const TYPED = new RegExp(`^${AMOUNT}$`, "iu");
+const SIZE = String.raw`(?:mittel|m\.-)?gro(?:ss|ß)\p{L}{0,2}|klein\p{L}{0,2}|mittel|mittlere?|mini|large|medium|small|big`;
+/** How full a spoon is. An ordinary one is neither, so it counts the same. */
+const FILLED = String.raw`(?:gestr\p{L}*|geh(?:äuft\p{L}*)?|level|heap(?:ed|ing)|rasa?s?|colmad[ao]s?)(?!\p{L})\.?`;
 /** An amount anywhere in a line, or two that are multiplied, as in "2 x 250 g", and the word after it. No "70 %", "180 °C" or "200-g-Packung". */
 const WRITTEN = new RegExp(
-  String.raw`(?<![\d.,’'/⁄${SIGNS}\p{L}])${AMOUNT}(?! ?[%°]|-\p{L})(?: ?[x×](?= ?\d) ?${AMOUNT})?(?: ?[x×](?!\p{L}))?(?: (?:gestr\p{L}*|level|rasa?s?)\.?)?((?: (gross\p{L}{0,2}|klein\p{L}{0,2}|mittel(?:gross\p{L}{0,2})?|mittlere?|mini|large|medium|small|big|(?:gr|kl)\.(?= ?(?:${CONTAINER_NAMES})(?!\p{L})))(?= ))?(?: ?(\p{L}+)(\.?))?)`,
+  String.raw`(?<![\d.,’'/⁄${SIGNS}\p{L}])${AMOUNT}(?! ?[%°]|-\p{L})(?: ?[x×](?= ?\d) ?${AMOUNT})?(?: ?[x×](?!\p{L}))?((?: ${FILLED})?(?: (${SIZE}|(?:gr|kl)\.(?= ?(?:${CONTAINER_NAMES})(?!\p{L})))(?= ))?(?: ?(\p{L}+)(\.?))?)`,
   "giu",
 );
 
@@ -240,7 +243,7 @@ function meaningOf(found: Found[]): Amount | undefined {
 
 /** Without its weight, nobody knows how big a big can is. */
 const isPackOfSomeSize = ({ measure, hasSize, after }: Found) =>
-  (measure?.isContainer || measure?.unit === "packung") && (hasSize || SIZE_AFTER.test(after));
+  (measure?.isContainer || measure?.unit === "packung") && (hasSize || SIZE_AFTER.test(after) || SIZE_ALONE.test(after));
 
 function piecesIn(found: Found[]): ReadLine["pieces"] {
   const [pieces, weight] = found;
@@ -295,6 +298,8 @@ const isSpoonOrCup = ({ measure }: Found) =>
 
 const ABOUT = String.raw`(?:(?:ca|circa|etwa|about|approx|aprox)\.? ?)?`;
 const SIZE_AFTER = /^ ?(?:grande|pequeñ[ao])s?(?!\p{L})/iu;
+/** "1 Dose Bohnen (gross)", but not "1 Dose Bohnen, klein gehackt". */
+const SIZE_ALONE = new RegExp(String.raw`[ ,;(](?:${SIZE}|grandes?|pequeñ[ao]s?) ?(?:[,;()]|$)`, "iu");
 const NEXT_WORD = /^[) ]*(\p{L}+)/u;
 const WORD_AFTER_AMOUNT = /\|([) ]*)(\p{L}+)/gu;
 /** What is drained is what counts of a can anyway. Without a can, drained lentils are cooked ones. */

@@ -9,10 +9,11 @@ export const setOf = (names: string) => new Set(names.split(/\s+/).map(inPlainLe
 /** They lead to a place, a purpose or a shape. "Mit" is none of them, as "Quark mit Früchten" is another food. */
 const PREPOSITIONS = setOf("in im ins an am auf aus zu zum zur für fürs nach bei bis to at into a al en for para");
 const PURPOSE = setOf("zum zur für fürs for para");
-/** Articles, sizes and vague amounts. */
+/** Articles, sizes, how full a spoon is, and vague amounts. */
 const SMALL_WORDS = setOf(
   `der die das den dem des ein eine einen einem einer von vom oder und sowie je à ca circa etwa ungefähr knapp gut wenig
-   etwas bisschen mehr vorwiegend überwiegend insgesamt total zusammen nur sehr noch evtl eventuell gross grösse gr klein kl mittel mittelgross m l s xl bio
+   etwas bisschen mehr vorwiegend überwiegend insgesamt total zusammen nur sehr noch evtl eventuell gross grösse gr klein kl mittel mittelgross mgross m l s xl bio
+   gestr gehäuft heaped heaping rasa rasas colmada colmadas
    an the of or and plus more each about approx approximately large small medium size
    el la los las un una unos unas de del o y e aprox aproximadamente más cada grande grandes pequeño pequeña pequeños
    pequeñas mediano mediana medianos medianas tamaño`,

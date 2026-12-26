@@ -185,7 +185,19 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
   ["1 kleine Dose Pelati", [1, "dose", "Pelati"], "1 dose Pelati", "ask"],
   ["1 kl. Dose Pelati", [1, "dose", "Pelati"], "1 dose Pelati", "ask"],
   ["1 grosse Dose Pelati (800 g)", [1, "dose", "Pelati"], "800 g Pelati", "sure"],
+  ["1 große Dose Pelati", [1, "dose", "Pelati"], "1 dose Pelati", "ask"],
+  ["2 große Dosen Kidneybohnen", [2, "dose", "Kidneybohnen"], "2 dose Bohnen, gekocht", "ask"],
+  ["1 Dose Pelati, groß", [1, "dose", "Pelati"], "1 dose Pelati", "ask"],
+  ["1 große Dose Pelati (800 g)", [1, "dose", "Pelati"], "800 g Pelati", "sure"],
+  ["1 Dose Pelati, groß (800 g)", [1, "dose", "Pelati"], "800 g Pelati", "sure"],
   ["1 lata grande de pelati", [1, "dose", "Pelati"], "1 dose Pelati", "ask"],
+  // A heaped spoon is a spoon, as nobody levels the others either.
+  ["1 gehäufter EL Zucker", [1, "el", "Zucker"], "1 el Zucker", "sure"],
+  ["1 geh. EL Mehl", [1, "el", "Mehl"], "1 el Mehl", "sure"],
+  ["1 EL, gehäuft Mehl", [1, "el", "Mehl"], "1 el Mehl", "sure"],
+  ["1 TL, gestr. Salz", [1, "tl", "Salz"], "1 tl Salz", "sure"],
+  ["2 gehäufte EL Reis", [2, "el", "Reis"], "2 el Reis", "sure"],
+  ["2 m.-große Zwiebel(n)", [2, null, "Zwiebel"], "2 Zwiebel", "sure"],
   // Nobody eats a bath of oil, but a spoon of it.
   ["Rapsöl zum Frittieren", [null, null, "Rapsöl"], "to taste: Rapsöl", "ask"],
   ["1 l Rapsöl zum Frittieren", [1, "l", "Rapsöl"], "to taste: Rapsöl", "ask"],
@@ -467,6 +479,8 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
 
 /** The same once the household has said what a word means: first a line it has answered, and the food it chose. */
 export const KNOWN_TABLE: [answered: string, food: string, line: string, ai: Reading, stored: string, answer: "sure" | "ask"][] = [
+  ["1 Dose Kichererbsen", "Kichererbsen, gekocht", "1 Dose Kichererbsen (groß)", [1, "dose", "Kichererbsen"], "1 dose Kichererbsen, gekocht", "ask"],
+  ["1 Dose Kichererbsen", "Kichererbsen, gekocht", "1 große Dose Kichererbsen", [1, "dose", "Kichererbsen"], "1 dose Kichererbsen, gekocht", "ask"],
   // A comma in a number separates nothing: 3,5 % and 1,5 % are two kinds of milk.
   ["500 ml Milch (3,5 % Fett)", "Vollmilch, pasteurisiert", "500 ml Milch (1,5 % Fett)", [500, "ml", "Halbentrahmte Milch 1.5% Fett"], "500 ml Halbentrahmte Milch 1.5% Fett, UHT", "ask"],
   ["500 ml Milch (3,5 % Fett)", "Vollmilch, pasteurisiert", "3 dl Milch (3.5 % Fett)", [3, "dl", "Milch"], "3 dl Vollmilch, pasteurisiert", "sure"],

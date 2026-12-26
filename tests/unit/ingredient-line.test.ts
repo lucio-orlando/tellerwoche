@@ -114,6 +114,9 @@ describe("a line that a person has to understand", () => {
     "4 Pouletbrüstchen (600 g)",
     "1 grosse Dose Pelati",
     "1 lata pequeña de tomate",
+    // As in Germany, and where the size stands behind the name.
+    "1 große Dose Pelati", "2 großen Dosen Pelati", "1 mittelgroße Dose Pelati", "1 großes Glas Linsen", "1 Dose Linsen (groß)", "1 Dose Linsen, groß", "2 Dosen Linsen (große)",
+    "1 Dose Linsen (klein)", "1 Dose Linsen, gross", "1 can lentils, large", "1 can lentils (small)", "1 lata de lentejas (grande)", "1 Packung Linsen (gross)", "1 Dose (groß) Linsen",
     "1 halbe Zwiebel",
     "1.000 g Mehl",
     "200-g-Packung Feta",
@@ -141,6 +144,10 @@ describe("the name holds every word that matters", () => {
     ["Butter und etwas mehr für die Form", "Butter"],
     ["Pfeffer aus der Mühle", "Pfeffer"],
     ["sal al gusto", "sal"],
+    // How full a spoon is says nothing about the food, but "geh." before a food can mean chopped.
+    ["1 EL, gehäuft Mehl", "Mehl"], ["1 TL, gestr. Salz", "Salz"], ["2 EL Mehl (gehäuft)", "Mehl"], ["1 cucharada rasa de azúcar", "azúcar"], ["1 cucharada colmada de azúcar", "azúcar"],
+    ["2 geh. Zwiebeln", "geh. Zwiebeln"], ["1 gestrichene Msp. Zimt", "Zimt"], ["200 g ras el hanout", "ras el hanout"],
+    ["2 m.-große Zwiebel(n)", "Zwiebel"], ["2 mittelgroße Zwiebeln", "Zwiebeln"], ["1 große Zwiebel", "Zwiebel"],
     // In the words of the line, as the cooking mode shows it.
     ["200 g uncooked prawns", "uncooked prawns"], ["200 g de gambas sin cocer", "gambas sin cocer"], ["200 g prawns, to be cooked", "prawns"],
     // Two kinds of milk, whichever way the number is written.
@@ -200,6 +207,10 @@ describe("cans and jars", () => {
     "1 Dose Linsen (Abtropfgewicht 240 g, abgetropft 250 g)", "1 Packung Linsen (400 g, Abtropfgewicht 240 g)",
   ])("nobody knows what one can holds in %j", (line) => expect(readLine(line).can).toBeNull());
 
+  test.each([
+    "1 Dose Tomaten, klein gewürfelt", "1 Dose Tomaten, in grossen Stücken", "1 Dose große Bohnen", "1 Dose Tomaten (grob gehackt)", "1 can tomatoes, in small pieces",
+  ])("in %j, the size is that of the food", (line) => expect(readLine(line)).toMatchObject({ isClear: true, unit: "dose" }));
+
   test.each<[string, boolean]>([
     ["1 Dose Linsen", true], ["1 Glas Linsen", true], ["2 Dosen Linsen (400 g)", true],
     ["250 g Linsen", false], ["1 Packung Linsen (400 g)", false], ["250 g Linsen aus der Dose", true],
@@ -241,7 +252,8 @@ const ABBREVIATIONS: [text: string, amount: number, unit: Unit][] = [
   ["1 kg", 1, "kg"], ["1 Kilo", 1, "kg"], ["2 kilos", 2, "kg"], ["1/2 kilo", 0.5, "kg"],
   ["1 Pfund", 500, "g"], ["½ Pfd.", 250, "g"], ["1 lb", 454, "g"], ["2 lbs.", 908, "g"], ["8 oz.", 224, "g"], ["8 fl. oz", 224, "ml"],
   ["5 dl", 5, "dl"], ["5 cl", 50, "ml"], ["250 ml", 250, "ml"], ["100 cc", 100, "ml"], ["1 l", 1, "l"], ["1 Ltr.", 1, "l"], ["2 litros", 2, "l"], ["1 lt.", 1, "l"],
-  ["2 EL", 2, "el"], ["2 El.", 2, "el"], ["2 Essl.", 2, "el"], ["2 Esslöffel", 2, "el"], ["2 gestr. EL", 2, "el"], ["1 tbsp", 1, "el"], ["1 tbsp.", 1, "el"],
+  ["2 EL", 2, "el"], ["2 El.", 2, "el"], ["2 Essl.", 2, "el"], ["2 Esslöffel", 2, "el"], ["2 gestr. EL", 2, "el"], ["2 geh. EL", 2, "el"], ["1 gehäufter EL", 1, "el"], ["2 gehäufte EL", 2, "el"],
+  ["1 heaped tbsp", 1, "el"], ["2 heaping tsp", 2, "tl"], ["1 tbsp", 1, "el"], ["1 tbsp.", 1, "el"],
   ["2 Tbs.", 2, "el"], ["2 tbsps", 2, "el"], ["2 cda.", 2, "el"], ["2 cdas", 2, "el"], ["2 cucharadas", 2, "el"],
   ["1 TL", 1, "tl"], ["1 Teel.", 1, "tl"], ["1 Kaffeelöffel", 1, "tl"], ["1 tsp", 1, "tl"], ["1 cdta.", 1, "tl"], ["1 cdita", 1, "tl"], ["1 level tsp", 1, "tl"],
   ["1 Pr.", 1, "prise"], ["2 Prisen", 2, "prise"], ["1 Msp.", 1, "prise"], ["1 pinch", 1, "prise"], ["1 pizca", 1, "prise"],
@@ -266,7 +278,7 @@ describe("words that can mean something else", () => {
     ["2 KL Zucker", false, 2, "tl", "Zucker"],
   ])("%j", (line, isClear, ...expected) => expect(readLine(line)).toMatchObject({ ...toParts(expected), isClear }));
 
-  test.each(["2 T. Mehl", "1 T sugar", "2 c. sopa de aceite", "2 geh. EL Mehl", "1 c/s de aceite"])(
+  test.each(["2 T. Mehl", "1 T sugar", "2 c. sopa de aceite", "1 c/s de aceite"])(
     "in %j, the measure stays in the name, which nobody knows then",
     (line) => expect(readLine(line).name).not.toMatch(/^(?:Mehl|sugar|aceite)$/),
   );
