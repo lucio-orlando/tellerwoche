@@ -1,4 +1,4 @@
-import { addDays, daysOf, mondayOf } from "@/domain/dates";
+import { addDays, mondayOf, weekNumberOf } from "@/domain/dates";
 import type { Total } from "@/domain/nutrition";
 import type { I18n } from "@/i18n/client";
 import { fill, formatDate, formatDays } from "@/i18n/format";
@@ -53,11 +53,5 @@ const rounded = ({ macros: { kcal, protein, fat, carbs }, missing }: Total): Tot
 function titleOf(monday: string, today: string, { t }: I18n): string {
   const current = mondayOf(today);
   const near = { [addDays(current, -7)]: t.week.last, [current]: t.week.current, [addDays(current, 7)]: t.week.next };
-  return near[monday] ?? fill(t.week.number, { number: weekNumber(monday) });
-}
-
-/** The first week of a year is the one with its first Thursday. */
-function weekNumber(monday: string): number {
-  const thursday = addDays(monday, 3);
-  return Math.ceil(daysOf(`${thursday.slice(0, 4)}-01-01`, thursday).length / 7);
+  return near[monday] ?? fill(t.week.number, { number: weekNumberOf(monday) });
 }

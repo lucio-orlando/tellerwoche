@@ -28,6 +28,9 @@ function totalOf({ grams, per100g }: Line): Total {
   return { macros: times(per100g, grams / 100), missing: 0 };
 }
 
+export const kcalOfServings = (kcalPerServing: number, servings: number): number => kcalPerServing * servings;
+export const kcalOfGrams = (kcalPer100g: number, grams: number): number => (kcalPer100g * grams) / 100;
+
 /** A share of a meal lacks as many lines as the whole meal. */
 export function scale({ macros, missing }: Total, factor: number): Total {
   return { macros: times(macros, factor), missing };

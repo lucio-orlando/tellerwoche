@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  addDays, daysOf, MEAL_ENDS, mondayOf, startOfNextDay, startOfNextMonth, timeInZurich, todayInZurich, weekdayOf,
+  addDays, daysOf, MEAL_ENDS, mondayOf, startOfNextDay, startOfNextMonth, timeInZurich, todayInZurich, weekdayOf, weekNumberOf,
 } from "@/domain/dates";
 
 test("weeks start on Monday, and days at midnight in Zurich", () => {
@@ -157,4 +157,14 @@ test.each([
   expect(() => addDays(date, 1)).toThrow(RangeError);
   expect(() => daysOf(date, "2027-01-01")).toThrow(RangeError);
   expect(() => daysOf("2027-01-01", date)).toThrow(RangeError);
+});
+
+test.each([
+  ["2026-12-28", 53],
+  ["2027-01-04", 1],
+  ["2025-12-29", 1],
+  ["2026-06-15", 25],
+  ["2020-12-28", 53],
+])("the week from %s has the number %i, as calendars here count", (monday, number) => {
+  expect(weekNumberOf(monday)).toBe(number);
 });

@@ -58,6 +58,12 @@ export function mondayOf(date: string): string {
   return addDays(date, -daysSinceMonday);
 }
 
+/** Of the week that starts on this Monday. The first week of a year is the one with its first Thursday. */
+export function weekNumberOf(monday: string): number {
+  const thursday = addDays(monday, 3);
+  return Math.ceil(daysOf(`${thursday.slice(0, 4)}-01-01`, thursday).length / 7);
+}
+
 /** `days` is a whole number and may be negative. */
 export function addDays(date: string, days: number): string {
   if (!Number.isInteger(days)) throw new RangeError(`${days} is no whole number of days`);

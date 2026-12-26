@@ -1,4 +1,4 @@
-import type { MEAL_ENDS } from "./dates";
+import { addDays, type MEAL_ENDS } from "./dates";
 import { addTotals, type Total } from "./nutrition";
 import { apportion, type Portions, WHOLE } from "./portions";
 
@@ -7,6 +7,14 @@ export const SLOTS = [
   "fruehstueck", "mittagessen", "snack", "abendessen",
 ] as const satisfies readonly (keyof typeof MEAL_ENDS)[];
 export type Slot = (typeof SLOTS)[number];
+
+/** A plan further away than this many days is a typing mistake. */
+export const PLANNED_DAYS = 366;
+export const isPlannable = (date: string, today: string): boolean =>
+  date >= addDays(today, -PLANNED_DAYS) && date <= addDays(today, PLANNED_DAYS);
+
+/** What one person can eat of a single food at once. */
+export const MAX_GRAMS = 10_000;
 
 export const MEAL_TYPES = ["recipe", "food", "leftover", "note"] as const;
 
