@@ -25,6 +25,7 @@ test.each([
   ["English", "Oats\nServes 2\nIngredients\n50 g oats\nInstructions\nStir.", 2, ["50 g oats"], ["Stir."]],
   ["Spanish", "Sopa\nIngredientes (3 personas)\n1 cebolla\nPreparación:\nCocer.", 3, ["1 cebolla"], ["Cocer."]],
   ["steps first", "Tee\nZubereitung\nAufgiessen.\nZutaten\n1 Beutel Tee", null, ["1 Beutel Tee"], ["Aufgiessen."]],
+  ["a number without a step", "Tee\nZutaten\n1 Beutel Tee\nZubereitung\n1. Aufgiessen.\n2.", null, ["1 Beutel Tee"], ["Aufgiessen."]],
   ["no heading for the steps", "Tee\nZutaten\n1 Beutel Tee\nWasser\n1. Kochen.\n2. Trinken.", null, ["1 Beutel Tee", "Wasser"], ["Kochen.", "Trinken."]],
   [
     "no headings at all",

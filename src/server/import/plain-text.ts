@@ -10,7 +10,7 @@ const STEPS_HEADING =
 /** Longer lines are sentences that only start with the same word. */
 const MAX_HEADING = 40;
 export const BULLET = /^[-–•*·▢□☐✓]\s*/;
-const STEP_NUMBER = /^\d{1,2}[.)]\s+/;
+const STEP_NUMBER = /^\d{1,2}[.)](?:\s+|$)/;
 /** Sentences end with a full stop, and few ingredients are this long. */
 const MIN_SENTENCE = 30;
 

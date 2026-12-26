@@ -276,6 +276,7 @@ if [[ $KILL_AT == before-first-sync && -e /data/.restore ]] || [[ $KILL_AT == be
   kill -KILL "$PPID"
   exit 1
 fi
+[[ $KILL_AT != last-sync-fails || -e /data/.restore ]] || exit 1
 exec /usr/bin/sync "$@"
 SH
 stand_in tar <<'SH'
@@ -326,9 +327,12 @@ for point in unpacking-fails unpacking-ends; do
   [[ $(state) == "Now, image now" ]] || fail "$point after a leftover database: $(state)"
   echo "$point after a leftover database: $(state)"
 done
-output=$(restore "${with_stand_ins[@]}" -e KILL_AT=last-drop-fails restore --yes "$latest") || fail "a complete restore failed: $output"
-[[ $output == *"The restore is complete"* && $output != *unfinished* ]] || fail "wrong advice after the last drop: $output"
-[[ $(state) == "Zuhause, image" ]] || fail "after the last drop: $(state)"
+for point in last-sync-fails last-drop-fails; do
+  output=$(restore "${with_stand_ins[@]}" -e KILL_AT="$point" restore --yes "$latest") || fail "a complete restore failed, $point: $output"
+  [[ $output == *"The restore is complete"* && $output != *unfinished* ]] || fail "wrong advice, $point: $output"
+  [[ $(state) == "Zuhause, image" ]] || fail "$point: $(state)"
+  [[ $(sql "select count(*) from pg_database where datname = 'meal_previous'") == 1 ]] || fail "no database is left over, $point"
+done
 
 if restore "${with_stand_ins[@]}" -e KILL_AT=after-renaming restore --yes "$latest" >/dev/null; then fail "not killed"; fi
 refuses_to_start "docker compose run --rm restore"
