@@ -36,8 +36,6 @@ export function PlannerProvider({ week, children }: { week: WeekData; children: 
   const [done, setDone] = useState<Done | null>(null);
   const [isTakingOver, setIsTakingOver] = useState(false);
   const [taken, setTaken] = useState<Taken | null>(null);
-  // Nobody can see the week any more in which they could undo it.
-  if (taken && taken.monday !== week.monday) setTaken(null);
   const undoButton = useRef<HTMLButtonElement>(null);
   const { t, locale } = useI18n();
   const keepFocusOn = useFocusAfterChange(week, target !== null || isTakingOver);
@@ -67,6 +65,8 @@ export function PlannerProvider({ week, children }: { week: WeekData; children: 
     const message = [(removed > 0 || kept === 0) && t.takeOver.undone, kept > 0 && plural(t.takeOver.kept, kept, locale)].filter(Boolean).join(" ");
     setDone({ message, date: null });
   };
+  // Somebody who has a look at another week finds it again when they come back.
+  const isUndoable = taken?.monday === week.monday;
   const isElsewhere = done?.date && mondayOf(done.date) !== week.monday;
   return (
     <PlannerContext value={{ open, takeOver }}>
@@ -78,7 +78,7 @@ export function PlannerProvider({ week, children }: { week: WeekData; children: 
         link={isElsewhere ? { href: `/?woche=${done.date}`, label: t.plan.showWeek } : undefined}
         onEnd={() => setDone(null)}
       >
-        {taken && (
+        {isUndoable && (
           <TakenNote key={taken.mealIds[0]} mealIds={taken.mealIds} undoButton={undoButton} onUndone={finishUndoing} onClose={() => setTaken(null)} />
         )}
       </DoneNote>

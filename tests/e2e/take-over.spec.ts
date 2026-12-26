@@ -239,7 +239,7 @@ test("the offer to undo it stays while meals are looked at and changed", async (
   await expect(mealsIn(page)).toHaveCount(1);
 });
 
-test("the offer to undo it ends when somebody closes it, takes over more or leaves the week", async ({ page }) => {
+test("the offer to undo it ends when somebody closes it or takes over more, and is only there in its week", async ({ page }) => {
   await note(thisMonday, "Fondue");
   await note(addDays(thisMonday, 1), "Raclette");
   const take = async (count: number) => {
@@ -269,7 +269,8 @@ test("the offer to undo it ends when somebody closes it, takes over more or leav
   await expect(undo(page)).toHaveCount(0);
   await page.getByRole("link", { name: t.week.back }).click();
   await expect(mealsIn(page)).toHaveCount(2);
-  await expect(undo(page)).toHaveCount(0);
+  await undo(page).click();
+  await expect(mealsIn(page)).toHaveCount(0);
 });
 
 test("a tick for a place with something planned does not count for what comes there later", async ({ page }) => {
