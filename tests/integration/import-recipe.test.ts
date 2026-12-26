@@ -242,6 +242,52 @@ describe("a page without recipe data", () => {
   });
 });
 
+describe("what the AI read is compared with the text", () => {
+  const TEXT = "Lauchwähe\nZutaten für 4 Personen\n500 g Lauch, in Ringen\n2 dl Rahm\n3 Eier\nSalz\nZubereitung\nBacken.";
+  const readAs = (ingredientLines: string[], servings: number | null = 4, text = TEXT) => {
+    const lines = { ...LINES, "2 EL Butter": parts(one(2), "el", "Butter"), "5 dl Rahm": parts(one(5), "dl", "Rahm") };
+    const ai = listening(fakeAi({ recipe: { title: "Lauchwähe", servings, ingredientLines, steps: [], imageUrl: null }, lines }));
+    return imported(importFromText(home, text, { tools: tools(ai) })).then(({ recipe }) => ({ recipe, asked: ai.asked }));
+  };
+
+  test("a line that stands there is certain, and one that does not is a suggestion", async () => {
+    const { recipe } = await readAs(["500 g Lauch, in Ringen", "5 dl Rahm", "2 EL Butter", "Salz"]);
+    expect(recipe.ingredients).toMatchObject([
+      { foodName: "Lauch", uncertain: false },
+      { originalLine: "3 Eier" },
+      { originalLine: "5 dl Rahm", foodName: "Vollrahm", uncertain: true },
+      { originalLine: "2 EL Butter", foodName: "Butter", uncertain: true },
+      { foodName: "Salz", uncertain: false },
+    ]);
+  });
+
+  test("a line that the AI left out is added for a person, without another request", async () => {
+    const { recipe, asked } = await readAs(["500 g Lauch, in Ringen", "Salz"]);
+    expect(recipe.ingredients).toMatchObject([
+      { originalLine: "500 g Lauch, in Ringen", isUnread: false },
+      { originalLine: "2 dl Rahm", status: "unresolved", isUnread: true, isMissing: true },
+      { originalLine: "3 Eier", status: "unresolved", isUnread: true },
+      { originalLine: "Salz" },
+    ]);
+    expect(asked).toHaveLength(1);
+  });
+
+  test("servings that the text does not state are asked for, with what the AI read", async () => {
+    expect((await readAs(["Salz"])).recipe).toMatchObject({ servings: 4, servingsText: null });
+    expect((await readAs(["Salz"], 8)).recipe).toMatchObject({ servings: null, servingsText: "8" });
+    const rated = "Tee\n4.5\n8 Personen haben das gekocht\nZutaten\nSalz";
+    expect((await readAs(["Salz"], 8, rated)).recipe).toMatchObject({ servings: null, servingsText: "8" });
+    expect((await readAs(["Salz"], null)).recipe).toMatchObject({ servings: null, servingsText: null });
+  });
+
+  test("the same for a page", async () => {
+    respond = (_request, response) => html(response, "<h1>Lauchwähe</h1><p>Für 2 Personen</p><ul><li>500 g Lauch, in Ringen<li>2 dl Rahm</ul>");
+    const recipe = { title: "Lauchwähe", servings: 2, ingredientLines: ["500 g Lauch, in Ringen", "5 dl Rahm"], steps: [], imageUrl: null };
+    const { recipe: saved } = await imported(importPage(fakeAi({ recipe, lines: { ...LINES, "5 dl Rahm": parts(one(5), "dl", "Rahm") } })));
+    expect(saved).toMatchObject({ servings: 2, ingredients: [{ uncertain: false }, { originalLine: "5 dl Rahm", uncertain: true }] });
+  });
+});
+
 describe("pictures", () => {
   const withPicture = (answer: (response: ServerResponse) => void): RequestListener => (request, response) =>
     request.url === "/bild.jpg" ? answer(response) : html(response, page({ image: "/bild.jpg" }));

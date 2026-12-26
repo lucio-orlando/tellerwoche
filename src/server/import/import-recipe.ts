@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { unsplit } from "../ai/answers";
 import { getAi, type ReadRecipe, type RecipeAi } from "../ai/provider";
 import type { MemberCtx } from "../ctx";
 import { describeError, ImportRunningError } from "../errors";
@@ -12,6 +13,7 @@ import { readPlainText } from "./plain-text";
 import { QueueFullError } from "./queue";
 import { readableText } from "./readable-text";
 import { type AiProblem, aiProblemOf, type KnownParts, resolveLines } from "./resolve-lines";
+import { areServingsStated, compareWithSource } from "./source-check";
 import { FetchFailedError, type FetchFailure, safeFetch, UnsafeUrlError } from "./safe-fetch";
 
 const IMPORTS = { max: 20, windowSec: 60 * 60 };
@@ -44,9 +46,10 @@ export async function importFromUrl(ctx: MemberCtx, typed: string, tools = tools
     const { html, sourceUrl } = page;
     const found = readJsonLd(html, sourceUrl);
     if (found) return store(ctx, { ...found, sourceUrl }, tools);
-    const read = await readWithAi(readableText(html), tools.ai);
+    const text = readableText(html);
+    const read = await readWithAi(text, tools.ai);
     if ("problem" in read) return { failed: "ai_unavailable", ai: read.problem };
-    return read.found ? storeRead(ctx, read.found, sourceUrl, tools) : { failed: "no_recipe" };
+    return read.found ? storeRead(ctx, read.found, { text, sourceUrl }, tools) : { failed: "no_recipe" };
   });
 }
 
@@ -63,7 +66,7 @@ export async function importFromText(
     const sourceUrl = readLink(link);
     const read = await readWithAi(clean, tools.ai);
     if (!("problem" in read)) {
-      return read.found ? storeRead(ctx, read.found, sourceUrl, tools) : { failed: "no_recipe" };
+      return read.found ? storeRead(ctx, read.found, { text: clean, sourceUrl }, tools) : { failed: "no_recipe" };
     }
     const found = readPlainText(clean);
     if (!found) return { failed: "no_recipe" };
@@ -166,16 +169,32 @@ async function readWithAi(text: string, ai: RecipeAi | null): Promise<{ found: R
   }
 }
 
+/** Stores what the AI read in `text`. What does not stand there like this is left to a person. */
 async function storeRead(
   ctx: MemberCtx,
-  read: ReadRecipe,
-  sourceUrl: string | null,
+  { recipe, lines, isCut }: ReadRecipe,
+  { text, sourceUrl }: { text: string; sourceUrl: string | null },
   tools: ImportTools,
 ): Promise<ImportResult> {
-  // The AI has read the lines together with the recipe, so there is nothing left to ask.
-  const known: KnownParts = new Map(read.lines.map((line, index) => [index, line]));
-  const result = await store(ctx, { ...read.recipe, servingsText: null, sourceUrl }, tools, known);
-  return "recipeId" in result && read.isCut ? { ...result, isCut: true } : result;
+  const { doubted, missing } = compareWithSource(recipe.ingredientLines, text);
+  const read = recipe.ingredientLines.map((line, index) => ({ line, parts: lines[index]!, isDoubted: doubted.has(index) }));
+  // Lines that the AI left out wait as unread ones. From the last to the first, so that all places stay right.
+  for (const { line, before } of missing.toReversed()) {
+    read.splice(before, 0, { line, parts: unsplit(before), isDoubted: false });
+  }
+  const isStated = recipe.servings !== null && areServingsStated(recipe.servings, text);
+  const fields = {
+    ...recipe,
+    ingredientLines: read.map(({ line }) => line),
+    servings: isStated ? recipe.servings : null,
+    servingsText: isStated ? null : (recipe.servings?.toString() ?? null),
+    sourceUrl,
+  };
+  const result = await store(ctx, fields, tools, {
+    known: new Map(read.map(({ parts }, index) => [index, parts])),
+    doubted: new Set(read.flatMap(({ isDoubted }, index) => (isDoubted ? [index] : []))),
+  });
+  return "recipeId" in result && isCut ? { ...result, isCut: true } : result;
 }
 
 type Fields = Omit<NewRecipe, "imageId"> & { ingredientLines: string[]; imageUrl: string | null };
@@ -185,11 +204,11 @@ async function store(
   ctx: MemberCtx,
   { ingredientLines, imageUrl, ...recipe }: Fields,
   { fetch, ai }: ImportTools,
-  known?: KnownParts,
+  checks?: Parameters<typeof resolveLines>[3],
 ): Promise<ImportResult> {
   const picture = imageUrl ? keepPicture(ctx, imageUrl, fetch) : null;
   try {
-    const { lines, error } = await resolveLines(ctx, ingredientLines, ai, { known });
+    const { lines, error } = await resolveLines(ctx, ingredientLines, ai, checks);
     const recipeId = await createRecipe(ctx, { ...recipe, imageId: await picture }, lines);
     return { recipeId, ...(error !== undefined && { ai: aiProblemOf(error) }) };
   } catch (error) {
