@@ -27,7 +27,7 @@ const statusInput = existing.extend({ status: z.enum(MEAL_STATUSES), removeLefto
  *
  * A meal of a past day that is planned again counts as cooked as soon as somebody reads the week. Whichever
  * status follows, people who were removed meanwhile are taken out of a meal from today on, and one that was
- * only for them goes.
+ * only for them goes. A dish of which something was to be left over stays without them, also a skipped one.
  */
 export async function setMealStatus(
   ctx: MemberCtx,
