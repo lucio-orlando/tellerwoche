@@ -14,8 +14,9 @@ import { admin, member } from "./app";
 import { db } from "./db";
 import { createHousehold, signIn } from "./household";
 import { importRecipe, LEEK_PIE } from "./recipes";
-import { HIDDEN_GOALS, secrets } from "./server-log";
+import { HIDDEN_GOALS, HIDDEN_WEIGHT, HIDDEN_WEIGHT_FORM, secrets } from "./server-log";
 import { startList, tick, write } from "./shopping";
+import { weighed } from "./weights";
 
 // Asks for every page there is, as a document and as the data that Next.js loads when somebody follows a link.
 // What is behind the pages is in tests/integration/isolation.test.ts.
@@ -168,19 +169,27 @@ test("no page shows anything of another household", async ({ page, browser }) =>
 });
 
 for (const [who, viewer, other] of [["a member", member, admin], ["an administrator", admin, member]] as const) {
-  test(`no page shows ${who} the hidden goals of somebody else`, async ({ page }) => {
+  test(`no page shows ${who} the hidden goals or the weight of somebody else`, async ({ page }) => {
     const { kcal, protein, fat, carbs } = HIDDEN_GOALS;
     const { personId } = await memberOf(other.email);
     await db`update person set goal_kcal = null, goal_protein = null, goal_fat = null, goal_carbs = null, goals_visible = false`;
     await db`
       update person set goal_kcal = ${kcal}, goal_protein = ${protein}, goal_fat = ${fat}, goal_carbs = ${carbs} where id = ${personId}`;
+    await db`delete from weight`;
+    await weighed(personId, { 0: HIDDEN_WEIGHT });
     const isGoal = new RegExp(`(?<![\\w-])(${Object.values(HIDDEN_GOALS).join("|")})(?![\\w-])`);
     await arrive(page, viewer);
     for (const address of inside.flatMap((path) => addressesOf(path, { ...own, person: personId }))) {
-      expect((await ask(page.request, address)).sent, address).not.toMatch(isGoal);
+      const { sent } = await ask(page.request, address);
+      expect(sent, address).not.toMatch(isGoal);
+      expect(sent, address).not.toMatch(HIDDEN_WEIGHT_FORM);
     }
     // Once they are visible, the week shows them.
     await db`update person set goals_visible = true where id = ${personId}`;
     expect((await ask(page.request, "/")).sent).toMatch(isGoal);
+    // A weight never is. Everybody sees their own.
+    expect((await ask(page.request, "/einstellungen/gewicht")).sent).not.toMatch(HIDDEN_WEIGHT_FORM);
+    await weighed((await memberOf(viewer.email)).personId, { 0: HIDDEN_WEIGHT });
+    expect((await ask(page.request, "/einstellungen/gewicht")).sent).toMatch(HIDDEN_WEIGHT_FORM);
   });
 }
