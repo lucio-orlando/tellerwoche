@@ -14,11 +14,25 @@ const POLL_MS = 5000;
 const stores = new Map<string, ShoppingStore>();
 
 function storeOf(personId: string): ShoppingStore {
-  const store = stores.get(personId) ?? createShoppingStore(listServerFor(personId));
+  const known = stores.get(personId);
+  if (known) return known;
+  const store = createShoppingStore(listServerFor(personId));
   // A server has many people, and draws each page anew.
-  if (typeof window !== "undefined") stores.set(personId, store);
+  if (typeof window !== "undefined") {
+    stores.set(personId, store);
+    store.subscribe(warnIfUnsaved);
+  }
   return store;
 }
+
+/** The browser asks before it closes the page, also at the login or while somebody else is signed in. */
+function warnIfUnsaved() {
+  const hasUnsaved = [...stores.values()].some((store) => store.getState().unsaved > 0);
+  if (hasUnsaved) addEventListener("beforeunload", warn);
+  else removeEventListener("beforeunload", warn);
+}
+
+const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 
 const StoreContext = createContext<ShoppingStore | null>(null);
 
@@ -28,8 +42,6 @@ const StoreContext = createContext<ShoppingStore | null>(null);
  */
 export function ShoppingProvider({ personId, children }: { personId: string; children: ReactNode }) {
   const [store] = useState(() => storeOf(personId));
-  const { unsaved } = useSyncExternalStore(store.subscribe, store.getState, store.getState);
-  const hasUnsaved = unsaved > 0;
   useEffect(() => {
     store.wake();
     const wake = () => document.visibilityState === "visible" && store.wake();
@@ -42,15 +54,7 @@ export function ShoppingProvider({ personId, children }: { personId: string; chi
       document.removeEventListener("visibilitychange", wake);
     };
   }, [store]);
-  useEffect(() => {
-    if (!hasUnsaved) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    addEventListener("beforeunload", warn);
-    return () => removeEventListener("beforeunload", warn);
-  }, [hasUnsaved]);
-  return (
-    <StoreContext value={store}>{children}</StoreContext>
-  );
+  return <StoreContext value={store}>{children}</StoreContext>;
 }
 
 export function useShoppingStore(): ShoppingStore {
