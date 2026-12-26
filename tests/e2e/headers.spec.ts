@@ -58,7 +58,10 @@ const ANSWERS: { what: string; path: string; status: number; policy: RegExp | st
   { what: "a picture that does not exist", path: `/bilder/${randomUUID()}`, status: 404, policy: NOTHING },
   { what: "a page beside the pictures", path: "/bilder/a/b/c", status: 404, policy: PAGE },
   { what: "the health of the app", path: "/api/health", status: 200, policy: NOTHING },
-  { what: "the icon", path: "/icon.svg", status: 200, policy: PAGE },
+  { what: "the icon", path: "/icon.svg", status: 200, policy: NOTHING },
+  { what: "an icon of the installed app", path: "/icons/icon-192.png", status: 200, policy: NOTHING },
+  { what: "an icon that does not exist", path: "/icons/nichts.png", status: 404, policy: NOTHING },
+  { what: "a page beside the icons", path: "/icons/nichts", status: 404, policy: PAGE },
   { what: "a static file", path: `/_next/static/chunks/${styles}`, status: 200, policy: NOTHING },
   { what: "a static file that does not exist", path: "/_next/static/nichts.js", status: 404, policy: NOTHING },
 ];

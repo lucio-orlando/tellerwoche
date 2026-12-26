@@ -6,10 +6,12 @@ import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
 import { saveMeal } from "@/server/plan";
+import { getClosedLists } from "@/server/shopping";
 import { db } from "./db";
 import { signIn } from "./household";
 import { failOnViolations } from "./policy";
 import { createKitchen, importRecipe, LEEK_PIE } from "./recipes";
+import { startList } from "./shopping";
 import { cookbook } from "./swiss-week";
 
 test.describe.configure({ timeout: 120_000 });
@@ -52,6 +54,10 @@ test("every page keeps to its policy and works", async ({ page }) => {
     "/rezepte/[id]/bearbeiten": `/rezepte/${recipe}/bearbeiten`,
     "/rezepte/[id]/pruefen": `/rezepte/${await importRecipe(kitchen.ctx, LEEK_PIE)}/pruefen`,
   };
+  // The second list closes the first one.
+  for (const endDate of [monday, addDays(monday, 6)]) await startList(kitchen.ctx, endDate);
+  const [earlier] = await getClosedLists(kitchen.ctx);
+  examples["/einkauf/frueher/[id]"] = `/einkauf/frueher/${earlier!.id}`;
   failOnComplaints(page);
   await signIn({ page, t });
   await expect(page).toHaveURL("/");
