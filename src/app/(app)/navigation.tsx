@@ -22,19 +22,22 @@ export function Navigation() {
   const { t } = useI18n();
   const path = usePathname();
   return (
-    <nav aria-label={t.navigation.label}>
+    <nav aria-label={t.navigation.label} className="@container">
       <ul className="flex wide:grid wide:gap-1">
         {DESTINATIONS.map(({ href, name, icon: Icon }) => (
-          <li key={href} className="min-w-0 flex-1">
+          <li key={href} className="flex-auto">
             <Link
               href={href}
               aria-current={path === href || path.startsWith(`${href}/`) ? "page" : undefined}
-              className="group grid min-h-16 grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-0.5 py-1 text-sm font-medium text-muted hover:text-ink aria-[current]:text-enamel wide:flex wide:min-h-12 wide:items-center wide:justify-start wide:gap-3 wide:rounded-control wide:px-3 wide:text-base wide:aria-[current]:bg-enamel-soft"
+              className="group grid min-h-16 grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-0.5 py-1 font-medium text-muted hover:text-ink aria-[current]:text-enamel wide:flex wide:min-h-12 wide:items-center wide:justify-start wide:gap-3 wide:rounded-control wide:px-3 wide:aria-[current]:bg-enamel-soft"
             >
               <span className="grid w-full max-w-13 place-items-center rounded-full py-1 group-aria-[current]:bg-enamel-soft wide:w-auto wide:p-0">
                 <Icon className="size-5" aria-hidden="true" />
               </span>
-              <span className="max-w-full text-center wrap-anywhere hyphens-auto [font-stretch:80%] wide:[font-stretch:100%]">{t.navigation[name]}</span>
+              {/* As large as the longest five words fit beside each other. */}
+              <span className="px-[0.5cqi] text-[min(0.875rem,5.5cqi)] whitespace-nowrap [font-stretch:80%] wide:p-0 wide:text-base wide:[font-stretch:100%]">
+                {t.navigation[name]}
+              </span>
             </Link>
           </li>
         ))}
