@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { todayInZurich } from "@/domain/dates";
 import { afterConflict } from "@/forms/after-conflict";
 import { answer, type FormState, text } from "@/forms/form-state";
 import { type MemberCtx, memberOfPage } from "@/server/ctx";
@@ -13,10 +14,16 @@ export type WeightState = FormState & { before?: number | null };
 const NONE = "none";
 const gramsIn = (field: string) => (field === NONE ? null : Number(field));
 
-/** Sends `day` and `weight`, in grams or "none", and to take a change back also `seen`, see `setWeight`. */
+/**
+ * Sends `day` and `weight`, in grams or "none", and to take a change back also `seen`, see `setWeight`. `today` says
+ * that nobody has chosen the day: on a page that was left open over midnight, it is not the day that is meant.
+ */
 export async function setWeightAction(_previous: WeightState, form: FormData): Promise<WeightState> {
   const wanted = { day: text(form, "day"), weight: gramsIn(text(form, "weight")), seen: form.has("seen") ? gramsIn(text(form, "seen")) : undefined };
-  return afterConflict(await change<WeightState>(form, async (ctx) => ({ before: await setWeight(ctx, wanted) })));
+  const isOutdated = form.has("today") && wanted.day !== todayInZurich();
+  return afterConflict(
+    await change<WeightState>(form, async (ctx) => (isOutdated ? { error: "newDay" } : { before: await setWeight(ctx, wanted) })),
+  );
 }
 
 export async function deleteAllWeightsAction(_previous: FormState, form: FormData): Promise<FormState> {

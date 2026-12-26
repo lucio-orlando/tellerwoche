@@ -10,11 +10,11 @@ export function useTypedWeight(initial: string, send: SendChange, onDone: (chang
   const [state, setState] = useState<FormState>({});
   const [isBusy, setIsBusy] = useState(false);
   const body = useFocusOnAnswer<HTMLFormElement>(state);
-  const change = async (day: string, weight: number | null) => {
+  const change = async (wanted: Parameters<SendChange>[0]) => {
     if (isBusy) return;
     setIsBusy(true);
     setState({});
-    const answer = await send({ day, weight });
+    const answer = await send(wanted);
     if (answer === "leaving") return;
     setIsBusy(false);
     if ("error" in answer) return setState(answer);
@@ -27,12 +27,12 @@ export function useTypedWeight(initial: string, send: SendChange, onDone: (chang
       setTyped(next);
       setState({});
     },
-    save: (day: string) => {
+    save: (day: string, isToday = false) => {
       const weight = readWeight(typed);
       if (weight === null) setState({ error: "invalidOwnWeight" });
-      else void change(day, weight);
+      else void change({ day, weight, isToday });
     },
-    remove: (day: string) => void change(day, null),
+    remove: (day: string) => void change({ day, weight: null }),
     isBusy,
     /** What was typed is no weight. */
     isWrong: state.error === "invalidOwnWeight",

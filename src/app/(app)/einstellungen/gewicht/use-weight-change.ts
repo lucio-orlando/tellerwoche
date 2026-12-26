@@ -6,8 +6,8 @@ import { setWeightAction, type WeightState } from "./actions";
 
 /** What a day shows now and what it showed before. Null stands for nothing. */
 export type Change = { day: string; weight: number | null; before: number | null };
-/** `seen` is for taking a change back, see `setWeight`. */
-export type SendChange = (wanted: Omit<Change, "before"> & { seen?: number | null }) => Promise<Change | { error: ErrorCode } | "leaving">;
+/** `seen` is for taking a change back, see `setWeight`. `isToday` if the day is only that of the page, not a chosen one. */
+export type SendChange = (wanted: Omit<Change, "before"> & { seen?: number | null; isToday?: boolean }) => Promise<Change | { error: ErrorCode } | "leaving">;
 
 const fieldOf = (weight: number | null) => weight?.toString() ?? "none";
 
@@ -17,9 +17,11 @@ export function useWeightChange(personId: string, weighings: Weighing[]): SendCh
   // Of changes without an answer: what stood there before. If they had arrived, the second attempt changes
   // nothing any more, and the server could not tell.
   const unsure = useRef(new Map<string, number | null>());
-  return async ({ day, weight, seen }) => {
+  return async ({ day, weight, seen, isToday }) => {
     const shown = weighings.find((one) => one.day === day)?.weight ?? null;
-    const fields = { person: personId, day, weight: fieldOf(weight), ...(seen !== undefined && { seen: fieldOf(seen) }) };
+    const fields = {
+      person: personId, day, weight: fieldOf(weight), ...(seen !== undefined && { seen: fieldOf(seen) }), ...(isToday && { today: "yes" }),
+    };
     const { error, before = null } = await leavingAsError(timed(setWeightAction, fields));
     if (error === "leaving") return error;
     if (error) {

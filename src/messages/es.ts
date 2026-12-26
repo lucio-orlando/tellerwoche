@@ -1167,4 +1167,5 @@ export const es: Messages = {
     invalidOwnWeight: "Un número de 20 a 400 con un decimal como máximo, por ejemplo 72,4.",
     undoneAlready: "Esto ha cambiado mientras tanto. Así está ahora.",
   },
+    newDay: "Ha empezado un nuevo día, así que todavía no hay nada guardado. Mira si la fecha es correcta y vuelve a guardar.",
 };

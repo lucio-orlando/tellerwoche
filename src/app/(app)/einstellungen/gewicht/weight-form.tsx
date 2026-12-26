@@ -32,7 +32,7 @@ export function WeightForm({ weighings, today, send, onDone }: WeightFormProps) 
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    save(day);
+    save(day, chosen === null);
   };
   const stored = weighings.find((one) => one.day === day);
   const date = formatDate(dateOf(day), locale, { weekday: "long", day: "numeric", month: "long" });

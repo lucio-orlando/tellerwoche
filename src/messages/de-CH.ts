@@ -1207,6 +1207,8 @@ export const deCH = {
     undoneAlready: "Das hat sich inzwischen geändert. Hier ist der neue Stand.",
   },
 };
+    /** On a page from yesterday, for a weight of today. */
+    newDay: "Es hat ein neuer Tag begonnen, darum ist noch nichts gespeichert. Schau, ob das Datum stimmt, und speichere nochmals.",
 
 export type Messages = typeof deCH;
 export type SuccessCode = keyof Messages["success"];

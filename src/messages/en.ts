@@ -1157,4 +1157,5 @@ export const en: Messages = {
     invalidOwnWeight: "A number from 20 to 400 with one decimal at most, for example 72.4.",
     undoneAlready: "This has changed in the meantime. Here is how it is now.",
   },
+    newDay: "A new day has begun, so nothing is saved yet. Check the date, then save again.",
 };
