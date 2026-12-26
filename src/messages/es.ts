@@ -647,7 +647,7 @@ export const es: Messages = {
     more: "Un envase más",
     change: "Cambiar",
     takeBack: "Deshacer",
-    assign: "Decir qué es",
+    assign: "Asignar",
     addWeight: "Indicar el peso",
     askAgain: "Buscar otra vez",
     retryAll: "Intentar todo otra vez",

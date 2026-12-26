@@ -637,7 +637,7 @@ export const en: Messages = {
     more: "One more packet",
     change: "Change",
     takeBack: "Take back",
-    assign: "Say what it is",
+    assign: "Match",
     addWeight: "Enter the weight",
     askAgain: "Look it up again",
     retryAll: "Try everything again",

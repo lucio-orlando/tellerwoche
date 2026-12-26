@@ -228,6 +228,32 @@ test("only the app itself may use the camera, and nothing may listen or locate",
   }
 });
 
+test("the camera starts by itself for whoever has allowed it and comes with a tap, and for nobody else", async ({ page, context }) => {
+  await openScanner(page);
+  const come = async () => {
+    await page.getByRole("link", { name: t.stock.title, exact: true }).first().click();
+    await expect(page.getByRole("heading", { level: 1, name: t.stock.title })).toBeVisible();
+    await page.getByRole("main").getByRole("link", { name: t.scan.title }).click();
+    await expect(page.getByRole("heading", { level: 1, name: t.scan.title })).toBeVisible();
+  };
+  const startButton = page.getByRole("button", { name: t.scanner.start });
+  // Longer than the browser needs to say whether it may.
+  const staysOff = async () => {
+    await page.waitForTimeout(500);
+    await expect(startButton).toBeVisible();
+    expect(await cameras(page)).toEqual([]);
+  };
+  await come();
+  await staysOff();
+  await context.grantPermissions(["camera"]);
+  await page.reload();
+  await staysOff();
+  await come();
+  await reading(page);
+  expect(await cameras(page)).toEqual(["live"]);
+  await expect(startButton).toHaveCount(0);
+});
+
 test("a refused camera is explained, and allowed later it works", async ({ page, context }) => {
   await openScanner(page);
   await start(page);

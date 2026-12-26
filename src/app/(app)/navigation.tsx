@@ -6,14 +6,14 @@ import { usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import type { Messages } from "@/messages";
 
-type Destination = { href: string; name: Exclude<keyof Messages["navigation"], "label">; icon: LucideIcon };
+type Destination = { href: string; /** Another page that belongs to it. */ also?: string; name: Exclude<keyof Messages["navigation"], "label">; icon: LucideIcon };
 
 /** The main destinations in order. Each one is added together with its page. */
 const DESTINATIONS: Destination[] = [
   { href: "/", name: "week", icon: CalendarDays },
   { href: "/einkauf", name: "shopping", icon: ShoppingBasket },
   { href: "/rezepte", name: "recipes", icon: CookingPot },
-  { href: "/vorrat", name: "stock", icon: Refrigerator },
+  { href: "/vorrat", name: "stock", icon: Refrigerator, also: "/scannen" },
   { href: "/einstellungen", name: "settings", icon: Settings },
 ];
 
@@ -24,11 +24,11 @@ export function Navigation() {
   return (
     <nav aria-label={t.navigation.label} className="@container">
       <ul className="flex px-[1cqi] wide:grid wide:gap-1 wide:px-0">
-        {DESTINATIONS.map(({ href, name, icon: Icon }) => (
+        {DESTINATIONS.map(({ href, also, name, icon: Icon }) => (
           <li key={href} className="flex-auto">
             <Link
               href={href}
-              aria-current={path === href || path.startsWith(`${href}/`) ? "page" : undefined}
+              aria-current={path === href || path === also || path.startsWith(`${href}/`) ? "page" : undefined}
               className="group grid min-h-16 grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-0.5 py-1 font-medium text-muted hover:text-ink aria-[current]:text-enamel wide:flex wide:min-h-12 wide:items-center wide:justify-start wide:gap-3 wide:rounded-control wide:px-3 wide:aria-[current]:bg-enamel-soft"
             >
               <span className="grid w-full max-w-13 place-items-center rounded-full py-1 group-aria-[current]:bg-enamel-soft wide:w-auto wide:p-0">

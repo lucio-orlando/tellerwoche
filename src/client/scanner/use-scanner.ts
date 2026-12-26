@@ -1,11 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { parseBarcode } from "@/domain/barcode";
+import { isCameraAllowed } from "./camera";
 import { type Problem, ScannerError } from "./problem";
 import type { Reading } from "./reader";
 import { type Progress, scan } from "./scan";
 import { createScanGate } from "./scan-gate";
 
-/** What the camera does. It is off until somebody starts it. */
+/** What the camera does. It is off until somebody starts it, or opens the page with a tap and has allowed it before. */
 export type ScannerState = { name: "off" } | Progress | { name: "problem"; problem: Problem };
 
 /** Runs the camera in a video while the component is there. `onCount` gets every code that counts as a new package. */
@@ -16,6 +17,16 @@ export function useScanner(onCount: (code: string) => void) {
   // One for all starts, as a package that stays in view must not count again.
   const [gate] = useState(createScanGate);
   const count = useEffectEvent(onCount);
+
+  useEffect(() => {
+    // Only a tap a moment ago has opened the page. After a reload or from an address, nobody expects a camera.
+    if (!navigator.userActivation?.isActive) return;
+    let isHere = true;
+    void isCameraAllowed().then((isAllowed) => {
+      if (isAllowed && isHere) setStarts((before) => before || 1);
+    });
+    return () => void (isHere = false);
+  }, []);
 
   useEffect(() => {
     if (starts === 0) return;
@@ -44,7 +55,7 @@ export function useScanner(onCount: (code: string) => void) {
     return () => leaving.abort();
   }, [starts, gate]);
 
-  return { video, state, start: () => setStarts(starts + 1) };
+  return { video, state, start: () => setStarts((before) => before + 1) };
 }
 
 const textOf = ({ text }: Reading) => text;

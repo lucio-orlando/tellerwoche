@@ -10,7 +10,7 @@ export default async function ScanPage() {
   const { t } = await getI18n();
   return (
     <>
-      <PageHeader title={t.scan.title} />
+      <PageHeader title={t.scan.title} back={{ href: "/vorrat", label: t.stock.title }} />
       <ScanScreen />
     </>
   );

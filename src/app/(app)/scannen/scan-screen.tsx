@@ -8,6 +8,7 @@ import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { Button } from "@/ui/button";
 import { ListHeading } from "@/ui/list-heading";
+import { List } from "@/ui/list";
 import { ProductCredit } from "@/ui/product-credit";
 import { useStock } from "../vorrat/stock-provider";
 import { LinkSheet } from "./link-sheet";
@@ -82,7 +83,11 @@ export function ScanScreen() {
         {done.length > 0 && (
           <section aria-labelledby="scans">
             <ListHeading id="scans">{t.scan.list}</ListHeading>
-            <ul className="grid gap-3">{done.map(line)}</ul>
+            <List>
+              {done.map((entry) => (
+                <ScanLine key={entry.id} entry={entry} isRow onAssign={() => setAssigning(entry.id)} />
+              ))}
+            </List>
           </section>
         )}
         <div>

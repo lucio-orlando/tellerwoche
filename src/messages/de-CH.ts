@@ -671,7 +671,7 @@ export const deCH = {
     more: "Noch eine Packung",
     change: "Ändern",
     takeBack: "Zurücknehmen",
-    assign: "Noch zuordnen",
+    assign: "Zuordnen",
     addWeight: "Gewicht eintragen",
     askAgain: "Nochmals nachschauen",
     retryAll: "Alles nochmals versuchen",

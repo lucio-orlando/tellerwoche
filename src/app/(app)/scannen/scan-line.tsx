@@ -30,12 +30,14 @@ type ScanLineProps = {
   entry: ScanEntry;
   /** The latest one, which somebody reads with a package in the other hand, so it is large and has everything in sight. */
   isLatest?: boolean;
+  /** In a list with others instead of on a card of its own. */
+  isRow?: boolean;
   /** Somebody wants to say what it is. */
   onAssign: () => void;
 };
 
 /** One scan with everything that can be done about it. */
-export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
+export function ScanLine({ entry, isLatest, isRow, onAssign }: ScanLineProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const { answers } = useStock();
@@ -53,7 +55,7 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
       id={lineId(entry.id)}
       data-scan={entry.id}
       tabIndex={-1}
-      className={`@container rounded-card border-2 px-4 py-3 ${isLatest ? "animate-rise" : ""} ${card}`}
+      className={`@container px-4 py-3 ${isRow ? "-outline-offset-4" : `rounded-card border-2 ${card}`} ${isLatest ? "animate-rise" : ""}`}
     >
       {/* With large text, the sign and the arrow share a row, and the name below has the full width for itself. */}
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">

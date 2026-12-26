@@ -4,7 +4,6 @@ import { Check } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { numberProblem, withoutGaps } from "@/domain/barcode";
 import { useI18n } from "@/i18n/client";
-import { Button } from "@/ui/button";
 import { TextField } from "@/ui/text-field";
 
 type NumberEntryProps = {
@@ -54,7 +53,15 @@ export function NumberEntry({ onEnter, added }: NumberEntryProps) {
           setTyped(event.target.value);
           setEntered(null);
         }}
-        end={<Button type="submit">{t.scanner.enter}</Button>}
+        end={
+          // Inside the border of the field, and as large to a finger as the field is high.
+          <button
+            type="submit"
+            className="relative m-0.5 ml-auto min-h-10 rounded-control bg-enamel px-4 font-semibold text-on-enamel transition-colors after:absolute after:-inset-0.5 hover:bg-enamel-strong"
+          >
+            {t.scanner.enter}
+          </button>
+        }
       />
       {/* The focus stays in the field, so nothing else would read the mistake out. */}
       <p role="alert" className="sr-only">
