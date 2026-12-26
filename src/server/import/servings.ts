@@ -1,4 +1,6 @@
-import { textLines } from "./html";
+import { cut, textLines } from "./html";
+
+const MAX_WRITTEN = 100;
 
 /** Numbers and all that can join them, so that no part of "1'000", "1 1/2" or "30 x 40" passes for a whole. */
 const NUMBERS = String.raw`\d+(?:(?: ?(?:[-‐-―−/x×]|bis|oder|to|or|a|à|o) ?|[ .,'’])\d+)*`;
@@ -28,7 +30,7 @@ const BARE = new RegExp(String.raw`^(?:(?:${LEADS}|(?:${PERSONS})\p{L}*)[ .:]+)*
  * by it, so a wrong number does more harm than none: "1 Kuchen" or "26er Springform" do not count.
  */
 export function parseServings(value: unknown): number | null {
-  const texts = [value].flat().slice(0, 10).map(yieldText).filter(Boolean);
+  const texts = textsOf(value);
   for (const text of texts) {
     const counted = [...text.matchAll(COUNTED)];
     // "2 Erwachsene, 2 Kinder": only the household knows how much its children eat.
@@ -43,6 +45,14 @@ export function parseServings(value: unknown): number | null {
   const bare = texts.map((text) => BARE.exec(text)?.[1]);
   return bare[0] && bare.every(Boolean) ? middle(bare[0], false) : null;
 }
+
+/** How the recipe says it, for the person who has to answer instead. Of several texts, the longest says most. */
+export function writtenServings(value: unknown): string | null {
+  const [longest] = textsOf(value).sort((a, b) => b.length - a.length);
+  return longest ? cut(longest, MAX_WRITTEN) : null;
+}
+
+const textsOf = (value: unknown) => [value].flat().slice(0, 10).map(yieldText).filter(Boolean);
 
 /** The middle of a range, rounded up. A slash means a range in "4/6 personas", but not in "1/2 Portion". */
 function middle(numbers: string, slashIsRange: boolean): number | null {

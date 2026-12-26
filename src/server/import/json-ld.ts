@@ -1,6 +1,6 @@
 import type { DefaultTreeAdapterTypes as Tree } from "parse5";
 import { cut, elementsOf, parseHtml, textLines } from "./html";
-import { parseServings } from "./servings";
+import { parseServings, writtenServings } from "./servings";
 
 /** A recipe as a page or the AI gives it, before anything is matched. All texts are plain text. */
 export type RawRecipe = {
@@ -10,6 +10,9 @@ export type RawRecipe = {
   steps: string[];
   imageUrl: string | null;
 };
+
+/** `servingsText` is how the page itself puts the servings, such as "1 Kuchen". */
+export type PageRecipe = RawRecipe & { servingsText: string | null };
 
 type Json = Record<string, unknown>;
 /** How much is read of one part, before any of it is turned into plain text. */
@@ -31,7 +34,7 @@ const PART: Limits = { strings: 200, characters: 100_000 };
  * Reads the recipe that a page describes as schema.org data, or null if there is none with a title
  * and ingredients. The data comes from strangers and is rarely tidy, so nothing about it is certain.
  */
-export function readJsonLd(html: string, pageUrl: string): RawRecipe | null {
+export function readJsonLd(html: string, pageUrl: string): PageRecipe | null {
   const { blocks, title } = readPage(parseHtml(html));
   const { recipes, images } = search(blocks);
   for (const recipe of recipes) {
@@ -41,6 +44,7 @@ export function readJsonLd(html: string, pageUrl: string): RawRecipe | null {
     return {
       title: cut(name, MAX_TITLE),
       servings: parseServings(recipe.recipeYield),
+      servingsText: writtenServings(recipe.recipeYield),
       ingredientLines,
       steps: readSteps(recipe.recipeInstructions),
       imageUrl: readImage(recipe.image, images, pageUrl),

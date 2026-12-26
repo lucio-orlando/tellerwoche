@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { type RawRecipe, readJsonLd } from "@/server/import/json-ld";
+import { type PageRecipe, readJsonLd } from "@/server/import/json-ld";
 
 const URL = "https://kueche.example/rezepte/seite.html";
 const readPage = (name: string) => readJsonLd(readFileSync(`tests/fixtures/pages/${name}.html`, "utf8"), URL);
@@ -9,10 +9,11 @@ const block = (data: unknown) => script(JSON.stringify(data));
 const recipe = (fields: object) =>
   readJsonLd(block({ "@type": "Recipe", name: "Test", recipeIngredient: ["1 Ei"], ...fields }), URL);
 
-const EXPECTED: Record<string, RawRecipe> = {
+const EXPECTED: Record<string, PageRecipe> = {
   plain: {
     title: "Lauchwähe",
     servings: 4,
+    servingsText: "4 Personen",
     ingredientLines: ["1 Kuchenteig", "500 g Lauch, in Ringen", "2 dl Rahm", "Salz nach Belieben"],
     steps: ["Den Teig auslegen.", "Lauch und Rahm darauf verteilen und 35 Minuten backen."],
     imageUrl: "https://bilder.example/lauchwaehe.jpg",
@@ -20,6 +21,7 @@ const EXPECTED: Record<string, RawRecipe> = {
   graph: {
     title: "Linsensuppe",
     servings: 2,
+    servingsText: "2",
     ingredientLines: ["200 g rote Linsen", "1 l Bouillon"],
     steps: ["Linsen waschen.", "In der Bouillon 15 Minuten kochen."],
     imageUrl: "https://kueche.example/linsen.webp",
@@ -27,6 +29,7 @@ const EXPECTED: Record<string, RawRecipe> = {
   "type-list": {
     title: "Overnight oats",
     servings: 1,
+    servingsText: "1 serving",
     ingredientLines: ["50 g oats", "150 ml milk"],
     steps: ["Stir and chill overnight."],
     imageUrl: "https://kitchen.example/oats.png",
@@ -34,6 +37,7 @@ const EXPECTED: Record<string, RawRecipe> = {
   sections: {
     title: "Apfelkuchen",
     servings: 12,
+    servingsText: "Ergibt 1 Kuchen (12 Stücke)",
     ingredientLines: ["250 g Mehl", "4 Äpfel"],
     steps: [
       "Teig: Mehl und Butter verreiben.",
@@ -46,6 +50,7 @@ const EXPECTED: Record<string, RawRecipe> = {
   "two-blocks": {
     title: "Polenta",
     servings: null,
+    servingsText: null,
     ingredientLines: ["250 g Maisgriess"],
     steps: ["Einrühren und quellen lassen."],
     imageUrl: null,
@@ -53,6 +58,7 @@ const EXPECTED: Record<string, RawRecipe> = {
   entities: {
     title: "Kürbiscreme & Kräuteröl",
     servings: 5,
+    servingsText: "4 – 6 Personen",
     ingredientLines: ["1 kg Kürbis", "½ dl Öl", "Nüsse (weniger als < 50 g)"],
     steps: ["Kürbis würfeln.", "Weich kochen", "und pürieren.", "Servieren."],
     imageUrl: "https://bilder.example/k.jpg?w=800&h=600",
@@ -60,6 +66,7 @@ const EXPECTED: Record<string, RawRecipe> = {
   "relative-image": {
     title: "Birchermüesli",
     servings: null,
+    servingsText: null,
     ingredientLines: ["1 Apfel"],
     steps: [],
     imageUrl: "https://kueche.example/bilder/bircherm%C3%BCesli%201.jpg",
@@ -67,6 +74,7 @@ const EXPECTED: Record<string, RawRecipe> = {
   "single-texts": {
     title: "Omeletten",
     servings: 3,
+    servingsText: "3 Portionen",
     ingredientLines: ["200 g Mehl", "1,5 dl Milch", "3 Eier, verquirlt", "½ TL Salz"],
     steps: ["Alles verrühren.", "30 Minuten ruhen lassen.", "Ausbacken."],
     imageUrl: null,
@@ -74,6 +82,7 @@ const EXPECTED: Record<string, RawRecipe> = {
   "messy-script": {
     title: `Älplermagronen "Grossmutter's Art"`,
     servings: 4,
+    servingsText: "4",
     ingredientLines: ["300 g Magronen", "300 g Kartoffeln, [festkochend, ]"],
     steps: ["Magronen und Kartoffeln zusammen kochen."],
     imageUrl: null,
@@ -81,6 +90,7 @@ const EXPECTED: Record<string, RawRecipe> = {
   nested: {
     title: "Hummus",
     servings: null,
+    servingsText: null,
     ingredientLines: ["1 Dose Kichererbsen", "2 EL Tahini"],
     steps: ["Pürieren."],
     imageUrl: null,
@@ -169,6 +179,15 @@ describe("unusual data", () => {
     expect(steps).toHaveLength(3);
     expect(steps[0]).toMatch(/^Kochen/);
     expect(steps.every((step) => step.isWellFormed())).toBe(true);
+  });
+
+  test.each([
+    ["1 Kuchen", "1 Kuchen"],
+    [["1", "1 Blech (30 x 40 cm)"], "1 Blech (30 x 40 cm)"],
+    [undefined, null],
+    ["x".repeat(500), "x".repeat(100)],
+  ])("the wording of the servings %j is kept", (recipeYield, servingsText) => {
+    expect(recipe({ recipeYield })).toMatchObject({ servings: null, servingsText });
   });
 
   test("a step never becomes an empty piece", () => {
