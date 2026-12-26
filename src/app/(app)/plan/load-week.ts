@@ -28,7 +28,6 @@ export async function loadWeek(ctx: MemberCtx, day: string, today: string, i18n:
     days: week.days.map(({ date, meals, totals }) => ({
       date,
       name: dayName(date, i18n),
-      short: formatDate(dateOf(date), locale, { weekday: "short" }).replace(".", ""),
       long: formatDate(dateOf(date), locale, { day: "numeric", month: "long" }),
       number: formatDate(dateOf(date), locale, { day: "numeric" }),
       meals,

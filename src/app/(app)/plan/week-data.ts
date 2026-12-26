@@ -13,7 +13,7 @@ export type MealOf<T extends Meal["type"]> = Extract<Meal, { type: T }>;
 /** `uncertain` counts ingredients that are only suggested. */
 export type PersonTotal = DayTotal & { uncertain: number };
 /** Names of days are written on the server: browsers may write them differently. */
-export type Day = { date: string; name: string; short: string; long: string; number: string; meals: Meal[]; totals: PersonTotal[] };
+export type Day = { date: string; name: string; long: string; number: string; meals: Meal[]; totals: PersonTotal[] };
 export type WeekData = {
   monday: string;
   today: string;
