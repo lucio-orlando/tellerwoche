@@ -265,7 +265,7 @@ export const es: Messages = {
     start: "Abrir la cámara",
     asking: {
       title: "¿Puede la app usar la cámara?",
-      text: "Permítelo en la pregunta que aparece ahora. Las imágenes no salen de tu dispositivo.",
+      text: "Pulsa Permitir cuando el navegador te lo pida. Las imágenes no salen de tu dispositivo.",
     },
     loading: { title: "La cámara se está abriendo", text: "Es solo un momento." },
     problems: {
@@ -278,8 +278,8 @@ export const es: Messages = {
         text: "Este dispositivo no tiene cámara o no está conectada. Puedes escribir el número.",
       },
       busy: {
-        title: "La cámara está ocupada",
-        text: "Seguramente la está usando otra app u otra pestaña. Ciérrala allí e inténtalo de nuevo.",
+        title: "La cámara se está usando",
+        text: "Seguramente en otra app o en otra pestaña. Ciérrala allí e inténtalo de nuevo.",
       },
       insecure: {
         title: "Aquí la cámara no funciona",
@@ -293,8 +293,12 @@ export const es: Messages = {
         title: "El escáner no está listo",
         text: "No se ha podido cargar una parte. Comprueba tu conexión a internet e inténtalo de nuevo.",
       },
+      broken: {
+        title: "El escáner no arranca",
+        text: "Vuelve a cargar la página. Si no funciona, escribe el número.",
+      },
     },
-    hint: "¿Se ve borroso? Aléjate un poco.",
+    hint: "Mantén recto el código de barras. ¿Se ve borroso? Aleja un poco el envase.",
     light: "Luz",
     counted: "Escaneado: {code}",
     shopLabel: "Etiqueta de la balanza de la tienda",
@@ -303,7 +307,7 @@ export const es: Messages = {
     enter: "Añadir",
     numberProblems: {
       incomplete: "Tienen que ser 8, 12 o 13 cifras.",
-      mistyped: "Hay una cifra mal. Compara el número con el del envase.",
+      mistyped: "El número no es del todo correcto. Compáralo con el del envase.",
     },
   },
   events: {

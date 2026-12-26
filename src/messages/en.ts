@@ -255,7 +255,7 @@ export const en: Messages = {
     start: "Start camera",
     asking: {
       title: "Can the app use the camera?",
-      text: "Allow it in the question that is appearing now. The pictures stay on your device.",
+      text: "Tap Allow when your browser asks. The pictures stay on your device.",
     },
     loading: { title: "Starting the camera", text: "This only takes a moment." },
     problems: {
@@ -268,8 +268,8 @@ export const en: Messages = {
         text: "This device has no camera, or it isn’t connected. You can type the number instead.",
       },
       busy: {
-        title: "The camera is busy",
-        text: "Another app or tab is probably using it. Close it there and try again.",
+        title: "The camera is in use",
+        text: "Probably by another app or in another tab. Close it there and try again.",
       },
       insecure: {
         title: "The camera doesn’t work here",
@@ -283,8 +283,12 @@ export const en: Messages = {
         title: "The scanner isn’t ready",
         text: "Part of it couldn’t be loaded. Check your internet connection and try again.",
       },
+      broken: {
+        title: "The scanner doesn’t start",
+        text: "Reload the page. If that doesn’t help, type the number.",
+      },
     },
-    hint: "Blurry? Move a little further away.",
+    hint: "Hold the barcode straight. Is it blurry? Hold the package a little further away.",
     light: "Light",
     counted: "Scanned: {code}",
     shopLabel: "Label from the shop’s scales",
@@ -293,7 +297,7 @@ export const en: Messages = {
     enter: "Add",
     numberProblems: {
       incomplete: "It has to be 8, 12 or 13 digits.",
-      mistyped: "One of the digits is wrong. Compare the number with the package.",
+      mistyped: "The number isn’t quite right. Compare it with the package.",
     },
   },
   events: {

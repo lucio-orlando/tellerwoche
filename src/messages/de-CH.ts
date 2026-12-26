@@ -270,7 +270,7 @@ export const deCH = {
     start: "Kamera starten",
     asking: {
       title: "Darf die App die Kamera benutzen?",
-      text: "Erlaube es in der Frage, die gerade erscheint. Die Bilder bleiben auf deinem Gerät.",
+      text: "Tipp auf Erlauben, wenn dein Browser danach fragt. Die Bilder bleiben auf deinem Gerät.",
     },
     loading: { title: "Die Kamera startet", text: "Das dauert nur einen Moment." },
     problems: {
@@ -283,8 +283,8 @@ export const deCH = {
         text: "Dieses Gerät hat keine Kamera, oder sie ist nicht angeschlossen. Tipp die Nummer einfach ein.",
       },
       busy: {
-        title: "Die Kamera ist besetzt",
-        text: "Wahrscheinlich braucht sie gerade eine andere App oder ein anderer Tab. Schliess sie dort und versuch es nochmals.",
+        title: "Die Kamera wird gerade benutzt",
+        text: "Wahrscheinlich von einer anderen App oder in einem anderen Tab. Schliess sie dort und versuch es nochmals.",
       },
       insecure: {
         title: "Hier geht die Kamera nicht",
@@ -298,8 +298,12 @@ export const deCH = {
         title: "Der Scanner ist nicht bereit",
         text: "Ein Teil davon liess sich nicht laden. Prüf deine Internetverbindung und versuch es nochmals.",
       },
+      broken: {
+        title: "Der Scanner startet nicht",
+        text: "Lade die Seite neu. Hilft das nicht, tipp die Nummer ein.",
+      },
     },
-    hint: "Unscharf? Geh etwas weiter weg.",
+    hint: "Halt den Strichcode gerade. Ist er unscharf? Halt die Packung etwas weiter weg.",
     light: "Licht",
     /** For screen readers. */
     counted: "Gescannt: {code}",
@@ -309,7 +313,7 @@ export const deCH = {
     enter: "Hinzufügen",
     numberProblems: {
       incomplete: "Es müssen 8, 12 oder 13 Ziffern sein.",
-      mistyped: "Eine Ziffer stimmt nicht. Vergleiche die Nummer mit der Packung.",
+      mistyped: "Die Nummer stimmt nicht ganz. Vergleiche sie mit der Packung.",
     },
   },
   /** By the type of the event, see SECURITY_EVENTS. */
