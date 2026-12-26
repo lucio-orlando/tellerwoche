@@ -524,6 +524,38 @@ const FOR_ADMINISTRATORS: Call[] = [
   call(getAiUsage, "", (f) => f(own.beat), ForbiddenError),
 ];
 
+/** Everything else, which any member may do, or which is a part of it. Whoever adds a function decides here. */
+const FOR_MEMBERS = [
+  "access-tokens claimToken", "access-tokens invitedName", "access-tokens invitedPerson", "access-tokens resetLinkUser",
+  "accounts acceptInvitation", "accounts changePassword", "accounts completeSetup", "accounts dismissResetNotice",
+  "accounts getResetNotice", "accounts isSetupOpen", "accounts resetPassword", "ai/provider getAi", "ai/usage reserve",
+  "change-contents changeContents", "confirmation confirmIdentity", "confirmation whenConfirmed", "correct-meal correctMeal",
+  "correct-meal saveNewMeal", "devices endDevice", "devices endOtherDevices", "devices listDevices", "dishes planRecipe",
+  "foods confirmFoodName", "foods createFood", "foods findConfirmedNames", "foods getFoods", "foods getPortions", "foods lockFoods",
+  "foods matchFood", "foods savePortion", "foods searchFoods", "foods updateFoodPrefs", "foods visibleFood", "import/images loadImage",
+  "import/images removeImage", "import/images saveImage", "import/import-recipe importFromText", "import/import-recipe importFromUrl",
+  "import/import-recipe retrySplit", "import/import-recipe writeRecipe", "import/resolve-lines resolveLines", "list-change changeList",
+  "list-change findActiveList", "logins assertAdminLeft", "meal-choices findMeal", "meal-choices hasRecipes",
+  "meal-choices leftoversToPlan", "meal-choices suggestRecipes", "meal-choices whatIsGone", "meal-settling countFrom",
+  "meal-settling giveBack", "meal-settling markCooked", "meal-settling renewFigures", "meal-settling settlePastMeals",
+  "meal-shares leaveMeals", "meal-shares lockEaters", "meal-shares splitAgain", "meal-status setMealStatus", "needs readNeeds",
+  "pantry checkAmount", "pantry checkState", "pantry getPantry", "pantry getPantryFood", "pantry searchPantry", "pantry undoChange",
+  "people getManagedGoals", "people listEveryone", "people listPeople", "people needsWelcome", "people setGoalVisibility",
+  "plan changeMeal", "plan changePlan", "plan deleteMeal", "plan getPlannedLines", "plan getWeek", "plan lockWithSource", "plan saveMeal",
+  "planned-meals loadMeals", "products changeProduct", "products getProducts", "products handleScan", "products linkProduct",
+  "profile saveLocale", "purchases closePurchases", "purchases correctTick", "purchases lastScan", "purchases scansIn",
+  "purchases takeBackScan", "purchases takeOutScans", "quick-check answerQuickCheck", "quick-check getQuickCheck", "recipe-memory recall",
+  "recipe-memory rememberFood", "recipes archiveRecipe", "recipes fillUntouchedLines", "recipes findUntouchedLines", "recipes getRecipe",
+  "recipes getRecipes", "recipes listRecipes", "recipes removeIngredient", "recipes restoreRecipe", "recipes saveIngredient",
+  "recipes saveRecipe", "sections getSections", "security-events listSecurityEvents", "shopping changeRange", "shopping createList",
+  "shopping getActiveList", "shopping getClosedLists", "shopping getList", "shopping getMealDays", "shopping mealsOf",
+  "shopping-ops applyItemOp", "stock getStock", "stock knownFoods", "stock ledgersOf", "stock lockedStock", "stock readStock",
+  "stock recordChange", "stock restate", "stock setTracking", "stock stocksAt", "stock stocksOf", "stock takeOut", "stock voidChange",
+  "take-over getEarlierWeek", "take-over hasEarlierMeals", "take-over takeOver", "take-over undoTakeOver", "thumbnails loadThumbnail",
+  "two-factor confirmTwoFactor", "two-factor disableTwoFactor", "two-factor dismissTwoFactorNotice", "two-factor getTwoFactor",
+  "two-factor renewRecoveryCodes", "two-factor startTwoFactor",
+];
+
 /** Goals that belong to somebody with a login are theirs, also for an administrator. */
 const HIDDEN_GOALS: Call[] = [
   ["a member", () => own.beat, () => own.anna.personId] as const,
@@ -546,6 +578,14 @@ test("both households have something in every table, and it can be found in an a
 test("every function that can reach the data of a household is in one of these tables", async () => {
   const tested = [...ATTACKS, ...CHANGES, ...READINGS].map(({ fn }) => fn);
   expectCovered(await serverFunctions(), tested, Object.values(EXCEPTIONS).flat());
+});
+
+test("every one of them is only for administrators, or in the list of what members may do", async () => {
+  const onlyAdministrators = new Set<unknown>(FOR_ADMINISTRATORS.map(({ fn }) => fn));
+  const tested = new Set<unknown>([...ATTACKS, ...CHANGES, ...READINGS].map(({ fn }) => fn));
+  const others = [...(await serverFunctions())].filter(([, fn]) => tested.has(fn) && !onlyAdministrators.has(fn)).map(([name]) => name);
+  expect(others.filter((name) => !FOR_MEMBERS.includes(name)), "Add these to one of the two").toEqual([]);
+  expect(FOR_MEMBERS.filter((name) => !others.includes(name)), "Not in the list any more").toEqual([]);
 });
 
 test("nothing else reads the database", async () => {
