@@ -28,7 +28,10 @@ export type Question = {
   meals: ListMeal[];
 };
 
-/** The rest stays in doubt, and goes on the list if a meal needs it. */
+/**
+ * So many foods that a meal needs. Only those in doubt are ever left out, as they go on the list if nobody is
+ * asked. Any other would be missing without a word.
+ */
 const MAX_QUESTIONS = 15;
 
 const rangeInput = z.object({ endDate: endFrom() });
@@ -45,7 +48,8 @@ export type Answer = z.input<typeof answerInput>;
 
 /**
  * Regular foods that are not known to be gone, as nobody records what is eaten of them, and foods in doubt
- * that a meal needs up to the last day. Those of the plan come first, and then they go by shop section.
+ * that a meal needs up to the last day, see `MAX_QUESTIONS`. Those of the plan come first, and then they go by
+ * shop section.
  */
 export async function getQuickCheck(ctx: MemberCtx, range: { endDate: string }): Promise<Question[]> {
   const { endDate } = rangeInput.parse(range);
@@ -58,7 +62,12 @@ export async function getQuickCheck(ctx: MemberCtx, range: { endDate: string }):
       if (stock.doubtful) return need.mealIds.length > 0 || isRegular(need);
       return isRegular(need) && !isGone(stock) && now.getTime() - stock.confirmedAt!.getTime() > SURE_FOR_MS;
     };
-    const asked = needs.foods.filter(isAsked).sort(byPlanAndSection).slice(0, MAX_QUESTIONS);
+    const all = needs.foods.filter(isAsked).sort(byPlanAndSection);
+    const ofThePlan = all.filter(({ mealIds }) => mealIds.length > 0);
+    const isListedAnyway = (need: Need) => stockOf(need).doubtful;
+    const room = Math.max(0, MAX_QUESTIONS - ofThePlan.filter((need) => !isListedAnyway(need)).length);
+    const leftOut = new Set(ofThePlan.filter(isListedAnyway).slice(room));
+    const asked = all.filter((need) => !leftOut.has(need));
     const foods = await getFoods(ctx, asked.map(({ food }) => food.id), tx);
     const meals = await mealsOf(tx, ctx, asked.flatMap(({ mealIds }) => mealIds));
     return asked.map((need) => ({

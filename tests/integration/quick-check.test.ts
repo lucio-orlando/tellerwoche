@@ -125,12 +125,30 @@ describe("the quick check asks about", () => {
     expect(await asked()).toEqual(["Reis"]);
   });
 
-  test("at most 15 foods, those of the plan first", async () => {
-    for (let i = 10; i < 26; i++) await regular(await add(`Gemüse ${i}`, "gemuese_fruechte"));
-    await eat(rice, 200);
+  test("at most 15 foods in doubt that a meal needs, and the others are on the list", async () => {
+    const vegetables = await Promise.all(Array.from({ length: 16 }, (_, i) => add(`Gemüse ${10 + i}`, "gemuese_fruechte")));
+    await plan(home, { date: day(1), recipeId: await newDish(home, vegetables.map((id) => grams(100, id)), { servings: 1 }), eaters: [anna] });
     const names = await asked();
-    expect(names).toHaveLength(15);
-    expect(names.slice(0, 2)).toEqual(["Reis", "Gemüse 10"]);
+    expect(names).toEqual(Array.from({ length: 15 }, (_, i) => `Gemüse ${10 + i}`));
+    for (const id of vegetables.slice(0, 15)) await answerQuickCheck(home, id, { kind: "enough", grams: 100 });
+    await newList(home, SUNDAY);
+    expect(await readList(home)).toEqual(["Gemüse 25 100"]);
+  });
+
+  test("every regular food beside those, as nothing would put it on the list if nobody was asked", async () => {
+    const vegetables = await Promise.all(Array.from({ length: 16 }, (_, i) => add(`Gemüse ${10 + i}`, "gemuese_fruechte")));
+    await plan(home, { date: day(1), recipeId: await newDish(home, vegetables.map((id) => grams(100, id)), { servings: 1 }), eaters: [anna] });
+    for (const food of [rice, milk]) await regular(food);
+    await say(milk, "have");
+    // Sure to be there, and the plan needs it.
+    await check(rice, 500);
+    await eat(rice, 200);
+    clock(day(1), "12:00");
+    const names = await asked();
+    // The rice takes the place of a vegetable that is on the list without an answer, and the milk nobody's.
+    expect(names).toEqual([...Array.from({ length: 14 }, (_, i) => `Gemüse ${10 + i}`), "Reis", "Milch"]);
+    await newList(home, SUNDAY);
+    expect((await readList(home)).slice(-2)).toEqual(["Gemüse 24 100", "Gemüse 25 100"]);
   });
 
   test("nothing of the neighbours, and refuses a day that no list can end on", async () => {
