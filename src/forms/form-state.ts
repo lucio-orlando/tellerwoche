@@ -59,6 +59,33 @@ const WITH_FIELDS = new Set<ErrorCode>([
   "invalidEndDate", "invalidText",
 ]);
 
+/** The first one that fits counts, so `LeftoverMovedError` comes before its parent, `ConflictError`. */
+const CODES: [type: new (...args: never[]) => Error, code: ErrorCode][] = [
+  [ForbiddenError, "forbidden"],
+  [NotFoundError, "notFound"],
+  [LeftoverMovedError, "leftoverMoved"],
+  [MealDeletedError, "mealDeleted"],
+  [ConflictError, "conflict"],
+  [FoodInUseError, "foodInUse"],
+  [NewListNeededError, "newListNeeded"],
+  [ListFullError, "listFull"],
+  [ImportRunningError, "importRunning"],
+  [HasLeftoversError, "hasLeftovers"],
+  [LeftoverTooEarlyError, "leftoverTooEarly"],
+  [MealSettledError, "mealSettled"],
+  [NoServingsError, "noServings"],
+  [NotEnoughLeftError, "notEnoughLeft"],
+  [RecipeArchivedError, "recipeArchived"],
+  [TwoFactorStateError, "twoFactorState"],
+  [LoginFailedError, "loginFailed"],
+  [InvalidCodeError, "invalidCode"],
+  [ChallengeEndedError, "challengeEnded"],
+  [InvalidTokenError, "invalidLink"],
+  [EmailTakenError, "emailTaken"],
+  [WeakPasswordError, "weakPassword"],
+  [SetupClosedError, "setupClosed"],
+];
+
 export function text(form: FormData, name: string): string {
   const value = form.get(name);
   return typeof value === "string" ? value : "";
@@ -97,30 +124,9 @@ export function errorCodeOf(error: unknown): ErrorCode {
   }
   // The app asks for it in a dialog and then sends the form again, see use-confirmed.ts.
   if (error instanceof ConfirmationRequiredError) return error.needsCode ? "confirmWithCode" : "confirmPassword";
-  if (error instanceof ForbiddenError) return "forbidden";
-  if (error instanceof NotFoundError) return "notFound";
-  if (error instanceof LeftoverMovedError) return "leftoverMoved";
-  if (error instanceof MealDeletedError) return "mealDeleted";
-  if (error instanceof ConflictError) return "conflict";
-  if (error instanceof FoodInUseError) return "foodInUse";
-  if (error instanceof NewListNeededError) return "newListNeeded";
-  if (error instanceof ListFullError) return "listFull";
-  if (error instanceof ImportRunningError) return "importRunning";
-  if (error instanceof HasLeftoversError) return "hasLeftovers";
-  if (error instanceof LeftoverTooEarlyError) return "leftoverTooEarly";
-  if (error instanceof MealSettledError) return "mealSettled";
-  if (error instanceof NoServingsError) return "noServings";
-  if (error instanceof NotEnoughLeftError) return "notEnoughLeft";
-  if (error instanceof RecipeArchivedError) return "recipeArchived";
-  if (error instanceof TwoFactorStateError) return "twoFactorState";
   if (error instanceof RateLimitedError) return error.windowSec > WINDOW_SEC ? "tooManyToday" : "tooManyAttempts";
-  if (error instanceof LoginFailedError) return "loginFailed";
-  if (error instanceof InvalidCodeError) return "invalidCode";
-  if (error instanceof ChallengeEndedError) return "challengeEnded";
-  if (error instanceof InvalidTokenError) return "invalidLink";
-  if (error instanceof EmailTakenError) return "emailTaken";
-  if (error instanceof WeakPasswordError) return "weakPassword";
-  if (error instanceof SetupClosedError) return "setupClosed";
+  const code = CODES.find(([type]) => error instanceof type)?.[1];
+  if (code) return code;
   if (!(error instanceof BusyError)) console.error("Form failed:", describeError(error));
   return "unavailable";
 }
