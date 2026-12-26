@@ -421,6 +421,15 @@ describe("a meal marked as cooked", () => {
   });
 });
 
+test("deleting yesterday's dinner that nobody has read keeps what it used off the stock", async () => {
+  await check(rice, 1000);
+  const id = await dinner(TODAY);
+  clock(TOMORROW, "08:00");
+  await deleteMeal(home, id, { withLeftovers: false });
+  expect(await storedMeal(id)).toBeUndefined();
+  expect(await gramsOf(home, rice)).toBe(800);
+});
+
 describe("a larger change around a meal", () => {
   test.each(["cooked", "planned"] as const)("that marks it as %s does not block settling, if it locks all foods at once", async (status) => {
     const [first, second] = [rice, chicken].sort() as [string, string];

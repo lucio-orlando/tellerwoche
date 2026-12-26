@@ -8,6 +8,7 @@ import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { addDays, daysOf } from "@/domain/dates";
 import { keepLeftovers } from "@/domain/meal";
 import { suggestShares, validateShares } from "@/domain/portions";
+import { correctMeal } from "@/server/correct-meal";
 import type { MemberCtx } from "@/server/ctx";
 import { LeftoverMovedError } from "@/server/dishes";
 import { ConflictError, NotFoundError } from "@/server/errors";
@@ -780,23 +781,27 @@ describe("random changes", () => {
     for (let step = 0; step < STEPS; step++) {
       const rows = await db.select().from(plannedMeal);
       const [dishes, rests] = [rows.filter(({ type }) => type === "recipe"), rows.filter(({ type }) => type === "leftover")];
-      const planDish = (stored?: { id: string; version: number }) => {
+      type Row = (typeof rows)[number];
+      const planDish = (stored?: Row) => {
         const eaters = some();
         const parts = eaters.map(() => upTo(Math.floor(10_000 / (eaters.length + 1))));
         const left = 10_000 - parts.reduce((sum, part) => sum + part, 0);
         const manualShares = upTo(2) ? undefined : byHand(Object.fromEntries(eaters.map((id, i) => [id, parts[i]!])), left);
         const guests = manualShares ? 0 : upTo(2);
-        return plan(home, { ...stored, date: pick(days), recipeId: dish, eaters, guests, servingsToCook: (1 + upTo(800)) / 100, manualShares });
+        return save({ type: "recipe", slot: "abendessen", date: pick(days), recipeId: dish, eaters, guests, servingsToCook: (1 + upTo(800)) / 100, manualShares }, stored);
       };
-      const planRest = (stored?: { id: string; version: number }) =>
-        saveMeal(home, { ...leftover(pick(dishes).id, { [pick(people)]: 1 + upTo(5000) }, pick(days)), ...stored });
-      const version = ({ id, version }: { id: string; version: number }) => ({ id, version });
+      const planRest = (stored?: Row) => save(leftover(pick(dishes).id, { [pick(people)]: 1 + upTo(5000) }, pick(days)), stored);
+      // Deleting settles past meals.
+      const save = (input: MealInput, stored?: Row) =>
+        stored?.status === "cooked"
+          ? correctMeal(home, { ...input, id: stored.id, version: stored.version })
+          : saveMeal(home, { ...input, ...(stored && { id: stored.id, version: stored.version }) });
       const moves = [
         () => planDish(),
         () => saveGoals(asAdmin(), pick(people), { ...NO_GOALS, kcal: upTo(3) ? 1200 + upTo(2000) : null }),
         () => replace(upTo(people.length - 1)),
-        ...(dishes.length ? [() => planDish(version(pick(dishes))), () => planRest(), () => planRest()] : []),
-        ...(rests.length ? [() => planRest(version(pick(rests)))] : []),
+        ...(dishes.length ? [() => planDish(pick(dishes)), () => planRest(), () => planRest()] : []),
+        ...(rests.length ? [() => planRest(pick(rests))] : []),
         ...(rows.length ? [() => deleteMeal(home, pick(rows).id, { withLeftovers: upTo(1) === 1 })] : []),
       ];
       const result = await outcome(pick(moves)());

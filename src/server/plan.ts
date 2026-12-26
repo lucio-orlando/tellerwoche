@@ -103,6 +103,8 @@ async function partsOf(
 export async function deleteMeal(ctx: MemberCtx, id: string, options: { withLeftovers: boolean }): Promise<void> {
   const { withLeftovers } = z.object({ withLeftovers: z.boolean() }).parse(options);
   const mealId = idInput.parse(id);
+  // A dinner of yesterday was eaten, even if nobody has opened the week since.
+  await settlePastMeals(ctx);
   await db.transaction(async (tx) => {
     const { sources } = await lockWithSource(tx, ctx, mealId);
     await deleteLeftovers(tx, mealId, { isWanted: withLeftovers });
