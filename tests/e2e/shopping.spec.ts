@@ -511,7 +511,7 @@ test.describe("before a new list", () => {
   });
 });
 
-test("a list for this week leads to a new one for the next, on which the food is asked about", async ({ page }) => {
+test("a list for this week leads to a new one for the next", async ({ page }) => {
   await startList(kitchen.ctx, sunday);
   await madeAtTheWeekend();
   await saveMeal(kitchen.ctx, {
@@ -538,6 +538,30 @@ test("a list of last week leads to a new one, and what is open comes along", asy
   await expect(line(page, "Karotte")).toBeVisible();
   await expect(line(page, "Kerzen")).toBeVisible();
   expect((await getActiveList(kitchen.ctx))!.endDate).toBe(sunday);
+});
+
+test("a page from before says why the list cannot grow any more, until somebody goes on", async ({ page }) => {
+  await startList(kitchen.ctx, addDays(sunday, -2));
+  await madeAtTheWeekend();
+  for (const hasEnded of [false, true]) {
+    if (hasEnded) await db`update shopping_list set start_date = start_date - 14, end_date = ${addDays(todayInZurich(), -1)}, created_at = ${`${addDays(monday, -2)}T08:00:00Z`}`;
+    await page.goto("/einkauf");
+    const extend = page.getByRole("button", { name: /verlängern/ });
+    await expect(extend).toBeVisible();
+    let goOn = () => {};
+    const isTapped = new Promise<void>((resolve) => (goOn = resolve));
+    await page.route(API, gets(async (route) => (await isTapped, route.continue())));
+    await db`update shopping_list set created_at = created_at - interval '14 days'`;
+    await extend.click();
+    const reason = page.getByText(t.errors.newListNeeded);
+    await expect(reason).toBeVisible();
+    goOn();
+    // The page learns with the next poll that only a new list is left.
+    await expect(extend).toHaveCount(0, { timeout: 20_000 });
+    await expect(reason).toBeVisible();
+  }
+  await page.locator("main").getByRole("link", { name: texts.newList }).first().click();
+  await expect(page).toHaveURL(/check/);
 });
 
 test("an ended list says so and leads to the next one", async ({ page }) => {

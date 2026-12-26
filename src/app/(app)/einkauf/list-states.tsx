@@ -125,12 +125,15 @@ function Extend({ list: { uncovered, latestEnd }, isQuiet }: { list: ListView; i
   // The plan can go further than a list.
   if (!isPossibleEnd(endDate, todayInZurich())) return null;
   const day = dayText(endDate, i18n);
+  // It stays when the page learns with the next poll that the list cannot grow any more.
+  const error = state.error && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>;
   if (endDate > latestEnd) {
-    return isQuiet && (
+    const link = isQuiet && (
       <Link href={`/einkauf/check?bis=${endDate}`} className={`inline-flex items-center ${QUIET}`}>
         {fill(t.shopping.newListUntil, { day })}
       </Link>
     );
+    return (error || link) && <div className="grid gap-3">{error}{link}</div>;
   }
   const text = fill(t.shopping.extend, { day });
   const extend = () => {
@@ -138,7 +141,7 @@ function Extend({ list: { uncovered, latestEnd }, isQuiet }: { list: ListView; i
   };
   return (
     <div className="grid gap-3">
-      {state.error && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}
+      {error}
       {isQuiet ? (
         <button
           type="button"
