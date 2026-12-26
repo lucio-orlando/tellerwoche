@@ -696,6 +696,18 @@ test("a corrected purchase leaves alone what others have said later about the sa
   expect((await stock.getStock(own.anna, [flour!.id])).get(flour!.id)!.grams).toBe(2000);
 });
 
+test("what they have taken back of the same food does not decide what can be undone", async () => {
+  const values = { householdId: null, sourceId: 3, name: "Griess", section: "vorrat", tracking: "simple", kcal: 350, protein: 10, fat: 1, carbs: 72 } as const;
+  const [semolina] = await db.insert(food).values(values).returning();
+  const foodId = semolina!.id;
+  await stock.setTracking(foreign.anna, foodId, "amount");
+  await stock.recordChange(own.anna, { reason: "check", foodId, state: "have" });
+  await stock.voidChange(foreign.anna, await stock.recordChange(foreign.anna, { reason: "check", foodId, grams: 100 }));
+  await stock.recordChange(own.anna, { reason: "check", foodId, state: "low" });
+  // After an amount, the last one would look like a change of the tracking.
+  expect((await pantry.getPantryFood(own.anna, foodId)).changes[0]).toMatchObject({ state: "low", undo: "possible" });
+});
+
 test("their recipe and people that got into own meals by mistake are not taken over", async () => {
   await db.insert(mealShare).values({ householdId: own.householdId, mealId: own.note, personId: foreign.mia });
   const [taken] = await takingOver.takeOver(own.anna, await weekAgain(tomorrow, { from: own.note }));
