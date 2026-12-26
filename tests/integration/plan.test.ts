@@ -108,7 +108,7 @@ describe("the week", () => {
     expect(week.days[2]!.meals).toEqual([
       {
         id, version: 1, date: TODAY, slot: "abendessen", status: "planned", type: "recipe", title: "Reispfanne",
-        recipeId: dish, imageId: null, recipeServings: 2, servingsToCook: 4, guests: 1, guestShare: 1000,
+        recipeId: dish, imageId: null, kcalPerServing: 570, recipeServings: 2, servingsToCook: 4, guests: 1, guestShare: 1000,
         leftoverShare: 4000, leftoverTaken: 0, leftovers: [], sharesByHand: true, missing: 0, uncertain: 0,
         eaters: [{ personId: anna, share: 3000, grams: null }, { personId: beat, share: 2000, grams: null }],
       },

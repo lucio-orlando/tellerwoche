@@ -47,6 +47,7 @@ export type MealView = {
       type: "recipe";
       recipeId: string;
       imageId: string | null;
+      kcalPerServing: number | null;
       /** Null if somebody has taken them out since. Then nobody knows what one serving is. */
       recipeServings: number | null;
       servingsToCook: number;
@@ -57,8 +58,14 @@ export type MealView = {
       /** Planned from this dish, by date. Another recipe changes them too. */
       leftovers: LeftoverView[];
     })
-  | { type: "food"; foodId: string }
-  | { type: "leftover"; recipeId: string; imageId: string | null; source: Leaving & { mealId: string; date: string } }
+  | { type: "food"; foodId: string; kcalPer100g: number }
+  | {
+      type: "leftover";
+      recipeId: string;
+      imageId: string | null;
+      kcalPerServing: number | null;
+      source: Leaving & { mealId: string; date: string; servingsToCook: number };
+    }
   | { type: "note" }
 );
 
@@ -176,15 +183,20 @@ export function viewOf(meal: LoadedMeal): MealView {
     missing: settled?.missing ?? dish?.recipe.total.missing ?? 0,
     uncertain: dish?.recipe.uncertain ?? 0,
   };
-  if (!dish) return food ? { ...base, type: "food", foodId: food.id } : { ...base, type: "note" };
-  const { id: recipeId, imageId, servings: recipeServings } = dish.recipe;
+  if (!dish) {
+    return food
+      ? { ...base, type: "food", foodId: food.id, kcalPer100g: food.per100g.kcal }
+      : { ...base, type: "note" };
+  }
+  const { id: recipeId, imageId, servings: recipeServings, perServing } = dish.recipe;
+  const kcalPerServing = perServing?.macros.kcal ?? null;
   const leaving = { leftoverShare: dish.row.leftoverShare!, leftoverTaken: dish.taken };
   if (row.type === "leftover") {
-    const source = { mealId: dish.row.id, date: dish.row.date, ...leaving };
-    return { ...base, type: "leftover", recipeId, imageId, source };
+    const source = { mealId: dish.row.id, date: dish.row.date, servingsToCook: dish.row.servingsToCook!, ...leaving };
+    return { ...base, type: "leftover", recipeId, imageId, kcalPerServing, source };
   }
   return {
-    ...base, ...leaving, leftovers, type: "recipe", recipeId, imageId, recipeServings,
+    ...base, ...leaving, leftovers, type: "recipe", recipeId, imageId, kcalPerServing, recipeServings,
     servingsToCook: row.servingsToCook!, guests: row.guests!, guestShare: row.guestShare!, sharesByHand: row.sharesByHand!,
   };
 }
