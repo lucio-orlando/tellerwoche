@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { deductionsOf, isOver, type ListedFood, type PlannedLine } from "@/domain/planned";
+import { cookedNow, deductionsOf, isOver, type ListedFood, type PlannedLine } from "@/domain/planned";
 import { currentStock, type StockChange } from "@/domain/stock";
 
 const RICE: ListedFood = { id: "rice", name: "Reis", section: "vorrat", tracking: "amount" };
@@ -26,6 +26,28 @@ describe("isOver", () => {
     ["2027-10-31", "2027-10-31T19:59:59Z", "2027-10-31T20:00:00Z"],
   ])("follows the clocks on %s", (date, before, end) => {
     expect([before, end].map((now) => isOver(dinner({ date }), new Date(now)))).toEqual([false, true]);
+  });
+});
+
+describe("cookedNow", () => {
+  const lines = [dinner({ grams: 100 }), dinner({ grams: 200 }), dinner({ food: MILK }), dinner({ food: null })];
+
+  test("takes off a meal as of now if it is marked before its usual end", () => {
+    const now = new Date("2027-01-10T18:00:00Z");
+    expect(deductionsOf(lines, now)).toEqual([]);
+    expect(cookedNow(lines, now)).toMatchObject([{ mealId: "m1", foodId: "rice", grams: -300, at: now }]);
+    // A check right after cooking has seen that the rice is gone.
+    const at = new Date(now.getTime() + 1);
+    const check: StockChange = {
+      id: "s1", seq: 1, at, mode: "set", grams: 500, state: null, reason: "check", voidedAt: null,
+    };
+    expect(currentStock([check, ...cookedNow(lines, now)], RICE, at).grams).toBe(500);
+  });
+
+  test("takes it off as of its usual end if it is marked later", () => {
+    const now = new Date("2027-01-10T21:00:00Z");
+    expect(cookedNow(lines, now)).toMatchObject([{ grams: -300, at: DINNER_END }]);
+    expect(cookedNow(lines, now)).toEqual(deductionsOf(lines, now));
   });
 });
 

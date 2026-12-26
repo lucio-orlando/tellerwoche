@@ -34,21 +34,28 @@ const endOf = ({ date, slot }: MealTime) => timeInZurich(date, MEAL_ENDS[slot]);
  * What the meals that are over have used, one row per meal and food. `currentStock` needs these rows beside
  * those of the ledger, as long as the meals are not settled; settling them writes the same rows.
  */
-export function deductionsOf(planned: readonly PlannedLine[], now: Date): Deduction[] {
-  const used = planned.flatMap(({ food, grams, ...meal }) =>
-    food?.tracking === "amount" && grams && isOver(meal, now) ? [{ ...meal, foodId: food.id, grams }] : [],
+export const deductionsOf = (planned: readonly PlannedLine[], now: Date): Deduction[] =>
+  cookedNow(planned.filter((line) => isOver(line, now)), now);
+
+/**
+ * What meals have used that somebody marks as cooked now, given all their lines. If that is before the usual
+ * end, it counts from now on, so that a check right after cooking has already seen it.
+ */
+export function cookedNow(lines: readonly PlannedLine[], now: Date): Deduction[] {
+  const used = lines.flatMap(({ food, grams, ...meal }) =>
+    food?.tracking === "amount" && grams ? [{ ...meal, foodId: food.id, grams }] : [],
   );
   const byMealAndFood = Map.groupBy(used, ({ mealId, foodId }) => JSON.stringify([mealId, foodId]));
-  return [...byMealAndFood.values()].map((lines) => {
-    const [{ mealId, foodId }] = lines;
+  return [...byMealAndFood.values()].map((same) => {
+    const [{ mealId, foodId }] = same;
     return {
       mealId,
       foodId,
       // It will be written after everything that is in the ledger now.
       seq: Number.MAX_SAFE_INTEGER,
-      at: endOf(lines[0]),
+      at: isOver(same[0], now) ? endOf(same[0]) : now,
       mode: "delta",
-      grams: sumGrams(lines.map(({ grams }) => -grams)),
+      grams: sumGrams(same.map(({ grams }) => -grams)),
       state: null,
       reason: "cooked",
       voidedAt: null,
