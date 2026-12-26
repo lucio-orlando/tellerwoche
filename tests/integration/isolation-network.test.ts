@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 import * as choices from "@/app/(app)/plan/auswahl/route";
 import * as earlierWeek from "@/app/(app)/plan/uebernehmen/route";
 import * as suggested from "@/app/(app)/plan/vorschlaege/route";
@@ -58,8 +58,8 @@ let rice: string;
 beforeAll(async () => {
   homes = await openHomes();
   ({ own, foreign, rice } = homes);
+  return homes.close;
 });
-afterAll(() => homes.close());
 
 const tomorrow = addDays(todayInZurich(), 1);
 /** After the week with most of the meals. */

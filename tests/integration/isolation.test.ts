@@ -1,6 +1,6 @@
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { picture } from "../pictures";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 import { db } from "@/db/client";
 import { session, user } from "@/db/schema/auth";
 import { food } from "@/db/schema/foods";
@@ -82,8 +82,8 @@ let rice: string;
 beforeAll(async () => {
   homes = await openHomes();
   ({ own, foreign, rice } = homes);
+  return homes.close;
 });
-afterAll(() => homes.close());
 
 const today = todayInZurich();
 const tomorrow = addDays(today, 1);

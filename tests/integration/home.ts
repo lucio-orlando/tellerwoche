@@ -175,7 +175,22 @@ export type Homes = Awaited<ReturnType<typeof openHomes>>;
 /** Two of them in a database of their own, with a way to find in an answer what belongs to one of them. */
 export async function openHomes() {
   const dataDir = await mkdtemp(join(tmpdir(), "homes-"));
-  const database = await startDatabase({ DATA_DIR: dataDir });
+  let database: Awaited<ReturnType<typeof startDatabase>> | undefined;
+  const close = async () => {
+    await database?.stop();
+    await rm(dataDir, { recursive: true });
+  };
+  try {
+    database = await startDatabase({ DATA_DIR: dataDir });
+    return { ...(await furnish()), close };
+  } catch (error) {
+    // Whatever goes wrong here as well, the first error is the one to see.
+    await close().catch(() => {});
+    throw error;
+  }
+}
+
+async function furnish() {
   const per100g = { kcal: 350, protein: 7, fat: 1, carbs: 78 };
   const shared = { sourceName: null, householdId: null, section: "vorrat", tracking: "amount" } as const;
   const [rice] = await db.insert(food).values({ ...shared, sourceId: 1, name: "Reis", ...per100g }).returning();
@@ -187,9 +202,5 @@ export async function openHomes() {
     rice: rice!.id,
     findOwn: await finderOf(own),
     findForeign: await finderOf(foreign),
-    async close() {
-      await database.stop();
-      await rm(dataDir, { recursive: true });
-    },
   };
 }
