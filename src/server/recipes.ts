@@ -121,13 +121,19 @@ export async function getRecipes(ctx: MemberCtx, ids: string[], reader?: Reader)
 
 /** The recipes on offer, newest first. Every word of the search has to be in the title. */
 export async function listRecipes(ctx: MemberCtx, search = ""): Promise<RecipeSummary[]> {
+  return (await findRecipes(ctx, search)).map(summaryOf);
+}
+
+/** The same with their ingredients. */
+export function findRecipes(ctx: MemberCtx, search = "", reader?: Reader): Promise<RecipeView[]> {
   const words = search.slice(0, MAX_TITLE).toLowerCase().split(/\s+/).filter(Boolean);
   const isFound = words.map((word) => sql`strpos(lower(${recipe.title}), ${word}) > 0`);
-  const recipes = await loadRecipes(ctx, and(isNull(recipe.archivedAt), ...isFound));
-  return recipes.map(({ id, title, imageId, servings, perServing, uncertain, ingredients }) => ({
-    id, title, imageId, servings, perServing, uncertain, hasIngredients: ingredients.length > 0,
-  }));
+  return loadRecipes(ctx, and(isNull(recipe.archivedAt), ...isFound), reader);
 }
+
+export const summaryOf = ({ id, title, imageId, servings, perServing, uncertain, ingredients }: RecipeView): RecipeSummary => ({
+  id, title, imageId, servings, perServing, uncertain, hasIngredients: ingredients.length > 0,
+});
 
 /** Writes a new recipe without ingredients, or changes everything but the ingredients of one. */
 export async function saveRecipe(

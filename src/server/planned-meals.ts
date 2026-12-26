@@ -166,7 +166,15 @@ export function linesOf({ row, eaters, dish, food, foods }: LoadedMeal): Planned
   const meal = { mealId: row.id, date: row.date, slot: row.slot };
   if (food) return [{ ...meal, food: listed(food), text: food.name, grams: sumGrams(eaters.map(({ grams }) => grams!)) }];
   if (!dish || row.type === "leftover") return [];
-  const { servings, ingredients } = dish.recipe;
+  return linesOfRecipe(dish.recipe, foods, row.servingsToCook!).map((line) => ({ ...meal, ...line }));
+}
+
+/** What a recipe needs for so many servings, whether it is planned or not. */
+export function linesOfRecipe(
+  { servings, ingredients }: Pick<RecipeView, "servings" | "ingredients">,
+  foods: ReadonlyMap<string, WeighedFood>,
+  servingsToCook: number,
+): Pick<PlannedLine, "food" | "text" | "grams">[] {
   return ingredients
     .filter(({ status }) => status !== "ignored")
     .map(({ status, foodId, originalLine, grams }) => {
@@ -174,10 +182,9 @@ export function linesOf({ row, eaters, dish, food, foods }: LoadedMeal): Planned
       const known = status === "unresolved" ? undefined : foods.get(foodId ?? "");
       const isWeighed = status === "ok" && grams !== null && servings !== null;
       return {
-        ...meal,
         food: known ? listed(known) : null,
         text: originalLine,
-        grams: isWeighed ? (grams * row.servingsToCook!) / servings : null,
+        grams: isWeighed ? (grams * servingsToCook) / servings : null,
       };
     });
 }

@@ -10,7 +10,7 @@ import { dayWithin, type MealInput } from "./meal-input";
 import { listEveryone } from "./people";
 import { eatersOf } from "./plan";
 import { loadMeals, type MealView, viewOf } from "./planned-meals";
-import { listRecipes } from "./recipes";
+import { listRecipes, type RecipeSummary } from "./recipes";
 
 // What the week offers to somebody who plans a meal. Nothing here changes anything.
 
@@ -35,13 +35,15 @@ export async function suggestRecipes(ctx: MemberCtx, search = ""): Promise<Recip
   return recipes
     .toSorted((a, b) => (liking.get(b.id) ?? 0) - (liking.get(a.id) ?? 0))
     .slice(0, MAX_RECIPES)
-    .map(({ id, title, imageId, servings, perServing, uncertain }) => ({
-      id, title, imageId, servings, uncertain, kcalPerServing: perServing?.macros.kcal ?? null, missing: perServing?.missing ?? 0,
-    }));
+    .map(choiceOf);
 }
 
+export const choiceOf = ({ id, title, imageId, servings, perServing, uncertain }: Omit<RecipeSummary, "hasIngredients">): RecipeChoice => ({
+  id, title, imageId, servings, uncertain, kcalPerServing: perServing?.macros.kcal ?? null, missing: perServing?.missing ?? 0,
+});
+
 /** To be added counts as much as to be planned once. Days to come count like today. */
-async function likingOf(ctx: MemberCtx): Promise<Map<string, number>> {
+export async function likingOf(ctx: MemberCtx): Promise<Map<string, number>> {
   const today = todayInZurich();
   const weightOf = (date: unknown) => sql`power(0.5, greatest(${today}::date - ${date}, 0) / ${HALF_LIFE_DAYS}::float)`;
   const rows = await db
