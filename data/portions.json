@@ -21,7 +21,6 @@
   {"food": 351, "source": "Broccoli, roh", "unit": "stueck", "grams": 400},
   {"food": 449, "source": "Kohlrabi, roh", "unit": "stueck", "grams": 250},
   {"food": 357, "source": "Knollensellerie, roh", "unit": "stueck", "grams": 500},
-  {"food": 366, "source": "Stangensellerie, roh", "unit": "stueck", "grams": 50},
   {"food": 451, "source": "Rande, roh", "unit": "stueck", "grams": 150},
   {"food": 453, "source": "Weisskohl, roh", "unit": "stueck", "grams": 1000},
   {"food": 448, "source": "Kopfsalat, roh", "unit": "stueck", "grams": 300},

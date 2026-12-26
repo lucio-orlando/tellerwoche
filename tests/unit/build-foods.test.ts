@@ -345,6 +345,12 @@ describe("the data that the app ships", () => {
     expect(recipe.macros.kcal).toBeCloseTo(2 * 39 + 352);
   });
 
+  test("asks for the weight of celery, which can be a stick or the whole head", () => {
+    const { portions } = data.foods.find(({ name }) => name === "Stangensellerie")!;
+    expect(toGrams({ min: 1, max: 1 }, null, portions)).toBeNull();
+    expect(toGrams({ min: 200, max: 200 }, "g", portions)).toBe(200);
+  });
+
   test("is printed the way it was built", () => {
     expect(JSON.parse(print(data))).toEqual(data);
   });
