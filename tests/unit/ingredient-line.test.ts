@@ -132,6 +132,38 @@ describe("the name holds every word that matters", () => {
   });
 });
 
+describe("cans and jars", () => {
+  test.each<[string, name: string, count: number, each: number]>([
+    ["1 Dose Linsen (400 g)", "Linsen", 1, 400],
+    ["2 Dosen (je 400 g) Linsen", "Linsen", 2, 400],
+    ["1 Konserve Linsen (400 g)", "Linsen", 1, 400],
+    ["1 Glas Linsen (400 g), abgetropft", "Linsen", 1, 400],
+    ["800 g Linsen (2 Dosen)", "Linsen", 2, 400],
+    ["2 x 400 g tins chickpeas", "chickpeas", 2, 400],
+    ["2 (400 g) cans of chickpeas, drained", "chickpeas", 2, 400],
+    ["1 400g can chickpeas", "chickpeas", 1, 400],
+    ["400 g can chickpeas", "chickpeas", 1, 400],
+    ["2 botes de garbanzos de 400 g", "garbanzos", 2, 400],
+    ["1 tarro de garbanzos (400 g)", "garbanzos", 1, 400],
+  ])("%j is %s, %i with %i g each", (line, name, count, each) => {
+    const { can, isCanned, isClear, ...found } = readLine(line);
+    expect({ can, isCanned, isClear, name: found.name }).toEqual({
+      can: { count: one(count), each: { quantity: one(each), unit: "g" } }, isCanned: true, isClear: true, name,
+    });
+  });
+
+  test.each<[string, boolean]>([
+    ["1 Dose Linsen", true], ["1 Glas Linsen", true], ["2 Dosen Linsen (400 g)", true],
+    ["250 g Linsen", false], ["1 Packung Linsen (400 g)", false], ["250 g Linsen aus der Dose", false],
+  ])("%j does not say what stands on a can: %s", (line, isCanned) => {
+    expect(readLine(line)).toMatchObject({ isCanned, can: null });
+  });
+
+  test("drained lentils without a can are not the dry ones", () => {
+    expect(readLine("200 g Linsen, abgetropft").plainName).toBe("Linsen abgetropft");
+  });
+});
+
 /** As recipe sites in Germany, Austria, Switzerland, Britain, the United States, Spain and Latin America write. */
 const ABBREVIATIONS: [text: string, amount: number, unit: Unit][] = [
   ...["200 g", "200 g.", "200 gr", "200 gr.", "200 G", "200 Gramm", "200 grs", "200 gms", "200 gramos", "20 dag", "20 dkg"].map(

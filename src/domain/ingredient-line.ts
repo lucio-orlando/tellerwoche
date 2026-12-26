@@ -1,5 +1,5 @@
 import { isNoFood, kindsOf } from "./line-words";
-import { type Measure, isMeasureWord, measureOf } from "./measures";
+import { isContainer, isMeasureWord, type Measure, measureOf } from "./measures";
 import { GRAMS, MILLILITRES, type Quantity, type Unit } from "./units";
 
 // Reads an ingredient line without AI: every amount in it, and all words that matter. What the app may
@@ -48,25 +48,36 @@ export type ReadLine = Amount & {
   amounts: Amount[];
   /** Baking paper, or the title of a part of the list. */
   isNoFood: boolean;
+  /** Whether the food comes from a can or a jar, which can make it another one: canned lentils are cooked. */
+  isCanned: boolean;
+  /** What stands on each can or jar, and how many there are. Null if the line does not say. */
+  can: { count: NonNullable<Quantity>; each: Amount } | null;
 };
 
 export function readLine(line: string): ReadLine {
   const text = withDigits(tidy(line).replace(/(\p{L})\((?:n|en|e|er|s|es)\)/gu, "$1"));
   // How much fat or cocoa it has belongs to the name of the food.
-  const { found, rest } = findAmounts(text.replace(/(\d) %/g, "$1%"));
+  const { found, rest: written } = findAmounts(text.replace(/(\d) %/g, "$1%"));
+  const isCanned = found.some(isInContainer);
+  const rest = isCanned ? withoutContainer(written) : written;
   const { name, plainName, count } = namesIn(rest);
   if (count && found.length === 1 && !found[0]!.measure) found[0]!.measure = { unit: count, factor: 1, clear: true };
   // What is no part of an amount stands for something that is not understood.
   const isRead = !UNREAD.test(rest.replace(PERCENT, ""));
-  const meant = isRead ? meaningOf(joinSame(found)) : undefined;
+  const joined = joinSame(found);
+  const meant = isRead ? meaningOf(joined) : undefined;
   const first = found[0] && partOf(found[0]);
   const { quantity, unit } = meant ?? first ?? NOTHING;
+  const can = meant ? canIn(joined, meant) : null;
   return {
     quantity, unit, name, plainName,
     isClear: meant !== undefined,
     hasAmount: found.length > 0 || !isRead,
-    amounts: [...found.flatMap(allOf), ...(meant ? [meant] : [])],
+    // "1 x 400 g tin" is also one tin.
+    amounts: [...found.flatMap(allOf), ...(meant ? [meant] : []), ...(can ? [{ quantity: can.count, unit: "dose" as const }] : [])],
     isNoFood: isNoFood(line),
+    isCanned,
+    can,
   };
 }
 
@@ -167,7 +178,8 @@ function meaningOf(found: Found[]): Amount | undefined {
   if (!second) return partOf(first);
   const [weight, other] = isWeight(second) ? [second, first] : [first, second];
   if (!isWeight(weight) || isWeight(other)) return undefined;
-  const isEach = EACH_BEFORE.test(second.before) || EACH_AFTER.test(second.after);
+  // "2 (400 g) cans" are cans of that size.
+  const isEach = EACH_BEFORE.test(second.before) || EACH_AFTER.test(second.after) || isBeforeContainer(second);
   if (isEach) {
     const { quantity, unit } = partOf(second) ?? NOTHING;
     return weight === second ? { quantity: times(quantity, times(first.each, first.count ?? ONE)), unit } : undefined;
@@ -179,9 +191,31 @@ function meaningOf(found: Found[]): Amount | undefined {
   return isTotal ? partOf(weight) : undefined;
 }
 
-const isWeight = ({ measure }: Found) => measure?.unit != null && (GRAMS[measure.unit] !== undefined || isVolume(measure.unit));
+/** What stands on one can, if all of them together weigh what is `meant`. */
+function canIn(found: Found[], meant: Amount): ReadLine["can"] {
+  const container = found.find(isInContainer);
+  if (!container || !meant.quantity || !isWeightUnit(meant.unit)) return null;
+  // In "2 x 400 g cans" and "1 (400 g) can", the word follows the weight.
+  const isNamedAfter = isBeforeContainer(container);
+  const first = isNamedAfter && container !== found[0] ? found[0]!.each : ONE;
+  const count = isNamedAfter ? (container.count ?? first) : container.each;
+  const { min, max } = meant.quantity;
+  return { count, each: { quantity: { min: min / count.min, max: max / count.max }, unit: meant.unit } };
+}
+
+const isBeforeContainer = (found: Found) => isWeight(found) && isContainer(NEXT_WORD.exec(found.after)?.[1] ?? "");
+const isInContainer = (found: Found) => found.measure?.isContainer === true || isBeforeContainer(found);
+const isWeightUnit = (unit: Unit | null) => unit !== null && (GRAMS[unit] !== undefined || isVolume(unit));
+const isWeight = ({ measure }: Found) => measure !== undefined && isWeightUnit(measure.unit);
 const isSpoonOrCup = ({ measure }: Found) =>
   measure !== undefined && (measure.unit === null ? measure.isCup : measure.unit === "el" || measure.unit === "tl");
+
+const NEXT_WORD = /^[) ]*(\p{L}+)/u;
+const WORD_AFTER_AMOUNT = /\|([) ]*)(\p{L}+)/gu;
+/** What is drained is what counts of a can anyway. Without a can, drained lentils are cooked ones. */
+const DRAINED = /(?<!\p{L})(?:abgetropft\p{L}*|drained|escurrid[oa]s?)(?!\p{L})/giu;
+const withoutContainer = (rest: string) =>
+  rest.replace(WORD_AFTER_AMOUNT, (all, between: string, word: string) => (isContainer(word) ? `|${between}` : all)).replace(DRAINED, "");
 
 const ABOUT = String.raw`(?:(?:ca|circa|etwa|about|approx|aprox)\.? ?)?`;
 const START = new RegExp(`^${ABOUT}${AMOUNT}`, "iu");
