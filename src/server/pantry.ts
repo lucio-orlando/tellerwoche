@@ -13,7 +13,7 @@ import { idInput } from "./ids";
 import { changeList } from "./list-change";
 import type { Transaction } from "./session";
 import { type ListMeal, mealsOf } from "./shopping";
-import { knownFoods, type LedgerRow, ledgersOf, lockedStock, readStock, recordChange, voidChange } from "./stock";
+import { gramsInput, knownFoods, type LedgerRow, ledgersOf, lockedStock, readStock, recordChange, voidChange } from "./stock";
 
 // The stock as people see and correct it. What it means and how it is stored is in stock.ts.
 
@@ -129,20 +129,21 @@ async function listedAmong(tx: Transaction, ctx: MemberCtx, changeIds: string[])
   return new Set(items.map(({ id }) => id));
 }
 
-const seenInput = z.number().min(0);
+const amountInput = z.object({ foodId: idInput, grams: gramsInput, seen: z.number().min(0) });
 
 /**
  * Says how much is there. `seen` is the amount that the person had in front of them. If a meal or somebody
  * else has changed it since, it is a `ConflictError`: "that is right" would then confirm something else.
  */
-export async function checkAmount(ctx: MemberCtx, { foodId, grams, seen }: { foodId: string; grams: number; seen: number }): Promise<void> {
-  const id = idInput.parse(foodId);
-  const before = seenInput.parse(seen);
+export async function checkAmount(ctx: MemberCtx, amount: z.input<typeof amountInput>): Promise<void> {
+  const { foodId, grams, seen } = amountInput.parse(amount);
   await changeList(ctx, async (tx) => {
-    const food = (await lockFoods(tx, ctx, [id])).get(id)!;
+    const food = (await lockFoods(tx, ctx, [foodId])).get(foodId)!;
     const stock = await lockedStock(tx, ctx, food, new Date());
-    if (sumGrams([stock.grams, -before]) !== 0) throw new ConflictError();
-    await recordChange(ctx, { reason: "check", foodId: id, grams }, tx);
+    // If it is what they say already, the answer to their first attempt was lost.
+    const isExpected = [seen, grams].some((said) => sumGrams([stock.grams, -said]) === 0);
+    if (!isExpected) throw new ConflictError();
+    await recordChange(ctx, { reason: "check", foodId, grams }, tx);
   });
 }
 

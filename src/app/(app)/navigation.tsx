@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, CookingPot, type LucideIcon, Settings, ShoppingBasket } from "lucide-react";
+import { CalendarDays, CookingPot, type LucideIcon, Refrigerator, Settings, ShoppingBasket } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/client";
@@ -13,6 +13,7 @@ const DESTINATIONS: Destination[] = [
   { href: "/", name: "week", icon: CalendarDays },
   { href: "/einkauf", name: "shopping", icon: ShoppingBasket },
   { href: "/rezepte", name: "recipes", icon: CookingPot },
+  { href: "/vorrat", name: "stock", icon: Refrigerator },
   { href: "/einstellungen", name: "settings", icon: Settings },
 ];
 

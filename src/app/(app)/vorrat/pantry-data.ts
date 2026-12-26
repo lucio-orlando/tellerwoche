@@ -1,0 +1,105 @@
+import { daysOf, todayInZurich } from "@/domain/dates";
+import { displayAmount } from "@/domain/display";
+import type { Section } from "@/domain/food";
+import { sumGrams } from "@/domain/grams";
+import { decimalNumber, wholeNumber } from "@/forms/typed-number";
+import type { I18n } from "@/i18n/client";
+import { fill, formatNumber, plural } from "@/i18n/format";
+import type { Locale } from "@/i18n/locale";
+import type { PantryFood } from "@/server/pantry";
+
+// How the stock is arranged and written. Only types come from the server, so the browser can use all of it.
+
+/** Whether something is there. "unclear" if nobody can tell, "gone" if it is known to be used up. */
+export type Place = "there" | "unclear" | "gone";
+
+/** An amount that nobody can vouch for still counts as there. */
+export function stateOfStock({ tracking, state, grams, isDoubtful }: PantryFood): Place {
+  if (tracking === "simple") return state === null ? "unclear" : state === "out" ? "gone" : "there";
+  if (grams >= 1) return "there";
+  return isDoubtful ? "unclear" : "gone";
+}
+
+export type Group = { section: Section; foods: PantryFood[] };
+type Arrangement = { groups: Group[]; unclear: PantryFood[]; gone: PantryFood[] };
+
+/**
+ * What is there by section, in the order of the shop, and the rest apart. `kept` names the place of foods that
+ * somebody has just changed: they stay there, or the next one would jump under the finger.
+ */
+export function arrange(foods: PantryFood[], sections: Section[], kept: ReadonlyMap<string, Place>): Arrangement {
+  const inOrder = foods.toSorted((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section) || byName(a, b));
+  const places = Map.groupBy(inOrder, (food) => kept.get(food.id) ?? stateOfStock(food));
+  const bySection = Map.groupBy(places.get("there") ?? [], ({ section }) => section);
+  return {
+    groups: [...bySection].map(([section, foods]) => ({ section, foods })),
+    unclear: places.get("unclear") ?? [],
+    gone: places.get("gone") ?? [],
+  };
+}
+
+// The names are German in every language.
+const byName = (a: PantryFood, b: PantryFood) => a.name.localeCompare(b.name, "de");
+
+/** The foods with this in their name, those that begin with it first. */
+export function findKnown(foods: PantryFood[], search: string): PantryFood[] {
+  const wanted = spellingsOf(search.trim());
+  if (search.trim() === "") return [];
+  const placeIn = ({ name }: PantryFood) => {
+    const places = spellingsOf(name).flatMap((spelling) => wanted.map((part) => spelling.indexOf(part)));
+    return Math.min(...places.filter((place) => place >= 0));
+  };
+  return foods
+    .map((food) => ({ food, isStart: placeIn(food) === 0, isFound: placeIn(food) < Infinity }))
+    .filter(({ isFound }) => isFound)
+    .sort((a, b) => Number(b.isStart) - Number(a.isStart) || byName(a.food, b.food))
+    .map(({ food }) => food);
+}
+
+/** "Rüebli" is also typed "rueebli" and "ruebli". */
+function spellingsOf(text: string): string[] {
+  const small = text.toLowerCase();
+  const plain = (letters: string) => letters.normalize("NFD").replace(/\p{M}/gu, "");
+  const written = small.replaceAll("ä", "ae").replaceAll("ö", "oe").replaceAll("ü", "ue");
+  return [...new Set([plain(small), plain(written)])];
+}
+
+/** The stock in a few words, such as "ca. 2 Stück (200 g)" or "Knapp". */
+export function stockText(food: PantryFood, { locale, t }: I18n): string {
+  if (stateOfStock(food) === "unclear") return t.stock.unknown;
+  if (food.tracking === "simple") return t.stock.states[food.state!];
+  const amount = amountText(food.grams, food, { locale, t });
+  return food.isEstimate ? fill(t.stock.about, { amount }) : amount;
+}
+
+export const amountText = (grams: number, { gramsPerPiece }: Pick<PantryFood, "gramsPerPiece">, { locale, t }: I18n) =>
+  displayAmount(grams, gramsPerPiece ? [{ unit: "stueck", grams: gramsPerPiece }] : [], { locale, piece: { one: `{count} ${t.units.stueck.one}`, other: `{count} ${t.units.stueck.other}` } });
+
+/** For the field: nobody weighs to a tenth of a gram, except for yeast. */
+export const writeGrams = (grams: number, locale: Locale): string =>
+  formatNumber(grams, locale, { useGrouping: false, maximumFractionDigits: grams < 10 ? 1 : 0 });
+
+const STEP_GRAMS = 100;
+
+/** The next whole number of pieces, or of 100 g. */
+export function stepAmount(grams: number, direction: 1 | -1, gramsPerPiece: number | null): number {
+  const step = gramsPerPiece ?? STEP_GRAMS;
+  // Rounded a little, as 0.3 divided by 0.1 is less than 3.
+  const steps = sumGrams([grams / step]);
+  const next = direction > 0 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1;
+  return Math.max(0, sumGrams([next * step]));
+}
+
+/** What is typed as a weight. In grams, "1.500" is far more likely 1500 than one and a half. NaN if it is no number. */
+export function readGrams(typed: string): number {
+  const whole = wholeNumber(typed);
+  return (Number.isNaN(whole) ? decimalNumber(typed) : whole) ?? Number.NaN;
+}
+
+/** Why somebody should look at the stock again, or null. */
+export function doubtText({ tracking, grams, isDoubtful, confirmedAt }: PantryFood, { locale, t }: I18n, now = new Date()): string | null {
+  if (!isDoubtful) return null;
+  if (confirmedAt === null) return t.stock.neverChecked;
+  if (tracking === "amount" && grams < 1) return t.stock.overused;
+  return plural(t.stock.unchecked, daysOf(todayInZurich(new Date(confirmedAt)), todayInZurich(now)).length - 1, locale);
+}

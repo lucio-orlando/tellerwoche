@@ -203,6 +203,14 @@ describe("saying how much is there", () => {
     expect(await gramsOf(home, rice)).toBe(500);
   });
 
+  test("goes through again if the answer to the first time was lost", async () => {
+    await check(500);
+    const said = { foodId: rice, grams: 300, seen: 500 };
+    await checkAmount(home, said);
+    await checkAmount(home, said);
+    expect(await gramsOf(home, rice)).toBe(300);
+  });
+
   test("of two people at once, the second learns of the first", async () => {
     await check(500);
     let results: Promise<unknown>[] = [];

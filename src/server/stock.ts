@@ -30,11 +30,11 @@ export type NewChange =
 
 /** Ten tons. The limit only keeps out nonsense, as an item for a thousand servings has to pass. */
 export const MAX_GRAMS = 10_000_000;
-const grams = z.number().min(0).max(MAX_GRAMS);
+export const gramsInput = z.number().min(0).max(MAX_GRAMS);
 const changeInput = z.union([
-  z.strictObject({ reason: z.literal("check"), foodId: idInput, grams }),
+  z.strictObject({ reason: z.literal("check"), foodId: idInput, grams: gramsInput }),
   z.strictObject({ reason: z.literal("check"), foodId: idInput, state: z.enum(STOCK_STATES) }),
-  z.strictObject({ reason: z.enum(["bought", "scan"]), foodId: idInput, grams: grams.positive().nullable() }),
+  z.strictObject({ reason: z.enum(["bought", "scan"]), foodId: idInput, grams: gramsInput.positive().nullable() }),
 ]);
 
 export type TrackedFood = Pick<FoodView, "id" | "section" | "tracking">;
