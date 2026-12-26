@@ -123,10 +123,12 @@ export function LineCard(props: LineCardProps) {
             </div>
           </>
         )}
-        <div className="-mb-2 flex flex-wrap justify-between gap-x-4">
-          {onLater && <TextButton label={t.review.later} onClick={onLater} />}
-          {!isSuggestion && <TextButton label={t.review.remove} onClick={() => setIsRemoving(true)} />}
-        </div>
+        {(onLater || !isSuggestion) && (
+          <div className="-mb-2 flex flex-wrap justify-between gap-x-4">
+            {onLater && <TextButton label={t.review.later} onClick={onLater} />}
+            {!isSuggestion && <TextButton label={t.review.remove} onClick={() => setIsRemoving(true)} />}
+          </div>
+        )}
       </div>
       <ConfirmDialog
         open={isRemoving}

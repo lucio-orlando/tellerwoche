@@ -9,8 +9,8 @@ const SLOW_MS = 10_000;
 /** What happens while a recipe is read, and a word of patience if that takes long. */
 export function Progress({ isRunning, text }: { isRunning: boolean; text: string }) {
   return (
-    // Always there, as screen readers only announce changes inside of it.
-    <div aria-live="polite" className="empty:-mt-5">{isRunning && <Running text={text} />}</div>
+    // Always there, as screen readers only announce changes inside of it. Empty, it takes no gap of the form.
+    <div aria-live="polite" className="empty:absolute">{isRunning && <Running text={text} />}</div>
   );
 }
 
