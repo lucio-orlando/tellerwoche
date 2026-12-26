@@ -39,7 +39,7 @@ export const plannedMeal = pgTable(
     note: text("note"),
     /** What everybody got, kept from the day on which the meal was settled. Without it, it is calculated. */
     snapshot: jsonb("snapshot").$type<MealFigures>(),
-    /** Counts the changes that people make, but not a new split after a change of goals. */
+    /** Counts the changes that people make, but not when a dish is only split again for new goals or leftovers. */
     version: integer("version").notNull().default(1),
     createdAt: time("created_at").notNull().defaultNow(),
   },
