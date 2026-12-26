@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import type { Slot } from "@/domain/meal";
 import { fill } from "@/i18n/format";
@@ -117,6 +117,20 @@ test("without a connection, the recipes can be loaded again", async ({ page }) =
   await sheet(page).getByRole("button", { name: t.plan.tryAgain }).click();
   await expect(sheet(page).getByRole("button", { name: /Kürbissuppe/ })).toBeVisible();
   await expect(sheet(page).getByRole("alert")).toHaveCount(0);
+});
+
+test("recipes that do not come can be loaded again after ten seconds", async ({ page }) => {
+  await open(page);
+  const asked: Route[] = [];
+  await page.route("**/plan/auswahl*", (route) => void asked.push(route));
+  await day(page, "Montag").getByRole("button", { name: fill(t.week.add, { day: "Montag" }) }).click();
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.plan.choicesFailed, { timeout: 12_000 });
+  await sheet(page).getByRole("button", { name: t.plan.tryAgain }).click();
+  // Something happens at once, and not only with the answer.
+  await expect(sheet(page).getByRole("alert")).toHaveCount(0);
+  await expect.poll(() => asked.length).toBe(2);
+  await asked[1]!.continue();
+  await expect(sheet(page).getByRole("button", { name: /Kürbissuppe/ })).toBeVisible();
 });
 
 test("the focus stays on the day when its meal is gone", async ({ page }) => {

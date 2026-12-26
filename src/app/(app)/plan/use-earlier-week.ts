@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { EarlierWeek } from "@/server/take-over";
+import { load } from "./load";
 
 /** "failed" if it could not be loaded, and null if there is no week with meals. */
 type Result = EarlierWeek | "failed" | null;
@@ -11,20 +12,10 @@ export function useEarlierWeek(monday: string, weeksAgo: number | undefined): { 
   const [loaded, setLoaded] = useState<{ wanted: string; result: Result }>();
   useEffect(() => {
     const request = new AbortController();
-    const load = async () => {
-      const search = new URLSearchParams({ woche: monday, ...(weeksAgo && { vor: String(weeksAgo) }) });
-      try {
-        const response = await fetch(`/plan/uebernehmen?${search}`, { signal: request.signal });
-        // Signed out meanwhile, on this device or from another one.
-        if (response.status === 401) return location.assign("/login");
-        if (!response.ok) throw new Error(String(response.status));
-        const { week } = (await response.json()) as { week: EarlierWeek | null };
-        setLoaded({ wanted, result: week });
-      } catch {
-        if (!request.signal.aborted) setLoaded({ wanted, result: "failed" });
-      }
-    };
-    void load();
+    const search = new URLSearchParams({ woche: monday, ...(weeksAgo && { vor: String(weeksAgo) }) });
+    void load<{ week: EarlierWeek | null }>(`/plan/uebernehmen?${search}`, request).then((answer) => {
+      if (answer) setLoaded({ wanted, result: answer === "failed" ? answer : answer.week });
+    });
     return () => request.abort();
   }, [monday, weeksAgo, wanted]);
   return { result: loaded?.wanted === wanted ? loaded.result : undefined, reload: () => setAttempt((count) => count + 1) };

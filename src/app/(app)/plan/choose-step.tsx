@@ -7,6 +7,7 @@ import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { buttonClass, Button } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
+import { LoadingState } from "@/ui/loading-state";
 import { SearchField } from "@/ui/search-field";
 import { SheetBody, SheetFooter, SheetHeader } from "@/ui/sheet";
 import type { LeftoverChoice, RecipeChoice } from "@/server/meal-choices";
@@ -51,6 +52,7 @@ export function ChooseStep({ title, when, people, offers, onWhen, onChoose, onFo
       </SheetHeader>
       <SheetBody>
         <div className="grid gap-5">
+          {!results && <LoadingState />}
           {results && !choices && (
             <div className="grid justify-items-start gap-3">
               <FormMessage tone="error">{t.plan.choicesFailed}</FormMessage>
