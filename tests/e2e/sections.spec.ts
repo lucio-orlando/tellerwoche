@@ -68,6 +68,20 @@ test("the keyboard alone reorders and renames, and the stock follows at once", a
   await expect(page.getByLabel(t.ownFood.section).locator("option").first()).toHaveText("Kühlregal");
 });
 
+for (const [name, height] of [["a phone", 844], ["a low screen", 500]] as const) {
+  test(`on ${name}, no button moves when the bar says that something is not saved`, async ({ page }) => {
+    await arrive(page);
+    await page.setViewportSize({ width: 390, height });
+    await page.getByRole("radio", { name: t.sections.getraenke }).check();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const placeOf = (tool: string) => button(page, tool).evaluate((element) => Math.round(element.getBoundingClientRect().top + (innerHeight < 544 ? scrollY : 0)));
+    const before = [await placeOf(t.shopSections.up), await placeOf(t.actions.save)];
+    await button(page, t.shopSections.up).click();
+    await expect(page.getByText(t.shopSections.unsaved)).toBeVisible();
+    expect([await placeOf(t.shopSections.up), await placeOf(t.actions.save)]).toEqual(before);
+  });
+}
+
 test("a name of one's own stays in every language, and an empty one follows the language", async ({ page, browser }) => {
   await arrive(page);
   await page.getByRole("radio", { name: t.sections.brot }).check();
