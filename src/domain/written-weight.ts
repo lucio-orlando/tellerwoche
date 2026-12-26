@@ -51,12 +51,15 @@ function weighCans(line: ReadLine, { count, each, isSmall, isDrained }: Can, { p
   return { quantity: scaled(count, withoutLiquid(written, usual)), unit: "g", isSure: false, includesLiquid: true };
 }
 
-/** "2 Dosen (Abtropfgewicht 480 g)" weigh that together if one of them usually weighs half of it. */
+/** "3 Dosen (Abtropfgewicht 720 g)" weigh that together if one of them usually weighs a third of it. */
 function weighDrainedCans({ count, written }: NonNullable<ReadLine["drainedCans"]>, { portions, canContent }: Weighable): WrittenWeight | null {
   const usual = usualGrams("dose", portions);
   if (canContent !== "drained" || usual === undefined) return null;
   const grams = gramsOf(written, portions);
-  if (isCloseTo(grams / averageOf(count), usual, DRAINED_TOLERANCE)) return { ...written, isSure: true, includesLiquid: false };
+  if (isCloseTo(grams / averageOf(count), usual, DRAINED_TOLERANCE)) {
+    // The same stands on every single can of the double size.
+    return { ...written, isSure: !isCloseTo(grams, usual * 2, DRAINED_TOLERANCE), includesLiquid: false };
+  }
   if (!isCloseTo(grams, usual, DRAINED_TOLERANCE)) return null;
   return { quantity: scaled(count, grams), unit: "g", isSure: false, includesLiquid: false };
 }

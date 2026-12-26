@@ -39,8 +39,9 @@ test.each<[string, Weighable, string | null]>([
   ["1 Dose (400 g, Abtropfgewicht 240 g)", CHICKPEAS, "240 g"], ["2 Dosen à 400 g (240 g abgetropft)", CHICKPEAS, "480 g"],
   ["1 Dose (800 g, Abtropfgewicht 480 g)", CHICKPEAS, "480 g ?"], ["1 kleine Dose (Abtropfgewicht 130 g)", CHICKPEAS, "130 g ?"],
   ["1 Dose (Abtropfgewicht 240 g)", UNKNOWN, "240 g ?"], ["1 Dose (400 g, Abtropfgewicht 240 g)", TOMATOES, null],
-  // Of several cans, it is the weight of all of them if only that is usual.
-  ["2 Dosen (Abtropfgewicht 480 g)", CHICKPEAS, "480 g"], ["2 Dosen (800 g, Abtropfgewicht 480 g)", CHICKPEAS, "480 g"],
+  // Of several cans, it is the weight of all of them if only that is usual. Of two, it can be that of a big one.
+  ["3 Dosen (Abtropfgewicht 720 g)", CHICKPEAS, "720 g"], ["2 Dosen (Abtropfgewicht 480 g)", CHICKPEAS, "480 g ?"],
+  ["2 grosse Dosen (800 g, Abtropfgewicht 480 g)", CHICKPEAS, "480 g ?"], ["2 Dosen (850 ml, Abtropfgewicht 530 g)", CHICKPEAS, "530 g ?"],
   ["2 Dosen (Abtropfgewicht 240 g)", CHICKPEAS, "480 g ?"], ["2 Dosen (Abtropfgewicht 350 g)", CHICKPEAS, null],
   ["2 Dosen (480 g abgetropft)", CHICKPEAS, null], ["2 kleine Dosen (Abtropfgewicht 240 g)", CHICKPEAS, null],
   ["2 Dosen (Abtropfgewicht 800 g)", TOMATOES, null], ["2 Dosen (Abtropfgewicht 480 g)", UNKNOWN, null],
