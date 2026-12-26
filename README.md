@@ -1,8 +1,67 @@
+<img src="src/app/icon.svg" width="72" alt="">
+
 # Tellerwoche
 
-A self-hosted meal planner for one household, in German, English and Spanish. It runs in Docker on a home server and is meant to be reached over the internet with HTTPS.
+A self-hosted meal planner for one household: plan the week, and the app works out the shopping list, what is left at home and what everybody eats.
 
-This is the guide for whoever runs the server.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/week-wide-dark.webp">
+  <img src="docs/images/week-wide-light.webp" alt="The week from Monday to Sunday as seven columns. Each day has its meals with a picture and, below them, how much of their calorie goal Anna, Beat and Mia reach.">
+</picture>
+
+It runs in Docker on a server at home and is meant to be reached over the internet with HTTPS. The interface speaks German, English and Spanish, and each person chooses. The pictures show the German one.
+
+## What it does
+
+| | | |
+|---|---|---|
+| <img src="docs/images/week.webp" width="240" alt="The week on a phone. Today comes first, with breakfast and dinner, and a bar per person for the calories that are planned."> | <img src="docs/images/portions.webp" width="240" alt="A planned dinner. Anna gets 1 serving, Beat 1.2 and Mia 0.8, each with its calories, and one serving is left over."> | <img src="docs/images/recipe.webp" width="240" alt="A recipe with a picture of the dish and its calories, protein, fat and carbohydrates per serving."> |
+| **Week** | **Portions** | **Recipe** |
+| <img src="docs/images/cooking.webp" width="240" alt="Cooking mode. Step 4 of 5 fills the screen in large type, with buttons for back, ingredients and next."> | <img src="docs/images/shopping.webp" width="240" alt="The shopping list by shop section. Each line says which meal needs it, and how much to buy."> | <img src="docs/images/stock.webp" width="240" alt="The stock at home. Some foods have an amount, others only say whether they are there, low or out."> |
+| **Cooking** | **Shopping list** | **Stock** |
+
+- **The week leads to the shopping list.** The list holds what the planned meals need and the stock does not have. It follows when somebody changes the plan, a recipe or the stock. Two people in the shop see what the other has ticked.
+- **One dish, a portion for each.** Whoever has a calorie goal gets a share that fits it, and everybody can change the shares by hand. The app adds up calories, protein, fat and carbohydrates per person and day. The values come from the Swiss Food Composition Database. Leftovers can be planned as another meal.
+- **Recipes from a link.** The app reads the ingredients and steps of a recipe page and matches each ingredient with a food. What it is not sure about, it asks. Recipes can also be pasted as text or written by hand.
+- **A stock without bookkeeping.** Scan the barcodes of what you bought. Meals take their ingredients off by themselves. Fruit, milk or oil are only "there", "low" or "out", so nobody has to count apples. If an amount is too old to be trusted, the app asks before it makes the next list.
+- **Cooking mode.** One step at a time in large type, with the amounts for the servings you cook, and the screen stays on. At the end it says how many grams go on each plate.
+- **Goals and weight stay private.** The app shows your goals to others only if you allow it, and your weight to nobody, not even an administrator. This has [limits](#an-administrator-cannot-sign-in): an administrator can reset your login, whoever runs the server can read its database, and a hidden calorie goal can be guessed from your portions.
+- **No account with anybody else.** You sign in to your own server. The app has no advertising and no tracking. It asks others only for the recipe pages you import, for barcodes it does not know, and, if you set a key, for [help with recipes from an AI](#ai-for-recipes-optional).
+
+## What it does not do
+
+These are decisions, not gaps to be filled later. The [architecture](docs/architecture.md#decisions-and-their-price) gives the reasons for the main ones.
+
+- **It does not work offline.** In a shop without reception, you cannot open the list. If it is open already, ticks wait and are sent later.
+- **It is not a food diary.** It counts what was planned, and you correct what was different.
+- **It is not exact about the stock.** Amounts are estimates that somebody confirms now and then.
+- **It does not count spices.** Pepper and cinnamon have 0 calories here.
+- **It does not know prices, shops or offers,** and it orders nothing.
+- **It is for one household.** Nobody can register, only follow an invitation.
+- **It gives no advice on health.** It suggests no goals and does not judge a weight.
+
+## Built with
+
+| | Why |
+|---|---|
+| Next.js 16, React 19 | Pages read the database on the server, so there is no separate API to keep in step |
+| TypeScript 7 | Plan, list and stock share their types, and a missing translation does not compile |
+| PostgreSQL 17 | Several phones change the same list at once, which needs real transactions and row locks |
+| Drizzle | Typed queries close to SQL, and migrations as plain SQL files that can be read in a review |
+| Zod | Forms, settings, recipe pages and answers of the AI are all checked before anything uses them |
+| Tailwind CSS, Radix UI | One set of colours and sizes. Radix brings the keyboard and screen reader behaviour of dialogs |
+| Own sign-in with Argon2id and jose | No other service to run or to trust. It has its [price](docs/architecture.md#decisions-and-their-price) |
+| zxing-wasm | Reads barcodes on the phone itself, so the camera picture never leaves it |
+| Claude API, optional | Reads recipe pages that have no structured data. Limited in cost, and off without a key |
+| Vitest, Playwright, axe | Rules, database, whole weeks in a browser, and accessibility |
+
+## Contents
+
+- **Run it:** [What you need](#what-you-need) · [First start](#first-start) · [Reaching the app](#reaching-the-app) · [On the Home Screen](#on-the-home-screen) · [Scanning packages](#scanning-packages) · [AI for recipes](#ai-for-recipes-optional) · [Updating](#updating) · [Backups](#backups) · [After a break-in](#after-a-break-in) · [Limits when signing in](#limits-when-signing-in) · [An administrator cannot sign in](#an-administrator-cannot-sign-in)
+- **Change it:** [Development](#development) · [Architecture](docs/architecture.md) · [Security](SECURITY.md)
+- [License](#license)
+
+The next sections are the guide for whoever runs the server.
 
 ## What you need
 
@@ -399,10 +458,6 @@ Then also replace every other secret that was on the server: SSH keys, the token
 
 Nothing can be called back that somebody has read: names, emails, goals, weights, plans and password hashes, also from every backup they could reach. The app itself cannot open the backups, so somebody who was only in there has seen the current data, and not what was deleted before.
 
-## Development
-
-Outside Docker, set `DATA_DIR` to a writable folder; the default `/data` only exists in the container.
-
 ## Limits when signing in
 
 Guessing passwords and codes has to be slow, without strangers being able to lock out the household. These wrong attempts are possible:
@@ -447,3 +502,134 @@ What the person is told:
 - Their old password no longer works, and all their devices are signed out.
 - After the next sign-in, the app says who created the link and when, until somebody presses "Got it" or changes the password. That can also be the administrator, if they sign in first.
 - For 90 days, the link, the new password and the sign-ins are listed under Settings → Activity, for the person and for all administrators. Nobody can remove them there.
+
+## Development
+
+How the parts work together, and why, is in [docs/architecture.md](docs/architecture.md). Read it before you change the plan, the list or the stock.
+
+### What you need to develop
+
+- Node.js 24 or newer, as in `.nvmrc`.
+- Docker, for the databases. PostgreSQL 17 of your own also works to develop with.
+- For the browser tests, once: `npx playwright install chromium`.
+
+### First start as a developer
+
+1. Get the code, and start a database that keeps its data in a volume:
+
+   ```sh
+   git clone <address of this repository> tellerwoche
+   cd tellerwoche
+   docker run -d --name tellerwoche-dev -e POSTGRES_PASSWORD=dev -p 127.0.0.1:5433:5432 \
+     -v tellerwoche-dev:/var/lib/postgresql/data postgres:17
+   npm ci
+   ```
+
+2. Create the settings and a folder for pictures. Git ignores both.
+
+   ```sh
+   cat > .env <<END
+   DATABASE_URL=postgres://postgres:dev@127.0.0.1:5433/postgres
+   APP_URL=http://localhost:3000
+   DATA_DIR=.data
+   AUTH_SECRET=$(openssl rand -hex 32)
+   SETUP_TOKEN=$(openssl rand -hex 32)
+   END
+   mkdir .data
+   ```
+
+   Outside Docker, `DATA_DIR` has to be set, as the default `/data` only exists in the container.
+
+3. Create the tables, load the foods and start the app:
+
+   ```sh
+   npm run db:prepare
+   npm run dev
+   ```
+
+4. Open `http://localhost:3000/setup` and enter the `SETUP_TOKEN` from `.env` as the setup code. Use exactly this address, as signing in does not work at `127.0.0.1`.
+
+Run `npm run db:prepare` again whenever there are new migrations or foods. It makes no backup first, which a server does. To start over: `docker rm -f tellerwoche-dev && docker volume rm tellerwoche-dev`.
+
+### Tests
+
+| Command | What it checks | Takes about |
+|---|---|---|
+| `npm test` | Types, and the rules in `src/domain` and other code without a database | 15 seconds |
+| `npm run test:int` | Server functions with a real database: households kept apart, locks, sign-in, imports, migrations | 5 minutes |
+| `npm run test:e2e` | Builds the app and uses it in a browser: every screen, a whole week with two phones, accessibility | 50 minutes |
+
+The times are from a laptop with 14 cores that was also busy with other things, with 2 processes for `test:int`. The browser tests run one after the other. GitHub runs all of them for every pull request, and also builds the image and restores a backup with it (`scripts/test-restore.sh`).
+
+- The last two start a throwaway PostgreSQL from `compose.test.yaml` in memory. It stays on for the next run. To stop it: `docker compose -f compose.test.yaml down`.
+- For a single file, add a part of its name: `npm run test:int -- weights`.
+- On a slow or busy computer, use fewer processes: `npm run test:int -- --maxWorkers=2`.
+- For two working copies at the same time, give the second one other ports and another project: `COMPOSE_PROJECT_NAME=tellerwoche-test-2 TEST_DB_PORT=54330 E2E_PORT=3200 npm run test:e2e`. The browser tests also use the port after `E2E_PORT`.
+- No test needs a key or the internet. Recipe pages, Open Food Facts and the AI are played by the tests.
+
+### Where things are
+
+| Folder | |
+|---|---|
+| `src/domain` | The rules: portions, needs, stock, list, dates, units. No database and no React |
+| `src/server` | Everything that reads or writes data. Each function takes the signed-in member first |
+| `src/server/import`, `src/server/ai` | Recipes from a link, and the optional AI |
+| `src/db` | Tables in `schema`, migrations, loading the foods |
+| `src/app` | Pages and server actions. The addresses are German: `plan`, `einkauf`, `rezepte`, `vorrat` |
+| `src/ui`, `src/forms`, `src/client` | Shared components, forms, and hooks for the browser |
+| `src/messages`, `src/i18n` | All texts in three languages, and how they are filled in |
+| `src/proxy.ts` | Runs before every page: renews sessions, refuses foreign forms, sets the content policy |
+| `drizzle` | Migrations as SQL |
+| `data` | The foods that the app ships, and the decisions made by hand about them |
+| `scripts` | Backup and restore, building foods and icons |
+| `tests` | `unit`, `integration`, `e2e`, and `readme` for the pictures above |
+
+### Adding a migration
+
+1. Change the tables in `src/db/schema`.
+2. Run `npm run db:generate -- --name=what_it_does`. It writes an SQL file to `drizzle`. Read it: what it does to existing rows is up to you, and you can add to it by hand.
+3. Run `npm run db:prepare`, then `npm run test:int`.
+
+A table with data of a household needs a `household_id`. Without a known owner, `tests/integration/isolation.test.ts` fails, and also if a new server function is not tried with the data of another household. Never change a migration that others may have run.
+
+### Adding a text
+
+1. Write it in `src/messages/de-CH.ts`, with "ss" and "du". This file also defines which texts there are.
+2. Add it to `en.ts` and `es.ts`. Until then, `npm run typecheck` fails. A unit test compares placeholders such as `{name}`.
+3. Use it with `getI18n()` on the server or `useI18n()` in the browser. `fill` puts in the values, and `plural` chooses between one and several.
+
+### Adding a food
+
+The foods come from the [Swiss Food Composition Database](https://naehrwertdaten.ch/de/downloads/), version 7.1. Its Excel file is not in this repository. Save it as `data/source/swiss-foods-7.1.xlsx`.
+
+1. Decide what is missing:
+   - another word for a food that is there: `data/food-words.json`,
+   - a spice, or a variety with the values of another food: `data/own-foods.json`, with the next free number below 0,
+   - what one piece weighs: `data/portions.json`,
+   - words for it in English and Spanish: `data/translations.json`.
+2. Run `npm run foods:build -- data/source/swiss-foods-7.1.xlsx`. It writes `data/foods.json`, which is never changed by hand.
+3. Run `npx vitest run tests/unit/build-foods.test.ts`. It fails if a word could mean two foods, or if the file was not built again.
+4. Run `npm run db:prepare` to load the foods into your database.
+
+### Taking the pictures again
+
+```sh
+npm run pictures
+```
+
+This builds the app, lets an invented household live in it on a fixed day, and writes all pictures of this page to `docs/images`. The household and its recipes are in `tests/readme/household.ts`. Look at the pictures before you commit them.
+
+### Contributing
+
+- Open an issue before a large change. Report security problems [in private](SECURITY.md) instead.
+- A change comes with a test that fails without it, and all tests above pass.
+- Every text is there in three languages. Code and comments are in English, and a comment says why, not what.
+- New dependencies need a good reason. Versions are exact.
+- Commits are small, with a message such as `fix(list): keep ticked items when the plan changes`.
+
+## License
+
+<!-- OWNER: choose a license, add the file LICENSE and replace this line. -->
+**License: to be decided by the owner.**
+
+The values of the foods come from the Swiss Food Composition Database of the Federal Food Safety and Veterinary Office, and product data from [Open Food Facts](https://openfoodfacts.org) under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
