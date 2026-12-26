@@ -20,10 +20,8 @@ test("leaves out characters that nobody sees", () => {
   expect(readableText("a\u0000b\u200bc\u202ed\u00ad &#7; e")).toBe("abcd e");
 });
 
-test("ends after 40,000 characters, without half a character", () => {
-  expect(readableText(`<p>${"a".repeat(50_000)}`)).toHaveLength(40_000);
-  const text = readableText(`<p>${"a".repeat(39_999)}🍅🍅`);
-  expect(text).toHaveLength(39_999);
+test("leaves nothing out of a long page, so that the AI can tell that it is too long", () => {
+  expect(readableText(`<p>${"a".repeat(50_000)}`)).toHaveLength(50_000);
 });
 
 test("copes with an empty page", () => expect(readableText("")).toBe(""));
@@ -50,7 +48,6 @@ describe("pages made to keep the server busy", () => {
     const text = readableText(html);
     // Generous, for slow machines. With quadratic time, this would take minutes.
     expect(performance.now() - start).toBeLessThan(15_000);
-    expect(text.length).toBeLessThanOrEqual(40_000);
     if (html.endsWith("The end")) expect(text).toBe("The end");
   }, 60_000);
 });

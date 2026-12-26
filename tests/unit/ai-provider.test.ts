@@ -52,7 +52,8 @@ describe("fakeAi, for the tests of what uses the AI", () => {
     const { fakeAi } = await import("@/server/ai/fake");
     const recipe = { title: "Suppe", servings: 4, ingredientLines: ["2 Zwiebeln"], steps: ["Kochen."], imageUrl: null };
     const ai = fakeAi({ recipe, lines: { "2 Zwiebeln": ONION } });
-    expect(await ai.readRecipe("Suppe")).toEqual({ recipe, lines: [{ index: 0, ...ONION }] });
+    expect(await ai.readRecipe("Suppe")).toEqual({ recipe, lines: [{ index: 0, ...ONION }], isCut: false });
+    expect(await fakeAi({ recipe, isCut: true }).readRecipe("Suppe")).toMatchObject({ isCut: true });
   });
 
   test("fails as told", async () => {

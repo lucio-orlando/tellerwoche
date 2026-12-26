@@ -22,7 +22,12 @@ export type SplitLine = {
 };
 
 /** A recipe with the parts of all its lines, in the same order. */
-export type ReadRecipe = { recipe: RawRecipe; lines: SplitLine[] };
+export type ReadRecipe = {
+  recipe: RawRecipe;
+  lines: SplitLine[];
+  /** Whether the text was too long to be read to its end, so that ingredients or steps may be missing. */
+  isCut: boolean;
+};
 
 /**
  * Each call is at most one request, which counts for the member. Both throw an `AiLimitError` if nothing

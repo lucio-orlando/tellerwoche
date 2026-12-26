@@ -4,8 +4,7 @@ import { cut, textLines } from "../import/html";
 import { INGREDIENTS, MAX_TITLE, STEPS } from "../import/json-ld";
 import type { IngredientLine, ReadRecipe, SplitLine } from "./provider";
 
-// The API guarantees these forms, but no lengths and no ranges of numbers. What a person will see
-// is therefore corrected below. Free text never comes last in a list's items, or lists may end early.
+// What the model is asked for. Free text never comes last in a list's items, or lists may end early.
 const parts = {
   quantity: z.object({ min: z.number(), max: z.number() }).nullable(),
   unit: z.enum(UNITS).nullable(),
@@ -14,9 +13,9 @@ const parts = {
   kind: z.enum(["food", "to_taste", "not_food"]),
 };
 
-export const linesAnswer = z.object({ lines: z.array(z.object({ index: z.number(), ...parts })) });
+export const linesForm = z.object({ lines: z.array(z.object({ index: z.number(), ...parts })) });
 
-export const recipeAnswer = z.object({
+export const recipeForm = z.object({
   recipe: z
     .object({
       title: z.string(),
@@ -27,8 +26,29 @@ export const recipeAnswer = z.object({
     .nullable(),
 });
 
-type Parts = Omit<SplitLine, "index">;
+// How the answer is read. It is paid for, so one odd value costs no more than its own line. The API also
+// promises no lengths and no ranges of numbers, which are corrected below.
+const lowerCase = (value: unknown) => (typeof value === "string" ? value.toLowerCase() : value);
+const readParts = z.object({
+  ...parts,
+  unit: z.preprocess(lowerCase, parts.unit),
+  kind: z.preprocess(lowerCase, parts.kind),
+});
 
+export const linesAnswer = z.object({ lines: z.array(z.looseObject({ index: z.number() }).nullable().catch(null)) });
+
+export const recipeAnswer = z.object({
+  recipe: z
+    .object({
+      title: z.string(),
+      servings: z.number().nullable().catch(null),
+      ingredients: z.array(z.looseObject({ line: z.string() }).catch({ line: "" })),
+      steps: z.array(z.string().catch("")),
+    })
+    .nullable(),
+});
+
+const MIN_AMOUNT = 0.001;
 const MAX_AMOUNT = 100_000;
 const MAX_SERVINGS = 999;
 /** A longer one is no name of a food. */
@@ -38,7 +58,7 @@ const MAX_NOTE = 200;
 /** Matches by index alone, so that a line that is missing or given twice never shifts the others. */
 export function toSplitLines(asked: IngredientLine[], { lines }: z.infer<typeof linesAnswer>): SplitLine[] {
   return asked.map(({ index }) => {
-    const [answer, ...others] = lines.filter((line) => line.index === index);
+    const [answer, ...others] = lines.filter((line) => line?.index === index);
     return answer && others.length === 0 ? split(index, answer) : unsplit(index);
   });
 }
@@ -53,7 +73,7 @@ export const unsplit = (index: number): SplitLine => ({
 });
 
 /** Null without a title or ingredients, like a page's structured data. */
-export function toRecipe({ recipe }: z.infer<typeof recipeAnswer>): ReadRecipe | null {
+export function toRecipe({ recipe }: z.infer<typeof recipeAnswer>): Omit<ReadRecipe, "isCut"> | null {
   if (!recipe) return null;
   const title = tidy(recipe.title, MAX_TITLE);
   const ingredients = recipe.ingredients
@@ -74,12 +94,16 @@ export function toRecipe({ recipe }: z.infer<typeof recipeAnswer>): ReadRecipe |
   };
 }
 
-function split(index: number, { quantity, unit, foodName, note, kind }: Parts): SplitLine {
-  const name = tidy(foodName ?? "", MAX_NAME + 1).replaceAll("ß", "ss");
+function split(index: number, answer: object): SplitLine {
+  const { data } = readParts.safeParse(answer);
+  if (!data) return unsplit(index);
+  const { quantity, unit, foodName, note, kind } = data;
+  const name = tidy(foodName ?? "", MAX_NAME + 1).replaceAll("ß", "ss").replaceAll("ẞ", "SS");
+  const hasAmount = kind !== "to_taste";
   return {
     index,
-    quantity: quantity && toQuantity(quantity),
-    unit,
+    quantity: hasAmount && quantity ? toQuantity(quantity) : null,
+    unit: hasAmount ? unit : null,
     foodName: name.length <= MAX_NAME ? name || null : null,
     note: tidy(note ?? "", MAX_NOTE) || null,
     kind,
@@ -88,7 +112,7 @@ function split(index: number, { quantity, unit, foodName, note, kind }: Parts): 
 
 function toQuantity({ min, max }: NonNullable<Quantity>): Quantity {
   const [low, high] = [Math.min(min, max), Math.max(min, max)];
-  return low > 0 && high <= MAX_AMOUNT ? { min: low, max: high } : null;
+  return low >= MIN_AMOUNT && high <= MAX_AMOUNT ? { min: low, max: high } : null;
 }
 
 const isBetween = (min: number, value: number, max: number) => value >= min && value <= max;
