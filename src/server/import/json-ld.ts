@@ -21,10 +21,10 @@ const MAX_BLOCK_LENGTH = 1_000_000;
 const MAX_DEPTH = 10;
 const MAX_VALUES = 50_000;
 const MAX_RECIPES = 5;
-const MAX_TITLE = 200;
 const MAX_URL = 2048;
-const INGREDIENTS = { lines: 200, length: 500 };
-const STEPS = { lines: 100, length: 2000 };
+export const MAX_TITLE = 200;
+export const INGREDIENTS = { lines: 200, length: 500 };
+export const STEPS = { lines: 100, length: 2000 };
 const PART: Limits = { strings: 200, characters: 100_000 };
 
 /**
