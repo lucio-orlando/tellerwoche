@@ -50,7 +50,7 @@ export async function splitAgain(tx: Transaction, householdId: string, personId:
  * Takes a person out of all meals that are still to come. Dishes are split again, also those that were split by
  * hand, and less is cooked where there was one serving for everybody. A meal that was only for this person
  * goes, unless something of it was to be left over. What is over today counts as cooked from now on, as it does
- * tomorrow anyway: it was eaten with them.
+ * tomorrow anyway: it was eaten with them. A dish that is cooked already, also one for a later day, keeps its table.
  */
 export async function leaveMeals(tx: Transaction, ctx: MemberCtx, personId: string): Promise<void> {
   const now = new Date();
