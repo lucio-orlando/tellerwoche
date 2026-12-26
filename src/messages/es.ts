@@ -70,7 +70,7 @@ export const es: Messages = {
     title: "IA para recetas",
     on: "Activada",
     off: "Desactivada",
-    text: "La IA lee las recetas que importas y reconoce la cantidad y el alimento de cada ingrediente. Para ello se envía el texto de la página de la receta a Anthropic, la empresa que ofrece la IA, pero nunca los nombres del hogar, los planes ni los objetivos.",
+    text: "La IA lee las recetas que importas y reconoce la cantidad y el alimento de cada ingrediente. Para ello se envía a Anthropic, la empresa que ofrece la IA, el texto de la página de la receta, o el que pegas tú y los ingredientes que escribes, pero nunca los nombres del hogar, los planes ni los objetivos.",
     onText: {
       one: "Cada persona puede usarla {count} vez al día.",
       other: "Cada persona puede usarla hasta {count} veces al día.",

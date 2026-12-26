@@ -231,9 +231,7 @@ describe("a page without recipe data", () => {
   });
 
   test("says so if it was too long to be read to its end", async () => {
-    const ai = fakeAi({ recipe, lines: LINES });
-    const cut = { ...ai, readRecipe: async (text: string) => ({ ...(await ai.readRecipe(text))!, isCut: true }) };
-    expect(await importPage(cut)).toEqual({ recipeId: expect.any(String), isCut: true });
+    expect(await importPage(fakeAi({ recipe, lines: LINES, isCut: true }))).toEqual({ recipeId: expect.any(String), isCut: true });
   });
 
   test("fails with the reason if the AI finds no recipe or cannot be asked", async () => {

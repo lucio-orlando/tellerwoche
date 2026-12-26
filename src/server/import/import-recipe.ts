@@ -175,9 +175,7 @@ async function storeRead(
   // The AI has read the lines together with the recipe, so there is nothing left to ask.
   const known: KnownParts = new Map(read.lines.map((line, index) => [index, line]));
   const result = await store(ctx, { ...read.recipe, servingsText: null, sourceUrl }, tools, known);
-  // Not part of `ReadRecipe` on every branch yet.
-  const isCut = "isCut" in read && read.isCut === true;
-  return "recipeId" in result && isCut ? { ...result, isCut } : result;
+  return "recipeId" in result && read.isCut ? { ...result, isCut: true } : result;
 }
 
 type Fields = Omit<NewRecipe, "imageId"> & { ingredientLines: string[]; imageUrl: string | null };

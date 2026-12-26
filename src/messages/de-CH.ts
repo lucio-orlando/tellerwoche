@@ -74,7 +74,7 @@ export const deCH = {
     title: "KI für Rezepte",
     on: "Eingeschaltet",
     off: "Ausgeschaltet",
-    text: "Die KI liest importierte Rezepte und erkennt bei jeder Zutat Menge und Lebensmittel. Dafür geht der Text der Rezeptseite an Anthropic, den Anbieter der KI, aber nie Namen aus dem Haushalt, Pläne oder Ziele.",
+    text: "Die KI liest importierte Rezepte und erkennt bei jeder Zutat Menge und Lebensmittel. Dafür geht der Text der Rezeptseite oder was du selbst einfügst oder als Zutaten aufschreibst an Anthropic, den Anbieter der KI, aber nie Namen aus dem Haushalt, Pläne oder Ziele.",
     onText: {
       one: "Jede Person kann sie {count}-mal am Tag nutzen.",
       other: "Jede Person kann sie bis zu {count}-mal am Tag nutzen.",

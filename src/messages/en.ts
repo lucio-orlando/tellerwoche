@@ -70,7 +70,7 @@ export const en: Messages = {
     title: "AI for recipes",
     on: "On",
     off: "Off",
-    text: "AI reads the recipes you import and recognises the amount and the food in each ingredient. The text of the recipe page is sent to Anthropic, the company behind the AI, but never the names of your household, plans or goals.",
+    text: "AI reads the recipes you import and recognises the amount and the food in each ingredient. The text of the recipe page, or the text you paste and the ingredients you write yourself, is sent to Anthropic, the company behind the AI, but never the names of your household, plans or goals.",
     onText: {
       one: "Each person can use it {count} time a day.",
       other: "Each person can use it up to {count} times a day.",
