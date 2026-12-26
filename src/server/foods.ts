@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/db/client";
@@ -27,6 +27,9 @@ export type FoodView = {
 
 /** "confirmed" by the household, "exact" for the very same food, "fuzzy" for a person to check. */
 export type Match = { foodId: string; confidence: "confirmed" | "exact" | "fuzzy" } | null;
+
+/** The database, or the transaction that a change is part of. */
+type Executor = Pick<typeof db, "select" | "insert">;
 
 /** Below this, two spellings have too little in common. */
 const MIN_SIMILARITY = 0.45;
@@ -153,10 +156,15 @@ async function similarMatch(ctx: MemberCtx, name: string): Promise<Match> {
 }
 
 /** Remembers what a wording in recipes means to this household. */
-export async function confirmFoodName(ctx: MemberCtx, wording: string, foodId: string): Promise<void> {
+export async function confirmFoodName(
+  ctx: MemberCtx,
+  wording: string,
+  foodId: string,
+  executor: Executor = db,
+): Promise<void> {
   const known = z.string().max(MAX_WORDING_LENGTH).transform(wordingOf).pipe(z.string().min(1)).parse(wording);
-  const id = await visibleFood(ctx, foodId);
-  await db
+  const id = await visibleFood(ctx, foodId, executor);
+  await executor
     .insert(foodName)
     .values({ householdId: ctx.householdId, wording: known, foodId: id })
     .onConflictDoUpdate({ target: [foodName.householdId, foodName.wording], set: { foodId: id } });
@@ -203,18 +211,45 @@ export async function updateFoodPrefs(
 /** What the units of a food weigh. The household's own weights replace the shared ones. */
 export async function getPortions(ctx: MemberCtx, foodId: string): Promise<Portion[]> {
   const id = await visibleFood(ctx, foodId);
-  const portions = await db
-    .select({ unit: foodPortion.unit, grams: foodPortion.grams })
-    .from(foodPortion)
-    .where(and(eq(foodPortion.foodId, id), visibleTo(ctx, foodPortion.householdId)))
-    .orderBy(sql`${foodPortion.householdId} nulls first`, foodPortion.unit);
-  return [...new Map(portions.map((portion) => [portion.unit, portion])).values()];
+  return (await portionsOf(ctx, [id])).get(id) ?? [];
 }
 
-export async function savePortion(ctx: MemberCtx, foodId: string, unit: Unit, grams: number): Promise<void> {
+/** A food with what is needed to weigh it. */
+export type WeighedFood = FoodView & { portions: Portion[] };
+
+/** The foods with these IDs that the household can see, by ID. */
+export async function getFoods(ctx: MemberCtx, ids: string[]): Promise<Map<string, WeighedFood>> {
+  if (ids.length === 0) return new Map();
+  const [foods, portions] = await Promise.all([
+    foodViews(ctx).where(and(inArray(food.id, ids), visibleTo(ctx, food.householdId))),
+    portionsOf(ctx, ids),
+  ]);
+  return new Map(foods.map((view) => [view.id, { ...view, portions: portions.get(view.id) ?? [] }]));
+}
+
+async function portionsOf(ctx: MemberCtx, foodIds: string[]): Promise<Map<string, Portion[]>> {
+  const rows = await db
+    .select({ foodId: foodPortion.foodId, unit: foodPortion.unit, grams: foodPortion.grams })
+    .from(foodPortion)
+    .where(and(inArray(foodPortion.foodId, foodIds), visibleTo(ctx, foodPortion.householdId)))
+    .orderBy(sql`${foodPortion.householdId} nulls first`, foodPortion.unit);
+  const byFood = new Map<string, Map<Unit, Portion>>();
+  for (const { foodId, ...portion } of rows) {
+    byFood.set(foodId, (byFood.get(foodId) ?? new Map()).set(portion.unit, portion));
+  }
+  return new Map([...byFood].map(([id, portions]) => [id, [...portions.values()]]));
+}
+
+export async function savePortion(
+  ctx: MemberCtx,
+  foodId: string,
+  unit: Unit,
+  grams: number,
+  executor: Executor = db,
+): Promise<void> {
   const portion = perMillilitre(portionInput.parse({ unit, grams }));
-  const id = await visibleFood(ctx, foodId);
-  await db
+  const id = await visibleFood(ctx, foodId, executor);
+  await executor
     .insert(foodPortion)
     .values({ householdId: ctx.householdId, foodId: id, ...portion })
     .onConflictDoUpdate({
@@ -229,9 +264,9 @@ function perMillilitre({ unit, grams }: Portion): Portion {
 }
 
 /** The ID, if the household can see this food. */
-async function visibleFood(ctx: MemberCtx, foodId: string): Promise<string> {
+export async function visibleFood(ctx: MemberCtx, foodId: string, executor: Executor = db): Promise<string> {
   const id = idInput.parse(foodId);
-  const [found] = await db
+  const [found] = await executor
     .select({ id: food.id })
     .from(food)
     .where(and(eq(food.id, id), visibleTo(ctx, food.householdId)));

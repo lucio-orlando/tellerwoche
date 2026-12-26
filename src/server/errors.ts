@@ -11,6 +11,13 @@ export class NotFoundError extends Error {
   }
 }
 
+/** Somebody else has changed it since it was opened. Nothing was overwritten. */
+export class ConflictError extends Error {
+  constructor() {
+    super("Changed meanwhile");
+  }
+}
+
 /** The code is wrong or was used before. */
 export class InvalidCodeError extends Error {
   constructor() {

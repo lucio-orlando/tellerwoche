@@ -1,0 +1,76 @@
+import { sql } from "drizzle-orm";
+import { boolean, check, doublePrecision, index, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { UNITS } from "../../domain/units";
+import { time } from "./columns";
+import { food } from "./foods";
+import { image } from "./images";
+import { household } from "./people";
+
+const householdId = () =>
+  uuid("household_id")
+    .notNull()
+    .references(() => household.id, { onDelete: "cascade" });
+
+export const recipe = pgTable(
+  "recipe",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: householdId(),
+    title: text("title").notNull(),
+    /** All amounts are for this many. Empty until somebody answers, as a wrong number is worse than none. */
+    servings: integer("servings"),
+    /** How the website itself puts it, such as "1 Kuchen". */
+    servingsText: text("servings_text"),
+    steps: text("steps").array().notNull(),
+    sourceUrl: text("source_url"),
+    imageId: uuid("image_id").references(() => image.id, { onDelete: "set null" }),
+    /** Counts the changes of title, servings and steps. Every ingredient has a version of its own. */
+    version: integer("version").notNull().default(1),
+    /** Archived recipes stay for the meals that use them, but are no longer offered. */
+    archivedAt: time("archived_at"),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index().on(table.householdId),
+    index().on(table.imageId),
+    check("recipe_servings", sql`${table.servings} > 0`),
+  ],
+);
+
+export const INGREDIENT_STATUSES = ["ok", "to_taste", "ignored", "unresolved"] as const;
+
+export const recipeIngredient = pgTable(
+  "recipe_ingredient",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: householdId(),
+    recipeId: uuid("recipe_id")
+      .notNull()
+      .references(() => recipe.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    /** As the recipe has it. Everything below is what the app or a person makes of it. */
+    originalLine: text("original_line").notNull(),
+    /** The amount as given, never converted or rounded. A single amount has the same number twice. */
+    quantityMin: doublePrecision("quantity_min"),
+    quantityMax: doublePrecision("quantity_max"),
+    unit: text("unit", { enum: UNITS }),
+    /** What the line calls the food. An answer is remembered for this word. */
+    foodWord: text("food_word"),
+    foodId: uuid("food_id").references(() => food.id, { onDelete: "set null" }),
+    note: text("note"),
+    status: text("status", { enum: INGREDIENT_STATUSES }).notNull(),
+    /** Only suggested, and not yet accepted by a person. */
+    uncertain: boolean("uncertain").notNull().default(false),
+    /** When a person last answered or wrote this line. The app itself no longer touches it then. */
+    editedAt: time("edited_at"),
+    version: integer("version").notNull().default(1),
+  },
+  (table) => [
+    index().on(table.recipeId, table.position),
+    // To find what was answered for the same line in another recipe.
+    index().on(table.householdId, table.originalLine),
+    index().on(table.foodId),
+    check("recipe_ingredient_quantity", sql`(${table.quantityMin} is null) = (${table.quantityMax} is null)`),
+    check("recipe_ingredient_food", sql`${table.status} <> 'ignored' or ${table.foodId} is null`),
+  ],
+);

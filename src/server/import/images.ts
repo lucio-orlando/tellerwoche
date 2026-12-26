@@ -42,6 +42,16 @@ export async function saveImage(ctx: MemberCtx, input: Buffer): Promise<string> 
   return id;
 }
 
+/** For a picture that nothing refers to, for example because its recipe could not be saved. */
+export async function removeImage(ctx: MemberCtx, id: string): Promise<void> {
+  const [removed] = await db
+    .delete(image)
+    .where(and(eq(image.id, idInput.parse(id)), eq(image.householdId, ctx.householdId)))
+    .returning({ id: image.id });
+  if (!removed) throw new NotFoundError();
+  await rm(fileOf(removed.id), { force: true });
+}
+
 /** The picture as WebP. */
 export async function loadImage(ctx: MemberCtx, id: string): Promise<Buffer<ArrayBuffer>> {
   const [found] = await db
