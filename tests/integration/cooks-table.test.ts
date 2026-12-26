@@ -127,15 +127,15 @@ describe("what a household has answered", () => {
 
   test("a confirmed food is still only suggested where the line calls it differently", async () => {
     await answered("1 dl Rahm", [1, "dl", "Rahm"]);
-    await answered("1 Knoblauch", [1, null, "Knoblauch"]);
+    await answered("1 Rande", [1, null, "Rande"]);
     expect(await next("2 dl Soja Cuisine", [2, "dl", "Rahm"])).toBe("2 dl Vollrahm, ask");
-    expect(await next("2 cloves garlic", [2, "zehe", "Knoblauch"])).toBe("2 zehe Knoblauch, ask");
+    expect(await next("2 beetroots", [2, null, "Rande"])).toBe("2 Rande, ask");
   });
 
   test("a word in another language is certain once it is confirmed itself", async () => {
-    await answered("2 cloves garlic, minced", [2, "zehe", "Knoblauch"]);
-    expect(await next("4 garlic cloves", [4, "stueck", "Knoblauch"])).toBe("4 zehe Knoblauch, sure");
-    expect(await next("4 dientes de ajo", [4, "zehe", "Knoblauch"])).toBe("4 zehe Knoblauch, ask");
+    await answered("2 beetroots, peeled", [2, null, "Rande"]);
+    expect(await next("4 large beetroots", [4, "stueck", "Rande"])).toBe("4 Rande, sure");
+    expect(await next("4 remolachas", [4, null, "Rande"])).toBe("4 Rande, ask");
   });
 
   test("what comes from a can is remembered apart from the same word without one", async () => {

@@ -17,19 +17,24 @@ export type Piece = {
   basis?: "whole" | "drained";
 };
 
+/** Common English and Spanish words for a food. `suggest` holds those that can mean another one. See data/translations.json. */
+export type Translation = { food: number; source: string; en?: string[]; es?: string[]; suggest?: string[] };
+
 export function convertFoods(
   rows: Cell[][],
   sourceDecisions: Decisions,
   pieces: Piece[],
   own: OwnFoods = NO_OWN_FOODS,
+  translations: Translation[] = [],
 ): { data: FoodData; skipped: Skipped[] } {
   const { foods: sourceFoods, skipped } = readSource(rows);
   assertKnown(sourceFoods, [
     ...Object.entries(sourceDecisions).map(([id, { source }]) => ({ id: Number(id), source })),
     ...own.varieties.map(({ like, source }) => ({ id: like, source })),
   ]);
-  const { foods, decisions } = addOwnFoods(sourceFoods, sourceDecisions, own);
-  assertKnown(foods, pieces.map(({ food, source }) => ({ id: food, source })));
+  const { foods, decisions: germanDecisions } = addOwnFoods(sourceFoods, sourceDecisions, own);
+  assertKnown(foods, [...pieces, ...translations].map(({ food, source }) => ({ id: food, source })));
+  const decisions = translated(germanDecisions, translations);
   const originOf = new Map(own.varieties.map(({ id, source }) => [id, source]));
   const names = displayNames(foods, decisions);
   const canned = new Set(pieces.filter(({ unit }) => unit === "dose").map(({ food }) => food));
@@ -49,6 +54,15 @@ export function convertFoods(
     };
   });
   return { data: { source: FOOD_SOURCE, foods: seeds }, skipped };
+}
+
+function translated(decisions: Decisions, translations: Translation[]): Decisions {
+  const all = { ...decisions };
+  for (const { food, source, en = [], es = [], suggest = [] } of translations) {
+    const known = all[food] ?? { source };
+    all[food] = { ...known, same: [...(known.same ?? []), ...en, ...es], suggest: [...(known.suggest ?? []), ...suggest] };
+  }
+  return all;
 }
 
 /** One line per food, so that a new version of the source can be compared with the old one. */

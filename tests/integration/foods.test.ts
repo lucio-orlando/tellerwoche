@@ -193,6 +193,11 @@ describe("searching", () => {
     await expect(searchFoods(home, "milch", 1000)).rejects.toThrow(ZodError);
   });
 
+  test.each([["flour", "Mehl"], ["onion", "Zwiebel"], ["harina", "Mehl"], ["ceboll", "Zwiebel"], ["cheese", "Hart- und Halbhartkäse"]])(
+    "%s finds %s, although the foods have German names",
+    async (query, name) => expect((await searchFoods(home, query))[0]!.name).toBe(name),
+  );
+
   test("signs of search patterns find nothing by themselves", async () => {
     for (const query of ["", " ", "%", "_", "%%%", "\\"]) expect(await searchFoods(home, query)).toEqual([]);
   });

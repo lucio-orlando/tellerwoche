@@ -449,7 +449,7 @@ export const es: Messages = {
     accept: "Correcto",
     change: "Cambiar",
     food: "Alimento",
-    foodHint: "Escribe unas letras y elige de la lista. Los alimentos tienen nombres en alemán.",
+    foodHint: "Escribe unas letras y elige de la lista. Los alimentos tienen nombres en alemán, pero también los encuentras con palabras comunes en español.",
     foodKcal: "{amount} kcal por 100 g",
     noFood: "No hay nada parecido. Prueba con otra palabra o añade un alimento propio.",
     searchFailed: "La búsqueda no funciona ahora mismo. Vuelve a escribir.",

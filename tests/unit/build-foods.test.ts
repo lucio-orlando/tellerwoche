@@ -6,7 +6,7 @@ import { candidatesOf, termOf } from "@/domain/food-words";
 import { type Line, sumLines } from "@/domain/nutrition";
 import { toGrams, type Unit } from "@/domain/units";
 import { isDrainedWeight } from "@/domain/written-weight";
-import { convertFoods, type Piece, print } from "../../scripts/foods/convert";
+import { convertFoods, type Piece, print, type Translation } from "../../scripts/foods/convert";
 import type { OwnFoods } from "../../scripts/foods/own-foods";
 import type { Cell } from "../../scripts/foods/read-source";
 import type { Decision, Decisions } from "../../scripts/foods/words";
@@ -201,6 +201,17 @@ test("what is sold in cans is the same with the word for it, and so is what coun
   expect(Object.keys(lentils!.terms).filter((term) => term.includes("konserve"))).toEqual([]);
 });
 
+test("translations are added to the other words of a food, also of our own ones", () => {
+  const rows = sheet({ id: 1, name: "Zwiebel, roh" });
+  const own = { spices: [{ id: -1, name: "Pfeffer", same: ["Pfefferkorn"] }], varieties: [] };
+  const onion: Translation = { food: 1, source: "Zwiebel, roh", en: ["onion"], es: ["cebolla"], suggest: ["scallion"] };
+  const translations: Translation[] = [onion, { food: -1, source: "Pfeffer", es: ["pimienta"] }];
+  const [food, spice] = convertFoods(rows, { 1: { source: "Zwiebel, roh", same: ["Bölle"] } }, [], own, translations).data.foods;
+  expect(food!.terms).toMatchObject({ zwiebel: "same", bölle: "same", onion: "same", cebolla: "same", scallion: "suggest" });
+  expect(spice!.terms).toMatchObject({ pfefferkorn: "same", pimienta: "same" });
+  expect(() => convertFoods(rows, {}, [], own, [{ ...onion, source: "Lauch, roh" }])).toThrow('Not in the source: 1 "Lauch, roh"');
+});
+
 describe("a synonym that was decided differently in another form", () => {
   const convertDecided = (synonyms: string, word: string) =>
     convertFoods(
@@ -296,7 +307,9 @@ describe("the data that the app ships", () => {
   });
 
   test("holds everything decided by hand, so that nobody forgets to build it again", async () => {
-    const [words, pieces, own] = await Promise.all(["food-words", "portions", "own-foods"].map(readData));
+    const [words, pieces, own, translations] = await Promise.all(
+      ["food-words", "portions", "own-foods", "translations"].map(readData),
+    );
     const foods = new Map(data.foods.map((food) => [food.id, food]));
     const uses = { same: "same", suggest: "suggest", search: "search" } as const;
     const decisions = [
@@ -313,6 +326,10 @@ describe("the data that the app ships", () => {
           expect(food.terms[termOf(word)], `${word} for ${food.name}`).toBe(use);
         }
       }
+    }
+    for (const { food, en = [], es = [], suggest = [] } of translations as Translation[]) {
+      for (const word of [...en, ...es]) expect(foods.get(food)!.terms[termOf(word)], word).toBe("same");
+      for (const word of suggest) expect(foods.get(food)!.terms[termOf(word)], word).toBe("suggest");
     }
     for (const { food, unit, grams, basis } of pieces as Piece[]) {
       expect(foods.get(food)!.portions).toContainEqual({ unit, grams });
@@ -413,6 +430,15 @@ describe("the data that the app ships", () => {
     ["Barbecuesauce", "= Barbecue Grillsauce"], ["Barbecue-Sauce", "= Barbecue Grillsauce"],
     ["Weggli", "? Butterweggli"], ["Brötchen", "? Semmeli"], ["Limette", "? Zitrone"],
     ["veganes Hack", "= Gehacktes, vegan aus Soja-oder Erbsenprotein"], ["Mandelmus", "? Mandel"], ["Cannelloni", "? Teigwaren"],
+    // English and Spanish, where one word means one food. All else needs a look.
+    ["garlic", "= Knoblauch"], ["onions", "= Zwiebel"], ["flour", "= Mehl"], ["butter", "= Butter"], ["milk", "= Milch"],
+    ["eggs", "= Ei"], ["egg whites", "= Eiweiss"], ["potatoes", "= Kartoffel"], ["olive oil", "= Olivenöl"],
+    ["bay leaves", "= Lorbeerblatt"], ["ground black pepper", "= Pfeffer"], ["lentils", "= Linsen"],
+    ["ajo", "= Knoblauch"], ["cebollas", "= Zwiebel"], ["harina", "= Mehl"], ["huevos", "= Ei"], ["azúcar", "= Zucker"],
+    ["azucar", "= Zucker"], ["aceite de oliva", "= Olivenöl"], ["pechugas de pollo", "= Pouletbrust"], ["pan rallado", "= Paniermehl"],
+    ["cream", "? Vollrahm"], ["peppers", "? Peperoni, rot"], ["pepper", "? Pfeffer"], ["cheese", "? Hart- und Halbhartkäse"],
+    ["chickpeas", "? Kichererbsen, gekocht"], ["yeast", "? Hefe"], ["nata", "? Vollrahm"], ["limón", "? Zitrone"],
+    ["almond milk", "? Milch"], ["garlic powder", "? Knoblauch"], ["rice vinegar", "? Essig"],
     ["Amaretto", null], ["Meerrettich", null], ["Bambussprossen", null],
     // The source only has it cooked, with half the calories of what is bought.
     ["Couscous", null], ["Bulgur", null],
