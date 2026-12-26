@@ -30,7 +30,7 @@ const sentMeal = sentJson(MAX_LENGTH).pipe(
   z.looseObject({
     id: z.string().optional(),
     version: z.number().optional(),
-    // Of a new one, see `saveNewMeal`.
+    // Only a meal that is planned for the first time has these two, see `saveNewMeal`.
     newId: z.string().optional(),
     isAgain: z.boolean().optional(),
     gramsByPerson: z.record(z.string(), z.string()).optional(),

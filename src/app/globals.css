@@ -170,7 +170,6 @@
   }
 }
 
-/* Padding of at least the given step that also clears the notch and the home bar. */
 /* A phone on its side is too low for anything that stays in sight. */
 @custom-variant screen-high (@media (min-height: 30rem));
 
@@ -187,6 +186,7 @@
   }
 }
 
+/* Padding of at least the given step that also clears the notch and the home bar. */
 @utility pt-safe-* {
   padding-top: max(--spacing(--value(integer)), env(safe-area-inset-top));
 }
