@@ -124,6 +124,7 @@ test("what the app is not sure about looks right", async ({ browser }) => {
     await expect(page.getByRole("heading", { name: LEEK_PIE.title, level: 1 })).toBeVisible();
     await check("recipe-note");
     await page.goto(`/rezepte/${id}/pruefen`);
+    await expect(page.getByRole("heading", { name: t.review.servingsTitle })).toBeVisible();
     await expect(page.getByLabel(t.recipeForm.servings)).toHaveValue("6");
     await check("review-servings-guess");
     await page.getByRole("button", { name: t.actions.save }).click();
@@ -144,6 +145,7 @@ test("what the app is not sure about looks right", async ({ browser }) => {
     await check("recipe-empty");
     await page.goto("/rezepte/neu/selbst");
     await page.getByLabel(t.recipeForm.title).fill("Fladen");
+    await page.getByLabel(t.recipeForm.ingredients).fill("400 g Mehl");
     await page.context().setOffline(true);
     await page.getByRole("button", { name: t.recipeForm.submit }).click();
     await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.noConnection);
