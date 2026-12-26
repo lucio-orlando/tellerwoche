@@ -53,7 +53,7 @@ import {
   type AnyFunction, type Call, call, expectCovered, expectOutcome, outcomeOf, readRows, rowsOutside, serverFunctions, textOf, titled,
 } from "./isolation-checks";
 import { grams, newHousehold } from "./plan-helpers";
-import { newCode } from "./scan-helpers";
+import { newCode, scanPackage } from "./scan-helpers";
 
 vi.mock("next/headers", () => import("./next-headers"));
 vi.mock("next/cache", () => ({ refresh: () => {} }));
@@ -568,6 +568,13 @@ test("a foreign ID that got into an own recipe by mistake shows nothing of what 
 test("every reading answers the same once there is no other household any more", async () => {
   vi.setSystemTime(new Date());
   const newcomer = await newHousehold("Neu");
+  // The tests before have changed much about the food that both have. The last package is theirs.
+  for (const [{ anna }, packageGrams] of [[own, 500], [foreign, 900]] as const) {
+    await stock.setTracking(anna, rice, "amount");
+    await foods.updateFoodPrefs(anna, rice, { regular: true });
+    await scanPackage(anna, rice, packageGrams);
+  }
+  await stock.recordChange(own.anna, { reason: "check", foodId: rice, grams: 0 });
   const remove = (home: Home) => db.delete(household).where(eq(household.id, home.householdId));
   const [ofOwn, ofNewcomer] = [await readEverything(own.anna, own), await readEverything(newcomer, foreign)];
   await remove(foreign);

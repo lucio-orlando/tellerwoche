@@ -22,6 +22,7 @@ import { hashPassword } from "@/server/password";
 import { saveMeal } from "@/server/plan";
 import { createRecipe } from "@/server/recipes";
 import { saveSections } from "@/server/sections";
+import { recordChange } from "@/server/stock";
 import { picture } from "../pictures";
 import { from, PASSWORD, signIn, startDatabase, tokenOf } from "./auth-helpers";
 import { Browser } from "./browser";
@@ -123,6 +124,8 @@ export async function newHome(word: string, { rice, riceGrams, goals }: { rice: 
   const [salts] = await db.select().from(product).where(eq(product.code, code));
   const scan = await scanPackage(ctx, lentils, 400);
   const riceScan = await scanPackage(ctx, rice, riceGrams);
+  // Once an earlier purchase is taken back, this one is all that is sure.
+  await recordChange(ctx, { reason: "bought", foodId: rice, grams: 100 });
   await db.insert(product).values({ householdId, code: COMMON.barcode, name: `Dose ${word}`, foodId: lentils });
   const changes = await ledgerOf(ctx);
   const sections = SECTIONS.map((section) => ({ section, label: null as string | null }));
@@ -153,7 +156,7 @@ export async function newHome(word: string, { rice, riceGrams, goals }: { rice: 
     list, closedList, item, manualItem,
     product: salts!, scan, sections: renamed,
     change: changes.find(({ reason }) => reason === "scan")!.id,
-    riceScan, riceChange: changes.findLast(({ foodId }) => foodId === rice)!.id,
+    riceScan, riceChange: changes.find(({ foodId, reason }) => foodId === rice && reason === "bought")!.id,
   };
 }
 
