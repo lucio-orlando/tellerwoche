@@ -94,7 +94,7 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
       )}
       {given?.error && (
         <p role="alert" className="font-medium text-danger">
-          {t.shopping.notSaved}
+          {given.error === "unconfirmed" ? t.errors.unconfirmed : t.shopping.notSaved}
         </p>
       )}
     </li>

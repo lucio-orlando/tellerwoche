@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { isPossibleEnd } from "@/domain/list-days";
+import { LateNote } from "@/forms/late-note";
 import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
@@ -40,8 +41,9 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
   const [chosen, setChosen] = useState(endDate);
   const [isLoading, startLoading] = useTransition();
   const [carryOver, setCarryOver] = useState(true);
-  const [state, run, isCreating] = useAction(createListAction, {});
+  const [state, run, isCreating, isListLate] = useAction(createListAction, {});
   const [isWaiting, setIsWaiting] = useState(false);
+  const [areAnswersLate, setAreAnswersLate] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const isToldOfAmount = useRef(false);
   const { shown, answers, answer, allSaved } = useAnswers(questions);
@@ -57,14 +59,16 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
     // A field that still has the focus has not sent its amount yet.
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
     setIsWaiting(true);
-    const isComplete = await allSaved();
+    setAreAnswersLate(false);
+    const result = await allSaved();
     setIsWaiting(false);
+    setAreAnswersLate(result === "late");
     const unclear = list.current?.querySelector<HTMLElement>("[aria-invalid=true]");
     // Told once, and does not stand in the way a second time, like an answer that could not be saved.
     if (unclear && !isToldOfAmount.current) {
       isToldOfAmount.current = true;
       unclear.focus();
-    } else if (isComplete) run({ endDate: chosen, carryOver: carryOver ? "yes" : "", replaces: replaces ?? "" });
+    } else if (result === "saved") run({ endDate: chosen, carryOver: carryOver ? "yes" : "", replaces: replaces ?? "" });
     else list.current?.querySelector("[role=alert]")?.scrollIntoView({ block: "center" });
   };
 
@@ -103,6 +107,7 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
         <PendingButton pending={isBusy} onClick={create}>
           {isBusy ? texts.pending : texts.submit}
         </PendingButton>
+        <LateNote isLate={isListLate || areAnswersLate} about="press" />
       </div>
     </div>
   );

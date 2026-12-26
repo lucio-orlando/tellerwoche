@@ -489,11 +489,11 @@ test.describe("before a new list", () => {
     await page.goto("/einkauf/check");
     await page.context().setOffline(true);
     await say(page, "Lauch", t.newList.enough);
-    await expect(alert(page)).toHaveText(texts.notSaved);
+    await expect(alert(page)).toHaveText(t.errors.unconfirmed);
     await expect(page.getByRole("group", { name: "Lauch" }).getByRole("button", { pressed: true })).toHaveCount(0);
     await page.context().setOffline(false);
     await page.getByRole("button", { name: t.newList.submit }).click();
-    await expect(alert(page)).toHaveText(texts.notSaved);
+    await expect(alert(page)).toHaveText(t.errors.unconfirmed);
     await page.getByRole("button", { name: t.newList.submit }).click();
     await expect(page).toHaveURL("/einkauf");
     await expect(line(page, "Lauch")).toBeVisible();

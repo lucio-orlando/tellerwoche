@@ -477,6 +477,36 @@ test("what is counted in pieces is bought in whole ones", async ({ page }) => {
   await expect(line(page, "Lauch")).toHaveCount(1);
 });
 
+test("before a new list, a request without an answer is told, and does not stand in the way", async ({ page }) => {
+  await page.goto("/einkauf/check");
+  let isHanging = true;
+  await page.route("**/einkauf/check**", posts(async (route) => {
+    // Those that hang get neither an answer nor an error.
+    if (!isHanging) await route.continue();
+  }));
+  const submit = page.getByRole("button", { name: t.newList.submit });
+  const late = page.getByText(t.late.press);
+  for (const name of ["Lauch", "Kürbis", "Broccoli"]) {
+    await page.getByRole("group", { name, exact: true }).getByRole("button", { name: t.newList.none, exact: true }).click();
+  }
+  await submit.click();
+  await expect(alert(page)).toHaveText(t.errors.unconfirmed, { timeout: 13_000 });
+  // Not only once all three have waited.
+  await expect(submit).toBeVisible({ timeout: 2000 });
+  await picture(page, "new-list-no-answer");
+
+  // The answers stand in nobody's way, and the list gets no answer either.
+  await submit.click();
+  await expect(submit).toHaveCount(0);
+  await expect(late).toBeVisible({ timeout: 13_000 });
+  await expect(submit).toBeVisible();
+  await picture(page, "new-list-late");
+  isHanging = false;
+  await submit.click();
+  await expect(page).toHaveURL("/einkauf");
+  await expect(line(page, "Lauch")).toBeVisible();
+});
+
 test("an amount that was cleared is asked for before the list is made", async ({ page }) => {
   await page.goto("/einkauf/check");
   const answer = (name: string) => page.getByRole("group", { name: "Kartoffel", exact: true }).getByRole("button", { name, exact: true });
