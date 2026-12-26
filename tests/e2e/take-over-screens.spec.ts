@@ -40,8 +40,15 @@ test("taking over a week looks right", async ({ browser }) => {
     await expect(sheet(page)).toHaveCount(0);
     await page.waitForLoadState("networkidle");
     await check("take-over-done");
+    // The offer stays while a meal is changed, below what is said about that.
+    await page.locator("[data-week]").getByRole("button", { name: /Kürbissuppe/ }).click();
+    await sheet(page).getByRole("button", { name: t.plan.cookMore }).click();
+    await sheet(page).getByRole("button", { name: t.actions.save }).click();
+    await expect(sheet(page)).toHaveCount(0);
+    await check("take-over-done-and-changed");
     await page.getByRole("button", { name: t.takeOver.undo }).click();
     await expect(page.getByText(t.takeOver.undone)).toBeVisible();
+    await db`delete from planned_meal where date >= ${monday}`;
 
     // Something is planned already, a recipe is archived, and somebody leaves out the dish that a leftover is from.
     await fondue();

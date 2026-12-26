@@ -1,5 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import sharp from "sharp";
 import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
+import { MAX_TAKEN } from "@/domain/taking-over";
 import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
 import { saveMeal } from "@/server/plan";
@@ -209,20 +211,125 @@ test("undoing it leaves what somebody has changed since, and says so", async ({ 
   await expect(day(page, "Montag").getByRole("button", { name: /Fondue bei Oma/ })).toBeVisible();
 });
 
-test("the offer to undo it stays with its week, until something else is planned", async ({ page }) => {
-  await note(thisMonday, "Fondue");
+test("the offer to undo it stays while meals are looked at and changed", async ({ page }) => {
+  await planWeek(kitchen, recipes, thisMonday);
   await openSheet(page);
   await submit(page).click();
   await expect(undo(page)).toBeVisible();
+  // Only a look.
+  await day(page, "Montag").getByRole("button", { name: /Kürbissuppe/ }).click();
+  await expect(sheet(page).getByRole("button", { name: t.actions.save })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(undo(page)).toBeVisible();
+  // The sheet for another week, too. Whoever closes that is back where they were.
+  await opener(page).click();
+  await expect(sheet(page).getByRole("checkbox").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(opener(page)).toBeFocused();
+  // A change, which stays.
+  await day(page, "Montag").getByRole("button", { name: /Kürbissuppe/ }).click();
+  await sheet(page).getByRole("button", { name: t.plan.cookMore }).click();
+  await sheet(page).getByRole("button", { name: t.actions.save }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(undo(page)).toBeInViewport({ ratio: 1 });
+  await undo(page).click();
+  await expect(page.getByText(`${t.takeOver.undone} ${fill(t.takeOver.kept.one, { count: 1 })}`)).toBeVisible();
+  await expect(mealsIn(page)).toHaveCount(1);
+});
+
+test("the offer to undo it ends when somebody closes it, takes over more or leaves the week", async ({ page }) => {
+  await note(thisMonday, "Fondue");
+  await note(addDays(thisMonday, 1), "Raclette");
+  const take = async (count: number) => {
+    await submit(page).click();
+    await expect(page.getByText(count === 1 ? "1 Mahlzeit übernommen" : `${count} Mahlzeiten übernommen`)).toBeVisible();
+  };
+  await openSheet(page);
+  await box(page, "Raclette").uncheck();
+  await take(1);
+  await opener(page).click();
+  await take(1);
+  // Of the second time only.
+  await expect(undo(page)).toBeFocused();
+  await undo(page).click();
+  await expect(mealsIn(page)).toHaveCount(1);
+  await expect(day(page, "Montag").getByRole("button", { name: /Fondue/ })).toBeVisible();
+
+  await opener(page).click();
+  await take(1);
+  await page.getByRole("button", { name: t.actions.close }).click();
+  await expect(undo(page)).toHaveCount(0);
+
+  await page.goto(`/?woche=${addDays(monday, 7)}`);
+  await opener(page).click();
+  await take(2);
   await page.getByRole("link", { name: t.week.forward }).click();
   await expect(undo(page)).toHaveCount(0);
   await page.getByRole("link", { name: t.week.back }).click();
-  await expect(undo(page)).toBeVisible();
-  await day(page, "Dienstag").getByRole("button", { name: fill(t.week.add, { day: "Dienstag" }) }).click();
-  await page.keyboard.press("Escape");
-  await expect(sheet(page)).toHaveCount(0);
+  await expect(mealsIn(page)).toHaveCount(2);
   await expect(undo(page)).toHaveCount(0);
 });
+
+test("a tick for a place with something planned does not count for what comes there later", async ({ page }) => {
+  await note(thisMonday, "Raclette");
+  await note(monday, "Fondue bei Oma");
+  await openSheet(page);
+  await box(page, "Raclette").check();
+  await note(monday, "Fondue bei Opa");
+  await submit(page).click();
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.takeOverChanged);
+  await expect(box(page, "Raclette")).not.toBeChecked();
+  expect(await countPlanned()).toBe(2);
+});
+
+test("a week that does not come can be tried again after ten seconds", async ({ page }) => {
+  await note(thisMonday, "Fondue");
+  await page.goto(weekUrl);
+  await page.route("**/plan/uebernehmen*", () => {});
+  await opener(page).click();
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.takeOver.failed, { timeout: 12_000 });
+  await page.unroute("**/plan/uebernehmen*");
+  await sheet(page).getByRole("button", { name: t.plan.tryAgain }).click();
+  await expect(box(page, "Fondue")).toBeChecked();
+});
+
+test("more meals than can be taken over at once are refused before anything is sent", async ({ page }) => {
+  await note(thisMonday, "Fondue");
+  await db`
+    insert into planned_meal (id, household_id, date, slot, type, note)
+    select gen_random_uuid(), household_id, date, slot, type, note from planned_meal, generate_series(1, ${MAX_TAKEN}) where date = ${thisMonday}`;
+  await openSheet(page);
+  await submit(page).click();
+  await expect(sheet(page).getByRole("alert")).toHaveText("Höchstens 150 Mahlzeiten auf einmal. Nimm ein paar weg.");
+  expect(await countPlanned()).toBe(0);
+});
+
+for (const look of [{ colorScheme: "light" }, { colorScheme: "dark" }, { colorScheme: "light", forcedColors: "active" }, { colorScheme: "dark", forcedColors: "active" }] as const) {
+  test(`a box that cannot be ticked looks different from an empty one: ${Object.values(look).join(", ")}`, async ({ page }) => {
+    await planWeek(kitchen, recipes, thisMonday);
+    await page.emulateMedia(look);
+    await openSheet(page);
+    const curry = (name: string) => sheet(page).getByRole("region", { name }).getByRole("checkbox", { name: /Pouletcurry/ });
+    await curry("Dienstag").uncheck();
+    await expect(curry("Mittwoch")).toBeDisabled();
+    await box(page, /Lauchwähe/).focus();
+    const [empty, disabled] = [await pixelsOf(curry("Dienstag")), await pixelsOf(curry("Mittwoch"))];
+    const isOther = empty.map((light, i) => (Math.max(light, disabled[i]!) + 0.05) / (Math.min(light, disabled[i]!) + 0.05) >= 2);
+    expect(isOther.filter(Boolean).length / isOther.length).toBeGreaterThan(0.1);
+  });
+}
+
+/** How light each point of it is, from 0 to 1. */
+async function pixelsOf(element: Locator): Promise<number[]> {
+  const { data, info } = await sharp(await element.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const linear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return Array.from({ length: info.width * info.height }, (_, i) => {
+    const [red, green, blue] = [0, 1, 2].map((channel) => linear(data[i * info.channels + channel]! / 255)) as [number, number, number];
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  });
+}
 
 for (const width of [390, 1280]) {
   test(`everything works with the keyboard alone at ${width} pixels`, async ({ page }) => {
