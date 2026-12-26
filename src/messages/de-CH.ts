@@ -235,7 +235,7 @@ export const deCH = {
       otherPerson: "Jetzt ist jemand anderes angemeldet.",
       unsaved: { one: "{count} Änderung ist noch nicht gespeichert.", other: "{count} Änderungen sind noch nicht gespeichert." },
       /** Where large text leaves little room */
-      unsavedShort: "{count} nicht gespeichert.",
+      unsavedShort: "{count} ungespeichert.",
       keepOpen: "Lass die App offen, dann geht es von selbst weiter.",
       old: "Die Liste ist vielleicht nicht auf dem neusten Stand.",
       retry: "Jetzt versuchen",
