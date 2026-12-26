@@ -6,7 +6,7 @@ import { dateOf } from "../plan/week-data";
 import { amountText } from "./pantry-data";
 
 /** What has happened to the stock of a food, and how to take it back. Whatever cannot be taken back says why. */
-export function LastChanges({ food, onUndo }: { food: PantryDetails; onUndo: (changeId: string) => void }) {
+export function LastChanges({ food, isBusy, onUndo }: { food: PantryDetails; isBusy: boolean; onUndo: (changeId: string) => void }) {
   const i18n = useI18n();
   const { t } = i18n;
   const { changes } = food;
@@ -38,8 +38,9 @@ export function LastChanges({ food, onUndo }: { food: PantryDetails; onUndo: (ch
                 <button
                   type="button"
                   aria-label={fill(t.stock.undoOf, { change: `${what}, ${when}` })}
+                  aria-disabled={isBusy || undefined}
                   onClick={() => onUndo(change.id!)}
-                  className="min-h-11 rounded-control font-semibold text-enamel underline underline-offset-4"
+                  className="min-h-11 rounded-control font-semibold text-enamel underline underline-offset-4 aria-disabled:opacity-60"
                 >
                   {t.stock.undo}
                 </button>

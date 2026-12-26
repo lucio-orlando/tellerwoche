@@ -6,7 +6,7 @@ import type { MealInput } from "@/server/meal-input";
 import { setMealStatus } from "@/server/meal-status";
 import { saveMeal } from "@/server/plan";
 import { getStock, recordChange } from "@/server/stock";
-import { member } from "./app";
+import { APP_URL, member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
 import { fillPantry, markRegulars } from "./pantry";
@@ -232,7 +232,31 @@ test.describe("on a bad connection", () => {
     await expect.poll(async () => (await stockOf("Milch")).state).toBe("out");
   });
 
-  test("an amount whose answer is lost can be saved again", async ({ page }) => {
+  test("in the sheet, too, every press shows at once and none gets lost", async ({ page }) => {
+    await fillPantry(kitchen.ctx);
+    await arrive(page);
+    await open(page, "Milch");
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/vorrat", async (route) => {
+      await held;
+      await route.continue();
+    });
+    const pressed = (name: string) => expect(sheet(page).getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await press(page, "Leer");
+    await pressed("Leer");
+    await press(page, "Da");
+    await pressed("Da");
+    await sheet(page).getByRole("switch").click();
+    await expect(sheet(page).getByRole("switch")).toBeChecked();
+    release();
+    await expect(sheet(page).locator("[aria-busy]")).toHaveAttribute("aria-busy", "false");
+    await pressed("Da");
+    await expect(sheet(page).getByRole("switch")).toBeChecked();
+    expect((await stockOf("Milch")).state).toBe("have");
+  });
+
+  test("an amount whose answer can be saved again", async ({ page }) => {
     await check("Reis", 500);
     await arrive(page);
     await open(page, "Reis");
@@ -296,6 +320,19 @@ test.describe("on a bad connection", () => {
     await search(page).fill("Milch");
     await expect(page).toHaveURL("/login");
   });
+});
+
+test("what the browser asks for in between is only for the household", async ({ page, playwright }) => {
+  await check("Reis", 500);
+  const rice = await foodNamed("Reis");
+  const stranger = await playwright.request.newContext({ baseURL: APP_URL });
+  for (const path of [`/vorrat/${rice}`, "/vorrat/suche?suche=Reis"]) expect((await stranger.get(path)).status(), path).toBe(401);
+  await stranger.dispose();
+  await arrive(page);
+  expect((await page.request.get(`/vorrat/${rice}`)).status()).toBe(200);
+  for (const [path, status] of [["/vorrat/reis", 404], [`/vorrat/${crypto.randomUUID()}`, 404], ["/vorrat/suche", 400], [`/vorrat/suche?suche=${"x".repeat(201)}`, 400]] as const) {
+    expect((await page.request.get(path)).status(), path).toBe(status);
+  }
 });
 
 test("a member can do all of it with the keyboard alone", async ({ page }) => {

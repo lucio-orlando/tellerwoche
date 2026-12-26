@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, startTransition, useEffect, useOptimistic, useRef, useState } from "react";
 import { type Tracking, TRACKINGS } from "@/domain/food";
 import { useAction } from "@/forms/use-action";
 import { type I18n, useI18n } from "@/i18n/client";
@@ -57,10 +57,16 @@ function FoodStep({ opened, onSaved }: { opened: Opened; onSaved: FoodSheetProps
     if (act === "amount" && next.details && !next.error) onSaved(next.details);
     return next;
   }, {});
-  const act = (kind: Act, fields: Record<string, string>) => {
-    if (isBusy) return;
+  // What somebody has just pressed, until the server has answered.
+  const [said, setSaid] = useOptimistic<Partial<PantryFood>>({});
+  const act = (kind: Act, fields: Record<string, string>, says: Partial<PantryFood> = {}) => {
+    // Another press on a state or a switch corrects the one before. These two must not happen twice.
+    if (isBusy && (kind === "amount" || kind === "undo")) return;
     setDoing(kind);
-    run({ act: kind, food: opened.id, ...fields });
+    startTransition(() => {
+      setSaid((before) => ({ ...before, ...says }));
+      run({ act: kind, food: opened.id, ...fields });
+    });
   };
   useSheetLock(isBusy);
 
@@ -99,20 +105,25 @@ function FoodStep({ opened, onSaved }: { opened: Opened; onSaved: FoodSheetProps
                   onType={(next) => !isBusy && setTyped(next)}
                 />
               ) : (
-                <StateButtons food={food.name} state={food.state} isDoubtful={food.isDoubtful} onPress={(state) => act("state", { state })} />
+                <StateButtons
+                  food={food.name}
+                  state={said.state ?? food.state}
+                  isDoubtful={!said.state && food.isDoubtful}
+                  onPress={(state) => act("state", { state }, { state })}
+                />
               )}
               <div className="grid gap-5 border-t-2 border-ground pt-5">
                 <Switch
                   label={t.stock.regular}
                   hint={t.stock.regularHint}
-                  checked={food.regular}
-                  onCheckedChange={(regular) => act("regular", { regular: regular ? "yes" : "" })}
+                  checked={said.regular ?? food.regular}
+                  onCheckedChange={(regular) => act("regular", { regular: regular ? "yes" : "" }, { regular })}
                 />
-                <TrackingField food={food} onChoose={(tracking) => act("tracking", { tracking })} />
+                <TrackingField food={food} chosen={said.tracking ?? food.tracking} onChoose={(tracking) => act("tracking", { tracking }, { tracking })} />
               </div>
             </>
           )}
-          {details && <LastChanges food={details} onUndo={(change) => act("undo", { change })} />}
+          {details && <LastChanges food={details} isBusy={isBusy} onUndo={(change) => act("undo", { change })} />}
           {isFailed && (
             <div className="grid justify-items-start gap-3">
               <FormMessage tone="error">{t.stock.changesFailed}</FormMessage>
@@ -171,13 +182,13 @@ function Answer({ answer }: { answer: FoodState }) {
 }
 
 /** How the food is counted. A press counts at once, but asks first if an amount would be lost. */
-function TrackingField({ food, onChoose }: { food: PantryFood; onChoose: (tracking: Tracking) => void }) {
+function TrackingField({ food, chosen, onChoose }: { food: PantryFood; chosen: Tracking; onChoose: (tracking: Tracking) => void }) {
   const i18n = useI18n();
   const { t } = i18n;
   const [isAsking, setIsAsking] = useState(false);
   const press = (tracking: Tracking) => {
-    if (tracking === food.tracking) return;
-    if (food.grams >= 1) setIsAsking(true);
+    if (tracking === chosen) return;
+    if (tracking === "simple" && food.grams >= 1) setIsAsking(true);
     else onChoose(tracking);
   };
   return (
@@ -188,7 +199,7 @@ function TrackingField({ food, onChoose }: { food: PantryFood; onChoose: (tracki
           <button
             key={tracking}
             type="button"
-            aria-pressed={tracking === food.tracking}
+            aria-pressed={tracking === chosen}
             onClick={() => press(tracking)}
             className="min-h-11 rounded-control border-2 border-outline px-2 py-1 text-sm font-semibold [font-stretch:88%] hover:bg-enamel-soft aria-pressed:border-enamel aria-pressed:bg-enamel-soft"
           >
@@ -196,7 +207,7 @@ function TrackingField({ food, onChoose }: { food: PantryFood; onChoose: (tracki
           </button>
         ))}
       </div>
-      <p className="text-sm text-muted">{t.stock.trackingHints[food.tracking]}</p>
+      <p className="text-sm text-muted">{t.stock.trackingHints[chosen]}</p>
       <ConfirmDialog
         open={isAsking}
         onOpenChange={setIsAsking}

@@ -200,7 +200,7 @@ After `docker compose down`, the next `docker compose up -d` creates a new netwo
 Tellerwoche can be put on the Home Screen of a phone, where it opens like an app of its own:
 
 - iPhone, in Safari: Share, then "Add to Home Screen".
-- Android, in Chrome: the menu, then "Add to Home screen" or "Install". Chrome only offers to install it over https.
+- Android, in Chrome: the menu, then "Add to Home screen" or "Install".
 
 It still needs a connection to your server.
 
