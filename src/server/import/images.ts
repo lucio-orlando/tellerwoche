@@ -66,7 +66,10 @@ export function toWebp(input: Buffer): Promise<Buffer> {
   });
 }
 
-/** Runs convert-image.ts, without the settings of the app, which contain its secrets. */
+/**
+ * Runs convert-image.ts. It needs none of the app's settings, so it gets none, but they are not safe
+ * from it: a picture that takes over sharp could still read them, as both run as the same user.
+ */
 function convert(input: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     // The build copies this file and sharp, see next.config.ts.
@@ -79,10 +82,12 @@ function convert(input: Buffer): Promise<Buffer> {
       maxBuffer: MAX_RESULT_BYTES,
     } as const;
     const child = execFile(process.execPath, [program], options, (error, result) => {
-      if (!error) resolve(result);
-      // Ended from outside: it took too long, or too much memory.
-      else if (error.code === REFUSED || error.signal) reject(new InvalidImageError());
-      else reject(error);
+      if (!error) return resolve(result);
+      // Also shows limits of the server that are too low for any picture.
+      if (error.signal) console.error("Converting ended by", error.signal, error.killed ? "after a timeout" : "");
+      // SIGKILL means that it took too long, or that the system ran out of memory.
+      const isPictureToBlame = error.code === REFUSED || error.signal === "SIGKILL";
+      reject(isPictureToBlame ? new InvalidImageError() : error);
     });
     // If it ends early, the rest of the picture finds nobody. The reason arrives above.
     child.stdin!.on("error", () => {});

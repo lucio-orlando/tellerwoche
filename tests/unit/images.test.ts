@@ -1,4 +1,7 @@
 import { execFile, type ExecFileOptions } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import sharp, { type Sharp } from "sharp";
 import { describe, expect, test, vi } from "vitest";
 import { InvalidImageError, toWebp } from "@/server/import/images";
@@ -106,6 +109,36 @@ test("a missing program is a fault of ours, not of the picture", async () => {
   const cwd = vi.spyOn(process, "cwd").mockReturnValue("/nowhere");
   await expect(toWebp(await picture().png().toBuffer())).rejects.not.toBeInstanceOf(InvalidImageError);
   cwd.mockRestore();
+});
+
+describe("a program that is ended from outside", () => {
+  /** Lets the app find another program, which ends itself. */
+  async function endedBy(signal: NodeJS.Signals) {
+    const root = await mkdtemp(join(tmpdir(), "tellerwoche-"));
+    await mkdir(join(root, "src/server/import"), { recursive: true });
+    await writeFile(join(root, "src/server/import/convert-image.ts"), `process.kill(process.pid, "${signal}");`);
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(root);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = await toWebp(await picture().png().toBuffer()).catch((reason: unknown) => reason);
+    const logged = log.mock.calls.flat().join(" ");
+    cwd.mockRestore();
+    log.mockRestore();
+    await rm(root, { recursive: true });
+    return { error, logged };
+  }
+
+  test("by SIGKILL took too much time or memory for the picture", async () => {
+    const { error, logged } = await endedBy("SIGKILL");
+    expect(error).toBeInstanceOf(InvalidImageError);
+    expect(logged).toContain("SIGKILL");
+  });
+
+  test("by any other signal is a fault of ours", async () => {
+    const { error, logged } = await endedBy("SIGTERM");
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(InvalidImageError);
+    expect(logged).toContain("SIGTERM");
+  });
 });
 
 test("converts one at a time and refuses when too many wait", async () => {

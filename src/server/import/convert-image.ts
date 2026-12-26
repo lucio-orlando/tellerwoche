@@ -1,6 +1,7 @@
 // A program of its own, which images.ts starts for every picture: file in, WebP out. Unpacked
-// pictures fill hundreds of megabytes, and much of that would stay with the app for good. Also,
-// the parts of sharp that read files of strangers never see the app's memory and settings.
+// pictures fill hundreds of megabytes, and much of that would stay with the app for good. If one
+// crashes sharp, the app keeps running. This is no protection against a picture that takes over
+// sharp: this program runs as the same user, who can read the app's settings and all pictures.
 // Node.js runs this file as it is, without the bundler, so it can import nothing of the app.
 import { writeFileSync } from "node:fs";
 import { buffer } from "node:stream/consumers";
