@@ -8,6 +8,7 @@ import { whenConfirmed } from "./confirmation";
 import type { MemberCtx } from "./ctx";
 import { ForbiddenError, NotFoundError } from "./errors";
 import { idInput } from "./ids";
+import { splitAgain } from "./meal-shares";
 import { recordEvent } from "./security-events";
 import { endSessions, type Transaction } from "./session";
 import { TWO_FACTOR_OFF, TwoFactorStateError } from "./two-factor";
@@ -77,6 +78,8 @@ export async function removeLogin(ctx: MemberCtx, userId: string): Promise<void>
     await voidLinks(tx, links.all);
     // Sessions go with it. The link to the person becomes empty.
     await tx.delete(user).where(eq(user.id, userId));
+    // The shares would still tell what the goals were.
+    if (!goalsVisible) await splitAgain(tx, ctx.householdId, id);
     await recordEvent(tx, "login_removed", { personId: id, actorId: ctx.personId });
   });
 }
