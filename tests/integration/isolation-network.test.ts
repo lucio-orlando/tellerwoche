@@ -6,6 +6,7 @@ import * as foodSearch from "@/app/(app)/rezepte/lebensmittel/route";
 import * as pantryFood from "@/app/(app)/vorrat/[id]/route";
 import * as pantrySearch from "@/app/(app)/vorrat/suche/route";
 import * as oneScan from "@/app/api/scan/[id]/route";
+import * as scansNow from "@/app/api/scan/now/route";
 import * as scan from "@/app/api/scan/route";
 import * as list from "@/app/api/shopping/route";
 import * as thumbnail from "@/app/bilder/[id]/klein/route";
@@ -82,13 +83,13 @@ const isGone = containing(200, '"result":"rejected","reason":"gone"');
 /** What is in a package, as the scan screen sends it. */
 const contents = (foodId: string, barcode = newCode()) => ({ barcode, name: null, grams: 300, food: { id: foodId } });
 /** Scans can wait until somebody else has signed in, and must not count as theirs. Everything else about them is right. */
-const scansOf = (whose: string, page: () => string): Call[] => {
-  const headers = () => ({ [PERSON_HEADER]: page() });
+const scansOf = (whose: string, headers: () => Record<string, string>): Call[] => {
   const refused = answered(409, null);
   return [
     call(scan.POST, `/api/scan, as ${whose}`, (f) => f(send({ opId: crypto.randomUUID(), barcode: COMMON.barcode }, headers())), refused),
     call(oneScan.PUT, `/api/scan/[id], as ${whose}`, (f) => f(send(contents(own.lentils), headers()), at(crypto.randomUUID())), refused),
     call(oneScan.DELETE, `/api/scan/[id], as ${whose}`, (f) => f(get("/", headers()), at(own.scan)), refused),
+    call(scansNow.POST, `/api/scan/now, as ${whose}`, (f) => f(send({ opIds: [own.scan], foodIds: [own.lentils] }, headers())), refused),
   ];
 };
 
@@ -128,6 +129,12 @@ const ROUTES: Call[] = [
     list.POST, "/api/shopping, their list",
     (f) => f(send({ ...change(), kind: "add_manual", itemId: crypto.randomUUID(), listId: foreign.list, text: "X" }, asPerson(own))), isGone,
   ),
+  // Before the next ones, which book an own package with the ID of theirs.
+  call(
+    scansNow.POST, "/api/scan/now, their scans and foods",
+    (f) => f(send({ opIds: [foreign.scan, foreign.riceScan], foodIds: [foreign.lentils, foreign.salt] }, asPerson(own))),
+    answered(200, { counting: [], openFoods: [], stocks: [] }),
+  ),
   call(
     scan.POST, "/api/scan, their barcode and scan",
     (f) => f(send({ opId: foreign.scan, barcode: foreign.product.code }, asPerson(own))), containing(200, '"result":"unknown"'),
@@ -145,8 +152,9 @@ const ROUTES: Call[] = [
     { status: 200, body: expect.objectContaining({ result: "booked", product: { id: expect.any(String), name: "Berglinsen Quitte" } }) },
   ),
   call(oneScan.DELETE, "/api/scan/[id], their scan", (f) => f(query("food", rice, asPerson(own)), at(foreign.riceScan)), answered(404, { error: "notFound" })),
-  ...scansOf("their person", () => foreign.anna.personId),
-  ...scansOf("Beat", () => own.beat.personId),
+  ...scansOf("their person", () => asPerson(foreign)),
+  ...scansOf("Beat", () => ({ [PERSON_HEADER]: own.beat.personId })),
+  ...scansOf("nobody", () => ({})),
   call(oneScan.DELETE, "/api/scan/[id], own scan, their food", (f) => f(query("food", foreign.lentils, asPerson(own)), at(own.scan)), answered(404, { error: "notFound" })),
 ];
 

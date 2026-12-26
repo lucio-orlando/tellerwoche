@@ -236,6 +236,10 @@ const STOCK: Call[] = [
   part(purchases.takeOutScans, "their scan", (f, tx) => f(tx, own.anna, tracked(foreign.lentils), [foreign.scan]), nothing),
   part(purchases.closePurchases, "their food", (f, tx) => f(tx, own.anna, foreign.lentils), nothing),
   call(purchases.takeBackScan, "their scan", (f) => f(own.anna, foreign.scan)),
+  call(
+    purchases.scansNow, "their scans and foods",
+    (f) => f(own.anna, { opIds: [foreign.scan, foreign.riceScan], foodIds: [foreign.lentils, foreign.salt] }), { counting: [], changedFoods: [], openFoods: [] },
+  ),
   call(quickCheck.answerQuickCheck, "their food", (f) => f(own.anna, foreign.lentils, { kind: "none" })),
   // The barcode is on every package in the shop, so only what they have made of it is theirs.
   call(products.handleScan, "their barcode and scan", (f) => f(own.anna, { opId: foreign.scan, barcode: foreign.product.code }), { result: "unknown", code: anything }),
@@ -410,6 +414,7 @@ const READINGS: Reading[] = [
   reading(stock.ledgersOf, (f, me, home) => f(db, me, [home.lentils], [], new Date())),
   reading(purchases.lastScan, (f, me) => f(db, me), aboutNobody),
   reading(products.getProducts, (f, me) => f(me)),
+  reading(purchases.scansNow, (f, me, { scan, riceScan, lentils }) => f(me, { opIds: [scan, riceScan], foodIds: [lentils, rice] })),
   reading(quickCheck.getQuickCheck, (f, me) => f(me, { endDate: tomorrow })),
   reading(shopping.getActiveList, (f, me) => f(me)),
   reading(shopping.getList, (f, me, home) => f(me, home.closedList)),
@@ -635,7 +640,8 @@ const FOR_MEMBERS = [
   "meal-choices leftoversToPlan", "meal-choices suggestRecipes", "meal-choices whatIsGone", "meal-status setMealStatus",
   "pantry checkAmount", "pantry checkState", "pantry getPantry", "pantry getPantryFood", "pantry searchPantry", "pantry undoChange",
   "people listEveryone", "people listPeople", "plan deleteMeal", "plan getWeek", "products changeProduct", "products getProducts",
-  "products handleScan", "products linkProduct", "purchases takeBackScan", "quick-check answerQuickCheck", "quick-check getQuickCheck", "recipes archiveRecipe", "recipes getRecipe", "recipes listRecipes", "recipes removeIngredient",
+  "products handleScan", "products linkProduct", "purchases scansNow", "purchases takeBackScan", "quick-check answerQuickCheck",
+  "quick-check getQuickCheck", "recipes archiveRecipe", "recipes getRecipe", "recipes listRecipes", "recipes removeIngredient",
   "recipes restoreRecipe", "recipes saveIngredient", "recipes saveRecipe", "sections getSections", "shopping changeRange",
   "shopping createList", "shopping getActiveList", "shopping getClosedLists", "shopping getList", "shopping getMealDays",
   "shopping-ops applyItemOp", "stock setTracking", "suggestions recipesByStock", "suggestions suggestFor", "take-over getEarlierWeek",
