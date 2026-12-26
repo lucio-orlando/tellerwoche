@@ -11,6 +11,7 @@ tests
 playwright.config.ts
 backups
 data/source
+.data
 test-results
 playwright-report
 *.tsbuildinfo

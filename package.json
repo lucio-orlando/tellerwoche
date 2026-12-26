@@ -1,6 +1,7 @@
 {
   "name": "tellerwoche",
   "version": "0.1.0",
+  "description": "A self-hosted meal planner for one household: the week, its shopping list, the stock at home and what everybody eats.",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,12 +12,15 @@
     "build": "next build",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
+    "db:prepare": "npm run build:commands && node --env-file=.env dist/migrate.mjs && node --env-file=.env dist/seed-foods.mjs",
     "build:commands": "esbuild src/db/migrate.ts scripts/reset-admin.ts scripts/seed-foods.ts scripts/nightly-backup.ts --bundle --platform=node --target=node24 --format=esm --external:@node-rs/argon2 --outdir=dist --entry-names=[name] --out-extension:.js=.mjs",
     "foods:build": "esbuild scripts/build-foods.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/build-foods.mjs && node dist/build-foods.mjs",
     "foods:sample": "esbuild scripts/sample-foods.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/sample-foods.mjs && node dist/sample-foods.mjs",
     "icons:build": "esbuild scripts/build-icons.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/build-icons.mjs && node dist/build-icons.mjs",
     "ai:try": "esbuild scripts/try-ai.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/try-ai.mjs && node dist/try-ai.mjs",
     "import:try": "esbuild scripts/try-import.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/try-import.mjs && node dist/try-import.mjs",
+    "pictures": "docker compose -f compose.test.yaml up -d --wait && next build && playwright test --config tests/readme",
+    "test": "npm run typecheck && npm run test:unit",
     "test:unit": "vitest run --dir tests/unit",
     "test:int": "docker compose -f compose.test.yaml up -d --wait && vitest run --dir tests/integration",
     "test:year": "docker compose -f compose.test.yaml up -d --wait && vitest run --dir tests/year --disable-console-intercept",
