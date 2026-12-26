@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp, type LucideIcon, PencilLine } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { MAX_SECTION_NAME_LENGTH, type Section } from "@/domain/food";
+import { tidyLines } from "@/domain/tidy-lines";
 import { AnswerMessage } from "@/forms/action-button";
 import { useFocusOnAnswer } from "@/forms/action-form";
 import { useAction } from "@/forms/use-action";
@@ -122,7 +123,8 @@ function NameForm({ name, usual, onRename }: { name: string; usual: string; onRe
   const [typed, setTyped] = useState(name);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const label = typed.trim();
+    // As the server does it, or the saved name would look like another one.
+    const label = tidyLines(typed).join(" ");
     onRename(label === "" || label === usual ? null : label);
   };
   return (

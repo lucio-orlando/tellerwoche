@@ -1,6 +1,6 @@
 import { z } from "zod";
+import { tidyLines } from "@/domain/tidy-lines";
 import { idInput } from "./ids";
-import { tidyLines } from "./import/html";
 
 // Rules for input that recipes and planned meals have in common.
 

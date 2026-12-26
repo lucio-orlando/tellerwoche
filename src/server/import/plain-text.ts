@@ -1,5 +1,6 @@
 import { startsWithAmount } from "@/domain/ingredient-line";
-import { cut, tidyLines } from "./html";
+import { tidyLines } from "@/domain/tidy-lines";
+import { cut } from "./html";
 import { INGREDIENTS, MAX_TITLE, type RawRecipe, STEPS } from "./json-ld";
 import { parseServings, statedServings } from "./servings";
 

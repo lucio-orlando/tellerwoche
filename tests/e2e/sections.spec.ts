@@ -72,7 +72,7 @@ test("a name of one's own stays in every language, and an empty one follows the 
   await arrive(page);
   await page.getByRole("radio", { name: t.sections.brot }).check();
   await button(page, t.shopSections.rename).click();
-  await page.getByLabel(t.shopSections.name).fill("Beck <b>Müller</b>");
+  await page.getByLabel(t.shopSections.name).fill(" Beck   <b>Müller</b> ");
   await button(page, t.shopSections.renameSubmit).click();
   await button(page, t.actions.save).click();
   await saved(page);

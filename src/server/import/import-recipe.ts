@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_TEXT_LENGTH } from "@/domain/recipe-text";
+import { tidyLines } from "@/domain/tidy-lines";
 import { unsplit } from "../ai/answers";
 import { getAi, type ReadRecipe, type RecipeAi } from "../ai/provider";
 import type { MemberCtx } from "../ctx";
@@ -7,7 +8,6 @@ import { describeError, ImportRunningError } from "../errors";
 import { isWithinLimit } from "../rate-limit";
 import { createRecipe, fillUntouchedLines, findUntouchedLines, type NewRecipe, recipeInput } from "../recipes";
 import { decodeHtml } from "./decode-html";
-import { tidyLines } from "./html";
 import { InvalidImageError, removeImage, saveImage } from "./images";
 import { INGREDIENTS, readJsonLd } from "./json-ld";
 import { readPlainText } from "./plain-text";
