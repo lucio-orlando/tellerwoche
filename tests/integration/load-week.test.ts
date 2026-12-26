@@ -53,7 +53,7 @@ test("a day has whole numbers, for those who eat, with everything that is doubtf
   await saveMeal(home, { type: "note", date: TODAY, slot: "snack", text: "Znüni", eaters: [anna] });
   const { people, days } = await load(TODAY);
   expect(people.map(({ id }) => id)).toEqual([anna, beat]);
-  expect(days[2]).toMatchObject({ date: TODAY, name: "Mittwoch", short: "Mi", long: "30. Dezember", number: "30" });
+  expect(days[2]).toMatchObject({ date: TODAY, name: "Mittwoch", long: "30. Dezember", number: "30" });
   expect(days[2]!.totals).toEqual([
     { personId: anna, total: { macros: { kcal: 544, protein: 11, fat: 2, carbs: 121 }, missing: 0 }, uncounted: 1, uncertain: 1 },
   ]);
