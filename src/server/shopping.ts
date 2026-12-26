@@ -1,0 +1,154 @@
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db/client";
+import { food, foodPref } from "@/db/schema/foods";
+import { plannedMeal } from "@/db/schema/plan";
+import { recipe } from "@/db/schema/recipes";
+import { shoppingItem, shoppingList } from "@/db/schema/shopping";
+import { addDays, todayInZurich } from "@/domain/dates";
+import { SECTIONS } from "@/domain/food";
+import { type Slot, SLOTS } from "@/domain/meal";
+import type { Item } from "@/domain/shopping-merge";
+import type { Portion } from "@/domain/units";
+import type { MemberCtx } from "./ctx";
+import { describeError, NotFoundError } from "./errors";
+import { getFoods } from "./foods";
+import { changeList, findActiveList, type ListRow } from "./list-change";
+import { settlePastMeals } from "./meal-settling";
+import type { Reader, Transaction } from "./session";
+
+/** `grams` is exact. Round it only to show it, with `displayAmount` and `portions`. */
+export type ListItem = Omit<Item, "stockChangeId"> & {
+  /** What the units of the food weigh. Empty for an item without a food. */
+  portions: Portion[];
+};
+
+/** A meal that needs an item, by its recipe or food. */
+export type ListMeal = { id: string; date: string; slot: Slot; title: string };
+
+export type ListView = {
+  id: string;
+  /** Only to show it. Everything that is missing from today on is on the list. */
+  startDate: string;
+  endDate: string;
+  /** In the order of the shop sections, and by name within one. */
+  items: ListItem[];
+  /** Those named by `mealIds`, in the order of time. One that was deleted is missing. */
+  meals: ListMeal[];
+};
+
+/** A list further ahead is a typing mistake, and nobody buys food for so long. */
+const MAX_DAYS_AHEAD = 56;
+/** Nobody sees a difference sooner, and phones ask every few seconds. */
+const RENEW_AFTER_MS = 60_000;
+
+/** Not before today, and not before `first`. */
+const endFrom = (first = "") =>
+  z.iso.date({ abort: true }).refine((date) => {
+    const today = todayInZurich();
+    return date >= today && date >= first && date <= addDays(today, MAX_DAYS_AHEAD);
+  });
+const newListInput = z.object({ endDate: endFrom(), carryOver: z.boolean() });
+
+/** The list that people shop with, or null if there has never been one. */
+export async function getActiveList(ctx: MemberCtx): Promise<ListView | null> {
+  await settlePastMeals(ctx);
+  await renew(ctx);
+  // As of one moment, or the items could be those of a list that has just been closed.
+  return db.transaction(
+    async (tx) => {
+      const list = await findActiveList(tx, ctx);
+      return list ? viewOf(tx, ctx, list) : null;
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
+}
+
+/**
+ * Time alone changes the list as well: meals are over, and old stock becomes doubtful. A failure is logged
+ * and the list shown as it is, as somebody may be standing in the shop with it.
+ */
+async function renew(ctx: MemberCtx): Promise<void> {
+  try {
+    const list = await findActiveList(db, ctx);
+    if (!list || Math.abs(Date.now() - list.calculatedAt.getTime()) < RENEW_AFTER_MS) return;
+    await changeList(ctx, async () => {});
+  } catch (error) {
+    console.error("The shopping list is not up to date:", describeError(error));
+  }
+}
+
+async function viewOf(reader: Reader, ctx: MemberCtx, { id, startDate, endDate }: ListRow): Promise<ListView> {
+  const rows = await reader.select().from(shoppingItem).where(eq(shoppingItem.listId, id));
+  const foods = await getFoods(ctx, [...new Set(rows.flatMap(({ foodId }) => foodId ?? []))], reader);
+  const items = rows
+    .map(({ id, foodId, text, grams, section, state, origin, mealIds }): ListItem => ({
+      id, foodId, text, grams, section, state, origin, mealIds, portions: foods.get(foodId ?? "")?.portions ?? [],
+    }))
+    .sort(inShopOrder);
+  return { id, startDate, endDate, items, meals: await mealsOf(reader, ctx, rows.flatMap(({ mealIds }) => mealIds)) };
+}
+
+const inShopOrder = (a: ListItem, b: ListItem) =>
+  SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section) || a.text.localeCompare(b.text, "de") || (a.id < b.id ? -1 : 1);
+
+async function mealsOf(reader: Reader, ctx: MemberCtx, ids: string[]): Promise<ListMeal[]> {
+  if (ids.length === 0) return [];
+  const meals = await reader
+    .select({
+      id: plannedMeal.id,
+      date: plannedMeal.date,
+      slot: plannedMeal.slot,
+      title: sql<string>`coalesce(${recipe.title}, ${foodPref.displayName}, ${food.name})`,
+    })
+    .from(plannedMeal)
+    .leftJoin(recipe, eq(recipe.id, plannedMeal.recipeId))
+    .leftJoin(food, eq(food.id, plannedMeal.foodId))
+    .leftJoin(foodPref, and(eq(foodPref.foodId, food.id), eq(foodPref.householdId, ctx.householdId)))
+    .where(and(eq(plannedMeal.householdId, ctx.householdId), inArray(plannedMeal.id, [...new Set(ids)])));
+  return meals.sort(
+    (a, b) => a.date.localeCompare(b.date) || SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || (a.id < b.id ? -1 : 1),
+  );
+}
+
+/**
+ * Starts a new list and closes the active one, which keeps what was settled on it. With `carryOver`, manual
+ * items that are still open move to the new list. Those of the plan are calculated anew either way.
+ */
+export async function createList(ctx: MemberCtx, input: { endDate: string; carryOver: boolean }): Promise<string> {
+  const { endDate, carryOver } = newListInput.parse(input);
+  return changeList(ctx, async (tx) => {
+    const previous = await findActiveList(tx, ctx);
+    if (previous) await tx.update(shoppingList).set({ closedAt: new Date() }).where(eq(shoppingList.id, previous.id));
+    const startDate = startAfter(previous, endDate);
+    const [added] = await tx
+      .insert(shoppingList)
+      .values({ householdId: ctx.householdId, startDate, endDate })
+      .returning({ id: shoppingList.id });
+    if (previous && carryOver) await moveOpenManualItems(tx, previous.id, added!.id);
+    return added!.id;
+  });
+}
+
+/** The day after the last list, so that both together read like a calendar. Today, if that is over or beyond the end. */
+function startAfter(previous: ListRow | undefined, endDate: string): string {
+  const today = todayInZurich();
+  const next = previous ? addDays(previous.endDate, 1) : today;
+  return next > today && next <= endDate ? next : today;
+}
+
+/** They keep their IDs, so a tap on a phone that still shows the old list reaches them. */
+async function moveOpenManualItems(tx: Transaction, fromId: string, toId: string): Promise<void> {
+  const isOpen = and(eq(shoppingItem.listId, fromId), eq(shoppingItem.origin, "manual"), eq(shoppingItem.state, "needed"));
+  await tx.update(shoppingItem).set({ listId: toId }).where(isOpen);
+}
+
+/** Moves the last day of the active list, not before its first. Settled and manual items stay as they are. */
+export async function changeRange(ctx: MemberCtx, input: { endDate: string }): Promise<void> {
+  await changeList(ctx, async (tx) => {
+    const list = await findActiveList(tx, ctx);
+    if (!list) throw new NotFoundError();
+    const { endDate } = z.object({ endDate: endFrom(list.startDate) }).parse(input);
+    await tx.update(shoppingList).set({ endDate }).where(eq(shoppingList.id, list.id));
+  });
+}
