@@ -1,0 +1,77 @@
+import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { expect } from "vitest";
+import { db } from "@/db/client";
+import { foodPref } from "@/db/schema/foods";
+import { shoppingItem, shoppingList } from "@/db/schema/shopping";
+import { isNoticeable } from "@/domain/grams";
+import { needsOf, wantedItems } from "@/domain/needs";
+import { type Item, mergeItems } from "@/domain/shopping-merge";
+import type { MemberCtx } from "@/server/ctx";
+import { getFoods } from "@/server/foods";
+import { getPlannedLines } from "@/server/plan";
+import { getActiveList } from "@/server/shopping";
+import { applyItemOp } from "@/server/shopping-ops";
+import { stocksOf } from "@/server/stock";
+import { ledgerOf } from "./stock-helpers";
+
+export const activeList = async (ctx: MemberCtx) =>
+  (await db.select().from(shoppingList).where(and(eq(shoppingList.householdId, ctx.householdId), isNull(shoppingList.closedAt))))[0];
+
+/** As stored, without the look at the clock that `getActiveList` takes first. */
+export const itemsOn = (listId: string) =>
+  db.select().from(shoppingItem).where(eq(shoppingItem.listId, listId)).orderBy(asc(shoppingItem.text), asc(shoppingItem.id));
+
+export const openOf = (items: Item[]) => items.filter(({ state, origin }) => state === "needed" && origin === "plan");
+
+const base = () => ({ opId: crypto.randomUUID(), at: new Date().toISOString() });
+export const setItem = (ctx: MemberCtx, itemId: string, state: Item["state"], opId?: string) =>
+  applyItemOp(ctx, { ...base(), ...(opId && { opId }), kind: "set_state", itemId, state });
+export const addItem = (ctx: MemberCtx, listId: string, text: string, ids: { itemId?: string; opId?: string } = {}) =>
+  applyItemOp(ctx, { ...base(), itemId: crypto.randomUUID(), ...ids, kind: "add_manual", listId, text });
+export const scanItem = (ctx: MemberCtx, barcode = "7610000000000") => applyItemOp(ctx, { ...base(), kind: "scan", barcode });
+
+export async function shown(ctx: MemberCtx) {
+  const list = await getActiveList(ctx);
+  if (!list) throw new Error("There is no list");
+  return list;
+}
+
+type Shown = Pick<Item, "text" | "grams" | "state">;
+/** What a person reads: "Reis 300", with the state unless it is needed. */
+export const read = (items: Shown[]) =>
+  items.map(({ text, grams, state }) => [text, grams, state === "needed" ? null : state].filter((part) => part !== null).join(" "));
+export const readList = async (ctx: MemberCtx) => read((await shown(ctx)).items);
+
+/** The open items of the plan, from all plans, settings and changes there are, without looking at the open items. */
+async function fromNothing(ctx: MemberCtx, list: { endDate: string }) {
+  const now = new Date();
+  const planned = await getPlannedLines(ctx, {});
+  const prefs = await db.select().from(foodPref).where(and(eq(foodPref.householdId, ctx.householdId), eq(foodPref.regular, true)));
+  const foods = await getFoods(ctx, prefs.map(({ foodId }) => foodId));
+  const scans = (await ledgerOf(ctx)).filter(({ reason, voidedAt, grams }) => reason === "scan" && !voidedAt && grams);
+  const regular = [...foods.values()].map(({ id, name, section, tracking, portions }) => {
+    const weights = ["packung", "stueck"].map((unit) => portions.find((portion) => portion.unit === unit)?.grams);
+    const usual = [scans.findLast(({ foodId }) => foodId === id)?.grams, ...weights, 500].find(Boolean)!;
+    return { id, name, section, tracking, usualGrams: tracking === "simple" ? null : usual };
+  });
+  const needs = needsOf(planned, regular, { endDate: list.endDate, now });
+  const stocks = await stocksOf(db, ctx, needs.foods.map(({ food }) => food), planned, now);
+  const settled = await db.select().from(shoppingItem).where(and(eq(shoppingItem.householdId, ctx.householdId), ne(shoppingItem.state, "needed")));
+  return mergeItems([], wantedItems(needs, stocks), settled).create;
+}
+
+const known = ({ foodId, text, section, mealIds }: Pick<Item, "foodId" | "text" | "section" | "mealIds">) =>
+  JSON.stringify({ foodId, text, section, mealIds: mealIds.toSorted() });
+
+/** Checks the stored list against one that is calculated from nothing. */
+export async function expectRight(ctx: MemberCtx, context = "") {
+  const list = (await activeList(ctx))!;
+  const open = openOf(await itemsOn(list.id));
+  const wanted = await fromNothing(ctx, list);
+  expect(open.map(known).sort(), context).toEqual(wanted.map(known).sort());
+  for (const want of wanted.filter(({ foodId }) => foodId !== null)) {
+    const { grams } = open.find(({ foodId }) => foodId === want.foodId)!;
+    const isSame = grams === null || want.grams === null ? grams === want.grams : !isNoticeable(grams - want.grams, want.grams);
+    expect(isSame, `${context}: ${want.text} ${grams} for ${want.grams}`).toBe(true);
+  }
+}
