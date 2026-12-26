@@ -35,7 +35,7 @@ This is the guide for whoever runs the server.
    docker compose ps
    ```
 
-   `app`, `db` and `backup` should become healthy.
+   `app`, `db` and `backup` should become healthy. A service called `prepare` runs before the app: it creates the tables, loads the foods and ends.
 
 5. Open `/setup` at your address, enter the value of `SETUP_TOKEN` as the setup code, and create the first administrator. The page closes for good afterwards. Turn on two-factor sign-in under Settings, then invite the others under Settings → People.
 
@@ -63,7 +63,7 @@ List the addresses or ranges of your proxies, separated by commas. The app reads
 | in Docker, including the Caddy below | `172.16.0.0/12` |
 | on another machine | its address |
 
-**With `TRUSTED_PROXIES` set, only the proxy may reach the app's port.** Anyone else could invent addresses and get around the limits. Leave `APP_BIND` at `127.0.0.1` if you can. If the proxy runs on another machine, set `APP_BIND` to the server's address in the home network and let the firewall admit only the proxy. Docker's published ports bypass `ufw`, so test it from a third device.
+**With `TRUSTED_PROXIES` set, only the proxy may reach the app's port.** Anyone else could invent addresses and get around the limits. Leave `APP_BIND` at `127.0.0.1` if you can. If the proxy runs on another machine, set `APP_BIND` to the server's address in the home network and let the firewall admit only the proxy, for example with the [script below](#optional-firewall-rules). Docker's published ports bypass `ufw`, so test it from a third device.
 
 To check the result, sign in with a phone over mobile data and open Settings → Activity. It should show the public address of the phone, not one that starts with `172.` or `192.168.`.
 
@@ -112,35 +112,68 @@ The included [Caddyfile](Caddyfile) keeps the secrets of links out of the logs, 
 
 A tunnel needs no open ports, and also works if your provider gives you no public address. With Cloudflare Tunnel, run `cloudflared` on the server, point it to `http://localhost:3000` and set `TRUSTED_PROXIES=127.0.0.1`. HTTPS then ends at the provider of the tunnel, which can read everything, including passwords.
 
-### Optional: keep the app away from the home network
+### Optional: firewall rules
 
-To import a recipe, the app opens an address somebody typed in. It refuses private addresses itself, but it cannot know the public address of your router, and some routers show their login page there to devices at home. A firewall rule on the Docker host closes that gap, and would also hold back an intruder who got into the app.
+Two things only a firewall on the Docker host can do:
 
-This is for Linux with Docker's usual iptables rules. Set the first two values; the router is often also the DNS server, which must stay reachable:
+- **Keep the app away from the home network.** To import a recipe, the app opens an address somebody typed in. It refuses private addresses itself, but it cannot know the public address of your router, and some routers show their login page there to devices at home. The rules close that gap, and would also hold back an intruder who got into the app.
+- **Admit only the proxy,** if it runs on another machine.
+
+**These rules have not been tested on a real Linux server.** Check them as described below. They are for Docker's usual iptables rules. Save this as `/usr/local/sbin/tellerwoche-firewall`, set the values at the top, and make it executable with `sudo chmod 755`:
 
 ```sh
-dns=192.168.1.1        # the DNS server in the home network
-public=203.0.113.7     # the public address of the router
-bridge=br-$(docker network inspect -f '{{slice .Id 0 12}}' tellerwoche_default)
+#!/bin/sh
+set -eu
+dns=192.168.1.1       # the DNS server in the home network, often the router
+public=203.0.113.7    # the public address of the router
+proxy=                # the address of the proxy, only if it is another machine
+lan=eth0              # the network card to the home network
+port=3000             # APP_PORT
 
-for target in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 "$public"; do
-  sudo iptables -I DOCKER-USER -i "$bridge" ! -o "$bridge" -d "$target" -j REJECT
-done
+bridge=br-$(docker network inspect -f '{{slice .Id 0 12}}' tellerwoche_default)
+iptables -N TELLERWOCHE 2>/dev/null || iptables -F TELLERWOCHE
+
+# Answers may always pass.
+iptables -A TELLERWOCHE -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+if [ -n "$proxy" ]; then
+  iptables -A TELLERWOCHE -i "$lan" ! -s "$proxy" -p tcp -m conntrack --ctorigdstport "$port" -j DROP
+fi
 for protocol in udp tcp; do
-  sudo iptables -I DOCKER-USER -i "$bridge" -d "$dns" -p "$protocol" --dport 53 -j RETURN
+  iptables -A TELLERWOCHE -i "$bridge" -d "$dns" -p "$protocol" --dport 53 -j RETURN
 done
-# Answers to the proxy and to visitors.
-sudo iptables -I DOCKER-USER -i "$bridge" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+for target in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 "$public"; do
+  iptables -A TELLERWOCHE -i "$bridge" ! -o "$bridge" -d "$target" -j REJECT
+done
+
+iptables -C DOCKER-USER -j TELLERWOCHE 2>/dev/null || iptables -I DOCKER-USER -j TELLERWOCHE
 ```
 
-Then check that the first command fails and the second one prints 200:
+The rules are lost when the server restarts. To load them each time, save this as `/etc/systemd/system/tellerwoche-firewall.service` and run `sudo systemctl enable --now tellerwoche-firewall`:
+
+```ini
+[Unit]
+Description=Firewall rules for Tellerwoche
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tellerwoche-firewall
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then check that the first command fails, and that the second one prints 200:
 
 ```sh
 docker compose exec app node -e "fetch('http://192.168.1.1', { signal: AbortSignal.timeout(5000) }).then((r) => console.log(r.status))"
 docker compose exec app node -e "fetch('https://example.com').then((r) => console.log(r.status))"
 ```
 
-The rules are gone after a restart of the server, no longer match after `docker compose down`, and need a new `public` whenever that address changes. They do not cover services on the Docker host itself, nor the way through a proxy's network that the app has joined.
+With a proxy on another machine, also check from a third device that `curl http://<server>:3000` gets no answer.
+
+Run the script again after `docker compose down`, and whenever the public address changes. The rules do not cover services on the Docker host itself, nor the way through a proxy's network that the app has joined.
 
 ## Updating
 
@@ -149,7 +182,7 @@ git pull
 docker compose up -d --build
 ```
 
-If the update changes the database, the app makes a backup first. Without a good backup it changes nothing and does not start; `docker compose logs app` has the reason. The same happens if the change itself fails: the database stays as it was.
+If the update changes the database, `prepare` makes a backup first. Without a good backup, nothing is changed and the app does not start; `docker compose logs prepare` has the reason. The same happens if the change itself fails: the database stays as it was.
 
 From time to time, also get security updates for the parts underneath:
 
@@ -159,13 +192,15 @@ docker compose build --pull
 docker compose up -d
 ```
 
+Every update leaves the previous image behind, about 500 MB. `docker image prune` removes images that nothing uses any more, also those of other projects.
+
 To go back to an older version after its database has been updated, check out that version, run `docker compose build`, and [restore](#restoring) the backup made just before the update.
 
 ## Backups
 
-Every night at 03:00 Zurich time, the `backup` service writes `backup-YYYYMMDD-HHMMSS.tar.gz` with the database and all images to `backups/`. If the server was off, it catches up as soon as it runs again. A picture that is saved or deleted during those seconds may be missing or left over. After a success, backups older than 14 days are deleted. For another folder, set `BACKUP_DIR` in `.env`; it needs the same owner.
+Every night at 03:00 Zurich time, the `backup` service writes `backup-YYYYMMDD-HHMMSS.tar.gz` with the database and all images to `backups/`. If the server was off, it catches up as soon as it runs again. A picture that is saved or deleted during those seconds may be missing or left over. After a success, backups older than 14 days are deleted, but the newest 14 always stay, whatever their age. For another folder, set `BACKUP_DIR` in `.env`; it needs the same owner.
 
-Every archive is read back completely before it counts. If a backup fails, the service tries again every hour.
+Every archive is read back completely before it counts. If a backup fails, the service tries again every hour. The app itself can only read the backup folder.
 
 ```sh
 docker compose ps backup          # unhealthy: no good backup for 26 hours
@@ -173,6 +208,8 @@ docker compose logs backup        # what went wrong
 sudo cat backups/last-success     # start of the last good backup, in UTC
 docker compose exec backup scripts/backup.sh   # make one now
 ```
+
+**If the disk is full,** the backup fails, leaves nothing unfinished behind, and keeps all older ones. Make room with `docker image prune` and `docker builder prune`, or move old backups to another device. The next attempt follows within the hour. If the database stopped as well, `docker compose up -d` starts it again.
 
 **A backup contains everything:** names, emails, goals, plans, password hashes and the encrypted two-factor secrets. Only user 1000 and root can read the files. Keep copies just as private, best on an encrypted disk.
 
@@ -197,14 +234,16 @@ docker compose run --rm restore backup-20270115-030000.tar.gz  # asks before it 
 docker compose up -d
 ```
 
-The archive is checked and the data prepared on the side first. If anything goes wrong, the running data stays as it is. A backup from an older version is brought up to date at the next start. One from a newer version is refused until you update the app.
+The archive is checked and the data prepared on the side first. If anything goes wrong, the running data stays as it is. A backup from an older version is brought up to date at the next start. One from a newer version is refused until you update the app. If a restore is interrupted, for example by a power failure, the app does not start until `docker compose run --rm restore` has finished or undone it.
+
+**Accounts go back in time as well.** The passwords from the time of the backup are valid again, and so are recovery codes used since then and accounts removed since then. Two-factor sign-in is on or off as it was. Open Settings → People afterwards, remove accounts that should be gone, and ask everyone to renew what they have changed since, above all a password that somebody else had learned.
 
 If the current data might still be needed, make a backup of it first. Restore only backups you made yourself: the database part of a foreign file could run commands on your database server.
 
 On a new server:
 
 1. Follow steps 1 and 2 of [First start](#first-start), but use your saved `.env`. `AUTH_SECRET` must be the same.
-2. Copy the backup into `backups/` and run `sudo chown 1000:1000 backups/*`.
+2. Copy the backup into the folder with `sudo cp backup-20270115-030000.tar.gz backups/`, and run `sudo chown -R 1000:1000 backups`.
 3. Run `docker compose build`, then the restore and `docker compose up -d` as above.
 
 If `AUTH_SECRET` is lost, people with two-factor sign-in cannot get in. Help the first administrator with `--disable-two-factor`, as described next.
