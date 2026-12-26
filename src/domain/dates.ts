@@ -32,9 +32,22 @@ function startOfDay(utcMidnight: number): Date {
   return new Date(utcMidnight - Number(hours) * 3_600_000);
 }
 
-const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
 // Swedish writes dates as YYYY-MM-DD.
 const ZURICH_DAY = new Intl.DateTimeFormat("sv", { dateStyle: "short", timeZone: TIME_ZONE });
+const ZURICH_TIME = new Intl.DateTimeFormat("sv", { timeStyle: "short", timeZone: TIME_ZONE });
+
+/**
+ * When a meal is usually over. Its ingredients are deducted as of then, so that somebody who checks the
+ * stock late in the evening has already seen that they are gone.
+ */
+export const MEAL_ENDS = {
+  fruehstueck: "10:00",
+  mittagessen: "14:00",
+  snack: "17:00",
+  abendessen: "21:00",
+} as const;
 
 // Days are written "YYYY-MM-DD", so they can be compared as text. The functions below calculate in UTC,
 // where every day has 24 hours, and throw a RangeError for a day that does not exist.
@@ -42,6 +55,17 @@ const ZURICH_DAY = new Intl.DateTimeFormat("sv", { dateStyle: "short", timeZone:
 /** The day it is in the household's place. */
 export function todayInZurich(now: Date = new Date()): string {
   return ZURICH_DAY.format(now);
+}
+
+/**
+ * The moment at which clocks in Zurich show a time, written "HH:MM". Where they show it twice in autumn, it
+ * is the first; the hour that is skipped in spring counts on, so that 02:30 is 03:30.
+ */
+export function timeInZurich(date: string, time: string): Date {
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new RangeError("Not a time in the form HH:MM");
+  const asUtc = startOf(date) + Date.parse(`1970-01-01T${time}Z`);
+  const inSummer = new Date(asUtc - 2 * HOUR_MS);
+  return ZURICH_TIME.format(inSummer) === time ? inSummer : new Date(asUtc - HOUR_MS);
 }
 
 /** The first day of the week that a day belongs to. */

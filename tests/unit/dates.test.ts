@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  addDays, dayOf, daysOf, mondayOf, startOfNextDay, startOfNextMonth, todayInZurich, weekdayOf,
+  addDays, dayOf, daysOf, MEAL_ENDS, mondayOf, startOfNextDay, startOfNextMonth, timeInZurich, todayInZurich, weekdayOf,
 } from "@/domain/dates";
 
 test("weeks start on Monday, and days at midnight in Zurich", () => {
@@ -55,6 +55,45 @@ describe("todayInZurich", () => {
 
   test("refuses a time that is none", () => {
     expect(() => todayInZurich(new Date("never"))).toThrow(RangeError);
+  });
+});
+
+describe("timeInZurich", () => {
+  test.each([
+    ["winter", "2027-01-14", ["09:00", "13:00", "16:00", "20:00"]],
+    ["summer", "2027-07-14", ["08:00", "12:00", "15:00", "19:00"]],
+    ["the last day of winter time", "2027-03-27", ["09:00", "13:00", "16:00", "20:00"]],
+    ["the day the clocks go forward", "2027-03-28", ["08:00", "12:00", "15:00", "19:00"]],
+    ["the last day of summer time", "2027-10-30", ["08:00", "12:00", "15:00", "19:00"]],
+    ["the day the clocks go back", "2027-10-31", ["09:00", "13:00", "16:00", "20:00"]],
+  ])("knows when meals end in %s", (_, date, inUtc) => {
+    const { fruehstueck, mittagessen, snack, abendessen } = MEAL_ENDS;
+    const ends = [fruehstueck, mittagessen, snack, abendessen].map((time) => timeInZurich(date, time));
+    expect(ends).toEqual(inUtc.map((time) => new Date(`${date}T${time}:00Z`)));
+  });
+
+  test("starts and ends the day in Zurich", () => {
+    expect(timeInZurich("2027-01-01", "00:00")).toEqual(new Date("2026-12-31T23:00:00Z"));
+    expect(timeInZurich("2027-07-14", "00:00")).toEqual(new Date("2027-07-13T22:00:00Z"));
+    expect(timeInZurich("2027-12-31", "23:59")).toEqual(new Date("2027-12-31T22:59:00Z"));
+  });
+
+  test("moves a time that is skipped an hour on, and takes the first of two", () => {
+    expect(timeInZurich("2027-03-28", "01:59")).toEqual(new Date("2027-03-28T00:59:00Z"));
+    expect(timeInZurich("2027-03-28", "02:30")).toEqual(new Date("2027-03-28T01:30:00Z"));
+    expect(timeInZurich("2027-03-28", "03:00")).toEqual(new Date("2027-03-28T01:00:00Z"));
+    expect(timeInZurich("2027-10-31", "02:30")).toEqual(new Date("2027-10-31T00:30:00Z"));
+    expect(timeInZurich("2027-10-31", "03:00")).toEqual(new Date("2027-10-31T02:00:00Z"));
+  });
+
+  test.each([
+    ["2027-02-29", "10:00"],
+    ["2027-01-01", "24:00"],
+    ["2027-01-01", "9:00"],
+    ["2027-01-01", "10:60"],
+    ["2027-01-01", ""],
+  ])("refuses %j at %j", (date, time) => {
+    expect(() => timeInZurich(date, time)).toThrow(RangeError);
   });
 });
 
