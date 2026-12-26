@@ -49,6 +49,13 @@ import { details, line, sheet } from "./shopping-page";
 //   pasta        500             200     0                     500                 500        500   (We was skipped)
 //   tins         800             400     0                     800                 800        800
 //
+// TWO MORE SERVINGS on Monday, after the shop, are half of the recipe more. At home are by then 120 + 180 = 300 g of
+// rice, 650 g of chicken and 100 + 320 = 420 g of carrots.
+//
+//   rice         450 − 300 = 150
+//   chicken      900 − 650 = 250 = 1.67 pieces, so 2: 300 g
+//   carrots      600 − 420 = 180 = 2.25 pieces, so 3: 240 g
+//
 // THE NEXT WEEK is the same again. Missing are only chicken, 600 − 50 = 550 = 3.7 pieces, so 4: 600 g, and carrots,
 // 400 − 20 = 380 = 4.75 pieces, so 5: 400 g.
 
@@ -68,6 +75,8 @@ const pages = {
     recipeInstructions: ["Alles kochen."],
   },
 };
+/** What Beat ticks in the shop, the latest first. Pieces are only told in halves: 650 g are 4.3 of them. */
+const TICKED = ["Pfeffer", "Reis: 180 g", "Haferflocken: 100 g", "Karotte: 4 Stück (320 g)", "Pouletbrust: 4.5 Stück (650 g)"];
 const goals = { anna: { kcal: 1842, protein: 110 }, beat: { kcal: 2763, protein: 151, fat: 97, carbs: 339 } };
 
 type Week = Awaited<ReturnType<typeof startWeek>>;
@@ -183,7 +192,11 @@ async function enterStock(page: Page, food: string, grams: string) {
 /** The food and the amount of every line of the list that is still to buy, or not any more, from top to bottom. */
 const linesOf = (page: Page, which: "open" | "ticked") =>
   page.getByRole("main").getByRole("checkbox", { checked: which === "ticked" }).evaluateAll((lines) =>
-    lines.map((one) => [one.querySelector("[lang]")!.textContent, one.nextElementSibling!.textContent!.replaceAll("\u00a0", " ")].filter(Boolean).join(": ")),
+    lines.map((one) => {
+      // Beside the food, it can say that this comes on top of what is ticked.
+      const food = [...one.querySelector("[lang]")!.childNodes].map((part) => part.textContent).join(" ");
+      return [food, one.nextElementSibling!.textContent!.replaceAll("\u00a0", " ")].filter(Boolean).join(": ");
+    }),
   );
 
 test("a household lives through a whole week", async ({ browser, week }) => {
@@ -404,12 +417,29 @@ test("a household lives through a whole week", async ({ browser, week }) => {
     };
     await Promise.all([inSheet(anna, t.shopping.changeAmount).click(), tickOthers()]);
     for (const phone of [anna, beat]) {
-      // The latest first. Pieces are only told in halves: 650 g are 4.3 of them.
-      await expect.poll(() => linesOf(phone, "ticked"), SOON).toEqual([
-        "Pfeffer", "Reis: 180 g", "Haferflocken: 100 g", "Karotte: 4 Stück (320 g)", "Pouletbrust: 4.5 Stück (650 g)",
-      ]);
+      await expect.poll(() => linesOf(phone, "ticked"), SOON).toEqual(TICKED);
       expect(await linesOf(phone, "open")).toEqual([]);
     }
+  });
+
+  await part("Anna wants to cook more after all, and then does not, and the list goes along with both", async () => {
+    await go(anna, "week");
+    const cook = async (step: string) => {
+      await meal(anna, "Heute", STIR_FRY).click();
+      await inSheet(anna, step).click();
+      await inSheet(anna, step).click();
+      await inSheet(anna, t.actions.save).click();
+      await expect(sheet(anna)).toHaveCount(0);
+    };
+    await cook(t.plan.cookMore);
+    await expect(meal(anna, "Heute", STIR_FRY)).toContainText(whole("4 Portionen übrig"));
+    // What Beat has ticked stays bought. Only what it does not cover comes on top.
+    await expect.poll(() => linesOf(beat, "open"), SOON).toEqual([
+      "Karotte zusätzlich: 3 Stück (240 g)", "Pouletbrust zusätzlich: 2 Stück (300 g)", "Reis zusätzlich: 150 g",
+    ]);
+    await cook(t.plan.cookLess);
+    await expect.poll(() => linesOf(beat, "open"), SOON).toEqual([]);
+    expect(await linesOf(beat, "ticked")).toEqual(TICKED);
   });
 
   await part("at home, Anna scans the packages, and each belongs to a line that Beat has ticked", async () => {
