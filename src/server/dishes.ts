@@ -102,8 +102,11 @@ export async function planRecipe(
   const isEaten = isPast || (isStillCooked && isUnchanged);
   const portions = manualShares ?? (isEaten ? portionsEaten(stored!, table) : suggestShares(table));
   const lacking = taken - portions.leftoverShare;
+  // How much there is of it is a fact. Whoever eats too shares what is not planned for another day.
+  const isCooked = stored?.status === "cooked" && (isPast || isStillCooked) && stored.servingsToCook === servingsToCook;
+  const isShared = isCooked && !manualShares && taken < WHOLE;
   // One point can always be lacking, as `taken` is rounded too.
-  if (taken > WHOLE || (lacking > 1 && !givesWay(planned, portions.leftoverShare, table, stored!))) {
+  if (taken > WHOLE || (lacking > 1 && !isShared && !givesWay(planned, portions.leftoverShare, table, stored!))) {
     throw new NotEnoughLeftError(portions.leftoverShare, taken);
   }
   const { shares, guestShare, leftoverShare } = keepLeftovers(portions, taken);
