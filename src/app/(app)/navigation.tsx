@@ -23,7 +23,7 @@ export function Navigation() {
   const path = usePathname();
   return (
     <nav aria-label={t.navigation.label} className="@container">
-      <ul className="flex wide:grid wide:gap-1">
+      <ul className="flex px-[1cqi] wide:grid wide:gap-1 wide:px-0">
         {DESTINATIONS.map(({ href, name, icon: Icon }) => (
           <li key={href} className="flex-auto">
             <Link
