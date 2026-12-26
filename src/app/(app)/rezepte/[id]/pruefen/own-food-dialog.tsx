@@ -42,7 +42,7 @@ function OwnFoodForm({ name = "", onCreated }: { name?: string; onCreated: (food
   const [state, dispatch, isPending] = useActionState(create, {});
   return (
     <form action={dispatch}>
-      <FormBody state={state} initial={{ name }} pending={isPending} submit={t.ownFood.submit}>
+      <FormBody state={state} initial={{ name, section: "sonstiges" }} pending={isPending} submit={t.ownFood.submit}>
         {(field) => (
           <>
             {/* The second time, somebody has read the question. */}

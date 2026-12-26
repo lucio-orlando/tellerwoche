@@ -112,7 +112,7 @@ export function FoodField({ label, initialQuery, food, onChange, onOwnFood, erro
             </Entry>
           ))}
           {isShown && (
-            <Entry id={`${id}-${foods.length}`} isActive={active === foods.length} onChoose={() => choosePlace(foods.length)}>
+            <Entry id={`${id}-${foods.length}`} isActive={active === foods.length} isPinned onChoose={() => choosePlace(foods.length)}>
               <span className="flex min-h-8 items-center gap-2 font-medium text-enamel">
                 <Plus className="size-5 shrink-0" aria-hidden="true" />
                 {t.review.ownFood}
@@ -125,9 +125,16 @@ export function FoodField({ label, initialQuery, food, onChange, onOwnFood, erro
   );
 }
 
-type EntryProps = { id: string; isActive: boolean; onChoose: () => void; children: ReactNode };
+type EntryProps = {
+  id: string;
+  isActive: boolean;
+  /** Stays in sight below a long list. */
+  isPinned?: boolean;
+  onChoose: () => void;
+  children: ReactNode;
+};
 
-function Entry({ id, isActive, onChoose, children }: EntryProps) {
+function Entry({ id, isActive, isPinned, onChoose, children }: EntryProps) {
   return (
     <li
       id={id}
@@ -136,7 +143,7 @@ function Entry({ id, isActive, onChoose, children }: EntryProps) {
       // Before the field loses the focus, which would close the list.
       onPointerDown={(event) => event.preventDefault()}
       onClick={onChoose}
-      className="min-h-12 cursor-pointer px-3.5 py-2 hover:bg-enamel-soft aria-selected:bg-enamel-soft"
+      className={`min-h-12 cursor-pointer px-3.5 py-2 hover:bg-enamel-soft aria-selected:bg-enamel-soft ${isPinned ? "sticky bottom-0 border-t-2 border-ground bg-surface" : ""}`}
     >
       {children}
     </li>

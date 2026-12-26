@@ -86,10 +86,11 @@ test("the review looks right from the first question to the end", async ({ brows
     await page.getByRole("button", { name: t.review.accept }).click();
     await expect(page.getByRole("heading", { name: "1 Packung Petersilie", level: 2 })).toBeFocused();
     await check("review-weight");
-    await page.getByRole("button", { name: t.review.ignore }).click();
+    await page.getByRole("button", { name: t.review.ignore, exact: true }).click();
     await expect(page.getByRole("heading", { name: "2 EL Zauberpulver", level: 2 })).toBeFocused();
     await page.getByRole("combobox", { name: t.review.food }).fill("mehl");
     await expect(page.getByRole("option").first()).toBeVisible();
+    await expect(page.getByRole("option", { name: t.review.ownFood })).toBeInViewport({ ratio: 1 });
     await check("review-search");
     await page.getByRole("combobox", { name: t.review.food }).fill("xyzxyz");
     await expect(page.getByText(t.review.noFood).first()).toBeVisible();
@@ -102,7 +103,7 @@ test("the review looks right from the first question to the end", async ({ brows
     await expect(dialog.getByText(t.errors.zeroNutrients)).toBeVisible();
     await check("review-own-food");
     await dialog.getByRole("button", { name: t.actions.close }).click();
-    await page.getByRole("button", { name: t.review.noAmount }).click();
+    await page.getByRole("button", { name: t.review.noAmount, exact: true }).click();
     await expect(page.getByRole("heading", { name: t.review.allDone })).toBeVisible();
     await check("review-done");
   });

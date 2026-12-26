@@ -61,7 +61,7 @@ test("paste a recipe, sort its lines and see the macros", async ({ page }) => {
   await page.getByRole("button", { name: t.review.save }).click();
   await expect(card(page, "Salz")).toBeFocused();
   await expect(page.getByText("Unvollständig: 1 Zutat fehlt")).toBeVisible();
-  await page.getByRole("button", { name: t.review.noAmount }).click();
+  await page.getByRole("button", { name: t.review.noAmount, exact: true }).click();
 
   await expect(page.getByRole("heading", { name: t.review.allDone })).toBeVisible();
   await page.getByRole("link", { name: t.review.toRecipe }).click();
