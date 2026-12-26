@@ -183,7 +183,7 @@ export const deCH = {
     atHome: "Zu Hause noch ca. {amount}",
     doubtAtHome: "Vielleicht sind zu Hause noch ca. {amount}. Sicher ist das nicht, darum steht alles auf der Liste.",
     lowAtHome: "Zu Hause ist nur noch wenig.",
-    larger: "Grössere Packung gekauft?",
+    larger: "Mehr gekauft?",
     grams: "Menge in g",
     bought: "Gekauft",
     boughtAmount: "{amount} gekauft",
@@ -234,6 +234,8 @@ export const deCH = {
       signedOut: "Du bist nicht mehr angemeldet.",
       otherPerson: "Jetzt ist jemand anderes angemeldet.",
       unsaved: { one: "{count} Änderung ist noch nicht gespeichert.", other: "{count} Änderungen sind noch nicht gespeichert." },
+      /** Where large text leaves little room */
+      unsavedShort: "{count} nicht gespeichert.",
       keepOpen: "Lass die App offen, dann geht es von selbst weiter.",
       old: "Die Liste ist vielleicht nicht auf dem neusten Stand.",
       retry: "Jetzt versuchen",

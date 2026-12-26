@@ -65,13 +65,17 @@ export function TroubleNote() {
       </div>
       <div role="status" className="contents">
         {trouble && Icon && (
-          <div className="pointer-events-auto flex w-full max-w-md animate-rise flex-wrap items-center justify-between gap-x-4 rounded-control bg-ink px-4 py-1.5 text-ground">
+          <div className="pointer-events-auto flex w-full max-w-md animate-rise flex-wrap items-center justify-between gap-x-4 rounded-control bg-ink px-4 py-1.5 text-ground @max-[15rem]:px-3 @max-[15rem]:py-0.5 @max-[15rem]:text-sm">
             <p className="flex min-w-0 grow basis-72 items-start gap-2.5 py-1">
               <Icon className="mt-0.5 size-5 shrink-0 @max-[15rem]:hidden" aria-hidden="true" />
               <span>
-                <strong className="font-semibold">{texts[trouble]}</strong> {unsaved > 0 && plural(texts.unsaved, unsaved, locale).replace(" ", NO_BREAK)}{" "}
-                {/* With large text, this would leave little of the list. */}
-                {trouble === "unreachable" && <span className="@max-[15rem]:hidden">{unsaved > 0 ? texts.keepOpen : texts.old}</span>}
+                <strong className="font-semibold">{texts[trouble]}</strong>{" "}
+                <span className="@max-[15rem]:hidden">
+                  {unsaved > 0 && plural(texts.unsaved, unsaved, locale).replace(" ", NO_BREAK)}{" "}
+                  {trouble === "unreachable" && (unsaved > 0 ? texts.keepOpen : texts.old)}
+                </span>
+                {/* With large text, the sentences would leave little of the list. */}
+                {unsaved > 0 && <span className="@min-[15rem]:hidden">{fill(texts.unsavedShort, { count: unsaved })}</span>}
               </span>
             </p>
             {trouble === "unreachable" && (

@@ -58,5 +58,8 @@ for (const { name, ...view } of [...VIEWS, LARGE_AND_NARROW]) {
     await expect(page.getByText(texts.trouble.unreachable)).toBeVisible();
     await isInside(page, "body");
     await picture("offline");
+    // It must not hide the list.
+    const note = (await page.getByRole("status").filter({ hasText: texts.trouble.unreachable }).locator("> *").boundingBox())!;
+    expect(note.height).toBeLessThan(view.height / 3);
   });
 }
