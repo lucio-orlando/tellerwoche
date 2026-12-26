@@ -47,11 +47,16 @@ function averageOf(weights: number[]): Average {
   return { missing, average: missing > 0 ? null : weights.reduce((sum, weight) => sum + weight, 0) / weights.length };
 }
 
-/** From the average a week before to the one of this day. Null unless there are both. */
+/**
+ * From the average a week before to the one of this day, in steps of `WEIGHT_STEP`. Null unless there are both. They
+ * are rounded first, or the change would contradict what the page shows of them.
+ */
 export function weekChange(weighings: Weighing[], day: string): number | null {
   const [before, now] = [addDays(day, -DAYS_OF_AVERAGE), day].map((end) => averageOn(weighings, end).average);
-  return before == null || now == null ? null : now - before;
+  return before == null || now == null ? null : toStep(now) - toStep(before);
 }
+
+const toStep = (weight: number) => Math.round(weight / WEIGHT_STEP) * WEIGHT_STEP;
 
 /** In percent of the width and height, from the upper left corner. */
 export type Point = { x: number; y: number };

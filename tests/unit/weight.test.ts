@@ -52,6 +52,10 @@ describe("the change since a week ago", () => {
     ["less", { ...thisWeek, 7: 72.6, 8: 72.6, 9: 72.6 }, -300],
     ["more", { ...thisWeek, 7: 72, 8: 72, 9: 72 }, 300],
     ["the same", { ...thisWeek, 7: 72.3, 8: 72.3, 9: 72.3 }, 0],
+    // Both are shown with one decimal, and the change has to be the one between what is shown.
+    ["73.2 to 72.35, shown as 72.4", { 0: 72.3, 1: 72.3, 2: 72.4, 3: 72.4, 7: 73.2, 8: 73.2, 9: 73.2 }, -800],
+    ["72.43 to 72.47, shown as 72.4 and 72.5", { 0: 72.4, 1: 72.5, 2: 72.5, 7: 72.4, 8: 72.4, 9: 72.5 }, 100],
+    ["72.47 to 72.53, shown as 72.5 both", { 0: 72.5, 1: 72.5, 2: 72.6, 7: 72.4, 8: 72.5, 9: 72.5 }, 0],
     ["no average a week ago", { ...thisWeek, 7: 72, 8: 72 }, null],
     ["no average today", { 0: 72, 7: 72, 8: 72, 9: 72 }, null],
   ])("%s", (_name, byDaysAgo, change) => {
