@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { messages } from "@/messages";
 import { admin, NEW_PASSWORD } from "./app";
 import { totpCode } from "./authenticator";
@@ -82,6 +82,14 @@ test("two-factor login from setup to turning it off", async ({ page }) => {
   const uri = await page.getByRole("link", { name: t.twoFactor.openApp }).getAttribute("href");
   const secret = await page.getByRole("definition").innerText();
   expect(new URL(uri!).searchParams.get("secret")).toBe(secret.replaceAll(" ", ""));
+
+  // A phone cannot scan its own screen. On a computer, the image is what is needed.
+  const topOf = async (part: Locator) => (await part.boundingBox())!.y;
+  const [image, link] = [page.getByRole("img", { name: t.twoFactor.qrCode }), page.getByRole("link", { name: t.twoFactor.openApp })];
+  expect(await topOf(link)).toBeLessThan(await topOf(image));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect(await topOf(image)).toBeLessThan(await topOf(link));
+  await page.setViewportSize({ width: 390, height: 844 });
 
   const code = page.getByRole("textbox", { name: t.fields.code });
   await code.fill("000000");

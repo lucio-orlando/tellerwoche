@@ -43,11 +43,14 @@ function ConnectApp({ uri, secret, onCodes }: OnCodes & { uri: string; secret: s
   return (
     <FocusedStep>
       <Section title={t.twoFactor.scan} text={t.twoFactor.scanText}>
+        {/* A phone cannot scan its own screen, so there the app comes first. Only one of the two is ever shown. */}
+        <div className="grid wide:hidden">
+          <OpenApp uri={uri} variant="primary" />
+        </div>
         <QrCode text={uri} label={t.twoFactor.qrCode} />
-        <a href={uri} className={buttonClass("secondary")}>
-          <Smartphone className="size-5 shrink-0" aria-hidden="true" />
-          {t.twoFactor.openApp}
-        </a>
+        <div className="hidden wide:grid">
+          <OpenApp uri={uri} variant="secondary" />
+        </div>
         <div className="grid gap-3">
           <dl className="grid gap-1.5">
             <dt className="font-semibold">{t.twoFactor.secret}</dt>
@@ -72,5 +75,15 @@ function ConnectApp({ uri, secret, onCodes }: OnCodes & { uri: string; secret: s
         </form>
       </Section>
     </FocusedStep>
+  );
+}
+
+function OpenApp({ uri, variant }: { uri: string; variant: "primary" | "secondary" }) {
+  const { t } = useI18n();
+  return (
+    <a href={uri} className={buttonClass(variant)}>
+      <Smartphone className="size-5 shrink-0" aria-hidden="true" />
+      {t.twoFactor.openApp}
+    </a>
   );
 }
