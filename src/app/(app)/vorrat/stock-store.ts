@@ -141,8 +141,7 @@ export function createStockStore({ say, read }: StockServer) {
     if (!details) return { error };
     if (isStored(said, details)) return { details };
     // What they have said before may be stored, and would look like a change by somebody else.
-    const isOwn = lost.some((before) => isStored(before, details));
-    return say(foodId, isOwn ? { ...said, ..."grams" in said && { seen: details.grams }, seenAt: details.confirmedAt } : said);
+    return say(foodId, lost.some((before) => isStored(before, details)) ? asOf(details, said) : said);
   }
 
   /** Whoever says an amount waits for the answer. Only a lost one is kept as a failure, as everything else is certain. */
@@ -198,4 +197,9 @@ export function createStockStore({ say, read }: StockServer) {
 function isStored(said: Said, now: PantryDetails): boolean {
   if (now.confirmedAt === said.seenAt) return false;
   return "state" in said ? now.state === said.state : now.tracking === "amount" && now.grams === said.grams;
+}
+
+/** The same, said in front of `now`. */
+function asOf({ grams, confirmedAt }: PantryDetails, said: Said): Said {
+  return "state" in said ? { ...said, seenAt: confirmedAt } : { ...said, seen: grams, seenAt: confirmedAt };
 }
