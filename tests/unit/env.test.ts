@@ -13,18 +13,66 @@ describe("parseEnv", () => {
     expect(parseEnv(valid)).toEqual({
       ...valid,
       TRUSTED_PROXIES: [],
-      AI_MODEL: "claude-opus-5-6",
+      AI_MODEL: "claude-haiku-5-5",
+      AI_MONTHLY_LIMIT_USD: 2,
+      AI_DAILY_REQUESTS: 30,
       DATA_DIR: "/data",
     });
   });
 
   test("treats blank values as unset", () => {
-    const env = parseEnv({ ...valid, ANTHROPIC_API_KEY: "", AI_MODEL: "", DATA_DIR: "", TRUSTED_PROXIES: "" });
+    const names = ["ANTHROPIC_API_KEY", "AI_MODEL", "AI_MONTHLY_LIMIT_USD", "AI_DAILY_REQUESTS", "DATA_DIR"];
+    const blank = Object.fromEntries(names.map((name) => [name, ""]));
+    const env = parseEnv({ ...valid, ...blank, TRUSTED_PROXIES: "" });
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
-    expect(env.AI_MODEL).toBe("claude-opus-5-6");
+    expect(env.AI_MODEL).toBe("claude-haiku-5-5");
+    expect(env.AI_MONTHLY_LIMIT_USD).toBe(2);
+    expect(env.AI_DAILY_REQUESTS).toBe(30);
     expect(env.DATA_DIR).toBe("/data");
     expect(env.TRUSTED_PROXIES).toEqual([]);
   });
+
+  test.each(["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"])("accepts the model %s", (model) => {
+    expect(parseEnv({ ...valid, AI_MODEL: model }).AI_MODEL).toBe(model);
+  });
+
+  test.each(["claude-fable-5-2", "claude-haiku-5-5-20260101", "toString"])(
+    "rejects the model %s, whose price is unknown, and names the others",
+    (model) => {
+      expect(() => parseEnv({ ...valid, AI_MODEL: model })).toThrow(
+        /AI_MODEL: .*claude-haiku-5-5.*claude-sonnet-5-6.*claude-opus-5-6/,
+      );
+    },
+  );
+
+  test("the limits for the AI can be lowered", () => {
+    const env = parseEnv({ ...valid, AI_MONTHLY_LIMIT_USD: "0.5", AI_DAILY_REQUESTS: "5" });
+    expect(env.AI_MONTHLY_LIMIT_USD).toBe(0.5);
+    expect(env.AI_DAILY_REQUESTS).toBe(5);
+  });
+
+  test.each([
+    ["AI_MONTHLY_LIMIT_USD", "2.01", "at most 2"],
+    ["AI_MONTHLY_LIMIT_USD", "1e9", "at most 2"],
+    ["AI_MONTHLY_LIMIT_USD", "Infinity", ""],
+    ["AI_MONTHLY_LIMIT_USD", "0", "leave ANTHROPIC_API_KEY empty"],
+    ["AI_MONTHLY_LIMIT_USD", "-1", "leave ANTHROPIC_API_KEY empty"],
+    ["AI_MONTHLY_LIMIT_USD", "2 USD", ""],
+    ["AI_DAILY_REQUESTS", "31", "at most 30"],
+    ["AI_DAILY_REQUESTS", "0", "leave ANTHROPIC_API_KEY empty"],
+    ["AI_DAILY_REQUESTS", "1.5", ""],
+  ])("rejects %s=%s", (name, value, hint) => {
+    expect(() => parseEnv({ ...valid, [name]: value })).toThrow(new RegExp(`${name}: .*${hint}`));
+  });
+
+  test.each(["sk-ant-geheim\n", "sk-ant geheim", "“sk-ant-geheim”"])(
+    "rejects an API key that cannot be one, without repeating it",
+    (key) => {
+      expect(() => parseEnv({ ...valid, ANTHROPIC_API_KEY: key })).toThrow(
+        expect.objectContaining({ message: expect.stringMatching(/^Invalid settings\. ANTHROPIC_API_KEY: (?!.*geheim)/) }),
+      );
+    },
+  );
 
   test("splits trusted proxies at commas", () => {
     const env = parseEnv({ ...valid, TRUSTED_PROXIES: "10.0.0.1, 172.16.0.0/12," });

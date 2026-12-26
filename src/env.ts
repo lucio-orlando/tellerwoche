@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AI_LIMITS, AI_MODELS } from "@/domain/ai-cost";
 
 const isThisComputer = (host: string) => /^(localhost|.+\.localhost|127\.0\.0\.1|\[::1\])$/.test(host);
 
@@ -15,6 +16,14 @@ const appUrl = z
   })
   .transform(({ origin }) => origin);
 
+/** The limits in code are the highest there are. A limit of nothing would only cause confusing messages. */
+const aiLimit = (max: number) =>
+  z.coerce
+    .number({ error: "write a number" })
+    .positive({ error: "must be more than 0, to use no AI leave ANTHROPIC_API_KEY empty" })
+    .max(max, { error: `must be at most ${max}` })
+    .default(max);
+
 const schema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   APP_URL: appUrl,
@@ -27,8 +36,11 @@ const schema = z.object({
     .transform((list) => list.split(",").map((entry) => entry.trim()).filter(Boolean))
     // A mistyped entry must not go unnoticed: the login limits depend on this list.
     .pipe(z.array(z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]))),
-  ANTHROPIC_API_KEY: z.string().optional(),
-  AI_MODEL: z.string().default("claude-opus-5-6"),
+  // Anything else could not be sent, and the error about it would contain the key.
+  ANTHROPIC_API_KEY: z.string().regex(/^[\w-]+$/, "contains spaces or other characters that no key has").optional(),
+  AI_MODEL: z.enum(AI_MODELS, { error: `must be one of ${AI_MODELS.join(", ")}` }).default(AI_MODELS[0]),
+  AI_MONTHLY_LIMIT_USD: aiLimit(AI_LIMITS.usdPerMonth),
+  AI_DAILY_REQUESTS: aiLimit(AI_LIMITS.requestsPerPersonAndDay).pipe(z.int({ error: "must be a whole number" })),
   DATA_DIR: z.string().default("/data"),
 });
 
