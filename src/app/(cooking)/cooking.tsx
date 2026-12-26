@@ -1,0 +1,165 @@
+"use client";
+
+import { useLayoutEffect, useRef, useState } from "react";
+import { useI18n } from "@/i18n/client";
+import { fill } from "@/i18n/format";
+import { Sheet, SheetBody, SheetHeader } from "@/ui/sheet";
+import { Stepper } from "@/ui/stepper";
+import { CookingHeader } from "./cooking-header";
+import { DishUp } from "./dish-up";
+import { IngredientList, type Pot, ServingsText } from "./ingredients";
+import type { Dish, MealToCook } from "./load-dish";
+import { addressOf, lastPlace, MAX_SERVINGS } from "./place";
+import { Step } from "./step";
+import { StepList } from "./step-list";
+import { TurnButtons } from "./turn-buttons";
+import { useAddress } from "./use-address";
+import { useScreenOn } from "./use-screen-on";
+import { useTurning } from "./use-turning";
+
+type CookingProps = {
+  dish: Dish;
+  /** What it is cooked for. Without a meal, the servings can be chosen. */
+  meal?: MealToCook;
+  startPlace: number;
+  startServings?: number;
+  leaveTo: string;
+};
+
+/**
+ * A recipe one step at a time, in letters that can be read from the other side of the kitchen. On its side, the
+ * left and right edge of the screen turn the page, so that an elbow is enough.
+ */
+export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: CookingProps) {
+  const { t } = useI18n();
+  const steps = dish.steps.length;
+  const [chosen, setChosen] = useState(startPlace);
+  // The recipe can lose steps while somebody cooks, when the page is loaded again after a conflict.
+  const place = Math.min(chosen, lastPlace(steps));
+  const [ownServings, setOwnServings] = useState(startServings);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [weights, setWeights] = useState({ total: "", pot: "" });
+  const [sheet, setSheet] = useState<"steps" | "ingredients" | null>(null);
+  const servings = meal ? meal.servings : dish.servings && (ownServings ?? dish.servings);
+  useScreenOn();
+  useAddress(addressOf({ place, steps, servings: meal ? undefined : ownServings }), sheet !== null);
+  const heading = useStartOfPage(place);
+  const isAtEnd = place === lastPlace(steps);
+  const isStep = place > 0 && !isAtEnd;
+  const turn = (direction: 1 | -1) => setChosen(Math.max(0, Math.min(place + direction, lastPlace(steps))));
+  const swiping = useTurning(turn, sheet !== null);
+  const pot: Pot = {
+    servings,
+    ticked,
+    onTick: (id) => setTicked((before) => toggled(before, id)),
+  };
+  return (
+    <div
+      {...swiping}
+      className="flex min-h-dvh touch-pan-y touch-pinch-zoom flex-col landscape:grid landscape:grid-cols-[auto_minmax(0,1fr)_auto] landscape:grid-rows-[auto_1fr]"
+    >
+      <CookingHeader
+        title={dish.title}
+        steps={steps}
+        step={isStep ? place : undefined}
+        done={Math.min(place, steps)}
+        leaveTo={leaveTo}
+        onSteps={() => setSheet("steps")}
+        onIngredients={() => setSheet("ingredients")}
+      />
+      <main className="@container min-w-0 grow px-5 pt-5 pb-8 landscape:col-start-2 landscape:row-start-2 wide:px-8 wide:pt-8">
+        <h2 ref={heading} tabIndex={-1} className={isStep ? "sr-only" : "mb-4 text-xl outline-none"}>
+          {isStep ? fill(t.cooking.step, { number: place, count: steps }) : isAtEnd ? t.cooking.dishUp : t.recipe.ingredients}
+        </h2>
+        {place === 0 && (
+          <div className="grid max-w-5xl gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              <div>
+                {meal && <p className="font-semibold first-letter:uppercase">{meal.when}</p>}
+                <ServingsText dish={dish} servings={servings} />
+              </div>
+              {!meal && servings !== null && (
+                <Stepper
+                  value={String(servings)}
+                  less={t.plan.cookLess}
+                  more={t.plan.cookMore}
+                  onLess={servings > 1 ? () => setOwnServings(servings - 1) : undefined}
+                  onMore={servings < MAX_SERVINGS ? () => setOwnServings(servings + 1) : undefined}
+                />
+              )}
+            </div>
+            <div className="@container">
+              <IngredientList dish={dish} pot={pot} isWide />
+            </div>
+          </div>
+        )}
+        <div className={isStep ? "grid items-start gap-10 wide:screen-high:landscape:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
+          {/* Read out when it changes, as the focus stays on the button. */}
+          <div aria-live="polite" className="@container">
+            {isStep && <Step key={place} step={dish.steps[place - 1]!} isScaled={servings !== dish.servings} recipeServings={dish.servings} />}
+          </div>
+          {isStep && (
+            <aside aria-label={t.recipe.ingredients} className="hidden wide:screen-high:landscape:block">
+              <ServingsText dish={dish} servings={servings} />
+              <IngredientList dish={dish} pot={pot} />
+            </aside>
+          )}
+        </div>
+        {isAtEnd && (
+          <div className="max-w-5xl">
+            <DishUp meal={meal} servings={servings} recipeId={dish.recipeId} weights={weights} onWeights={setWeights} leaveTo={leaveTo} />
+          </div>
+        )}
+      </main>
+      <TurnButtons
+        onBack={place > 0 ? () => turn(-1) : undefined}
+        onNext={isAtEnd ? undefined : () => turn(1)}
+        next={place === steps ? t.cooking.dishUp : undefined}
+        onIngredients={isStep ? () => setSheet("ingredients") : undefined}
+      />
+      <Sheet open={sheet !== null} onClose={() => setSheet(null)}>
+        {sheet === "steps" && (
+          <StepList
+            dish={dish}
+            place={place}
+            onJump={(next) => {
+              setChosen(next);
+              setSheet(null);
+            }}
+          />
+        )}
+        {sheet === "ingredients" && (
+          <>
+            <SheetHeader title={t.recipe.ingredients}>
+              <div className="-mt-3">
+                <ServingsText dish={dish} servings={servings} />
+              </div>
+            </SheetHeader>
+            <SheetBody>
+              <IngredientList dish={dish} pot={pot} />
+            </SheetBody>
+          </>
+        )}
+      </Sheet>
+    </div>
+  );
+}
+
+function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(ids);
+  if (!next.delete(id)) next.add(id);
+  return next;
+}
+
+/** Every step starts at its top. The focus stays on the button that was pressed, unless that one is gone now. */
+function useStartOfPage(place: number) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(place);
+  useLayoutEffect(() => {
+    if (shown.current === place) return;
+    shown.current = place;
+    scrollTo(0, 0);
+    if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+  }, [place]);
+  return heading;
+}
