@@ -10,6 +10,7 @@ import { defaultTracking, type Section, SECTIONS, type Tracking } from "@/domain
 import {
   type Candidate, candidatesOf, cannedCandidatesOf, dishEndOf, inCan, mainWordsOf, MAX_WORDING_LENGTH, plainWords, searchWordsOf, termOf, withoutUmlauts, wordingOf,
 } from "@/domain/food-words";
+import { isTooHeavy } from "@/domain/label";
 import type { Macros } from "@/domain/nutrition";
 import { MILLILITRES, type Portion, type Unit, UNITS } from "@/domain/units";
 import type { Weighable } from "@/domain/written-weight";
@@ -48,7 +49,9 @@ const MAX_LENGTH_DIFFERENCE = 2;
 const foodNameInput = nameInput.refine((name) => plainWords(name).length > 0);
 // More than 100 g in 100 g, or more energy than pure fat, is a typing error.
 const grams = z.number().min(0).max(100);
-const macrosInput = z.object({ kcal: z.number().min(0).max(900), protein: grams, fat: grams, carbs: grams });
+const macrosInput = z
+  .object({ kcal: z.number().min(0).max(900), protein: grams, fat: grams, carbs: grams })
+  .refine((values) => !isTooHeavy(values));
 const foodInput = z.object({ name: foodNameInput, section: z.enum(SECTIONS), per100g: macrosInput });
 const prefsInput = z.object({
   displayName: foodNameInput.optional(),

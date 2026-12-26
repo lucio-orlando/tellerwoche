@@ -298,7 +298,15 @@ describe("linking a product", () => {
     const before = await db.$count(food);
     expect(await link(home, { food: water })).toEqual({ result: "no_values" });
     expect(await db.$count(food)).toBe(before);
-    expect(await link(home, { food: { ...water, isWithoutValues: true } })).toMatchObject({ result: "booked" });
+    expect(await link(home, { food: { ...water, areValuesSure: true } })).toMatchObject({ result: "booked" });
+  });
+
+  test("asks again if the energy does not fit the rest, as with kilojoules", async () => {
+    const rum = { name: "Rum", section: "getraenke", per100g: { kcal: 231, protein: 0, fat: 0, carbs: 0 } } as const;
+    const before = await db.$count(food);
+    expect(await link(home, { food: rum })).toEqual({ result: "odd_energy" });
+    expect(await db.$count(food)).toBe(before);
+    expect(await link(home, { food: { ...rum, areValuesSure: true } })).toMatchObject({ result: "booked" });
   });
 
   test("refuses weights and names that cannot be, and labels of the shop", async () => {

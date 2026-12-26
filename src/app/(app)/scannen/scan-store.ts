@@ -201,7 +201,7 @@ export function createScanStore(server: ScanServer) {
     if ("error" in answer) return fail(opId, "booking", answer.error);
     if (answer.result === "booked") return receiveBooked(opId, answer);
     if (found.one.isUnwanted) return drop(opId);
-    if (answer.result === "shop_label" || answer.result === "no_values") return updatePackage(opId, { doing: null });
+    if (answer.result === "shop_label" || answer.result === "no_values" || answer.result === "odd_energy") return updatePackage(opId, { doing: null });
     if (found.entry.booked) split(opId);
     updatePackage(opId, { doing: null, isUnsure: false }, { missing: answer });
     if (answer.result === "not_reached") plan(opId, answer.reason, answer.retryAfterSec);

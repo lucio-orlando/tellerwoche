@@ -1,6 +1,7 @@
 "use client";
 
 import { FormBody } from "@/forms/action-form";
+import { isQuestion, sureOf } from "@/forms/food-values";
 import { useFormAction } from "@/forms/use-form-action";
 import { useI18n } from "@/i18n/client";
 import { Dialog } from "@/ui/dialog";
@@ -47,7 +48,7 @@ function OwnFoodForm({ name = "", onCreated }: { name?: string; onCreated: (food
         {(field) => (
           <>
             {/* The second time, somebody has read the question. */}
-            {state.error === "zeroNutrients" && <input type="hidden" name="isEmpty" value="yes" />}
+            {isQuestion(state.error) && <input type="hidden" name="sure" value={sureOf(state.values ?? {})} />}
             <TextField label={t.ownFood.name} autoComplete="off" maxLength={100} {...field("name")} />
             <SelectField
               label={t.ownFood.section}

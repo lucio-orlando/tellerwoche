@@ -276,6 +276,10 @@ describe("text from outside", () => {
       await expect(createFood(home, { ...valid, per100g: { ...BAR, ...wrong } })).rejects.toThrow(ZodError);
     }
     await expect(createFood(home, { ...valid, section: "keller" as "snacks" })).rejects.toThrow(ZodError);
+    const heavy = createFood(home, { ...valid, per100g: { kcal: 400, protein: 40, fat: 30, carbs: 30.1 } });
+    await expect(heavy).rejects.toMatchObject({ issues: [{ path: ["per100g"] }] });
+    // Each of them is possible, and together they are 100 g but for the floating point.
+    await createFood(home, { ...valid, per100g: { kcal: 400, protein: 33.3, fat: 0.1, carbs: 66.6 } });
   });
 });
 

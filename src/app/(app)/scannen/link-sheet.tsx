@@ -69,7 +69,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
   useAskBeforeClosing(isTouched ? () => setIsLeaving(true) : null);
   const weighed = missing.result === "needs_weight" ? missing.food : null;
   // Once somebody has read the question, it is not asked again, also if the next answer is lost.
-  const [isWithoutValues, setIsWithoutValues] = useState(false);
+  const [areValuesSure, setAreValuesSure] = useState(false);
 
   /** Whatever changes, the last answer was about something else. */
   const change = <T,>(set: (value: T) => void) => (value: T) => {
@@ -78,13 +78,13 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
     setIsTouched(true);
     setProblems([]);
     setAnswer(null);
-    setIsWithoutValues(false);
+    setAreValuesSure(false);
   };
   const show = (nextIsOwn: boolean) => {
     setIsOwn(nextIsOwn);
     setProblems([]);
     setAnswer(null);
-    setIsWithoutValues(false);
+    setAreValuesSure(false);
     if (!nextIsOwn || own) return;
     const write = (value: number | undefined) => (value === undefined ? "" : formatNumber(value, locale, { useGrouping: false }));
     const per100g = Object.fromEntries(NUTRIENTS.map((nutrient) => [nutrient, write(facts.per100g[nutrient])])) as OwnFood["per100g"];
@@ -99,7 +99,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
       barcode: entry.code!,
       name: facts.name ?? (name.trim() || null),
       grams: grams.trim() === "" ? null : readGrams(grams),
-      food: weighed ? { id: weighed.id } : isOwn && own ? readOwn(own, isWithoutValues) : { id: food?.id ?? "" },
+      food: weighed ? { id: weighed.id } : isOwn && own ? readOwn(own, areValuesSure) : { id: food?.id ?? "" },
     };
     const wrong = problemsOf(link, weighed !== null);
     setProblems(wrong);
@@ -111,7 +111,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
     setAnswer(result);
     // Then only the weight is still asked for, and everything else is saved.
     if ("result" in result && result.result === "needs_weight") setIsTouched(false);
-    if ("result" in result && result.result === "no_values") setIsWithoutValues(true);
+    if ("result" in result && (result.result === "no_values" || result.result === "odd_energy")) setAreValuesSure(true);
     if ("fields" in result && result.fields?.length) {
       setProblems(result.fields as Problem[]);
       focusProblem(form);
@@ -208,7 +208,9 @@ function Answer({ answer }: { answer: LinkResult | null }) {
   const { t } = useI18n();
   if (!answer) return null;
   if ("result" in answer) {
-    return answer.result === "no_values" ? <FormMessage tone="error">{t.scan.sheet.zeroNutrients}</FormMessage> : null;
+    const { zeroNutrients, oddEnergy } = t.scan.sheet;
+    const question = answer.result === "no_values" ? zeroNutrients : answer.result === "odd_energy" ? oddEnergy : null;
+    return question && <FormMessage tone="error">{question}</FormMessage>;
   }
   if (answer.fields?.length) return null;
   const { failures, sheet } = t.scan;
@@ -231,9 +233,9 @@ function Answer({ answer }: { answer: LinkResult | null }) {
 }
 
 /** An empty value is unknown and never 0, and the server refuses it. */
-function readOwn({ name, section, per100g }: OwnFood, isWithoutValues: boolean): Link["food"] {
+function readOwn({ name, section, per100g }: OwnFood, areValuesSure: boolean): Link["food"] {
   const values = Object.fromEntries(NUTRIENTS.map((nutrient) => [nutrient, decimalNumber(per100g[nutrient])]));
-  return { name: name.trim(), section: section as Section, per100g: values as Macros, isWithoutValues };
+  return { name: name.trim(), section: section as Section, per100g: values as Macros, areValuesSure };
 }
 
 /** What can be told without the server, which has the last word. */

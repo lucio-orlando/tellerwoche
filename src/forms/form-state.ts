@@ -87,6 +87,8 @@ function failureOf(error: unknown): Pick<FormState, "error" | "fields"> {
 export function errorCodeOf(error: unknown): ErrorCode {
   if (error instanceof ZodError) {
     const field = error.issues[0]?.path[0];
+    // Each value is possible, but not all of them together.
+    if (field === "per100g" && error.issues[0]?.code === "custom") return "heavyNutrients";
     if (GOALS.has(field)) return "invalidGoals";
     return INPUT_ERRORS[String(field)] ?? "invalidInput";
   }

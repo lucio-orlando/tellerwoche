@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { SECTIONS } from "@/domain/food";
 import { readAmount } from "@/domain/ingredient-line";
 import { UNITS } from "@/domain/units";
+import { questionOf, sureOf } from "@/forms/food-values";
 import { afterConflict } from "@/forms/after-conflict";
 import { answer, errorCodeOf, type FormState, text } from "@/forms/form-state";
 import { decimalNumber, wholeNumber } from "@/forms/typed-number";
@@ -160,8 +161,8 @@ export async function createFoodAction(_previous: OwnFoodState, form: FormData):
     // An empty field is not known, which must not count as 0.
     const amount = (name: "kcal" | "protein" | "fat" | "carbs") => decimalNumber(values[name]) ?? Number.NaN;
     const per100g = { kcal: amount("kcal"), protein: amount("protein"), fat: amount("fat"), carbs: amount("carbs") };
-    const isEmpty = Object.values(per100g).every((value) => value === 0);
-    if (isEmpty && text(form, "isEmpty") !== "yes") return { error: "zeroNutrients", values };
+    const { error } = questionOf(per100g);
+    if (error && text(form, "sure") !== sureOf(values)) return { error, values };
     const section = SECTIONS.find((known) => known === values.section) ?? "sonstiges";
     const id = await createFood(ctx, { name: values.name, section, per100g });
     return { food: toOption((await getFoods(ctx, [id])).get(id)!) };

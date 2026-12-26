@@ -118,6 +118,8 @@ test("what is missing for a new package is named by its field", async () => {
   expect(await link({ food: { id: rice }, grams: 0 })).toMatchObject([400, { error: "invalidWeight", fields: ["grams"] }]);
   const zeros = { ...own, per100g: { kcal: 0, protein: 0, fat: 0, carbs: 0 } };
   expect(await link({ food: zeros })).toEqual([200, { result: "no_values" }]);
+  const heavy = { ...own, per100g: { kcal: 250, protein: 8, fat: 60, carbs: 40 } };
+  expect(await link({ food: heavy })).toEqual([400, { error: "heavyNutrients", fields: [] }]);
   expect(await db.$count(product)).toBe(0);
   expect(await link({ food: { id: rice }, grams: null })).toMatchObject([200, { result: "needs_weight" }]);
 });

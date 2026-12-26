@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { packageGrams, plausibleValues } from "@/domain/label";
+import { packageGrams, plausibleValues, questionAbout } from "@/domain/label";
 
 describe("the size of a package", () => {
   test.each([
@@ -105,8 +105,17 @@ describe("values of a label", () => {
   test.each([
     ["erythritol, a sweetener", { kcal: 0, protein: 0, fat: 0, carbs: 100 }],
     ["psyllium husks, almost only fibre", { kcal: 200, protein: 2, fat: 0.5, carbs: 2 }],
-  ])("are lost although true for %s, so typed ones must never be checked like this", (_food, values) => {
+    ["a spirit of 40 percent", { kcal: 231, protein: 0, fat: 0, carbs: 0 }],
+  ])("are lost although true for %s, so whoever types them is only asked", (_food, values) => {
     expect(plausibleValues(values)).toEqual({});
+    expect(questionAbout(values)).toBe("odd_energy");
+  });
+
+  test("raise no question if they fit, and another one if nobody seems to have entered them", () => {
+    expect(questionAbout(oats)).toBeNull();
+    expect(questionAbout({ kcal: 0, protein: 0, fat: 0, carbs: 0 })).toBe("no_values");
+    // Kilojoules
+    expect(questionAbout({ kcal: 850, protein: 3.4, fat: 3.5, carbs: 4.8 })).toBe("odd_energy");
   });
 
   test.each([

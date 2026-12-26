@@ -48,9 +48,22 @@ const MAX_KCAL = 900;
 /** The energy of 1 g of protein, fat and carbohydrates, and of one percent of alcohol by volume, in kcal. */
 const ENERGY = { protein: 4, fat: 9, carbs: 4, alcohol: 5.5 };
 
+/** Protein, fat and carbohydrates cannot weigh more than the food. Added up, 100 g can be a little more. */
+export const isTooHeavy = ({ protein, fat, carbs }: Omit<Macros, "kcal">): boolean => protein + fat + carbs > 100.001;
+
 /**
- * The values per 100 g without those that are hardly true, for what strangers have entered. Never refuse
- * with it what somebody types from a package: a few foods, such as erythritol, are really like that.
+ * Whether the energy does not fit the rest. Kilojoules in place of kilocalories are four times too much. The room
+ * below that is for fibre, which adds energy, and for sweeteners, which lack it.
+ */
+function isOddEnergy({ kcal, protein, fat, carbs }: Macros, alcoholPercent = 0): boolean {
+  const expected =
+    protein * ENERGY.protein + fat * ENERGY.fat + carbs * ENERGY.carbs + alcoholPercent * ENERGY.alcohol;
+  return kcal > 2 * expected + 20 || kcal < expected / 2 - 20;
+}
+
+/**
+ * The values per 100 g without those that are hardly true, for what strangers have entered. A few foods, such as
+ * erythritol, are really like that and lose true values. Whoever types them is asked, see `questionAbout`.
  */
 export function plausibleValues(values: Partial<Macros>, alcoholPercent = 0): Partial<Macros> {
   const possible: Partial<Macros> = Object.fromEntries(
@@ -58,11 +71,13 @@ export function plausibleValues(values: Partial<Macros>, alcoholPercent = 0): Pa
   );
   const { kcal, protein, fat, carbs } = possible;
   if (protein === undefined || fat === undefined || carbs === undefined) return possible;
-  if (protein + fat + carbs > 100.001) return kcal === undefined ? {} : { kcal };
+  if (isTooHeavy({ protein, fat, carbs })) return kcal === undefined ? {} : { kcal };
   if (kcal === undefined) return possible;
-  const expected =
-    protein * ENERGY.protein + fat * ENERGY.fat + carbs * ENERGY.carbs + alcoholPercent * ENERGY.alcohol;
-  // Kilojoules in place of kilocalories are four times too much. The room below that is for fibre, which
-  // adds energy, and for sweeteners, which lack it. Foods made only of these do not fit, and lose true values.
-  return kcal > 2 * expected + 20 || kcal < expected / 2 - 20 ? {} : possible;
+  return isOddEnergy({ kcal, protein, fat, carbs }, alcoholPercent) ? {} : possible;
+}
+
+/** What to ask once before a household saves these values: four zeros are usually values that nobody has entered. */
+export function questionAbout(values: Macros): "no_values" | "odd_energy" | null {
+  if (Object.values(values).every((value) => value === 0)) return "no_values";
+  return isOddEnergy(values) ? "odd_energy" : null;
 }

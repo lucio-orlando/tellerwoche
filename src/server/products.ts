@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { product, productScan } from "@/db/schema/products";
 import { parseBarcode } from "@/domain/barcode";
-import { MAX_PACKAGE_GRAMS } from "@/domain/label";
+import { MAX_PACKAGE_GRAMS, questionAbout } from "@/domain/label";
 import type { Macros } from "@/domain/nutrition";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -46,7 +46,7 @@ const linkInput = z.object({
   ...packageInput,
   name: packageInput.name.nullable(),
   // `readNewFood` reads the values of an own food, so that its errors name the same fields as elsewhere.
-  food: z.looseObject({ id: idInput.optional(), isWithoutValues: z.boolean().optional() }),
+  food: z.looseObject({ id: idInput.optional(), areValuesSure: z.boolean().optional() }),
 });
 const changeInput = z.object({ id: idInput, version: z.int().min(1), ...packageInput, foodId: idInput });
 
@@ -89,7 +89,7 @@ export type LinkInput = {
   barcode: string;
   name: string | null;
   grams: number | null;
-  food: { id: string } | (NewFood & { isWithoutValues?: boolean });
+  food: { id: string } | (NewFood & { areValuesSure?: boolean });
 };
 
 export type ProductView = { id: string; version: number; code: string; name: string; grams: number | null; food: Named };
@@ -117,16 +117,15 @@ export async function handleScan(ctx: MemberCtx, input: { opId: string; barcode:
 
 /**
  * Says what a product is, and books the scan that waits for it. Whoever is first decides: if somebody has linked
- * the code before, only a missing weight is added, and no food is created. "no_values" if an own food would have
- * four zeros, which are usually values that nobody has entered. `isWithoutValues` confirms them. An `opId` that
- * has booked a package of another code is a `ConflictError`, and nothing is saved.
+ * the code before, only a missing weight is added, and no food is created. Before an own food
+ * gets values that are hardly true, the answer is a question, see `questionAbout`. `areValuesSure` confirms them. An
+ * `opId` that has booked a package of another code is a `ConflictError`, and nothing is saved.
  */
-export async function linkProduct(ctx: MemberCtx, input: LinkInput): Promise<Booked | NeedsWeight | { result: "no_values" }> {
+export async function linkProduct(ctx: MemberCtx, input: LinkInput): Promise<Booked | NeedsWeight | { result: "no_values" } | { result: "odd_energy" }> {
   const { opId, barcode: code, name, grams, food } = linkInput.parse(input);
   const chosen = food.id ? { id: food.id } : readNewFood(food);
-  if ("per100g" in chosen && !food.isWithoutValues && Object.values(chosen.per100g).every((value) => value === 0)) {
-    return { result: "no_values" };
-  }
+  const question = "per100g" in chosen && !food.areValuesSure ? questionAbout(chosen.per100g) : null;
+  if (question) return { result: question };
   return changeList(ctx, async (tx) => {
     const answered = await findBooked(tx, ctx, opId, code);
     if (answered) return answered;
