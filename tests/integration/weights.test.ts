@@ -148,13 +148,16 @@ describe("nobody else", () => {
     await weigh(beat, 73_300, YESTERDAY);
     await deleteAllWeights(beat);
     await weigh(beat, 72_400);
+    // As whole numbers, in grams or kilos: the digits alone also turn up in random IDs.
+    const weights = /weight|\b7(2[.,]?4|3[.,]?3)(00)?\b/i;
+    expect(JSON.stringify(await getWeights(beat))).toMatch(weights);
     for (const viewer of [anna, beat]) {
       const said = [
         await listEveryone(viewer), await getWeek(viewer, TODAY), await listSecurityEvents(viewer), await getManagedGoals(viewer, viewer.personId),
       ];
-      expect(JSON.stringify(said)).not.toMatch(/weight|72[.,]?4|73[.,]?3/i);
+      expect(JSON.stringify(said)).not.toMatch(weights);
     }
-    expect(JSON.stringify(await listLogins(anna))).not.toMatch(/weight|72[.,]?4/i);
+    expect(JSON.stringify(await listLogins(anna))).not.toMatch(weights);
   });
 
   test("learns a weight from an error", async () => {
@@ -223,7 +226,8 @@ describe("without the login", () => {
     const work = [() => removeLogin(anna, beat.userId), () => weigh(beat, 72_400)];
     const order = first === "the removal" ? [0, 1] : [1, 0];
     const results: Promise<unknown>[] = [];
-    await whileLocked(sql`select 1 from "user" for update`, async (waiting) => {
+    // Only the row that both need: the removal also locks Anna, and would queue there if hers is the lower ID.
+    await whileLocked(sql`select 1 from "user" where id = ${beat.userId} for update`, async (waiting) => {
       for (const [i, index] of order.entries()) {
         results[index] = outcome(work[index]!());
         await waiting(i + 1);

@@ -279,7 +279,7 @@ test("nobody else gets a weight to see, and it is gone from the screen after sig
   }
   await page.getByRole("link", { name: t.navigation.week }).click();
   await page.waitForLoadState("networkidle");
-  expect((await Promise.all(bodies)).join("\n")).not.toMatch(/77[.,]?7/);
+  expect((await Promise.all(bodies)).join("\n")).not.toMatch(/\b77[.,]?7(00)?\b/);
 });
 
 test("a weight that is typed on the page of one person never lands with another", async ({ page, context }) => {
