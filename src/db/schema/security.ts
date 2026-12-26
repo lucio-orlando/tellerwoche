@@ -26,6 +26,7 @@ export const SECURITY_EVENTS = [
   "other_devices_ended",
   "two_factor_enabled",
   "two_factor_disabled",
+  "two_factor_disabled_on_server",
   "recovery_codes_renewed",
   "password_changed",
   "password_reset",

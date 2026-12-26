@@ -52,8 +52,8 @@ function PageLink({ page, label }: { page: number; label: string }) {
   );
 }
 
-/** In the app, somebody always creates the link. Without a name, it was the command for whoever cannot get in. */
-const isFromServer = (type: SecurityEvent["type"]) => type === "reset_link_created";
+/** Without a name, a link comes from the command for whoever cannot get in: in the app, somebody always creates it. */
+const isFromServer = (type: SecurityEvent["type"]) => type === "reset_link_created" || type === "two_factor_disabled_on_server";
 
 function factsOf({ type, person, actor, at, count, address, otherAddresses }: SecurityEvent, { t, locale }: I18n) {
   const date = formatDate(at, locale, { dateStyle: "medium", timeStyle: "short" });

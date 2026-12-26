@@ -767,6 +767,7 @@ export const es: Messages = {
     other_devices_ended: "Sesión cerrada en todos los demás dispositivos",
     two_factor_enabled: "Verificación en dos pasos activada",
     two_factor_disabled: "Verificación en dos pasos desactivada",
+    two_factor_disabled_on_server: "Verificación en dos pasos desactivada",
     recovery_codes_renewed: "Códigos de recuperación nuevos creados",
     password_changed: "Contraseña cambiada",
     password_reset: "Contraseña nueva mediante un enlace",

@@ -302,7 +302,8 @@ describe("a password change", () => {
     await createAdminResetLink(admin.email, { disableTwoFactor: true });
     await expect(browser.member()).rejects.toEqual(redirectTo("/login"));
     await signIn();
-    expect(await eventTypes()).toContain("two_factor_disabled");
+    // Not the same as turning it off oneself, so that the activity can say so.
+    expect(await eventTypes()).toContain("two_factor_disabled_on_server");
   });
 });
 

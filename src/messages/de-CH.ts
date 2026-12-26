@@ -793,6 +793,7 @@ export const deCH = {
     other_devices_ended: "Alle anderen Geräte abgemeldet",
     two_factor_enabled: "Zwei-Faktor-Anmeldung eingeschaltet",
     two_factor_disabled: "Zwei-Faktor-Anmeldung ausgeschaltet",
+    two_factor_disabled_on_server: "Zwei-Faktor-Anmeldung ausgeschaltet",
     recovery_codes_renewed: "Neue Wiederherstellungscodes erstellt",
     password_changed: "Passwort geändert",
     password_reset: "Passwort über einen Link neu gesetzt",

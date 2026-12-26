@@ -156,7 +156,7 @@ export async function createAdminResetLink(
       await endSessions(tx, target.userId);
     }
     const link = await issueLink(tx, { kind: "reset", ...target });
-    if (disableTwoFactor) await recordEvent(tx, "two_factor_disabled", { userId: target.userId });
+    if (disableTwoFactor) await recordEvent(tx, "two_factor_disabled_on_server", { userId: target.userId });
     await recordEvent(tx, "reset_link_created", { userId: target.userId });
     return link;
   });

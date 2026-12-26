@@ -114,7 +114,9 @@ test("password, devices and activity look right", async ({ browser }) => {
         ('reset_link_created', null, now() - interval '2 hours'),
         ('refresh_reused', '203.0.113.7', now() - interval '3 hours'),
         -- With the command on the server.
-        ('reset_link_created', null, now() - interval '5 hours')
+        ('reset_link_created', null, now() - interval '5 hours'),
+        ('two_factor_disabled_on_server', null, now() - interval '5 hours'),
+        ('two_factor_disabled', null, now() - interval '6 hours')
       ) as happened (type, address, at)
       where name = 'Beat'`;
 
@@ -127,6 +129,10 @@ test("password, devices and activity look right", async ({ browser }) => {
     await page.goto("/einstellungen/aktivitaet");
     await expect(page.getByText(t.events.refresh_reused)).toBeVisible();
     await expect(page.getByRole("listitem").filter({ hasText: t.events.reset_link_created })).toContainText([fill(t.activity.by, { name: "Anna" }), t.activity.byServer]);
+    const turnedOff = page.getByRole("listitem").filter({ hasText: t.events.two_factor_disabled });
+    await expect(turnedOff).toContainText([t.activity.byServer, "Beat"]);
+    // Whoever has done it themselves.
+    await expect(turnedOff.last()).not.toContainText(t.activity.byServer);
     await check("activity");
 
     await expireConfirmations();

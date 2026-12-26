@@ -757,6 +757,7 @@ export const en: Messages = {
     other_devices_ended: "All other devices signed out",
     two_factor_enabled: "Two-factor sign-in turned on",
     two_factor_disabled: "Two-factor sign-in turned off",
+    two_factor_disabled_on_server: "Two-factor sign-in turned off",
     recovery_codes_renewed: "New recovery codes created",
     password_changed: "Password changed",
     password_reset: "New password set with a link",
