@@ -1,5 +1,6 @@
 import { type Amount, isSameAmount, type ReadLine, readLine } from "@/domain/ingredient-line";
 import { hasNoValues } from "@/domain/nutrition";
+import { weighWritten } from "@/domain/written-weight";
 import { isShortName } from "@/domain/food-words";
 import { AiLimitError, AiUnavailableError } from "../ai/errors";
 import type { RecipeAi, SplitLine } from "../ai/provider";
@@ -94,14 +95,14 @@ async function matchLine(ctx: MemberCtx, line: ReadLine, parts: SplitLine | unde
   if (!parts) return { line, parts, match: null, isFoodSure: false };
   const [own, guess] = await inTurn(async () => [
     await exactMatch(ctx, line),
-    parts.foodName ? await matchFood(ctx, parts.foodName) : null,
+    parts.foodName ? await matchFood(ctx, parts.foodName, line) : null,
   ]);
   return { line, parts, match: own ?? guess, isFoodSure: own !== null && own.foodId === guess?.foodId };
 }
 
-async function exactMatch(ctx: MemberCtx, { name, plainName }: ReadLine): Promise<Match> {
+async function exactMatch(ctx: MemberCtx, { name, plainName, isCanned }: ReadLine): Promise<Match> {
   for (const words of new Set([name, plainName])) {
-    const match = isShortName(words) ? await matchFood(ctx, words) : null;
+    const match = isShortName(words) ? await matchFood(ctx, words, { isCanned }) : null;
     if (isKnown(match)) return match;
   }
   return null;
@@ -124,7 +125,7 @@ function toIngredient(originalLine: string, found: Found, food: WeighedFood | un
   if (kind === "not_food" && (line.isNoFood || !isKnown(match))) {
     return { ...open, foodWord: null, status: "ignored", uncertain: !line.isNoFood };
   }
-  const { quantity, unit, isSure } = amountOf(line, parts, isKnown(match));
+  const { quantity, unit, isSure } = amountOf(line, parts, food, isKnown(match));
   const isRead = foodName !== null || match?.confidence === "confirmed";
   if (kind === "food" && !(match && isRead)) return { ...open, quantity, unit, status: "unresolved" };
 
@@ -136,10 +137,18 @@ function toIngredient(originalLine: string, found: Found, food: WeighedFood | un
 }
 
 /** The amount of the line itself. What the AI read is only taken where the line can be understood in several ways. */
-function amountOf(line: ReadLine, parts: SplitLine | undefined, isKnownFood: boolean): Amount & { isSure: boolean } {
+function amountOf(
+  line: ReadLine,
+  parts: SplitLine | undefined,
+  food: WeighedFood | undefined,
+  isKnownFood: boolean,
+): Amount & { isSure: boolean } {
   const { quantity, unit } = line;
   if (!line.hasAmount) return { quantity: null, unit: null, isSure: true };
   const isBacked = !parts || line.amounts.some((amount) => isSameAmount(amount, parts));
-  if (line.isClear && (isKnownFood || isBacked)) return { quantity, unit, isSure: isBacked };
+  if (line.isClear && (isKnownFood || isBacked)) {
+    const written = weighWritten(line, food?.portions ?? []);
+    return written ? { ...written, isSure: written.isSure && isBacked } : { quantity, unit, isSure: isBacked };
+  }
   return parts?.quantity ? { quantity: parts.quantity, unit: parts.unit, isSure: false } : { quantity, unit, isSure: false };
 }

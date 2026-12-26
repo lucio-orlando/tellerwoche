@@ -138,6 +138,32 @@ describe("what a household has answered", () => {
     expect(await next("4 dientes de ajo", [4, "zehe", "Knoblauch"])).toBe("4 zehe Knoblauch, ask");
   });
 
+  test("what comes from a can is remembered apart from the same word without one", async () => {
+    const [canned, dry]: Reading[] = [[1, "dose", "Linsen"], [250, "g", "Linsen"]];
+    await answered("1 Dose Linsen (400 g)", canned);
+    expect(await next("250 g Linsen", dry)).toBe("250 g Linsen, sure");
+    expect(await next("1 Büchse Linsen", canned)).toBe("1 dose Linsen, gekocht, sure");
+    await answered("250 g Linsen", dry, { food: "Rote Linsen" });
+    expect(await next("250 g Linsen", dry)).toBe("250 g Rote Linsen, sure");
+    expect(await next("1 Glas Linsen (250 g)", canned)).toBe("250 g Linsen, gekocht, sure");
+  });
+
+  test("the weight on a can stays a question, even if the food is known", async () => {
+    const chickpeas: Reading = [1, "dose", "Kichererbsen"];
+    await answered("1 Dose Kichererbsen (400 g)", chickpeas);
+    expect(await next("1 Dose Kichererbsen (400 g)", chickpeas)).toBe("250 g Kichererbsen, gekocht, ask");
+    expect(await next("1 Dose Kichererbsen (240 g)", chickpeas)).toBe("240 g Kichererbsen, gekocht, sure");
+    expect(await next("2 Dosen Kichererbsen", [2, "dose", "Kichererbsen"])).toBe("2 dose Kichererbsen, gekocht, sure");
+  });
+
+  test("a line says that the weight on the can includes the liquid, until somebody has answered it", async () => {
+    const chickpeas: Reading = [1, "dose", "Kichererbsen"];
+    const recipe = await read(["1 Dose Kichererbsen (400 g)", chickpeas], ["1 Dose Pelati (2 kg)", [1, "dose", "Pelati"]]);
+    expect(recipe.ingredients.map(({ includesLiquid }) => includesLiquid)).toEqual([true, false]);
+    await saveIngredient(home, recipe.id, { ...recipe.ingredients[0]!, status: "ok", grams: null });
+    expect((await getRecipe(home, recipe.id)).ingredients[0]!.includesLiquid).toBe(false);
+  });
+
   test("a second amount stays a question, even if the food is known", async () => {
     await answered("100 g Butter und 200 g Zucker", [100, "g", "Butter"]);
     expect(await next("100 g Butter und 200 g Zucker", [100, "g", "Butter"])).toBe("100 g Butter, ask");

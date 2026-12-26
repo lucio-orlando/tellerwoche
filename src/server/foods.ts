@@ -5,7 +5,7 @@ import { db } from "@/db/client";
 import { food, foodName, foodPortion, foodPref, foodTerm } from "@/db/schema/foods";
 import { defaultTracking, type Section, SECTIONS, type Tracking, TRACKINGS } from "@/domain/food";
 import {
-  candidatesOf, dishEndOf, mainWordsOf, MAX_WORDING_LENGTH, plainWords, searchWordsOf, termOf, withoutUmlauts, wordingOf,
+  type Candidate, candidatesOf, cannedCandidatesOf, dishEndOf, inCan, mainWordsOf, MAX_WORDING_LENGTH, plainWords, searchWordsOf, termOf, withoutUmlauts, wordingOf,
 } from "@/domain/food-words";
 import type { Macros } from "@/domain/nutrition";
 import { MILLILITRES, type Portion, type Unit, UNITS } from "@/domain/units";
@@ -90,10 +90,10 @@ export async function searchFoods(ctx: MemberCtx, query: string, limit = 20): Pr
 }
 
 /** The food that a name in a recipe means. The name comes from outside and may be anything. */
-export async function matchFood(ctx: MemberCtx, name: string): Promise<Match> {
-  const confirmed = await confirmedMatch(ctx, name);
+export async function matchFood(ctx: MemberCtx, name: string, { isCanned = false } = {}): Promise<Match> {
+  const confirmed = await confirmedMatch(ctx, isCanned ? inCan(name) : name);
   if (confirmed) return confirmed;
-  const known = await knownMatch(ctx, name);
+  const known = await knownMatch(ctx, isCanned ? cannedCandidatesOf(name) : candidatesOf(name));
   return known === undefined ? similarMatch(ctx, name) : known;
 }
 
@@ -115,8 +115,7 @@ export async function findConfirmedNames(ctx: MemberCtx, names: string[]): Promi
 }
 
 /** Null if the word is known to mean no food that we have, and undefined if nobody knows it. */
-async function knownMatch(ctx: MemberCtx, name: string): Promise<Match | undefined> {
-  const candidates = candidatesOf(name);
+async function knownMatch(ctx: MemberCtx, candidates: Candidate[]): Promise<Match | undefined> {
   if (candidates.length === 0) return undefined;
   const hits = await db
     .select()

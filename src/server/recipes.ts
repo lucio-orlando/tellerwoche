@@ -2,9 +2,10 @@ import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm"
 import { z } from "zod";
 import { db } from "@/db/client";
 import { INGREDIENT_STATUSES, recipe, recipeIngredient } from "@/db/schema/recipes";
-import { MAX_AMOUNT } from "@/domain/ingredient-line";
+import { MAX_AMOUNT, readLine } from "@/domain/ingredient-line";
 import { type Line, scale, sumLines, type Total } from "@/domain/nutrition";
 import { GRAMS, isUnusualWeight, type Portion, type Quantity, toGrams, type Unit, UNITS } from "@/domain/units";
+import { weighWritten } from "@/domain/written-weight";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError, UnusualWeightError } from "./errors";
 import { getFoods, getPortions, savePortion, visibleFood, type WeighedFood } from "./foods";
@@ -35,6 +36,8 @@ export type IngredientView = {
   uncertain: boolean;
   /** Whether the total of the recipe is too low because of this line. */
   isMissing: boolean;
+  /** The weight on the can includes the liquid, so less than that is suggested. */
+  includesLiquid: boolean;
   /** Nobody has read this line yet, neither the AI nor a person. */
   isUnread: boolean;
 };
@@ -356,6 +359,7 @@ function viewOf(row: LineRow, food: WeighedFood | undefined): IngredientView {
     foodName: food?.name ?? null,
     grams: line.grams,
     isMissing: sumLines([line]).missing > 0,
+    includesLiquid: uncertain && food !== undefined && weighWritten(readLine(originalLine), food.portions)?.includesLiquid === true,
     isUnread: status === "unresolved" && row.editedAt === null && row.foodWord === null,
   };
 }
