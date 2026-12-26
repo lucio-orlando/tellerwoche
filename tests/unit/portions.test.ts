@@ -96,7 +96,7 @@ describe("suggestShares", () => {
       const goals = [null, 0, 1900, 2600, 1200 + upTo(2500)];
       const eaters = Array.from({ length: upTo(12) }, (_, i) => eater(`p${i}`, goals[upTo(goals.length - 1)]));
       // Halves, tenths and hundredths: not all of them have an exact binary form.
-      const step = [2, 10, 100][upTo(2)];
+      const step = [2, 10, 100][upTo(2)]!;
       const input = { eaters, guests: upTo(4), servingsToCook: upTo(20 * step) / step };
       const result = suggestShares(input);
       const context = JSON.stringify(input);
@@ -104,13 +104,13 @@ describe("suggestShares", () => {
       expect(validateShares({ ...result, shares: Object.values(result.shares) }), context).toBe(true);
       for (const goal of goals) {
         const same = eaters.filter(({ kcalGoal }) => (kcalGoal || null) === (goal || null));
-        const shares = same.map(({ personId }) => result.shares[personId]);
+        const shares = same.map(({ personId }) => result.shares[personId]!);
         if (shares.length) expect(Math.max(...shares) - Math.min(...shares), context).toBeLessThanOrEqual(1);
       }
       for (const higher of eaters) {
         for (const lower of eaters) {
           if (!lower.kcalGoal || (higher.kcalGoal ?? 0) <= lower.kcalGoal) continue;
-          expect(result.shares[higher.personId], context).toBeGreaterThanOrEqual(result.shares[lower.personId]);
+          expect(result.shares[higher.personId], context).toBeGreaterThanOrEqual(result.shares[lower.personId]!);
         }
       }
       const people = eaters.length + input.guests;

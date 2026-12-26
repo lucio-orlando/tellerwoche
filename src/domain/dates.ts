@@ -97,7 +97,7 @@ function startOf(date: string): number {
 }
 
 function dayAt(time: number): string {
-  const [day] = new Date(time).toISOString().split("T");
+  const day = new Date(time).toISOString().split("T")[0]!;
   if (day.length !== 10) throw new RangeError("Years have four digits");
   return day;
 }

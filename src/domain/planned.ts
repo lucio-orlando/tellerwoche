@@ -56,13 +56,13 @@ export function cookedNow(lines: readonly PlannedLine[], now: Date): Deduction[]
   );
   const byMealAndFood = Map.groupBy(used, ({ mealId, foodId }) => JSON.stringify([mealId, foodId]));
   return [...byMealAndFood.values()].map((same) => {
-    const [{ mealId, foodId }] = same;
+    const first = same[0]!;
     return {
-      mealId,
-      foodId,
+      mealId: first.mealId,
+      foodId: first.foodId,
       // It will be written after everything that is in the ledger now.
       seq: Number.MAX_SAFE_INTEGER,
-      at: usedAt(same[0], now),
+      at: usedAt(first, now),
       mode: "delta",
       grams: sumGrams(same.map(({ grams }) => -grams)),
       state: null,

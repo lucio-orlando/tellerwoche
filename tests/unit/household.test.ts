@@ -33,7 +33,7 @@ class Household {
   readonly #real = new Map(FOODS.map(({ id }) => [id, 0]));
   #planned: PlannedLine[];
   #items: Item[] = [];
-  #endDate = DAYS[0];
+  #endDate = DAYS[0]!;
   #now = new Date(0);
   readonly #eaten = new Set<string>();
   /** Foods that were bought at the last shop, that somebody found used up, and that left the list by themselves. */
@@ -70,7 +70,7 @@ class Household {
       const isWeekly = this.#random() < 0.5;
       const next = Math.min(day + (isWeekly ? 7 : 1 + this.#upTo(5)), DAYS.length - 1);
       // A new list reaches to the day of the next shop, whose hour nobody knows yet.
-      planShop(day > 0 ? during(DAYS[day]) : timeInZurich(DAYS[0], "00:01"), DAYS[next]);
+      planShop(day > 0 ? during(DAYS[day]!) : timeInZurich(DAYS[0]!, "00:01"), DAYS[next]!);
       day = next === day ? DAYS.length : next;
     }
     for (const date of DAYS) {

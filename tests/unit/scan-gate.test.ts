@@ -12,7 +12,7 @@ function counted(frames: Frame[]): string[] {
 
 /** Frames 100 ms apart, which show the codes in turn. */
 const frames = (from: number, to: number, ...codes: string[]): Frame[] =>
-  Array.from({ length: (to - from) / 100 }, (_, i) => [codes[i % codes.length], from + i * 100]);
+  Array.from({ length: (to - from) / 100 }, (_, i) => [codes[i % codes.length]!, from + i * 100]);
 
 test("a code counts when it is read twice in a row", () => {
   expect(counted([["a", 0]])).toEqual([]);
@@ -58,7 +58,7 @@ describe("several codes", () => {
       const missed: Record<string, number> = { a: 0, b: 0 };
       // At 3 frames per second, 5 frames without a code are 1.3 seconds.
       const isRead = (code: string) => {
-        missed[code] = random() < 0.5 && missed[code] < 5 ? missed[code] + 1 : 0;
+        missed[code] = random() < 0.5 && missed[code]! < 5 ? missed[code]! + 1 : 0;
         return missed[code] === 0;
       };
       const slow = Array.from({ length: 60 }, (_, i): Frame => [["a", "b"].filter(isRead).join(""), i * 333]);

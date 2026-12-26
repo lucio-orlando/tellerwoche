@@ -153,7 +153,7 @@ describe("a line without a food or weight", () => {
 });
 
 describe("two lines of one meal with the same text, for foods of different sections", () => {
-  const [bread, spice]: Wanted[] = [{ ...line("2 davon", "m1"), section: "brot" }, { ...line("2 davon", "m1"), section: "gewuerze_oel" }];
+  const [bread, spice]: [Wanted, Wanted] = [{ ...line("2 davon", "m1"), section: "brot" }, { ...line("2 davon", "m1"), section: "gewuerze_oel" }];
 
   test("do not change places, whatever IDs they have got", () => {
     for (const [one, other] of [["i1", "i2"], ["i2", "i1"]] as const) {
@@ -193,7 +193,7 @@ test("a food that was settled on an earlier list is in stock and changes nothing
 test("holds its rules for random lists", () => {
   const random = seeded(15);
   const upTo = (n: number) => Math.floor(random() * (n + 1));
-  const pick = <T>(items: readonly T[]) => items[upTo(items.length - 1)];
+  const pick = <T>(items: readonly T[]) => items[upTo(items.length - 1)]!;
   const shuffled = <T>(items: T[]) =>
     items.map((some) => ({ some, at: random() })).sort((a, b) => a.at - b.at).map(({ some }) => some);
   // Amounts lie close together, so that differences around 1 g are common.
@@ -230,7 +230,7 @@ test("holds its rules for random lists", () => {
       const need = foods.find((some) => some.foodId === foodId);
       expect(items.length, context).toBeLessThanOrEqual(1);
       expect(items.length > 0, context).toBe(need !== undefined && need.grams !== 0);
-      if (need?.grams === null) expect(items[0].grams, context).toBeNull();
+      if (need?.grams === null) expect(items[0]!.grams, context).toBeNull();
       else expect(Math.abs((items[0]?.grams ?? 0) - (need?.grams ?? 0)), context).toBeLessThan(1);
     }
     for (const text of ["Koriander", "Backpapier"]) {

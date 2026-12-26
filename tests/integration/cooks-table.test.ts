@@ -183,7 +183,7 @@ describe("what a household has answered", () => {
   });
 
   test("what comes from a can is remembered apart from the same word without one", async () => {
-    const [canned, dry]: Reading[] = [[1, "dose", "Linsen"], [250, "g", "Linsen"]];
+    const [canned, dry]: [Reading, Reading] = [[1, "dose", "Linsen"], [250, "g", "Linsen"]];
     await answered("1 Dose Linsen (400 g)", canned);
     expect(await next("250 g Linsen", dry)).toBe("250 g Linsen, sure");
     expect(await next("1 Büchse Linsen", canned)).toBe("1 dose Linsen, gekocht, sure");
@@ -203,7 +203,7 @@ describe("what a household has answered", () => {
   });
 
   test("a small can of drained goods stays a question, even if the food is known", async () => {
-    const [chickpeas, tuna]: Reading[] = [[1, "dose", "Kichererbsen"], [1, "dose", "Thon"]];
+    const [chickpeas, tuna]: [Reading, Reading] = [[1, "dose", "Kichererbsen"], [1, "dose", "Thon"]];
     await answered("1 Dose Kichererbsen (400 g)", chickpeas);
     await answered("1 can chickpeas", chickpeas);
     await answered("1 Dose Thon", tuna);

@@ -37,9 +37,9 @@ export function suggestShares({ eaters, guests, servingsToCook }: Meal): Portion
   const parts = apportion([...eaten, leftOver], averageWeight * cooked);
 
   return {
-    shares: Object.fromEntries(sorted.map(({ personId }, i) => [personId, parts[i]])),
-    guestShare: parts[sorted.length],
-    leftoverShare: parts[sorted.length + 1],
+    shares: Object.fromEntries(sorted.map(({ personId }, i) => [personId, parts[i]!])),
+    guestShare: parts[sorted.length]!,
+    leftoverShare: parts[sorted.length + 1]!,
   };
 }
 

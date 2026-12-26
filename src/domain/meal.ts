@@ -63,8 +63,8 @@ export function withLeftoverShare(portions: Portions<Record<string, number>>, wa
   const atTable = [...Object.values(shares), guestShare].map((share) => share * after);
   const parts = apportion([...atTable, wanted * before], WHOLE * before);
   return {
-    shares: Object.fromEntries(people.map((personId, i) => [personId, parts[i]])),
-    guestShare: parts[people.length],
-    leftoverShare: parts[people.length + 1],
+    shares: Object.fromEntries(people.map((personId, i) => [personId, parts[i]!])),
+    guestShare: parts[people.length]!,
+    leftoverShare: parts[people.length + 1]!,
   };
 }

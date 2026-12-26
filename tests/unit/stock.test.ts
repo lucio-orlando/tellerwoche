@@ -107,10 +107,9 @@ describe("the order", () => {
 
   test("follows the sequence number at the same time, however the rows arrive", () => {
     const same = { at: daysAgo(1) };
-    const rows = [set(500, { ...same, id: "z" }), cook(200, { ...same, id: "y" }), set(50, { ...same, id: "x" })];
-    rows.push(buy(300, { ...same, id: "w" }));
-    for (const order of permutations(rows)) expect(gramsOf(...order)).toBe(350);
-    const [first, cooked, second, bought] = rows;
+    const [first, cooked] = [set(500, { ...same, id: "z" }), cook(200, { ...same, id: "y" })];
+    const [second, bought] = [set(50, { ...same, id: "x" }), buy(300, { ...same, id: "w" })];
+    for (const order of permutations([first, cooked, second, bought])) expect(gramsOf(...order)).toBe(350);
     for (const order of permutations([first, cooked, voided(second), bought])) expect(gramsOf(...order)).toBe(600);
   });
 
@@ -121,14 +120,14 @@ describe("the order", () => {
 
 describe("a simply tracked food", () => {
   test("has the last state that was set", () => {
-    const rows = [change({ state: "low", at: daysAgo(3) }), change({ state: "have", at: daysAgo(1) })];
-    expect(currentStock(rows, MILK, NOW)).toEqual({
+    const [low, have] = [change({ state: "low", at: daysAgo(3) }), change({ state: "have", at: daysAgo(1) })];
+    expect(currentStock([low, have], MILK, NOW)).toEqual({
       grams: 0,
       state: "have",
       confirmedAt: daysAgo(1),
       doubtful: false,
     });
-    expect(currentStock([rows[0], voided(rows[1])], MILK, NOW).state).toBe("low");
+    expect(currentStock([low, voided(have)], MILK, NOW).state).toBe("low");
   });
 
   test("is not moved by amounts, and an amount not by states", () => {
@@ -367,7 +366,7 @@ describe("what items of the list have booked after a change that is taken back",
     const { anew, after } = instead(taken, null, rows, booked);
     return { said: anew.map(({ grams }) => grams), stock: stockOf(after) };
   }
-  const [at3, at2, at1] = [3, 2, 1].map((days) => ({ at: daysAgo(days) }));
+  const [at3, at2, at1] = [{ at: daysAgo(3) }, { at: daysAgo(2) }, { at: daysAgo(1) }];
   const bought = (grams: number, more: Partial<StockChange>) => set(grams, { reason: "bought", ...more });
 
   test("a find counted it in", () => {
@@ -432,7 +431,7 @@ describe("what items of the list have booked after a change that is taken back",
 });
 
 describe("what later changes say after a purchase that was another amount", () => {
-  const [at3, at2, at1] = [3, 2, 1].map((days) => ({ at: daysAgo(days) }));
+  const [at3, at2, at1] = [{ at: daysAgo(3) }, { at: daysAgo(2) }, { at: daysAgo(1) }];
 
   test("a find stays that says the whole amount, as the list was for days on which the rest would be in doubt", () => {
     const [first, found] = [set(300, { ...at3, reason: "bought" }), set(400, at1)];
@@ -499,10 +498,10 @@ test("equals a replay of the ledger for random changes", () => {
   const upTo = (n: number) => Math.floor(random() * (n + 1));
   for (let run = 0; run < 2000; run++) {
     const rows = Array.from({ length: upTo(12) }, () => {
-      const grams = upTo(5000) / [1, 2, 3, 10][upTo(3)];
+      const grams = upTo(5000) / [1, 2, 3, 10][upTo(3)]!;
       // Few different times, so that many changes share one.
       const more = { at: daysAgo(upTo(3)), voidedAt: upTo(3) === 0 ? NOW : null };
-      return [set, buy, cook][upTo(2)](grams, more);
+      return [set, buy, cook][upTo(2)]!(grams, more);
     });
     const context = JSON.stringify(rows);
 
