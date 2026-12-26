@@ -180,7 +180,7 @@ After `docker compose down`, the next `docker compose up -d` creates a new netwo
 
 Without AI, you sort the ingredients of imported recipes by hand; everything else works the same. With an API key from Anthropic, Claude reads recipes from pages without structured data and splits ingredient lines into amount, unit and food. A person checks the result.
 
-**What is sent:** the text of the recipe page, or only its ingredient lines if the page has structured data. The text of a page can include the comments below the recipe. Names of your household, plans and goals are never sent.
+**What is sent:** the text of the recipe page, or only its ingredient lines if the page has structured data. The text of a page can include the comments below the recipe. Text that somebody pastes is sent as it is, and of a recipe written by hand, the ingredient lines. The app never adds names of your household, plans or goals.
 
 | Setting in `.env` | Default | |
 |---|---|---|
