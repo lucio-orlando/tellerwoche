@@ -247,6 +247,8 @@ test("the camera starts by itself for whoever has allowed it and comes with a ta
   await staysOff();
   await context.grantPermissions(["camera"]);
   await page.reload();
+  // Counts as a tap for the browser, which comes too late to have opened the page.
+  await page.evaluate(() => document.title);
   await staysOff();
   await come();
   await reading(page);

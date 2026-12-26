@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { parseBarcode } from "@/domain/barcode";
 import { isCameraAllowed } from "./camera";
 import { type Problem, ScannerError } from "./problem";
@@ -18,15 +18,18 @@ export function useScanner(onCount: (code: string) => void) {
   const [gate] = useState(createScanGate);
   const count = useEffectEvent(onCount);
 
+  // True if the server has sent this page, after a reload or for an address. Then no tap in the app has led here.
+  const [isFromServer] = useState(useSyncExternalStore(() => () => {}, () => false, () => true));
+
   useEffect(() => {
-    // Only a tap a moment ago has opened the page. After a reload or from an address, nobody expects a camera.
-    if (!navigator.userActivation?.isActive) return;
+    // Going back is no tap in the app either, and nobody expects a camera then.
+    if (isFromServer || !navigator.userActivation?.isActive) return;
     let isHere = true;
     void isCameraAllowed().then((isAllowed) => {
       if (isAllowed && isHere) setStarts((before) => before || 1);
     });
     return () => void (isHere = false);
-  }, []);
+  }, [isFromServer]);
 
   useEffect(() => {
     if (starts === 0) return;
