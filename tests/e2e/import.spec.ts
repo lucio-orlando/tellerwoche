@@ -103,6 +103,17 @@ test("the recipe says every line once, and what does not count", async ({ page }
   await expect(line("Backpapier")).toHaveText(`Backpapier${t.review.ignored}`);
 });
 
+test("the list has one hint per recipe, and its short button a full name", async ({ page }) => {
+  await importRecipe(kitchen.ctx, LEEK_PIE);
+  await page.goto("/rezepte");
+  const recipe = page.getByRole("listitem").filter({ hasText: LEEK_PIE.title });
+  await expect(recipe).toContainText(plural(t.nutrition.missing, 2, "de-CH"));
+  // The recipe also has a guess, which only its own page tells.
+  await expect(recipe).not.toContainText(plural(t.nutrition.uncertain, 1, "de-CH"));
+  const add = page.getByRole("link", { name: t.recipes.add, exact: true });
+  await expect(add).toHaveText(t.recipes.addShort);
+});
+
 test("a line says why less is suggested than stands on the can", async ({ page }) => {
   const chickpeas = { ...LEEK_PIE.lines["2 dl Rahm"], quantity: { min: 2, max: 2 }, unit: "dose", foodName: "Kichererbsen" } as const;
   const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, lines: { "2 Dosen Kichererbsen à 400 g": chickpeas } });
