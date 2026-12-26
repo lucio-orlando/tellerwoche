@@ -8,6 +8,7 @@ import { recipe } from "@/db/schema/recipes";
 import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { addDays, todayInZurich } from "@/domain/dates";
 import { SECTIONS } from "@/domain/food";
+import { isPossibleEnd } from "@/domain/list-days";
 import { type Slot, SLOTS } from "@/domain/meal";
 import { isOver } from "@/domain/planned";
 import type { Item } from "@/domain/shopping-merge";
@@ -68,19 +69,13 @@ export type ListView = {
 export type ClosedList = Pick<ListView, "id" | "startDate" | "endDate"> & { counts: Record<Item["state"], number> };
 
 const MAX_CLOSED_LISTS = 10;
-/** A list further ahead is a typing mistake, and nobody buys food for so long. */
-const MAX_DAYS_AHEAD = 56;
 /** Nobody sees a difference sooner, and phones ask every few seconds. */
 const RENEW_AFTER_MS = 60_000;
 /** Households whose list could not be calculated, and until when it is left alone. */
 const postponed = new Map<string, number>();
 
-/** A last day that a list can have: not before today, and not before `first`. */
-export const endFrom = (first = "") =>
-  z.iso.date({ abort: true }).refine((date) => {
-    const today = todayInZurich();
-    return date >= today && date >= first && date <= addDays(today, MAX_DAYS_AHEAD);
-  });
+/** A last day that a list can have, which begins at `first`. */
+export const endFrom = (first?: string) => z.iso.date({ abort: true }).refine((day) => isPossibleEnd(day, todayInZurich(), first));
 const newListInput = z.object({ endDate: endFrom(), carryOver: z.boolean(), replaces: idInput.nullable() });
 
 /** The list that people shop with, or null if there has never been one. */

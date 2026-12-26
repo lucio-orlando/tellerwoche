@@ -12,3 +12,10 @@ export function suggestedEnd(mealDays: readonly string[], from: string): string 
   const end = daysOf(from, sunday).length > SHORT_WEEK_DAYS ? sunday : addDays(sunday, 7);
   return mealDays.filter((day) => day >= from && day <= end).sort().at(-1) ?? end;
 }
+
+/** A list further ahead is a typing mistake, and nobody buys food for so long. */
+const MAX_DAYS_AHEAD = 56;
+
+/** A last day that a list can have: not before today, and not before `first`, where the list begins. */
+export const isPossibleEnd = (day: string, today: string, first = today): boolean =>
+  day >= today && day >= first && day <= addDays(today, MAX_DAYS_AHEAD);

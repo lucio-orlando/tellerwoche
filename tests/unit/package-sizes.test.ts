@@ -21,6 +21,7 @@ describe("larger packages than what is needed", () => {
     const onion = [{ unit: "stueck", grams: 110 }] as const;
     expect(packageSizes(220, onion)).toEqual([330, 440, 550]);
     expect(packageSizes(130, onion)).toEqual([220, 330, 440]);
+    expect(packageSizes(205, onion)).toEqual([330, 440, 550]);
   });
 
   test("are more than a whole piece that was rounded down", () => {
