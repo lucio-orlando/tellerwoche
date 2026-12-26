@@ -117,14 +117,14 @@ test("the start page and its error look right", async ({ browser }) => {
     const { page, t, check } = visit;
     await signIn(visit);
     await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
-    await expect(page.getByRole("link", { name: t.navigation.week })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("link", { name: t.navigation.week, exact: true })).toHaveAttribute("aria-current", "page");
     await check("home");
 
     await db`alter table planned_meal rename to planned_meal_gone`;
     try {
       await page.reload();
       await expect(page.getByRole("heading", { name: t.error.title })).toBeVisible();
-      await expect(page.getByRole("link", { name: t.navigation.week })).toBeVisible();
+      await expect(page.getByRole("link", { name: t.navigation.week, exact: true })).toBeVisible();
       await check("error");
     } finally {
       await db`alter table planned_meal_gone rename to planned_meal`;
@@ -148,7 +148,7 @@ test("the language of the login applies from signing in until signing out", asyn
   await db`truncate rate_limit`;
   await db`update "user" set locale = 'es'`;
   await signIn({ page, t: messages.en });
-  await expect(page.getByRole("link", { name: messages.es.navigation.week })).toBeVisible();
+  await expect(page.getByRole("link", { name: messages.es.navigation.week, exact: true })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await signOut({ page, t: messages.es });
   await expect(page.getByRole("heading", { name: messages.en.login.title })).toBeVisible();
