@@ -839,6 +839,56 @@ describe("the last day", () => {
   });
 });
 
+describe("the end of a list", () => {
+  const end = async () => {
+    const { hasEnded, uncoveredFrom } = await shown(home);
+    return [hasEnded, uncoveredFrom];
+  };
+
+  test("is the end of its last day, and says from when on meals are on no list", async () => {
+    await eat(rice, 500, day(1));
+    await start(day(1));
+    expect(await end()).toEqual([false, null]);
+    await eat(rice, 500, day(6));
+    await eat(rice, 500, day(4));
+    expect(await end()).toEqual([false, day(4)]);
+    clock(day(1), "23:59");
+    expect(await end()).toEqual([false, day(4)]);
+    clock(day(2), "00:01");
+    expect(await end()).toEqual([true, day(4)]);
+    expect(await readList(home)).toEqual([]);
+    await changeRange(home, { endDate: day(5) });
+    expect(await end()).toEqual([false, day(6)]);
+    await start(day(8));
+    expect(await end()).toEqual([false, null]);
+  });
+
+  test("counts no meal for which nobody shops, and none that is over", async () => {
+    await start(TODAY);
+    clock(day(1), "12:00");
+    const dishes = [await cook([grams(500, rice)], day(2)), await cook([grams(500, rice)], day(3))];
+    expect(await end()).toEqual([true, day(2)]);
+    for (const [i, status] of (["cooked", "skipped"] as const).entries()) await setMealStatus(home, dishes[i]!, status);
+    await saveMeal(home, { type: "note", date: day(1), slot: "abendessen", text: "Pizzeria", eaters: [anna] });
+    expect(await end()).toEqual([true, null]);
+    await eat(rice, 500, day(1));
+    expect(await end()).toEqual([true, day(1)]);
+    clock(day(1), "21:01");
+    expect(await end()).toEqual([true, null]);
+  });
+
+  test("of a closed list is no reason to shop, as there is a newer one", async () => {
+    const old = await start(day(1));
+    await start(day(2));
+    await eat(rice, 500, day(4));
+    clock(day(3), "12:00");
+    expect(await getList(home, old)).toMatchObject({ isClosed: true, hasEnded: true, uncoveredFrom: null });
+    expect(await getActiveList(neighbours)).toBeNull();
+    await newList(neighbours, day(3));
+    expect(await shown(neighbours)).toMatchObject({ uncoveredFrom: null });
+  });
+});
+
 describe("time passing", () => {
   test("takes the food of a meal off the list once it is over", async () => {
     await eat(rice, 500, TODAY);
@@ -864,7 +914,7 @@ describe("time passing", () => {
     await eat(rice, 500);
     await start();
     const usual = await countQueries(() => shown(home));
-    expect(usual).toBeLessThanOrEqual(8);
+    expect(usual).toBeLessThanOrEqual(9);
     clock(TODAY, "12:02");
     expect(await countQueries(() => shown(home))).toBeGreaterThan(usual);
     expect(await countQueries(() => shown(home))).toBe(usual);

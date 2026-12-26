@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { food, foodPref } from "@/db/schema/foods";
@@ -8,6 +8,7 @@ import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { addDays, todayInZurich } from "@/domain/dates";
 import { SECTIONS } from "@/domain/food";
 import { type Slot, SLOTS } from "@/domain/meal";
+import { isOver } from "@/domain/planned";
 import type { Item } from "@/domain/shopping-merge";
 import type { Portion } from "@/domain/units";
 import type { MemberCtx } from "./ctx";
@@ -34,6 +35,10 @@ export type ListView = {
   endDate: string;
   /** There is a newer one. Nothing on it changes any more, unless somebody corrects a tick. */
   isClosed: boolean;
+  /** The last day is over. An empty list then says nothing about what is missing. */
+  hasEnded: boolean;
+  /** The first day after the last one with a meal to shop for. Null if there is none, and for a closed list. */
+  uncoveredFrom: string | null;
   /** In the order of the shop sections, and by name within one. */
   items: ListItem[];
   /** Those named by `mealIds`, in the order of time. One that was deleted is missing. */
@@ -109,7 +114,9 @@ async function renew(ctx: MemberCtx): Promise<void> {
   }
 }
 
-async function viewOf(reader: Reader, ctx: MemberCtx, { id, startDate, endDate, closedAt }: ListRow): Promise<ListView> {
+async function viewOf(reader: Reader, ctx: MemberCtx, list: ListRow): Promise<ListView> {
+  const { id, startDate, endDate } = list;
+  const isClosed = list.closedAt !== null;
   const rows = await reader.select().from(shoppingItem).where(eq(shoppingItem.listId, id));
   const foods = await getFoods(ctx, [...new Set(rows.flatMap(({ foodId }) => foodId ?? []))], reader);
   const items = rows
@@ -118,7 +125,26 @@ async function viewOf(reader: Reader, ctx: MemberCtx, { id, startDate, endDate, 
     }))
     .sort(inShopOrder);
   const meals = await mealsOf(reader, ctx, rows.flatMap(({ mealIds }) => mealIds));
-  return { id, startDate, endDate, isClosed: closedAt !== null, items, meals };
+  const uncoveredFrom = isClosed ? null : await firstMealAfter(reader, ctx, endDate);
+  return { id, startDate, endDate, isClosed, hasEnded: endDate < todayInZurich(), uncoveredFrom, items, meals };
+}
+
+/** Nobody shops for a note or a leftover, nor for a meal that is over. */
+async function firstMealAfter(reader: Reader, ctx: MemberCtx, date: string): Promise<string | null> {
+  const isAhead = and(gt(plannedMeal.date, date), gte(plannedMeal.date, todayInZurich()));
+  const meals = await reader
+    .selectDistinct({ date: plannedMeal.date, slot: plannedMeal.slot })
+    .from(plannedMeal)
+    .where(
+      and(
+        eq(plannedMeal.householdId, ctx.householdId),
+        eq(plannedMeal.status, "planned"),
+        inArray(plannedMeal.type, ["recipe", "food"]),
+        isAhead,
+      ),
+    )
+    .orderBy(asc(plannedMeal.date));
+  return meals.find((meal) => !isOver(meal, new Date()))?.date ?? null;
 }
 
 const inShopOrder = (a: ListItem, b: ListItem) =>
