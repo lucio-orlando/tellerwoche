@@ -1,0 +1,158 @@
+import { and, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
+import { type LIST_EFFECTS, type product, productScan } from "@/db/schema/products";
+import { REOPENED, shoppingItem } from "@/db/schema/shopping";
+import { type Counted, countPurchases } from "@/domain/purchase";
+import type { MemberCtx } from "./ctx";
+import { ConflictError, NotFoundError } from "./errors";
+import { lockFoods } from "./foods";
+import { idInput } from "./ids";
+import { changeList, findActiveList } from "./list-change";
+import type { Reader, Transaction } from "./session";
+import { recordChange, restate, takeOut, type TrackedFood } from "./stock";
+
+// What scanned packages do to the stock and to the shopping list. `countPurchases` decides what counts, from
+// what was ticked and scanned. The ledger follows: a tick has one change, which counts the packages that belong
+// to it, and every other package has a change of its own. Everything here is part of a `changeList`.
+
+/**
+ * What a package did to the shopping list:
+ * - "none": the food was not on it.
+ * - "ticked": it ticked the open item.
+ * - "counted": the item was ticked before, and now counts what is in the packages.
+ * - "included": the item was ticked before, with an amount that this package is part of.
+ */
+export type ListEffect = (typeof LIST_EFFECTS)[number];
+
+/** Books one package of a product whose food is locked. For a food tracked by amount, its weight has to be known. */
+export async function bookPackage(
+  tx: Transaction,
+  ctx: MemberCtx,
+  food: TrackedFood,
+  { opId, id: productId, packageGrams }: Pick<typeof product.$inferSelect, "id" | "packageGrams"> & { opId: string },
+): Promise<void> {
+  const { householdId } = ctx;
+  const active = await findActiveList(tx, ctx);
+  const grams = food.tracking === "amount" ? packageGrams : null;
+  await tx.insert(productScan).values({
+    householdId, opId, productId, foodId: food.id, grams, listId: active?.id, effect: "none", at: new Date(),
+  });
+  const { counted } = await purchasesOf(tx, ctx, food.id);
+  const isPartOfTick = (counted.partOf.get(opId) ?? []).length > 0;
+  const result = isPartOfTick
+    ? { effect: (await recount(tx, ctx, food)) ? "counted" : "included" } as const
+    : await bookAlone(tx, ctx, food.id, grams, active?.id);
+  await tx.update(productScan).set(result).where(ownScan(ctx, opId));
+}
+
+async function bookAlone(tx: Transaction, ctx: MemberCtx, foodId: string, grams: number | null, listId: string | undefined) {
+  const stockChangeId = await recordChange(ctx, { reason: "scan", foodId, grams }, tx);
+  const ticked = listId
+    ? await tx
+        .update(shoppingItem)
+        .set({ ...REOPENED, state: "bought", grams, stockChangeId, settledBy: ctx.personId, settledAt: new Date() })
+        .where(and(eq(shoppingItem.listId, listId), eq(shoppingItem.foodId, foodId), eq(shoppingItem.state, "needed")))
+        .returning({ id: shoppingItem.id })
+    : [];
+  return { stockChangeId, effect: ticked.length > 0 ? "ticked" : "none" } as const;
+}
+
+/**
+ * Takes one package back, as if it had never been scanned. Doing it twice is harmless. An item that was ticked
+ * before keeps its tick with what counted then, and one that the package has ticked is open again. If the
+ * household tracks the food in another way since, it is a `ConflictError`.
+ */
+export async function takeBackScan(ctx: MemberCtx, scanId: string): Promise<void> {
+  const opId = idInput.parse(scanId);
+  await changeList(ctx, async (tx) => {
+    const [scan] = await tx.select().from(productScan).where(ownScan(ctx, opId));
+    if (!scan) throw new NotFoundError();
+    if (scan.takenBackAt) return;
+    if (scan.isClosed) throw new ConflictError();
+    const food = (await lockFoods(tx, ctx, [scan.foodId])).get(scan.foodId)!;
+    await takeOutScans(tx, ctx, food, [opId]);
+  });
+}
+
+/** Without these packages, others can belong to a tick that had a change of their own until now. */
+export async function takeOutScans(tx: Transaction, ctx: MemberCtx, food: TrackedFood, opIds: string[]): Promise<void> {
+  if (opIds.length === 0) return;
+  const isAmong = and(eq(productScan.householdId, ctx.householdId), inArray(productScan.opId, opIds));
+  const scans = await tx.select().from(productScan).where(isAmong);
+  await tx.update(productScan).set({ takenBackAt: new Date(), stockChangeId: null }).where(isAmong);
+  for (const { stockChangeId } of scans) if (stockChangeId) await takeOut(tx, ctx, food, stockChangeId);
+  await recount(tx, ctx, food);
+}
+
+/** The packages that a change of the stock counts. Whoever takes it back means these as well. */
+export async function scansIn(tx: Transaction, ctx: MemberCtx, { id, foodId }: { id: string; foodId: string }): Promise<string[]> {
+  const isOwn = and(eq(productScan.householdId, ctx.householdId), eq(productScan.stockChangeId, id));
+  const alone = await tx.select({ opId: productScan.opId }).from(productScan).where(isOwn);
+  const { ticks, counted } = await purchasesOf(tx, ctx, foodId);
+  const ticked = ticks.find(({ stockChangeId }) => stockChangeId === id);
+  const parts = ticked ? [...counted.partOf].filter(([, tickIds]) => tickIds.includes(ticked.id)) : [];
+  return [...alone.map(({ opId }) => opId), ...parts.map(([opId]) => opId)];
+}
+
+/** The number of the last package, for a tick that comes after it. */
+export async function lastScan(reader: Reader, { householdId }: MemberCtx): Promise<number> {
+  const [last] = await reader.select({ seq: max(productScan.seq) }).from(productScan).where(eq(productScan.householdId, householdId));
+  return last?.seq ?? 0;
+}
+
+/** For a food that is tracked in another way from now on. What was ticked until now, no later package belongs to. */
+export async function closePurchases(tx: Transaction, { householdId }: MemberCtx, foodId: string): Promise<void> {
+  const { tickedGrams, isAssumed, afterScan } = REOPENED;
+  await tx
+    .update(shoppingItem)
+    .set({ tickedGrams, isAssumed, afterScan })
+    .where(and(eq(shoppingItem.householdId, householdId), eq(shoppingItem.foodId, foodId)));
+  await tx
+    .update(productScan)
+    .set({ isClosed: true })
+    .where(and(eq(productScan.householdId, householdId), eq(productScan.foodId, foodId)));
+}
+
+const ownScan = (ctx: MemberCtx, opId: string) => and(eq(productScan.householdId, ctx.householdId), eq(productScan.opId, opId));
+
+type Purchases = {
+  ticks: (typeof shoppingItem.$inferSelect)[];
+  scans: (typeof productScan.$inferSelect)[];
+  counted: Counted;
+};
+
+async function purchasesOf(tx: Transaction, { householdId }: MemberCtx, foodId: string): Promise<Purchases> {
+  const isTick = and(eq(shoppingItem.householdId, householdId), eq(shoppingItem.foodId, foodId), isNotNull(shoppingItem.tickedGrams));
+  const ticks = await tx.select().from(shoppingItem).where(isTick);
+  const scans = await tx
+    .select()
+    .from(productScan)
+    .where(
+      and(
+        eq(productScan.householdId, householdId),
+        eq(productScan.foodId, foodId),
+        isNotNull(productScan.grams),
+        isNull(productScan.takenBackAt),
+        eq(productScan.isClosed, false),
+      ),
+    );
+  const counted = countPurchases(
+    ticks.map(({ id, listId, settledAt, tickedGrams, isAssumed, afterScan }) => ({
+      id, listId, at: settledAt!, grams: tickedGrams!, isAssumed, afterScan,
+    })),
+    scans.map(({ opId, listId, at, grams, seq }) => ({ id: opId, listId, at, grams: grams!, seq })),
+  );
+  return { ticks, scans, counted };
+}
+
+/** Brings the ledger in line with what counts. Says whether a tick counts for another amount now. */
+async function recount(tx: Transaction, ctx: MemberCtx, food: TrackedFood): Promise<boolean> {
+  const { ticks, scans, counted } = await purchasesOf(tx, ctx, food.id);
+  for (const { opId, stockChangeId } of scans) {
+    if (!stockChangeId || counted.partOf.get(opId)!.length === 0) continue;
+    await tx.update(productScan).set({ stockChangeId: null }).where(ownScan(ctx, opId));
+    await takeOut(tx, ctx, food, stockChangeId);
+  }
+  const changed = ticks.filter(({ id, grams }) => counted.ticks.get(id) !== grams);
+  for (const { id, stockChangeId } of changed) await restate(tx, ctx, food, stockChangeId!, counted.ticks.get(id)!);
+  return changed.length > 0;
+}

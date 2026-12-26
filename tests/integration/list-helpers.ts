@@ -2,6 +2,7 @@ import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { expect } from "vitest";
 import { db } from "@/db/client";
 import { foodPref } from "@/db/schema/foods";
+import { productScan } from "@/db/schema/products";
 import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { isNoticeable } from "@/domain/grams";
 import { needsOf, wantedItems } from "@/domain/needs";
@@ -13,7 +14,6 @@ import { getPlannedLines } from "@/server/plan";
 import { createList, getActiveList } from "@/server/shopping";
 import { applyItemOp, type ItemOp } from "@/server/shopping-ops";
 import { stocksOf } from "@/server/stock";
-import { ledgerOf } from "./stock-helpers";
 
 export const activeList = async (ctx: MemberCtx) =>
   (await db.select().from(shoppingList).where(and(eq(shoppingList.householdId, ctx.householdId), isNull(shoppingList.closedAt))))[0];
@@ -53,7 +53,6 @@ export const addItem = (ctx: MemberCtx, listId: string, text: string, ids: { ite
   apply(ctx, { ...base(), itemId: crypto.randomUUID(), ...ids, kind: "add_manual", listId, text });
 export const removeItem = (ctx: MemberCtx, itemId: string, opId?: string) =>
   apply(ctx, { ...base(), ...(opId && { opId }), kind: "remove_manual", itemId });
-export const scanItem = (ctx: MemberCtx, barcode = "7610000000000") => apply(ctx, { ...base(), kind: "scan", barcode });
 
 export async function shown(ctx: MemberCtx) {
   const list = await getActiveList(ctx);
@@ -73,7 +72,8 @@ async function fromNothing(ctx: MemberCtx, list: { endDate: string }) {
   const planned = await getPlannedLines(ctx, {});
   const prefs = await db.select().from(foodPref).where(and(eq(foodPref.householdId, ctx.householdId), eq(foodPref.regular, true)));
   const foods = await getFoods(ctx, prefs.map(({ foodId }) => foodId));
-  const scans = (await ledgerOf(ctx)).filter(({ reason, voidedAt, grams }) => reason === "scan" && !voidedAt && grams);
+  const packages = await db.select().from(productScan).where(eq(productScan.householdId, ctx.householdId)).orderBy(asc(productScan.seq));
+  const scans = packages.filter(({ takenBackAt, grams }) => !takenBackAt && grams);
   const regular = [...foods.values()].map(({ id, name, section, tracking, portions }) => {
     const weights = ["packung", "stueck"].map((unit) => portions.find((portion) => portion.unit === unit)?.grams);
     const usual = [scans.findLast(({ foodId }) => foodId === id)?.grams, ...weights, 500].find(Boolean)!;

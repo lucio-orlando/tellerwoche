@@ -16,6 +16,7 @@ import { idInput } from "./ids";
 import { changeList } from "./list-change";
 import { settlePastMeals } from "./meal-settling";
 import { getPlannedLines, MealSettledError } from "./plan";
+import { closePurchases, scansIn, takeOutScans } from "./purchases";
 import type { Reader, Transaction } from "./session";
 
 /**
@@ -167,8 +168,8 @@ export class MealDeletedError extends Error {
 
 /**
  * Takes a change back, as if it had never been written. Doing it twice is harmless. An item of a shopping list
- * that has written it is open again. What a meal has used only comes back with `setMealStatus`, or the meal
- * would stay cooked without any food.
+ * that has written it is open again, and packages that it counts are taken back with it. What a meal has used
+ * only comes back with `setMealStatus`, or the meal would stay cooked without any food.
  */
 export async function voidChange(ctx: MemberCtx, changeId: string, tx?: Transaction): Promise<void> {
   const own = and(eq(stockChange.id, idInput.parse(changeId)), eq(stockChange.householdId, ctx.householdId));
@@ -178,18 +179,34 @@ export async function voidChange(ctx: MemberCtx, changeId: string, tx?: Transact
     if (found.voidedAt) return;
     if (found.reason === "cooked") throw found.mealId ? new MealSettledError() : new MealDeletedError();
     const food = (await lockFoods(inner, ctx, [found.foodId])).get(found.foodId)!;
-    await takeOut(inner, ctx, food, found);
+    const scans = await scansIn(inner, ctx, found);
+    // The tick goes first, or its packages would first give back what it had said.
+    await takeOut(inner, ctx, food, found.id);
+    await takeOutScans(inner, ctx, food, scans);
   };
   await changeList(ctx, undo, tx);
 }
 
 type StoredChange = typeof stockChange.$inferSelect;
 
-/** Voids a change of a locked food, and opens the item again that has written it. */
-async function takeOut(tx: Transaction, ctx: MemberCtx, food: TrackedFood, change: StoredChange): Promise<void> {
+const findChange = async (tx: Transaction, id: string): Promise<StoredChange> =>
+  (await tx.select().from(stockChange).where(eq(stockChange.id, id)))[0]!;
+
+/** Voids a change of a locked food unless that is done, and opens the item again that has written it. */
+export async function takeOut(tx: Transaction, ctx: MemberCtx, food: TrackedFood, changeId: string): Promise<void> {
+  const change = await findChange(tx, changeId);
+  if (change.voidedAt) return;
   await correctLater(tx, ctx, food, change, null);
   await tx.update(stockChange).set({ voidedAt: new Date() }).where(eq(stockChange.id, change.id));
   await tx.update(shoppingItem).set(REOPENED).where(eq(shoppingItem.stockChangeId, change.id));
+}
+
+/** Lets a purchase of a locked food count for another amount, as if it had been that from the start. */
+export async function restate(tx: Transaction, ctx: MemberCtx, food: TrackedFood, changeId: string, grams: number): Promise<void> {
+  const change = await findChange(tx, changeId);
+  await correctLater(tx, ctx, food, change, grams);
+  await correct(tx, change, { grams });
+  await tx.update(shoppingItem).set({ grams }).where(eq(shoppingItem.stockChangeId, change.id));
 }
 
 /** Corrects later changes that have counted this one in, see `saidInstead`. */
@@ -230,6 +247,7 @@ export async function setTracking(ctx: MemberCtx, foodId: string, tracking: Trac
     const isKnown = wanted === "simple" && !stock.doubtful;
     const state = isKnown ? (stock.grams < 1 ? "out" : "have") : null;
     await write(tx, ctx, { foodId: id, reason: "check", at: now, mode: "set", state });
+    await closePurchases(tx, ctx, id);
     await tx
       .update(foodPref)
       .set({ tracking: wanted })

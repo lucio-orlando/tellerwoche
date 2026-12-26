@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { foodPref } from "@/db/schema/foods";
-import { stockChange } from "@/db/schema/stock";
+import { productScan } from "@/db/schema/products";
 import { todayInZurich } from "@/domain/dates";
 import { type Needs, needsOf } from "@/domain/needs";
 import type { Stock } from "@/domain/stock";
@@ -43,18 +43,17 @@ export async function readNeeds(tx: Transaction, ctx: MemberCtx, endDate: string
 async function usualGramsOf(tx: Transaction, ctx: MemberCtx, foodIds: string[]): Promise<Map<string, number>> {
   if (foodIds.length === 0) return new Map();
   const scans = await tx
-    .selectDistinctOn([stockChange.foodId], { foodId: stockChange.foodId, grams: stockChange.grams })
-    .from(stockChange)
+    .selectDistinctOn([productScan.foodId], { foodId: productScan.foodId, grams: productScan.grams })
+    .from(productScan)
     .where(
       and(
-        eq(stockChange.householdId, ctx.householdId),
-        inArray(stockChange.foodId, foodIds),
-        eq(stockChange.reason, "scan"),
-        isNull(stockChange.voidedAt),
-        isNotNull(stockChange.grams),
+        eq(productScan.householdId, ctx.householdId),
+        inArray(productScan.foodId, foodIds),
+        isNull(productScan.takenBackAt),
+        isNotNull(productScan.grams),
       ),
     )
-    .orderBy(stockChange.foodId, desc(stockChange.at), desc(stockChange.seq));
+    .orderBy(productScan.foodId, desc(productScan.seq));
   const scanned = new Map(scans.map(({ foodId, grams }) => [foodId, grams]));
   const foods = await getFoods(ctx, foodIds, tx);
   return new Map(

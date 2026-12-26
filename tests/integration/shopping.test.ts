@@ -13,12 +13,14 @@ import { NotFoundError } from "@/server/errors";
 import { createFood, savePortion, updateFoodPrefs } from "@/server/foods";
 import { changeList } from "@/server/list-change";
 import { deleteMeal, saveMeal } from "@/server/plan";
+import { takeBackScan } from "@/server/purchases";
 import { changeRange, createList, getActiveList, getClosedLists, getList, getMealDays } from "@/server/shopping";
 import { applyItemOp, ListFullError } from "@/server/shopping-ops";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
-import { activeList, addItem, expectRight, itemsOn, newList, read, readList, removeItem, scanItem, setItem, shown } from "./list-helpers";
+import { activeList, addItem, expectRight, itemsOn, newList, read, readList, removeItem, setItem, shown } from "./list-helpers";
 import { grams, line, mark, newDish, newHousehold, newPerson, plan } from "./plan-helpers";
+import { scanPackage } from "./scan-helpers";
 import { clock, gramsOf, ledgerOf } from "./stock-helpers";
 
 // A Wednesday
@@ -143,15 +145,15 @@ describe("what is on the list", () => {
     // In whole pieces
     await savePortion(home, rice, "packung", 880);
     expect(await readList(home)).toEqual(["Reis 880"]);
-    await recordChange(home, { reason: "scan", foodId: rice, grams: 400 });
-    const scan = await recordChange(home, { reason: "scan", foodId: rice, grams: 720 });
-    expect(await readList(home)).toEqual([]);
+    await scanPackage(home, rice, 400);
+    const scan = await scanPackage(home, rice, 720);
+    expect(await readList(home)).toEqual(["Reis 400 bought"]);
     // A ticked purchase can be a small rest, so it says nothing about the package.
     await recordChange(home, { reason: "bought", foodId: rice, grams: 30 });
     await check(rice, 0);
-    expect(await readList(home)).toEqual(["Reis 720"]);
-    await voidChange(home, scan);
-    expect(await readList(home)).toEqual(["Reis 400"]);
+    expect((await readList(home)).toSorted()).toEqual(["Reis 400 bought", "Reis 720"]);
+    await takeBackScan(home, scan);
+    expect((await readList(home)).toSorted()).toEqual(["Reis 400", "Reis 400 bought"]);
   });
 
   test("lines without a weight, each on its own and as the recipe has them", async () => {
@@ -187,7 +189,7 @@ describe("what is on the list", () => {
     try {
       await start();
       await updateFoodPrefs(neighbours, millet!.id, { regular: true, displayName: "Fremd" });
-      await recordChange(neighbours, { reason: "scan", foodId: millet!.id, grams: 750 });
+      await scanPackage(neighbours, millet!.id, 750);
       await check(millet!.id, 0);
       expect(await readList(home)).toEqual([]);
       await updateFoodPrefs(home, millet!.id, { regular: true });
@@ -1416,11 +1418,6 @@ test("calculating again changes nothing", async () => {
   expect(await itemsOn(listId)).toEqual(before);
 });
 
-test("a barcode is refused until there is a scanner", async () => {
-  await start();
-  expect(await scanItem(home)).toBe("rejected: unknown_product");
-});
-
 test("nobody reaches the list of another household, and all answers look the same", async () => {
   await eat(rice, 500);
   const listId = await start();
@@ -1453,7 +1450,7 @@ test("what is no change is refused", async () => {
     { ...base, kind: "remove_manual", itemId: "x" },
     { ...base, opId: "1", kind: "set_state", itemIds: [itemId], state: "have", grams: null },
     { ...base, at: "yesterday", kind: "add_manual", itemId, listId, text: "Kerzen" },
-    { ...base, kind: "scan", barcode: "1".repeat(41) },
+    { ...base, kind: "scan", barcode: "7610200337450" },
   ];
   for (const op of wrong) await expect(applyItemOp(home, op as never), JSON.stringify(op)).rejects.toThrow(ZodError);
   await expect(createList(home, { endDate: SUNDAY, carryOver: true } as never)).rejects.toThrow(ZodError);
@@ -1483,6 +1480,8 @@ describe("the database itself refuses", () => {
     ["shopping_item_settled", "state, origin, meal_ids", "'bought', 'plan', '{}'"],
     ["shopping_item_settled", "state, origin, meal_ids, settled_at", "'needed', 'plan', '{}', now()"],
     ["shopping_item_change", "state, origin, meal_ids, stock_change_id", "'needed', 'plan', '{}', (select id from stock_change)"],
+    ["shopping_item_ticked", "state, origin, meal_ids, grams, food_id, ticked_grams", `'needed', 'plan', '{}', 5, ${FOOD}, 5`],
+    ["shopping_item_ticked", "state, origin, meal_ids, grams, food_id, settled_at, ticked_grams", `'bought', 'plan', '{}', 5, ${FOOD}, now(), 5`],
   ])("%s: %s = %s", async (constraint, columns, values) => {
     await start();
     await check(chicken, 5);

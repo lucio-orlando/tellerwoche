@@ -10,6 +10,7 @@ import { getFoods, lockFoods } from "./foods";
 import { idInput } from "./ids";
 import { oneLine } from "./input";
 import { changeList, findActiveList, type ListRow } from "./list-change";
+import { lastScan } from "./purchases";
 import type { Transaction } from "./session";
 import { lockedStock, type NewChange, recordChange, type TrackedFood, voidChange } from "./stock";
 
@@ -22,7 +23,6 @@ export class ListFullError extends Error {
 
 const MAX_MANUAL_ITEMS = 200;
 const MAX_ITEM_TEXT = 200;
-const MAX_BARCODE = 40;
 /** More than a list of a few weeks has lines with the same text. */
 const MAX_ROW = 500;
 /** Long after the last repetition of a request. */
@@ -39,7 +39,6 @@ const opInput = z.discriminatedUnion("kind", [
     .refine((op) => op.itemIds.length === 1 || op.grams === null, { path: ["grams"] }),
   z.object({ ...opBase, kind: z.literal("add_manual"), itemId: idInput, listId: idInput, text: oneLine(MAX_ITEM_TEXT) }),
   z.object({ ...opBase, kind: z.literal("remove_manual"), itemId: idInput }),
-  z.object({ ...opBase, kind: z.literal("scan"), barcode: z.string().max(MAX_BARCODE) }),
 ]);
 type Op = z.infer<typeof opInput>;
 /**
@@ -66,8 +65,7 @@ export type RejectReason =
   /** The amount is missing or absurd, or the household tracks the food in another way since. */
   | "grams"
   /** Items of the plan cannot be removed, only ticked. */
-  | "from_plan"
-  | "unknown_product";
+  | "from_plan";
 
 /**
  * "duplicate": it was made before, and nothing happened now. "rejected": it cannot be made any more. Nothing
@@ -119,8 +117,6 @@ function apply(tx: Transaction, ctx: MemberCtx, op: Op): Promise<void> {
       return addManual(tx, ctx, op);
     case "remove_manual":
       return removeManual(tx, ctx, op);
-    case "scan":
-      throw new Rejected("unknown_product");
   }
 }
 
@@ -213,9 +209,27 @@ type Tick = { state: "bought" | "have"; grams: number | null; now: Date };
 
 async function tick(tx: Transaction, ctx: MemberCtx, item: ItemRow, { state, grams, now }: Tick) {
   if (item.state === state) return;
+  const isAssumed = item.foodId !== null && (await isAsListed(tx, ctx, { ...item, foodId: item.foodId }, grams));
   if (item.stockChangeId) await voidChange(ctx, item.stockChangeId, tx);
   const booked = item.foodId ? await book(tx, ctx, item.foodId, state, grams ?? (await amountOnList(tx, ctx, item))) : NOTHING_BOOKED;
-  await tx.update(shoppingItem).set({ state, ...booked, settledBy: ctx.personId, settledAt: now }).where(ownItem(ctx, item.id));
+  const said = state === "bought" && booked.grams !== null
+    ? { tickedGrams: booked.grams, isAssumed, afterScan: await lastScan(tx, ctx) }
+    : {};
+  await tx
+    .update(shoppingItem)
+    .set({ ...REOPENED, state, ...booked, ...said, settledBy: ctx.personId, settledAt: now })
+    .where(ownItem(ctx, item.id));
+}
+
+/**
+ * Whether a tick only repeats what the list asked for, so that nobody has said how much was bought. A food that
+ * is counted in pieces is shown in whole ones, and whoever ticks it has confirmed these. In case of doubt,
+ * somebody has said it, as a package that is scanned afterwards then never adds anything too much.
+ */
+async function isAsListed(tx: Transaction, ctx: MemberCtx, item: ItemRow & { foodId: string }, grams: number | null): Promise<boolean> {
+  if (item.state !== "needed" || grams === null || item.grams !== grams) return false;
+  const portions = (await getFoods(ctx, [item.foodId], tx)).get(item.foodId)?.portions ?? [];
+  return !portions.some(({ unit }) => unit === "stueck");
 }
 
 /** A manual item of a closed list moves to the active one, or nobody would see that it is needed again. */

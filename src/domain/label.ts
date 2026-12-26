@@ -4,7 +4,7 @@ import type { Macros } from "./nutrition";
 
 const MAX_TEXT_LENGTH = 60;
 /** The most that a household carries home as one package. */
-const MAX_PACKAGE_GRAMS = 50_000;
+export const MAX_PACKAGE_GRAMS = 50_000;
 
 /** Millilitres count as grams. */
 const UNIT_GRAMS: Record<string, number> = {
