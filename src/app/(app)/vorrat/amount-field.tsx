@@ -1,10 +1,11 @@
 import type { Ref } from "react";
+import { readGrams } from "@/forms/typed-number";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { PantryFood } from "@/server/pantry";
 import { Stepper } from "@/ui/stepper";
 import { TextField } from "@/ui/text-field";
-import { amountText, readGrams, stepAmount, writeGrams } from "./pantry-data";
+import { amountText, stepAmount, writeGrams } from "./pantry-data";
 
 type AmountFieldProps = {
   food: PantryFood;
@@ -18,8 +19,7 @@ type AmountFieldProps = {
 export function AmountField({ food, typed, problem, field, onType }: AmountFieldProps) {
   const i18n = useI18n();
   const { t, locale } = i18n;
-  const read = readGrams(typed);
-  const grams = Number.isNaN(read) ? 0 : read;
+  const grams = readGrams(typed) || 0;
   const step = (direction: 1 | -1) => () => onType(writeGrams(stepAmount(grams, direction, food), locale));
   // What the number means, wherever that is more than the number.
   const meaning = amountText(grams, food, i18n);

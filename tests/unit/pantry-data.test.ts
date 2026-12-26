@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import {
-  arrange, doubtText, failureText, findKnown, problemOf, readGrams, stateOfStock, stepAmount, stockText, withAnswers, writeGrams,
+  arrange, doubtText, failureText, findKnown, problemOf, stateOfStock, stepAmount, stockText, withAnswers, writeGrams,
   writeWeight,
 } from "@/app/(app)/vorrat/pantry-data";
+import { readGrams } from "@/forms/typed-number";
 import type { Said } from "@/app/(app)/vorrat/stock-store";
 import { LOCALES } from "@/i18n/locale";
 import { messages } from "@/messages";
@@ -116,16 +117,6 @@ describe("the amount in the field", () => {
   test("is short, and can be read back", () => {
     expect([0, 0.44, 7.25, 487.333, 1500].map((grams) => writeGrams(grams, "de-CH"))).toEqual(["0", "0.4", "7.3", "487", "1500"]);
     expect(writeGrams(7.25, "es")).toBe("7,3");
-  });
-
-  test("is read with a point, a comma, or groups of thousands", () => {
-    expect(["250", " 7,5 ", "7.5", "1’500", "1'500", "1.500", "0"].map(readGrams)).toEqual([250, 7.5, 7.5, 1500, 1500, 1500, 0]);
-    expect(["", "viel", "-3"].map(readGrams)).toEqual([Number.NaN, Number.NaN, Number.NaN]);
-  });
-
-  test("can have a unit, and three digits after the point are no thousands in kilos", () => {
-    expect(["250 g", "250g", "2 kg", "1.5KG", "0,3 kg", "1.250 kg", "1.1 kg"].map(readGrams)).toEqual([250, 250, 2000, 1500, 300, 1250, 1100]);
-    expect(["kg", "2 l", "2 kg kg"].map(readGrams)).toEqual([Number.NaN, Number.NaN, Number.NaN]);
   });
 
   test("is wrong without a number, or above ten tons", () => {

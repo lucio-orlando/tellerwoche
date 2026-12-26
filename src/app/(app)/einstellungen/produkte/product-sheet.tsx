@@ -3,6 +3,7 @@
 import { type FormEvent, useState } from "react";
 import { MAX_PACKAGE_GRAMS } from "@/domain/label";
 import type { FormState } from "@/forms/form-state";
+import { readGrams } from "@/forms/typed-number";
 import { useTimedAction } from "@/forms/use-timed-action";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
@@ -13,7 +14,7 @@ import { PendingButton } from "@/ui/pending-button";
 import { Sheet, SheetBody, SheetFooter, SheetHeader, useAskBeforeClosing, useSheetLock } from "@/ui/sheet";
 import { TextField } from "@/ui/text-field";
 import { FoodPicker } from "../../vorrat/food-picker";
-import { readGrams, writeWeight } from "../../vorrat/pantry-data";
+import { writeWeight } from "../../vorrat/pantry-data";
 import { changeProductAction } from "./actions";
 import { weightText } from "./weight-text";
 
@@ -55,7 +56,7 @@ function ProductForm({ product, onClose, onSaved }: ProductSheetProps & { produc
     setIsTouched(true);
     setIsChecked(false);
   };
-  const grams = draft.grams.trim() === "" ? null : readGrams(draft.grams);
+  const grams = readGrams(draft.grams);
   const isNameMissing = draft.name.trim() === "";
   const isWeightWrong = grams !== null && !(grams > 0 && grams <= MAX_PACKAGE_GRAMS);
   const submit = async (event: FormEvent<HTMLFormElement>) => {

@@ -2,7 +2,7 @@ import { divideLeftover, leaveTable, type Split } from "@/domain/dividing";
 import { MAX_GRAMS, type Slot } from "@/domain/meal";
 import { leftoverAvailable, WHOLE } from "@/domain/portions";
 import { tidyLines } from "@/domain/tidy-lines";
-import { decimalNumber } from "@/forms/typed-number";
+import { readGrams } from "@/forms/typed-number";
 import type { LeftoverChoice, RecipeChoice } from "@/server/meal-choices";
 import type { FoodOption } from "../rezepte/food-option";
 import { type KcalGoals, newTable, type Table, toggleEater } from "./table";
@@ -48,7 +48,7 @@ export function planLeftover({ shares, available, ...source }: LeftoverChoice, p
 }
 
 export function planFood({ id, name, per100g, portions }: FoodOption, viewerId: string): FoodPlan {
-  const usualGrams = String(portions.find(({ unit }) => unit === "stueck")?.grams ?? DEFAULT_GRAMS);
+  const usualGrams = written(portions.find(({ unit }) => unit === "stueck")?.grams ?? DEFAULT_GRAMS);
   return { type: "food", food: { id, title: name, kcalPer100g: per100g.kcal }, grams: { [viewerId]: usualGrams }, usualGrams };
 }
 
@@ -64,7 +64,7 @@ export function planOf(meal: Meal): Plan {
   const { title, eaters, missing, uncertain } = meal;
   if (meal.type === "note") return { type: "note", text: title, eaters: eaters.map(({ personId }) => personId) };
   if (meal.type === "food") {
-    const grams = Object.fromEntries(eaters.map(({ personId, grams }) => [personId, String(grams)]));
+    const grams = Object.fromEntries(eaters.map(({ personId, grams }) => [personId, written(grams!)]));
     const usualGrams = Object.values(grams)[0] ?? String(DEFAULT_GRAMS);
     return { type: "food", food: { id: meal.foodId, title, kcalPer100g: meal.kcalPer100g }, grams, usualGrams };
   }
@@ -155,9 +155,12 @@ function eatersOf(plan: Plan): string[] {
   return plan.type === "recipe" ? plan.table.eaters : Object.keys(plan.split.shares);
 }
 
+/** Exactly, for the field. Three digits after the point would be read back as thousands, so another one follows them. */
+const written = (grams: number): string => String(grams).replace(/\.\d{3}$/, "$&0");
+
 /** Null for everything that could not be saved either. */
-export function readGrams(typed: string): number | null {
-  const grams = decimalNumber(typed);
+export function possibleGrams(typed: string): number | null {
+  const grams = readGrams(typed);
   return grams !== null && grams > 0 && grams <= MAX_GRAMS ? grams : null;
 }
 
@@ -193,7 +196,7 @@ function asRead(plan: Plan) {
   const dish = dishOf(plan);
   if (dish.type === "note") return { ...dish, text: tidyLines(dish.text).join(" ") };
   if (dish.type !== "food") return dish;
-  return { ...dish, gramsByPerson: Object.fromEntries(Object.entries(dish.gramsByPerson).map(([id, typed]) => [id, decimalNumber(typed)])) };
+  return { ...dish, gramsByPerson: Object.fromEntries(Object.entries(dish.gramsByPerson).map(([id, typed]) => [id, readGrams(typed)])) };
 }
 
 /** Neither the order in which people were chosen matters, nor that of their shares. */

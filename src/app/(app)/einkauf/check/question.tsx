@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { decimalNumber } from "@/forms/typed-number";
+import { readGrams } from "@/forms/typed-number";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { Answer, Question as QuestionData } from "@/server/quick-check";
@@ -26,7 +26,7 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
   const sent = useRef<number | null>(null);
 
   const sendAmount = () => {
-    const grams = decimalNumber(typed);
+    const grams = readGrams(typed);
     const isPossible = grams !== null && grams >= 0;
     setIsWrong(!isPossible);
     if (!isPossible || grams === sent.current) return;

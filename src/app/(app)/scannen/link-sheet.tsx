@@ -4,7 +4,7 @@ import { type FormEvent, useState } from "react";
 import { MAX_PACKAGE_GRAMS } from "@/domain/label";
 import type { Section } from "@/domain/food";
 import { type Macros, NUTRIENTS } from "@/domain/nutrition";
-import { decimalNumber } from "@/forms/typed-number";
+import { decimalNumber, readGrams } from "@/forms/typed-number";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { Button } from "@/ui/button";
@@ -15,7 +15,7 @@ import { ProductCredit } from "@/ui/product-credit";
 import { Sheet, SheetBody, SheetFooter, SheetHeader, useAskBeforeClosing, useSheetLock } from "@/ui/sheet";
 import { TextField } from "@/ui/text-field";
 import { FoodPicker, type PickedFood } from "../vorrat/food-picker";
-import { readGrams, writeWeight } from "../vorrat/pantry-data";
+import { writeWeight } from "../vorrat/pantry-data";
 import { type OwnFood, OwnFoodFields, problemsOfFood, typedValues } from "./own-food-fields";
 import { useScans } from "./scan-provider";
 import type { Link, LinkResult, Missing, ScanEntry } from "./scan-store";
@@ -96,7 +96,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
     const link: Link = {
       barcode: entry.code!,
       name: facts.name ?? (name.trim() || null),
-      grams: grams.trim() === "" ? null : readGrams(grams),
+      grams: readGrams(grams),
       food: weighed ? { id: weighed.id } : isOwn && own ? readOwn(own, areValuesSure) : { id: food?.id ?? "" },
     };
     const wrong = [...("per100g" in link.food && own ? problemsOfFood(own) : []), ...problemsOf(link, weighed !== null)];

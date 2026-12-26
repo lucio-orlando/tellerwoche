@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
 import type { StockState } from "@/domain/stock";
+import { readGrams } from "@/forms/typed-number";
 import { useTimedAction } from "@/forms/use-timed-action";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill, formatDate } from "@/i18n/format";
@@ -15,7 +16,7 @@ import { Switch } from "@/ui/switch";
 import { type FoodState, setRegularAction, setTrackingAction, undoAction } from "./actions";
 import { AmountField } from "./amount-field";
 import { LastChanges } from "./last-changes";
-import { doubtText, failureText, problemOf, readGrams, stateOfStock, stockText, writeGrams } from "./pantry-data";
+import { doubtText, failureText, problemOf, stateOfStock, stockText, writeGrams } from "./pantry-data";
 import { SheetAnswer } from "./sheet-answer";
 import { StateButtons } from "./state-buttons";
 import { useStock } from "./stock-provider";
@@ -112,7 +113,7 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
     // The number of the person, also when the stock turns out to be another one meanwhile.
     type(shown);
     // What only stands there may be rounded.
-    void save("submit", isUntouched ? food.grams : readGrams(shown));
+    void save("submit", isUntouched ? food.grams : readGrams(shown)!);
   };
 
   const timed = useTimedAction();

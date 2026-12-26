@@ -647,6 +647,18 @@ test("a food starts with the search field, and what cannot be saved shows no ene
   await expect(sheet(page).getByRole("checkbox", { name: "Anna" })).toHaveAccessibleDescription("");
 });
 
+test("the grams of a food can be typed as in the stock", async ({ page }) => {
+  await page.goto(weekUrl);
+  await addTo(page, "Dienstag").click();
+  await press(sheet(page), t.plan.food);
+  await sheet(page).getByRole("combobox").fill("banane");
+  await sheet(page).getByRole("option", { name: "Banane" }).first().click();
+  await sheet(page).getByLabel(fill(t.plan.gramsFor, { name: "Anna" })).fill("1.500 kg");
+  await press(sheet(page), t.plan.submit);
+  await isClosed(page);
+  expect(await db`select grams from meal_share where person_id = ${kitchen.anna}`).toEqual([{ grams: 1500 }]);
+});
+
 test("whoever is signed out meanwhile comes to the login", async ({ page }) => {
   await page.goto(weekUrl);
   await db`delete from session`;

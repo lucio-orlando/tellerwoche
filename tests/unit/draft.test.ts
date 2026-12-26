@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  factsOf, type FoodPlan, inputOf, isSamePlan, leftoverChoiceOf, type LeftoverPlan, planNote, planOf, planRecipe, presentPlan, readGrams, type RecipePlan, shownFigures,
+  factsOf, type FoodPlan, inputOf, isSamePlan, leftoverChoiceOf, type LeftoverPlan, planFood, planNote, planOf, planRecipe, presentPlan, possibleGrams, type RecipePlan, shownFigures,
 } from "@/app/(app)/plan/draft";
 import { cook, invite, newTable, toggleEater } from "@/app/(app)/plan/table";
 import type { Meal, MealOf } from "@/app/(app)/plan/week-data";
@@ -12,12 +12,15 @@ test.each([
   ["150", 150],
   [" 7,5 ", 7.5],
   ["10000", 10_000],
+  ["1.500", 1500],
+  ["1'500 g", 1500],
+  ["1.5 kg", 1500],
 ])("%j are grams that can be saved", (typed, grams) => {
-  expect(readGrams(typed)).toBe(grams);
+  expect(possibleGrams(typed)).toBe(grams);
 });
 
 test.each(["", "0", "1e3", "10001", "-5", "viel"])("%j is refused before it is saved, like afterwards", (typed) => {
-  expect(readGrams(typed)).toBeNull();
+  expect(possibleGrams(typed)).toBeNull();
 });
 
 test("whoever is not there any more leaves the plan", () => {
@@ -52,6 +55,17 @@ test("a plan that is changed and changed back is the same", () => {
   expect(isSamePlan(plan, { ...plan, table: cook(plan.table, 3) })).toBe(false);
   expect(isSamePlan(plan, { ...plan, table: invite(plan.table, 1) })).toBe(false);
   expect(isSamePlan(plan, { ...plan, recipe: { ...recipe, id: "suppe" } })).toBe(false);
+});
+
+test("grams in the sheet are compared and shown as they are read", () => {
+  const eaten = (typed: string): FoodPlan => ({ type: "food", food: { id: "banane", title: "Banane", kcalPer100g: 90 }, grams: { anna: typed }, usualGrams: "100" });
+  expect(isSamePlan(eaten("1500"), eaten("1.5 kg"))).toBe(true);
+  expect(isSamePlan(eaten("1.5"), eaten("1.500"))).toBe(false);
+  // What is stored with three digits after the point must not come back as thousands.
+  const option = { id: "banane", name: "Banane", per100g: { kcal: 90, protein: 1, fat: 0, carbs: 20 } };
+  for (const grams of [7.125, 1500, 7.5, 0.25]) {
+    expect(possibleGrams(planFood({ ...option, portions: [{ unit: "stueck", grams }] } as Parameters<typeof planFood>[0], "anna").usualGrams)).toBe(grams);
+  }
 });
 
 const TODAY = "2026-12-30";

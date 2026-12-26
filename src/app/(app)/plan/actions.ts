@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { answer, errorCodeOf, type FormState, text } from "@/forms/form-state";
 import { sentJson } from "@/forms/sent-json";
-import { decimalNumber } from "@/forms/typed-number";
+import { readGrams } from "@/forms/typed-number";
 import { MEAL_STATUSES } from "@/domain/meal";
 import type { ErrorCode } from "@/messages";
 import { type MemberCtx, requireMember } from "@/server/ctx";
@@ -41,7 +41,7 @@ export async function saveMealAction(_previous: MealState, form: FormData): Prom
   const ctx = await requireMember();
   return answer<MealState>(async () => {
     const { gramsByPerson, newId = "", isAgain = false, ...meal } = sentMeal.parse(text(form, "meal"));
-    const grams = gramsByPerson && Object.fromEntries(Object.entries(gramsByPerson).map(([id, typed]) => [id, decimalNumber(typed)]));
+    const grams = gramsByPerson && Object.fromEntries(Object.entries(gramsByPerson).map(([id, typed]) => [id, readGrams(typed)]));
     try {
       const input = { ...meal, gramsByPerson: grams } as unknown as MealInput & { id: string; version: number };
       // Also for a meal that is still planned: it may have been cooked since the sheet was opened.

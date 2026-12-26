@@ -56,7 +56,7 @@ test("paste a recipe, sort its lines and see the macros", async ({ page }) => {
   await page.getByLabel("Was wiegt 1 Packung in g?").fill("viel");
   await page.getByRole("button", { name: t.review.save }).click();
   await expect(page.getByLabel("Was wiegt 1 Packung in g?")).toHaveAccessibleDescription(new RegExp(t.errors.invalidWeight));
-  await page.getByLabel("Was wiegt 1 Packung in g?").fill("30");
+  await page.getByLabel("Was wiegt 1 Packung in g?").fill("0,03 kg");
   await page.getByRole("button", { name: t.review.save }).click();
   await expect(card(page, "Salz")).toBeFocused();
   await expect(page.getByText(plural(t.nutrition.missing, 1, "de-CH"))).toBeVisible();

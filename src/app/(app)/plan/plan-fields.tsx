@@ -9,7 +9,7 @@ import { fill, plural } from "@/i18n/format";
 import { boxClass } from "@/ui/field";
 import { Stepper } from "@/ui/stepper";
 import { TextField } from "@/ui/text-field";
-import { type Figures, type FoodPlan, goalsOf, type LeftoverPlan, type NotePlan, type Plan, readGrams, type RecipePlan } from "./draft";
+import { type Figures, type FoodPlan, goalsOf, type LeftoverPlan, type NotePlan, type Plan, possibleGrams, type RecipePlan } from "./draft";
 import { type EaterRow, EaterRows } from "./eater-rows";
 import {
   cook, divideAutomatically, divideByHand, invite, leastToCook, leftoverOf, movePortion, nextPortion, plannedServings, reservedOf, splitOf, takesFromOthers,
@@ -170,7 +170,7 @@ function FoodFields({ plan, figures, people, isPast, isLocked, onChange }: Field
   const rows = people.map((person): EaterRow => {
     const typed = grams[person.id];
     if (typed === undefined) return { person, isEating: false };
-    const weight = readGrams(typed);
+    const weight = possibleGrams(typed);
     return {
       person,
       isEating: true,
@@ -193,7 +193,7 @@ function GramsField({ label, value, isLocked, onChange }: { label: string; value
         aria-label={label}
         inputMode="decimal"
         autoComplete="off"
-        maxLength={7}
+        maxLength={12}
         readOnly={isLocked}
         value={value}
         onChange={(event) => onChange(event.target.value)}

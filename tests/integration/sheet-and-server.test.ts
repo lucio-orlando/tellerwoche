@@ -6,7 +6,7 @@ import { db } from "@/db/client";
 import { household } from "@/db/schema/people";
 import { mealShare } from "@/db/schema/plan";
 import { addDays } from "@/domain/dates";
-import { decimalNumber } from "@/forms/typed-number";
+import { readGrams } from "@/forms/typed-number";
 import { correctMeal } from "@/server/correct-meal";
 import { isSameMeal } from "@/server/dishes";
 import { findMeal } from "@/server/meal-choices";
@@ -49,7 +49,7 @@ const seen = async (id: string) => (await findMeal(kitchen.home, id))!;
 const sent = (plan: Plan, date: string, id: string, version: number) => {
   const input = inputOf(plan, { date, slot: "abendessen" }, { id, version });
   const typed = Object.entries(input.type === "food" ? input.gramsByPerson : {});
-  return { ...input, gramsByPerson: Object.fromEntries(typed.map(([person, amount]) => [person, decimalNumber(amount)])) } as MealInput & { id: string; version: number };
+  return { ...input, gramsByPerson: Object.fromEntries(typed.map(([person, amount]) => [person, readGrams(amount)])) } as MealInput & { id: string; version: number };
 };
 
 /** What the sheet thinks of this change, and what the server does. */

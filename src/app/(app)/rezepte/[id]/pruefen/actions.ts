@@ -6,7 +6,7 @@ import { UNITS } from "@/domain/units";
 import { afterConflict } from "@/forms/after-conflict";
 import { answer, errorCodeOf, type FormState, text } from "@/forms/form-state";
 import { readFood } from "@/forms/read-food";
-import { decimalNumber, wholeNumber } from "@/forms/typed-number";
+import { readGrams, wholeNumber } from "@/forms/typed-number";
 import { amountText, writeAmount } from "@/i18n/amount";
 import type { ErrorCode } from "@/messages";
 import { type MemberCtx, requireMember } from "@/server/ctx";
@@ -76,7 +76,7 @@ export async function saveIngredientAction(_previous: FormState, form: FormData)
       quantity: quantity === undefined ? { min: Number.NaN, max: Number.NaN } : quantity,
       unit: UNITS.find((unit) => unit === text(form, "unit")) ?? null,
       foodId,
-      grams: decimalNumber(text(form, "grams")),
+      grams: readGrams(text(form, "grams")),
       isWeightSure: text(form, "isWeightSure") === "yes",
       status: "ok",
     };

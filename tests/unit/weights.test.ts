@@ -7,6 +7,7 @@ test("what is on the scale is the dish, or the dish with its pot", () => {
   expect(readWeights({ total: "2350", pot: "0" })).toEqual({ grams: 2350 });
   // As a scale for kilograms shows it.
   expect(readWeights({ total: " 2.350 ", pot: "0" })).toEqual({ grams: 2350 });
+  expect(readWeights({ total: "2.35 kg", pot: "820 g" })).toEqual({ grams: 1530 });
 });
 
 test("without the dish there is nothing to divide yet", () => {

@@ -1,7 +1,7 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { answer, errorCodeOf } from "@/forms/form-state";
-import { decimalNumber, wholeNumber } from "@/forms/typed-number";
+import { decimalNumber, readGrams, wholeNumber } from "@/forms/typed-number";
 import { formatNumber } from "@/i18n/format";
 import { LOCALES } from "@/i18n/locale";
 import { LeftoverMovedError } from "@/server/dishes";
@@ -96,4 +96,16 @@ test.each([
   [new ListFullError(), "listFull"],
 ])("what cannot be changed has a text of its own: %s", (error, code) => {
   expect(errorCodeOf(error)).toBe(code);
+});
+
+describe("a weight in a field", () => {
+  test("is read with a point, a comma, or groups of thousands", () => {
+    expect(["250", " 7,5 ", "7.5", "1’500", "1'500", "1.500", "0"].map(readGrams)).toEqual([250, 7.5, 7.5, 1500, 1500, 1500, 0]);
+    expect(["", " ", "viel", "-3", "g"].map(readGrams)).toEqual([null, null, Number.NaN, Number.NaN, Number.NaN]);
+  });
+
+  test("can have a unit, and three digits after the point are no thousands in kilos", () => {
+    expect(["250 g", "250g", "2 kg", "1.5KG", "0,3 kg", "1.250 kg", "1.1 kg"].map(readGrams)).toEqual([250, 250, 2000, 1500, 300, 1250, 1100]);
+    expect(["kg", "2 l", "2 kg kg"].map(readGrams)).toEqual([Number.NaN, Number.NaN, Number.NaN]);
+  });
 });

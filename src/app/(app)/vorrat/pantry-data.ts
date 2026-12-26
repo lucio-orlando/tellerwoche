@@ -4,7 +4,7 @@ import { sumGrams } from "@/domain/grams";
 import { MOST_PIECES, shownPieces } from "@/domain/shop-amount";
 import { isGone, MAX_STOCK_GRAMS } from "@/domain/stock";
 import type { Portion } from "@/domain/units";
-import { decimalNumber, wholeNumber } from "@/forms/typed-number";
+import { readGrams } from "@/forms/typed-number";
 import type { I18n } from "@/i18n/client";
 import { displayAmount } from "@/i18n/display";
 import { fill, formatNumber, plural } from "@/i18n/format";
@@ -124,22 +124,10 @@ export function stepAmount(grams: number, direction: 1 | -1, food: Pieces): numb
   return Math.max(0, sumGrams([next * step]));
 }
 
-/**
- * What is typed as a weight, in grams unless it says "kg". NaN if it is no number. In grams, "1.500" is far
- * more likely 1500 than one and a half, and in kilos it is the other way round.
- */
-export function readGrams(typed: string): number {
-  const text = typed.trim().toLowerCase();
-  const number = text.replace(/k?g$/, "");
-  const [whole, decimal] = [wholeNumber(number), decimalNumber(number)].map((read) => read ?? Number.NaN) as [number, number];
-  if (text.endsWith("kg")) return sumGrams([1000 * (Number.isNaN(decimal) ? whole : decimal)]);
-  return Number.isNaN(whole) ? decimal : whole;
-}
-
 /** What is wrong with a typed weight, or null. */
 export function problemOf(typed: string): "wrong" | "tooMuch" | null {
   const grams = readGrams(typed);
-  if (Number.isNaN(grams)) return "wrong";
+  if (grams === null || Number.isNaN(grams)) return "wrong";
   return grams > MAX_STOCK_GRAMS ? "tooMuch" : null;
 }
 

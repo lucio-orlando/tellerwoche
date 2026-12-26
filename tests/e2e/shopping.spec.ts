@@ -86,6 +86,16 @@ test("a larger package takes two taps, and can be corrected", async ({ page }) =
   expect(await bookedOf("Lauch")).toEqual([]);
 });
 
+test("1.500 is one and a half kilos, as in the stock", async ({ page }) => {
+  await openList(page);
+  for (const [name, typed, grams] of [["Broccoli", "1.500", 1500], ["Kürbis", "1'250", 1250], ["Lauch", "1.5 kg", 1500]] as const) {
+    await details(page, name).click();
+    await sheet(page).getByLabel(texts.grams).fill(typed);
+    await page.keyboard.press("Enter");
+    await expect.poll(() => bookedOf(name)).toEqual([grams]);
+  }
+});
+
 test("the server learns whether anybody has entered the amount", async ({ page }) => {
   const ticked = async (text: string) =>
     (await db`select is_assumed as "isAssumed", ticked_grams as grams from shopping_item where text = ${text} and state = 'bought'`)[0];
@@ -471,6 +481,17 @@ test.describe("before a new list", () => {
     const question = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Kartoffel", exact: true }) });
     await expect(question).toContainText(/Gebraucht: \d+\sStück \(\d+\sg\)/);
     await expect(question).toContainText(/Zuletzt ca\. \d+\sStück \(600\sg\)/);
+  });
+
+  test("an amount can be typed as in the stock", async ({ page }) => {
+    await page.goto("/einkauf/check");
+    await say(page, "Kartoffel", t.newList.some);
+    for (const [typed, grams] of [["1.500", 1500], ["500 g", 500], ["1,5 kg", 1500]] as const) {
+      await page.getByLabel(t.newList.howMuch).fill(typed);
+      await page.keyboard.press("Enter");
+      await expect.poll(async () => (await db`select grams from stock_change where food_id = ${await foodNamed("Kartoffel")} order by seq desc limit 1`)[0]!.grams).toBe(grams);
+      await say(page, "Kartoffel", t.newList.some);
+    }
   });
 
   test("an earlier last day asks less, and an answer stays", async ({ page }) => {

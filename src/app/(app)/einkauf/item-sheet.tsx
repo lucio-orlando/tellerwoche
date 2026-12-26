@@ -3,7 +3,7 @@
 import { type FormEvent, useState } from "react";
 import { packageSizes } from "@/domain/package-sizes";
 import { isGone, MAX_STOCK_GRAMS } from "@/domain/stock";
-import { decimalNumber } from "@/forms/typed-number";
+import { readGrams } from "@/forms/typed-number";
 import { useI18n } from "@/i18n/client";
 import { fill, formatNumber } from "@/i18n/format";
 import type { ListMeal } from "@/server/shopping";
@@ -43,7 +43,7 @@ function Details({ row: current, meals, onClose }: ItemSheetProps & { row: Row }
   const [isWrong, setIsWrong] = useState(false);
   const isOpen = row.state === "needed";
   // What stands there already is the exact amount, which the field only shows rounded.
-  const grams = typed === written ? shown : decimalNumber(typed);
+  const grams = typed === written ? shown : readGrams(typed);
   const isPossible = shown === null || (grams !== null && grams > 0 && grams <= MAX_STOCK_GRAMS);
 
   const settle = (state: "bought" | "have", amount: Amount) => {
