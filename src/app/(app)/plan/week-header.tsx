@@ -54,7 +54,7 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
             event.preventDefault();
             onToday();
           }}
-          className="grid min-h-11 place-items-center px-2.5 text-sm font-semibold -outline-offset-4 hover:bg-enamel-soft week:px-4 week:text-base"
+          className="grid min-h-11 place-items-center px-2.5 @max-[9rem]:px-1 text-sm font-semibold -outline-offset-4 hover:bg-enamel-soft week:px-4 week:text-base"
         >
           {t.week.today}
         </Link>
