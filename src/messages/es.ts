@@ -762,7 +762,7 @@ export const es: Messages = {
     atHomeHint: "Calculado con una ración para cada persona de la casa.",
     leftOut: "No aparecen: {recipes}.",
     withoutServings: { one: "{count} receta sin raciones", other: "{count} recetas sin raciones" },
-    withoutStock: { one: "{count} receta para la que no hay bastante de ningún ingrediente en la despensa", other: "{count} recetas para las que no hay bastante de ningún ingrediente en la despensa" },
+    notSurelyEnough: { one: "{count} receta para la que ningún ingrediente alcanza con seguridad", other: "{count} recetas para las que ningún ingrediente alcanza con seguridad" },
     nothingAtHomeTitle: "Aún no hay nada para esto",
     nothingAtHomeText: "De ningún ingrediente de vuestras recetas hay bastante en la despensa. Anotad lo que tenéis en casa.",
     nothingAtHomeFound: "Para «{search}» no hay ninguna receta con lo que hay en casa.",

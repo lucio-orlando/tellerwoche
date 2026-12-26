@@ -68,7 +68,7 @@ describe("what is at home", () => {
     expect(await suggestFor(home, DINNER)).toEqual([
       {
         recipe: { id, title: "Reis mit Linsen", imageId: null, servings: 1, kcalPerServing: 700, missing: 0, uncertain: 0 },
-        reasons: [{ kind: "atHome", atHome: { missing: [], unclear: 0, isSure: true, isAnyKnown: true, isMainThere: true, isNearlyAll: true } }],
+        reasons: [{ kind: "atHome", atHome: { missing: [], unclear: 0, isSure: true, isAnyKnown: true, canBeKnown: true, isMainThere: true, isNearlyAll: true } }],
       },
     ]);
   });
@@ -137,7 +137,7 @@ describe("what is at home", () => {
     // Rice, lentils, spinach and salt are there, of six.
     expect(await atHome()).toBeNull();
     await check(leek, 10);
-    expect(await atHome()).toEqual({ missing: [], unclear: 1, isSure: true, isAnyKnown: true, isMainThere: true, isNearlyAll: true });
+    expect(await atHome()).toEqual({ missing: [], unclear: 1, isSure: true, isAnyKnown: true, canBeKnown: true, isMainThere: true, isNearlyAll: true });
     await check(leek, 0);
     expect(await recipesByStock(home).then(({ recipes }) => recipes)).toMatchObject([{ atHome: { missing: ["Lauch"], unclear: 1 } }]);
     await check(leek, 10);
@@ -350,9 +350,11 @@ describe("the recipes by what is at home", () => {
     await dish("Linsen", foods.lentils);
     await newDish(home, [grams(100, foods.rice)], { title: "Reis ohne Portionen", servings: null });
     await check(foods.rice, 500);
+    await newDish(home, [], { title: "Ohne Zutaten", servings: 1 });
+    await newDish(home, [line("Lauch", { foodId: foods.leek })], { title: "Ohne Gewicht", servings: 1 });
     const leftOut = async (search?: string) => (await recipesByStock(home, search)).leftOut;
-    expect(await leftOut()).toEqual({ withoutServings: 1, withoutStock: 2 });
-    expect(await leftOut("reis")).toEqual({ withoutServings: 1, withoutStock: 0 });
+    expect(await leftOut()).toEqual({ withoutServings: 1, withoutStock: 2, unclear: 2 });
+    expect(await leftOut("reis")).toEqual({ withoutServings: 1, withoutStock: 0, unclear: 0 });
   });
 });
 

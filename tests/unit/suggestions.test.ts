@@ -3,7 +3,7 @@ import type { AtHome } from "@/domain/at-home";
 import { byWhatIsMissing, type Candidate, suggest } from "@/domain/suggestions";
 
 const DAY = "2027-01-15";
-const ALL: AtHome = { missing: [], unclear: 0, isSure: true, isAnyKnown: true, isMainThere: true, isNearlyAll: true };
+const ALL: AtHome = { missing: [], unclear: 0, isSure: true, isAnyKnown: true, canBeKnown: true, isMainThere: true, isNearlyAll: true };
 const NOT_ENOUGH: AtHome = { ...ALL, missing: ["Lauch"], isNearlyAll: false };
 const candidate = (id: string, given: Partial<Candidate> = {}): Candidate => ({
   id, atHome: NOT_ENOUGH, fitsFor: null, before: null, after: null, ...given,

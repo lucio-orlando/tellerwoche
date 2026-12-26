@@ -239,6 +239,15 @@ test.describe("the recipes with what is at home", () => {
     await expect(filter(page)).not.toHaveAttribute("aria-current");
   });
 
+  test("do not send anybody to the stock if that would not help", async ({ page }) => {
+    await db`delete from recipe_ingredient`;
+    await signIn({ page, t });
+    await expect(page).toHaveURL("/");
+    await page.goto("/rezepte?da=1");
+    await expect(page.getByText("Nicht dabei: 1 Rezept ohne Portionen und 9 Rezepte, für die keine Zutat sicher reicht.")).toBeVisible();
+    await expect(page.getByRole("link", { name: t.recipes.toStock })).toHaveCount(0);
+  });
+
   test("say so if only servings are missing", async ({ page }) => {
     await db`update recipe set servings = null`;
     await signIn({ page, t });

@@ -752,7 +752,7 @@ export const en: Messages = {
     atHomeHint: "Worked out with one serving for everybody in the household.",
     leftOut: "Not listed: {recipes}.",
     withoutServings: { one: "{count} recipe without servings", other: "{count} recipes without servings" },
-    withoutStock: { one: "{count} recipe with not enough of any ingredient in stock", other: "{count} recipes with not enough of any ingredient in stock" },
+    notSurelyEnough: { one: "{count} recipe for which no ingredient is sure to be enough", other: "{count} recipes for which no ingredient is sure to be enough" },
     nothingAtHomeTitle: "Nothing at home for these yet",
     nothingAtHomeText: "Your stock doesn’t hold enough of any ingredient of your recipes. Enter what you have at home.",
     nothingAtHomeFound: "For “{search}”, there is no recipe with what’s at home.",

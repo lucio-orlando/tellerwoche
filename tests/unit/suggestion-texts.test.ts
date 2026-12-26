@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { atHomeText } from "@/app/(app)/rezepte/at-home-text";
+import { atHomeText, leftOutText } from "@/app/(app)/rezepte/at-home-text";
 import { reasonsText } from "@/app/(app)/plan/reasons-text";
 import type { AtHome } from "@/domain/at-home";
 import type { Reason } from "@/domain/suggestions";
@@ -7,7 +7,7 @@ import type { Locale } from "@/i18n/locale";
 import { messages } from "@/messages";
 
 const i18n = (locale: Locale) => ({ locale, t: messages[locale] });
-const ALL: AtHome = { missing: [], unclear: 0, isSure: true, isAnyKnown: true, isMainThere: true, isNearlyAll: true };
+const ALL: AtHome = { missing: [], unclear: 0, isSure: true, isAnyKnown: true, canBeKnown: true, isMainThere: true, isNearlyAll: true };
 const say = (given: Partial<AtHome>, locale: Locale = "de-CH") => atHomeText({ ...ALL, ...given }, i18n(locale));
 
 describe("what is at home, in words", () => {
@@ -27,6 +27,15 @@ describe("what is at home, in words", () => {
     expect(say({ missing: ["Lauch"], isSure: false }, "en")).toEqual({ summary: "Probably nearly everything at home", gaps: "Missing: Lauch" });
     expect(say({ missing: ["Lauch", "Ei"] }, "es")).toEqual({ summary: "Casi todo en casa", gaps: "Faltan: Lauch y Ei" });
   });
+});
+
+test("which recipes the filter leaves out", () => {
+  const leaving = (withoutServings: number, withoutStock: number, unclear: number) => leftOutText({ withoutServings, withoutStock, unclear }, i18n("de-CH"));
+  expect(leaving(0, 0, 0)).toBe("");
+  expect(leaving(2, 0, 0)).toBe("Nicht dabei: 2 Rezepte ohne Portionen.");
+  // One sentence that is true for both.
+  expect(leaving(1, 1, 1)).toBe("Nicht dabei: 1 Rezept ohne Portionen und 2 Rezepte, für die keine Zutat sicher reicht.");
+  expect(leaving(0, 0, 1)).toBe("Nicht dabei: 1 Rezept, für das keine Zutat sicher reicht.");
 });
 
 describe("why a recipe is suggested", () => {

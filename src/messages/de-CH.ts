@@ -789,7 +789,7 @@ export const deCH = {
     atHomeHint: "Gerechnet mit einer Portion für alle im Haushalt.",
     leftOut: "Nicht dabei: {recipes}.",
     withoutServings: { one: "{count} Rezept ohne Portionen", other: "{count} Rezepte ohne Portionen" },
-    withoutStock: { one: "{count} Rezept, für das von keiner Zutat genug im Vorrat steht", other: "{count} Rezepte, für die von keiner Zutat genug im Vorrat steht" },
+    notSurelyEnough: { one: "{count} Rezept, für das keine Zutat sicher reicht", other: "{count} Rezepte, für die keine Zutat sicher reicht" },
     nothingAtHomeTitle: "Dafür ist noch nichts da",
     nothingAtHomeText: "Von keiner Zutat eurer Rezepte steht genug im Vorrat. Trag ein, was ihr zu Hause habt.",
     nothingAtHomeFound: "Zu «{search}» gibt es kein Rezept mit dem, was da ist.",

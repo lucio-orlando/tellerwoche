@@ -23,6 +23,8 @@ export type AtHome = {
   isSure: boolean;
   /** Whether somebody has entered anything of it that is there. Otherwise all of it is only assumed. */
   isAnyKnown: boolean;
+  /** Whether that could change once somebody enters more. Without foods or weights, or with spices alone, it cannot. */
+  canBeKnown: boolean;
   /** Whether nothing that is missing weighs more than all that is there. A pumpkin soup needs a pumpkin. */
   isMainThere: boolean;
   isNearlyAll: boolean;
@@ -64,6 +66,7 @@ export function atHomeOf(lines: readonly RecipeLine[], kitchen: Kitchen): AtHome
     unclear,
     isSure: there.every(({ id }) => stockOf(id).state !== "low" && (isAssumed(kitchen.foods.get(id)) || !stockOf(id).doubtful)),
     isAnyKnown,
+    canBeKnown: found.some(({ food }) => !isAssumed(kitchen.foods.get(food.id))),
     isMainThere,
     isNearlyAll: isAnyKnown && isMainThere && there.length * NEARLY_ALL.of >= (found.length + unreadable) * NEARLY_ALL.there,
   };

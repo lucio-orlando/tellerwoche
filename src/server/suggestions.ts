@@ -87,8 +87,11 @@ export async function suggestFor(ctx: MemberCtx, occasion: Occasion, now = new D
 export type RecipeAtHome = RecipeSummary & { atHome: AtHome };
 export type RecipesByStock = {
   recipes: RecipeAtHome[];
-  /** So many are not among them: nobody can say what they need, or there is not enough of any ingredient. */
-  leftOut: { withoutServings: number; withoutStock: number };
+  /**
+   * So many are not among them. Of those `withoutStock`, there is not enough of any ingredient, or nobody has
+   * entered it. Those that are `unclear` have nothing that could be compared with the stock.
+   */
+  leftOut: { withoutServings: number; withoutStock: number; unclear: number };
 };
 
 /**
@@ -101,13 +104,13 @@ export async function recipesByStock(ctx: MemberCtx, search = "", now = new Date
     const found = await findRecipes(ctx, search, tx);
     const plannable = found.filter(isPlannable);
     const kitchen = await kitchenOf(tx, ctx, plannable, planned, { until: todayInZurich(now), now });
-    const listed = byWhatIsMissing(
-      plannable.map((recipe) => ({ recipe, atHome: atHomeOf(linesToCook(recipe, kitchen, servingsToCook), kitchen) })),
-    );
+    const judged = plannable.map((recipe) => ({ recipe, atHome: atHomeOf(linesToCook(recipe, kitchen, servingsToCook), kitchen) }));
+    const listed = byWhatIsMissing(judged);
+    const unclear = judged.filter(({ atHome }) => !atHome.canBeKnown).length;
     const shorten = shortenerFor(listed.map(({ recipe }) => recipe), kitchen);
     return {
       recipes: listed.map(({ recipe, atHome }) => ({ ...summaryOf(recipe), atHome: shorten(atHome) })),
-      leftOut: { withoutServings: found.length - plannable.length, withoutStock: plannable.length - listed.length },
+      leftOut: { withoutServings: found.length - plannable.length, withoutStock: judged.length - listed.length - unclear, unclear },
     };
   });
 }

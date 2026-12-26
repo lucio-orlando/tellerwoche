@@ -26,7 +26,7 @@ const line = (name: string, grams: number | null = 100): RecipeLine => ({ food: 
 const look = (lines: RecipeLine[], left: Record<string, Stock>) => atHomeOf(lines, { foods: FOODS, left: new Map(Object.entries(left)) });
 const lines = (...names: string[]) => names.map((name) => line(name));
 const toTaste = (name: string): RecipeLine => ({ ...line(name, null), isToTaste: true });
-const ALL: AtHome = { missing: [], unclear: 0, isSure: true, isAnyKnown: true, isMainThere: true, isNearlyAll: true };
+const ALL: AtHome = { missing: [], unclear: 0, isSure: true, isAnyKnown: true, canBeKnown: true, isMainThere: true, isNearlyAll: true };
 
 describe("what is at home for a recipe", () => {
   test("everything, or what is missing in the order of the recipe", () => {
@@ -106,6 +106,14 @@ describe("what is at home for a recipe", () => {
     const decoration: RecipeLine = { food: null, text: "Deko", grams: null, isToTaste: true };
     expect(look([...lines("Reis", "Linsen", "Mehl", "Zucker"), decoration], { Reis: amount(100), Linsen: amount(100), Mehl: amount(100), Zucker: amount(100) })).toEqual({ ...ALL, unclear: 1 });
     expect(look([line("Reis"), decoration], { Reis: amount(100) })).toEqual({ ...ALL, unclear: 1, isNearlyAll: false });
+  });
+
+  test("stock can only tell more about a recipe with a food that is not taken for granted", () => {
+    expect(look(lines("Reis"), {})).toMatchObject({ isAnyKnown: false, canBeKnown: true });
+    expect(look([toTaste("Lauch")], {})).toMatchObject({ isAnyKnown: false, canBeKnown: true });
+    for (const some of [[], [line("Reis", null)], [line("2 EL Zauberpulver", null)], lines("Salz", "Wasser")]) {
+      expect(look(some, { Reis: amount(100) })).toMatchObject({ isAnyKnown: false, canBeKnown: false });
+    }
   });
 
   test("a food that is weighed as well counts once", () => {
