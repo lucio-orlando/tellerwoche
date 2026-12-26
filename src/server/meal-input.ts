@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { addDays, todayInZurich } from "@/domain/dates";
-import { MAX_GRAMS, MAX_PEOPLE, PLANNED_DAYS, type Slot, SLOTS } from "@/domain/meal";
+import { MAX_GRAMS, MAX_PEOPLE, PLANNED_DAYS, SLOTS } from "@/domain/meal";
 import { validateShares, WHOLE } from "@/domain/portions";
 import { idInput } from "./ids";
 import { oneLine } from "./input";
@@ -29,6 +29,7 @@ const recipeInput = z
     servingsToCook: z.number().positive().max(1000).multipleOf(0.01),
     eaters: eatersInput,
     guests: z.int().min(0).max(MAX_PEOPLE),
+    /** Without them, the app splits the dish by goals, and again whenever a goal changes. */
     manualShares: z.object({ shares: z.record(idInput, share), guestShare: share, leftoverShare: share }).optional(),
   })
   .refine(({ eaters, guests }) => eaters.length + guests <= MAX_PEOPLE, { path: ["guests"] })
@@ -62,18 +63,5 @@ export const mealInput = z.discriminatedUnion("type", [recipeInput, foodInput, l
 export type Meal = z.infer<typeof mealInput>;
 export type MealOf<T extends Meal["type"]> = Extract<Meal, { type: T }>;
 
-/** With an ID, it changes that meal and needs the version that the change is based on. */
-export type MealInput = { id?: string; version?: number; date: string; slot: Slot } & (
-  | {
-      type: "recipe";
-      recipeId: string;
-      servingsToCook: number;
-      eaters: string[];
-      guests: number;
-      /** Without them, the app splits the dish by goals, and again whenever a goal changes. */
-      manualShares?: { shares: Record<string, number>; guestShare: number; leftoverShare: number };
-    }
-  | { type: "food"; foodId: string; gramsByPerson: Record<string, number> }
-  | { type: "leftover"; sourceMealId: string; shares: Record<string, number> }
-  | { type: "note"; text: string; eaters: string[] }
-);
+/** As it is sent. With an ID, it changes that meal and needs the version that the change is based on. */
+export type MealInput = z.input<typeof mealInput> & { id?: string; version?: number };
