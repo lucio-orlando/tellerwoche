@@ -194,19 +194,29 @@ describe("whoever forgets the list is found", () => {
     "meal-settling.ts settle": "a meal that is over counts as eaten before it is settled",
     "stock.ts getStock": "only reads",
     "foods.ts confirmFoodName": "only new recipes use it",
+    "people.ts saveGoals": "however a dish is split, as much of it is cooked",
+    "logins.ts changeLogin": "the same, for the goals of a login",
+    "people.ts savePerson": "writes only the name",
+    "shopping.ts inOneMoment": "only reads",
   };
-  const TABLES = "plannedMeal|recipe|recipeIngredient|food|foodPref|foodPortion|stockChange";
+  const TABLES = "plannedMeal|mealShare|recipe|recipeIngredient|food|foodPref|foodPortion|stockChange";
+
+  /** Directly, or by way of the functions that take meals apart. */
+  const WRITES = new RegExp(
+    `\\.(insert|update|delete)\\((${TABLES})\\)|insert into \\$\\{(${TABLES})\\}|from "\\./(meal-shares|meal-settling)"`,
+  );
+  const withoutComments = (text: string) => text.replace(/\/\*[^]*?\*\/|(?<![:"'`\w])\/\/.*$/gm, "");
 
   test("every function that opens a transaction in a file that writes meals, recipes, foods or stock", async () => {
     const folder = "src/server";
     const files = (await readdir(folder, { recursive: true })).filter((name) => name.endsWith(".ts"));
     const found: string[] = [];
     for (const name of files) {
-      const text = await readFile(join(folder, name), "utf8");
-      if (!new RegExp(`\\.(insert|update|delete)\\((${TABLES})\\)|insert into \\$\\{(${TABLES})\\}`).test(text)) continue;
+      const text = withoutComments(await readFile(join(folder, name), "utf8"));
+      if (!WRITES.test(text)) continue;
       // Declarations start at the beginning of a line.
-      for (const part of text.split(/^(?=export |async |function |const |type |class |\/\*\*)/m)) {
-        const own = /\bdb\.transaction\(|\bdb\s*\.(insert|update|delete)\(|: Executor = db[^]*\.(insert|update|delete)\(/.test(part);
+      for (const part of text.split(/^(?=export |async |function |const |type |class )/m)) {
+        const own = /\bdb\.transaction\(|\bwhenConfirmed\(|\bdb\s*\.(insert|update|delete)\(|: Executor = db[^]*\.(insert|update|delete)\(/.test(part);
         const called = /(?:function|const) (\w+)/.exec(part)?.[1];
         if (own && !/\bchange(List|Contents)\(/.test(part)) found.push(`${name} ${called}`);
       }
