@@ -20,6 +20,12 @@ describe("a product", () => {
     expect(parseBarcode("0000096385074")).toEqual(product("96385074"));
   });
 
+  test.each(["20", "25", "29", "02"])("may be an EAN-8 that begins with %s, as discounters use them", (start) => {
+    const code = withCheckDigit(`${start}12345`);
+    expect(parseBarcode(code)).toEqual(product(code));
+    expect(parseBarcode(`00000${code}`)).toEqual(product(code));
+  });
+
   test("may be typed with the spaces printed below the bars", () => {
     expect(parseBarcode(" 7 610200 000019\n")).toEqual(product("7610200000019"));
   });
@@ -62,7 +68,6 @@ test.each([
 describe("a label printed by a shop", () => {
   test.each(["20", "21", "25", "29"])("begins with %s", (start) => {
     expect(parseBarcode(withCheckDigit(`${start}1234512345`))).toEqual({ kind: "shop_label" });
-    expect(parseBarcode(withCheckDigit(`${start}12345`))).toEqual({ kind: "shop_label" });
   });
 
   test("is the same as UPC-A and as EAN-13", () => {
@@ -76,8 +81,6 @@ describe("a label printed by a shop", () => {
       const code = withCheckDigit(`${start}1234512345`);
       expect(parseBarcode(code)).toEqual(product(code));
     }
-    const short = withCheckDigit("0212345");
-    expect(parseBarcode(short)).toEqual(product(short));
   });
 
   test("still needs its check digit", () => {

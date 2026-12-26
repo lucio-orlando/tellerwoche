@@ -21,8 +21,12 @@ export function parseBarcode(raw: string): Barcode | null {
   return isShopLabel(code) ? { kind: "shop_label" } : { kind: "product", code };
 }
 
-/** Shops number their own labels from 20 to 29, each as it likes. In a UPC-A, a 0 was put before that. */
-const isShopLabel = (code: string) => (code.length === 13 ? /^0?2/ : /^2/).test(code);
+/**
+ * Labels from the shop's own scales have the price or weight inside and begin with 20 to 29, or as a UPC-A
+ * with 2, before which a 0 was put. An EAN-8 has no room for a price: beginning with 2, it is a product of
+ * one shop chain, and only unique there.
+ */
+const isShopLabel = (code: string) => code.length === 13 && /^0?2/.test(code);
 
 /** From the right, the digits count once and three times in turn, and the total has to end in 0. */
 function isChecked(digits: string): boolean {
