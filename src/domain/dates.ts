@@ -8,30 +8,6 @@ export function weekdayOf(date: Date): number {
   return WEEKDAYS.indexOf(date.toLocaleDateString("en", { weekday: "short", timeZone: TIME_ZONE }));
 }
 
-/** The day in the form YYYY-MM-DD, which Swedish uses. */
-export const dayOf = (date: Date): string => date.toLocaleDateString("sv", { timeZone: TIME_ZONE });
-
-export function startOfNextDay(now: Date): Date {
-  const [year, month, day] = partsOf(now);
-  return startOfDay(Date.UTC(year, month - 1, day + 1));
-}
-
-export function startOfNextMonth(now: Date): Date {
-  const [year, month] = partsOf(now);
-  return startOfDay(Date.UTC(year, month, 1));
-}
-
-const partsOf = (date: Date) => dayOf(date).split("-").map(Number) as [number, number, number];
-
-/**
- * Midnight in Zurich, for a day given as its midnight in UTC. That is one or two hours later in Zurich,
- * and the clocks never change in between.
- */
-function startOfDay(utcMidnight: number): Date {
-  const hours = new Date(utcMidnight).toLocaleString("en", { hour: "2-digit", hourCycle: "h23", timeZone: TIME_ZONE });
-  return new Date(utcMidnight - Number(hours) * 3_600_000);
-}
-
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 // Swedish writes dates as YYYY-MM-DD.
@@ -66,6 +42,14 @@ export function timeInZurich(date: string, time: string): Date {
   const asUtc = startOf(date) + Date.parse(`1970-01-01T${time}Z`);
   const inSummer = new Date(asUtc - 2 * HOUR_MS);
   return ZURICH_TIME.format(inSummer) === time ? inSummer : new Date(asUtc - HOUR_MS);
+}
+
+export const startOfNextDay = (now: Date): Date => timeInZurich(addDays(todayInZurich(now), 1), "00:00");
+
+export function startOfNextMonth(now: Date): Date {
+  const firstOfMonth = `${todayInZurich(now).slice(0, 7)}-01`;
+  const inNextMonth = addDays(firstOfMonth, 31);
+  return timeInZurich(`${inNextMonth.slice(0, 7)}-01`, "00:00");
 }
 
 /** The first day of the week that a day belongs to. */

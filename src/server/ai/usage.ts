@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { aiRequests, aiUsage } from "@/db/schema/ai";
 import { MICRO_USD } from "@/domain/ai-cost";
-import { dayOf, startOfNextDay, startOfNextMonth } from "@/domain/dates";
+import { startOfNextDay, startOfNextMonth, todayInZurich } from "@/domain/dates";
 import { env } from "@/env";
 import type { MemberCtx } from "../ctx";
 import { describeError, ForbiddenError } from "../errors";
@@ -11,7 +11,7 @@ import { AiLimitError } from "./errors";
 /** Replaces what was reserved for a request by what it cost, in millionths of a dollar. Only the first call counts. */
 export type Settle = (microUsd: number) => Promise<void>;
 
-const monthOf = (date: Date) => dayOf(date).slice(0, 7);
+const monthOf = (date: Date) => todayInZurich(date).slice(0, 7);
 const monthlyLimit = () => Math.floor(env.AI_MONTHLY_LIMIT_USD * MICRO_USD);
 
 /**
@@ -36,7 +36,7 @@ export async function reserve({ personId }: MemberCtx, microUsd: number): Promis
         returning 1
       ), passed_day as (
         insert into ${aiRequests} (person_id, day, count)
-        select ${personId}::uuid, ${dayOf(now)}::date, 1 from passed_month
+        select ${personId}::uuid, ${todayInZurich(now)}::date, 1 from passed_month
         on conflict (person_id, day) do update set count = ${aiRequests.count} + 1
           where ${aiRequests.count} < ${env.AI_DAILY_REQUESTS}
         returning 1

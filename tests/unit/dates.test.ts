@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  addDays, dayOf, daysOf, MEAL_ENDS, mondayOf, startOfNextDay, startOfNextMonth, timeInZurich, todayInZurich, weekdayOf,
+  addDays, daysOf, MEAL_ENDS, mondayOf, startOfNextDay, startOfNextMonth, timeInZurich, todayInZurich, weekdayOf,
 } from "@/domain/dates";
 
 test("weeks start on Monday, and days at midnight in Zurich", () => {
@@ -15,7 +15,7 @@ test.each([
   ["2026-07-31T21:59:59Z", "2026-07-31"],
   ["2026-07-31T22:00:00Z", "2026-08-01"],
 ])("%s is on %s in Zurich", (instant, day) => {
-  expect(dayOf(new Date(instant))).toBe(day);
+  expect(todayInZurich(new Date(instant))).toBe(day);
 });
 
 test.each([
