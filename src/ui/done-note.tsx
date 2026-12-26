@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type ReactNode, useEffect, useEffectEvent } from "react";
 import { createPortal } from "react-dom";
-import { NOTE, useDonePlace } from "./notes";
+import { NOTE, useDonePlaces } from "./notes";
 
 const NOTE_MS = 5000;
 /** With something to press in it, or more to read. */
@@ -17,14 +17,12 @@ type NoteProps = { text: string; link?: { href: string; label: string }; onEnd: 
  * well. `children` stand below it, and stay as long as they are given.
  */
 export function DoneNote({ text, children, ...note }: Omit<NoteProps, "text"> & { text?: string; children?: ReactNode }) {
-  const place = useDonePlace();
-  if (!place) return null;
-  return createPortal(
+  const { done, offer } = useDonePlaces();
+  return (
     <>
-      {text && <Note key={text} text={text} {...note} />}
-      {children}
-    </>,
-    place,
+      {text && done && createPortal(<Note key={text} text={text} {...note} />, done)}
+      {offer && createPortal(children, offer)}
+    </>
   );
 }
 
@@ -36,7 +34,7 @@ function Note({ text, link, onEnd }: NoteProps) {
     return () => clearTimeout(timer);
   }, [duration]);
   return (
-    <div className={`${NOTE} sticky top-0 z-10 flex max-w-full flex-wrap items-center gap-x-4 bg-ink px-4 py-1 font-medium text-ground ring-3 ring-ground @max-[15rem]:px-3 @max-[15rem]:text-sm`}>
+    <div className={`${NOTE} flex max-w-full flex-wrap items-center gap-x-4 bg-ink px-4 py-1 font-medium text-ground ring-3 ring-ground @max-[15rem]:px-3 @max-[15rem]:text-sm`}>
       <p className="py-2">{text}</p>
       {link && (
         <Link href={link.href} onClick={onEnd} className="flex min-h-11 items-center underline underline-offset-4 outline-ground">

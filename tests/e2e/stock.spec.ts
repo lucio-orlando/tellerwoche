@@ -65,8 +65,8 @@ const LATE = { timeout: 13_000 };
 /** What was tapped shows at once, so only this tells that the server has answered. */
 const answered = (page: Page, method: "GET" | "PUT") =>
   page.waitForResponse((response) => response.request().method() === method && /\/vorrat\/[0-9a-f-]{36}$/.test(response.url()));
-/** Only once it says something: Playwright takes a live region without anything in it for hidden. */
-const note = (page: Page) => page.getByRole("banner").getByRole("alert");
+/** Only once it says something. */
+const note = (page: Page) => page.getByRole("banner").getByRole("alert").filter({ has: page.locator("*") });
 
 test("the first food is found, entered and shown", async ({ page }) => {
   await arrive(page);
@@ -584,6 +584,32 @@ test.describe("on a bad connection", () => {
     await expect(note(page)).toContainText("Milch", LATE);
     await page.getByRole("link", { name: t.recipes.title, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: t.recipes.title })).toBeVisible();
+  });
+
+  test("nobody leaves the sheet before an undo or a switch has its answer", async ({ page }) => {
+    await fillPantry(kitchen.ctx, { Reis: { is: 500 } });
+    await arrive(page);
+    await open(page, "Reis");
+    const leave = async () => {
+      await page.keyboard.press("Escape");
+      await page.goBack();
+      await expect(sheet(page).locator("[aria-busy=true]").first()).toBeVisible();
+    };
+    for (const start of [() => sheet(page).getByRole("switch").click(), () => undo(page, "Geprüft: 500 g").click()]) {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await onChange(page, async (route) => {
+        await held;
+        await route.continue();
+      }, 1);
+      await start();
+      await leave();
+      release();
+      await expect(sheet(page).locator("[aria-busy=true]")).toHaveCount(0);
+    }
+    await expect(sheet(page).getByRole("switch")).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toHaveCount(0);
   });
 
   test("a search and the last changes say that they are loading", async ({ page }) => {

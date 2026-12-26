@@ -94,7 +94,7 @@ test("the stock looks right when something is wrong, late, or was switched", asy
     for (const name of ["Milch", "Banane"]) {
       await page.locator("main li").filter({ has: page.getByText(name, { exact: true }) }).getByRole("button", { name: t.stock.states.out, exact: true }).click();
     }
-    await expect(page.getByRole("banner").getByRole("alert")).toContainText("Milch, Banane");
+    await expect(page.getByRole("banner").getByRole("alert").filter({ hasText: "Milch" })).toContainText("Milch, Banane");
     await check("stock-failed");
     await page.route("**/vorrat/suche?*", () => {});
     await page.getByRole("searchbox").fill("milch");

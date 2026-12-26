@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
-import { NOTE } from "@/ui/notes";
+import { NOTE, NOTE_REGION } from "@/ui/notes";
 import { useShoppingStore } from "./shopping-provider";
 import type { Refusal, Trouble } from "./shopping-store";
 import { amountText, NO_BREAK } from "./texts";
@@ -36,7 +36,7 @@ export function TroubleNote() {
   };
   return (
     <>
-      <div role="alert" className="contents">
+      <div role="alert" className={NOTE_REGION}>
         {refusals.length > 0 && (
           <div className={`${NOTE} grid w-full max-w-md gap-1 border-2 border-danger bg-surface px-4 pt-3 pb-1`}>
             {refusals.map((refusal, index) => (
@@ -60,7 +60,7 @@ export function TroubleNote() {
           </div>
         )}
       </div>
-      <div role="status" className="contents">
+      <div role="status" className={NOTE_REGION}>
         {trouble && Icon && (
           <div className={`${NOTE} flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 bg-ink px-4 py-1.5 text-ground @max-[15rem]:px-3 @max-[15rem]:py-0.5 @max-[15rem]:text-sm`}>
             <p className="flex min-w-0 grow basis-72 items-start gap-2.5 py-1">

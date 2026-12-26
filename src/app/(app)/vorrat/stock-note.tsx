@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/client";
-import { NOTE } from "@/ui/notes";
+import { NOTE, NOTE_REGION } from "@/ui/notes";
 import { failureText } from "./pantry-data";
 import { useStock } from "./stock-provider";
 import { canPass, needsLogin } from "./stock-store";
@@ -21,7 +21,7 @@ export function StockNote() {
   };
   const button = "inline-flex min-h-11 items-center rounded-control text-left font-semibold text-enamel underline underline-offset-4";
   return (
-    <div role="alert" className="contents">
+    <div role="alert" className={NOTE_REGION}>
       {failures.length > 0 && (
         <div className={`${NOTE} w-full max-w-md border-2 border-danger bg-surface px-4 pt-3 pb-1 @max-[15rem]:px-3 @max-[15rem]:text-sm`}>
           {[...byText].map(([text, group]) => (

@@ -108,7 +108,6 @@ for (const view of PHONES) {
     await notes(page).getByRole("button", { name: t.actions.dismiss }).click();
     await expect(notes(page).locator("> * > *")).toHaveCount(0, { timeout: 8000 });
     await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--notes"))).toBe("0px");
-    await expect(notes(page).locator("[role=alert], [role=status]")).toHaveCount(4);
   });
 }
 
@@ -161,6 +160,16 @@ for (const view of PHONES) {
     await expect(aboutStock(page)).toBeAttached();
   });
 }
+
+test("whatever speaks to screen readers is there before it says something, and has a box", async ({ page }) => {
+  await createKitchen();
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  // What has no box is not found by its role, and not every screen reader knows it.
+  await expect(notes(page).getByRole("alert")).toHaveCount(2);
+  await expect(notes(page).getByRole("status")).toHaveCount(3);
+  await expect(notes(page).locator("[role] *")).toHaveCount(0);
+});
 
 test("the page that the server has sent stays, and is not drawn a second time", async ({ page }) => {
   await fillPantry((await createKitchen()).ctx);

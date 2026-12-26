@@ -3,17 +3,21 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
 
 const DONE_ID = "done";
+const OFFER_ID = "offer";
+
+/** Null until the page is alive. */
+const usePlace = (id: string) => useSyncExternalStore(() => () => {}, () => document.getElementById(id), () => null);
 
 /**
- * Where `DoneNote` belongs. Null until the page is alive. Not from a context: that would change right after the
- * start, and React would then draw every page anew that is still on its way.
+ * Where the two parts of `DoneNote` belong. Not from a context: that would change right after the start, and
+ * React would then draw every page anew that is still on its way.
  */
-export const useDonePlace = () => useSyncExternalStore(() => () => {}, () => document.getElementById(DONE_ID), () => null);
+export const useDonePlaces = () => ({ done: usePlace(DONE_ID), offer: usePlace(OFFER_ID) });
 
 /**
  * Everything that is said outside the page, in one column right above the navigation of a phone, or at the
  * bottom of a wide screen. It takes half of the height at most and then scrolls. What was just done comes first
- * and stays in sight. Each of the `children` is a live region with `className="contents"`, which is always
+ * and stays in sight. Each of the `children` is a live region with the class `NOTE_REGION`, which is always
  * there so that screen readers notice what appears in it, and a note in it has the class `NOTE`.
  */
 export function Notes({ children }: { children: ReactNode }) {
@@ -25,11 +29,15 @@ export function Notes({ children }: { children: ReactNode }) {
       ref={box}
       className="@container pointer-events-none absolute inset-x-0 bottom-full flex max-h-[50dvh] flex-col items-center overflow-y-auto px-3 wide:fixed wide:bottom-3 wide:left-60"
     >
-      <div id={DONE_ID} role="status" className="contents" />
+      <div id={DONE_ID} role="status" className={`${NOTE_REGION} sticky top-0 z-10`} />
+      <div id={OFFER_ID} role="status" className={NOTE_REGION} />
       {children}
     </div>
   );
 }
+
+/** A box of its own, as not every screen reader knows a live region with `display: contents`. */
+export const NOTE_REGION = "flex w-full shrink-0 flex-col items-center";
 
 export const NOTE = "pointer-events-auto mb-3 shrink-0 animate-rise rounded-control";
 
