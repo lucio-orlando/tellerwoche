@@ -15,6 +15,7 @@ import { archiveAction, restoreAction } from "./actions";
 import { LineSummary } from "../line-summary";
 import { isOpen } from "../line-text";
 import { Nutrition } from "../nutrition";
+import { SettledLine } from "../settled-line";
 import { openRecipe } from "./open-recipe";
 
 type Params = { params: Promise<{ id: string }>; searchParams: Promise<unknown> };
@@ -87,25 +88,25 @@ function NutritionSection({ recipe, i18n }: { recipe: RecipeView; i18n: I18n }) 
   );
 }
 
-/** The wording of the recipe first. Below it stands how the line counts, dashed as long as nobody has confirmed it. */
+/** The wording of the recipe. How a line counts stands below it only as long as nobody has confirmed it. */
 function Ingredients({ recipe, i18n }: { recipe: RecipeView; i18n: I18n }) {
   const { t, locale } = i18n;
   const open = recipe.ingredients.filter(isOpen).length;
-  const isWaiting = open > 0 || recipe.servings === null;
   return (
     <Section title={t.recipe.ingredients}>
       {recipe.ingredients.length > 0 ? (
-        <ul className="grid gap-3.5">
+        <ul className="@container grid gap-3.5">
           {recipe.ingredients.map((line) => (
-            <li key={line.id} className="flex gap-3">
-              <LineSummary line={line} i18n={i18n} />
+            // The wordings stand below each other, also beside the circle of an open line.
+            <li key={line.id} className={`flex gap-3 ${open > 0 && !isOpen(line) ? "pl-8 @max-[11rem]:pl-0" : ""}`}>
+              {isOpen(line) ? <LineSummary line={line} i18n={i18n} /> : <SettledLine line={line} i18n={i18n} />}
             </li>
           ))}
         </ul>
       ) : (
         <p className="text-muted">{t.recipe.noIngredients}</p>
       )}
-      <Link href={`/rezepte/${recipe.id}/pruefen`} className={buttonClass(isWaiting ? "primary" : "secondary")}>
+      <Link href={`/rezepte/${recipe.id}/pruefen`} className={buttonClass("secondary")}>
         <ListChecks className="size-5 shrink-0" aria-hidden="true" />
         {open > 0 ? plural(t.recipe.review, open, locale) : t.recipe.editIngredients}
       </Link>
