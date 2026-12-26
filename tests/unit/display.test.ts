@@ -10,6 +10,9 @@ const ONION: Portion[] = [{ unit: "el", grams: 10 }, { unit: "stueck", grams: 10
 describe("a weight", () => {
   test.each([
     [0, "0 g"],
+    [0.001, "< 0.1 g"],
+    [0.04, "< 0.1 g"],
+    [0.05, "0.1 g"],
     [0.5, "0.5 g"],
     [2.46, "2.5 g"],
     [9.96, "10 g"],
@@ -28,6 +31,7 @@ describe("a weight", () => {
   test("is written as in each language", () => {
     expect(displayAmount(1500, [], ENGLISH)).toBe("1.5 kg");
     expect(displayAmount(1500, [], SPANISH)).toBe("1,5 kg");
+    expect(displayAmount(0.04, [], SPANISH)).toBe("< 0,1 g");
   });
 });
 

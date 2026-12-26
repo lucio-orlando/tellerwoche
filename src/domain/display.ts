@@ -19,5 +19,7 @@ export function displayAmount(grams: number, portions: readonly Portion[], { loc
 // The signs for grams and kilograms are the same in every language.
 function displayWeight(grams: number, locale: Locale): string {
   if (Math.round(grams) >= 1000) return `${formatNumber(grams / 1000, locale, { maximumFractionDigits: 2 })} kg`;
+  // Something is there, so it is not shown as 0 g.
+  if (grams > 0 && grams < 0.05) return `< ${formatNumber(0.1, locale)} g`;
   return `${formatNumber(grams, locale, { maximumFractionDigits: grams < 10 ? 1 : 0 })} g`;
 }
