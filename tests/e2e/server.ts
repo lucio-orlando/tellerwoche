@@ -1,13 +1,18 @@
 import { spawn } from "node:child_process";
+import { resolve } from "node:path";
 import { SETUP_TOKEN } from "./app";
 
 export const BUILT_APP = ".next/standalone";
+
+/** For NODE_OPTIONS: loads a file of the tests into the app before anything else. */
+export const preload = (file: string) => `--import ${JSON.stringify(resolve("tests/e2e", file))}`;
 
 /** Starts the built app the way the image does. DATABASE_URL and DATA_DIR must be set. Returns how to stop it. */
 export async function startServer(url: string, settings: Record<string, string> = {}) {
   // Or else the tests would talk to that one, which may belong to the tests of another working copy.
   if (await isHealthy(url)) throw new Error(`Another app already runs at ${url}`);
   const { hostname, port } = new URL(url);
+  const { NODE_OPTIONS = "", ...others } = settings;
   const server = spawn("node", ["server.js"], {
     cwd: BUILT_APP,
     env: {
@@ -22,7 +27,9 @@ export async function startServer(url: string, settings: Record<string, string> 
       AI_MODEL: "",
       AI_MONTHLY_LIMIT_USD: "",
       AI_DAILY_REQUESTS: "",
-      ...settings,
+      ...others,
+      // Always, so that no test can forget it.
+      NODE_OPTIONS: `${preload("pretend-open-food-facts.mjs")} ${NODE_OPTIONS}`,
     },
     stdio: ["ignore", "ignore", "inherit"],
   });
@@ -39,7 +46,7 @@ export async function startServer(url: string, settings: Record<string, string> 
 async function untilHealthy(url: string) {
   for (let attempt = 0; attempt < 100; attempt++) {
     if (await isHealthy(url)) return;
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((done) => setTimeout(done, 200));
   }
   throw new Error("The app did not start");
 }

@@ -1,6 +1,5 @@
 import { createServer, type RequestListener, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { fill, plural } from "@/i18n/format";
 import { messages } from "@/messages";
@@ -10,7 +9,7 @@ import { picture } from "../pictures";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen, importRecipe, LEEK_PIE } from "./recipes";
-import { startServer } from "./server";
+import { preload, startServer } from "./server";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH" });
@@ -305,7 +304,7 @@ test.describe("links", () => {
     web = createServer((request, response) => respond(request, response));
     await new Promise<void>((listening) => web.listen(0, "127.0.0.1", listening));
     stopServer = await startServer(APP, {
-      NODE_OPTIONS: `--import ${JSON.stringify(resolve("tests/e2e/pretend-web.mjs"))}`,
+      NODE_OPTIONS: preload("pretend-web.mjs"),
       PRETENDED_WEB_PORT: String((web.address() as AddressInfo).port),
     });
   });
