@@ -14,6 +14,14 @@ test.each([
   ["3 EL Rapsöl", 3, "el", 40.5, "41 g"],
   ["2 Zwiebeln, fein gehackt", 2, null, 200, "200 g"],
   ["1 Prise Safran", 1, "prise", 0.5, "0.5 g"],
+  ["1 lb (450 g) Kartoffeln", 450, "g", 450, null],
+  // The line has several weights, or one that can be of each can or of all of them.
+  ["1 Dose Kichererbsen (400 g, Abtropfgewicht 240 g)", 1, "dose", 240, "240 g"],
+  ["1 Dose Kichererbsen (400 g, Abtropfgewicht 240 g)", 240, "g", 240, "240 g"],
+  ["2 Dosen Pelati (400 g)", 2, "dose", 400, "400 g"],
+  ["2 Dosen Pelati (400 g)", 2, "dose", 800, "800 g"],
+  ["2 Dosen Pelati à 400 g", 2, "dose", 800, "800 g"],
+  ["4 Pouletbrüstchen (600 g)", 600, "g", 600, "600 g"],
   // A person has corrected these, so the recipe says something else than what counts.
   ["300 g Lauch", 250, "g", 250, "250 g"],
   ["2 dl Rahm", 3, "dl", 300, "3 dl · 300 g"],
