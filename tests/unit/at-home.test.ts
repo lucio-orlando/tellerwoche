@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { type AtHome, atHomeOf, type KitchenFood, leftAfter, type RecipeLine } from "@/domain/at-home";
+import { type AtHome, atHomeOf, inShort, type KitchenFood, leftAfter, type RecipeLine } from "@/domain/at-home";
 import type { Need } from "@/domain/needs";
 import type { Stock } from "@/domain/stock";
 
@@ -25,7 +25,8 @@ const NEVER: Stock = { grams: 0, state: null, confirmedAt: null, doubtful: true 
 const line = (name: string, grams: number | null = 100): RecipeLine => ({ food: FOODS.get(name) ?? null, text: name, grams });
 const look = (lines: RecipeLine[], left: Record<string, Stock>) => atHomeOf(lines, { foods: FOODS, left: new Map(Object.entries(left)) });
 const lines = (...names: string[]) => names.map((name) => line(name));
-const ALL: AtHome = { missing: [], unclear: 0, isSure: true, isAnyKnown: true, isNearlyAll: true };
+const toTaste = (name: string): RecipeLine => ({ ...line(name, null), isToTaste: true });
+const ALL: AtHome = { missing: [], unclear: 0, isSure: true, isAnyKnown: true, isMainThere: true, isNearlyAll: true };
 
 describe("what is at home for a recipe", () => {
   test("everything, or what is missing in the order of the recipe", () => {
@@ -59,15 +60,52 @@ describe("what is at home for a recipe", () => {
   });
 
   test("a simply tracked food is there unless somebody has said that it is gone", () => {
-    expect(look(lines("Reis", "Milch"), { Reis: amount(100), Milch: state("low") })).toEqual(ALL);
     expect(look(lines("Reis", "Milch"), { Reis: amount(100), Milch: state("out") }).missing).toEqual(["Milch"]);
     expect(look(lines("Reis", "Milch"), { Reis: amount(100), Milch: NEVER })).toEqual({ ...ALL, isSure: false });
     expect(look(lines("Reis", "Milch"), { Reis: amount(100) })).toEqual({ ...ALL, isSure: false });
   });
 
+  test("of what is low there is some, but perhaps not enough", () => {
+    expect(look(lines("Reis", "Milch"), { Reis: amount(100), Milch: state("low") })).toEqual({ ...ALL, isSure: false });
+    // Whoever has said so of a spice has looked.
+    expect(look(lines("Reis", "Curry"), { Reis: amount(100), Curry: state("low") })).toEqual({ ...ALL, isSure: false });
+  });
+
   test("nobody doubts spices and water, which are only missing if somebody has said so", () => {
     expect(look(lines("Reis", "Salz", "Curry", "Wasser"), { Reis: amount(100), Salz: state("have", true) })).toEqual(ALL);
     expect(look(lines("Reis", "Curry"), { Reis: amount(100), Curry: state("out") }).missing).toEqual(["Curry"]);
+  });
+
+  test("without its main ingredient, a recipe is not nearly there", () => {
+    const left = { Reis: amount(500), Linsen: amount(500), Mehl: amount(500), Zucker: amount(500) };
+    const others = lines("Reis", "Linsen", "Mehl", "Zucker");
+    expect(look([line("Lauch", 101), ...others], left)).toEqual({ ...ALL, missing: ["Lauch"], isMainThere: false, isNearlyAll: false });
+    // One of two that weigh the same is there.
+    expect(look([line("Lauch", 100), ...others], left)).toMatchObject({ missing: ["Lauch"], isMainThere: true, isNearlyAll: true });
+    // A food weighs what all its lines weigh.
+    expect(look([line("Lauch", 60), line("Lauch", 60), ...others], left)).toMatchObject({ isMainThere: false });
+    // Nobody makes a soup of water.
+    expect(look([line("Wasser", 1000), line("Lauch", 400), ...others], left)).toMatchObject({ isMainThere: false });
+  });
+
+  test("what is added to taste is there if there is some, missing if it is known to be gone, and unclear otherwise", () => {
+    const rice = { Reis: amount(100) };
+    const some = lines("Reis");
+    expect(look([...some, toTaste("Lauch")], { ...rice, Lauch: amount(5) })).toEqual(ALL);
+    expect(look([...some, toTaste("Lauch")], { ...rice, Lauch: amount(5, true) })).toEqual({ ...ALL, isSure: false });
+    expect(look([...some, toTaste("Lauch")], { ...rice, Lauch: amount(0) })).toMatchObject({ missing: ["Lauch"], unclear: 0, isMainThere: true });
+    expect(look([...some, toTaste("Lauch")], rice)).toMatchObject({ missing: [], unclear: 1 });
+    // Nobody knows whether it is really gone.
+    expect(look([...some, toTaste("Lauch")], { ...rice, Lauch: amount(0, true) })).toMatchObject({ missing: [], unclear: 1 });
+    // Spices are there as long as nobody has said otherwise.
+    expect(look([...some, toTaste("Salz")], rice)).toEqual(ALL);
+    expect(look([...some, toTaste("Salz")], { ...rice, Salz: state("out") }).missing).toEqual(["Salz"]);
+  });
+
+  test("a food that is weighed as well counts once", () => {
+    expect(look([line("Reis"), toTaste("Reis")], { Reis: amount(100) })).toEqual(ALL);
+    expect(look([line("Reis"), toTaste("Reis")], { Reis: amount(0) }).missing).toEqual(["Reis"]);
+    expect(look([toTaste("Lauch"), toTaste("Lauch"), line("Reis")], { Reis: amount(100), Lauch: amount(0) }).missing).toEqual(["Lauch"]);
   });
 
   test("without anything that somebody has entered, nothing is nearly there", () => {
@@ -92,5 +130,19 @@ describe("what is left after other meals", () => {
     const stocks = new Map([["Reis", amount(500, true)], ["Mehl", amount(100)], ["Linsen", amount(50)], ["Milch", state("low")]]);
     const left = leftAfter(stocks, [need("Reis", 200), need("Mehl", 300), need("Milch", 0), need("Zucker", 5)]);
     expect(Object.fromEntries(left)).toEqual({ Reis: amount(300, true), Mehl: amount(0), Linsen: amount(50), Milch: state("low") });
+  });
+});
+
+describe("names as people use them", () => {
+  test("end before the details of the source", () => {
+    const short = inShort(["Rahm, Durchschnitt", "Kuchenteig, Vollkorn (mit Butter), ungebacken", "Apfelmus (Konserve)", "Reis"]);
+    expect(["Rahm, Durchschnitt", "Kuchenteig, Vollkorn (mit Butter), ungebacken", "Apfelmus (Konserve)", "Reis"].map(short)).toEqual([
+      "Rahm", "Kuchenteig", "Apfelmus", "Reis",
+    ]);
+  });
+
+  test("stay whole if another food would be called the same", () => {
+    const short = inShort(["Peperoni, rot", "Peperoni, gelb", "Rahm, Durchschnitt", "Rahm, Durchschnitt", "Reis", "Reis, parboiled"]);
+    expect(["Peperoni, rot", "Rahm, Durchschnitt", "Reis, parboiled"].map(short)).toEqual(["Peperoni, rot", "Rahm", "Reis, parboiled"]);
   });
 });

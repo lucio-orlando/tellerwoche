@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { type DayOf, fitsDay, isLastBigMeal, isNear, tableOf } from "@/domain/day-fit";
+import { type DayOf, fitsDay, hasBigMeals, isNear, tableOf } from "@/domain/day-fit";
 import type { Macros, Total } from "@/domain/nutrition";
 
 const NO_GOALS = { kcal: null, protein: null, fat: null, carbs: null };
@@ -25,18 +25,16 @@ describe("coming close to goals", () => {
   });
 });
 
-test("a meal ends the day if every big meal after it is planned", () => {
-  expect(isLastBigMeal("abendessen", [])).toBe(true);
-  expect(isLastBigMeal("snack", [])).toBe(false);
-  expect(isLastBigMeal("mittagessen", ["abendessen"])).toBe(true);
-  expect(isLastBigMeal("fruehstueck", ["abendessen"])).toBe(false);
-  expect(isLastBigMeal("fruehstueck", ["mittagessen", "abendessen"])).toBe(true);
+test("a day can be judged with lunch and dinner", () => {
+  expect(hasBigMeals(["mittagessen", "abendessen"])).toBe(true);
+  expect(hasBigMeals(["snack", "abendessen", "fruehstueck"])).toBe(false);
+  expect(hasBigMeals(["mittagessen"])).toBe(false);
 });
 
 describe("a recipe for the day", () => {
   /** 1500 kcal are planned already for a goal of 2000. */
   const day = (personId: string, given: Partial<DayOf> = {}): DayOf => ({
-    personId, goals: { ...NO_GOALS, kcal: 2000 }, planned: total(1500), uncounted: 0, isLast: true, ...given,
+    personId, goals: { ...NO_GOALS, kcal: 2000 }, planned: total(1500), uncounted: 0, hasBigMeals: true, ...given,
   });
   const fits = (people: DayOf[], recipe: Total, table = { servingsToCook: people.length, guests: 0 }) =>
     fitsDay({ total: recipe, servings: 4 }, tableOf(people, table));
@@ -55,9 +53,9 @@ describe("a recipe for the day", () => {
     expect(fits([day("a")], total(2000), { servingsToCook: 4, guests: 3 })).toEqual(["a"]);
   });
 
-  test("whose goals are hidden or missing is not judged, and nobody else says anything about them", () => {
+  test("whoever has no goals is not judged, and with hidden ones at the table nobody is", () => {
     const hidden = day("b", { goals: null, planned: null });
-    expect(fits([day("a"), hidden], total(2000))).toEqual(["a"]);
+    expect(fits([day("a"), hidden], total(2000))).toBeNull();
     expect(fits([day("a"), day("b", { goals: NO_GOALS })], total(2000))).toEqual(["a"]);
     expect(fits([hidden], total(2000))).toBeNull();
     expect(fits([], total(2000), { servingsToCook: 2, guests: 0 })).toBeNull();
@@ -67,6 +65,6 @@ describe("a recipe for the day", () => {
     expect(fits([day("a")], total(2000, 1))).toBeNull();
     expect(fits([day("a", { planned: total(1500, 1) })], total(2000))).toBeNull();
     expect(fits([day("a", { uncounted: 1 })], total(2000))).toBeNull();
-    expect(fits([day("a", { isLast: false })], total(2000))).toBeNull();
+    expect(fits([day("a", { hasBigMeals: false })], total(2000))).toBeNull();
   });
 });

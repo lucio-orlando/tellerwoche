@@ -54,9 +54,9 @@ export function suggest(candidates: readonly Candidate[], date: string): Suggest
     }));
 }
 
-/** For looking at the recipes from the side of the stock: those of which something is there, the most complete ones first. */
+/** For looking at the recipes from the side of the stock: those of which something is there, the most complete ones first. What lacks its main ingredient goes last. */
 export const byWhatIsMissing = <T extends { atHome: AtHome }>(recipes: readonly T[]): T[] =>
-  recipes.filter(({ atHome }) => atHome.isAnyKnown).sort(byMissing);
+  recipes.filter(({ atHome }) => atHome.isAnyKnown).sort((a, b) => Number(b.atHome.isMainThere) - Number(a.atHome.isMainThere) || byMissing(a, b));
 
 /** What nobody can say anything about may be missing as well. */
 const byMissing = ({ atHome: a }: { atHome: AtHome }, { atHome: b }: { atHome: AtHome }): number =>

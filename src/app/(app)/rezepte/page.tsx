@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Plus, Refrigerator } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { z } from "zod";
 import type { I18n } from "@/i18n/client";
@@ -13,10 +13,10 @@ import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { List } from "@/ui/list";
 import { PageHeader } from "@/ui/page-header";
-import { atHomeText } from "./at-home-text";
+import { atHomeText, leftOutText } from "./at-home-text";
 import { Doubts } from "./nutrition";
 import { RecipePicture } from "./recipe-picture";
-import { SearchField } from "./search-field";
+import { RecipeSearch } from "./recipe-search";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.recipes.title });
 
@@ -28,14 +28,19 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   const { t } = i18n;
   const { suche: search, da } = query.parse(await searchParams);
   const isAtHome = da !== undefined;
-  const recipes: (RecipeSummary | RecipeAtHome)[] = await (isAtHome ? recipesByStock : listRecipes)(ctx, search);
+  const byStock = isAtHome ? await recipesByStock(ctx, search) : null;
+  const recipes: (RecipeSummary | RecipeAtHome)[] = byStock?.recipes ?? (await listRecipes(ctx, search));
+  const leftOut = byStock ? leftOutText(byStock.leftOut, i18n) : "";
+  const lacksStock = byStock !== null && byStock.leftOut.withoutStock > 0;
+  // Then the empty state has nothing else to say.
+  const isWholeStory = recipes.length === 0 && !search && !lacksStock;
   const add = (
     <Link href="/rezepte/neu" className={buttonClass()}>
       <Plus className="size-5" aria-hidden="true" />
       {t.recipes.add}
     </Link>
   );
-  if (recipes.length === 0 && !search && !isAtHome) {
+  if (recipes.length === 0 && !search && !leftOut) {
     return (
       <>
         <PageHeader title={t.recipes.title} />
@@ -51,17 +56,14 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader title={t.recipes.title} action={add} />
       <div className="grid gap-6">
-        <div className="grid justify-items-start gap-3 *:first:w-full">
-          <SearchField search={search} isAtHome={isAtHome} />
-          <AtHomeFilter search={search} isOn={isAtHome} i18n={i18n} />
-        </div>
+        <RecipeSearch search={search} isAtHome={isAtHome} />
         {recipes.length > 0 ? (
           <List>
             {recipes.map((recipe) => (
               <RecipeRow key={recipe.id} recipe={recipe} i18n={i18n} />
             ))}
           </List>
-        ) : isAtHome && !search ? (
+        ) : lacksStock && !search ? (
           <Card>
             <EmptyState title={t.recipes.nothingAtHomeTitle} text={t.recipes.nothingAtHomeText}>
               <Link href="/vorrat" className={buttonClass()}>
@@ -71,30 +73,11 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
           </Card>
         ) : (
           <Card>
-            <EmptyState title={t.recipes.nothingTitle} text={fill(isAtHome ? t.recipes.nothingAtHomeFound : t.recipes.nothingText, { search })} />
+            <EmptyState title={t.recipes.nothingTitle} text={isWholeStory ? leftOut : fill(isAtHome ? t.recipes.nothingAtHomeFound : t.recipes.nothingText, { search })} />
           </Card>
         )}
+        {leftOut && !isWholeStory && <p className="text-sm text-muted">{leftOut}</p>}
       </div>
-    </>
-  );
-}
-
-/** A link, as the list comes from the server, and so that going back leads to where one was. */
-function AtHomeFilter({ search, isOn, i18n: { t } }: { search: string; isOn: boolean; i18n: I18n }) {
-  const query = new URLSearchParams({ ...(!isOn && { da: "1" }), ...(search && { suche: search }) });
-  const Icon = isOn ? Check : Refrigerator;
-  return (
-    <>
-      <Link
-        href={`/rezepte?${query}`}
-        scroll={false}
-        aria-current={isOn || undefined}
-        className="flex min-h-11 items-center gap-2 rounded-control border-2 border-outline px-3 py-1 font-semibold hover:bg-enamel-soft aria-[current]:border-enamel aria-[current]:bg-enamel-soft"
-      >
-        <Icon className="size-5 shrink-0 text-enamel" aria-hidden="true" />
-        {t.recipes.atHome}
-      </Link>
-      {isOn && <p className="text-sm text-muted">{t.recipes.atHomeHint}</p>}
     </>
   );
 }

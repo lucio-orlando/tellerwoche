@@ -3,7 +3,7 @@ import type { AtHome } from "@/domain/at-home";
 import { byWhatIsMissing, type Candidate, suggest } from "@/domain/suggestions";
 
 const DAY = "2027-01-15";
-const ALL: AtHome = { missing: [], unclear: 0, isSure: true, isAnyKnown: true, isNearlyAll: true };
+const ALL: AtHome = { missing: [], unclear: 0, isSure: true, isAnyKnown: true, isMainThere: true, isNearlyAll: true };
 const NOT_ENOUGH: AtHome = { ...ALL, missing: ["Lauch"], isNearlyAll: false };
 const candidate = (id: string, given: Partial<Candidate> = {}): Candidate => ({
   id, atHome: NOT_ENOUGH, fitsFor: null, before: null, after: null, ...given,
@@ -75,7 +75,7 @@ test("recipes are ordered by what is missing, and only those with something at h
   const home = (id: string, given: Partial<AtHome>) => ({ id, atHome: { ...NOT_ENOUGH, ...given } });
   const some = [
     home("two", { missing: ["a", "b"] }), home("nothing", { missing: [], isAnyKnown: false }), home("one", {}),
-    home("unclear", { missing: [], unclear: 1 }), home("likely", { missing: [], isSure: false }), home("all", ALL), home("one more", {}),
+    home("unclear", { missing: [], unclear: 1 }), home("no main", { missing: ["a"], isMainThere: false }), home("likely", { missing: [], isSure: false }), home("all", ALL), home("one more", {}),
   ];
-  expect(byWhatIsMissing(some).map(({ id }) => id)).toEqual(["all", "likely", "unclear", "one", "one more", "two"]);
+  expect(byWhatIsMissing(some).map(({ id }) => id)).toEqual(["all", "likely", "unclear", "one", "one more", "two", "no main"]);
 });

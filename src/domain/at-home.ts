@@ -11,18 +11,20 @@ import type { Portion } from "./units";
 export type KitchenFood = ListedFood & { per100g: Macros; portions: Portion[] };
 /** `left` is what nobody else needs. A food without an entry was never looked at. */
 export type Kitchen = { foods: ReadonlyMap<string, KitchenFood>; left: ReadonlyMap<string, Stock> };
-/** One ingredient, scaled to the servings to cook. */
-export type RecipeLine = Pick<PlannedLine, "food" | "text" | "grams">;
+/** One ingredient, scaled to the servings to cook. Of what is added to taste, nobody knows how much is needed. */
+export type RecipeLine = Pick<PlannedLine, "food" | "text" | "grams"> & { isToTaste?: boolean };
 
 export type AtHome = {
-  /** The foods of which there is not enough, in the order of the recipe. */
+  /** The foods of which there is not enough: first those with a weight, in the order of the recipe. */
   missing: string[];
-  /** So many lines have no food or no weight, so nobody can say whether they are there. */
+  /** Of so many ingredients nobody can say whether they are there, mostly for lack of a food or a weight. */
   unclear: number;
-  /** Whether nothing that counts as there is doubtful. */
+  /** Whether nothing that counts as there is doubtful or nearly used up. */
   isSure: boolean;
   /** Whether somebody has entered anything of it that is there. Otherwise all of it is only assumed. */
   isAnyKnown: boolean;
+  /** Whether nothing that is missing weighs more than all that is there. A pumpkin soup needs a pumpkin. */
+  isMainThere: boolean;
   isNearlyAll: boolean;
 };
 
@@ -38,31 +40,64 @@ export function leftAfter(stocks: ReadonlyMap<string, Stock>, needs: readonly Ne
   );
 }
 
-export function atHomeOf(lines: readonly RecipeLine[], { foods, left }: Kitchen): AtHome {
-  const needs = addUp(lines.map((line) => ({ ...line, mealId: "", date: "", slot: "abendessen" })));
-  const stockOf = (id: string) => left.get(id) ?? NEVER_LOOKED;
+type Found = { food: ListedFood; is: "there" | "missing" | "unclear" };
+
+export function atHomeOf(lines: readonly RecipeLine[], kitchen: Kitchen): AtHome {
+  const stockOf = (id: string) => kitchen.left.get(id) ?? NEVER_LOOKED;
+  const isWeighed = ({ food, isToTaste }: RecipeLine) => !isToTaste || food?.tracking === "simple";
+  const { found: weighed, unreadable } = lookFor(lines.filter(isWeighed), kitchen);
+  const seen = new Set(weighed.map(({ food }) => food.id));
+  const toTaste = new Map(lines.flatMap(({ food, isToTaste }) => (isToTaste && food && !seen.has(food.id) ? [[food.id, food]] : [])));
+  const found = [...weighed, ...[...toTaste.values()].map((food): Found => ({ food, is: someOf(stockOf(food.id)) }))];
+
+  const foodsThat = (is: Found["is"]) => found.filter((one) => one.is === is).map(({ food }) => food);
+  const [there, missing] = [foodsThat("there"), foodsThat("missing")];
+  const unclear = unreadable + foodsThat("unclear").length;
+  const weightOf = ({ id }: ListedFood) =>
+    isAssumed(kitchen.foods.get(id)) ? 0 : sumGrams(lines.flatMap(({ food, grams }) => (food?.id === id && grams !== null ? grams : [])));
+  const heaviest = (foods: ListedFood[]) => Math.max(0, ...foods.map(weightOf));
+  const isMainThere = heaviest(there) >= heaviest(missing);
+  const isAnyKnown = there.some(({ id }) => !isAssumed(kitchen.foods.get(id)) && stockOf(id).confirmedAt !== null);
+  return {
+    missing: missing.map(({ name }) => name),
+    unclear,
+    isSure: there.every(({ id }) => stockOf(id).state !== "low" && (isAssumed(kitchen.foods.get(id)) || !stockOf(id).doubtful)),
+    isAnyKnown,
+    isMainThere,
+    isNearlyAll: isAnyKnown && isMainThere && there.length * NEARLY_ALL.of >= (found.length + unreadable) * NEARLY_ALL.there,
+  };
+}
+
+/** Compares what is needed with what is left, as the shopping list does. */
+function lookFor(lines: readonly RecipeLine[], { foods, left }: Kitchen): { found: Found[]; unreadable: number } {
+  const needs = addUp(lines.map(({ food, text, grams }) => ({ food, text, grams, mealId: "", date: "", slot: "abendessen" })));
   const wanted = wantedItems(
     { ...needs, lines: [] },
-    new Map(needs.foods.map(({ food }) => [food.id, inGoodFaith(stockOf(food.id))])),
+    new Map(needs.foods.map(({ food }) => [food.id, inGoodFaith(left.get(food.id) ?? NEVER_LOOKED)])),
     new Map(needs.foods.map(({ food }) => [food.id, foods.get(food.id)?.portions ?? []])),
   );
   const missing = new Set(wanted.map(({ foodId }) => foodId));
-  const there = needs.foods.filter(({ food }) => !missing.has(food.id));
-  const toLookFor = there.map(({ food }) => food.id).filter((id) => !isTakenForGranted(foods.get(id)));
-  const isAnyKnown = toLookFor.some((id) => stockOf(id).confirmedAt !== null);
-  const unclear = needs.lines.length;
-  return {
-    missing: wanted.map(({ text }) => text),
-    unclear,
-    isSure: toLookFor.every((id) => !stockOf(id).doubtful),
-    isAnyKnown,
-    isNearlyAll: isAnyKnown && there.length * NEARLY_ALL.of >= (needs.foods.length + unclear) * NEARLY_ALL.there,
-  };
+  return { found: needs.foods.map(({ food }) => ({ food, is: missing.has(food.id) ? "missing" : "there" })), unreadable: needs.lines.length };
 }
+
+/** Whether there is some of a food at all. It is only gone if somebody has looked, and not long ago. */
+const someOf = ({ grams, confirmedAt, doubtful }: Stock): Found["is"] =>
+  grams > 0 ? "there" : confirmedAt !== null && !doubtful ? "missing" : "unclear";
 
 /** Doubtful stock counts as there, and a simply tracked food as long as nobody has said that it is gone. */
 const inGoodFaith = (stock: Stock): Stock => ({ ...stock, doubtful: false, state: stock.state === "out" ? "out" : "have" });
 
 /** Spices, oil and water. Nobody looks before saying that they are there, and they alone make no meal. */
-const isTakenForGranted = (food: KitchenFood | undefined): boolean =>
+const isAssumed = (food: KitchenFood | undefined): boolean =>
   food?.tracking === "simple" && (food.section === "gewuerze_oel" || hasNoValues(food.per100g));
+
+/**
+ * "Rahm, Durchschnitt" is how the source of the values calls it, and nobody else does. A name stays whole if
+ * another one of these would be shortened to the same.
+ */
+export function inShort(names: Iterable<string>): (name: string) => string {
+  const shorten = (name: string) => name.split(/,| \(/)[0]!;
+  const meant = new Map<string, Set<string>>();
+  for (const name of names) meant.set(shorten(name), (meant.get(shorten(name)) ?? new Set()).add(name));
+  return (name) => ((meant.get(shorten(name))?.size ?? 0) > 1 ? name : shorten(name));
+}

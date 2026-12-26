@@ -1,4 +1,4 @@
-import { type Slot, SLOTS } from "./meal";
+import type { Slot } from "./meal";
 import { addTotals, type Macros, type Total } from "./nutrition";
 import { personTotal, suggestShares } from "./portions";
 
@@ -10,13 +10,13 @@ type Goals = { [K in keyof Macros]: number | null };
 /** The day of somebody who eats, without the meal that is being chosen. */
 export type DayOf = {
   personId: string;
-  /** Null if they are hidden from whoever is asking, and then so is `planned`. */
+  /** Null exactly if they are hidden from whoever is asking, and then so is `planned`. */
   goals: Goals | null;
   planned: Total | null;
   /** So many of their meals have no known values. */
   uncounted: number;
-  /** See `isLastBigMeal`. */
-  isLast: boolean;
+  /** See `hasBigMeals`. */
+  hasBigMeals: boolean;
 };
 
 /** Who eats, and which part of a dish each of them gets. It is the same for every recipe. */
@@ -36,14 +36,10 @@ export const isNear = (eaten: Macros, goals: Goals): boolean =>
     return goal === 0 || Math.abs(eaten[name] - goal) <= goal * TOLERANCE[name];
   });
 
-/** Before lunch and dinner are planned, a day that already comes close to the goals would end far above them. */
-export const isLastBigMeal = (slot: Slot, planned: readonly Slot[]): boolean =>
-  BIG_MEALS.every((meal) => SLOTS.indexOf(meal) <= SLOTS.indexOf(slot) || planned.includes(meal));
+/** As long as lunch or dinner is open, nobody can say how the day will end. */
+export const hasBigMeals = (settled: readonly Slot[]): boolean => BIG_MEALS.every((meal) => settled.includes(meal));
 
-/**
- * Divides the dish as the app does, unless somebody has done it by hand. Whoever hides their goals counts like
- * somebody without any, or the others could tell from the suggestions what the goals are.
- */
+/** Divides the dish as the app does, unless somebody has done it by hand. */
 export function tableOf(
   days: DayOf[],
   { servingsToCook, guests, shares }: { servingsToCook: number; guests: number; shares?: Record<string, number> },
@@ -53,13 +49,15 @@ export function tableOf(
 }
 
 /**
- * The people whose day the recipe completes: everybody with goals that may be seen. Null if there is nobody, if
- * one of them stays far from theirs, or if anything about their day is not known.
+ * The people whose day the recipe completes: everybody with goals. Null if there is nobody, if one of them stays
+ * far from theirs, or if anything about their day is not known. Also null if somebody at the table hides their
+ * goals: the app will divide the dish by them, so nobody can say what the others get.
  */
 export function fitsDay(recipe: { total: Total; servings: number }, { days, shares, servingsToCook }: Table): string[] | null {
+  if (days.some(({ goals }) => goals === null)) return null;
   const judged = days.filter(({ goals }) => hasGoals(goals));
-  const isGood = ({ personId, goals, planned, uncounted, isLast }: DayOf) => {
-    if (!isLast || uncounted > 0 || !planned) return false;
+  const isGood = ({ personId, goals, planned, uncounted, hasBigMeals }: DayOf) => {
+    if (!hasBigMeals || uncounted > 0 || !planned) return false;
     const own = personTotal(recipe.total, recipe.servings, servingsToCook, shares[personId] ?? 0);
     const { macros, missing } = addTotals([planned, own]);
     return missing === 0 && isNear(macros, goals!);

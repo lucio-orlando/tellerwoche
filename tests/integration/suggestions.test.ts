@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { PostgresJsPreparedQuery } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { db } from "@/db/client";
 import { foodPortion } from "@/db/schema/foods";
@@ -67,7 +68,7 @@ describe("what is at home", () => {
     expect(await suggestFor(home, DINNER)).toEqual([
       {
         recipe: { id, title: "Reis mit Linsen", imageId: null, servings: 1, kcalPerServing: 700, missing: 0, uncertain: 0 },
-        reasons: [{ kind: "atHome", atHome: { missing: [], unclear: 0, isSure: true, isAnyKnown: true, isNearlyAll: true } }],
+        reasons: [{ kind: "atHome", atHome: { missing: [], unclear: 0, isSure: true, isAnyKnown: true, isMainThere: true, isNearlyAll: true } }],
       },
     ]);
   });
@@ -127,15 +128,50 @@ describe("what is at home", () => {
     expect(await read({ ...DINNER, date: day(101) })).toEqual([]);
   });
 
-  test("lines that nobody can weigh are unclear, and those to taste do not count", async () => {
+  test("lines that nobody can weigh are unclear, and those to taste too as long as nobody has looked", async () => {
     const { rice, lentils, spinach, salt, leek } = foods;
     const known = [rice, lentils, spinach].map((id) => grams(100, id));
     const toTaste = { status: "to_taste" } as const;
     await newDish(home, [...known, line("Salz", { foodId: salt, ...toTaste }), line("Lauch nach Belieben", { foodId: leek, ...toTaste }), line("2 Beutel Zauberpulver", { status: "unresolved" })], { servings: 1 });
     for (const food of [rice, lentils, spinach]) await check(food, 500);
-    expect(await atHome()).toEqual({ missing: [], unclear: 1, isSure: true, isAnyKnown: true, isNearlyAll: true });
+    // Rice, lentils, spinach and salt are there, of six.
+    expect(await atHome()).toBeNull();
+    await check(leek, 10);
+    expect(await atHome()).toEqual({ missing: [], unclear: 1, isSure: true, isAnyKnown: true, isMainThere: true, isNearlyAll: true });
+    await check(leek, 0);
+    expect(await recipesByStock(home).then(({ recipes }) => recipes)).toMatchObject([{ atHome: { missing: ["Lauch"], unclear: 1 } }]);
+    await check(leek, 10);
     await check(salt, "out");
     expect(await atHome()).toBeNull();
+  });
+
+  test("without its main ingredient, a recipe is not suggested, and stands last in the list", async () => {
+    const { rice, lentils, spinach, milk, leek } = foods;
+    await newDish(home, [grams(400, leek), ...[rice, lentils, spinach, milk].map((id) => grams(50, id))], { title: "Lauchsuppe", servings: 1 });
+    await newDish(home, [grams(50, leek), ...[rice, lentils].map((id) => grams(50, id)), line("Zauberpulver", { status: "unresolved" })], { title: "Reis mit Lauch", servings: 1 });
+    for (const food of [rice, lentils, spinach]) await check(food, 500);
+    await check(milk, "have");
+    expect(await read()).toEqual([]);
+    expect((await recipesByStock(home)).recipes.map(({ title, atHome }) => [title, ...atHome.missing])).toEqual([["Reis mit Lauch", "Lauch"], ["Lauchsuppe", "Lauch"]]);
+    await check(leek, 400);
+    expect(await read()).toEqual(["Lauchsuppe: atHome"]);
+  });
+
+  test("foods are named in short, as long as nobody can mix them up", async () => {
+    const more = (name: string) => createFood(home, { name, section: "gemuese_fruechte", per100g: { kcal: 30, protein: 1, fat: 0, carbs: 5 } });
+    const [red, yellow] = [await more("Peperoni, rot"), await more("Peperoni, gelb")];
+    const { rice, lentils, spinach, milk } = foods;
+    const known = [rice, lentils, milk].map((id) => grams(100, id));
+    await newDish(home, [...known, grams(50, red), grams(50, spinach)], { title: "Rot", servings: 1 });
+    for (const food of [rice, lentils, red]) await check(food, 500);
+    expect((await atHome())?.missing).toEqual(["Spinat"]);
+    await check(red, 0);
+    await check(spinach, 500);
+    expect((await atHome())?.missing).toEqual(["Peperoni"]);
+    await newDish(home, [...known, grams(50, yellow), grams(50, spinach)], { title: "Gelb", servings: 1 });
+    expect((await suggestFor(home, DINNER)).flatMap(({ reasons }) => reasons)).toMatchObject([
+      { atHome: { missing: ["Peperoni, gelb"] } }, { atHome: { missing: ["Peperoni, rot"] } },
+    ]);
   });
 
   test("two leeks are enough for 2.1", async () => {
@@ -166,6 +202,15 @@ describe("what fits the day", () => {
     expect(await read({ ...DINNER, slot: "snack" })).toEqual([]);
   });
 
+  test("a day without lunch cannot be judged, unless lunch is over", async () => {
+    await goal(anna, 700);
+    await dish("Passend", foods.rice, foods.lentils);
+    expect(await read()).toEqual([]);
+    expect(await read({ ...DINNER, date: TODAY })).toEqual([]);
+    clock(TODAY, "15:00");
+    expect(await read({ ...DINNER, date: TODAY })).toEqual(["Passend: day"]);
+  });
+
   test("the meal that is changed does not count, and a note makes the day unknown", async () => {
     await withLunch(anna);
     await goal(anna, 2100);
@@ -184,27 +229,30 @@ describe("what fits the day", () => {
     expect(await read({ ...DINNER, table: { ...table, shares: { [anna]: 10_000 } } })).toEqual(["Leicht: day"]);
   });
 
-  test("hidden goals change nothing, neither the choice nor the order nor the reasons", async () => {
+  test("with hidden goals at the table, the day is not judged, whatever they are", async () => {
     const beat = await newPerson(home, "Beat", null, false);
     await withLunch(anna, beat);
     await goal(anna, 2100);
-    const seen = JSON.stringify(await suggestFor(home, DINNER));
-    expect(JSON.parse(seen)).toMatchObject([{ recipe: { title: "Passend" }, reasons: [{ kind: "day", personIds: [anna] }] }]);
-    for (const kcal of [900, 2100, 6000]) {
+    const alone = { ...DINNER, table: { eaters: [anna], guests: 0, servingsToCook: 1 } };
+    const seen = JSON.stringify([await suggestFor(home, DINNER), await suggestFor(home, alone)]);
+    // Whoever does not eat with them does not matter.
+    expect(JSON.parse(seen)).toMatchObject([[], [{ recipe: { title: "Passend" }, reasons: [{ kind: "day", personIds: [anna] }] }]]);
+    for (const kcal of [null, 900, 2100, 6000]) {
       await goal(beat, kcal, false);
-      expect(JSON.stringify(await suggestFor(home, DINNER))).toBe(seen);
+      expect(JSON.stringify([await suggestFor(home, DINNER), await suggestFor(home, alone)])).toBe(seen);
     }
-    // Beat knows their own, and nothing of Anna once she hides hers.
+    // Beat sees their own as well as those of Anna, until Anna hides hers.
     await goal(beat, 2100, false);
-    await goal(anna, 2100, false);
     const asBeat = { ...home, personId: beat };
-    expect(await suggestFor(asBeat, DINNER)).toMatchObject([{ reasons: [{ kind: "day", personIds: [beat] }] }]);
-    await goal(beat, null, false);
+    expect(await suggestFor(asBeat, DINNER)).toMatchObject([{ reasons: [{ kind: "day", personIds: [anna, beat] }] }]);
+    await goal(anna, 2100, false);
     expect(await suggestFor(asBeat, DINNER)).toEqual([]);
     // As soon as they are visible, they count.
     await goal(anna, 2100);
+    await goal(beat, 2100);
+    expect(await read()).toEqual(["Passend: day"]);
     await goal(beat, 6000);
-    expect(await suggestFor(home, DINNER)).toEqual([]);
+    expect(await read()).toEqual([]);
   });
 });
 
@@ -252,7 +300,7 @@ describe("which recipes are suggested", () => {
     await dish("Milchreis", foods.rice, foods.milk, foods.salt);
     await dish("Milch mit Salz", foods.milk, foods.salt);
     expect(await read()).toEqual([]);
-    expect(await recipesByStock(home)).toEqual([]);
+    expect((await recipesByStock(home)).recipes).toEqual([]);
   });
 });
 
@@ -265,8 +313,8 @@ describe("the recipes by what is at home", () => {
     await dish("Lauch fehlt", leek, rice, lentils);
     await newDish(home, [grams(100, rice)], { title: "Ohne Portionen", servings: null });
     for (const food of [rice, lentils]) await check(food, 200);
-    const names = async (search?: string) => (await recipesByStock(home, search)).map(({ title, atHome }) => [title, ...atHome.missing].join(": "));
-    const all = ["Alles da", "Lauch fehlt: Lauch", "Viel fehlt: Spinat, tiefgekühlt: Lauch"];
+    const names = async (search?: string) => (await recipesByStock(home, search)).recipes.map(({ title, atHome }) => [title, ...atHome.missing].join(": "));
+    const all = ["Alles da", "Lauch fehlt: Lauch", "Viel fehlt: Spinat: Lauch"];
     expect(await names()).toEqual(all);
     await newPerson(home, "Beat");
     expect(await names()).toEqual(all);
@@ -279,12 +327,49 @@ describe("the recipes by what is at home", () => {
     const id = await dish("Reis", foods.rice);
     await check(foods.rice, 100);
     await plan(home, { recipeId: id, date: day(1), eaters: [anna] });
-    expect(await recipesByStock(home)).toMatchObject([{ title: "Reis", hasIngredients: true, atHome: { missing: [] } }]);
+    expect((await recipesByStock(home)).recipes).toMatchObject([{ title: "Reis", hasIngredients: true, atHome: { missing: [] } }]);
     await plan(home, { recipeId: id, date: TODAY, eaters: [anna] });
-    expect(await recipesByStock(home)).toEqual([]);
+    expect((await recipesByStock(home)).recipes).toEqual([]);
     clock(TODAY, "22:30");
-    expect(await recipesByStock(home)).toEqual([]);
+    expect((await recipesByStock(home)).recipes).toEqual([]);
     await check(foods.rice, 100);
-    expect(await recipesByStock(home)).toHaveLength(1);
+    expect((await recipesByStock(home)).recipes).toHaveLength(1);
   });
+
+  test("says how many recipes it leaves out, and why", async () => {
+    await dish("Reis", foods.rice);
+    await dish("Lauch", foods.leek);
+    await dish("Linsen", foods.lentils);
+    await newDish(home, [grams(100, foods.rice)], { title: "Reis ohne Portionen", servings: null });
+    await check(foods.rice, 500);
+    const leftOut = async (search?: string) => (await recipesByStock(home, search)).leftOut;
+    expect(await leftOut()).toEqual({ withoutServings: 1, withoutStock: 2 });
+    expect(await leftOut("reis")).toEqual({ withoutServings: 1, withoutStock: 0 });
+  });
+});
+
+test("the number of queries does not grow with recipes, foods and meals", async () => {
+  const count = async (work: () => Promise<unknown>) => {
+    const queries = vi.spyOn(PostgresJsPreparedQuery.prototype, "execute");
+    try {
+      await work();
+      return queries.mock.calls.length;
+    } finally {
+      queries.mockRestore();
+    }
+  };
+  const both = async () => [await count(() => suggestFor(home, DINNER)), await count(() => recipesByStock(home))];
+  const add = async (from: number, to: number) => {
+    for (let i = from; i < to; i++) {
+      const food = await createFood(home, { name: `Gemüse ${i}`, section: "gemuese_fruechte", per100g: { kcal: 30, protein: 1, fat: 0, carbs: 5 } });
+      await check(food, 500);
+      await plan(home, { recipeId: await dish(`Gericht ${i}`, food, foods.rice), date: day(i % 5), eaters: [anna] });
+    }
+  };
+  await add(0, 1);
+  const few = await both();
+  await add(1, 25);
+  expect(await both()).toEqual(few);
+  // Generous: it is about a query for every recipe, not about one more.
+  for (const queries of few) expect(queries).toBeLessThan(25);
 });

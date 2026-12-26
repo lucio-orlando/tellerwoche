@@ -7,7 +7,7 @@ import type { Locale } from "@/i18n/locale";
 import { messages } from "@/messages";
 
 const i18n = (locale: Locale) => ({ locale, t: messages[locale] });
-const ALL: AtHome = { missing: [], unclear: 0, isSure: true, isAnyKnown: true, isNearlyAll: true };
+const ALL: AtHome = { missing: [], unclear: 0, isSure: true, isAnyKnown: true, isMainThere: true, isNearlyAll: true };
 const say = (given: Partial<AtHome>, locale: Locale = "de-CH") => atHomeText({ ...ALL, ...given }, i18n(locale));
 
 describe("what is at home, in words", () => {
@@ -21,11 +21,6 @@ describe("what is at home, in words", () => {
     [{ missing: ["Lauch"], unclear: 2, isNearlyAll: false }, null, "Es fehlt: Lauch · 2 Zutaten ohne Angabe"],
   ])("%j", (given, summary, gaps) => {
     expect(say(given)).toEqual({ summary, gaps });
-  });
-
-  test("foods are called as people call them, each only once", () => {
-    expect(say({ missing: ["Rahm, Durchschnitt", "Kuchenteig (mit Butter), ungebacken", "Rahm, sauer"] }).gaps).toBe("Es fehlen: Rahm und Kuchenteig");
-    expect(say({ missing: ["Rahm, Durchschnitt", "Rahm, sauer"] }).gaps).toBe("Es fehlt: Rahm");
   });
 
   test("in the other languages", () => {

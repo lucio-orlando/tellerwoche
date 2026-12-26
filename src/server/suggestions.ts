@@ -2,10 +2,10 @@ import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { plannedMeal } from "@/db/schema/plan";
-import { type AtHome, atHomeOf, type Kitchen, leftAfter } from "@/domain/at-home";
+import { type AtHome, atHomeOf, inShort, type Kitchen, leftAfter, type RecipeLine } from "@/domain/at-home";
 import { todayInZurich } from "@/domain/dates";
-import { type DayOf, fitsDay, isLastBigMeal, tableOf } from "@/domain/day-fit";
-import { dayTotalOf, PLANNED_DAYS, SLOTS } from "@/domain/meal";
+import { type DayOf, fitsDay, hasBigMeals, tableOf } from "@/domain/day-fit";
+import { dayTotalOf, PLANNED_DAYS, type Slot, SLOTS } from "@/domain/meal";
 import { needsOf } from "@/domain/needs";
 import { isOver, type PlannedLine } from "@/domain/planned";
 import { WHOLE } from "@/domain/portions";
@@ -19,7 +19,7 @@ import { listPeople, type PersonView } from "./people";
 import { figuresOf, linesOf, linesOfRecipe, type LoadedMeal, loadMeals } from "./planned-meals";
 import { findRecipes, type RecipeSummary, type RecipeView, summaryOf } from "./recipes";
 import type { Transaction } from "./session";
-import { readStock, stocksOf } from "./stock";
+import { readSettled, readStock, stocksOf } from "./stock";
 
 // Recipes seen from the side of the household: what is there, what the day still needs and what was eaten
 // lately. All of it is worked out while somebody waits, and nothing is stored.
@@ -56,7 +56,7 @@ export async function suggestFor(ctx: MemberCtx, occasion: Occasion, now = new D
   const [people, liking] = await Promise.all([listPeople(ctx), likingOf(ctx)]);
   const eaters = people.filter(({ id }) => !table || table.eaters.includes(id));
   const { guests = 0, servingsToCook = Math.max(1, eaters.length), shares } = table ?? {};
-  return readStock(ctx, now, async (tx) => {
+  return readSettled(ctx, now, async (tx) => {
     const recipes = (await findRecipes(ctx, "", tx)).filter(isPlannable);
     if (recipes.length === 0) return [];
     // What is over by now lies on days up to today, and so before the day that is planned.
@@ -64,34 +64,51 @@ export async function suggestFor(ctx: MemberCtx, occasion: Occasion, now = new D
     const planned = meals.filter(({ row }) => row.status === "planned").flatMap(linesOf);
     const kitchen = await kitchenOf(tx, ctx, recipes, planned, { until: date, insteadOf, now });
     const others = meals.filter(({ row }) => row.date === date && row.id !== insteadOf);
-    const seated = tableOf(eaters.map((eater) => dayOf(eater, others, slot)), { servingsToCook, guests, shares });
+    const settled = SLOTS.filter((one) => one === slot || isOver({ date, slot: one }, now));
+    const seated = tableOf(eaters.map((eater) => dayOf(eater, others, settled)), { servingsToCook, guests, shares });
     const eatenOn = await daysOfRecipes(tx, ctx, date);
     const byLiking = recipes.toSorted((a, b) => (liking.get(b.id) ?? 0) - (liking.get(a.id) ?? 0));
     const candidates = byLiking.map((recipe) => ({
       id: recipe.id,
-      atHome: atHomeOf(linesToBuy(recipe, kitchen, servingsToCook), kitchen),
+      atHome: atHomeOf(linesToCook(recipe, kitchen, servingsToCook), kitchen),
       fitsFor: fitsDay(recipe, seated),
       ...(eatenOn.get(recipe.id) ?? NEVER),
     }));
     const byId = new Map(recipes.map((recipe) => [recipe.id, recipe]));
-    return suggest(candidates, date).map(({ id, reasons }) => ({ recipe: choiceOf(byId.get(id)!), reasons }));
+    const suggested = suggest(candidates, date).map(({ id, reasons }) => ({ recipe: byId.get(id)!, reasons }));
+    const shorten = shortenerFor(suggested.map(({ recipe }) => recipe), kitchen);
+    return suggested.map(({ recipe, reasons }) => ({
+      recipe: choiceOf(recipe),
+      reasons: reasons.map((reason) => (reason.kind === "atHome" ? { ...reason, atHome: shorten(reason.atHome) } : reason)),
+    }));
   });
 }
 
 export type RecipeAtHome = RecipeSummary & { atHome: AtHome };
+export type RecipesByStock = {
+  recipes: RecipeAtHome[];
+  /** So many are not among them: nobody can say what they need, or there is not enough of any ingredient. */
+  leftOut: { withoutServings: number; withoutStock: number };
+};
 
 /**
  * The recipes of which something is at home now, those that lack the least first. Everybody eats, and the other
  * meals of today get their food first.
  */
-export async function recipesByStock(ctx: MemberCtx, search = "", now = new Date()): Promise<RecipeAtHome[]> {
+export async function recipesByStock(ctx: MemberCtx, search = "", now = new Date()): Promise<RecipesByStock> {
   const servingsToCook = (await listPeople(ctx)).length;
   return readStock(ctx, now, async (tx, planned) => {
-    const recipes = (await findRecipes(ctx, search, tx)).filter(isPlannable);
-    const kitchen = await kitchenOf(tx, ctx, recipes, planned, { until: todayInZurich(now), now });
-    return byWhatIsMissing(
-      recipes.map((recipe) => ({ ...summaryOf(recipe), atHome: atHomeOf(linesToBuy(recipe, kitchen, servingsToCook), kitchen) })),
+    const found = await findRecipes(ctx, search, tx);
+    const plannable = found.filter(isPlannable);
+    const kitchen = await kitchenOf(tx, ctx, plannable, planned, { until: todayInZurich(now), now });
+    const listed = byWhatIsMissing(
+      plannable.map((recipe) => ({ recipe, atHome: atHomeOf(linesToCook(recipe, kitchen, servingsToCook), kitchen) })),
     );
+    const shorten = shortenerFor(listed.map(({ recipe }) => recipe), kitchen);
+    return {
+      recipes: listed.map(({ recipe, atHome }) => ({ ...summaryOf(recipe), atHome: shorten(atHome) })),
+      leftOut: { withoutServings: found.length - plannable.length, withoutStock: plannable.length - listed.length },
+    };
   });
 }
 
@@ -116,24 +133,29 @@ async function kitchenOf(
 
 type KitchenOfHousehold = Kitchen & { foods: Awaited<ReturnType<typeof getFoods>> };
 
-/**
- * Without what is only added to taste. Nobody misses that, except for spices and the like, of which somebody has
- * said that they are gone.
- */
-function linesToBuy(recipe: RecipeView, { foods }: KitchenOfHousehold, servingsToCook: number) {
-  const ingredients = recipe.ingredients.filter(
-    ({ status, foodId }) => status !== "to_taste" || foods.get(foodId ?? "")?.tracking === "simple",
+const linesToCook = (recipe: RecipeView, { foods }: KitchenOfHousehold, servingsToCook: number): RecipeLine[] =>
+  recipe.ingredients.flatMap((ingredient) =>
+    linesOfRecipe({ ...recipe, ingredients: [ingredient] }, foods, servingsToCook).map((line) => ({
+      ...line, isToTaste: ingredient.status === "to_taste",
+    })),
   );
-  return linesOfRecipe({ ...recipe, ingredients }, foods, servingsToCook);
+
+/** Calls foods by a short name, unless something else in these recipes would be called the same. */
+function shortenerFor(recipes: RecipeView[], { foods }: KitchenOfHousehold): (atHome: AtHome) => AtHome {
+  const nameOf = inShort(recipes.flatMap(({ ingredients }) => ingredients.flatMap(({ foodId }) => foods.get(foodId ?? "")?.name ?? [])));
+  return (atHome) => ({ ...atHome, missing: [...new Set(atHome.missing.map(nameOf))] });
 }
 
-/** What is planned for somebody besides the meal in question. Of a person with hidden goals, nothing. */
-function dayOf({ id: personId, goals }: PersonView, others: LoadedMeal[], slot: (typeof SLOTS)[number]): DayOf {
-  if (!goals) return { personId, goals: null, planned: null, uncounted: 0, isLast: false };
+/**
+ * What is planned for somebody besides the meal in question. Of a person with hidden goals, nothing. `settled`
+ * are the meals about which nothing is open for anybody.
+ */
+function dayOf({ id: personId, goals }: PersonView, others: LoadedMeal[], settled: Slot[]): DayOf {
+  if (!goals) return { personId, goals: null, planned: null, uncounted: 0, hasBigMeals: false };
   const meals = others.map((meal) => ({ status: meal.row.status, slot: meal.row.slot, eaters: meal.eaters, figures: figuresOf(meal) }));
   const { total, uncounted } = dayTotalOf(meals, personId);
   const eaten = meals.filter(({ status, eaters }) => status !== "skipped" && eaters.some((eater) => eater.personId === personId));
-  return { personId, goals, planned: total, uncounted, isLast: isLastBigMeal(slot, eaten.map((meal) => meal.slot)) };
+  return { personId, goals, planned: total, uncounted, hasBigMeals: hasBigMeals([...settled, ...eaten.map(({ slot }) => slot)]) };
 }
 
 const NEVER = { before: null, after: null };
