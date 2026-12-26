@@ -255,6 +255,57 @@ export const es: Messages = {
     by: "por {name}",
     from: "desde {address}",
   },
+  scan: { title: "Escanear", list: "Escaneado" },
+  scanner: {
+    camera: "Cámara",
+    off: {
+      title: "Escanea tu compra",
+      text: "Pon un envase tras otro delante de la cámara.",
+    },
+    start: "Abrir la cámara",
+    asking: {
+      title: "¿Puede la app usar la cámara?",
+      text: "Permítelo en la pregunta que aparece ahora. Las imágenes no salen de tu dispositivo.",
+    },
+    loading: { title: "La cámara se está abriendo", text: "Es solo un momento." },
+    problems: {
+      refused: {
+        title: "Sin acceso a la cámara",
+        text: "Permite la cámara para esta página en los ajustes del navegador o del móvil e inténtalo de nuevo. Si no funciona, cierra la app del todo y vuelve a abrirla.",
+      },
+      missing: {
+        title: "No se encuentra ninguna cámara",
+        text: "Este dispositivo no tiene cámara o no está conectada. Puedes escribir el número.",
+      },
+      busy: {
+        title: "La cámara está ocupada",
+        text: "Seguramente la está usando otra app u otra pestaña. Ciérrala allí e inténtalo de nuevo.",
+      },
+      insecure: {
+        title: "Aquí la cámara no funciona",
+        text: "Los navegadores solo permiten la cámara en direcciones que empiezan por https. Abre la app en su dirección https o escribe el número.",
+      },
+      dark: {
+        title: "La cámara no muestra ninguna imagen",
+        text: "Cierra la app del todo y vuelve a abrirla. Si no funciona, reinicia el móvil.",
+      },
+      notLoaded: {
+        title: "El escáner no está listo",
+        text: "No se ha podido cargar una parte. Comprueba tu conexión a internet e inténtalo de nuevo.",
+      },
+    },
+    hint: "¿Se ve borroso? Aléjate un poco.",
+    light: "Luz",
+    counted: "Escaneado: {code}",
+    shopLabel: "Etiqueta de la balanza de la tienda",
+    number: "Escribe el número",
+    numberHint: "Está debajo del código de barras.",
+    enter: "Añadir",
+    numberProblems: {
+      incomplete: "Tienen que ser 8, 12 o 13 cifras.",
+      mistyped: "Hay una cifra mal. Compara el número con el del envase.",
+    },
+  },
   events: {
     household_set_up: "Hogar configurado",
     login: "Sesión iniciada",

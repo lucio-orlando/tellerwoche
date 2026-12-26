@@ -258,6 +258,60 @@ export const deCH = {
     by: "durch {name}",
     from: "von {address}",
   },
+  /** Until a scan changes the stock, this page only lists the numbers. */
+  scan: { title: "Scannen", list: "Gescannt" },
+  /** The camera and the field for typing a number, on whatever page they are. */
+  scanner: {
+    camera: "Kamera",
+    off: {
+      title: "Packungen scannen",
+      text: "Halte eine Packung nach der anderen vor die Kamera.",
+    },
+    start: "Kamera starten",
+    asking: {
+      title: "Darf die App die Kamera benutzen?",
+      text: "Erlaube es in der Frage, die gerade erscheint. Die Bilder bleiben auf deinem Gerät.",
+    },
+    loading: { title: "Die Kamera startet", text: "Das dauert nur einen Moment." },
+    problems: {
+      refused: {
+        title: "Kein Zugriff auf die Kamera",
+        text: "Erlaube die Kamera für diese Seite in den Einstellungen deines Browsers oder Handys und versuch es nochmals. Hilft das nicht, schliess die App ganz und öffne sie neu.",
+      },
+      missing: {
+        title: "Keine Kamera gefunden",
+        text: "Dieses Gerät hat keine Kamera, oder sie ist nicht angeschlossen. Tipp die Nummer einfach ein.",
+      },
+      busy: {
+        title: "Die Kamera ist besetzt",
+        text: "Wahrscheinlich braucht sie gerade eine andere App oder ein anderer Tab. Schliess sie dort und versuch es nochmals.",
+      },
+      insecure: {
+        title: "Hier geht die Kamera nicht",
+        text: "Browser geben die Kamera nur für Adressen frei, die mit https beginnen. Öffne die App unter ihrer https-Adresse, oder tipp die Nummer ein.",
+      },
+      dark: {
+        title: "Die Kamera zeigt kein Bild",
+        text: "Schliess die App ganz und öffne sie neu. Hilft das nicht, starte das Handy neu.",
+      },
+      notLoaded: {
+        title: "Der Scanner ist nicht bereit",
+        text: "Ein Teil davon liess sich nicht laden. Prüf deine Internetverbindung und versuch es nochmals.",
+      },
+    },
+    hint: "Unscharf? Geh etwas weiter weg.",
+    light: "Licht",
+    /** For screen readers. */
+    counted: "Gescannt: {code}",
+    shopLabel: "Etikett von der Waage im Laden",
+    number: "Nummer eintippen",
+    numberHint: "Sie steht unter dem Strichcode.",
+    enter: "Hinzufügen",
+    numberProblems: {
+      incomplete: "Es müssen 8, 12 oder 13 Ziffern sein.",
+      mistyped: "Eine Ziffer stimmt nicht. Vergleiche die Nummer mit der Packung.",
+    },
+  },
   /** By the type of the event, see SECURITY_EVENTS. */
   events: {
     household_set_up: "Haushalt eingerichtet",

@@ -245,6 +245,57 @@ export const en: Messages = {
     by: "by {name}",
     from: "from {address}",
   },
+  scan: { title: "Scan", list: "Scanned" },
+  scanner: {
+    camera: "Camera",
+    off: {
+      title: "Scan your shopping",
+      text: "Hold one package after another in front of the camera.",
+    },
+    start: "Start camera",
+    asking: {
+      title: "Can the app use the camera?",
+      text: "Allow it in the question that is appearing now. The pictures stay on your device.",
+    },
+    loading: { title: "Starting the camera", text: "This only takes a moment." },
+    problems: {
+      refused: {
+        title: "No access to the camera",
+        text: "Allow the camera for this page in the settings of your browser or phone, then try again. If that doesn’t help, close the app completely and open it again.",
+      },
+      missing: {
+        title: "No camera found",
+        text: "This device has no camera, or it isn’t connected. You can type the number instead.",
+      },
+      busy: {
+        title: "The camera is busy",
+        text: "Another app or tab is probably using it. Close it there and try again.",
+      },
+      insecure: {
+        title: "The camera doesn’t work here",
+        text: "Browsers only allow the camera on addresses that start with https. Open the app at its https address, or type the number.",
+      },
+      dark: {
+        title: "The camera shows no picture",
+        text: "Close the app completely and open it again. If that doesn’t help, restart your phone.",
+      },
+      notLoaded: {
+        title: "The scanner isn’t ready",
+        text: "Part of it couldn’t be loaded. Check your internet connection and try again.",
+      },
+    },
+    hint: "Blurry? Move a little further away.",
+    light: "Light",
+    counted: "Scanned: {code}",
+    shopLabel: "Label from the shop’s scales",
+    number: "Type the number",
+    numberHint: "You’ll find it below the barcode.",
+    enter: "Add",
+    numberProblems: {
+      incomplete: "It has to be 8, 12 or 13 digits.",
+      mistyped: "One of the digits is wrong. Compare the number with the package.",
+    },
+  },
   events: {
     household_set_up: "Household set up",
     login: "Signed in",
