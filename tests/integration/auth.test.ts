@@ -182,7 +182,9 @@ describe("public sign-up is closed", () => {
     // What was typed there took long, so the form stays. It says how to sign in.
     const handsBack = ["importLinkAction", "importTextAction", "writeRecipeAction", "saveRecipeAction"];
     // These screens hold what was typed themselves, and only need to know.
-    const saysSo = ["undoAction", "setTrackingAction", "setRegularAction", "saveSectionsAction", "changeProductAction"];
+    const saysSo = [
+      "undoAction", "setTrackingAction", "setRegularAction", "saveSectionsAction", "changeProductAction", "setWeightAction", "deleteAllWeightsAction",
+    ];
     const returned: string[] = [];
     for await (const file of serverActionFiles()) {
       if (file.includes("(public)")) continue;
