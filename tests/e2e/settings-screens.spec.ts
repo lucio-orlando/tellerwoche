@@ -20,7 +20,7 @@ const heading = (page: Page, name: string) => expect(page.getByRole("heading", {
 
 async function arrive(page: Page, t: Messages) {
   await signIn({ page, t });
-  await heading(page, "Zuhause");
+  await heading(page, t.week.current);
 }
 
 test("settings, name and goals look right", async ({ browser }) => {

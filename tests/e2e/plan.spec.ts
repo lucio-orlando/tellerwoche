@@ -239,10 +239,17 @@ test("hidden goals stay hidden", async ({ browser }) => {
   await expect(day(page, "Dienstag").getByText(/3’000 kcal/)).toBeVisible();
   await expect(day(page, "Dienstag").getByRole("definition")).toHaveCount(1);
   await day(page, "Dienstag").getByRole("button", { name: /Älplermagronen/ }).click();
-  await press(editor(page), t.plan.moreGuests);
-  await expect(editor(page).getByText(t.plan.remainsNothing)).toBeVisible();
   // Neither the goal nor what her portion has.
   await expect(portionOf(page, "Anna")).toHaveAccessibleDescription(/^[^·]*Portion(en)?$/);
+  await expect(portionOf(page, "Beat")).toHaveAccessibleDescription(/Portion · [\d’]+ kcal$/);
+  // How it will be divided depends on the hidden goal, so nobody guesses before it is saved.
+  await portionOf(page, "Mia").check();
+  await expect(editor(page).getByText(t.plan.dividedLater)).toBeVisible();
+  await expect(portionOf(page, "Beat")).toHaveAccessibleDescription("");
+  await press(editor(page), t.actions.save);
+  await expect(editor(page)).toHaveCount(0);
+  await day(page, "Dienstag").getByRole("button", { name: /Älplermagronen/ }).click();
+  await expect(portionOf(page, "Beat")).toHaveAccessibleDescription(/Portion/);
   const everything = (await Promise.all(sent)).join("\n");
   expect(everything).toContain("3000");
   expect(everything).not.toMatch(/(?<!\w)(23471|1733)(?!\w)/);

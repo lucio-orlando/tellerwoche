@@ -11,7 +11,7 @@ test.beforeEach(createHousehold);
 
 async function arrive(page: Page) {
   await signIn({ page, t });
-  await expect(page.getByRole("heading", { level: 1, name: "Diese Woche" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
 }
 
 const confirmation = (page: Page) => page.getByRole("dialog", { name: t.confirmation.title });
@@ -53,7 +53,7 @@ test("a protected form waits for the password and then goes on with what was typ
 
   await page.context().clearCookies();
   await signIn({ page, t }, { ...admin, password: NEW_PASSWORD });
-  await expect(page.getByRole("heading", { level: 1, name: "Diese Woche" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
 });
 
 test("closing the confirmation changes nothing and says so", async ({ page }) => {

@@ -106,7 +106,7 @@ test("the welcome asks once, without suggesting an answer", async ({ browser, pa
   await page.goto("/willkommen");
   await page.getByRole("radio", { name: t.welcome.no }).check();
   await page.getByRole("button", { name: t.welcome.submit }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Diese Woche" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
   expect(await db`select goals_visible from person`).toEqual([{ goals_visible: false }]);
   await page.goto("/willkommen");
   await expect(page).toHaveURL("/");
@@ -116,18 +116,18 @@ test("the start page and its error look right", async ({ browser }) => {
   await everywhere(browser, async (visit) => {
     const { page, t, check } = visit;
     await signIn(visit);
-    await expect(page.getByRole("heading", { level: 1, name: "Diese Woche" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
     await expect(page.getByRole("link", { name: t.navigation.week })).toHaveAttribute("aria-current", "page");
     await check("home");
 
-    await db`alter table household rename to household_gone`;
+    await db`alter table planned_meal rename to planned_meal_gone`;
     try {
       await page.reload();
       await expect(page.getByRole("heading", { name: t.error.title })).toBeVisible();
       await expect(page.getByRole("link", { name: t.navigation.week })).toBeVisible();
       await check("error");
     } finally {
-      await db`alter table household_gone rename to household`;
+      await db`alter table planned_meal_gone rename to planned_meal`;
     }
     // Without the person, not even the navigation can be shown.
     await db`alter table person rename to person_gone`;
@@ -159,7 +159,7 @@ test("the language of the login applies from signing in until signing out", asyn
 test("keyboard users can skip the navigation", async ({ page }) => {
   await db`truncate rate_limit`;
   await signIn({ page, t: messages.en });
-  await expect(page.getByRole("heading", { level: 1, name: "Diese Woche" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: messages.en.week.current })).toBeVisible();
   const skip = page.getByRole("link", { name: messages.en.actions.skipToContent });
   await page.reload();
   await page.keyboard.press("Tab");
@@ -195,7 +195,7 @@ test("nothing sits under the notch of a phone held sideways", async ({ page }) =
     await page.goto("/login");
     await clearOfEdges(width, height);
     await signIn({ page, t: messages.en });
-    await expect(page.getByRole("heading", { level: 1, name: "Diese Woche" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: messages.en.week.current })).toBeVisible();
     await clearOfEdges(width, height);
     await signOut({ page, t: messages.en });
   }

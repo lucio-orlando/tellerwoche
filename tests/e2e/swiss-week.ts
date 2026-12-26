@@ -89,11 +89,17 @@ async function addPicture(ctx: MemberCtx, dish: keyof typeof DISHES): Promise<st
   return id;
 }
 
-type Kitchen = { ctx: MemberCtx; anna: string; beat: string; mia: string };
+type Kitchen = {
+  ctx: MemberCtx;
+  anna: string;
+  beat: string;
+  mia: string;
+  /** Who eats where nothing else is said. */
+  everybody?: string[];
+};
 
 /** Five days with dishes, leftovers, a food, a note and guests. Friday and one lunch stay open. */
-export async function planWeek({ ctx, anna, beat, mia }: Kitchen, recipes: Record<RecipeName, string>, monday: string) {
-  const all = [anna, beat, mia];
+export async function planWeek({ ctx, anna, beat, mia, everybody: all = [anna, beat, mia] }: Kitchen, recipes: Record<RecipeName, string>, monday: string) {
   const on = (weekday: number, slot: Slot) => ({ date: addDays(monday, weekday), slot });
   const cook = (when: { date: string; slot: Slot }, recipe: RecipeName, more: { eaters?: string[]; servingsToCook?: number; guests?: number } = {}) => {
     const { eaters = all, guests = 0 } = more;
@@ -101,14 +107,15 @@ export async function planWeek({ ctx, anna, beat, mia }: Kitchen, recipes: Recor
   };
   await cook(on(0, "abendessen"), "suppe");
   await cook(on(1, "fruehstueck"), "muesli", { eaters: [anna, mia] });
-  const curry = await cook(on(1, "abendessen"), "curry", { servingsToCook: 5 });
-  await saveMeal(ctx, { ...on(2, "mittagessen"), type: "leftover", sourceMealId: curry, shares: { [anna]: 1800, [beat]: 2200 } });
+  const twoLeft = all.length + 2;
+  const curry = await cook(on(1, "abendessen"), "curry", { servingsToCook: twoLeft });
+  await saveMeal(ctx, { ...on(2, "mittagessen"), type: "leftover", sourceMealId: curry, shares: { [anna]: Math.floor(9_000 / twoLeft), [beat]: Math.floor(11_000 / twoLeft) } });
   await cook(on(2, "abendessen"), "waehe");
   await cook(on(3, "abendessen"), "lachs", { eaters: [anna, beat] });
   await saveMeal(ctx, { ...on(3, "abendessen"), type: "note", text: "Mia isst bei Lena", eaters: [mia] });
   await cook(on(5, "fruehstueck"), "muesli", { eaters: [anna, mia] });
   await saveMeal(ctx, { ...on(5, "snack"), type: "food", foodId: await foodNamed("Banane"), gramsByPerson: { [beat]: 120 } });
-  await cook(on(5, "abendessen"), "magronen", { servingsToCook: 5 });
-  await cook(on(6, "mittagessen"), "stroganoff", { guests: 2, servingsToCook: 6 });
+  await cook(on(5, "abendessen"), "magronen", { servingsToCook: twoLeft });
+  await cook(on(6, "mittagessen"), "stroganoff", { guests: 2, servingsToCook: all.length + 3 });
   await cook(on(6, "abendessen"), "ofengemuese", { eaters: [anna, beat] });
 }

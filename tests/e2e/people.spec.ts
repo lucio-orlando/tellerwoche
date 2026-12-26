@@ -14,7 +14,7 @@ test.beforeEach(async () => {
 
 async function arrive(page: Page, login = admin) {
   await signIn({ page, t }, login);
-  await expect(page.getByRole("heading", { level: 1, name: "Diese Woche" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
 }
 
 /** Everything the server sends to a page from now on: documents, page data and answers of actions. */
