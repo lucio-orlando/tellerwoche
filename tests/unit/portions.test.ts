@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { keepServings, leftoverAvailable, personTotal, suggestShares, validateShares, WHOLE } from "@/domain/portions";
+import { keepLeftovers } from "@/domain/meal";
+import { apportion, fitsRounded, keepServings, leftoverAvailable, personTotal, suggestShares, validateShares, WHOLE } from "@/domain/portions";
 import { seeded } from "./seeded";
 
 type Input = Parameters<typeof suggestShares>[0];
@@ -208,5 +209,86 @@ describe("the same servings of another amount", () => {
       expect(Math.abs(sum(later) - sum(shares))).toBeLessThanOrEqual(2 * point + 1);
       for (const [i, share] of later.entries()) expect(Math.abs(share - shares[i]!)).toBeLessThanOrEqual(5 * point);
     }
+  });
+});
+
+describe("planned leftovers fit, but for rounding,", () => {
+  /** Servings of everybody at the table and of every planned leftover. */
+  type Cooked = { servings: number; table: number[] };
+  type Round = (servings: number[], cooked: number) => number[];
+
+  const total = (numbers: number[]) => numbers.reduce((sum, n) => sum + n, 0);
+  // In sixtieths, so that quarters, tenths and thirds are whole numbers.
+  const together: Round = (servings, cooked) =>
+    apportion([...servings, cooked - total(servings)].map((part) => Math.round(part * 60)), Math.round(cooked * 60)).slice(0, -1);
+  const oneByOne: Round = (servings, cooked) => servings.map((part) => Math.round((part / cooked) * WHOLE));
+
+  /** Changes how much is cooked, as the server does. Undefined if the leftovers were too many before. */
+  function change(before: Cooked, now: Cooked, round: Round, plan: (leftoverShare: number) => number[]) {
+    const [was, is] = [before, now].map(({ servings, table }) => {
+      const shares = round(table, servings);
+      return { shares: Object.fromEntries(shares.entries()), guestShare: 0, leftoverShare: WHOLE - total(shares) };
+    });
+    const planned = plan(was!.leftoverShare);
+    if (total(planned) > was!.leftoverShare) return undefined;
+    const taken = total(keepServings(planned, before.servings, now.servings));
+    const fits = fitsRounded(
+      { points: total(planned), portions: planned.length, servings: before.servings },
+      { points: is!.leftoverShare, portions: now.table.length, servings: now.servings },
+    );
+    const { shares, leftoverShare } = keepLeftovers(is!, taken);
+    return { lacking: taken - is!.leftoverShare, fits, whole: total(Object.values(shares)) + leftoverShare };
+  }
+
+  test("for two people in quarter servings who have planned everything that is left over", () => {
+    const quarters = (from: number, to: number) => Array.from({ length: Math.max(0, (to - from) * 4 + 1) }, (_, i) => from + i / 4);
+    const short: number[] = [];
+    for (const from of quarters(1, 8)) for (const eaten of quarters(0.5, Math.min(3, from - 0.25))) {
+      const leftover = from - eaten;
+      for (const to of quarters(leftover + 0.5, Math.min(8, leftover + 3))) {
+        for (const anna of quarters(0.25, to - leftover - 0.25)) {
+          const table = [anna, to - leftover - anna];
+          const found = change({ servings: from, table: [0.25, eaten - 0.25] }, { servings: to, table }, together, (all) => [all])!;
+          expect(found, `${from} to ${to}, ${table}`).toMatchObject({ fits: true, whole: WHOLE });
+          if (found.lacking > 0) short.push(found.lacking);
+        }
+      }
+    }
+    expect(short.length).toBeGreaterThan(500);
+    expect(Math.max(...short)).toBe(1);
+  });
+
+  test.each([["together", together], ["one by one", oneByOne]] as const)("for more people and several leftovers, with shares rounded %s", (_how, round) => {
+    const random = seeded(11);
+    const upTo = (most: number) => 1 + Math.floor(random() * most);
+    let largest = 0;
+    for (let run = 0; run < 30_000; run++) {
+      // Thirds of a serving are the worst: they are no hundredths.
+      const step = [1 / 4, 1 / 10, 1 / 3][run % 3]!;
+      const parts = (count: number) => Array.from({ length: count }, () => upTo(6) * step);
+      const [table, leftovers] = [parts(upTo(6)), parts(upTo(4))];
+      const least = Math.ceil(total([...table, ...leftovers]) * 4 - 1e-9) / 4;
+      const before = least + upTo(40) / 4;
+      const found = change({ servings: before, table }, { servings: least, table }, round, () => oneByOne(leftovers, before));
+      if (!found) continue;
+      expect(found, `${table} and ${leftovers} of ${least}`).toMatchObject({ fits: true, whole: WHOLE });
+      largest = Math.max(largest, found.lacking);
+    }
+    expect(largest).toBeGreaterThan(1);
+  });
+
+  const fits = (planned: number[], from: number, left: number, to: number, portions = 2) =>
+    fitsRounded({ points: planned[0]!, portions: planned.length, servings: from }, { points: left, portions, servings: to });
+
+  test("and not if more than that is lacking", () => {
+    expect(fits([4000], 4, 3999, 4)).toBe(true);
+    expect(fits([4000], 4, 3998, 4)).toBe(false);
+    expect(fits([5000], 4, 6666, 3)).toBe(true);
+    expect(fits([5000], 4, 6664, 3)).toBe(false);
+    // A point of 8 servings is four of 2 servings.
+    expect(fits([2001], 8, 8000, 2)).toBe(true);
+    expect(fits([2002], 8, 8000, 2)).toBe(false);
+    // Nothing is more than the whole dish.
+    expect(fits([5001], 4, WHOLE, 2)).toBe(false);
   });
 });

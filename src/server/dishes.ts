@@ -3,7 +3,7 @@ import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { todayInZurich } from "@/domain/dates";
 import { keepLeftovers, withLeftoverShare } from "@/domain/meal";
-import { keepServings, leftoverAvailable, type Portions, suggestShares, WHOLE } from "@/domain/portions";
+import { fitsRounded, keepServings, leftoverAvailable, type Portions, suggestShares, WHOLE } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import type { Meal, MealOf } from "./meal-input";
@@ -102,7 +102,10 @@ export async function planRecipe(
   const isEaten = isPast || (isStillCooked && isUnchanged);
   const portions = manualShares ?? (isEaten ? portionsEaten(stored!, table) : suggestShares(table));
   const lacking = taken - portions.leftoverShare;
-  if (lacking > 0 && !givesWay(lacking, table, stored)) throw new NotEnoughLeftError(portions.leftoverShare, taken);
+  // One point can always be lacking, as `taken` is rounded too.
+  if (taken > WHOLE || (lacking > 1 && !givesWay(planned, portions.leftoverShare, table, stored!))) {
+    throw new NotEnoughLeftError(portions.leftoverShare, taken);
+  }
   const { shares, guestShare, leftoverShare } = keepLeftovers(portions, taken);
   return {
     columns: { recipeId, servingsToCook, guests, guestShare, leftoverShare, sharesByHand: manualShares !== undefined },
@@ -145,14 +148,20 @@ async function assertCookable(
 }
 
 /**
- * Whether a suggested split gives way to leftovers that are planned already. It can be a point short because
- * it is rounded. It can also be further off since a person was removed, and that must not keep anybody from
- * changing the day, as long as the same amount is cooked for as many people.
+ * Whether a split that leaves over too little gives way to leftovers that are planned already. Rounding must
+ * not keep anybody from saving. A suggested split can also be further off since a person was removed, and that
+ * must not keep anybody from changing the day, as long as the same amount is cooked for as many people.
  */
-function givesWay(lacking: number, { eaters, guests, servingsToCook, manualShares }: Table, stored: StoredMeal | undefined): boolean {
-  if (manualShares) return false;
-  if (lacking === 1) return true;
-  if (stored?.sharesByHand !== false || stored.servingsToCook !== servingsToCook) return false;
+function givesWay(
+  { taken, portions }: Pick<Leftovers, "taken" | "portions">,
+  leftoverShare: number,
+  { eaters, guests, servingsToCook, manualShares }: Table,
+  stored: StoredMeal,
+): boolean {
+  const planned = { points: taken, portions, servings: stored.servingsToCook! };
+  const leftOver = { points: leftoverShare, portions: eaters.length + Math.sign(guests), servings: servingsToCook };
+  if (fitsRounded(planned, leftOver)) return true;
+  if (manualShares || stored.sharesByHand !== false || stored.servingsToCook !== servingsToCook) return false;
   return stored.eaters.length + stored.guests! === eaters.length + guests;
 }
 
@@ -210,14 +219,16 @@ const portionsOf = ({ eaters, guestShare, leftoverShare }: StoredMeal): Portions
   leftoverShare: leftoverShare!,
 });
 
-type Leftovers = { count: number; taken: number; firstDate: string | null };
-const NO_LEFTOVERS: Leftovers = { count: 0, taken: 0, firstDate: null };
+/** `portions` counts what each person eats of each of them. */
+type Leftovers = { count: number; portions: number; taken: number; firstDate: string | null };
+const NO_LEFTOVERS: Leftovers = { count: 0, portions: 0, taken: 0, firstDate: null };
 
 /** What is planned of the leftovers of a dish, without one that is being changed. */
 export async function leftoversOf(tx: Transaction, sourceId: string, exceptId?: string): Promise<Leftovers> {
   const [found] = await tx
     .select({
       count: sql<number>`count(distinct ${plannedMeal.id})::int`,
+      portions: sql<number>`count(${mealShare.personId})::int`,
       taken: sql<number>`coalesce(sum(${mealShare.share}), 0)::int`,
       firstDate: sql<string | null>`min(${plannedMeal.date})::text`,
     })

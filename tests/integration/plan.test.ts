@@ -7,7 +7,7 @@ import { household, person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { addDays, daysOf } from "@/domain/dates";
 import { keepLeftovers } from "@/domain/meal";
-import { suggestShares, validateShares } from "@/domain/portions";
+import { suggestShares, validateShares, WHOLE } from "@/domain/portions";
 import { correctMeal } from "@/server/correct-meal";
 import type { MemberCtx } from "@/server/ctx";
 import { LeftoverMovedError } from "@/server/dishes";
@@ -328,7 +328,7 @@ describe("leftovers", () => {
     const change = (more: Partial<Extract<MealInput, { type: "recipe" }>>) =>
       plan(home, { id: source, version: 1, date: TODAY, recipeId: dish, eaters: [anna, beat], servingsToCook: 4, ...more });
     const refused = { leftoverShare: expect.any(Number), taken: 4000 };
-    await expect(change({ manualShares: byHand({ [anna]: 3001, [beat]: 3000 }, 3999) })).rejects.toMatchObject(refused);
+    await expect(change({ manualShares: byHand({ [anna]: 3001, [beat]: 3001 }, 3998) })).rejects.toMatchObject(refused);
     await expect(change({ servingsToCook: 3 })).rejects.toThrow(NotEnoughLeftError);
     await expect(change({ guests: 1 })).rejects.toThrow(NotEnoughLeftError);
     expect(await mealOf(home, source, TODAY)).toMatchObject({ version: 1, leftoverShare: 5000 });
@@ -404,6 +404,52 @@ describe("a planned leftover when another amount is cooked", () => {
     expect(await mealOf(home, rest, TOMORROW, "leftover")).toMatchObject({ version: 1 });
     await cookFor(id, 1, 4);
     expect(await sharesOf(rest)).toEqual({ [anna]: 5000 });
+  });
+
+  describe("and the dish is split by hand", () => {
+    const cookByHand = (id: string | undefined, servingsToCook: number, shares: number[], leftoverShare: number) => {
+      const manualShares = byHand(Object.fromEntries(shares.map((share, i) => [[anna, beat][i]!, share])), leftoverShare);
+      return plan(home, { id, version: id === undefined ? undefined : 1, date: TODAY, recipeId: dish, eaters: [anna, beat], servingsToCook, manualShares });
+    };
+
+    test.each([
+      ["less", 4, [2500, 2500], 3, [1667, 1667], 6667],
+      ["more", 3, [1667, 1667], 4, [2501, 2500], 5000],
+      ["far more", 1, [1993, 1993], 10, [4700, 4700], 601],
+      ["as much", 3, [1666, 1667], 3, [1667, 1667], 6667],
+    ] as const)("fits when %s is cooked, although a rounded point is lacking", async (_what, from, before, to, now, taken) => {
+      const left = (shares: readonly number[]) => WHOLE - shares[0]! - shares[1]!;
+      const id = await cookByHand(undefined, from, [...before], left(before));
+      const rest = await saveMeal(home, leftover(id, { [anna]: left(before) }));
+      expect(left(now)).toBe(taken - 1);
+      await cookByHand(id, to, [...now], left(now));
+      expect(await sharesOf(rest)).toEqual({ [anna]: taken });
+      expect(await mealOf(home, id, TODAY)).toMatchObject({ sharesByHand: true, leftoverShare: taken, leftoverTaken: taken });
+      const eaten = await sharesOf(id);
+      expect(eaten[anna]! + eaten[beat]!).toBe(WHOLE - taken);
+    });
+
+    test("fits with several leftovers, each of them rounded", async () => {
+      // A quarter of a serving each, which is 208.33 points of 12 servings, and somebody has 209 instead.
+      const id = await cookByHand(undefined, 12, [2000, 2000], 6000);
+      for (const day of [TODAY, TOMORROW]) await saveMeal(home, leftover(id, { [anna]: 209, [beat]: 209 }, day));
+      await cookByHand(id, 2, [2500, 2500], 5000);
+      expect(await mealOf(home, id, TODAY)).toMatchObject({ leftoverShare: 5016, leftoverTaken: 5016 });
+    });
+
+    test("is refused if more is lacking than rounding explains", async () => {
+      const id = await cookByHand(undefined, 4, [2500, 2500], 5000);
+      const rest = await saveMeal(home, leftover(id, { [anna]: 5000 }));
+      await expect(cookByHand(id, 3, [1668, 1668], 6664)).rejects.toMatchObject({ leftoverShare: 6664, taken: 6667 });
+      expect(await sharesOf(rest)).toEqual({ [anna]: 5000 });
+    });
+
+    test("is refused if the leftovers would be more than the whole dish", async () => {
+      // Half a serving each, which is 416.67 points of 12 servings.
+      const id = await cookByHand(undefined, 12, [2000, 2000], 6000);
+      for (const day of [TODAY, TOMORROW]) await saveMeal(home, leftover(id, { [anna]: 417, [beat]: 417 }, day));
+      await expect(cookByHand(id, 2, [1, 1], 9998)).rejects.toMatchObject({ leftoverShare: 9998, taken: 10_008 });
+    });
   });
 
   test("is left alone when other people eat of the same amount", async () => {

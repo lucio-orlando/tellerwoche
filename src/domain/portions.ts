@@ -87,6 +87,21 @@ function asMeant(millionths: number, point: number): number {
   return hundredth > 0 && Math.abs(hundredth - millionths) <= point ? hundredth : millionths;
 }
 
+/** Points of a dish of so many servings, and the number of portions behind them. */
+type Rounded = { points: number; portions: number; servings: number };
+
+/**
+ * Whether planned leftovers fit into what is left over now, but for rounding. The share of every planned
+ * portion was rounded to a whole point of the dish as it was then, so it is off by less than one. What is left
+ * over now is off by less than one as well if the whole dish was divided at once, or by up to half a point for
+ * every portion at the table if each was rounded by itself.
+ */
+export function fitsRounded(planned: Rounded, leftOver: Rounded): boolean {
+  const least = (planned.points - planned.portions) * Math.round(planned.servings * 100);
+  const most = Math.min(leftOver.points + Math.max(1, leftOver.portions / 2), WHOLE) * Math.round(leftOver.servings * 100);
+  return least < most;
+}
+
 export function validateShares({ shares, guestShare, leftoverShare }: Portions<number[]>): boolean {
   const parts = [...shares, guestShare, leftoverShare];
   return parts.every((part) => Number.isInteger(part) && part >= 0) && sum(parts) === WHOLE;
