@@ -58,6 +58,7 @@ export const es: Messages = {
     codeTitle: "Un paso más",
     codeSubmit: "Confirmar",
     startOver: "Empezar de nuevo",
+    newTab: "Iniciar sesión en una pestaña nueva",
     needsJavaScript: "Esta app necesita JavaScript. Actívalo en tu navegador y recarga la página.",
     done: {
       setup: "El hogar está configurado. Ya puedes iniciar sesión.",
@@ -503,6 +504,7 @@ export const es: Messages = {
   errors: {
     unavailable: "No ha funcionado. Inténtalo más tarde.",
     noConnection: "Ha fallado la conexión con la app. Compruébala e inténtalo otra vez. Si no funciona, recarga la página, pero copia antes lo que aún no hayas guardado.",
+    signedOut: "Ya no tienes la sesión iniciada. Iníciala en una pestaña nueva y vuelve a enviar el formulario. Lo que has escrito se queda aquí.",
     tooManyAttempts: "Demasiados intentos. Vuelve a intentarlo en 15 minutos.",
     loginFailed: "El correo o la contraseña no son correctos.",
     invalidCode: "El código no es correcto o ya se ha usado.",

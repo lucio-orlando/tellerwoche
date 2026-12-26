@@ -4,12 +4,14 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { afterConflict } from "@/forms/after-conflict";
 import { answer, type FormState, text, wholeNumber } from "@/forms/form-state";
-import { requireMember } from "@/server/ctx";
+import { currentMember, requireMember } from "@/server/ctx";
 import { archiveRecipe, restoreRecipe, saveRecipe } from "@/server/recipes";
 
 export async function saveRecipeAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requireMember();
+  const ctx = await currentMember();
   const values = { title: text(form, "title"), servings: text(form, "servings"), steps: text(form, "steps") };
+  // Without the login in between, as that would lose what was typed.
+  if (!ctx) return { error: "signedOut", values };
   const id = text(form, "recipeId");
   const state = await answer<FormState>(async () => {
     const recipe = { title: values.title, servings: wholeNumber(values.servings), steps: values.steps.split("\n") };

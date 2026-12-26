@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { answer, type FormState, text, wholeNumber } from "@/forms/form-state";
 import type { ErrorCode } from "@/messages";
-import { requireMember } from "@/server/ctx";
+import { currentMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { type FailReason, importFromText, importFromUrl, type ImportResult, writeRecipe } from "@/server/import/import-recipe";
 import type { AiProblem } from "@/server/import/resolve-lines";
@@ -24,18 +24,22 @@ const LINK_ERRORS: Record<Exclude<FailReason, "ai_unavailable">, ErrorCode> = {
 };
 const PAGE_NEEDS_AI = { off: "pageAiOff", failed: "pageAiFailed", day: "pageAiDay", month: "pageAiMonth" } as const;
 
+// These forms hold what took long to write. So whoever is signed out gets it back instead of the login.
+
 export async function importLinkAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requireMember();
+  const ctx = await currentMember();
   const values = { link: text(form, "link").trim() };
+  if (!ctx) return { error: "signedOut", values };
   return showRecipe(await attempt(() => importFromUrl(ctx, values.link)), values, (failed, ai) =>
     failed === "ai_unavailable" ? PAGE_NEEDS_AI[ai ?? "failed"] : LINK_ERRORS[failed],
   );
 }
 
 export async function importTextAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requireMember();
+  const ctx = await currentMember();
   const { t } = await getI18n();
   const values = { text: text(form, "text") };
+  if (!ctx) return { error: "signedOut", values };
   const source = { link: text(form, "link"), untitled: t.newRecipe.untitled };
   return showRecipe(await attempt(() => importFromText(ctx, values.text, source)), values, (failed) =>
     failed === "no_recipe" ? "textNoRecipe" : LINK_ERRORS[failed as "busy"],
@@ -43,13 +47,14 @@ export async function importTextAction(_previous: FormState, form: FormData): Pr
 }
 
 export async function writeRecipeAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requireMember();
+  const ctx = await currentMember();
   const values = {
     title: text(form, "title"),
     servings: text(form, "servings"),
     ingredientLines: text(form, "ingredientLines"),
     steps: text(form, "steps"),
   };
+  if (!ctx) return { error: "signedOut", values };
   const recipe = {
     title: values.title,
     servings: wholeNumber(values.servings),

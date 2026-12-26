@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { ErrorCode } from "@/messages";
+import { buttonClass } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import type { FormAction, FormState } from "./form-state";
@@ -67,6 +68,11 @@ export function FormBody({ state, initial, pending, submit, children }: FormBody
   return (
     <div ref={body} className="grid gap-5">
       {error && !isShownAtField && <FormMessage tone="error">{message}</FormMessage>}
+      {error === "signedOut" && (
+        <a href="/login" target="_blank" rel="noopener" className={buttonClass("secondary")}>
+          {t.login.newTab}
+        </a>
+      )}
       {success && <FormMessage tone="success">{t.success[success]}</FormMessage>}
       {fields}
       <PendingButton type="submit" pending={pending}>

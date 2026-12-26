@@ -60,6 +60,7 @@ export const deCH = {
     codeTitle: "Noch ein Schritt",
     codeSubmit: "Bestätigen",
     startOver: "Neu beginnen",
+    newTab: "In neuem Tab anmelden",
     needsJavaScript: "Diese App braucht JavaScript. Schalte es in deinem Browser ein und lade die Seite neu.",
     /** After what led here, by the value of ?done. */
     done: {
@@ -512,6 +513,7 @@ export const deCH = {
   errors: {
     unavailable: "Das hat gerade nicht geklappt. Versuch es später nochmals.",
     noConnection: "Die Verbindung zur App ist fehlgeschlagen. Prüfe sie und versuch es nochmals. Hilft das nicht, lade die Seite neu. Kopiere vorher, was noch nicht gespeichert ist.",
+    signedOut: "Du bist nicht mehr angemeldet. Melde dich in einem neuen Tab an und schick das Formular dann nochmals ab. Was du getippt hast, bleibt hier stehen.",
     tooManyAttempts: "Zu viele Versuche. Versuch es in 15 Minuten nochmals.",
     loginFailed: "E-Mail oder Passwort ist falsch.",
     invalidCode: "Der Code ist falsch oder wurde bereits verwendet.",

@@ -85,6 +85,52 @@ test("so do the settings, and the login keeps everything but the password", asyn
   await expect(page.getByRole("status").filter({ hasText: t.success.saved })).toBeVisible();
 });
 
+test("a recipe survives a session that has ended meanwhile", async ({ page }) => {
+  const id = await importRecipe(kitchen.ctx, LEEK_PIE);
+  await arrive(page);
+  /** Somebody ends it on another device. */
+  const endSession = async () => {
+    await db`delete from session`;
+    await page.context().clearCookies({ name: /access_token/ });
+  };
+  const signInBeside = async () => {
+    const opening = page.waitForEvent("popup");
+    await page.getByRole("link", { name: t.login.newTab }).click();
+    const beside = await opening;
+    await signIn({ page: beside, t });
+    await expect(beside).toHaveURL("/");
+    await beside.close();
+  };
+  await page.goto("/rezepte/neu/selbst");
+  await page.getByLabel(t.recipeForm.title).fill("Fladen");
+  await page.getByLabel(t.recipeForm.ingredients).fill("400 g Mehl\nSalz");
+  await endSession();
+  await page.getByRole("button", { name: t.recipeForm.submit }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.signedOut);
+  await expect(page.getByLabel(t.recipeForm.title)).toHaveValue("Fladen");
+  await expect(page.getByLabel(t.recipeForm.ingredients)).toHaveValue("400 g Mehl\nSalz");
+  await signInBeside();
+  await page.getByRole("button", { name: t.recipeForm.submit }).click();
+  await expect(page).toHaveURL(/pruefen/);
+
+  await page.goto(`/rezepte/${id}/bearbeiten`);
+  await page.getByLabel(t.recipeForm.title).fill("Lauchkuchen");
+  await endSession();
+  await page.getByRole("button", { name: t.actions.save }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.signedOut);
+  await signInBeside();
+  await page.getByRole("button", { name: t.actions.save }).click();
+  await expect(page.getByRole("heading", { name: "Lauchkuchen", level: 1 })).toBeVisible();
+
+  await page.goto("/rezepte/neu");
+  await page.getByLabel(t.newRecipe.text).fill("Zopf mit viel Butter");
+  // After a month without use, the browser has dropped the cookies itself.
+  await page.context().clearCookies();
+  await page.getByRole("button", { name: t.newRecipe.read }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.signedOut);
+  await expect(page.getByLabel(t.newRecipe.text)).toHaveValue("Zopf mit viel Butter");
+});
+
 test("without JavaScript, the pages before the login say that the app needs it", async ({ browser, page }) => {
   const plain = await browser.newContext({ javaScriptEnabled: false, locale: "de-CH" });
   const without = await plain.newPage();
