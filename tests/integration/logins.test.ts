@@ -1,5 +1,4 @@
 import { eq, sql } from "drizzle-orm";
-import { TOTP, URI } from "otpauth";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { db } from "@/db/client";
 import { accessToken, household, person } from "@/db/schema/people";
@@ -34,6 +33,7 @@ import {
   TwoFactorStateError,
 } from "@/server/two-factor";
 import {
+  codeFor,
   countRows,
   emptyDatabase,
   PASSWORD,
@@ -78,7 +78,6 @@ async function join(name: string, personId?: string): Promise<MemberCtx> {
   return signIn(guest(name).email, PASSWORD, beatsPhone);
 }
 
-const codeFor = (uri: string) => (URI.parse(uri) as TOTP).generate();
 async function turnOnTwoFactor(ctx: MemberCtx) {
   const { uri } = await startTwoFactor(ctx);
   await confirmTwoFactor(ctx, { code: codeFor(uri) });

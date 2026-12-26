@@ -1,5 +1,4 @@
 import { type SQL, sql } from "drizzle-orm";
-import { TOTP, URI } from "otpauth";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { codeAction, loginAction } from "@/app/(public)/login/actions";
 import { db } from "@/db/client";
@@ -21,6 +20,7 @@ import {
 } from "@/server/two-factor";
 import {
   admin,
+  codeFor,
   countRows,
   emptyDatabase,
   eventTypes,
@@ -64,7 +64,7 @@ beforeEach(async () => {
 });
 
 let uri: string;
-const code = () => (URI.parse(uri) as TOTP).generate();
+const code = () => codeFor(uri);
 const wrongCode = () => String((Number(code()) + 500_000) % 1_000_000).padStart(6, "0");
 
 /** Sets up an administrator with two-factor login, and moves on to a fresh code. */

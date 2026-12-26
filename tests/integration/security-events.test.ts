@@ -1,4 +1,3 @@
-import { TOTP, URI } from "otpauth";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { createAdminResetLink, createInvitation, createResetLink } from "@/server/access-tokens";
 import { acceptInvitation, completeSetup } from "@/server/accounts";
@@ -12,6 +11,7 @@ import { confirmTwoFactor, getTwoFactor, renewRecoveryCodes, startTwoFactor } fr
 import {
   admin,
   breakInserts,
+  codeFor,
   countRows,
   emptyDatabase,
   eventTypes,
@@ -122,7 +122,7 @@ describe("when an event cannot be recorded", () => {
     const { uri } = await startTwoFactor(anna);
     const { url } = await createInvitation(anna, {});
     const links = await countRows("access_token");
-    const code = (URI.parse(uri) as TOTP).generate();
+    const code = codeFor(uri);
     const repair = await breakInserts("security_event");
     try {
       await expect(confirmTwoFactor(anna, { code })).rejects.toThrow();

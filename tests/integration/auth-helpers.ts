@@ -1,4 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
+import { TOTP, URI } from "otpauth";
 import { expect, vi } from "vitest";
 import { db } from "@/db/client";
 import { completeSetup } from "@/server/accounts";
@@ -78,6 +79,9 @@ export async function setupAdmin(browser = new Browser()) {
   await setup();
   return signIn(admin.email, PASSWORD, browser);
 }
+
+/** What an authenticator app shows for the address that it was given. */
+export const codeFor = (uri: string) => (URI.parse(uri) as TOTP).generate();
 
 export const tokenOf = (url: string) => new URL(url).pathname.split("/").pop()!;
 export const redirectTo = (path: string) =>

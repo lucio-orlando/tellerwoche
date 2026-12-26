@@ -21,7 +21,7 @@ import { correctMeal, saveNewMeal } from "@/server/correct-meal";
 import type { MemberCtx } from "@/server/ctx";
 import * as devices from "@/server/devices";
 import { planRecipe } from "@/server/dishes";
-import { ConflictError, ForbiddenError, InvalidCodeError, NotFoundError } from "@/server/errors";
+import { ConflictError, ForbiddenError, NotFoundError } from "@/server/errors";
 import * as foods from "@/server/foods";
 import * as images from "@/server/import/images";
 import * as imports from "@/server/import/import-recipe";
@@ -54,7 +54,7 @@ import * as takingOver from "@/server/take-over";
 import { loadThumbnail } from "@/server/thumbnails";
 import * as twoFactor from "@/server/two-factor";
 import * as weights from "@/server/weights";
-import { NEW_PASSWORD, PASSWORD, SETUP_TOKEN, tokenOf } from "./auth-helpers";
+import { codeFor, NEW_PASSWORD, PASSWORD, SETUP_TOKEN, tokenOf } from "./auth-helpers";
 import { COMMON, type Home, type Homes, openHomes } from "./home";
 import {
   type AnyFunction, type Call, call, expectCovered, expectOutcome, householdsFromOutside, householdTables, numbersIn, outcomeOf, readersOutside, readRows,
@@ -490,12 +490,17 @@ const CHANGES: Call[] = [
   call(accounts.dismissResetNotice, "", (f) => f(own.anna), nothing),
   call(confirmation.confirmIdentity, "", (f) => f(own.anna, { password: PASSWORD }), nothing),
   call(confirmation.whenConfirmed, "", (f) => f(own.anna, async (_tx, { id }) => id), expect.toSatisfy((id) => id === own.anna.userId)),
+  // Before the others that end these sessions.
+  call(devices.endOtherDevices, "", (f) => f(own.anna), nothing),
   call(twoFactor.startTwoFactor, "", (f) => f(own.anna), anything),
-  call(twoFactor.confirmTwoFactor, "", (f) => f(own.anna, { code: "000000" }), InvalidCodeError),
-  call(twoFactor.renewRecoveryCodes, "", (f) => f(own.anna), twoFactor.TwoFactorStateError),
+  call(
+    twoFactor.confirmTwoFactor, "",
+    async (f) => f(own.anna, { code: codeFor((await twoFactor.startTwoFactor(own.anna)).uri) }), { recoveryCodes: anything },
+  ),
+  // From here on it is on, until it is turned off.
+  call(twoFactor.renewRecoveryCodes, "", (f) => f(own.anna), { recoveryCodes: anything }),
   call(twoFactor.disableTwoFactor, "", (f) => f(own.anna), nothing),
   call(twoFactor.dismissTwoFactorNotice, "", (f) => f(own.anna), nothing),
-  call(devices.endOtherDevices, "", (f) => f(own.anna), nothing),
   call(accounts.changePassword, "", (f) => f(own.anna, { password: NEW_PASSWORD }), nothing),
   // Beat has weights on these days as well.
   call(
