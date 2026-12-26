@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -37,7 +37,9 @@ export async function startWeek(pages: Record<string, RecipePage>) {
   return {
     /** Moves the clock of the app and those of the phones, which are then taken out again. Time goes on as usual from there. */
     async setTime(time: string, phones: BrowserContext[]) {
-      await writeFile(clock, String(Date.parse(time) - Date.now()));
+      // In one step, or else the app could read the file while it is still empty.
+      await writeFile(`${clock}.new`, String(Date.parse(time) - Date.now()));
+      await rename(`${clock}.new`, clock);
       await Promise.all(phones.map((phone) => phone.clock.setSystemTime(time)));
       const pages = phones.flatMap((phone) => phone.pages());
       await Promise.all(pages.map((page) => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))));
