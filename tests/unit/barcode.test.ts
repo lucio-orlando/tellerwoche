@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseBarcode } from "@/domain/barcode";
+import { numberProblem, parseBarcode } from "@/domain/barcode";
 
 const product = (code: string) => ({ kind: "product", code });
 
@@ -30,6 +30,14 @@ describe("a product", () => {
     expect(parseBarcode(" 7 610200 000019\n")).toEqual(product("7610200000019"));
   });
 
+  test.each([
+    ["hyphens", "7-610200-000019"],
+    ["longer dashes and spaces", "7 – 610200\u2011000019"],
+    ["characters that nobody sees", "\u202a7610\u200b200\u00ad000019\u202c\ufeff"],
+  ])("may be pasted with %s", (_, raw) => {
+    expect(parseBarcode(raw)).toEqual(product("7610200000019"));
+  });
+
   test("keeps its code when that is read again", () => {
     for (const raw of ["7610200000019", "036000291452", "000096385074"]) {
       const first = parseBarcode(raw);
@@ -56,6 +64,7 @@ test.each([
   ["14 digits", "17610200000016"],
   ["a letter", "761020000001x"],
   ["a sign", "-96385074"],
+  ["a hyphen at the end", "96385074-"],
   ["other digits", "٩٦٣٨٥٠٧٤"],
   ["zeros for an EAN-8", "00000000"],
   ["zeros for an EAN-13", "0000000000000"],
@@ -63,6 +72,26 @@ test.each([
   ["very many spaces", `96385074${" ".repeat(100_000)}`],
 ])("%s: no barcode", (_, raw) => {
   expect(parseBarcode(raw)).toBeNull();
+});
+
+test.each([
+  ["7610200337450", null],
+  ["7 610200 337450", null],
+  [" 9638 5074 ", null],
+  ["036000291452", null],
+  ["2100000012343", null],
+  ["", "incomplete"],
+  ["761020033745", "mistyped"],
+  ["76102003374", "incomplete"],
+  ["76102003374500", "incomplete"],
+  ["7610200337451", "mistyped"],
+  ["96385075", "mistyped"],
+  ["Milch", "incomplete"],
+  ["-7610200337450", "incomplete"],
+  ["7-610200-337451", "mistyped"],
+  ["00000000", "mistyped"],
+])("the problem with '%s' is %s", (typed, problem) => {
+  expect(numberProblem(typed)).toBe(problem);
 });
 
 describe("a label printed by a shop", () => {

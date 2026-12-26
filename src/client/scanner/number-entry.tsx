@@ -1,10 +1,10 @@
 "use client";
 
 import { type FormEvent, useRef, useState } from "react";
+import { numberProblem, withoutGaps } from "@/domain/barcode";
 import { useI18n } from "@/i18n/client";
 import { Button } from "@/ui/button";
 import { TextField } from "@/ui/text-field";
-import { problemOf } from "./typed-number";
 
 /** For codes that the camera cannot read, or without a camera. */
 export function NumberEntry({ onEnter }: { onEnter: (number: string) => void }) {
@@ -12,9 +12,9 @@ export function NumberEntry({ onEnter }: { onEnter: (number: string) => void }) 
   const input = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState("");
   const [isChecked, setIsChecked] = useState(false);
-  const problem = problemOf(typed);
+  const problem = numberProblem(typed);
   // The longest number is complete with 13 digits, so a mistake in it shows without asking.
-  const isComplete = typed.replace(/\s/g, "").length >= 13;
+  const isComplete = withoutGaps(typed).length >= 13;
   const error = problem && (isChecked || isComplete) ? t.scanner.numberProblems[problem] : undefined;
 
   function enter(event: FormEvent) {
