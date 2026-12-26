@@ -145,7 +145,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
             </>
           ) : isOwn && own ? (
             <>
-              <OwnFoodFields food={own} problems={problems} onChange={change(setOwn)} />
+              <OwnFoodFields food={own} problems={problems} hint={texts.nutrientsHint} onChange={change(setOwn)} />
               {weightField}
               <div>
                 <Button variant="secondary" onClick={() => show(false)}>

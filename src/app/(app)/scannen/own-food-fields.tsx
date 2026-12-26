@@ -25,10 +25,16 @@ export function problemsOfFood({ name, per100g }: OwnFood): ("name" | (typeof NU
   return [...(name.trim() ? [] : ["name" as const]), ...missing];
 }
 
-type OwnFoodFieldsProps = { food: OwnFood; problems: string[]; onChange: (food: OwnFood) => void };
+type OwnFoodFieldsProps = {
+  food: OwnFood;
+  problems: string[];
+  /** What to do if the package says nothing. */
+  hint?: string;
+  onChange: (food: OwnFood) => void;
+};
 
-/** A food that the household does not have yet, with what the package says about it. */
-export function OwnFoodFields({ food, problems, onChange }: OwnFoodFieldsProps) {
+/** A food of the household's own, with what the package says about it. */
+export function OwnFoodFields({ food, problems, hint, onChange }: OwnFoodFieldsProps) {
   const { t } = useI18n();
   const texts = t.scan.sheet;
   const sections = useSections();
@@ -50,7 +56,7 @@ export function OwnFoodFields({ food, problems, onChange }: OwnFoodFieldsProps) 
       />
       <fieldset className="grid grid-cols-2 items-start gap-x-4 gap-y-5">
         <legend className="mb-1 font-semibold">{texts.perHundred}</legend>
-        <p className="col-span-2 text-sm text-muted">{texts.nutrientsHint}</p>
+        {hint && <p className="col-span-2 text-sm text-muted">{hint}</p>}
         {NUTRIENTS.map((nutrient) => (
           <TextField
             key={nutrient}

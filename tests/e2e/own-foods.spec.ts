@@ -39,6 +39,7 @@ test("an own food can be corrected, a change by somebody else is not lost silent
   const save = () => sheet.getByRole("button", { name: t.actions.save }).click();
   const field = (name: "kcal" | "protein" | "fat" | "carbs") => sheet.getByLabel(t.goals.fields[name]);
   await expect(field("protein")).toHaveValue("17.5");
+  await expect(sheet.getByText(texts.nutrientsHint)).toHaveCount(0);
 
   await field("kcal").fill("");
   await save();
