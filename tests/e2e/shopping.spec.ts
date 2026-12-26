@@ -140,6 +140,13 @@ test("two people shop at once", async ({ page, browser }) => {
   await line(beat, "Lauch").click();
   await expect(line(page, "Lauch")).toBeChecked({ timeout: 8000 });
   await expect(page.getByText(new RegExp(`^${fill(texts.boughtBy, { name: "Beat", when: "" })}`))).toBeVisible();
+  // The buttons of an open sheet stay what they are, or a tap would undo what somebody else has just bought.
+  await details(page, "Broccoli").click();
+  await line(beat, "Broccoli").click();
+  await expect(page.locator("[aria-checked=true]", { hasText: "Broccoli" })).toBeAttached({ timeout: 8000 });
+  await sheet(page).getByRole("button", { name: new RegExp(`${texts.bought.toLowerCase()}$`) }).click();
+  await page.waitForTimeout(1000);
+  expect(await bookedOf("Broccoli")).toHaveLength(1);
   // Both take the same from the shelf in the same moment.
   await Promise.all([line(page, "Kürbis").click(), line(beat, "Kürbis").click()]);
   await saved("Kürbis", "bought");

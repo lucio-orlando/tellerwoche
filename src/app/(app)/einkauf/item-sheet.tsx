@@ -27,7 +27,12 @@ export function ItemSheet({ row, meals, onClose }: ItemSheetProps) {
   );
 }
 
-function Details({ row, meals, onClose }: ItemSheetProps & { row: Row }) {
+/**
+ * Shows the line as it was when it was opened. If somebody else ticks it meanwhile, "take back" would
+ * otherwise appear under the finger that is about to tap "bought".
+ */
+function Details({ row: current, meals, onClose }: ItemSheetProps & { row: Row }) {
+  const [row] = useState(current);
   const i18n = useI18n();
   const { t, locale } = i18n;
   const store = useShoppingStore();
