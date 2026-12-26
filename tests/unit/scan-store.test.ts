@@ -713,3 +713,18 @@ test("only what got no answer waits for the connection, not what somebody has to
   await next("scan").answer({ error: "refused" });
   expect(waitingAmong(store.getEntries())).toEqual([]);
 });
+
+test("what waits stays the same number while it is sent once more, also for a line that is booked already", async () => {
+  const waiting = () => waitingAmong(store.getEntries()).length;
+  const id = await scanned();
+  store.more(id);
+  store.add(OATS);
+  await next("scan").answer({ error: "unconfirmed" });
+  await next("scan").answer({ error: "unconfirmed" });
+  expect(waiting()).toBe(2);
+  store.retryLost();
+  expect(waiting()).toBe(2);
+  const more = next("scan");
+  await more.answer(booked(more.opId));
+  expect(waiting()).toBe(1);
+});
