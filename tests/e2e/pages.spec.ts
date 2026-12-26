@@ -57,6 +57,7 @@ async function furnish(ctx: MemberCtx, word: string): Promise<Ids> {
   const food = await createFood(ctx, { name: `Linsen ${word}`, section: "vorrat", per100g: { kcal: 350, protein: 20, fat: 1, carbs: 50 } });
   await updateFoodPrefs(ctx, food, { displayName: `Berglinsen ${word}`, regular: true });
   await recordChange(ctx, { reason: "check", foodId: food, grams: 300 });
+  await db`insert into product (household_id, code, name, food_id) values (${ctx.householdId}, ${"7640000000001"}, ${`Dose ${word}`}, ${food})`;
   const recipe = await importRecipe(ctx, { ...LEEK_PIE, title: `Wähe ${word}`, steps: [`Backen ${word}`] });
   const date = todayInZurich();
   await saveMeal(ctx, { type: "note", date, slot: "abendessen", text: `Auswärts ${word}`, eaters: [ctx.personId] });
@@ -154,7 +155,7 @@ test("no page shows anything of another household", async ({ page, browser }) =>
   await arrive(theirs, stranger);
   const pages = [
     "/", "/einkauf", "/vorrat", "/rezepte", `/rezepte/${foreign.recipe}`, `/rezepte/${foreign.recipe}/kochen`,
-    `/plan/${foreign.meal}/kochen`, `/einkauf/frueher/${foreign.list}`,
+    `/plan/${foreign.meal}/kochen`, `/einkauf/frueher/${foreign.list}`, "/einstellungen/produkte",
   ];
   for (const path of pages) {
     expect((await ask(theirs.request, path)).sent, path).toContain(WORD);
