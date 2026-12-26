@@ -40,15 +40,15 @@ export class MealSettledError extends Error {
 export async function saveMeal(ctx: MemberCtx, input: MealInput): Promise<string> {
   const meal = mealInput.parse(input);
   const based = versioned.parse(input);
-  return changePlan(ctx, meal, async (tx, people) => (await changeMeal(tx, ctx, meal, based, { people, evenIfSettled: false })).id);
+  return changePlan(ctx, eatersOf(meal), async (tx, people) => (await changeMeal(tx, ctx, meal, based, { people, evenIfSettled: false })).id);
 }
 
 type People = Awaited<ReturnType<typeof lockEaters>>;
 
-/** The transaction in which this meal is changed. Whoever eats it is locked before the shopping list, see user-lock.ts. */
-export function changePlan<T>(ctx: MemberCtx, meal: Meal, work: (tx: Transaction, people: People) => Promise<T>): Promise<T> {
+/** The transaction in which meals of these people are changed. They are locked before the shopping list, see user-lock.ts. */
+export function changePlan<T>(ctx: MemberCtx, eaters: string[], work: (tx: Transaction, people: People) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
-    const people = await lockEaters(tx, ctx.householdId, eatersOf(meal));
+    const people = await lockEaters(tx, ctx.householdId, eaters);
     return changeList(ctx, () => work(tx, people), tx);
   });
 }

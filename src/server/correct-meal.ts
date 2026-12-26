@@ -8,7 +8,7 @@ import { ConflictError, NotFoundError } from "./errors";
 import { existing } from "./input";
 import { type MealInput, mealInput, newMealKey } from "./meal-input";
 import { countFrom, giveBack, markCooked, renewFigures } from "./meal-settling";
-import { changeMeal, changePlan, deleteMeal } from "./plan";
+import { changeMeal, changePlan, deleteMeal, eatersOf } from "./plan";
 
 /**
  * Changes a meal that may be cooked or skipped already, with the same checks as `saveMeal`. A cooked meal
@@ -20,7 +20,7 @@ import { changeMeal, changePlan, deleteMeal } from "./plan";
 export async function correctMeal(ctx: MemberCtx, input: MealInput & { id: string; version: number }): Promise<void> {
   const meal = mealInput.parse(input);
   const based = existing.parse(input);
-  await changePlan(ctx, meal, async (tx, people) => {
+  await changePlan(ctx, eatersOf(meal), async (tx, people) => {
     const { id, stored, leftovers, isSameDish, isOnlyMoved } = await changeMeal(tx, ctx, meal, based, { people, evenIfSettled: true });
     const { cookedAt } = stored!;
     // Moved to a later day, it is cooked anew. Otherwise a check since then has already seen that the food was gone.
@@ -49,7 +49,7 @@ export async function saveNewMeal(ctx: MemberCtx, input: MealInput, key: { newId
   const meal = mealInput.parse(input);
   const { newId, isAgain } = newMealKey.parse(key);
   const plan = () =>
-    changePlan(ctx, meal, (tx, people) => changeMeal(tx, ctx, meal, {}, { people, evenIfSettled: false, newId }));
+    changePlan(ctx, eatersOf(meal), (tx, people) => changeMeal(tx, ctx, meal, {}, { people, evenIfSettled: false, newId }));
   const find = async () => {
     const [found] = await db
       .select({ householdId: plannedMeal.householdId, type: plannedMeal.type })
