@@ -20,8 +20,8 @@ export type PersonView = {
   goalsHidden: boolean;
 };
 
-// The upper limit only keeps out typing errors and nonsense. The app does not judge goals.
-const goal = z.int().min(0).max(99_999).nullable();
+// The upper limit only keeps out typing errors and nonsense, and portions.ts relies on it. The app does not judge goals.
+const goal = z.int().min(0).max(20_000).nullable();
 const goalsInput = z.object({ kcal: goal, protein: goal, fat: goal, carbs: goal });
 
 /**

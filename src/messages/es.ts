@@ -524,7 +524,7 @@ export const es: Messages = {
     forbidden: "No tienes los permisos necesarios. Vuelve a cargar la página, quizá haya cambiado algo.",
     notFound: "Esto ya no existe. Vuelve a cargar la página.",
     twoFactorState: "La configuración ha caducado o ya está hecha. Vuelve a cargar la página.",
-    invalidGoals: "Solo números enteros de 0 a 99999.",
+    invalidGoals: "Solo números enteros de 0 a 20000.",
     choiceNeeded: "Elige una de las dos respuestas.",
     pageBlocked: "Esta página no se puede leer automáticamente. Copia la receta y pégala abajo como texto.",
     pageTimeout: "La página no responde. Inténtalo de nuevo o pega la receta abajo como texto.",

@@ -514,7 +514,7 @@ export const en: Messages = {
     forbidden: "You don’t have the rights to do this. Reload the page, as something may have changed.",
     notFound: "This no longer exists. Reload the page.",
     twoFactorState: "The setup has expired or is already done. Reload the page.",
-    invalidGoals: "Only whole numbers from 0 to 99999.",
+    invalidGoals: "Only whole numbers from 0 to 20000.",
     choiceNeeded: "Choose one of the two answers.",
     pageBlocked: "This page can’t be read automatically. Copy the recipe and paste it below as text.",
     pageTimeout: "The page isn’t responding. Try again, or paste the recipe below as text.",

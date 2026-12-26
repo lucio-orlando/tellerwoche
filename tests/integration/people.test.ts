@@ -140,7 +140,7 @@ describe("goals", () => {
     const partly = { kcal: 0, protein: 120, fat: null, carbs: null };
     await saveGoals(anna, anna.personId, partly);
     expect((await seenBy(anna, anna.personId))!.goals).toEqual(partly);
-    for (const wrong of [-1, 0.5, 100_000, Number.NaN, Number.POSITIVE_INFINITY]) {
+    for (const wrong of [-1, 0.5, 20_001, Number.NaN, Number.POSITIVE_INFINITY]) {
       for (const key of ["kcal", "protein", "fat", "carbs"]) {
         await expect(saveGoals(anna, anna.personId, { ...NO_GOALS, [key]: wrong })).rejects.toThrow(ZodError);
       }

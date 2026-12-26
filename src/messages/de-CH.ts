@@ -533,7 +533,7 @@ export const deCH = {
     forbidden: "Dafür fehlen dir die Rechte. Lade die Seite neu, vielleicht hat sich etwas geändert.",
     notFound: "Das gibt es nicht mehr. Lade die Seite neu.",
     twoFactorState: "Die Einrichtung ist abgelaufen oder schon erledigt. Lade die Seite neu.",
-    invalidGoals: "Nur ganze Zahlen von 0 bis 99999.",
+    invalidGoals: "Nur ganze Zahlen von 0 bis 20000.",
     choiceNeeded: "Wähle eine der beiden Antworten.",
     pageBlocked: "Diese Seite lässt sich nicht automatisch lesen. Kopiere das Rezept und füge es unten als Text ein.",
     pageTimeout: "Die Seite antwortet nicht. Versuch es nochmals, oder füge das Rezept unten als Text ein.",
