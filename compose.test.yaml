@@ -4,12 +4,14 @@ name: tellerwoche-test
 services:
   db:
     image: postgres:17
+    # Every test file has its own connections, and the browser tests run an app besides.
+    command: postgres -c max_connections=300
     environment:
       POSTGRES_USER: test
       POSTGRES_PASSWORD: test
       POSTGRES_DB: test
     ports:
-      - "127.0.0.1:54329:5432"
+      - "127.0.0.1:${TEST_DB_PORT:-54329}:5432"
     tmpfs:
       - /var/lib/postgresql/data
     healthcheck:

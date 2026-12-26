@@ -5,8 +5,8 @@ import { join } from "node:path";
 import postgres from "postgres";
 import { runMigrations } from "@/db/migrate";
 
-// The server started by compose.test.yaml.
-const SERVER_URL = "postgres://test:test@127.0.0.1:54329/test";
+// The server started by compose.test.yaml. Several working copies can each use one of their own.
+const SERVER_URL = `postgres://test:test@127.0.0.1:${process.env.TEST_DB_PORT ?? 54329}/test`;
 
 type Hooks = { beforeUpdate?: () => Promise<void> };
 
