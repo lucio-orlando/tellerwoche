@@ -84,7 +84,8 @@ export function createShoppingStore(server: ListServer) {
     if (op.kind === "set_state") for (const id of op.itemIds) surprises.delete(id);
   }
 
-  function change(next: Unsaved) {
+  function change(made: Omit<Unsaved, "listId">) {
+    const next = { ...made, listId: stored?.id ?? null };
     unsaved = [...unsaved, next];
     publish();
     expectChange(next);
@@ -136,7 +137,7 @@ export function createShoppingStore(server: ListServer) {
     const list = await noticing(server.read()).catch(() => undefined);
     if (list === undefined) return false;
     if (isGivenUp(next)) return true;
-    if (!isMade(next.op, list)) refuse(next, code);
+    if (!isMade(next, list)) refuse(next, code);
     finish(list);
     return true;
   }
@@ -255,6 +256,11 @@ export function createShoppingStore(server: ListServer) {
       publish();
     },
     read,
+    /** After a change of the list that no reading under way knows of. */
+    refresh() {
+      reading = null;
+      return read();
+    },
     /** Tries again what waits, or reads the list. */
     wake() {
       endPause();

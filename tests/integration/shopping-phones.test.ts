@@ -49,14 +49,19 @@ function phoneOf(ctx: MemberCtx, random: () => number) {
   return { store, deliver };
 }
 
-test.each(Array.from({ length: 6 }, (_, seed) => seed + 1))("two phones with weak reception book what was said last, seed %i", async (seed) => {
+const SEEDS = Array.from({ length: 6 }, (_, seed) => seed + 1);
+const WAYS = SEEDS.flatMap((seed) => [{ seed, newLists: false }, { seed, newLists: true }]);
+
+test.each(WAYS)("two phones with weak reception book what was said last, or say so: $seed, new lists: $newLists", async ({ seed, newLists }) => {
   const random = seeded(seed);
   const upTo = (max: number) => Math.floor(random() * (max + 1));
   const pick = <T>(some: readonly T[]): T => some[upTo(some.length - 1)]!;
   const anna = await newHousehold("Anna");
   const beat = { ...anna, personId: await newPerson(anna, "Beat") };
   const per100g = { kcal: 350, protein: 7, fat: 1, carbs: 78 };
-  const foods = await Promise.all(["Reis", "Mehl", "Zucker", "Linsen"].map((name) => createFood(anna, { name, section: "vorrat", per100g })));
+  const names = new Map<string, string>();
+  for (const name of ["Reis", "Mehl", "Zucker", "Linsen"]) names.set(await createFood(anna, { name, section: "vorrat", per100g }), name);
+  const foods = [...names.keys()];
   await savePortion(anna, foods[0]!, "stueck", 130);
   /** So much that something is always missing, as what nobody needs any more cannot be ticked. */
   const meal = async () => {
@@ -73,6 +78,7 @@ test.each(Array.from({ length: 6 }, (_, seed) => seed + 1))("two phones with wea
   for (const { store } of phones) store.enter(await getActiveList(anna));
 
   const said = new Map(foods.map((id) => [id, [] as number[]]));
+  const everSaid = new Set<string>();
   const tap = ({ store, own }: (typeof phones)[number]) => {
     const rows = rowsOf(store.getState().list!.items).filter(({ foodId }) => own.includes(foodId!));
     if (rows.length === 0) return;
@@ -82,10 +88,13 @@ test.each(Array.from({ length: 6 }, (_, seed) => seed + 1))("two phones with wea
       const amount = pick([row.grams!, 1 + upTo(300), 1000 + upTo(1000)]);
       store.setState(row, "bought", amount);
       amounts.push(amount);
+      everSaid.add(`${row.foodId} ${amount}`);
     };
     if (row.state === "needed") return buy();
-    expect(amounts, "what the screen shows was said").toContain(row.grams);
-    amounts.splice(amounts.indexOf(row.grams!), 1);
+    const place = amounts.indexOf(row.grams!);
+    // Unless it was taken back too late, on a list that is closed.
+    if (!newLists) expect(place, "what the screen shows was said").not.toBe(-1);
+    if (place >= 0) amounts.splice(place, 1);
     store.setState(row, "needed", null);
     // Another amount takes the place of the first one.
     if (random() < 0.7) buy();
@@ -94,15 +103,25 @@ test.each(Array.from({ length: 6 }, (_, seed) => seed + 1))("two phones with wea
   for (let step = 0; step < 60; step++) {
     const phone = pick(phones);
     if (random() < 0.05) await meal();
+    else if (newLists && random() < 0.08) await newList(anna, addDays(todayInZurich(), 5));
     else if (random() < 0.5) for (let taps = upTo(3); taps >= 0; taps--) tap(phone);
     else await phone.deliver();
   }
   for (const { store, deliver } of phones) while (store.getState().unsaved > 0) await deliver();
 
-  const inOrder = (amounts: number[]) => amounts.toSorted((a, b) => a - b);
   const booked = (await ledgerOf(anna)).filter(({ voidedAt }) => !voidedAt);
+  const refusals = phones.flatMap(({ store }) => store.getState().refusals);
   for (const [foodId, amounts] of said) {
-    expect(inOrder(booked.filter((row) => row.foodId === foodId).map((row) => row.grams!))).toEqual(inOrder(amounts));
+    const extra = booked.filter((row) => row.foodId === foodId).map((row) => row.grams!);
+    for (const amount of extra) expect(everSaid).toContain(`${foodId} ${amount}`);
+    const missing = amounts.filter((amount) => {
+      const place = extra.indexOf(amount);
+      if (place >= 0) extra.splice(place, 1);
+      return place < 0;
+    });
+    const told = refusals.filter(({ text }) => text === names.get(foodId)).length;
+    expect(missing.length + extra.length, `missing ${missing}, too much ${extra}`).toBeLessThanOrEqual(told);
   }
-  for (const { store } of phones) expect(store.getState()).toMatchObject({ refusals: [], trouble: null });
+  if (!newLists) expect(refusals).toEqual([]);
+  for (const { store } of phones) expect(store.getState().trouble).toBeNull();
 });

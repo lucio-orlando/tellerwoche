@@ -170,6 +170,30 @@ describe("a tick", () => {
     await settle();
   });
 
+  test("stays with the item of its own list if there is a new one with the same food", async () => {
+    const rice = { foodId: "food of reis" };
+    store.enter(listOf([bought("reis", rice), itemOf("rest", { ...rice, isExtra: true })]));
+    store.add("Kerzen");
+    untick("reis");
+    tick("reis", 300);
+    const newList = (...items: ListItem[]): SentAnswer => ({ result: "applied", list: listOf(items, { id: "new list" }) });
+    fake.sent[0]!.answer(newList(itemOf("new reis", rice)));
+    await settle();
+    // What is said on the new list still means that one.
+    tick("new reis", 50);
+    fake.sent[1]!.answer(newList(itemOf("new reis", rice)));
+    await settle();
+    fake.sent[2]!.answer(newList(bought("new reis", { ...rice, grams: 300 }), itemOf("new rest", rice)));
+    await settle();
+    fake.sent[3]!.answer(newList());
+    await settle();
+    expect(fake.sent.slice(1).map(({ op }) => op)).toMatchObject([
+      { itemIds: ["reis"], state: "needed" },
+      { itemIds: ["reis"], state: "bought", grams: 300 },
+      { itemIds: ["new reis"], state: "bought", grams: 50 },
+    ]);
+  });
+
   test("stays with the changes before it that wait for their item", async () => {
     const rice = (id: string, more: Partial<ListItem> = {}) => itemOf(id, { foodId: "food of reis", ...more });
     store.enter(listOf([bought("reis"), rice("mehr-reis", { isExtra: true })]));
@@ -379,6 +403,15 @@ describe("without an answer", () => {
     expect(store.getState()).toMatchObject({ unsaved: 0, trouble: null });
   });
 
+  test("what the server fails at is not called done because a new list does not have it", async () => {
+    store.enter(listOf([bought("reis")]));
+    untick("reis");
+    await failWith(FAILED, FAILED, FAILED);
+    fake.reads[0]!.answer(listOf([], { id: "new list" }));
+    await settle();
+    expect(store.getState()).toMatchObject({ unsaved: 0, refusals: [{ text: "reis", reason: "unavailable" }] });
+  });
+
   test("whoever gives the ticks up hears no more of them", async () => {
     tick("reis");
     tick("mehl");
@@ -456,6 +489,26 @@ describe("reading again", () => {
     expect(states()).toEqual(["reis bought 200", "mehl bought 200"]);
     fake.sent[0]!.answer(applied(bought("reis"), bought("mehl")));
     await settle();
+  });
+
+  test("starts anew after a change that a reading under way does not know of", async () => {
+    const endDate = () => store.getState().list!.endDate;
+    store.read();
+    void store.refresh();
+    expect(fake.reads).toHaveLength(2);
+    fake.reads[0]!.answer(listOf([itemOf("reis")], { endDate: "2027-01-03" }));
+    await settle();
+    fake.reads[1]!.answer(listOf([itemOf("reis")], { endDate: "2027-01-05" }));
+    await settle();
+    expect(endDate()).toBe("2027-01-05");
+    // Also if the old answer is the last one.
+    store.read();
+    void store.refresh();
+    fake.reads[3]!.answer(listOf([itemOf("reis")], { endDate: "2027-01-06" }));
+    await settle();
+    fake.reads[2]!.answer(listOf([itemOf("reis")], { endDate: "2027-01-05" }));
+    await settle();
+    expect(endDate()).toBe("2027-01-06");
   });
 
   test("waits for ticks and for the last reading", async () => {

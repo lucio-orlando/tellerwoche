@@ -108,7 +108,7 @@ function Extend({ list: { uncovered }, isQuiet }: { list: ListView; isQuiet?: bo
   const store = useShoppingStore();
   const [state, run, isBusy] = useAction<FormState>(async (previous, form) => {
     const next = await changeRangeAction(previous, form);
-    if (!next.error) await store.read();
+    if (!next.error) await store.refresh();
     return next;
   }, {});
   const endDate = suggestedEnd(uncovered.map(({ date }) => date), uncovered[0]!.date);

@@ -57,7 +57,7 @@ function LastDay({ list, mealDays, onDone }: { list: ListView; mealDays: string[
   const [state, run, isBusy] = useAction<FormState>(async (previous, form) => {
     const next = await changeRangeAction(previous, form);
     if (next.error) return next;
-    await store.read();
+    await store.refresh();
     onDone();
     return next;
   }, {});
