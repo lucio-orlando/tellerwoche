@@ -3,6 +3,7 @@
 import { useMemo, useRef, useSyncExternalStore } from "react";
 import type { ListView } from "@/server/shopping";
 import { useI18n } from "@/i18n/client";
+import { useSections } from "../sections";
 import { AddItem } from "./add-item";
 import { ItemSheet } from "./item-sheet";
 import { LineGroup } from "./line-group";
@@ -32,6 +33,7 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
   const { t } = useI18n();
   const store = useShoppingStore();
   const rows = useMemo(() => rowsOf(list.items), [list.items]);
+  const sectionNames = new Map(useSections().map(({ section, name }) => [section, name]));
   const { layout, isMoving, hasEnded, rowOf, isLeaving } = useSteadyLayout(rows, list.hasEnded);
   const { opened } = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const field = useRef<HTMLInputElement>(null);
@@ -52,7 +54,7 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
           {hasEnded && <Ended list={list} />}
           {!hasEnded && isEverythingSettled && (layout.settled.length > 0 ? <AllDone list={list} rows={rows} /> : <NothingMissing list={list} />)}
-          {layout.open.map(({ key, ids }) => key !== "own" && <LineGroup key={key} title={t.sections[key]} ids={ids} {...lines} />)}
+          {layout.open.map(({ key, ids }) => key !== "own" && <LineGroup key={key} title={sectionNames.get(key) ?? t.sections[key]} ids={ids} {...lines} />)}
           <LineGroup title={t.shopping.own} ids={own?.ids ?? []} {...lines}>
             <AddItem ref={field} onAdd={store.add} />
           </LineGroup>

@@ -1,10 +1,10 @@
 import Link from "next/link";
+import { dateOf } from "@/domain/dates";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill, formatDate } from "@/i18n/format";
 import type { PantryChange, PantryDetails, Undo } from "@/server/pantry";
 import { Button } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
-import { dateOf } from "../plan/week-data";
 import { LoadingLine } from "./loading-line";
 import { amountText } from "./pantry-data";
 

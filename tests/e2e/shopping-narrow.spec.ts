@@ -13,8 +13,8 @@ const t = messages["de-CH"];
 const texts = t.shopping;
 const LARGE_AND_NARROW = { name: "a very small phone with text at 200 %", width: 320, height: 640, text: 200 };
 
-for (const { name, ...view } of [...VIEWS, LARGE_AND_NARROW]) {
-  test(`the shopping list can be used on ${name}`, async ({ page }) => {
+for (const view of [...VIEWS, LARGE_AND_NARROW]) {
+  test(`the shopping list can be used on ${view.name}`, async ({ page }) => {
     const { ctx } = await createKitchen().then(async (kitchen) => (await planShopping(kitchen), kitchen));
     await signIn({ page, t });
     await expect(page).toHaveURL("/");
