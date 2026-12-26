@@ -8,13 +8,12 @@ import { addDays, timeInZurich } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { createFood, savePortion, updateFoodPrefs } from "@/server/foods";
-import { setMealStatus } from "@/server/meal-status";
 import { checkAmount, getPantry, getPantryFood, searchPantry, undoChange } from "@/server/pantry";
 import { deleteMeal, saveMeal } from "@/server/plan";
 import { recordChange, setTracking } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
 import { addItem, itemsOn, newList, readList, setItem, shown } from "./list-helpers";
-import { grams, newDish, newHousehold, outcome, plan } from "./plan-helpers";
+import { grams, mark, newDish, newHousehold, outcome, plan } from "./plan-helpers";
 import { clock, gramsOf } from "./stock-helpers";
 
 const TODAY = "2026-12-30";
@@ -44,7 +43,7 @@ const buy = (amount: number) => recordChange(home, { reason: "bought", foodId: r
 const cook = async (amount: number, time = "13:00") => {
   const id = await plan(home, { date: TODAY, recipeId: await newDish(home, [grams(amount, rice)]), eaters: [home.personId], servingsToCook: 2 });
   clock(TODAY, time);
-  await setMealStatus(home, id, "cooked");
+  await mark(home, id, "cooked");
   return id;
 };
 const riceNow = () => getPantryFood(home, rice);
@@ -122,7 +121,7 @@ describe("the last changes of a food", () => {
   test("a meal that is deleted, and one that is over but not settled", async () => {
     await check(900);
     const id = await cook(200);
-    await deleteMeal(home, id, { version: 1, withLeftovers: false });
+    await deleteMeal(home, id, { version: 2, withLeftovers: false });
     await saveMeal(home, { type: "food", date: TODAY, slot: "abendessen", foodId: rice, gramsByPerson: { [home.personId]: 100 } });
     clock(TODAY, "21:30");
     const { changes, grams: left } = await riceNow();

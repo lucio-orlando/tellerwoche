@@ -1,9 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { todayInZurich } from "@/domain/dates";
 import { fill } from "@/i18n/format";
-import { setMealStatus } from "@/server/meal-status";
 import { saveMeal } from "@/server/plan";
 import { recordChange } from "@/server/stock";
+import { mark } from "../integration/plan-helpers";
 import { everywhere } from "./everywhere";
 import { signIn } from "./household";
 import { fillPantry, markRegulars } from "./pantry";
@@ -28,7 +28,7 @@ test("the stock and everything about a food look right", async ({ browser }) => 
   const recipes = await cookbook(kitchen.ctx);
   const dish = { type: "recipe", date: todayInZurich(), slot: "abendessen", eaters: [kitchen.anna], guests: 0 } as const;
   for (const [recipe, servingsToCook] of [["magronen", 4], ["dal", 8]] as const) {
-    await setMealStatus(kitchen.ctx, await saveMeal(kitchen.ctx, { ...dish, eaters: [kitchen.anna], recipeId: recipes[recipe], servingsToCook }), "cooked");
+    await mark(kitchen.ctx, await saveMeal(kitchen.ctx, { ...dish, eaters: [kitchen.anna], recipeId: recipes[recipe], servingsToCook }), "cooked");
   }
   await everywhere(browser, async (visit) => {
     const { page, t, check } = visit;
