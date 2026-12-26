@@ -1,6 +1,6 @@
 import { hash } from "@node-rs/argon2";
 import { randomUUID } from "node:crypto";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import { addDays, todayInZurich } from "@/domain/dates";
 import { messages } from "@/messages";
@@ -13,7 +13,7 @@ import { admin, member } from "./app";
 import { db } from "./db";
 import { createHousehold, signIn } from "./household";
 import { importRecipe, LEEK_PIE } from "./recipes";
-import { HIDDEN_GOALS } from "./server-log";
+import { HIDDEN_GOALS, SECRETS } from "./server-log";
 import { startList, tick, write } from "./shopping";
 
 // Asks for every page there is, as a document and as the data that Next.js loads when somebody follows a link.
@@ -21,10 +21,24 @@ import { startList, tick, write } from "./shopping";
 
 const t = messages.en;
 
+/** The names that a page reads from the query of its address. */
+function askedBy(file: string): string[] {
+  const code = readFileSync(`src/app/${file}`, "utf8");
+  const together = [...code.matchAll(/\{([^{}]*)\} = (?:\w+\.parse\()?await searchParams/g)].flatMap(([, names]) => names!.split(","));
+  const single = [...code.matchAll(/await searchParams\)+\.(\w+)/g)].map(([, name]) => name!);
+  const names = [...together, ...single].flatMap((name) => /\w+/.exec(name) ?? []);
+  if (code.includes("searchParams") && names.length === 0) throw new Error(`Nobody knows what ${file} reads from its address`);
+  return names;
+}
+
 /** Every page below src/app, without the folders that are only for sorting. */
-const PAGES = readdirSync("src/app", { recursive: true, encoding: "utf8" })
-  .filter((file) => /(^|\/)page\.tsx$/.test(file))
-  .map((file) => ({ isPublic: file.startsWith("(public)/"), path: `/${file}`.replaceAll(/\/\([^)]+\)/g, "").replace(/\/page\.tsx$/, "") || "/" }));
+const FILES = readdirSync("src/app", { recursive: true, encoding: "utf8" })
+  .filter((file) => /(^|\/)page\.tsx$/.test(file));
+const PAGES = FILES.map((file) => ({
+  isPublic: file.startsWith("(public)/"),
+  path: `/${file}`.replaceAll(/\/\([^)]+\)/g, "").replace(/\/page\.tsx$/, "") || "/",
+  asks: askedBy(file),
+}));
 const inside = PAGES.filter(({ isPublic }) => !isPublic).map(({ path }) => path);
 
 type Ids = { person: string; recipe: string; food: string; list: string };
@@ -81,7 +95,15 @@ async function ask(request: APIRequestContext, address: string) {
   const askFor = (headers: Record<string, string>) =>
     request.get(address, { maxRedirects: 0, headers: { "accept-language": "en", ...headers } });
   const [page, data] = [await askFor({}), await askFor({ rsc: "1" })];
-  return { status: page.status(), location: page.headers().location, sent: (await page.text()) + (await data.text()) };
+  const sent = (await page.text()) + (await data.text());
+  expect(SECRETS.filter((secret) => sent.includes(secret)), address).toEqual([]);
+  return { status: page.status(), location: page.headers().location, sent };
+}
+
+/** Fails if an answer holds these names or IDs, except for the ID that was asked for. */
+function expectNothing(address: string, sent: string, names: RegExp, ids: Ids) {
+  expect(names.exec(sent)?.[0], address).toBeUndefined();
+  expect(Object.values(ids).filter((id) => !address.includes(id) && sent.includes(id)), address).toEqual([]);
 }
 
 test("without a login, every page leads to the login and says nothing", async ({ request }) => {
@@ -106,14 +128,21 @@ test("no page shows anything of another household", async ({ page, browser }) =>
   for (const path of inside) {
     for (const address of addressesOf(path, foreign)) {
       const { status, sent } = await ask(page.request, address);
+      expectNothing(address, sent, new RegExp(WORD), foreign);
       if (path.includes("[")) {
         // Nor whether there is such a thing elsewhere: the answer is that for an ID that nobody has.
         expect(status, address).toBe((await ask(page.request, path.replace(/\[\w+\]/, randomUUID()))).status);
         expect(sent, address).toContain(t.notFound.title);
       }
-      expect(sent, address).not.toContain(WORD);
-      const found = Object.values(foreign).filter((id) => !address.includes(id) && sent.includes(id));
-      expect(found, address).toEqual([]);
+    }
+  }
+  // Nor with one of their IDs in the query, whatever it stands for there.
+  const asking = PAGES.filter(({ isPublic, asks }) => !isPublic && asks.length > 0);
+  expect(asking.length).toBeGreaterThan(5);
+  for (const { path, asks } of asking) {
+    for (const id of Object.values(foreign)) {
+      const address = `${path.replace(/\[\w+\]/, own.recipe)}?${new URLSearchParams(asks.map((name) => [name, id]))}`;
+      expectNothing(address, (await ask(page.request, address)).sent, new RegExp(WORD), foreign);
     }
   }
   // The same pages show it to those who live there.
@@ -121,6 +150,10 @@ test("no page shows anything of another household", async ({ page, browser }) =>
   await arrive(theirs, stranger);
   for (const path of ["/", "/einkauf", "/vorrat", "/rezepte", `/rezepte/${foreign.recipe}`, `/einkauf/frueher/${foreign.list}`]) {
     expect((await ask(theirs.request, path)).sent, path).toContain(WORD);
+  }
+  // Now that the first household has seen every page, nothing of it was kept for whoever comes next.
+  for (const address of inside.flatMap((path) => addressesOf(path, own))) {
+    expectNothing(address, (await ask(theirs.request, address)).sent, /Quitte|\b(Zuhause|Anna|Beat|Mia)\b/, own);
   }
   await theirs.context().close();
 });
