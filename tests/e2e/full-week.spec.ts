@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test as base, type Browser, expect, type Page } from "@playwright/test";
+import { test as base, type Browser, expect, type Page, type Request } from "@playwright/test";
 import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
 import { admin, member, SETUP_TOKEN } from "./app";
@@ -91,11 +91,13 @@ const test = base.extend<{ week: Week }, { film: string }>({
     { scope: "worker" },
   ],
   baseURL: WEEK_URL,
-  week: async ({}, use) => {
+  week: async ({ browser }, use) => {
     await emptyDatabase();
     await addFoods();
     const week = await startWeek(pages);
     await use(week);
+    // The app does not stop as long as a phone keeps a connection open.
+    await Promise.all(browser.contexts().map((phone) => phone.close()));
     await week.stop();
   },
 });
@@ -111,15 +113,24 @@ async function phoneOf(browser: Browser, locale: string, time: string) {
   await context.clock.install({ time });
   const page = await context.newPage();
   const problems: string[] = [];
-  const received: Promise<number[]>[] = [];
+  const received: Promise<(number | string)[]>[] = [];
+  /** How many pages the server had sent when something was asked for. */
+  const askedBy = new Map<Request, number>();
+  let sent = 0;
   page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
   page.on("pageerror", ({ message }) => problems.push(message));
+  page.on("request", (request) => askedBy.set(request, sent));
   page.on("response", (response) => {
+    const request = response.request();
+    if (request.isNavigationRequest()) askedBy.set(request, ++sent);
     // The scanner is no text, and the same for everybody.
-    if (!["document", "fetch"].includes(response.request().resourceType()) || response.url().endsWith(".wasm")) return;
-    received.push(response.text().then(goalsIn, () => []));
+    if (!["document", "fetch"].includes(request.resourceType()) || response.url().endsWith(".wasm")) return;
+    // Once another page has come, the browser throws away what the one before had asked for. And a page itself gives
+    // up what it does not need any more, such as suggestions as soon as a dish is chosen.
+    const isUnwanted = () => sent > askedBy.get(request)! || request.failure()?.errorText === "net::ERR_ABORTED";
+    received.push(response.text().then(goalsIn, () => (isUnwanted() ? [] : [`cannot be read: ${response.url()}`])));
   });
-  /** Goals of Beat that the server has sent to this phone. */
+  /** Goals of Beat that the server has sent to this phone, and answers of which nobody can say. */
   return { context, page, problems, goalsReceived: async () => [...new Set((await Promise.all(received)).flat())] };
 }
 
