@@ -643,6 +643,22 @@ describe("recipes", () => {
     await deleteMeal(home, id, { withLeftovers: false });
   });
 
+  test("another one for a dish also changes its leftovers, and whoever has one open is told", async () => {
+    const id = await planWithRest();
+    const rests = [await saveMeal(home, leftover(id, { [anna]: 1000 })), await saveMeal(home, leftover(id, { [beat]: 1000 }, SUNDAY))];
+    expect(await mealOf(home, id, TODAY)).toMatchObject({
+      leftovers: [{ mealId: rests[0], date: TOMORROW, slot: "mittagessen" }, { mealId: rests[1], date: SUNDAY, slot: "mittagessen" }],
+    });
+    const meal = { id, date: TODAY, eaters: [anna, beat], servingsToCook: 4 };
+    await plan(home, { ...meal, version: 1, slot: "snack", recipeId: dish });
+    expect(await mealOf(home, rests[0]!, TOMORROW)).toMatchObject({ version: 1 });
+    await plan(home, { ...meal, version: 2, recipeId: await newDish(home, [grams(100, rice)], { title: "Milchreis" }) });
+    for (const [i, date] of [TOMORROW, SUNDAY].entries()) {
+      expect(await mealOf(home, rests[i]!, date)).toMatchObject({ version: 2, title: "Milchreis" });
+    }
+    await expect(saveMeal(home, { ...leftover(id, { [anna]: 500 }), id: rests[0], version: 1 })).rejects.toThrow(ConflictError);
+  });
+
   test("one that loses its servings later never divides by nothing: the meal is not counted", async () => {
     const id = await planWithRest();
     await saveMeal(home, leftover(id, { [anna]: 100 }));

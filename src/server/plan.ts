@@ -13,7 +13,7 @@ import { visibleFood } from "./foods";
 import { idInput } from "./ids";
 import { versioned } from "./input";
 import { dayWithin, type Meal, type MealInput, mealInput } from "./meal-input";
-import { type Eater, lockEaters, splitAutomatic } from "./meal-shares";
+import { type Eater, lockEaters, raiseVersions, splitAutomatic } from "./meal-shares";
 import { listEveryone, type PersonView } from "./people";
 import { figuresOf, linesOf, loadMeals, type MealRow, type MealView, viewOf } from "./planned-meals";
 import type { Transaction } from "./session";
@@ -27,7 +27,10 @@ export class MealSettledError extends Error {
   }
 }
 
-/** Plans a meal, or changes one. Any member may do that for everybody. */
+/**
+ * Plans a meal, or changes one. Any member may do that for everybody. Another recipe also changes the
+ * leftovers that are planned of the dish, which `MealView.leftovers` lists.
+ */
 export async function saveMeal(ctx: MemberCtx, input: MealInput): Promise<string> {
   const meal = mealInput.parse(input);
   const based = versioned.parse(input);
@@ -43,6 +46,9 @@ export async function saveMeal(ctx: MemberCtx, input: MealInput): Promise<string
     if (people.length < personIds.length || !people.every(canEat)) throw new NotFoundError();
     const mealId = await writeMeal(tx, ctx, meal, await partsOf(tx, ctx, meal, { people, sources, stored }), stored);
     await splitAutomatic(tx, sources);
+    if (stored && meal.type === "recipe" && meal.recipeId !== stored.recipeId) {
+      await raiseVersions(tx, await lockLeftovers(tx, mealId));
+    }
     return mealId;
   });
 }
