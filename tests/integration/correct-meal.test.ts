@@ -376,7 +376,7 @@ describe("a past dish of two", () => {
     leave = () =>
       db.transaction(async (tx) => {
         await tx.update(person).set({ removedAt: new Date() }).where(eq(person.id, beat));
-        await leaveMeals(tx, home.householdId, beat);
+        await leaveMeals(tx, home, beat);
       });
     await goal(anna, 2000);
     await goal(beat, 1000);

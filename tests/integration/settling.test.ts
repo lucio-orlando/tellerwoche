@@ -156,7 +156,7 @@ describe("a day that is over", () => {
     await mark(home, early, "cooked");
     await db.transaction(async (tx) => {
       await tx.update(person).set({ removedAt: new Date() }).where(eq(person.id, beat));
-      await leaveMeals(tx, home.householdId, beat);
+      await leaveMeals(tx, home, beat);
     });
     expect([await kcalOf(TODAY, beat), await kcalOf(TOMORROW, beat)]).toEqual([expect.closeTo(570), expect.closeTo(570)]);
     expect(await gramsOf(home, rice)).toBe(600);
@@ -442,7 +442,7 @@ describe("going back", () => {
     for (const id of [both, tomorrow, alone, kept, past]) await mark(home, id, "cooked");
     await db.transaction(async (tx) => {
       await tx.update(person).set({ removedAt: new Date() }).where(eq(person.id, cleo));
-      await leaveMeals(tx, home.householdId, cleo);
+      await leaveMeals(tx, home, cleo);
     });
     expect(await sharesOf(both)).toEqual({ [anna]: 5000, [cleo]: 5000 });
     for (const id of [both, tomorrow, alone, kept, past]) await mark(home, id, "planned");
@@ -471,7 +471,7 @@ describe("going back", () => {
     for (const id of [both, divided, alone, past]) await mark(home, id, before);
     await db.transaction(async (tx) => {
       await tx.update(person).set({ removedAt: new Date() }).where(eq(person.id, cleo));
-      await leaveMeals(tx, home.householdId, cleo);
+      await leaveMeals(tx, home, cleo);
     });
     for (const id of [both, divided, past]) for (const status of after) await mark(home, id, status);
     await mark(home, alone, after[0]);

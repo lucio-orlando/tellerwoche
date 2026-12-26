@@ -6,6 +6,8 @@ import { keepLeftovers, withLeftoverShare } from "@/domain/meal";
 import { isOver } from "@/domain/planned";
 import { keepServings, type Portions, suggestShares, WHOLE } from "@/domain/portions";
 import { cookedFor, plannedServings } from "@/domain/to-cook";
+import type { MemberCtx } from "./ctx";
+import { markCooked } from "./meal-settling";
 import type { MealRow } from "./planned-meals";
 import type { Transaction } from "./session";
 
@@ -45,12 +47,17 @@ export async function splitAgain(tx: Transaction, householdId: string, personId:
 }
 
 /**
- * Takes a person out of all meals from today on. Dishes are split again, also those that were split by
+ * Takes a person out of all meals that are still to come. Dishes are split again, also those that were split by
  * hand, and less is cooked where there was one serving for everybody. A meal that was only for this person
- * goes, unless something of it was to be left over.
+ * goes, unless something of it was to be left over. What is over today counts as cooked from now on, as it does
+ * tomorrow anyway: it was eaten with them.
  */
-export async function leaveMeals(tx: Transaction, householdId: string, personId: string): Promise<void> {
-  await takeOut(tx, await lockMealsOf(tx, householdId, personId), eq(mealShare.personId, personId));
+export async function leaveMeals(tx: Transaction, ctx: MemberCtx, personId: string): Promise<void> {
+  const now = new Date();
+  const meals = (await lockMealsOf(tx, ctx.householdId, personId)).filter(isComing);
+  const { over = [], coming = [] } = Object.groupBy(meals, (meal) => (isOver(meal, now) ? "over" : "coming"));
+  await markCooked(tx, ctx, over.map(({ id }) => id), now);
+  await takeOut(tx, coming, eq(mealShare.personId, personId));
 }
 
 /**

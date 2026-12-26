@@ -922,7 +922,7 @@ describe("random changes", () => {
       const id = people[i]!;
       await db.transaction(async (tx) => {
         await tx.update(person).set({ removedAt: new Date() }).where(eq(person.id, id));
-        await leaveMeals(tx, home.householdId, id);
+        await leaveMeals(tx, home, id);
       });
       people[i] = await newPerson(home, "Neu", 1000 + upTo(2000));
     };

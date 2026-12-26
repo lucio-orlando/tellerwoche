@@ -246,10 +246,22 @@ describe("the plan without them", () => {
     expect(await storedMeal(rest)).toMatchObject({ version: 2 });
   });
 
-  test("what was cooked today stays as much once the meal is over", async () => {
+  test("what they ate today stays theirs, and nobody else gets another share of it", async () => {
+    await saveGoals(anna, anna.personId, { ...NO_GOALS, kcal: 1000 });
+    await saveGoals(beat, beat.personId, { ...NO_GOALS, kcal: 2500 });
+    await saveGoals(anna, mia, { ...NO_GOALS, kcal: 4000 });
     const id = await plan(anna, { date: TODAY, slot: "fruehstueck", recipeId: dish, eaters: everybody() });
+    const rest = await plan(anna, { date: TODAY, recipeId: dish, eaters: everybody() });
+    const shares = await sharesOf(id);
+    expect(shares[anna.personId]).toBeLessThan(1400);
+    // It is over, but still planned: a meal only counts as cooked once the day is.
+    await saveGoals(anna, anna.personId, { ...NO_GOALS, kcal: 2500 });
     await removePerson(anna, mia);
-    expect(await storedMeal(id)).toMatchObject({ servingsToCook: 3, leftoverShare: 3333 });
+    expect(await sharesOf(id)).toEqual(shares);
+    expect(await storedMeal(id)).toMatchObject({ status: "cooked", servingsToCook: 3, leftoverShare: 0 });
+    // Dinner is still to come.
+    expect(await sharesOf(rest)).toEqual({ [anna.personId]: 5000, [beat.personId]: 5000 });
+    expect((await mealOf(anna, id, TODAY)).eaters.map(({ personId }) => personId).sort()).toEqual(everybody().sort());
   });
 
   test("meals split by hand are split automatically again", async () => {

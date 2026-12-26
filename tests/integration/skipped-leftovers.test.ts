@@ -151,7 +151,7 @@ describe("a skipped leftover", () => {
     await mark(home, rest, "skipped");
     await db.transaction(async (tx) => {
       await tx.update(person).set({ removedAt: new Date() }).where(eq(person.id, cleo));
-      await leaveMeals(tx, home.householdId, cleo);
+      await leaveMeals(tx, home, cleo);
     });
     await saveMeal(home, leftover(2500, LATER));
     await mark(home, rest, "planned");
