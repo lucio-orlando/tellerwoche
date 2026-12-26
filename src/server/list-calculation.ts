@@ -3,6 +3,7 @@ import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { type Needs, wantedItems } from "@/domain/needs";
 import { type Item, mergeItems } from "@/domain/shopping-merge";
 import type { MemberCtx } from "./ctx";
+import { getFoods } from "./foods";
 import type { ListRow } from "./list-change";
 import { readNeeds } from "./needs";
 import type { Transaction } from "./session";
@@ -10,9 +11,11 @@ import type { Transaction } from "./session";
 /** Brings the open items of the active list in line with the plan and the stock. Only `changeList` calls it. */
 export async function recalculate(tx: Transaction, ctx: MemberCtx, list: ListRow): Promise<void> {
   const { needs, stocks, now } = await readNeeds(tx, ctx, list.endDate);
+  const foods = await getFoods(ctx, needs.foods.map(({ food }) => food.id), tx);
+  const portions = new Map([...foods.values()].map((food) => [food.id, food.portions]));
   const items = await tx.select().from(shoppingItem).where(eq(shoppingItem.listId, list.id));
   const settledEarlier = await settledLines(tx, ctx, list, needs);
-  const { create, update, remove } = mergeItems(items, wantedItems(needs, stocks), settledEarlier);
+  const { create, update, remove } = mergeItems(items, wantedItems(needs, stocks, portions), settledEarlier);
   const isOwn = eq(shoppingItem.householdId, ctx.householdId);
   if (remove.length > 0) await tx.delete(shoppingItem).where(and(isOwn, inArray(shoppingItem.id, remove)));
   if (create.length + update.length > 0) {

@@ -5,9 +5,10 @@ import { foodPref } from "@/db/schema/foods";
 import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { isNoticeable } from "@/domain/grams";
 import { needsOf, wantedItems } from "@/domain/needs";
+import { amountToBuy } from "@/domain/shop-amount";
 import { type Item, mergeItems } from "@/domain/shopping-merge";
 import type { MemberCtx } from "@/server/ctx";
-import { getFoods } from "@/server/foods";
+import { getFoods, getPortions } from "@/server/foods";
 import { getPlannedLines } from "@/server/plan";
 import { createList, getActiveList } from "@/server/shopping";
 import { applyItemOp, type ItemOp } from "@/server/shopping-ops";
@@ -33,8 +34,11 @@ const apply = async (ctx: MemberCtx, op: ItemOp) => {
   const answer = await applyItemOp(ctx, op);
   return answer.result === "rejected" ? `rejected: ${answer.reason}` : answer.result;
 };
-const gramsShown = async (ctx: MemberCtx, id: string) =>
-  (await db.select().from(shoppingItem).where(and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, id))))[0]?.grams ?? null;
+const gramsShown = async (ctx: MemberCtx, id: string) => {
+  const [item] = await db.select().from(shoppingItem).where(and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, id)));
+  if (item?.state !== "needed" || item.foodId === null || item.grams === null) return item?.grams ?? null;
+  return amountToBuy(item.grams, await getPortions(ctx, item.foodId));
+};
 /** Without `grams`, it is what a screen shows that is up to date. */
 export const setItem = async (
   ctx: MemberCtx,
@@ -77,8 +81,9 @@ async function fromNothing(ctx: MemberCtx, list: { endDate: string }) {
   });
   const needs = needsOf(planned, regular, { endDate: list.endDate, now });
   const stocks = await stocksOf(db, ctx, needs.foods.map(({ food }) => food), planned, now);
+  const portions = new Map([...(await getFoods(ctx, needs.foods.map(({ food }) => food.id))).values()].map((food) => [food.id, food.portions]));
   const settled = await db.select().from(shoppingItem).where(and(eq(shoppingItem.householdId, ctx.householdId), ne(shoppingItem.state, "needed")));
-  return mergeItems([], wantedItems(needs, stocks), settled).create;
+  return mergeItems([], wantedItems(needs, stocks, portions), settled).create;
 }
 
 const known = ({ foodId, text, section, mealIds }: Pick<Item, "foodId" | "text" | "section" | "mealIds">) =>

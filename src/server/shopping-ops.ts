@@ -2,10 +2,11 @@ import { and, asc, eq, gt, isNull, lt, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { ITEM_STATES, REOPENED, shoppingItem, shoppingList, shoppingOp } from "@/db/schema/shopping";
 import { sumGrams } from "@/domain/grams";
+import { amountToBuy } from "@/domain/shop-amount";
 import { knownGrams } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
 import { ConflictError } from "./errors";
-import { lockFoods } from "./foods";
+import { getFoods, lockFoods } from "./foods";
 import { idInput } from "./ids";
 import { oneLine } from "./input";
 import { changeList, findActiveList, type ListRow } from "./list-change";
@@ -47,7 +48,9 @@ type Op = z.infer<typeof opInput>;
  *
  * `itemIds` are all items of one row, see `ListItem`, of which only a food has an amount. `grams` is what was
  * bought, or found at home beside the known stock: the amount that the person saw, or has entered for a
- * larger package. It is null for an item without an amount, and says nothing for "needed".
+ * larger package. It is null for an item without an amount, and says nothing for "needed". If it is null for
+ * an item that has one, the amount on the list counts, see `amountToBuy`. Both that and the same amount in the
+ * request come from the app, and nobody has said them.
  */
 export type ItemOp = z.input<typeof opInput>;
 
@@ -162,7 +165,7 @@ async function meantBy(
   // Whoever asks cannot tell whether it was never there, or belongs to others.
   if (!item) return "gone";
   if (item.state !== "needed") {
-    const isOtherAmount = item.state === state && item.grams !== null && item.grams !== grams;
+    const isOtherAmount = item.state === state && item.grams !== null && grams !== null && item.grams !== grams;
     return isOtherAmount ? "already_settled" : item;
   }
   if (item.listId === active.id) return item;
@@ -211,7 +214,7 @@ type Tick = { state: "bought" | "have"; grams: number | null; now: Date };
 async function tick(tx: Transaction, ctx: MemberCtx, item: ItemRow, { state, grams, now }: Tick) {
   if (item.state === state) return;
   if (item.stockChangeId) await voidChange(ctx, item.stockChangeId, tx);
-  const booked = item.foodId ? await book(tx, ctx, item.foodId, state, grams) : NOTHING_BOOKED;
+  const booked = item.foodId ? await book(tx, ctx, item.foodId, state, grams ?? (await amountOnList(tx, ctx, item))) : NOTHING_BOOKED;
   await tx.update(shoppingItem).set({ state, ...booked, settledBy: ctx.personId, settledAt: now }).where(ownItem(ctx, item.id));
 }
 
@@ -224,6 +227,12 @@ async function untick(tx: Transaction, ctx: MemberCtx, active: ListRow, item: It
     .update(shoppingItem)
     .set({ ...REOPENED, listId: isMoving ? active.id : item.listId })
     .where(ownItem(ctx, item.id));
+}
+
+/** As the list shows it. */
+async function amountOnList(tx: Transaction, ctx: MemberCtx, { foodId, grams }: ItemRow): Promise<number | null> {
+  if (foodId === null || grams === null) return null;
+  return amountToBuy(grams, (await getFoods(ctx, [foodId], tx)).get(foodId)!.portions);
 }
 
 type Booked = Pick<ItemRow, "grams" | "stockChangeId">;

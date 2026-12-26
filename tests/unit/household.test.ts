@@ -228,7 +228,7 @@ class Household {
 
   #recalculate(): void {
     const stocks = new Map(FOODS.map(({ id }) => [id, this.#stockOf(id)]));
-    const { create, update, remove } = mergeItems(this.#items, wantedItems(this.#needs(), stocks), []);
+    const { create, update, remove } = mergeItems(this.#items, wantedItems(this.#needs(), stocks, new Map()), []);
     this.#items = this.#items
       .filter(({ id }) => !remove.includes(id))
       .map((item) => update.find(({ id }) => id === item.id) ?? item)

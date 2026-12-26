@@ -5,7 +5,7 @@ import { db } from "@/db/client";
 import { household } from "@/db/schema/people";
 import { addDays, todayInZurich } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
-import { createFood } from "@/server/foods";
+import { createFood, savePortion } from "@/server/foods";
 import { getActiveList } from "@/server/shopping";
 import { applyItemOp } from "@/server/shopping-ops";
 import { seeded } from "../unit/seeded";
@@ -57,6 +57,7 @@ test.each(Array.from({ length: 6 }, (_, seed) => seed + 1))("two phones with wea
   const beat = { ...anna, personId: await newPerson(anna, "Beat") };
   const per100g = { kcal: 350, protein: 7, fat: 1, carbs: 78 };
   const foods = await Promise.all(["Reis", "Mehl", "Zucker", "Linsen"].map((name) => createFood(anna, { name, section: "vorrat", per100g })));
+  await savePortion(anna, foods[0]!, "stueck", 130);
   /** So much that something is always missing, as what nobody needs any more cannot be ticked. */
   const meal = async () => {
     const recipeId = await newDish(anna, foods.map((id) => grams(20_000 + upTo(900), id)));

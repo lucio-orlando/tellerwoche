@@ -20,12 +20,18 @@ describe("larger packages than what is needed", () => {
   test("are whole pieces of what is counted", () => {
     const onion = [{ unit: "stueck", grams: 110 }] as const;
     expect(packageSizes(220, onion)).toEqual([330, 440, 550]);
-    expect(packageSizes(130, onion)).toEqual([220, 330, 440]);
-    expect(packageSizes(205, onion)).toEqual([330, 440, 550]);
+    expect(packageSizes(110, onion)).toEqual([220, 330, 440]);
+    expect(packageSizes(2200, onion)).toEqual([2310, 2420, 2530]);
   });
 
-  test("are more than a whole piece that was rounded down", () => {
-    expect(packageSizes(329.9, [{ unit: "stueck", grams: 110 }])).toEqual([440, 550, 660]);
+  test("are packs with a whole number of pieces, and else pieces", () => {
+    const eggs = (pack: number) => [{ unit: "stueck", grams: 55 }, { unit: "packung", grams: pack }] as const;
+    expect(packageSizes(3 * 55, eggs(330))).toEqual([6 * 55, 12 * 55, 18 * 55]);
+    expect(packageSizes(6 * 55, eggs(330))).toEqual([12 * 55, 18 * 55, 24 * 55]);
+    // Somebody has weighed the pack.
+    expect(packageSizes(3 * 55, eggs(325))).toEqual([6 * 55, 12 * 55, 18 * 55]);
+    expect(packageSizes(3 * 55, eggs(300))).toEqual([4 * 55, 5 * 55, 6 * 55]);
+    expect(packageSizes(3 * 55, eggs(5))).toEqual([4 * 55, 5 * 55, 6 * 55]);
   });
 
   test("ignore a weight of nothing", () => {

@@ -1,0 +1,31 @@
+import { sumGrams } from "./grams";
+import type { Portion } from "./units";
+
+/** No two pieces weigh the same, so nobody misses this share of one, and nobody buys another one for it. */
+export const SPARE = 0.15;
+
+const isSpare = (pieces: number) => sumGrams([pieces, -SPARE]) < 0;
+
+export const pieceWeight = (portions: readonly Portion[]): number | null =>
+  portions.find(({ unit, grams }) => unit === "stueck" && grams > 0)?.grams ?? null;
+
+/**
+ * What somebody buys who needs so much, in grams. Nobody can buy half a leek, so a food that is counted in
+ * pieces comes in whole ones, and at least in one. The list shows this amount, and a tick books it.
+ */
+export function amountToBuy(needed: number, portions: readonly Portion[]): number {
+  const piece = pieceWeight(portions);
+  if (piece === null) return needed;
+  const whole = Math.floor(needed / piece);
+  const pieces = isSpare(needed / piece - whole) ? whole : whole + 1;
+  return sumGrams([Math.max(1, pieces) * piece]);
+}
+
+/**
+ * Whether what is there will do, although a bit is missing: two leeks for a recipe with 2.1. Of less than a
+ * whole piece in all, every bit counts, or a recipe with a tenth of a cabbage would get none.
+ */
+export function isEnough({ missing, needed }: { missing: number; needed: number }, portions: readonly Portion[]): boolean {
+  const piece = pieceWeight(portions);
+  return piece !== null && needed >= piece && isSpare(missing / piece);
+}

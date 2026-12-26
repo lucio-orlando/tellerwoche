@@ -11,6 +11,7 @@ import { SECTIONS } from "@/domain/food";
 import { isPossibleEnd } from "@/domain/list-days";
 import { type Slot, SLOTS } from "@/domain/meal";
 import { isOver } from "@/domain/planned";
+import { amountToBuy } from "@/domain/shop-amount";
 import type { Item } from "@/domain/shopping-merge";
 import type { Stock } from "@/domain/stock";
 import type { Portion } from "@/domain/units";
@@ -24,7 +25,10 @@ import type { Reader, Transaction } from "./session";
 import { stocksAt } from "./stock";
 import { lockList } from "./user-lock";
 
-/** `grams` is exact. Round it only to show it, with `displayAmount` and `portions`. */
+/**
+ * `grams` is what to buy of an open item, see `amountToBuy`, and what was booked of a settled one. Round it only
+ * to show it, with `displayAmount` and `portions`.
+ */
 export type ListItem = Omit<Item, "stockChangeId"> & {
   /**
    * Items with the same `row` are shown as one, with the meals of all, and ticked in one request. These are
@@ -158,14 +162,17 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, { id: listId, closedAt }:
   const stocks = closedAt ? new Map<string, Stock>() : await stocksAt(reader, ctx, [...foods.values()], new Date());
   const settledFoods = new Set(rows.flatMap(({ item }) => (item.state === "needed" ? [] : item.foodId)));
   return rows
-    .map(({ item: { id, foodId, text, grams, section, state, origin, mealIds, settledAt }, by }): ListItem => ({
-      id, foodId, text, grams, section, state, origin, mealIds,
-      row: foodId === null && origin === "plan" ? JSON.stringify([text, section, state, by, settledAt]) : id,
-      portions: foods.get(foodId ?? "")?.portions ?? [],
-      atHome: atHomeOf(stocks.get(foodId ?? "")),
-      isExtra: state === "needed" && foodId !== null && settledFoods.has(foodId),
-      settled: settledAt && { by, at: settledAt.toISOString() },
-    }))
+    .map(({ item: { id, foodId, text, grams, section, state, origin, mealIds, settledAt }, by }): ListItem => {
+      const portions = foods.get(foodId ?? "")?.portions ?? [];
+      return {
+        id, foodId, text, section, state, origin, mealIds, portions,
+        grams: state === "needed" && grams !== null ? amountToBuy(grams, portions) : grams,
+        row: foodId === null && origin === "plan" ? JSON.stringify([text, section, state, by, settledAt]) : id,
+        atHome: atHomeOf(stocks.get(foodId ?? "")),
+        isExtra: state === "needed" && foodId !== null && settledFoods.has(foodId),
+        settled: settledAt && { by, at: settledAt.toISOString() },
+      };
+    })
     .sort(inShopOrder);
 }
 

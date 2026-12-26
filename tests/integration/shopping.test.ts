@@ -140,15 +140,16 @@ describe("what is on the list", () => {
     expect(await readList(home)).toEqual(["Reis 500"]);
     await savePortion(home, rice, "stueck", 80);
     expect(await readList(home)).toEqual(["Reis 80"]);
-    await savePortion(home, rice, "packung", 900);
-    expect(await readList(home)).toEqual(["Reis 900"]);
+    // In whole pieces
+    await savePortion(home, rice, "packung", 880);
+    expect(await readList(home)).toEqual(["Reis 880"]);
     await recordChange(home, { reason: "scan", foodId: rice, grams: 400 });
-    const scan = await recordChange(home, { reason: "scan", foodId: rice, grams: 750 });
+    const scan = await recordChange(home, { reason: "scan", foodId: rice, grams: 720 });
     expect(await readList(home)).toEqual([]);
     // A ticked purchase can be a small rest, so it says nothing about the package.
     await recordChange(home, { reason: "bought", foodId: rice, grams: 30 });
     await check(rice, 0);
-    expect(await readList(home)).toEqual(["Reis 750"]);
+    expect(await readList(home)).toEqual(["Reis 720"]);
     await voidChange(home, scan);
     expect(await readList(home)).toEqual(["Reis 400"]);
   });
@@ -174,7 +175,7 @@ describe("what is on the list", () => {
     await cook([grams(5, rice), grams(5, chicken), grams(5, milk)]);
     await start();
     await addItem(home, (await shown(home)).id, "Kerzen");
-    expect(await readList(home)).toEqual(["Güggeli 5", "Milch", "Reis 5", "Kerzen"]);
+    expect(await readList(home)).toEqual(["Güggeli 1200", "Milch", "Reis 5", "Kerzen"]);
     expect((await shown(home)).items[0]!.portions).toEqual([{ unit: "stueck", grams: 1200 }]);
     await eat(chicken, 5, day(2));
     expect((await shown(home)).meals.map(({ title }) => title)).toEqual(["Reispfanne", "Güggeli"]);
@@ -320,7 +321,7 @@ describe("ticking", () => {
     // Somebody else has bought it already, so another amount is no second purchase, and the answer says so.
     const before = await itemsOn((await shown(home)).id);
     const opId = crypto.randomUUID();
-    for (const other of [700, null]) expect(await setItem(home, id, "bought", { grams: other, opId })).toBe("rejected: already_settled");
+    expect(await setItem(home, id, "bought", { grams: 700, opId })).toBe("rejected: already_settled");
     expect(await itemsOn((await shown(home)).id)).toEqual(before);
     expect(await setItem(home, id, "bought", { grams, opId })).toBe("applied");
     expect(await setItem(home, id, "bought", { grams: 700, opId })).toBe("duplicate");
@@ -358,7 +359,7 @@ describe("ticking", () => {
     const listId = (await shown(home)).id;
     const before = await itemsOn(listId);
     for (const state of ["bought", "have"] as const) {
-      for (const grams of [0, -5, 10_000_001, 1e300, NaN, Infinity, null]) {
+      for (const grams of [0, -5, 10_000_001, 1e300, NaN, Infinity]) {
         expect(await setItem(home, id, state, { grams }), `${state} ${grams}`).toBe("rejected: grams");
       }
     }
@@ -478,12 +479,100 @@ describe("ticking", () => {
     // On the screen, it has no amount yet.
     const old = await idOf("Milch");
     await setTracking(home, milk, "amount");
-    const before = await ledgerOf(home);
-    for (const state of ["bought", "have"] as const) {
-      expect(await setItem(home, old, state, { grams: null })).toBe("rejected: grams");
-    }
-    expect(await ledgerOf(home)).toEqual(before);
+    const { grams: needed } = (await shown(home)).items.find(({ id }) => id === old)!;
+    expect(await setItem(home, old, "bought", { grams: null })).toBe("applied");
+    expect(await gramsOf(home, milk)).toBe(needed);
     await expectRight(home);
+  });
+});
+
+describe("food that is counted in pieces", () => {
+  let leek: string;
+  beforeEach(async () => {
+    leek = await createFood(home, { name: "Lauch", section: "gemuese_fruechte", per100g: { kcal: 30, protein: 2, fat: 0, carbs: 5 } });
+    await savePortion(home, leek, "stueck", 100);
+  });
+
+  test("is on the list in whole pieces, and a tick books these", async () => {
+    await eat(leek, 250);
+    await start();
+    expect(await readList(home)).toEqual(["Lauch 300"]);
+    await tick("Lauch");
+    expect(await readList(home)).toEqual(["Lauch 300 bought"]);
+    expect(await gramsOf(home, leek)).toBe(300);
+    await setItem(home, await idOf("Lauch", "bought"), "needed");
+    expect(await readList(home)).toEqual(["Lauch 300"]);
+    expect(await gramsOf(home, leek)).toBe(0);
+    await expectRight(home);
+  });
+
+  test("comes to no second piece for the bit that is missing after the tick", async () => {
+    await eat(leek, 210);
+    await start();
+    expect(await readList(home)).toEqual(["Lauch 200"]);
+    await tick("Lauch");
+    expect(await readList(home)).toEqual(["Lauch 200 bought"]);
+    await expectRight(home);
+    // Nor does the next list ask for it.
+    await start();
+    expect(await readList(home)).toEqual([]);
+  });
+
+  test("comes to one piece if a recipe needs a tenth of it", async () => {
+    await eat(leek, 10);
+    await start();
+    expect(await readList(home)).toEqual(["Lauch 100"]);
+    await tick("Lauch");
+    expect(await readList(home)).toEqual(["Lauch 100 bought"]);
+  });
+
+  test("is added up over all meals first, and rounded once", async () => {
+    await eat(leek, 50);
+    await eat(leek, 50, day(2));
+    await eat(leek, 105, day(3));
+    await start();
+    expect(await readList(home)).toEqual(["Lauch 200"]);
+  });
+
+  test("that is needed again uses up what was left of the last piece", async () => {
+    await eat(leek, 250);
+    await start();
+    await tick("Lauch");
+    await eat(leek, 50, day(2));
+    expect(await readList(home)).toEqual(["Lauch 300 bought"]);
+    await eat(leek, 40, day(3));
+    expect((await readList(home)).toSorted()).toEqual(["Lauch 100", "Lauch 300 bought"]);
+    await expectRight(home);
+  });
+
+  test("keeps the amount that a person says, to the gram", async () => {
+    await eat(leek, 250);
+    await start();
+    await setItem(home, await idOf("Lauch"), "bought", { grams: 180 });
+    expect((await readList(home)).toSorted()).toEqual(["Lauch 100", "Lauch 180 bought"]);
+    expect(await gramsOf(home, leek)).toBe(180);
+  });
+
+  test.each(["bought", "have"] as const)("is %s in the amount on the list if a request names none", async (state) => {
+    await eat(leek, 250);
+    await start();
+    const id = await idOf("Lauch");
+    expect(await setItem(home, id, state, { grams: null })).toBe("applied");
+    expect(await gramsOf(home, leek)).toBe(300);
+    // Another phone says the same, with or without the amount.
+    expect(await setItem(home, id, state, { grams: null })).toBe("applied");
+    expect(await setItem(home, id, state, { grams: 300 })).toBe("applied");
+    expect(await gramsOf(home, leek)).toBe(300);
+  });
+
+  test("is booked in the amount of the active list if an old phone names none", async () => {
+    await eat(leek, 250);
+    await start();
+    const old = await idOf("Lauch");
+    await start();
+    await eat(leek, 100, day(2));
+    expect(await setItem(home, old, "bought", { grams: null })).toBe("applied");
+    expect(await readList(home)).toEqual(["Lauch 400 bought"]);
   });
 });
 

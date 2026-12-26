@@ -3,6 +3,7 @@ import { needsOf, type RegularFood, toBuy, wantedItems } from "@/domain/needs";
 import type { ListedFood, PlannedLine } from "@/domain/planned";
 import { type Item, mergeItems } from "@/domain/shopping-merge";
 import { currentStock, type Stock, type StockChange } from "@/domain/stock";
+import type { Portion } from "@/domain/units";
 import { seeded } from "./seeded";
 
 const RICE: ListedFood = { id: "rice", name: "Reis", section: "vorrat", tracking: "amount" };
@@ -19,8 +20,8 @@ const planned = (given: Partial<PlannedLine> = {}): PlannedLine => ({
 const stock = (given: Partial<Stock> = {}): Stock => ({
   grams: 0, state: null, confirmedAt: NOW, doubtful: false, ...given,
 });
-const wantedFor = (lines: PlannedLine[], stocks: Record<string, Stock> = {}, regular: RegularFood[] = []) =>
-  wantedItems(needsOf(lines, regular, UNTIL), new Map(Object.entries(stocks)));
+const wantedFor = (lines: PlannedLine[], stocks: Record<string, Stock> = {}, regular: RegularFood[] = [], portions: Portion[] = []) =>
+  wantedItems(needsOf(lines, regular, UNTIL), new Map(Object.entries(stocks)), new Map([["rice", portions]]));
 
 test.each([
   [500, 200, false, 300],
@@ -139,6 +140,16 @@ describe("wantedItems", () => {
     const lines = [planned({ food: MILK })];
     expect(wantedFor(lines, stocks)).toEqual(ifPlanned ? [{ ...milk[0], mealIds: ["m1"] }] : []);
     expect(wantedFor([], stocks, [REGULAR_MILK])).toEqual(ifRegular ? [{ ...milk[0], mealIds: [] }] : []);
+  });
+
+  test("leaves out a bit of a piece that is missing, unless less than a whole one is needed", () => {
+    const missing = (needed: number, there: number) =>
+      wantedFor([planned({ grams: needed })], { rice: stock({ grams: there }) }, [], [{ unit: "stueck", grams: 100 }]).map(({ grams }) => grams);
+    expect(missing(210, 0)).toEqual([210]);
+    expect(missing(210, 200)).toEqual([]);
+    expect(missing(250, 200)).toEqual([50]);
+    expect(missing(10, 0)).toEqual([10]);
+    expect(missing(60, 50)).toEqual([10]);
   });
 
   test("lists the usual amount of a regular food that is used up", () => {
