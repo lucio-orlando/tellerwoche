@@ -71,8 +71,6 @@ test("cooking looks right", async ({ browser }) => {
     await check("cook-list");
     await page.getByRole("dialog").getByRole("button", { name: t.cooking.dishUp }).click();
     await isAt(page, t.cooking.dishUp);
-    // The page gets the meal again here, and its title is gone for an instant while it does.
-    await page.waitForLoadState("networkidle");
     await check("cook-end-servings");
     await page.getByLabel(t.cooking.weight).fill("2350");
     await page.getByLabel(t.cooking.pot).fill("3000");

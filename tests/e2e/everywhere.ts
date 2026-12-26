@@ -44,7 +44,8 @@ export async function everywhere(browser: Browser, visit: (visit: Visit) => Prom
           await expect(page, where).toHaveTitle(/Tellerwoche/);
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           expect(overflow, `${where}: scrolls sideways`).toBeLessThanOrEqual(0);
-          const { violations } = await new AxeBuilder({ page }).analyze();
+          // The title has been looked at above, with patience: while a page comes again, it is gone for an instant.
+          const { violations } = await new AxeBuilder({ page }).disableRules(["document-title"]).analyze();
           const problems = violations.flatMap(({ id, nodes }) => nodes.map(({ html }) => `${id}: ${html}`));
           expect(problems, where).toEqual([]);
           expect(foreign, `${where}: asks another host`).toEqual([]);
