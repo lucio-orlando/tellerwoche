@@ -127,8 +127,9 @@ set -eu
 dns=192.168.1.1       # the DNS server in the home network, often the router
 public=203.0.113.7    # the public address of the router
 proxy=                # the address of the proxy, only if it is another machine
-lan=eth0              # the network card to the home network
 port=3000             # APP_PORT
+# The network card to the home network: the one with the default route.
+lan=$(ip route show default | awk '{ print $5; exit }')
 
 bridge=br-$(docker network inspect -f '{{slice .Id 0 12}}' tellerwoche_default)
 iptables -N TELLERWOCHE 2>/dev/null || iptables -F TELLERWOCHE
@@ -173,7 +174,7 @@ docker compose exec app node -e "fetch('https://example.com').then((r) => consol
 
 With a proxy on another machine, also check from a third device that `curl http://<server>:3000` gets no answer.
 
-Run the script again after `docker compose down`, and whenever the public address changes. The rules do not cover services on the Docker host itself, nor the way through a proxy's network that the app has joined.
+After `docker compose down`, the next `docker compose up -d` creates a new network, for which the script has to run again. So it does whenever the public address changes. The rules do not cover services on the Docker host itself, nor the way through a proxy's network that the app has joined.
 
 ## Updating
 
@@ -182,7 +183,7 @@ git pull
 docker compose up -d --build
 ```
 
-If the update changes the database, `prepare` makes a backup first. Without a good backup, nothing is changed and the app does not start; `docker compose logs prepare` has the reason. The same happens if the change itself fails: the database stays as it was.
+If the update changes the database, `prepare` makes a backup first. Without a good backup, nothing is changed and the app does not start; `docker compose logs prepare` has the reason. The same happens if the change itself fails: the database stays as it was. A restart does not get around this: the app checks before each start that its database is up to date.
 
 From time to time, also get security updates for the parts underneath:
 
