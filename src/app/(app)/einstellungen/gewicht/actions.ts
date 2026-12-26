@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { afterConflict } from "@/forms/after-conflict";
 import { answer, type FormState, text } from "@/forms/form-state";
-import { type MemberCtx, requireMember } from "@/server/ctx";
+import { type MemberCtx, memberOfPage } from "@/server/ctx";
 import { deleteAllWeights, setWeight } from "@/server/weights";
 
 /** `before` is what stood there until now, or null if there was nothing. */
@@ -15,24 +15,22 @@ const gramsIn = (field: string) => (field === NONE ? null : Number(field));
 
 /** Sends `day` and `weight`, in grams or "none", and to take a change back also `seen`, see `setWeight`. */
 export async function setWeightAction(_previous: WeightState, form: FormData): Promise<WeightState> {
-  const change = { day: text(form, "day"), weight: gramsIn(text(form, "weight")), seen: form.has("seen") ? gramsIn(text(form, "seen")) : undefined };
-  return afterConflict(await asPersonOfPage<WeightState>(form, async (ctx) => ({ before: await setWeight(ctx, change) })));
+  const wanted = { day: text(form, "day"), weight: gramsIn(text(form, "weight")), seen: form.has("seen") ? gramsIn(text(form, "seen")) : undefined };
+  return afterConflict(await change<WeightState>(form, async (ctx) => ({ before: await setWeight(ctx, wanted) })));
 }
 
 export async function deleteAllWeightsAction(_previous: FormState, form: FormData): Promise<FormState> {
-  return asPersonOfPage(form, async (ctx) => {
+  return change(form, async (ctx) => {
     await deleteAllWeights(ctx);
     return { success: "weightsDeleted" };
   });
 }
 
-/**
- * Every form sends for whom its page was made, as `person`. Somebody else can have signed in since, in another
- * tab, and would find the weight among their own.
- */
-async function asPersonOfPage<S extends FormState>(form: FormData, work: (ctx: MemberCtx) => Promise<S>): Promise<S | FormState> {
-  const ctx = await requireMember();
-  if (ctx.personId !== text(form, "person")) return { error: "otherPerson" };
+/** Every form sends the person of the page as `person`. Somebody else would find the weight among their own. */
+async function change<S extends FormState>(form: FormData, work: (ctx: MemberCtx) => Promise<S>): Promise<S | FormState> {
+  const ctx = await memberOfPage(text(form, "person"));
+  // Not to the login at once, or what is typed would be gone.
+  if (typeof ctx === "string") return { error: ctx };
   return answer<S>(async () => {
     const state = await work(ctx);
     refresh();
