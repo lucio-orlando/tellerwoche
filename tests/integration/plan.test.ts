@@ -548,6 +548,17 @@ describe("two people at once", () => {
     }
   });
 
+  test("a past dish keeps its shares when it moves, until it is planned for today again", async () => {
+    const meal = { recipeId: dish, eaters: [anna, beat] };
+    const id = await plan(home, { ...meal, date: YESTERDAY });
+    await setGoal(anna, 1000);
+    await setGoal(beat, 3000);
+    await plan(home, { ...meal, id, version: 1, date: addDays(YESTERDAY, -1) });
+    expect(await sharesOf(id)).toEqual({ [anna]: 5000, [beat]: 5000 });
+    await plan(home, { ...meal, id, version: 2, date: TODAY });
+    expect(await sharesOf(id)).toEqual({ [anna]: 2500, [beat]: 7500 });
+  });
+
   test("two goals that change at once both count", async () => {
     const id = await plan(home, { date: TODAY, recipeId: dish, eaters: [anna, beat] });
     let results: Promise<unknown>[] = [];

@@ -1,6 +1,7 @@
 import { and, eq, ne, sql } from "drizzle-orm";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
+import { todayInZurich } from "@/domain/dates";
 import { keepLeftovers } from "@/domain/meal";
 import { leftoverAvailable, type Portions, suggestShares } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
@@ -83,7 +84,10 @@ export async function planRecipe(
   const { taken, firstDate } = stored ? await leftoversOf(tx, stored.id) : NO_LEFTOVERS;
   if (firstDate && firstDate < date) throw new LeftoverTooEarlyError();
 
-  const portions = manualShares ?? suggestShares(table);
+  const today = todayInZurich();
+  // Goals may have changed since, but not what everybody ate.
+  const isEaten = isUnchanged && stored.date < today && date < today;
+  const portions = manualShares ?? (isEaten ? portionsOf(stored) : suggestShares(table));
   const lacking = taken - portions.leftoverShare;
   if (lacking > 0 && !givesWay(lacking, table, stored)) throw new NotEnoughLeftError(portions.leftoverShare, taken);
   const { shares, guestShare, leftoverShare } = keepLeftovers(portions, taken);

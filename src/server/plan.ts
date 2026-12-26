@@ -38,7 +38,9 @@ export async function saveMeal(ctx: MemberCtx, input: MealInput): Promise<string
     // Also the dish that the leftover was from: more is left of that one now.
     const sources = meal.type === "leftover" ? await lockDishes(tx, ctx, either(hasId(meal.sourceMealId), based.id)) : [];
     const stored = based.id ? await lockStored(tx, ctx, based, meal.type === "leftover") : undefined;
-    if (people.length < personIds.length || people.some(({ isRemoved }) => isRemoved)) throw new NotFoundError();
+    const ateBefore = new Set(stored?.eaters.map(({ personId }) => personId));
+    const canEat = ({ personId, isRemoved }: { personId: string; isRemoved: boolean }) => !isRemoved || ateBefore.has(personId);
+    if (people.length < personIds.length || !people.every(canEat)) throw new NotFoundError();
     const mealId = await writeMeal(tx, ctx, meal, await partsOf(tx, ctx, meal, { people, sources, stored }), stored);
     await splitAutomatic(tx, sources);
     return mealId;

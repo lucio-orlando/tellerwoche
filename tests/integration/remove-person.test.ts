@@ -298,6 +298,25 @@ describe("the plan without them", () => {
     expect(await mealOf(anna, id, TODAY)).toMatchObject({ leftoverShare: 5000, leftoverTaken: 0, leftovers: [] });
   });
 
+  test("a past meal can still be changed with them, but nobody removed can be added", async () => {
+    const day = { date: YESTERDAY, slot: "snack" as const };
+    await saveGoals(anna, mia, { ...NO_GOALS, kcal: 1000 });
+    const id = await plan(anna, { date: YESTERDAY, recipeId: dish, eaters: [anna.personId, mia], servingsToCook: 4 });
+    const other = await plan(anna, { date: YESTERDAY, recipeId: dish, eaters: [anna.personId] });
+    const rest = await saveMeal(anna, { ...day, type: "leftover", sourceMealId: id, shares: { [mia]: 1000 } });
+    const shares = await sharesOf(id);
+    await removePerson(anna, mia);
+    const change = { id, date: YESTERDAY, recipeId: dish, eaters: [anna.personId, mia], servingsToCook: 4 };
+    await plan(anna, { ...change, version: 1, slot: "mittagessen" });
+    // Her goal is gone, but what she ate is not.
+    expect(await sharesOf(id)).toEqual(shares);
+    await plan(anna, { ...change, version: 2, date: addDays(YESTERDAY, -1) });
+    await plan(anna, { ...change, version: 3, date: addDays(YESTERDAY, -1), servingsToCook: 5 });
+    await saveMeal(anna, { ...day, type: "leftover", id: rest, version: 1, sourceMealId: id, shares: { [mia]: 500 } });
+    await expect(plan(anna, { ...change, id: other, version: 1 })).rejects.toThrow(NotFoundError);
+    await expect(saveMeal(anna, { ...day, type: "note", text: "Kino", eaters: [mia] })).rejects.toThrow(NotFoundError);
+  });
+
   test("somebody who has the meal open is told that it changed", async () => {
     const id = await plan(anna, { date: TODAY, recipeId: dish, eaters: everybody() });
     await removePerson(anna, mia);
