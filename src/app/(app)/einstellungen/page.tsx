@@ -1,4 +1,4 @@
-import { History, KeyRound, MonitorSmartphone, ScanBarcode, ShieldCheck, Sparkles, Store, Target, User, Users } from "lucide-react";
+import { History, KeyRound, MonitorSmartphone, ScanBarcode, ShieldCheck, Sparkles, Store, Target, User, Users, Weight } from "lucide-react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 import { FOOD_SOURCE } from "@/domain/food-source";
@@ -30,6 +30,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {done && <DoneMessage success={done} />}
         <Group title={t.settings.you}>
           <ListRow href="/einstellungen/ziele" icon={Target} title={t.goals.title} />
+          <ListRow href="/einstellungen/gewicht" icon={Weight} title={t.weight.title} text={t.weight.onlyYou} />
           <ListRow href="/einstellungen/profil" icon={User} title={t.profile.title} />
         </Group>
         <Group title={t.settings.household}>

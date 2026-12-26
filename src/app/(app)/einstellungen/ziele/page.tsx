@@ -1,6 +1,8 @@
+import { Weight } from "lucide-react";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { getManagedGoals } from "@/server/people";
+import { List, ListRow } from "@/ui/list";
 import { GoalsSections } from "../goals-sections";
 import { SettingsHeader } from "../settings-header";
 
@@ -20,6 +22,9 @@ export default async function GoalsPage() {
           isVisible={isVisible === true}
           visibleLabel={t.goals.visible}
         />
+        <List>
+          <ListRow href="/einstellungen/gewicht" icon={Weight} title={t.weight.title} text={t.weight.onlyYou} />
+        </List>
       </div>
     </>
   );
