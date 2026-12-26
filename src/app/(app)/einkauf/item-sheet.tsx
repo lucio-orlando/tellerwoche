@@ -13,7 +13,7 @@ import { TextField } from "@/ui/text-field";
 import type { Row } from "./rows";
 import { useShoppingStore } from "./shopping-provider";
 import type { Amount } from "./shopping-store";
-import { amountText, dayText, mayBeThere, settledText } from "./texts";
+import { amountText, dayText, doubtText, mayBeThere, plannedText, settledText } from "./texts";
 
 type ItemSheetProps = { row: Row | null; meals: ListMeal[]; onClose: () => void };
 
@@ -77,7 +77,10 @@ function Details({ row: current, meals, onClose }: ItemSheetProps & { row: Row }
           <AtHome row={row} />
           {meals.length > 0 && (
             <section>
-              <h3 className="font-semibold">{t.shopping.neededFor}</h3>
+              <h3 className="flex flex-wrap justify-between gap-x-3 font-semibold">
+                {t.shopping.neededFor}
+                {shown === null && isOpen && <span className="font-normal">{plannedText(row, i18n)}</span>}
+              </h3>
               <ul>
                 {meals.map(({ id, title, date }) => (
                   <li key={id}>
@@ -151,13 +154,14 @@ function Details({ row: current, meals, onClose }: ItemSheetProps & { row: Row }
 }
 
 /** What the stock says, as far as it helps to decide. */
-function AtHome({ row: { state, atHome, portions } }: { row: Row }) {
+function AtHome({ row }: { row: Row }) {
   const i18n = useI18n();
   const { t } = i18n;
+  const { state, atHome, portions } = row;
   if (state !== "needed" || !atHome) return null;
   const amount = atHome.state === null && !isGone(atHome) ? amountText(atHome.grams, portions, i18n) : null;
   const text = mayBeThere(atHome)
-    ? amount && fill(t.shopping.doubtAtHome, { amount })
+    ? doubtText(row, i18n)
     : !atHome.doubtful && (atHome.state === "low" ? t.shopping.lowAtHome : amount && fill(t.shopping.atHome, { amount }));
   return text ? <p className="rounded-control bg-ground px-3.5 py-2.5">{text}</p> : null;
 }

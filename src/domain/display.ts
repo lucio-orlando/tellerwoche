@@ -1,4 +1,4 @@
-import { fill, formatNumber, plural } from "@/i18n/format";
+import { formatNumber, plural } from "@/i18n/format";
 import type { Locale } from "@/i18n/locale";
 import { sumGrams } from "./grams";
 import { isCounted, pieceWeight } from "./shop-amount";
@@ -21,10 +21,10 @@ export function displayAmount(grams: number, portions: readonly Portion[], { loc
   return pieces > 0 ? `${plural(piece, pieces, locale)} (${weight})` : weight;
 }
 
-/** The same in a few words, for an amount that nobody has to know exactly: `about` holds the text for a weight. */
-export function displayRoughly(grams: number, portions: readonly Portion[], { about, ...language }: Language & { about: string }): string {
+/** Only one of the two, for an amount that nobody has to know exactly. */
+export function displayRoughly(grams: number, portions: readonly Portion[], { locale, piece }: Language): string {
   const pieces = shownPieces(grams, portions);
-  return pieces > 0 ? plural(language.piece, pieces, language.locale) : fill(about, { amount: displayWeight(grams, language.locale) });
+  return pieces > 0 ? plural(piece, pieces, locale) : displayWeight(grams, locale);
 }
 
 /** The number of pieces that stands before the weight, or 0 if only the weight does. */

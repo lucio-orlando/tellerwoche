@@ -179,18 +179,18 @@ export const deCH = {
     /** What a line is needed for. */
     occasion: "{title}, {day}",
     moreOccasions: { one: "{first} und {count} weitere Mahlzeit", other: "{first} und {count} weitere Mahlzeiten" },
-    /** For a food that is only there or not: "4 Stück" or "Ca. 250 g". */
-    about: "Ca. {amount}",
-    amountFor: "{amount} für {occasions}",
     restock: "Für den Vorrat",
     low: "Fast aufgebraucht",
     extra: "zusätzlich",
-    doubt: { one: "Vor {count} Tag zuletzt gesehen, bitte nachschauen", other: "Vor {count} Tagen zuletzt gesehen, bitte nachschauen" },
+    doubt: "Vielleicht noch da",
     details: "{amount}, mehr zu {name}",
     more: "Mehr zu {name}",
     neededFor: "Gebraucht für",
     atHome: "Zu Hause noch ca. {amount}",
     doubtAtHome: "Vielleicht sind zu Hause noch ca. {amount}. Sicher ist das nicht, darum steht alles auf der Liste.",
+    /** The same for a food that is only there or not. */
+    someAtHome: "Vielleicht ist zu Hause noch etwas davon da. Sicher ist das nicht, darum steht es auf der Liste.",
+    lastSeen: { one: "Zuletzt gesehen vor {count} Tag.", other: "Zuletzt gesehen vor {count} Tagen." },
     lowAtHome: "Zu Hause ist nur noch wenig.",
     larger: "Mehr gekauft?",
     grams: "Menge in g",

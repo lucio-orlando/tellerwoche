@@ -36,10 +36,10 @@ describe("a weight", () => {
 });
 
 test("roughly, only one of the two is said", () => {
-  expect(displayRoughly(400, ONION, { ...GERMAN, about: "Ca. {amount}" })).toBe("4 Stück");
-  expect(displayRoughly(250, [], { ...ENGLISH, about: "About {amount}" })).toBe("About 250 g");
-  expect(displayRoughly(1500, ONION, { ...GERMAN, about: "Ca. {amount}" })).toBe("Ca. 1.5 kg");
-  expect(displayRoughly(10, ONION, { ...GERMAN, about: "Ca. {amount}" })).toBe("Ca. 10 g");
+  expect(displayRoughly(400, ONION, GERMAN)).toBe("4 Stück");
+  expect(displayRoughly(250, [], ENGLISH)).toBe("250 g");
+  expect(displayRoughly(1500, ONION, GERMAN)).toBe("1.5 kg");
+  expect(displayRoughly(10, ONION, GERMAN)).toBe("10 g");
 });
 
 describe("pieces", () => {
