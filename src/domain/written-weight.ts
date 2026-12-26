@@ -73,7 +73,10 @@ function weighDrainedCans({ count, written }: NonNullable<ReadLine["drainedCans"
 const canHoldLiquid = ({ unit }: ReadLine, { canContent }: Weighable) =>
   canContent === "drained" || (canContent === null && unit !== null && GRAMS[unit] !== undefined);
 
-/** "400 g canned chickpeas" can be the weight of one can too, whatever the food. "150 g" of them is less than a can. */
+/**
+ * "400 g canned chickpeas" can be the weight of one can too, whatever the food. "150 g" of them is less than
+ * even a small can weighs with its liquid.
+ */
 function weighFromCan(
   { quantity, unit, isClear, isDrained }: ReadLine,
   { portions, canContent }: Weighable,
@@ -81,7 +84,7 @@ function weighFromCan(
 ): WrittenWeight | null {
   if (!isClear || !quantity || !isWeightUnit(unit)) return null;
   const usual = canContent === "drained" ? usualGrams("dose", portions) : undefined;
-  const canBeWhole = usual !== undefined && gramsOf({ quantity, unit }, portions) > usual * (1 - DRAINED_TOLERANCE);
+  const canBeWhole = usual !== undefined && gramsOf({ quantity, unit }, portions) > (usual / DRAINED_SHARE / 2) * (1 - TOLERANCE);
   return { quantity, unit, isSure: isDrained || (isConfirmed && !canBeWhole), includesLiquid: false };
 }
 

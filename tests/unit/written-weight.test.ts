@@ -5,6 +5,7 @@ import { type Weighable, weighWritten } from "@/domain/written-weight";
 const TOMATOES: Weighable = { portions: [{ unit: "dose", grams: 400 }], canContent: "whole" };
 const COCONUT_MILK: Weighable = { portions: [{ unit: "ml", grams: 1.02 }, ...TOMATOES.portions], canContent: "whole" };
 const CHICKPEAS: Weighable = { portions: [{ unit: "dose", grams: 250 }], canContent: "drained" };
+const TUNA: Weighable = { portions: [{ unit: "dose", grams: 112 }], canContent: "drained" };
 const HONEY: Weighable = { portions: [], canContent: "noLiquid" };
 /** With a can that a household has weighed itself. */
 const MUSHROOMS: Weighable = { portions: [{ unit: "dose", grams: 115 }], canContent: null };
@@ -72,8 +73,10 @@ test.each<[string, Weighable, string | null]>([
   ["2 Dosen (400 g)", TOMATOES, null], ["½ Dose (400 g)", TOMATOES, null],
 ])("%j for %j is %s", (line, food, expected) => expect(weigh(`${line}, X`, food)).toBe(expected));
 
-// Somebody has answered it. Only what can be the weight of a whole can stays a question.
+// Somebody has answered it. Only what can be the weight of a whole can stays a question, also of a small one.
 test.each<[string, Weighable, string]>([
   ["200 g aus der Dose", MUSHROOMS, "200 g"], ["100 g aus dem Glas", UNKNOWN, "100 g"], ["150 g aus der Dose", CHICKPEAS, "150 g"],
+  ["200 g aus der Dose", CHICKPEAS, "200 g ?"], ["215 g aus der Dose", CHICKPEAS, "215 g ?"], ["225 g aus der Dose", CHICKPEAS, "225 g ?"],
+  ["80 g aus der Dose", TUNA, "80 g ?"], ["50 g aus der Dose", TUNA, "50 g"],
   ["240 g aus der Dose", CHICKPEAS, "240 g ?"], ["400 g aus der Dose", CHICKPEAS, "400 g ?"], ["800 g aus der Dose", CHICKPEAS, "800 g ?"],
 ])("%j for %j is %s once the food is confirmed", (line, food, expected) => expect(weigh(`${line}, X`, food, true)).toBe(expected));
