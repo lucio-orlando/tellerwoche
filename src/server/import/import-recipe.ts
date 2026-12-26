@@ -118,7 +118,6 @@ export async function retrySplit(ctx: MemberCtx, recipeId: string, ai = getAi(ct
   if ((await oneAtATime(ctx, work, "busy")) === "busy") throw new ImportRunningError();
 }
 
-/** The address, if it can be one of a website. What stands behind it is checked when it is opened. */
 /** The address of a website, without a user name and password that somebody copied along with it. */
 function readLink(typed: string): string | null {
   const text = typed.trim();
