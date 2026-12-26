@@ -85,7 +85,7 @@ describe("what is on the list", () => {
     expect(list).toMatchObject({ startDate: TODAY, endDate: SUNDAY });
     expect(list.items).toEqual([
       {
-        id: expect.any(String), foodId: rice, text: "Reis", grams: 500, section: "vorrat", state: "needed", origin: "plan",
+        id: expect.any(String), row: expect.any(String), foodId: rice, text: "Reis", grams: 500, section: "vorrat", state: "needed", origin: "plan",
         mealIds: meals.toSorted(), portions: [], atHome: { grams: 0, state: null, doubtful: true }, isExtra: false, settled: null,
       },
     ]);
@@ -839,6 +839,65 @@ describe("the last day", () => {
   });
 });
 
+describe("lines with the same text", () => {
+  const parsley = [line("etwas Petersilie")];
+  const rowsOf = async () => {
+    const rows = Map.groupBy((await shown(home)).items, ({ row }) => row);
+    return [...rows.values()].map((items) => `${items.length} ${items[0]!.text} ${items[0]!.state}`).toSorted();
+  };
+  const parsleyIds = async (state = "needed") =>
+    (await shown(home)).items.filter((item) => item.text === "etwas Petersilie" && item.origin === "plan" && item.state === state).map(({ id }) => id);
+
+  test("are one row, and are ticked together, once per request", async () => {
+    for (const date of [day(1), day(2), day(3)]) await cook([...parsley, grams(5, milk)], date);
+    await cook([line("etwas Petersilie"), line("etwas Petersilie", { foodId: rice })], SUNDAY);
+    const listId = await start();
+    // Somebody has written this, and may mean something else.
+    for (let i = 0; i < 2; i++) await addItem(home, listId, "etwas Petersilie");
+    expect(await rowsOf()).toEqual(["1 Milch needed", "1 etwas Petersilie needed", "1 etwas Petersilie needed", "1 etwas Petersilie needed", "4 etwas Petersilie needed"]);
+    const sections = (await shown(home)).items.filter(({ mealIds, text }) => mealIds.length > 0 && text !== "Milch").map(({ section }) => section);
+    expect(sections.toSorted()).toEqual(["sonstiges", "sonstiges", "sonstiges", "sonstiges", "vorrat"]);
+
+    const [ids, opId] = [await parsleyIds(), crypto.randomUUID()];
+    expect(await setItem(home, ids, "bought", { opId })).toBe("applied");
+    expect(await setItem(home, ids, "bought", { opId })).toBe("duplicate");
+    expect((await rowsOf()).filter((text) => text.endsWith("bought"))).toHaveLength(2);
+    await cook(parsley, day(2));
+    expect(await rowsOf()).toContain("4 etwas Petersilie bought");
+    expect(await parsleyIds()).toHaveLength(1);
+    // Ticked by themselves later, so it can also be unticked by itself.
+    clock(TODAY, "12:05");
+    await setItem(home, await parsleyIds(), "bought");
+    expect((await rowsOf()).filter((text) => text.endsWith("bought"))).toEqual(["1 etwas Petersilie bought", "1 etwas Petersilie bought", "4 etwas Petersilie bought"]);
+    await setItem(home, await parsleyIds("bought"), "needed");
+    expect(await parsleyIds()).toHaveLength(6);
+    expect(await ledgerOf(home)).toEqual([]);
+  });
+
+  test("are ticked as far as they are still there", async () => {
+    const meals = [await cook(parsley, day(1)), await cook(parsley, day(2))];
+    await start();
+    const ids = await parsleyIds();
+    await deleteMeal(home, meals[0]!, { version: 1, withLeftovers: false });
+    expect(await setItem(home, ids, "bought")).toBe("applied");
+    expect(await readList(home)).toEqual(["etwas Petersilie bought"]);
+    await deleteMeal(home, meals[1]!, { version: 1, withLeftovers: false });
+    expect(await setItem(home, [crypto.randomUUID(), crypto.randomUUID()], "bought")).toBe("rejected: gone");
+  });
+
+  test("of a closed list each tick another one of the active list", async () => {
+    const meals = [await cook(parsley, day(1)), await cook(parsley, day(2)), await cook(parsley, day(3))];
+    await start();
+    const ids = await parsleyIds();
+    await start(day(8));
+    await deleteMeal(home, meals[1]!, { version: 1, withLeftovers: false });
+    expect(await setItem(home, ids, "bought")).toBe("applied");
+    expect(await readList(home)).toEqual(["etwas Petersilie bought", "etwas Petersilie bought"]);
+    expect(await setItem(home, ids, "bought")).toBe("rejected: not_needed");
+    await expectRight(home);
+  });
+});
+
 describe("the end of a list", () => {
   const end = async () => {
     const { hasEnded, uncoveredFrom } = await shown(home);
@@ -1064,13 +1123,16 @@ test("what is no change is refused", async () => {
   const base = { opId: crypto.randomUUID(), at: new Date().toISOString() };
   const itemId = crypto.randomUUID();
   const wrong = [
-    { ...base, kind: "set_state", itemId, state: "eaten", grams: null },
-    { ...base, kind: "set_state", itemId, state: "bought", grams: "500" },
-    { ...base, kind: "set_state", itemId, state: "bought" },
-    { ...base, kind: "set_state", itemId: "x", state: "have", grams: null },
+    { ...base, kind: "set_state", itemIds: [itemId], state: "eaten", grams: null },
+    { ...base, kind: "set_state", itemIds: [itemId], state: "bought", grams: "500" },
+    { ...base, kind: "set_state", itemIds: [itemId], state: "bought" },
+    { ...base, kind: "set_state", itemIds: [], state: "bought", grams: null },
+    { ...base, kind: "set_state", itemIds: Array(501).fill(itemId), state: "bought", grams: null },
+    { ...base, kind: "set_state", itemIds: [itemId, listId], state: "bought", grams: 500 },
+    { ...base, kind: "set_state", itemIds: ["x"], state: "have", grams: null },
     { ...base, kind: "delete", itemId },
     { ...base, kind: "remove_manual", itemId: "x" },
-    { ...base, opId: "1", kind: "set_state", itemId, state: "have", grams: null },
+    { ...base, opId: "1", kind: "set_state", itemIds: [itemId], state: "have", grams: null },
     { ...base, at: "yesterday", kind: "add_manual", itemId, listId, text: "Kerzen" },
     { ...base, kind: "scan", barcode: "1".repeat(41) },
   ];
@@ -1082,7 +1144,7 @@ test("the time on the phone changes nothing", async () => {
   await eat(rice, 500);
   await start();
   const itemId = await idOf("Reis");
-  await applyItemOp(home, { opId: crypto.randomUUID(), at: "2020-01-01T00:00:00+01:00", kind: "set_state", itemId, state: "bought", grams: 500 });
+  await applyItemOp(home, { opId: crypto.randomUUID(), at: "2020-01-01T00:00:00+01:00", kind: "set_state", itemIds: [itemId], state: "bought", grams: 500 });
   expect((await ledgerOf(home))[0]!.at).toEqual(new Date());
 });
 

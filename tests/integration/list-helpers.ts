@@ -38,10 +38,13 @@ const gramsShown = async (ctx: MemberCtx, id: string) =>
 /** Without `grams`, it is what a screen shows that is up to date. */
 export const setItem = async (
   ctx: MemberCtx,
-  itemId: string,
+  item: string | string[],
   state: Item["state"],
   { grams, ...ids }: { grams?: number | null; opId?: string } = {},
-) => apply(ctx, { ...base(), ...ids, kind: "set_state", itemId, state, grams: grams === undefined ? await gramsShown(ctx, itemId) : grams });
+) => {
+  const itemIds = [item].flat();
+  return apply(ctx, { ...base(), ...ids, kind: "set_state", itemIds, state, grams: grams === undefined ? await gramsShown(ctx, itemIds[0]!) : grams });
+};
 export const addItem = (ctx: MemberCtx, listId: string, text: string, ids: { itemId?: string; opId?: string } = {}) =>
   apply(ctx, { ...base(), itemId: crypto.randomUUID(), ...ids, kind: "add_manual", listId, text });
 export const removeItem = (ctx: MemberCtx, itemId: string, opId?: string) =>

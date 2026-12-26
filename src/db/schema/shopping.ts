@@ -60,7 +60,7 @@ export const shoppingItem = pgTable(
     stockChangeId: uuid("stock_change_id").references(() => stockChange.id),
     /** Those that need it. A settled item keeps them, also when they are deleted. */
     mealIds: uuid("meal_ids").array().notNull(),
-    /** Who has ticked it. Null for a login that belongs to nobody any more, and for an open item. */
+    /** Who has ticked it, and null for an open item. */
     settledBy: uuid("settled_by").references(() => person.id, { onDelete: "set null" }),
     settledAt: time("settled_at"),
     createdAt: time("created_at").notNull().defaultNow(),

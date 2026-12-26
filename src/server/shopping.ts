@@ -24,6 +24,11 @@ import { stocksAt } from "./stock";
 
 /** `grams` is exact. Round it only to show it, with `displayAmount` and `portions`. */
 export type ListItem = Omit<Item, "stockChangeId"> & {
+  /**
+   * Items with the same `row` are shown as one, with the meals of all, and ticked in one request. These are
+   * lines with the same text, which no food could add up, and which were ticked together if they are settled.
+   */
+  row: string;
   /** What the units of the food weigh. Empty for an item without a food. */
   portions: Portion[];
   /**
@@ -148,6 +153,7 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, { id: listId, closedAt }:
   return rows
     .map(({ item: { id, foodId, text, grams, section, state, origin, mealIds, settledAt }, by }): ListItem => ({
       id, foodId, text, grams, section, state, origin, mealIds,
+      row: foodId === null && origin === "plan" ? JSON.stringify([text, section, state, by, settledAt]) : id,
       portions: foods.get(foodId ?? "")?.portions ?? [],
       atHome: atHomeOf(stocks.get(foodId ?? "")),
       isExtra: state === "needed" && foodId !== null && settledFoods.has(foodId),
