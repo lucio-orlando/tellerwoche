@@ -333,7 +333,8 @@ test("a camera that the phone took away is opened again", async ({ page, context
   await openScanner(page);
   await start(page);
   await reading(page);
-  await page.waitForTimeout(3_000);
+  // Longer than the three seconds of picture after which a loss is the first again.
+  await page.waitForTimeout(4_000);
   await page.evaluate(() => (window as unknown as Watched).cameras[0]!.stop());
   await expect.poll(() => cameras(page)).toEqual(["ended", "live"]);
   await reading(page);

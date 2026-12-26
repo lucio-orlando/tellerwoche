@@ -12,7 +12,7 @@ const HIDDEN_MS = 10_000;
 /** How long a phone may keep back the picture, as it does for a moment after switching apps. */
 const DARK_MS = 1_500;
 const FIRST_PICTURE_MS = 8_000;
-/** A camera whose picture is gone sooner than this, twice in a row, will be gone again. */
+/** A camera that gives pictures for less than this, twice in a row, will be gone again. */
 const SHORT_LIFE_MS = 3_000;
 /** Browsers do not say when they ask for the camera, but without a question they are faster than this. */
 const QUESTION_MS = 1_000;
@@ -42,7 +42,8 @@ export async function scan(video: HTMLVideoElement, { signal, onProgress, onRead
     await untilVisible(signal);
     onProgress({ name: "loading" });
     const camera = await openAndTell(signal, () => onProgress({ name: "asking" }));
-    let pictureAt = -Infinity;
+    // Nobody can blame the camera while the page is hidden.
+    let shownMs = Infinity;
     try {
       onProgress({ name: "loading" });
       await whileSeen(signal, async (signal) => {
@@ -51,19 +52,18 @@ export async function scan(video: HTMLVideoElement, { signal, onProgress, onRead
         const [read, isShown] = await Promise.all([loading, show(camera.stream, video, signal)]);
         // The reader may come only after this camera was closed.
         signal.throwIfAborted();
-        // Nobody can blame the camera while the page is hidden.
         if (!isShown && !document.hidden) throw new ScannerError("dark");
         if (!isShown) return;
-        pictureAt = performance.now();
+        const pictureAt = performance.now();
         onProgress({ name: "reading", camera });
-        await readWhileLive(video, camera, pictures, read, signal, onRead);
+        shownMs = (await readWhileLive(video, camera, pictures, read, signal, onRead)) - pictureAt;
       });
     } finally {
       camera.close();
       video.srcObject = null;
     }
     // The first time may be somebody who looked at another app for a moment, which pauses the video.
-    const isShort = !document.hidden && performance.now() - pictureAt < SHORT_LIFE_MS;
+    const isShort = !document.hidden && shownMs < SHORT_LIFE_MS;
     shortLives = isShort ? shortLives + 1 : 0;
     if (shortLives === 2) throw new ScannerError("dark");
   }
@@ -112,7 +112,7 @@ async function show(stream: MediaStream, video: HTMLVideoElement, signal: AbortS
   return firstPicture;
 }
 
-/** Ends when the camera is lost, or when no new pictures come. */
+/** Ends when the camera is lost, or when no new pictures come. Says when the last one was there. */
 async function readWhileLive(
   video: HTMLVideoElement,
   camera: Camera,
@@ -120,7 +120,7 @@ async function readWhileLive(
   read: Reader,
   signal: AbortSignal,
   onRead: Scan["onRead"],
-) {
+): Promise<number> {
   let liveAt = performance.now();
   let lastPicture = pictures();
   while (performance.now() - liveAt < DARK_MS) {
@@ -138,6 +138,7 @@ async function readWhileLive(
     }
     await pause(Math.max(REST_MS, INTERVAL_MS - (performance.now() - startedAt)), signal);
   }
+  return liveAt;
 }
 
 /**

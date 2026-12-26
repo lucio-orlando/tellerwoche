@@ -225,6 +225,18 @@ describe("pictures that stop", () => {
     expect(ended).toBeNull();
   });
 
+  test("end the scan if the phone takes the camera away every two seconds", async () => {
+    start();
+    for (let i = 0; i < 2; i++) {
+      await pass(2_100);
+      fake.video.paused = true;
+      // The time without a picture does not count as one in which the camera worked.
+      await pass(1_700);
+    }
+    expect(ended).toMatchObject({ problem: "dark" });
+    expect(fake.cameras()).toEqual(["ended", "ended"]);
+  });
+
   test("end the scan only after losses in a row", async () => {
     start();
     for (let i = 0; i < 4; i++) {
