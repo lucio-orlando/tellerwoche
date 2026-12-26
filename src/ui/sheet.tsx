@@ -70,7 +70,7 @@ export function Sheet({ open, onClose, isShort, focusAfter, children }: SheetPro
             focusAfter?.current?.focus();
           }}
           data-short={isShort || undefined}
-          className={`fixed inset-x-0 bottom-(--keyboard,0px) mx-auto animate-rise overflow-hidden rounded-t-card bg-surface outline-none wide:inset-y-0 wide:my-auto wide:max-w-lg wide:rounded-card ${isShort ? SHORT : HIGH}`}
+          className={`fixed inset-x-0 bottom-(--keyboard,0px) mx-auto animate-rise overflow-hidden rounded-t-field bg-ground outline-none wide:inset-y-0 wide:my-auto wide:max-w-lg wide:rounded-field ${isShort ? SHORT : HIGH}`}
         >
           {/* With large text or on a low screen, header and footer would leave no room. Then all of it scrolls. */}
           <div className="h-full w-full overflow-y-auto overscroll-contain sheet-high:flex sheet-high:flex-col sheet-high:overflow-hidden">
@@ -189,7 +189,7 @@ function useAboveKeyboard(): Ref<HTMLDivElement> {
 export function SheetHeader({ title, lang, children }: { title: string; lang?: string; children?: ReactNode }) {
   const { t } = useI18n();
   return (
-    <div className="grid gap-3 border-b-2 border-ground px-4 pt-3 pb-3 wide:px-6 wide:pt-5">
+    <div className="grid gap-3 border-b-2 border-line px-4 pt-3 pb-3 wide:px-6 wide:pt-5">
       <div className="flex items-start justify-between gap-2">
         <Radix.Title lang={lang} className="min-w-0 py-2 text-lg wrap-anywhere hyphens-auto">
           {title}
@@ -212,5 +212,5 @@ export function SheetBody({ children }: { children: ReactNode }) {
 
 /** Waits as well: some of its buttons delete something without a question. */
 export function SheetFooter({ children }: { children: ReactNode }) {
-  return <div className="grid animate-calm gap-3 border-t-2 border-ground px-4 pt-3 pb-safe-3 wide:px-6 wide:pb-5">{children}</div>;
+  return <div className="grid animate-calm gap-3 border-t-2 border-line px-4 pt-3 pb-safe-3 wide:px-6 wide:pb-5">{children}</div>;
 }

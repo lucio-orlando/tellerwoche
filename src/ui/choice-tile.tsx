@@ -16,7 +16,7 @@ export function ChoiceTile({ name, isChecked, isDisabled, isPlanned, onChoose, c
   return (
     <label
       htmlFor={id}
-      className={`relative grid min-h-11 cursor-pointer place-content-center justify-items-center rounded-control border-2 border-outline bg-surface px-0.5 py-1 outline-enamel has-checked:border-enamel has-checked:bg-enamel-soft has-focus-visible:outline-3 has-focus-visible:outline-offset-1 has-disabled:cursor-default has-disabled:border-dashed has-disabled:text-muted forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText] forced-colors:has-checked:forced-color-adjust-none ${isPlanned ? "border-t-[7px]" : ""}`}
+      className={`relative grid min-h-11 cursor-pointer place-content-center justify-items-center rounded-field border-2 border-outline bg-ground px-0.5 py-1 outline-ink has-checked:border-ink has-checked:bg-quiet has-focus-visible:outline-3 has-focus-visible:outline-offset-1 has-disabled:cursor-default has-disabled:border-dashed has-disabled:text-muted forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText] forced-colors:has-checked:forced-color-adjust-none ${isPlanned ? "border-t-[7px]" : ""}`}
     >
       <input id={id} type="radio" name={name} checked={isChecked} disabled={isDisabled} onChange={onChoose} className="sr-only" />
       {children}

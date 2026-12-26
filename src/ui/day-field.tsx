@@ -25,7 +25,7 @@ export function DayField({ date: chosen, today, isPossible, planned = [], onChan
   const [monday, setMonday] = useState(mondayOf(chosen));
   const move = (days: number) => setMonday(addDays(monday, days));
   const sunday = addDays(monday, 6);
-  const arrow = "grid size-11 shrink-0 place-items-center rounded-control text-enamel hover:bg-enamel-soft";
+  const arrow = "grid size-11 shrink-0 place-items-center rounded-field text-ink hover:bg-quiet";
   return (
     <fieldset>
       <legend className="sr-only">{t.plan.day}</legend>
@@ -56,10 +56,10 @@ export function DayField({ date: chosen, today, isPossible, planned = [], onChan
                 {written({ weekday: "long", day: "numeric", month: "long" })}
                 {planned.includes(date) && `, ${t.plan.planned}`}
               </span>
-              <span aria-hidden="true" suppressHydrationWarning className="text-sm first-letter:uppercase [font-stretch:80%]">
+              <span aria-hidden="true" suppressHydrationWarning className="text-sm first-letter:uppercase">
                 {written({ weekday: "short" }).replace(".", "")}
               </span>
-              <span aria-hidden="true" className={`rounded-full px-0.5 font-semibold whitespace-nowrap @min-[22rem]:px-1.5 ${date === today ? "bg-yolk text-on-yolk" : ""}`}>
+              <span aria-hidden="true" className={`rounded-full px-0.5 font-semibold whitespace-nowrap @min-[22rem]:px-1.5 ${date === today ? "bg-ink text-ground" : ""}`}>
                 {written({ day: "numeric" })}
               </span>
             </ChoiceTile>

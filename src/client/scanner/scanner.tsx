@@ -77,7 +77,7 @@ export function Scanner({ onCode, onShopLabel, isPaused, children }: ScannerProp
         role="group"
         aria-label={t.scanner.camera}
         tabIndex={-1}
-        className="relative isolate grid min-h-[min(17rem,42dvh)] overflow-hidden rounded-card border-2 border-rim bg-surface"
+        className="relative isolate grid min-h-[min(17rem,42dvh)] overflow-hidden rounded-field border-2 border-line bg-ground"
       >
         {/* Always on the page and never hidden, as iPhones stop a video that nobody could see. */}
         <video ref={video} muted playsInline aria-hidden="true" className="absolute inset-0 -z-10 size-full object-cover" />

@@ -19,7 +19,7 @@ type UndoNoteProps = {
   onClose: () => void;
 };
 
-const buttonClass = "min-h-11 rounded-control outline-ground";
+const buttonClass = "min-h-11 rounded-field outline-ground";
 
 /** Says what has changed and offers to take it back, until somebody closes it. It belongs into a `DoneNote`. */
 export function UndoNote({ text, label, isBusy, problem, button, onUndo, onClose }: UndoNoteProps) {

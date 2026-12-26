@@ -18,7 +18,7 @@ export function ChoiceField({ name, label, options, defaultValue, error }: Choic
         <label
           key={value}
           lang={lang}
-          className="flex min-h-12 cursor-pointer items-start gap-3 rounded-control border-2 border-outline px-3.5 py-2.5 outline-enamel has-checked:border-enamel has-checked:bg-enamel-soft has-focus-visible:outline-3 has-focus-visible:outline-offset-1"
+          className="flex min-h-12 cursor-pointer items-start gap-3 rounded-field border-2 border-outline px-3.5 py-2.5 outline-ink has-checked:border-ink has-checked:bg-quiet has-focus-visible:outline-3 has-focus-visible:outline-offset-1"
         >
           <input
             type="radio"
@@ -27,7 +27,7 @@ export function ChoiceField({ name, label, options, defaultValue, error }: Choic
             defaultChecked={value === defaultValue}
             required
             aria-invalid={error ? true : undefined}
-            className="mt-0.5 size-5 shrink-0 accent-enamel outline-none"
+            className="mt-0.5 size-5 shrink-0 accent-ink outline-none"
           />
           <span>
             <span className="block font-semibold">{label}</span>

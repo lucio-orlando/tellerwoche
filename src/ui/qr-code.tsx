@@ -11,9 +11,9 @@ export function QrCode({ text, label }: { text: string; label: string }) {
       role="img"
       aria-label={label}
       shapeRendering="crispEdges"
-      className="mx-auto w-full max-w-60 rounded-control bg-plate text-rim"
+      className="mx-auto w-full max-w-60 rounded-field bg-plate"
     >
-      <path d={squares.join("")} fill="currentColor" />
+      <path d={squares.join("")} fill="#000000" />
     </svg>
   );
 }

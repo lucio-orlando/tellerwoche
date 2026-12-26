@@ -12,7 +12,7 @@ export function TextArea({ label, hint, error, rows = 6, ...textarea }: TextArea
           <textarea
             required
             rows={rows}
-            className="field-sizing-content max-h-[60dvh] min-h-32 w-full min-w-0 grow rounded-control bg-transparent px-3 py-2.5 outline-none"
+            className="field-sizing-content max-h-[60dvh] min-h-32 w-full min-w-0 grow rounded-field bg-transparent px-3 py-2.5 outline-none"
             {...control}
             {...textarea}
           />

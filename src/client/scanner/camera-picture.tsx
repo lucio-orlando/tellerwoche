@@ -14,17 +14,17 @@ export function CameraPicture({ camera, counted }: CameraPictureProps) {
   const { t } = useI18n();
   return (
     <div className="grid grid-rows-[auto_1fr_3rem] items-center justify-items-center gap-3 p-3">
-      <p className="rounded-control bg-panel px-3 py-1.5 text-center text-sm font-medium text-balance text-plate">
+      <p className="rounded-field bg-ink px-3 py-1.5 text-center text-sm font-medium text-balance text-ground">
         {t.scanner.hint}
       </p>
       {counted.length > 0 && (
         // Screen readers hear it from the page around.
         <div aria-hidden="true" className="row-start-2 grid gap-2 self-end">
-          <div className="absolute inset-0 rounded-card border-8 border-success" />
+          <div className="absolute inset-0 rounded-field border-8 border-ink" />
           {counted.map(({ id, text }) => (
             <p
               key={id}
-              className="relative flex animate-rise items-center gap-2 rounded-control bg-success-soft px-4 py-3 text-lg font-bold text-success"
+              className="relative flex animate-rise items-center gap-2 rounded-field bg-ink px-4 py-3 text-row font-bold text-ground"
             >
               <Check className="size-7 shrink-0" strokeWidth={3} />
               {text}
@@ -47,7 +47,7 @@ function LightButton({ setLight }: { setLight: NonNullable<Camera["setLight"]> }
       aria-pressed={isOn}
       // Phones refuse the light when they are hot or the battery is low. Then the button stays as it is.
       onClick={() => setLight(!isOn).then(() => setIsOn(!isOn), () => {})}
-      className="row-start-3 flex min-h-12 items-center gap-2 justify-self-end rounded-control bg-panel px-4 font-semibold text-plate"
+      className="row-start-3 flex min-h-12 items-center gap-2 justify-self-end rounded-field bg-ink px-4 font-semibold text-ground"
     >
       <Icon className="size-5" aria-hidden="true" />
       {t.scanner.light}

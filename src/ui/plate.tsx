@@ -20,7 +20,7 @@ export function Plate({ day, filled, className }: { day?: number; filled?: boole
           strokeDasharray="10.59 78.945"
           strokeDashoffset="-1.1"
           transform={`rotate(${(index * 360) / 7 - 90} 16 16)`}
-          className={index === day ? "stroke-yolk" : undefined}
+          className={index === day ? "stroke-ink" : undefined}
         />
       ))}
       <circle cx="16" cy="16" r="9.75" strokeWidth="1" />

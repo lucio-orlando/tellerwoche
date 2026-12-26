@@ -38,7 +38,7 @@ export function Switch({ label, hint, checked, onCheckedChange, disabled }: Swit
         aria-describedby={hint && `${id}-hint`}
         disabled={disabled}
         onClick={() => onCheckedChange(!checked)}
-        className="relative h-8 w-13 shrink-0 rounded-full border-2 border-outline bg-ground transition-colors before:absolute before:inset-y-0 before:left-1 before:my-auto before:size-5 before:rounded-full before:border-[0.625rem] before:border-outline before:transition-transform after:absolute after:-inset-2 disabled:pointer-events-none disabled:opacity-60 aria-checked:border-enamel aria-checked:bg-enamel aria-checked:before:translate-x-5 aria-checked:before:border-on-enamel"
+        className="relative h-8 w-13 shrink-0 rounded-full border-2 border-outline bg-quiet transition-colors before:absolute before:inset-y-0 before:left-1 before:my-auto before:size-5 before:rounded-full before:border-[0.625rem] before:border-outline before:transition-transform after:absolute after:-inset-2 disabled:pointer-events-none disabled:opacity-60 aria-checked:border-ink aria-checked:bg-ink aria-checked:before:translate-x-5 aria-checked:before:border-ground"
       />
     </div>
   );

@@ -11,7 +11,7 @@ export function Section({ title, text, icon: Icon, children }: SectionProps) {
     <section aria-labelledby={id}>
       <Card>
         <h2 id={id} className="flex items-center gap-2.5 text-lg">
-          {Icon && <Icon className="size-6 max-w-[7.5vw] shrink-0 text-enamel" aria-hidden="true" />}
+          {Icon && <Icon className="size-6 max-w-[7.5vw] shrink-0 text-ink" aria-hidden="true" />}
           {title}
         </h2>
         {text && <p className="mt-1 text-muted">{text}</p>}

@@ -26,7 +26,7 @@ export function SearchField({ label, onChange, ref, ...input }: SearchFieldProps
     ref.current?.focus();
   };
   return (
-    <div className="flex items-center rounded-control border-2 border-outline bg-surface outline-enamel has-[input:focus]:outline-3 has-[input:focus]:outline-offset-1">
+    <div className="flex items-center rounded-field border-2 border-outline bg-quiet outline-ink has-[input:focus]:outline-3 has-[input:focus]:outline-offset-1">
       <label htmlFor={id} className="shrink-0 pl-3 text-muted">
         <Search className="size-5" aria-hidden="true" />
         <span className="sr-only">{label}</span>

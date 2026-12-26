@@ -31,4 +31,4 @@ export function Field({ label, hint, error, children }: FieldProps & { children:
 
 /** The border around a control. It shows the focus, as the control may share it with a button. */
 export const boxClass =
-  "flex items-center rounded-control border-2 border-outline bg-surface outline-enamel has-aria-invalid:border-danger has-[:is(input,select,textarea):focus]:outline-3 has-[:is(input,select,textarea):focus]:outline-offset-1";
+  "flex items-center rounded-field border-2 border-outline bg-quiet outline-ink has-aria-invalid:border-danger has-[:is(input,select,textarea):focus]:outline-3 has-[:is(input,select,textarea):focus]:outline-offset-1";

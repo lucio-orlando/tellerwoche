@@ -18,12 +18,12 @@ export function PageHeader({ title, lang, text, back, action }: PageHeaderProps)
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="min-w-0 grow basis-36">
           {back && (
-            <Link href={back.href} className="-mt-2 mb-1 inline-flex min-h-11 items-center gap-1 font-medium text-enamel">
+            <Link href={back.href} className="-mt-2 mb-1 inline-flex min-h-11 items-center gap-1 font-semibold text-muted hover:text-ink">
               <ChevronLeft className="-ml-1 size-5" aria-hidden="true" />
               {back.label}
             </Link>
           )}
-          <h1 lang={lang} className="text-xl [hyphenate-limit-chars:12_5_5] @max-[14rem]:text-lg @max-[14rem]:[hyphenate-limit-chars:8_3_3]">
+          <h1 lang={lang} className="text-xl [hyphenate-limit-chars:12_5_5] @max-[16rem]:text-lg @max-[14rem]:[hyphenate-limit-chars:8_3_3]">
             {title}
           </h1>
           {text && <p className="mt-1 text-muted first-letter:uppercase">{text}</p>}

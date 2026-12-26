@@ -8,7 +8,7 @@ export function IconButton({ label, icon: Icon, ...button }: IconButtonProps) {
     <button
       type="button"
       aria-label={label}
-      className="grid size-11 shrink-0 place-items-center rounded-control text-muted hover:text-ink"
+      className="grid size-11 shrink-0 place-items-center rounded-field text-muted hover:text-ink"
       {...button}
     >
       <Icon className="size-5" aria-hidden="true" />

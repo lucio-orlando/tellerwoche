@@ -57,7 +57,7 @@ export function NumberEntry({ onEnter, added }: NumberEntryProps) {
           // Inside the border of the field, and as large to a finger as the field is high.
           <button
             type="submit"
-            className="relative m-0.5 ml-auto min-h-10 rounded-control bg-enamel px-4 font-semibold text-on-enamel transition-colors after:absolute after:-inset-0.5 hover:bg-enamel-strong"
+            className="relative m-0.5 ml-auto min-h-10 rounded-field bg-ink px-4 font-semibold text-ground transition-colors after:absolute after:-inset-0.5 hover:bg-ink/85"
           >
             {t.scanner.enter}
           </button>
@@ -74,7 +74,7 @@ export function NumberEntry({ onEnter, added }: NumberEntryProps) {
 /** Screen readers hear it from the page around. */
 function Added({ text }: { text: string }) {
   return (
-    <span aria-hidden="true" className="flex items-center gap-1 font-bold text-success">
+    <span aria-hidden="true" className="flex items-center gap-1 font-bold text-ink">
       <Check className="size-4 shrink-0" strokeWidth={3} />
       {text}
     </span>

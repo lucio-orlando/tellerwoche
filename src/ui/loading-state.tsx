@@ -8,7 +8,7 @@ export function LoadingState() {
   const { t } = useI18n();
   return (
     <div role="status" className="grid animate-late justify-items-center gap-3 py-16 text-muted">
-      <Plate day={0} className="size-16 animate-days text-enamel" />
+      <Plate day={0} className="size-16 animate-days text-outline" />
       {t.loading}
     </div>
   );

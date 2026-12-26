@@ -10,7 +10,7 @@ function StepButton({ label, icon: Icon, onStep }: StepButtonProps) {
       aria-label={label}
       aria-disabled={onStep ? undefined : true}
       onClick={onStep}
-      className="grid size-11 place-items-center text-enamel -outline-offset-4 select-none hover:bg-enamel-soft active:bg-enamel-soft aria-disabled:pointer-events-none aria-disabled:text-outline aria-disabled:opacity-50"
+      className="grid size-11 place-items-center text-ink -outline-offset-4 select-none hover:bg-quiet active:bg-quiet aria-disabled:pointer-events-none aria-disabled:text-outline aria-disabled:opacity-50"
     >
       <Icon className="size-5" aria-hidden="true" />
     </button>
@@ -35,10 +35,10 @@ type StepperProps = Steps & {
 /** Less and more. */
 export function Stepper({ less, more, onLess, onMore, value, isQuiet }: StepperProps) {
   return (
-    <div className="flex shrink-0 items-center overflow-hidden rounded-control border-2 border-outline">
+    <div className="flex shrink-0 items-center overflow-hidden rounded-field border-2 border-outline">
       <StepButton label={less} icon={Minus} onStep={onLess} />
       {value === undefined ? (
-        <span className="h-6 w-0.5 bg-ground" />
+        <span className="h-6 w-0.5 bg-line" />
       ) : (
         <span aria-live={isQuiet ? undefined : "polite"} className="min-w-9 text-center font-semibold tabular-nums">
           {value}

@@ -14,7 +14,7 @@ export function ProductCredit({ text }: { text: string }) {
         const link = LINKS[part];
         return link ? (
           // In a new tab, as leaving would lose what is still open here.
-          <a key={index} href={link.url} target="_blank" rel="noreferrer" className="inline-block py-1 font-medium text-enamel underline">
+          <a key={index} href={link.url} target="_blank" rel="noreferrer" className="inline-block py-1 font-medium text-ink underline">
             {link.text}
           </a>
         ) : (

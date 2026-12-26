@@ -12,7 +12,7 @@ export function SelectField({ label, hint, error, options, ...select }: SelectFi
       {(control) => (
         <div className={`${boxClass} relative`}>
           <select
-            className="min-h-11 w-full min-w-0 grow appearance-none rounded-control bg-surface pr-10 pl-3 outline-none"
+            className="min-h-11 w-full min-w-0 grow appearance-none rounded-field bg-quiet pr-10 pl-3 outline-none"
             {...control}
             {...select}
           >

@@ -41,8 +41,8 @@ type NoticeProps = { icon: ReactNode; title: string; text: string; children?: Re
 
 function Notice({ icon, title, text, children }: NoticeProps) {
   return (
-    <div className="grid content-center justify-items-center gap-2 bg-surface p-5 text-center">
-      <div aria-hidden="true" className="mb-1 text-enamel">
+    <div className="grid content-center justify-items-center gap-2 bg-ground p-5 text-center">
+      <div aria-hidden="true" className="mb-1 text-ink">
         {icon}
       </div>
       <h2 className="text-lg">{title}</h2>

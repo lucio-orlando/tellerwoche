@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 /** Rows in one card, divided by lines. */
 export function List({ children }: { children: ReactNode }) {
   return (
-    <ul className="divide-y-2 divide-ground overflow-hidden rounded-card border-2 border-rim bg-surface">{children}</ul>
+    <ul className="divide-y-2 divide-line overflow-hidden rounded-field border-2 border-line bg-ground">{children}</ul>
   );
 }
 
@@ -25,7 +25,7 @@ export function ListRow({ title, text, icon: Icon, isWarning, href, action }: Ro
   const row = "flex min-h-16 items-center gap-4 @max-[12rem]:gap-2 px-4 py-3 wide:px-5";
   const content = (
     <>
-      {Icon && <Icon className={`size-5 shrink-0 @max-[12rem]:hidden ${isWarning ? "text-danger" : "text-enamel"}`} aria-hidden="true" />}
+      {Icon && <Icon className={`size-5 shrink-0 @max-[12rem]:hidden ${isWarning ? "text-danger" : "text-ink"}`} aria-hidden="true" />}
       <span className="min-w-0 grow hyphens-auto">
         <span className="block font-semibold">{title}</span>
         {text && <span className={`block text-sm ${isWarning ? "text-danger" : "text-muted"}`}>{text}</span>}
@@ -36,7 +36,7 @@ export function ListRow({ title, text, icon: Icon, isWarning, href, action }: Ro
     // With large text on a small phone, the words get the room of the icon.
     <li className="@container">
       {href ? (
-        <Link href={href} className={`${row} -outline-offset-4 hover:bg-enamel-soft`}>
+        <Link href={href} className={`${row} -outline-offset-4 hover:bg-quiet`}>
           {content}
           <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
         </Link>
