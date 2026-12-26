@@ -3,7 +3,7 @@
 import { Info } from "lucide-react";
 import { ActionButton } from "@/forms/action-button";
 import { useI18n } from "@/i18n/client";
-import { retrySplitAction } from "../../actions";
+import { retrySplitAction } from "./actions";
 
 /** What went differently from usual, said once above all lines. */
 export function Notice({ recipeId, texts, canRetry }: { recipeId: string; texts: string[]; canRetry: boolean }) {

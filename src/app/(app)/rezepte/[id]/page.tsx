@@ -11,7 +11,7 @@ import type { RecipeView } from "@/server/recipes";
 import { buttonClass } from "@/ui/button";
 import { PageHeader } from "@/ui/page-header";
 import { Section } from "@/ui/section";
-import { archiveAction, restoreAction } from "../actions";
+import { archiveAction, restoreAction } from "./actions";
 import { isOpen, lineText } from "../line-text";
 import { Nutrition } from "../nutrition";
 import { openRecipe } from "./open-recipe";
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Params) {
   return { title: (await openRecipe(await requireMember(), params)).title };
 }
 
-/** What was just completed elsewhere, see ../actions.ts. */
+/** What was just completed elsewhere, see ./actions.ts. */
 const query = z.object({ done: z.literal("recipeSaved").optional().catch(undefined) });
 
 export default async function RecipePage({ params, searchParams }: Params) {

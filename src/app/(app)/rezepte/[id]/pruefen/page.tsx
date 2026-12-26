@@ -14,7 +14,7 @@ import { Review } from "./review";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.review.title });
 
-/** How the import went, see ../../actions.ts. */
+/** How the import went, see ../../neu/actions.ts. */
 const query = z.object({
   ai: z.enum(["failed", "day", "month"]).optional().catch(undefined),
   cut: z.literal("1").optional().catch(undefined),

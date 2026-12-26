@@ -5,7 +5,7 @@ import { useFormAction } from "@/forms/use-form-action";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import type { RecipeView } from "@/server/recipes";
-import { saveRecipeAction } from "../../actions";
+import { saveRecipeAction } from "../actions";
 import { ServingsField, StepsField, TitleField } from "../../recipe-fields";
 
 type EditFormProps = { recipe: Pick<RecipeView, "id" | "version" | "title" | "servings" | "steps"> };

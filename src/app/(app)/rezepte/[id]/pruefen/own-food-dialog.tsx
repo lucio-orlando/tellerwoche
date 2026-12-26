@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/client";
 import { Dialog } from "@/ui/dialog";
 import { SelectField } from "@/ui/select-field";
 import { TextField } from "@/ui/text-field";
-import { createFoodAction, type OwnFoodState } from "../../actions";
+import { createFoodAction, type OwnFoodState } from "./actions";
 import type { FoodOption } from "../../food-option";
 
 type OwnFoodDialogProps = {

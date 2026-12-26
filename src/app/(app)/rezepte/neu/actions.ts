@@ -1,0 +1,84 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { answer, type FormState, text, wholeNumber } from "@/forms/form-state";
+import type { ErrorCode } from "@/messages";
+import { requireMember } from "@/server/ctx";
+import { getI18n } from "@/server/i18n";
+import { type FailReason, importFromText, importFromUrl, type ImportResult, writeRecipe } from "@/server/import/import-recipe";
+import type { AiProblem } from "@/server/import/resolve-lines";
+import { aiFacts } from "../ai-facts";
+
+const LINK_ERRORS: Record<Exclude<FailReason, "ai_unavailable">, ErrorCode> = {
+  blocked: "pageBlocked",
+  timeout: "pageTimeout",
+  not_found: "pageNotFound",
+  no_recipe: "pageNoRecipe",
+  unsafe_url: "pageUnsafe",
+  too_large: "pageTooLarge",
+  wrong_type: "pageWrongType",
+  network: "pageNetwork",
+  too_long: "textTooLong",
+  busy: "importRunning",
+  too_many: "importLimit",
+};
+const PAGE_NEEDS_AI = { off: "pageAiOff", failed: "pageAiFailed", day: "pageAiDay", month: "pageAiMonth" } as const;
+
+export async function importLinkAction(_previous: FormState, form: FormData): Promise<FormState> {
+  const ctx = await requireMember();
+  const values = { link: text(form, "link").trim() };
+  return showRecipe(await attempt(() => importFromUrl(ctx, values.link)), values, (failed, ai) =>
+    failed === "ai_unavailable" ? PAGE_NEEDS_AI[ai ?? "failed"] : LINK_ERRORS[failed],
+  );
+}
+
+export async function importTextAction(_previous: FormState, form: FormData): Promise<FormState> {
+  const ctx = await requireMember();
+  const { t } = await getI18n();
+  const values = { text: text(form, "text") };
+  const source = { link: text(form, "link"), untitled: t.newRecipe.untitled };
+  return showRecipe(await attempt(() => importFromText(ctx, values.text, source)), values, (failed) =>
+    failed === "no_recipe" ? "textNoRecipe" : LINK_ERRORS[failed as "busy"],
+  );
+}
+
+export async function writeRecipeAction(_previous: FormState, form: FormData): Promise<FormState> {
+  const ctx = await requireMember();
+  const values = {
+    title: text(form, "title"),
+    servings: text(form, "servings"),
+    ingredientLines: text(form, "ingredientLines"),
+    steps: text(form, "steps"),
+  };
+  const recipe = {
+    title: values.title,
+    servings: wholeNumber(values.servings),
+    ingredientLines: values.ingredientLines.split("\n"),
+    steps: values.steps.split("\n"),
+  };
+  return showRecipe(await attempt(() => writeRecipe(ctx, recipe)), values, (failed) => LINK_ERRORS[failed as "busy"]);
+}
+
+type Attempt = { result: ImportResult } | { problem: FormState };
+
+async function attempt(work: () => Promise<ImportResult>): Promise<Attempt> {
+  let result: ImportResult | undefined;
+  const problem = await answer<FormState>(async () => {
+    result = await work();
+    return {};
+  });
+  return result ? { result } : { problem };
+}
+
+/** Opens the review of a new recipe, or says why there is none. */
+async function showRecipe(
+  attempt: Attempt,
+  values: Record<string, string>,
+  errorOf: (failed: FailReason, ai?: AiProblem) => ErrorCode,
+): Promise<FormState> {
+  if ("problem" in attempt) return { ...attempt.problem, values };
+  const { result } = attempt;
+  if ("failed" in result) return { error: errorOf(result.failed, result.ai), facts: await aiFacts(), values };
+  const query = new URLSearchParams({ ...(result.ai && { ai: result.ai }), ...(result.isCut && { cut: "1" }) });
+  redirect(`/rezepte/${result.recipeId}/pruefen${query.size > 0 ? `?${query}` : ""}`);
+}

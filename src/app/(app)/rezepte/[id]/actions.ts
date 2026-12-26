@@ -1,0 +1,38 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { afterConflict } from "@/forms/after-conflict";
+import { answer, type FormState, text, wholeNumber } from "@/forms/form-state";
+import { requireMember } from "@/server/ctx";
+import { archiveRecipe, restoreRecipe, saveRecipe } from "@/server/recipes";
+
+export async function saveRecipeAction(_previous: FormState, form: FormData): Promise<FormState> {
+  const ctx = await requireMember();
+  const values = { title: text(form, "title"), servings: text(form, "servings"), steps: text(form, "steps") };
+  const id = text(form, "recipeId");
+  const state = await answer<FormState>(async () => {
+    const recipe = { title: values.title, servings: wholeNumber(values.servings), steps: values.steps.split("\n") };
+    await saveRecipe(ctx, { ...recipe, id, version: Number(text(form, "version")) });
+    return {};
+  }, values);
+  if (!state.error) redirect(`/rezepte/${id}?done=recipeSaved`);
+  return afterConflict(state);
+}
+
+export async function archiveAction(_previous: FormState, form: FormData): Promise<FormState> {
+  return setArchived(form, archiveRecipe);
+}
+
+export async function restoreAction(_previous: FormState, form: FormData): Promise<FormState> {
+  return setArchived(form, restoreRecipe);
+}
+
+async function setArchived(form: FormData, change: typeof archiveRecipe): Promise<FormState> {
+  const ctx = await requireMember();
+  return answer(async () => {
+    await change(ctx, text(form, "recipeId"));
+    refresh();
+    return {};
+  });
+}

@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { RecipeView } from "@/server/recipes";
 import { Section } from "@/ui/section";
-import { saveServingsAction } from "../../actions";
+import { saveServingsAction } from "./actions";
 import { ServingsField } from "../../recipe-fields";
 
 /** Asked first, as nothing can be said per serving without it. */

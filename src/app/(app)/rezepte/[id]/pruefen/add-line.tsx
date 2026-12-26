@@ -4,7 +4,7 @@ import { ActionForm } from "@/forms/action-form";
 import { useI18n } from "@/i18n/client";
 import { Section } from "@/ui/section";
 import { TextField } from "@/ui/text-field";
-import { type AddedState, addIngredientAction } from "../../actions";
+import { type AddedState, addIngredientAction } from "./actions";
 
 /** Takes a line as people write it. It then opens above, like every other line. */
 export function AddLine({ recipeId, onAdded }: { recipeId: string; onAdded: (id: string) => void }) {

@@ -1,109 +1,26 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
-import { startOfNextMonth } from "@/domain/dates";
 import { SECTIONS } from "@/domain/food";
 import { readAmount } from "@/domain/ingredient-line";
 import { UNITS } from "@/domain/units";
+import { afterConflict } from "@/forms/after-conflict";
 import { answer, decimalNumber, errorCodeOf, type FormState, text, wholeNumber } from "@/forms/form-state";
 import { writeAmount } from "@/i18n/amount";
-import { formatDate } from "@/i18n/format";
 import type { ErrorCode } from "@/messages";
 import { type MemberCtx, requireMember } from "@/server/ctx";
 import { NotFoundError } from "@/server/errors";
 import { createFood, getFoods } from "@/server/foods";
 import { getI18n } from "@/server/i18n";
+import { retrySplit } from "@/server/import/import-recipe";
+import { aiProblemOf } from "@/server/import/resolve-lines";
 import {
-  type FailReason, importFromText, importFromUrl, type ImportResult, retrySplit, writeRecipe,
-} from "@/server/import/import-recipe";
-import { type AiProblem, aiProblemOf } from "@/server/import/resolve-lines";
-import {
-  archiveRecipe, getRecipe, type IngredientInput, type IngredientStatus, type IngredientView, removeIngredient,
-  restoreRecipe, saveIngredient, saveRecipe,
+  getRecipe, type IngredientInput, type IngredientStatus, type IngredientView, removeIngredient, saveIngredient, saveRecipe,
 } from "@/server/recipes";
-import { type FoodOption, toOption } from "./food-option";
+import { aiFacts } from "../../ai-facts";
+import { type FoodOption, toOption } from "../../food-option";
 
-const LINK_ERRORS: Record<Exclude<FailReason, "ai_unavailable">, ErrorCode> = {
-  blocked: "pageBlocked",
-  timeout: "pageTimeout",
-  not_found: "pageNotFound",
-  no_recipe: "pageNoRecipe",
-  unsafe_url: "pageUnsafe",
-  too_large: "pageTooLarge",
-  wrong_type: "pageWrongType",
-  network: "pageNetwork",
-  too_long: "textTooLong",
-  busy: "importRunning",
-  too_many: "importLimit",
-};
-const PAGE_NEEDS_AI = { off: "pageAiOff", failed: "pageAiFailed", day: "pageAiDay", month: "pageAiMonth" } as const;
 const NO_AI = { off: "aiOff", failed: "aiFailed", day: "aiDay", month: "aiMonth" } as const;
-
-export async function importLinkAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requireMember();
-  const values = { link: text(form, "link").trim() };
-  return showRecipe(await attempt(() => importFromUrl(ctx, values.link)), values, (failed, ai) =>
-    failed === "ai_unavailable" ? PAGE_NEEDS_AI[ai ?? "failed"] : LINK_ERRORS[failed],
-  );
-}
-
-export async function importTextAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requireMember();
-  const { t } = await getI18n();
-  const values = { text: text(form, "text") };
-  const source = { link: text(form, "link"), untitled: t.newRecipe.untitled };
-  return showRecipe(await attempt(() => importFromText(ctx, values.text, source)), values, (failed) =>
-    failed === "no_recipe" ? "textNoRecipe" : LINK_ERRORS[failed as "busy"],
-  );
-}
-
-export async function writeRecipeAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requireMember();
-  const values = {
-    title: text(form, "title"),
-    servings: text(form, "servings"),
-    ingredientLines: text(form, "ingredientLines"),
-    steps: text(form, "steps"),
-  };
-  const recipe = {
-    title: values.title,
-    servings: wholeNumber(values.servings),
-    ingredientLines: values.ingredientLines.split("\n"),
-    steps: values.steps.split("\n"),
-  };
-  return showRecipe(await attempt(() => writeRecipe(ctx, recipe)), values, (failed) => LINK_ERRORS[failed as "busy"]);
-}
-
-type Attempt = { result: ImportResult } | { problem: FormState };
-
-async function attempt(work: () => Promise<ImportResult>): Promise<Attempt> {
-  let result: ImportResult | undefined;
-  const problem = await answer<FormState>(async () => {
-    result = await work();
-    return {};
-  });
-  return result ? { result } : { problem };
-}
-
-/** Opens the review of a new recipe, or says why there is none. */
-async function showRecipe(
-  attempt: Attempt,
-  values: Record<string, string>,
-  errorOf: (failed: FailReason, ai?: AiProblem) => ErrorCode,
-): Promise<FormState> {
-  if ("problem" in attempt) return { ...attempt.problem, values };
-  const { result } = attempt;
-  if ("failed" in result) return { error: errorOf(result.failed, result.ai), facts: await aiFacts(), values };
-  const query = new URLSearchParams({ ...(result.ai && { ai: result.ai }), ...(result.isCut && { cut: "1" }) });
-  redirect(`/rezepte/${result.recipeId}/pruefen${query.size > 0 ? `?${query}` : ""}`);
-}
-
-/** When the AI is back at the latest, once the budget of the month is used up. */
-async function aiFacts() {
-  const { locale } = await getI18n();
-  return { date: formatDate(startOfNextMonth(new Date()), locale, { day: "numeric", month: "long" }) };
-}
 
 /** For another go at the lines that nobody has read yet. */
 export async function retrySplitAction(_previous: FormState, form: FormData): Promise<FormState> {
@@ -124,19 +41,6 @@ function aiErrorOf(error: unknown): ErrorCode {
   } catch {
     return errorCodeOf(error);
   }
-}
-
-export async function saveRecipeAction(_previous: FormState, form: FormData): Promise<FormState> {
-  const ctx = await requireMember();
-  const values = { title: text(form, "title"), servings: text(form, "servings"), steps: text(form, "steps") };
-  const id = text(form, "recipeId");
-  const state = await answer<FormState>(async () => {
-    const recipe = { title: values.title, servings: wholeNumber(values.servings), steps: values.steps.split("\n") };
-    await saveRecipe(ctx, { ...recipe, id, version: Number(text(form, "version")) });
-    return {};
-  }, values);
-  if (!state.error) redirect(`/rezepte/${id}?done=recipeSaved`);
-  return afterConflict(state);
 }
 
 /** Only the servings, which the review asks for first. */
@@ -227,12 +131,6 @@ export async function removeIngredientAction(_previous: FormState, form: FormDat
   return afterConflict(state);
 }
 
-/** Shows what is stored now, so that saving again is a decision. */
-function afterConflict(state: FormState): FormState {
-  if (state.error === "conflict") refresh();
-  return state;
-}
-
 export type OwnFoodState = FormState & { food?: FoodOption };
 
 export async function createFoodAction(_previous: OwnFoodState, form: FormData): Promise<OwnFoodState> {
@@ -249,21 +147,4 @@ export async function createFoodAction(_previous: OwnFoodState, form: FormData):
     const id = await createFood(ctx, { name: values.name, section, per100g });
     return { food: toOption((await getFoods(ctx, [id])).get(id)!) };
   }, values);
-}
-
-export async function archiveAction(_previous: FormState, form: FormData): Promise<FormState> {
-  return setArchived(form, archiveRecipe);
-}
-
-export async function restoreAction(_previous: FormState, form: FormData): Promise<FormState> {
-  return setArchived(form, restoreRecipe);
-}
-
-async function setArchived(form: FormData, change: typeof archiveRecipe): Promise<FormState> {
-  const ctx = await requireMember();
-  return answer(async () => {
-    await change(ctx, text(form, "recipeId"));
-    refresh();
-    return {};
-  });
 }

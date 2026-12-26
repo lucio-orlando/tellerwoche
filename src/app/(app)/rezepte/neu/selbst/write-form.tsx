@@ -4,7 +4,7 @@ import { FormBody } from "@/forms/action-form";
 import { useFormAction } from "@/forms/use-form-action";
 import { useI18n } from "@/i18n/client";
 import { TextArea } from "@/ui/text-area";
-import { writeRecipeAction } from "../../actions";
+import { writeRecipeAction } from "../actions";
 import { Progress } from "../../progress";
 import { ServingsField, StepsField, TitleField } from "../../recipe-fields";
 

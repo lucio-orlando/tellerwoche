@@ -12,7 +12,7 @@ import type { IngredientView } from "@/server/recipes";
 import { Card } from "@/ui/card";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { PendingButton } from "@/ui/pending-button";
-import { answerIngredientAction, removeIngredientAction, saveIngredientAction } from "../../actions";
+import { answerIngredientAction, removeIngredientAction, saveIngredientAction } from "./actions";
 import type { FoodOption } from "../../food-option";
 import { lineText } from "../../line-text";
 import { LineForm } from "./line-form";

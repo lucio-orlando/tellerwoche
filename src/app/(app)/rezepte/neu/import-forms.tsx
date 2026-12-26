@@ -10,7 +10,7 @@ import { Card } from "@/ui/card";
 import { Section } from "@/ui/section";
 import { TextArea } from "@/ui/text-area";
 import { TextField } from "@/ui/text-field";
-import { importLinkAction, importTextAction } from "../actions";
+import { importLinkAction, importTextAction } from "./actions";
 import { Progress } from "../progress";
 
 /** A text far beyond the limit would not even reach the server. */
