@@ -23,8 +23,8 @@ COPY --from=build /app/public ./public
 COPY --from=build /app/dist/*.mjs ./
 COPY --from=build /app/drizzle ./drizzle
 COPY scripts/backup.sh scripts/restore.sh scripts/check-archive.sh ./scripts/
-# The code stays owned by root. Only the cache and the data volume are writable.
-RUN mkdir -p .next/cache /data && chown node:node .next/cache /data
+# The code stays owned by root. Only the cache and the volumes are writable. New volumes take over the owner from here.
+RUN mkdir -p .next/cache /data /backup-status && chown node:node .next/cache /data /backup-status
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --start-interval=2s --retries=3 \

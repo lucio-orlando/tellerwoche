@@ -40,6 +40,16 @@ restore_into() { docker compose --file compose.yaml --file "$work/$1.yaml" run -
 backups() { find "$BACKUP_DIR" -name 'backup-*.tar.gz' | wc -l | tr -d ' '; }
 page() { docker compose exec -T app node -e 'fetch(`http://127.0.0.1:3000${process.argv[1]}`).then((r) => r.text()).then(console.log)' "$1"; }
 reset_admin() { docker compose exec -T app node reset-admin.mjs "$1" 2>&1; }
+# Whether the app gets to know the last backup. It takes up to a minute after one that was made by hand.
+told_last_backup() {
+  local note
+  for _ in $(seq 75); do
+    note=$(docker compose exec -T app cat /backup-status/last-backup 2>/dev/null) || note=
+    [[ ${note/.000Z/Z} != "$(in_backups cat /backups/last-success)" ]] || return 0
+    sleep 1
+  done
+  return 1
+}
 migrations() { sql 'select count(*) from drizzle.__drizzle_migrations'; }
 
 # Fails unless the command fails, says why, and leaves the household and the image as they are.
@@ -116,11 +126,11 @@ docker compose run --rm --no-deps -T app sh -c 'mkdir -p "/data/images/a folder"
 
 step "The database user of the app is no superuser, and there is no other way in"
 # As the containers sign in: over the network and with a password.
-as_app() { docker compose run --rm --no-deps -T backup psql --no-psqlrc -qAt -v ON_ERROR_STOP=1 "$@" 2>&1; }
+as_app() { docker compose run --rm --no-deps -T backup psql --no-psqlrc -qAt -v ON_ERROR_STOP=1 "$@"; }
 denied() {
   local reason=$1 output
   shift
-  if output=$(as_app "$@"); then fail "the user of the app may: $*"; fi
+  if output=$(as_app "$@" 2>&1); then fail "the user of the app may: $*"; fi
   [[ $output == *"$reason"* ]] || fail "expected '$reason', got: $output"
   echo "denied: ${*: -1}"
 }
@@ -155,7 +165,9 @@ docker compose up --detach --wait
 [[ $(docker compose exec -T app sh -c 'node -e "
   require(\"sharp\")({ create: { width: 6000, height: 4000, channels: 3, background: \"red\" } }).jpeg().pipe(process.stdout)
 " | node src/server/import/convert-image.ts | head -c 12 | tail -c 4') == WEBP ]] || fail "the app cannot convert a picture"
-if docker compose exec -T app touch /backups/x 2>/dev/null; then fail "the app can write to the backups"; fi
+[[ -z $(docker compose exec -T app sh -c 'ls -A /backups 2>/dev/null; find / -name "backup-*.tar.gz" 2>/dev/null') ]] || fail "the app can see backups"
+if docker compose exec -T app touch /backup-status/x 2>/dev/null; then fail "the app can change the time of the last backup"; fi
+told_last_backup || fail "the app does not know the time of the last backup"
 [[ $(migrations) == "$total" ]] || fail "the migration did not run"
 # The one before the migration, which also counts for this night.
 [[ $(backups) == 1 ]] || fail "expected one backup, found $(backups)"
@@ -214,6 +226,7 @@ docker compose exec --detach app node -e '
 until docker compose exec -T app test -e /data/images/busy; do sleep 1; done
 docker compose exec -T backup scripts/backup.sh 2>"$work/warnings" || fail "changing images broke the backup: $(tail -2 "$work/warnings")"
 [[ $(cat "$work/warnings") == *"images/busy-"* ]] || fail "no image changed during the backup"
+told_last_backup || fail "the app does not get to know a backup that was made by hand"
 docker compose restart app
 docker compose up --detach --wait
 # This one, the one before the migration, and twelve old ones.
@@ -397,8 +410,18 @@ output=$(reset_admin anna@example.ch) || fail "no link for an administrator: $ou
 [[ $(page /setup) != *'name="setupToken"'* ]] || fail "the setup is open, although there is a household"
 no_secrets_in_the_log
 
+step "Only the app has the secrets, and it needs no setup code any more"
+for service in prepare backup restore; do
+  ! docker compose run --rm --no-deps -T --entrypoint env "$service" | grep -E '^(AUTH_SECRET|SETUP_TOKEN|ANTHROPIC_API_KEY)' ||
+    fail "$service has a secret that it does not need"
+done
+SETUP_TOKEN="" docker compose up --detach --wait
+[[ -z $(docker compose exec -T app printenv SETUP_TOKEN) ]] || fail "the setup code is still there"
+
 step "A new installation"
 docker compose down --volumes
+SETUP_TOKEN="" docker compose up --detach
+refuses_to_start "Set it in .env"
 docker compose up --detach --wait
 [[ $(page /setup) == *'name="setupToken"'* ]] || fail "the setup does not open"
 no_secrets_in_the_log

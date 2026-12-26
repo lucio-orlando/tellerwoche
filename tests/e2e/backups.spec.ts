@@ -1,7 +1,7 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, rm } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { fill } from "@/i18n/format";
+import { shareLastBackup } from "@/last-backup";
 import { messages } from "@/messages";
 import { member } from "./app";
 import { createHousehold, signIn } from "./household";
@@ -11,8 +11,9 @@ const texts = t.settings.backup;
 test.use({ locale: "de-CH" });
 
 const HOUR_MS = 3_600_000;
-const folder = process.env.BACKUP_DIR!;
-const madeAt = (time: number) => writeFile(join(folder, "last-success"), `${new Date(time).toISOString()}\n`);
+// The tests stand in for the backup service.
+const folder = process.env.BACKUP_STATUS_DIR!;
+const madeAt = (time: number) => shareLastBackup({ state: "made", at: new Date(time) }, folder);
 
 test.beforeEach(async () => {
   await createHousehold();
@@ -44,6 +45,7 @@ test("administrators see when the last backup was made, and are warned once none
 test("no backup yet and not being able to tell are two different things", async ({ page }) => {
   await signIn({ page, t });
   await expect(page).toHaveURL("/");
+  await shareLastBackup({ state: "none" }, folder);
   await open(page);
   await expect(row(page)).toContainText(texts.none);
   await expect(warning(page)).toHaveText(texts.noneWarning);

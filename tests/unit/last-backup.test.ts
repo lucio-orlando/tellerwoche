@@ -1,8 +1,9 @@
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { readLastBackup } from "@/last-backup";
+import type { LastBackup } from "@/domain/backup-schedule";
+import { readLastBackup, readSharedLastBackup, shareLastBackup } from "@/last-backup";
 
 let folder: string;
 beforeAll(async () => {
@@ -38,4 +39,24 @@ test.skipIf(process.getuid?.() === 0)("nobody can tell if the folder or the file
   await chmod(closed, 0);
   expect(await readLastBackup(closed)).toEqual({ state: "unknown" });
   await chmod(closed, 0o700);
+});
+
+test.each<LastBackup>([{ state: "made", at: new Date("2026-12-26T02:00:05Z") }, { state: "none" }, { state: "unknown" }])(
+  "the app learns from the backup service that the state is $state",
+  async (last) => {
+    const shared = await mkdtemp(join(folder, "shared-"));
+    await shareLastBackup({ state: "made", at: new Date("2026-12-01T02:00:05Z") }, shared);
+    await shareLastBackup(last, shared);
+    expect(await readSharedLastBackup(shared)).toEqual(last);
+    // Nothing else, not even an unfinished note, is left for the app to see.
+    expect(await readdir(shared)).toEqual(["last-backup"]);
+  },
+);
+
+test("nobody can tell before the backup service has said anything, or if it is not readable", async () => {
+  const shared = await mkdtemp(join(folder, "shared-"));
+  expect(await readSharedLastBackup(shared)).toEqual({ state: "unknown" });
+  expect(await readSharedLastBackup(join(shared, "missing"))).toEqual({ state: "unknown" });
+  await writeFile(join(shared, "last-backup"), "yesterday");
+  expect(await readSharedLastBackup(shared)).toEqual({ state: "unknown" });
 });

@@ -2,20 +2,41 @@
 import { setTimeout } from "node:timers/promises";
 import { runBackup } from "@/backup";
 import { isBackupDue } from "@/domain/backup-schedule";
-import { readLastBackup } from "@/last-backup";
+import { readLastBackup, shareLastBackup } from "@/last-backup";
 
 const MINUTE_MS = 60 * 1000;
+
+let nextAttempt = 0;
+let shared: string | undefined;
 
 // Looking at the clock every minute also works after the computer was asleep or its clock was set.
 for (;;) {
   const last = await readLastBackup();
-  if (isBackupDue(last.state === "made" ? last.at : null, new Date())) {
+  if (isBackupDue(last.state === "made" ? last.at : null, new Date()) && performance.now() >= nextAttempt) {
     try {
       await runBackup();
     } catch (error) {
-      console.error(error instanceof Error ? error.message : error, "- next attempt in one hour");
-      await setTimeout(60 * MINUTE_MS);
+      console.error(messageOf(error), "- next attempt in one hour");
+      nextAttempt = performance.now() + 60 * MINUTE_MS;
     }
   }
+  await tellApp();
   await setTimeout(MINUTE_MS);
+}
+
+/** Also about backups made by hand or before an update. A note that cannot be written must not stop the next backup. */
+async function tellApp(): Promise<void> {
+  const last = await readLastBackup();
+  const now = JSON.stringify(last);
+  if (now === shared) return;
+  try {
+    await shareLastBackup(last);
+    shared = now;
+  } catch (error) {
+    console.error("The app cannot be told about the last backup:", messageOf(error));
+  }
+}
+
+function messageOf(error: unknown): unknown {
+  return error instanceof Error ? error.message : error;
 }

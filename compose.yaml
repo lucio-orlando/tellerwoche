@@ -66,9 +66,8 @@ services:
       AI_DAILY_REQUESTS: ${AI_DAILY_REQUESTS:-}
     volumes:
       - data:/data
-      # For the time of the last backup. Whoever breaks into the app must not be able to delete them.
-      - <<: *backup-folder
-        read_only: true
+      # Only the time of the last backup. Whoever breaks into the app must not get at the backups themselves.
+      - backup-status:/backup-status:ro
     networks:
       - default
       - database
@@ -134,6 +133,7 @@ services:
     volumes:
       - data:/data:ro
       - *backup-folder
+      - backup-status:/backup-status
     networks:
       - database
     healthcheck:
@@ -219,5 +219,6 @@ networks:
 volumes:
   db:
   data:
+  backup-status:
   caddy_data:
   caddy_config:

@@ -5,7 +5,7 @@ import { backupStatus } from "@/domain/backup-schedule";
 import { FOOD_SOURCE } from "@/domain/food-source";
 import { DoneMessage } from "@/forms/done-message";
 import { fill } from "@/i18n/format";
-import { readLastBackup } from "@/last-backup";
+import { readSharedLastBackup } from "@/last-backup";
 import { getAiUsage } from "@/server/ai/usage";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
@@ -29,7 +29,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const { t } = i18n;
   const [twoFactor, email] = await Promise.all([getTwoFactor(ctx), getEmail(ctx)]);
   const ai = ctx.role === "admin" && (await getAiUsage(ctx));
-  const backup = ctx.role === "admin" && backupStatus(await readLastBackup(), new Date());
+  const backup = ctx.role === "admin" && backupStatus(await readSharedLastBackup(), new Date());
   const { done } = query.parse(await searchParams);
   return (
     <>
