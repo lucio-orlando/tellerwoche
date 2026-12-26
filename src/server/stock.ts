@@ -55,16 +55,13 @@ export async function getStock(ctx: MemberCtx, foodIds?: string[], now: Date = n
  * Settles past meals and then reads everything as of one moment, or a meal that is settled meanwhile would
  * count twice or not at all. `read` gets the meals that can be over by now.
  */
-export async function readStock<T>(
-  ctx: MemberCtx,
-  now: Date,
-  read: (tx: Transaction, planned: PlannedLine[]) => Promise<T>,
-): Promise<T> {
+export const readStock = <T>(ctx: MemberCtx, now: Date, read: (tx: Transaction, planned: PlannedLine[]) => Promise<T>): Promise<T> =>
+  readSettled(ctx, now, async (tx) => read(tx, await plannedUntil(tx, ctx, now)));
+
+/** The same for whoever loads the planned meals anyway. */
+export async function readSettled<T>(ctx: MemberCtx, now: Date, read: (tx: Transaction) => Promise<T>): Promise<T> {
   await settlePastMeals(ctx, now);
-  return db.transaction(async (tx) => read(tx, await plannedUntil(tx, ctx, now)), {
-    isolationLevel: "repeatable read",
-    accessMode: "read only",
-  });
+  return db.transaction(read, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
 /** Everything planned that can be over by now, also meals of past days that could not be settled. */
