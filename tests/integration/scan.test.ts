@@ -735,6 +735,17 @@ describe("a corrected amount", () => {
     await expectRight(home);
   });
 
+  test("of what a package has ticked has nothing to do with a package from before", async () => {
+    await packageOf(rice, 400);
+    later(5 * 60);
+    await eat(rice, 700, day(2));
+    await start();
+    await packageOf(rice, 500);
+    await correct((await itemOf(rice)).id, 500, 1000);
+    expect(await gramsOf(home, rice)).toBe(1400);
+    await expectRight(home);
+  });
+
   test("of one package, corrected to more, is not bought again by scanning the next one", async () => {
     await eat(rice, 300);
     await start();
