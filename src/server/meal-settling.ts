@@ -94,15 +94,17 @@ export async function markCooked(tx: Transaction, ctx: MemberCtx, mealIds: strin
   await tx
     .update(plannedMeal)
     .set({ status: "cooked", cookedAt, snapshot: figuresNow(meals) })
-    .where(inArray(plannedMeal.id, mealIds));
+    .where(areOwn(ctx, mealIds));
 }
 
 /** Calculates again what everybody got of these locked meals, which are cooked and stay so. */
 export async function renewFigures(tx: Transaction, ctx: MemberCtx, mealIds: string[]): Promise<void> {
   if (mealIds.length === 0) return;
   const meals = await loadMeals(ctx, {}, inArray(plannedMeal.id, mealIds), tx);
-  await tx.update(plannedMeal).set({ snapshot: figuresNow(meals) }).where(inArray(plannedMeal.id, mealIds));
+  await tx.update(plannedMeal).set({ snapshot: figuresNow(meals) }).where(areOwn(ctx, mealIds));
 }
+
+const areOwn = (ctx: MemberCtx, mealIds: string[]) => and(eq(plannedMeal.householdId, ctx.householdId), inArray(plannedMeal.id, mealIds));
 
 /** In one statement for all of them, as there can be many. */
 function figuresNow(meals: LoadedMeal[]) {
@@ -112,7 +114,7 @@ function figuresNow(meals: LoadedMeal[]) {
 
 /** Voids what a locked meal has taken off the stock, as if it had never been cooked. */
 export async function giveBack(tx: Transaction, ctx: MemberCtx, mealId: string): Promise<void> {
-  const isDeduction = and(eq(stockChange.mealId, mealId), isNull(stockChange.voidedAt));
+  const isDeduction = isDeductionOf(ctx, mealId);
   const used = await tx.select({ foodId: stockChange.foodId }).from(stockChange).where(isDeduction);
   // The meal is planned or cooked again afterwards, and it may consist of other foods by now.
   const lines = (await loadMeals(ctx, {}, eq(plannedMeal.id, mealId), tx)).flatMap(linesOf);
@@ -122,8 +124,11 @@ export async function giveBack(tx: Transaction, ctx: MemberCtx, mealId: string):
 
 /** Lets what a locked meal has used count from another moment on, in the same amounts. Locks the same foods as `giveBack`. */
 export async function countFrom(tx: Transaction, ctx: MemberCtx, mealId: string, at: Date): Promise<void> {
-  const used = await tx.select().from(stockChange).where(and(eq(stockChange.mealId, mealId), isNull(stockChange.voidedAt)));
+  const used = await tx.select().from(stockChange).where(isDeductionOf(ctx, mealId));
   if (used.every((row) => row.at.getTime() === at.getTime())) return;
   await giveBack(tx, ctx, mealId);
   await tx.insert(stockChange).values(used.map(({ id: _id, seq: _seq, ...row }) => ({ ...row, at })));
 }
+
+const isDeductionOf = (ctx: MemberCtx, mealId: string) =>
+  and(eq(stockChange.householdId, ctx.householdId), eq(stockChange.mealId, mealId), isNull(stockChange.voidedAt));

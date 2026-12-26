@@ -190,12 +190,16 @@ export async function voidChange(ctx: MemberCtx, changeId: string, tx?: Transact
 
 type StoredChange = typeof stockChange.$inferSelect;
 
-const findChange = async (tx: Transaction, id: string): Promise<StoredChange> =>
-  (await tx.select().from(stockChange).where(eq(stockChange.id, id)))[0]!;
+async function findChange(tx: Transaction, ctx: MemberCtx, id: string): Promise<StoredChange> {
+  const isOwn = and(eq(stockChange.id, id), eq(stockChange.householdId, ctx.householdId));
+  const [found] = await tx.select().from(stockChange).where(isOwn);
+  if (!found) throw new NotFoundError();
+  return found;
+}
 
 /** Voids a change of a locked food unless that is done, and opens the item again that has written it. */
 export async function takeOut(tx: Transaction, ctx: MemberCtx, food: TrackedFood, changeId: string): Promise<void> {
-  const change = await findChange(tx, changeId);
+  const change = await findChange(tx, ctx, changeId);
   if (change.voidedAt) return;
   await correctLater(tx, ctx, food, change, null);
   await tx.update(stockChange).set({ voidedAt: new Date() }).where(eq(stockChange.id, change.id));
@@ -204,7 +208,7 @@ export async function takeOut(tx: Transaction, ctx: MemberCtx, food: TrackedFood
 
 /** Lets what an item of a list has booked of a locked food count for another amount, as if it had been that from the start. */
 export async function restate(tx: Transaction, ctx: MemberCtx, food: TrackedFood, item: BookedItem, grams: number): Promise<void> {
-  const change = await findChange(tx, item.stockChangeId!);
+  const change = await findChange(tx, ctx, item.stockChangeId!);
   const says = change.reason === "check" ? inAll(change, item, grams) : grams;
   await correctLater(tx, ctx, food, change, says);
   await correct(tx, change, { grams: says });
