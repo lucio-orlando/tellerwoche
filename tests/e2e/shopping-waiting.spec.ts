@@ -310,6 +310,57 @@ test("a tick that comes too late for its list says so and shows the new one", as
   expect(await bookedOf("Kürbis")).toEqual([100]);
 });
 
+test.describe("what is ticked without reception, while there is a new list", () => {
+  /** Another phone starts the list after these taps, and before they arrive. */
+  const late = async (page: Page, tap: () => Promise<void>, elsewhere = async () => {}) => {
+    await openList(page, kitchen.ctx);
+    await page.route(API, (route) => route.abort());
+    await tap();
+    await startList(kitchen.ctx);
+    await elsewhere();
+    await page.unroute(API);
+    await lookAgain(page);
+    await expect(page.getByText(texts.trouble.unreachable)).toHaveCount(0);
+  };
+  const buyAndCorrect = (page: Page) => async () => {
+    for (const [grams, name] of [["750", /gekauft$/], ["300", texts.changeAmount]] as const) {
+      await details(page, "Kürbis").click();
+      await sheet(page).getByLabel(texts.grams).fill(grams);
+      await sheet(page).getByRole("button", { name }).click();
+      await expect(sheet(page)).toHaveCount(0);
+    }
+  };
+
+  test("and taken back says that it still counts, and where to take it back", async ({ page }) => {
+    await late(page, async () => {
+      await line(page, "Kürbis").click();
+      await line(page, "Kürbis").click();
+    });
+    await expect(alert(page)).toContainText(`Kürbis${texts.refusals.list_closed}`);
+    expect(await bookedOf("Kürbis")).toHaveLength(1);
+    await page.getByRole("button", { name: t.actions.dismiss }).click();
+    await page.getByRole("region", { name: texts.settled }).getByRole("checkbox", { name: /^Kürbis/ }).click();
+    await saved(kitchen.ctx, "Kürbis", "needed");
+    expect(await bookedOf("Kürbis")).toEqual([]);
+  });
+
+  test("and corrected counts once, with the last amount", async ({ page }) => {
+    await late(page, buyAndCorrect(page));
+    await expect.poll(() => bookedOf("Kürbis")).toEqual([300]);
+    await expect(alert(page)).toHaveCount(0);
+  });
+
+  test("and corrected, although somebody else has bought it, says so once", async ({ page }) => {
+    await late(page, buyAndCorrect(page), async () => {
+      const [beat] = await db`select id from person where name = ${member.name}`;
+      await tick({ ...kitchen.ctx, personId: beat!.id }, "Kürbis");
+    });
+    await expect(page.getByText(texts.refusals.not_needed)).toHaveCount(1);
+    await expect(alert(page)).toContainText(`Kürbis${texts.refusals.not_needed}`);
+    expect(await bookedOf("Kürbis")).toHaveLength(1);
+  });
+});
+
 test("a tap while the lines move counts for the one that stood there", async ({ page }) => {
   await openList(page, kitchen.ctx);
   await line(page, "Broccoli").click();

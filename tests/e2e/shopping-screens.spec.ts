@@ -6,7 +6,7 @@ import { everywhere, type Visit } from "./everywhere";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { planShopping, startList, sunday, tick, tickAll } from "./shopping";
-import { API, gets } from "./shopping-page";
+import { API, gets, posts } from "./shopping-page";
 
 test.describe.configure({ timeout: 400_000 });
 test.use({ actionTimeout: 10_000 });
@@ -150,14 +150,19 @@ test("so does what is said about ticks that are not saved", async ({ browser }) 
     await page.route(API, gets((route) => route.abort()));
     await startList(kitchen.ctx);
     await tick(kitchen.ctx, "Kürbis", "bought", 100);
-    await line(page, "Kürbis").click();
+    await page.route(API, posts(async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.fallback();
+    }));
+    for (const name of ["Kürbis", "Broccoli", "Broccoli"]) await line(page, name).click();
     await expect(page.getByText(t.shopping.refusals.not_needed)).toBeVisible();
+    await expect(page.getByText(t.shopping.refusals.list_closed)).toBeVisible();
     await expect(line(page, "Kürbis")).toHaveCount(2);
     await check("list-refused");
     await page.getByRole("button", { name: t.actions.dismiss }).click();
 
     await page.route(API, (route) => route.abort());
-    await line(page, "Broccoli").click();
+    await line(page, "Lauch").click();
     await page.getByRole("link", { name: t.navigation.settings }).click();
     await page.getByRole("button", { name: t.actions.signOut }).click();
     await expect(page.getByRole("alertdialog")).toBeVisible();
