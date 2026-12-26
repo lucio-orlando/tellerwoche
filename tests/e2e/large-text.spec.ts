@@ -43,6 +43,19 @@ for (const locale of LOCALES) {
         await expect(page.getByRole("img", { name: t.twoFactor.qrCode })).toBeVisible();
       });
     });
+
+    test("the three nutrients stand side by side on a very small phone", async ({ page }) => {
+      const { ctx } = await createKitchen();
+      const recipe = await importRecipe(ctx, LEEK_PIE);
+      await page.setViewportSize({ width: SMALL.width, height: SMALL.height });
+      await signIn({ page, t });
+      await expect(page).toHaveURL("/");
+      await page.goto(`/rezepte/${recipe}`);
+      const names = [t.nutrition.protein, t.nutrition.fat, t.nutrition.carbs];
+      const tops = await Promise.all(names.map(async (name) => (await page.getByRole("term").filter({ hasText: name }).boundingBox())!.y));
+      expect(new Set(tops).size).toBe(1);
+      await isInside(page, "main");
+    });
   });
 }
 
@@ -64,4 +77,16 @@ test(`somebody else's change is read from its first word on ${SMALL.name}`, asyn
   await expect(message).toBeFocused();
   await expect.poll(async () => (await message.boundingBox())!.y).toBeGreaterThanOrEqual((await sheet.boundingBox())!.y);
   await isInside(page, "[role=dialog]");
+});
+
+test("a button with only an icon has a larger one with larger text", async ({ page }) => {
+  const t = messages.en;
+  const { ctx } = await createKitchen();
+  const recipe = await importRecipe(ctx, LEEK_PIE);
+  await lookThrough(page, SMALL);
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  await page.goto(`/rezepte/${recipe}`);
+  const { width, height } = (await page.getByRole("link", { name: t.actions.edit, exact: true }).locator("svg").boundingBox())!;
+  expect([width, height]).toEqual([40, 40]);
 });

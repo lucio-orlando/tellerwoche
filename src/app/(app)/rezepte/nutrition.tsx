@@ -14,13 +14,13 @@ export function Nutrition({ recipe: { ingredients, total, perServing, uncertain 
   if (ingredients.length === 0) return <p className="text-muted">{t.nutrition.needsIngredients}</p>;
   return (
     <div className="grid gap-4">
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-x-4 gap-y-3">
-        <div className="col-span-full flex flex-row-reverse items-baseline justify-end gap-2">
+      <dl className="flex flex-wrap gap-x-4 gap-y-3">
+        <div className="flex basis-full flex-row-reverse items-baseline justify-end gap-2">
           <dt className="text-muted">{t.nutrition.kcal}</dt>
           <dd className="text-xl font-semibold tabular-nums">{whole(macros.kcal)}</dd>
         </div>
         {(["protein", "fat", "carbs"] as const).map((name) => (
-          <div key={name} className="flex flex-col-reverse justify-end">
+          <div key={name} className="flex grow basis-0 flex-col-reverse justify-end">
             <dt className="text-sm text-muted">{t.nutrition[name]}</dt>
             <dd className="font-semibold tabular-nums">{fill(t.nutrition.grams, { amount: whole(macros[name]) })}</dd>
           </div>
