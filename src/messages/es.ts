@@ -915,7 +915,7 @@ export const es: Messages = {
     invalidGrams: "Un número mayor que 0, como máximo 10.000 g.",
     dayTooFar: "Está demasiado lejos para planificarlo. Como máximo un año.",
     invalidStock: "Un número a partir de 0, por ejemplo 250.",
-    stockChanged: "Mientras tanto algo ha cambiado. Ahora queda así: {stock}. Si tu número sigue siendo correcto, guarda de nuevo.",
+    stockChanged: "Mientras tanto algo ha cambiado. Ahora queda así: {stock}. Si tu dato sigue siendo correcto, vuelve a tocar.",
     trackingChanged: "Alguien ha cambiado lo que se cuenta aquí. Échale otro vistazo.",
     undoneAlready: "Esto ha cambiado mientras tanto. Así está ahora.",
   },

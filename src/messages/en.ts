@@ -905,7 +905,7 @@ export const en: Messages = {
     invalidGrams: "A number above 0, at most 10,000 g.",
     dayTooFar: "That’s too far away to plan. One year at most.",
     invalidStock: "A number from 0, for example 250.",
-    stockChanged: "Something has changed in the meantime. Now it is: {stock}. If your number is still right, save again.",
+    stockChanged: "Something has changed in the meantime. Now it is: {stock}. If your entry is still right, tap again.",
     trackingChanged: "Somebody has switched what is counted here. Have another look.",
     undoneAlready: "This has changed in the meantime. Here is how it is now.",
   },

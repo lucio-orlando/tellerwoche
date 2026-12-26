@@ -181,6 +181,8 @@ describe("public sign-up is closed", () => {
     const open = ["signOutAction", "setLocaleAction"];
     // What was typed there took long, so the form stays. It says how to sign in.
     const handsBack = ["importLinkAction", "importTextAction", "writeRecipeAction", "saveRecipeAction"];
+    // These screens hold what was typed themselves, and only need to know.
+    const saysSo = ["checkAmountAction", "setStateAction", "undoAction", "setTrackingAction", "setRegularAction", "saveSectionsAction"];
     const returned: string[] = [];
     for await (const file of serverActionFiles()) {
       if (file.includes("(public)")) continue;
@@ -188,10 +190,10 @@ describe("public sign-up is closed", () => {
       for (const [name, action] of Object.entries(actions)) {
         if (open.includes(name)) continue;
         const args = name === "confirmIdentityAction" ? [formOf(newcomer)] : [{}, formOf(newcomer)];
-        if (handsBack.includes(name)) {
+        if (handsBack.includes(name) || saysSo.includes(name)) {
           const state = await new Browser().run(() => action(...args));
           // Nothing but the error and the fields of the form.
-          expect(state, name).toEqual({ error: "signedOut", values: expect.any(Object) });
+          expect(state, name).toEqual({ error: "signedOut", ...(handsBack.includes(name) && { values: expect.any(Object) }) });
           returned.push(name);
           continue;
         }
@@ -200,7 +202,7 @@ describe("public sign-up is closed", () => {
         });
       }
     }
-    expect(returned.sort()).toEqual([...handsBack].sort());
+    expect(returned.sort()).toEqual([...handsBack, ...saysSo].sort());
     expect(await countRows("recipe")).toBe(0);
   });
 

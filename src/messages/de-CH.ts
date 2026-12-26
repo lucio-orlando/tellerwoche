@@ -939,7 +939,7 @@ export const deCH = {
     invalidGrams: "Eine Zahl über 0, höchstens 10’000 g.",
     dayTooFar: "So weit weg lässt sich nichts planen. Höchstens ein Jahr.",
     invalidStock: "Eine Zahl ab 0, zum Beispiel 250.",
-    stockChanged: "Inzwischen hat sich etwas geändert. Jetzt gilt: {stock}. Stimmt deine Zahl trotzdem, speichere nochmals.",
+    stockChanged: "Inzwischen hat sich etwas geändert. Jetzt gilt: {stock}. Stimmt deine Angabe trotzdem, tipp nochmals.",
     trackingChanged: "Jemand hat inzwischen umgestellt, was hier gezählt wird. Schau nochmals hin.",
     undoneAlready: "Das hat sich inzwischen geändert. Hier ist der neue Stand.",
   },

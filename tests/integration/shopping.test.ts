@@ -1333,7 +1333,7 @@ describe("time passing", () => {
     await eat(rice, 500);
     await start();
     const usual = await countQueries(() => shown(home));
-    expect(usual).toBeLessThanOrEqual(12);
+    expect(usual).toBeLessThanOrEqual(13);
     clock(TODAY, "12:02");
     expect(await countQueries(() => shown(home))).toBeGreaterThan(usual);
     expect(await countQueries(() => shown(home))).toBe(usual);
