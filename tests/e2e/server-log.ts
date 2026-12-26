@@ -40,7 +40,7 @@ const FORMS: Record<string, RegExp> = {
   "a weight beside its name": /(?<!font-)\bweight\W{1,4}\d/i,
   // As the database quotes the row that it refuses, and as the parameters of a query.
   "a weight beside its day": /\b\d{4}-\d\d-\d\d\W{1,4}[1-9]\d{2,3}00\b/,
-  "a cookie": /(access_token|refresh_token|login_challenge)=/,
+  "a cookie": /(access_token|refresh_token|login_challenge|known_device)=/,
   "an access token": /\beyJ[\w-]+\.[\w-]+\.[\w-]+/,
   // Of a session, an invitation or a link for a password.
   "a token": /(?<![\w-])[\w-]{43}(?![\w-])/,

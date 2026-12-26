@@ -1,7 +1,7 @@
 import { hkdfSync } from "node:crypto";
 import { env } from "@/env";
 
-type Purpose = "access-token" | "refresh-token" | "totp-secret" | "recovery-code" | "two-factor-later";
+type Purpose = "access-token" | "refresh-token" | "totp-secret" | "recovery-code" | "two-factor-later" | "known-device";
 
 /**
  * Separate keys for each purpose, derived from AUTH_SECRET. The first one signs and encrypts.

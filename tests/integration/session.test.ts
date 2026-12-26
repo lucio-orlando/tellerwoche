@@ -187,7 +187,7 @@ describe("renewal", () => {
     await db.execute(sql`delete from session`);
     browser.loseAccessToken();
     const { forwarded } = await browser.request();
-    expect(browser.jar.size).toBe(0);
+    expect([...browser.jar.keys()]).toEqual(["known_device"]);
     expect(forwarded.get("refresh_token")?.value).toBe("");
   });
 

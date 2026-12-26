@@ -266,7 +266,8 @@ describe("login", () => {
     const stolen = new Browser();
     stolen.jar = new Map(browser.jar);
     await expect(browser.run(signOutAction)).rejects.toEqual(redirectTo("/login"));
-    expect(browser.jar.size).toBe(0);
+    // Only for the limits of the next login, see known-devices.test.ts.
+    expect([...browser.jar.keys()]).toEqual(["known_device"]);
     // Copied cookies stop working at once as well.
     await expect(stolen.member()).rejects.toEqual(redirectTo("/login"));
     expect(await countRows("session")).toBe(0);

@@ -23,8 +23,11 @@ const GRACE_MS = 30 * 1000;
 
 const JWT = { algorithm: "HS256", issuer: "tellerwoche", audience: "tellerwoche-app" } as const;
 
-/** What the browser gets. `refresh` is missing when only the access token was renewed. */
-export type Tokens = { access: string; refresh?: { token: string; expiresAt: Date } };
+/**
+ * What the browser gets. `refresh` is missing when only the access token was renewed, and `device` unless somebody
+ * has just signed in, see known-devices.ts.
+ */
+export type Tokens = { access: string; refresh?: { token: string; expiresAt: Date }; device?: string };
 
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** The database, or the transaction that a read is part of. It must not wait there for a second connection. */

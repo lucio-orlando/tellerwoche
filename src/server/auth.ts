@@ -7,6 +7,7 @@ import type { Client } from "./client";
 import { codeInput, emailInput, typedPasswordInput } from "./credentials";
 import { describeError, InvalidCodeError } from "./errors";
 import { sha256 } from "./hash";
+import { knownDevice, rememberDevice } from "./known-devices";
 import { hashPassword, needsRehash, verifyPassword } from "./password";
 import { isWithinLimit, loginLimits, reserveAttempt, reserveUserAttempt } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
@@ -32,10 +33,14 @@ export class ChallengeEndedError extends Error {
 
 const loginInput = z.object({ email: emailInput, password: typedPasswordInput });
 
-/** Checks email and password. With two-factor login on, the result is only a challenge for `completeLogin`. */
+/**
+ * Checks email and password. With two-factor login on, the result is only a challenge for `completeLogin`.
+ * `devices` is what the browser has kept from earlier logins, see known-devices.ts.
+ */
 export async function login(
   input: z.input<typeof loginInput>,
   client: Client,
+  devices?: string,
 ): Promise<{ tokens: Tokens } | { challenge: string }> {
   const parsed = loginInput.safeParse(input);
   // No account can have such an email or password.
@@ -47,7 +52,7 @@ export async function login(
     .from(user)
     .where(eq(user.email, email));
   const who = { userId: found?.id, address: client.address };
-  const release = await reserveAttempt(loginLimits(sha256(email), client), who);
+  const release = await reserveAttempt(loginLimits(sha256(email), client, knownDevice(devices, found)), who);
   if (!(await verifyPassword(found?.passwordHash, password)) || !found) {
     await recordFailedLogin(found?.id, client);
     throw new LoginFailedError();
@@ -75,8 +80,8 @@ export async function login(
     return created;
   });
   await release();
-  if (needsRehash(found.passwordHash)) await rehash(found, password);
-  return { tokens };
+  const passwordHash = needsRehash(found.passwordHash) ? await rehash(found, password) : found.passwordHash;
+  return { tokens: { ...tokens, device: rememberDevice(devices, { ...found, passwordHash }) } };
 }
 
 /**
@@ -90,20 +95,27 @@ async function recordFailedLogin(userId: string | undefined, { address }: Client
   }
 }
 
-/** Moves a password to the current hash settings. The person is signed in already, so it may fail. */
-async function rehash({ id, passwordHash }: Pick<Checked, "id" | "passwordHash">, password: string) {
+/** Moves a password to the current hash settings, and returns its hash. The person is signed in already, so it may fail. */
+async function rehash({ id, passwordHash }: Pick<Checked, "id" | "passwordHash">, password: string): Promise<string> {
   try {
+    const newHash = await hashPassword(password);
     await db
       .update(user)
-      .set({ passwordHash: await hashPassword(password) })
+      .set({ passwordHash: newHash })
       .where(and(eq(user.id, id), eq(user.passwordHash, passwordHash)));
+    return newHash;
   } catch (error) {
     console.error("A password keeps its old hash until the next login:", describeError(error));
+    return passwordHash;
   }
 }
 
 /** The second step: a code from the authenticator app or a recovery code. */
-export async function completeLogin(input: { challenge: string; code: string }, client: Client): Promise<Tokens> {
+export async function completeLogin(
+  input: { challenge: string; code: string },
+  client: Client,
+  devices?: string,
+): Promise<Tokens> {
   const code = codeInput.safeParse(input.code);
   if (!code.success) throw new InvalidCodeError();
   const tokenHash = sha256(input.challenge);
@@ -122,6 +134,12 @@ export async function completeLogin(input: { challenge: string; code: string }, 
     .returning();
   if (!challenge) throw new ChallengeEndedError();
   const { userId } = challenge;
+  const [found] = await db
+    .select({ id: user.id, passwordHash: user.passwordHash, totpEnabledAt: user.totpEnabledAt })
+    .from(user)
+    .where(eq(user.id, userId));
+  // Removed at this very moment.
+  if (!found) throw new ChallengeEndedError();
   // Someone with the password could otherwise go on guessing with new challenges.
   const release = await reserveUserAttempt("code", userId, client.address);
 
@@ -142,7 +160,7 @@ export async function completeLogin(input: { challenge: string; code: string }, 
     throw new InvalidCodeError();
   }
   await release();
-  return tokens;
+  return { ...tokens, device: rememberDevice(devices, found) };
 }
 
 type Checked = { id: string; passwordHash: string; totpEnabledAt: Date | null };

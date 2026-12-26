@@ -133,6 +133,7 @@ const EXAMPLES = {
   "weight in a row of the database": "Failing row contains (Beat, 2026-12-26, 72400).",
   "weight in a query": "Failed query: insert into weight params: Beat,2026-12-26,72400",
   cookie: "cookie: refresh_token=x",
+  "cookie of a known device": "cookie: known_device=x",
   "access token": "eyJhbGciOi.eyJzdWIi.c2ln",
   "address of an invitation": `GET /einladung/${TOKEN} 500`,
   "hash of a password": "$argon2id$v=19$m=19456",

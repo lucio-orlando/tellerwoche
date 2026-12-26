@@ -12,9 +12,10 @@ export type LoginState = FormState & { step?: "code" };
 
 export async function loginAction(_previous: LoginState, form: FormData): Promise<LoginState> {
   const email = text(form, "email");
+  const devices = (await cookies()).get(cookieName("known_device"))?.value;
   let result: Awaited<ReturnType<typeof login>>;
   try {
-    result = await login({ email, password: text(form, "password") }, clientOf(await headers()));
+    result = await login({ email, password: text(form, "password") }, clientOf(await headers()), devices);
   } catch (error) {
     return { error: errorCodeOf(error), values: { email } };
   }
@@ -24,10 +25,12 @@ export async function loginAction(_previous: LoginState, form: FormData): Promis
 }
 
 export async function codeAction(_previous: LoginState, form: FormData): Promise<LoginState> {
-  const challenge = (await cookies()).get(cookieName("login_challenge"))?.value ?? "";
+  const jar = await cookies();
+  const challenge = jar.get(cookieName("login_challenge"))?.value ?? "";
+  const devices = jar.get(cookieName("known_device"))?.value;
   let tokens: Tokens;
   try {
-    tokens = await completeLogin({ challenge, code: text(form, "code") }, clientOf(await headers()));
+    tokens = await completeLogin({ challenge, code: text(form, "code") }, clientOf(await headers()), devices);
   } catch (error) {
     return { step: error instanceof ChallengeEndedError ? undefined : "code", error: errorCodeOf(error) };
   }

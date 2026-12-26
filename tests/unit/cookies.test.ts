@@ -9,9 +9,9 @@ async function loadFor(appUrl: string, secrets: { AUTH_SECRET: string; AUTH_SECR
   return import("@/server/cookies");
 }
 
-async function cookiesFor(appUrl: string) {
+async function cookiesFor(appUrl: string, device?: string) {
   const { sessionCookies } = await loadFor(appUrl);
-  return sessionCookies({ access: "a", refresh: { token: "r", expiresAt: new Date(Date.now() + 60_500) } });
+  return sessionCookies({ access: "a", refresh: { token: "r", expiresAt: new Date(Date.now() + 60_500) }, device });
 }
 
 afterEach(() => {
@@ -20,9 +20,10 @@ afterEach(() => {
 
 test("over https, cookies are bound to this host", async () => {
   const shared = { httpOnly: true, secure: true, sameSite: "lax", path: "/" };
-  expect(await cookiesFor("https://essen.example.ch")).toEqual([
+  expect(await cookiesFor("https://essen.example.ch", "d")).toEqual([
     { name: "__Host-access_token", value: "a", maxAge: 900, ...shared },
     { name: "__Host-refresh_token", value: "r", maxAge: 60, ...shared },
+    { name: "__Host-known_device", value: "d", maxAge: 365 * 24 * 60 * 60, ...shared },
   ]);
 });
 

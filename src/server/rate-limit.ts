@@ -118,14 +118,19 @@ class ReachedLimit extends Error {
 export const WINDOW_SEC = 15 * 60;
 
 /**
- * Login attempts that do not end in a session. The email alone has a high limit, because a low one
- * would let a stranger lock its owner out. Clients without a known address share one high count.
+ * Login attempts that do not end in a session. A browser that is known for this login, see known-devices.ts, only
+ * has a count of its own, so that no stranger can keep its owner out. For all others, the email has a high limit,
+ * as a low one would make that too easy. Clients without a known address share one high count.
  */
-export function loginLimits(emailKey: string, { address }: Client): Limit[] {
+export function loginLimits(emailKey: string, { address }: Client, deviceId: string | null): Limit[] {
   const limit = (key: string, max: number) => ({ key: `login:${key}`, max, windowSec: WINDOW_SEC });
-  return address
-    ? [limit(address, 30), limit(`${emailKey}:${address}`, 10), limit(emailKey, 100)]
-    : [limit("unknown", 300), limit(emailKey, 100)];
+  if (deviceId) return [limit(`device:${deviceId}`, 10)];
+  if (!address) return [limit("unknown", 300), limit(emailKey, 100)];
+  return [
+    limit(address, 30),
+    limit(`${emailKey}:${address}`, 10),
+    limit(emailKey, 100),
+  ];
 }
 
 /** Limits a public form by client address. */

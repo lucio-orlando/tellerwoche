@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { env } from "@/env";
 import type { Locale } from "@/i18n/locale";
 import { keysFor } from "./keys";
+import { KNOWN_DEVICE_SEC } from "./known-devices";
 import { ACCESS_TOKEN_SEC, CHALLENGE_SEC, type Tokens } from "./session";
 
 // Over https, the __Host- prefix keeps other subdomains from planting these cookies. Browsers only
@@ -11,7 +12,7 @@ const secure = () => env.APP_URL.startsWith("https:");
 const DAY_SEC = 24 * 60 * 60;
 const YEAR_SEC = 365 * DAY_SEC;
 
-type CookieName = "access_token" | "refresh_token" | "login_challenge" | "locale" | "two_factor_later";
+type CookieName = "access_token" | "refresh_token" | "login_challenge" | "locale" | "two_factor_later" | "known_device";
 
 export const cookieName = (name: CookieName) => `${secure() ? "__Host-" : ""}${name}`;
 
@@ -27,12 +28,14 @@ function cookie(name: CookieName, value: string, maxAge: number) {
   };
 }
 
-export function sessionCookies({ access, refresh }: Tokens) {
+export function sessionCookies({ access, refresh, device }: Tokens) {
   const cookies = [cookie("access_token", access, ACCESS_TOKEN_SEC)];
   if (refresh) {
     const maxAge = Math.floor((refresh.expiresAt.getTime() - Date.now()) / 1000);
     cookies.push(cookie("refresh_token", refresh.token, maxAge));
   }
+  // It stays after signing out, which is what it is for.
+  if (device) cookies.push(cookie("known_device", device, KNOWN_DEVICE_SEC));
   return cookies;
 }
 

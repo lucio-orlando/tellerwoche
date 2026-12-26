@@ -177,7 +177,7 @@ describe("login with a second factor", () => {
     expect(await countRows("session")).toBe(0);
     await expect(enter(code())).rejects.toEqual(redirectTo("/"));
     expect((await browser.member()).role).toBe("admin");
-    expect([...browser.jar.keys()].sort()).toEqual(["access_token", "refresh_token"]);
+    expect([...browser.jar.keys()].sort()).toEqual(["access_token", "known_device", "refresh_token"]);
   });
 
   test("a code works once, also for simultaneous logins", async () => {
