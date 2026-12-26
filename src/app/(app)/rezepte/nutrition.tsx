@@ -20,9 +20,9 @@ export function Nutrition({ recipe: { ingredients, total, perServing, uncertain 
           <dd className="text-xl font-semibold tabular-nums">{whole(macros.kcal)}</dd>
         </div>
         {(["protein", "fat", "carbs"] as const).map((name) => (
-          <div key={name} className="flex grow basis-0 flex-col-reverse justify-end">
+          <div key={name} className="flex grow basis-0 flex-col-reverse justify-end wrap-normal">
             <dt className="text-sm text-muted">{t.nutrition[name]}</dt>
-            <dd className="font-semibold tabular-nums">{fill(t.nutrition.grams, { amount: whole(macros[name]) })}</dd>
+            <dd className="font-semibold whitespace-nowrap tabular-nums">{fill(t.nutrition.grams, { amount: whole(macros[name]) })}</dd>
           </div>
         ))}
       </dl>

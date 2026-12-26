@@ -44,18 +44,31 @@ for (const locale of LOCALES) {
       });
     });
 
-    test("the three nutrients stand side by side on a very small phone", async ({ page }) => {
-      const { ctx } = await createKitchen();
-      const recipe = await importRecipe(ctx, LEEK_PIE);
-      await page.setViewportSize({ width: SMALL.width, height: SMALL.height });
-      await signIn({ page, t });
-      await expect(page).toHaveURL("/");
-      await page.goto(`/rezepte/${recipe}`);
-      const names = [t.nutrition.protein, t.nutrition.fat, t.nutrition.carbs];
-      const tops = await Promise.all(names.map(async (name) => (await page.getByRole("term").filter({ hasText: name }).boundingBox())!.y));
-      expect(new Set(tops).size).toBe(1);
-      await isInside(page, "main");
-    });
+    for (const text of [100, 200]) {
+      test(`on a very small phone with text at ${text} %, the nutrients are whole words, side by side if they fit`, async ({ page }) => {
+        const { ctx } = await createKitchen();
+        const recipe = await importRecipe(ctx, LEEK_PIE);
+        await lookThrough(page, { ...SMALL, text });
+        await signIn({ page, t });
+        await expect(page).toHaveURL("/");
+        await page.goto(`/rezepte/${recipe}`);
+        const lines = await Promise.all(
+          [t.nutrition.protein, t.nutrition.fat, t.nutrition.carbs].map((name) =>
+            page.getByRole("term").filter({ hasText: name }).evaluate((term) => {
+              const linesIn = (element: Element) => {
+                const range = document.createRange();
+                range.selectNodeContents(element);
+                return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+              };
+              return { top: term.getBoundingClientRect().top, name: linesIn(term), amount: linesIn(term.nextElementSibling!) };
+            }),
+          ),
+        );
+        expect(lines.map(({ name, amount }) => [name, amount])).toEqual([[1, 1], [1, 1], [1, 1]]);
+        if (text === 100) expect(new Set(lines.map(({ top }) => Math.round(top))).size).toBe(1);
+        await isInside(page, "main");
+      });
+    }
   });
 }
 
