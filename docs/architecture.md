@@ -53,7 +53,7 @@ Three things are narrower than the household:
 
 **The list is calculated, not collected** ([list-change.ts](../src/server/list-change.ts)). Everything that changes meals, recipes, foods or the stock runs inside `changeList`. It locks the list, makes the change, adds up what all meals until the last day of the list need, takes off the stock, and brings the open lines up to date. Ticked lines and those written by hand stay. Both happen or neither.
 
-**Meals settle themselves** ([meal-settling.ts](../src/server/meal-settling.ts)). A meal counts as eaten from its usual end, for example 21:00 for dinner. The first request after midnight writes that into the ledger. So there is no scheduler that could stand still.
+**Meals settle themselves** ([meal-settling.ts](../src/server/meal-settling.ts)). A meal counts as eaten from its usual end, for example 21:00 for dinner. Whoever opens the week, the stock or the list first after midnight makes the app write that into the ledger. So there is no scheduler that could stand still.
 
 ### One week as an example
 
@@ -89,7 +89,7 @@ If you write a new change, start with `changeList` as soon as the list could dep
 - **Passwords** have at least 12 characters and are kept as Argon2id. At most two are checked at once, so that a flood of attempts cannot fill the memory ([password.ts](../src/server/password.ts)).
 - **Two tokens in cookies** ([session.ts](../src/server/session.ts)). The access token lasts 15 minutes. The refresh token is replaced at each use. If a replaced one shows up again after 30 seconds, somebody has copied it, and the session ends. Without use, a session ends after 30 days, and in any case after 90.
 - **A code from the phone** is optional, with 10 recovery codes. Its secret is encrypted with a key made from `AUTH_SECRET`.
-- **Sensitive changes** ask for the password again if the last time was more than 5 minutes ago ([confirmation.ts](../src/server/confirmation.ts)).
+- **Sensitive changes** ask for the password again, and for a code if that is on, unless somebody has just done so within 5 minutes ([confirmation.ts](../src/server/confirmation.ts)).
 - **Wrong attempts are limited** per address and login, but a known browser has a count of its own. So a stranger cannot lock anybody out ([rate-limit.ts](../src/server/rate-limit.ts), and the [table in the README](../README.md#limits-when-signing-in)).
 
 [proxy.ts](../src/proxy.ts) refuses changes that come from another website and gives each page a content policy with a nonce. It renews sessions, but decides nothing: that is for `requireMember`.
