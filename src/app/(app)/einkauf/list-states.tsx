@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, ScanBarcode } from "lucide-react";
 import Link from "next/link";
 import { todayInZurich } from "@/domain/dates";
 import { isPossibleEnd, suggestedEnd } from "@/domain/list-days";
@@ -39,6 +39,11 @@ export function AllDone({ list, rows }: { list: ListView; rows: Row[] }) {
       <h2 className="text-lg">{texts.title}</h2>
       <p className="text-muted">{counts.join(", ")}.</p>
       <p className="text-muted">{fill(texts.text, { day: dayText(list.endDate, i18n) })}</p>
+      <p className="mt-3 text-balance">{texts.scan}</p>
+      <Link href="/scannen" className={`${buttonClass()} mt-2`}>
+        <ScanBarcode className="size-5" aria-hidden="true" />
+        {t.scan.title}
+      </Link>
     </div>
   );
 }

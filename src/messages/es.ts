@@ -216,6 +216,7 @@ export const es: Messages = {
       text: "Tienes lo necesario hasta el {day}.",
       bought: { one: "{count} comprado", other: "{count} comprados" },
       have: { one: "{count} ya estaba en casa", other: "{count} ya estaban en casa" },
+      scan: "Escanea ahora los envases y la despensa también será exacta.",
     },
     ended: { title: "Esta lista llegaba hasta el {day}", text: "Para lo que viene después necesitas una nueva.", uncovered: "No está en ninguna lista" },
     closed: {
@@ -605,7 +606,8 @@ export const es: Messages = {
       ownFood: "Añadir como alimento nuevo",
       existing: "Mejor un alimento que ya existe",
       perHundred: "Valores por 100 g, como en el envase",
-      nutrientsWrong: "Un número, como máximo 900 kcal y 100 g. Si el envase no lo dice, elige mejor un alimento parecido.",
+      nutrientWrong: "Un número de 0 a {max}.",
+      nutrientsHint: "Si el envase no lo dice, elige mejor un alimento parecido.",
       zeroNutrients: "¿De verdad este alimento no tiene valor nutricional? Si es así, guárdalo otra vez.",
       nameMissing: "Ponle un nombre al alimento.",
       productName: "Nombre del producto",

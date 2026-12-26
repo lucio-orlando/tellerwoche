@@ -220,6 +220,7 @@ export const deCH = {
       text: "Bis {day} ist für alles gesorgt.",
       bought: { one: "{count} gekauft", other: "{count} gekauft" },
       have: { one: "{count} war noch da", other: "{count} waren noch da" },
+      scan: "Scanne jetzt noch die Packungen, dann stimmt auch der Vorrat genau.",
     },
     ended: { title: "Diese Liste ging bis {day}", text: "Für alles, was danach kommt, brauchst du eine neue.", uncovered: "Auf keiner Liste" },
     closed: {
@@ -620,7 +621,8 @@ export const deCH = {
       ownFood: "Als neues Lebensmittel",
       existing: "Doch ein vorhandenes Lebensmittel",
       perHundred: "Nährwerte pro 100 g, wie auf der Packung",
-      nutrientsWrong: "Eine Zahl, höchstens 900 kcal und 100 g. Steht nichts auf der Packung, wähle lieber ein ähnliches Lebensmittel.",
+      nutrientWrong: "Eine Zahl von 0 bis {max}.",
+      nutrientsHint: "Steht nichts auf der Packung, wähle lieber ein ähnliches Lebensmittel.",
       zeroNutrients: "Hat dieses Lebensmittel wirklich keine Nährwerte? Wenn ja, speichere nochmals.",
       nameMissing: "Gib dem Lebensmittel einen Namen.",
       productName: "Name des Produkts",

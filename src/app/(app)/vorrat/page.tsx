@@ -1,6 +1,9 @@
+import { ScanBarcode } from "lucide-react";
+import Link from "next/link";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { getPantry } from "@/server/pantry";
+import { buttonClass } from "@/ui/button";
 import { PageHeader } from "@/ui/page-header";
 import { Pantry } from "./pantry";
 
@@ -12,7 +15,15 @@ export default async function PantryPage() {
   const now = new Date();
   return (
     <>
-      <PageHeader title={t.stock.title} />
+      <PageHeader
+        title={t.stock.title}
+        action={
+          <Link href="/scannen" className={buttonClass()}>
+            <ScanBarcode className="size-5" aria-hidden="true" />
+            {t.scan.title}
+          </Link>
+        }
+      />
       <Pantry foods={await getPantry(ctx, now)} readAt={now.toISOString()} />
     </>
   );

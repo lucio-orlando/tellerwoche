@@ -1,6 +1,7 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, ScanBarcode } from "lucide-react";
+import Link from "next/link";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import type { ListView } from "@/server/shopping";
@@ -25,12 +26,19 @@ export function ListHeader({ list, rows, onAdd }: ListHeaderProps) {
           <h1 className="text-xl">{t.shopping.title}</h1>
           <p className="text-muted">{fill(t.shopping.until, { day: dayText(list.endDate, i18n) })}</p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           {rows.length > 0 && (
             <p aria-live="polite" className="text-lg font-bold [font-stretch:80%]">
               {open > 0 ? plural(t.shopping.left, open, locale) : t.shopping.allSettled}
             </p>
           )}
+          <Link
+            href="/scannen"
+            aria-label={t.scan.title}
+            className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-enamel text-enamel hover:bg-enamel-soft"
+          >
+            <ScanBarcode className="size-6" aria-hidden="true" />
+          </Link>
           <button
             type="button"
             onClick={onAdd}

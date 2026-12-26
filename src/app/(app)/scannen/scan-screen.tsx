@@ -1,0 +1,110 @@
+"use client";
+
+import Link from "next/link";
+import { type FocusEvent, type MouseEvent, useEffect, useRef, useState } from "react";
+import { Scanner } from "@/client/scanner/scanner";
+import { useI18n } from "@/i18n/client";
+import { fill } from "@/i18n/format";
+import { Button } from "@/ui/button";
+import { ProductCredit } from "@/ui/product-credit";
+import { LinkSheet } from "./link-sheet";
+import { ScanLine, lineId } from "./scan-line";
+import { useScans } from "./scan-provider";
+import { failureOf, type ScanEntry, statusOf } from "./scan-store";
+import { useAnnouncements } from "./use-announcements";
+
+/** So long after a line has come in, a finger was still meant for the one that stood there before. */
+const MOVING_MS = 500;
+const DONE = ["waiting", "booked", "takenBack"];
+
+/** Packages into the stock, one after the other. Only what the app does not know needs a word. */
+export function ScanScreen() {
+  const { t } = useI18n();
+  const { entries, store } = useScans();
+  const announcements = useAnnouncements();
+  const [assigning, setAssigning] = useState<string | null>(null);
+  const keepFocus = useKeptFocus(entries, assigning !== null);
+  const cameInAt = useRef(-MOVING_MS);
+  useEffect(() => store.tidy(), [store]);
+
+  const ignoreMistaps = (event: MouseEvent) => {
+    // A key has no finger that could be too late.
+    if (event.detail === 0 || performance.now() - cameInAt.current > MOVING_MS) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const add = (code: string, isTyped: boolean) => {
+    if (!isTyped) cameInAt.current = performance.now();
+    store.add(code);
+  };
+  const [latest, ...earlier] = entries;
+  const open = earlier.filter((entry) => !DONE.includes(statusOf(entry)));
+  const done = earlier.filter((entry) => DONE.includes(statusOf(entry)));
+  const lost = entries.filter((entry) => ["unconfirmed", "signedOut", "otherPerson"].includes(failureOf(entry)?.error ?? ""));
+  const line = (entry: ScanEntry) => <ScanLine key={entry.id} entry={entry} onAssign={() => setAssigning(entry.id)} />;
+  return (
+    <div onFocus={keepFocus} className="grid items-start gap-6 wide:grid-cols-2 wide:gap-8">
+      <Scanner onCode={add} onShopLabel={store.addLabel} isPaused={assigning !== null}>
+        {latest && (
+          <section aria-label={t.scan.list} onClickCapture={ignoreMistaps}>
+            <ul>
+              <ScanLine key={latest.id} entry={latest} isLatest onAssign={() => setAssigning(latest.id)} />
+            </ul>
+          </section>
+        )}
+      </Scanner>
+      <div className="grid gap-6" onClickCapture={ignoreMistaps}>
+        {!latest && <p className="px-1 text-muted">{t.scan.empty}</p>}
+        {(open.length > 0 || lost.length > 1) && (
+          <section aria-labelledby="open-scans" className="grid gap-3">
+            <h2 id="open-scans" className="text-lg">
+              {fill(t.scan.open, { count: entries.filter((entry) => !DONE.includes(statusOf(entry))).length })}
+            </h2>
+            {lost.length > 1 && (
+              <Button variant="secondary" onClick={() => lost.forEach(({ id }) => store.retry(id))}>
+                {t.scan.retryAll}
+              </Button>
+            )}
+            <ul className="grid gap-3">{open.map(line)}</ul>
+          </section>
+        )}
+        {done.length > 0 && (
+          <section aria-labelledby="scans">
+            <h2 id="scans" className="mb-3 text-lg">
+              {t.scan.list}
+            </h2>
+            <ul className="grid gap-3">{done.map(line)}</ul>
+          </section>
+        )}
+        <div className="px-1">
+          <Link href="/einstellungen/produkte" className="inline-flex min-h-11 items-center font-semibold text-enamel underline underline-offset-4">
+            {t.products.title}
+          </Link>
+          <ProductCredit text={t.productSource.text} />
+        </div>
+      </div>
+      <LinkSheet entry={entries.find(({ id, missing }) => id === assigning && missing) ?? null} onClose={() => setAssigning(null)} />
+      <div role="status" aria-atomic="false" className="sr-only">
+        {announcements.map(({ id, text }) => (
+          <p key={id}>{text}</p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Lines move and their buttons go. Whoever uses a keyboard then stays at the same line. */
+function useKeptFocus(entries: readonly ScanEntry[], isSheetOpen: boolean) {
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    if (isSheetOpen || !last.current) return;
+    // After a closing sheet has given the focus back to what opened it.
+    const timer = setTimeout(() => {
+      if (document.activeElement === document.body) document.getElementById(lineId(last.current!))?.focus({ preventScroll: true });
+    });
+    return () => clearTimeout(timer);
+  }, [entries, isSheetOpen]);
+  return ({ target }: FocusEvent) => {
+    last.current = target.closest<HTMLElement>("[data-scan]")?.dataset.scan ?? null;
+  };
+}

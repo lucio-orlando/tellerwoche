@@ -18,7 +18,7 @@ export function CameraPicture({ camera, counted }: CameraPictureProps) {
         {t.scanner.hint}
       </p>
       {counted.length > 0 && (
-        // Screen readers hear the code from the scanner itself.
+        // Screen readers hear it from the page around.
         <div aria-hidden="true" className="row-start-2 grid gap-2 self-end">
           <div className="absolute inset-0 rounded-card border-8 border-success" />
           {counted.map(({ id, text }) => (

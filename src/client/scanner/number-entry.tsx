@@ -64,7 +64,7 @@ export function NumberEntry({ onEnter, added }: NumberEntryProps) {
   );
 }
 
-/** Screen readers hear it from the scanner itself. */
+/** Screen readers hear it from the page around. */
 function Added({ text }: { text: string }) {
   return (
     <span aria-hidden="true" className="flex items-center gap-1 font-bold text-success">

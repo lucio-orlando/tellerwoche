@@ -44,6 +44,10 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
   const keepFocusOn = useFocusAfterSaving(foods, opened !== null);
   useFreshPage();
   useLatestStock(readAt);
+  useEffect(() => {
+    // Whoever comes from a label of the shop has a food in the hand that belongs here.
+    if (location.hash === "#suche") field.current?.focus();
+  }, []);
   const search = typed.trim();
 
   const openFood = (food: PantryFood) => {

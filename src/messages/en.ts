@@ -216,6 +216,7 @@ export const en: Messages = {
       text: "You’re all set until {day}.",
       bought: { one: "{count} bought", other: "{count} bought" },
       have: { one: "{count} was still there", other: "{count} were still there" },
+      scan: "Now scan the packets, and your stock will be exact as well.",
     },
     ended: { title: "This list ended on {day}", text: "You need a new one for whatever comes next.", uncovered: "Not on any list" },
     closed: {
@@ -595,7 +596,8 @@ export const en: Messages = {
       ownFood: "Add as a new food",
       existing: "Choose an existing food after all",
       perHundred: "Values per 100 g, as on the packet",
-      nutrientsWrong: "A number, at most 900 kcal and 100 g. If the packet doesn’t say, choose a similar food instead.",
+      nutrientWrong: "A number from 0 to {max}.",
+      nutrientsHint: "If the packet doesn’t say, choose a similar food instead.",
       zeroNutrients: "Does this food really have no nutritional value? If so, save it again.",
       nameMissing: "Give the food a name.",
       productName: "Name of the product",
