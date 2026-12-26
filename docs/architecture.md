@@ -120,7 +120,7 @@ Pictures are converted in a process of their own ([convert-image.ts](../src/serv
 | No offline mode | Two people change one list, and the server is the only truth. No data stays on a phone | Without reception, the list cannot be opened. If it is open, ticks wait and are sent later |
 | Own sign-in | No second service to run, update and restore. Devices, limits and recovery work as a household needs them | We are responsible for it. That is why it has so many tests, and a [guide for a break-in](../README.md#after-a-break-in) |
 | Spices have 0 calories | A pinch adds almost nothing, and nobody weighs it | A dish with much paprika or cinnamon is a little too low |
-| Fruit, milk and oil only "there", "low" or "out" | Nobody writes down each apple | The list cannot say how much of them to buy |
+| Fruit, milk and oil only "there", "low" or "out" | Nobody writes down each apple | Nobody can see how much is left, so the list can only guess |
 | The list covers everything from today to its last day | One rule that people can predict | Whoever shops twice a week has to choose the last day |
 | No scheduler | Nothing that can silently stop | The first request after midnight does more work |
 | One lock per household for plan, stock and list | Simple to reason about, no lost changes | Changes of one household wait for each other, for milliseconds |
