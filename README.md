@@ -288,28 +288,6 @@ Every update leaves the previous image behind, about 500 MB. `docker image prune
 
 To go back to an older version after its database has been updated, check out that version, run `docker compose build`, and [restore](#restoring) the backup made just before the update.
 
-### Older installations: fewer rights for the app
-
-In installations from before 27 December 2026, the app uses a database user who may do everything, even run programs in the container of the database. This says `on` there, and `off` in newer ones:
-
-```sh
-docker compose exec db psql -U meal -Atc "show is_superuser"
-```
-
-Everything keeps working after an update, but only a new database gets the user with fewer rights. To change over, update as above, and then move the data with a backup. This takes a few minutes, and afterwards everyone has to sign in again:
-
-```sh
-docker compose stop app
-docker compose exec backup scripts/backup.sh        # ends with the name of the backup, for below
-sudo cp backups/backup-20270115-201500.tar.gz ..    # a second copy, as the next step deletes the database
-docker compose down
-docker volume rm tellerwoche_db
-docker compose run --rm restore backup-20270115-201500.tar.gz
-docker compose up -d
-```
-
-If the backup reports an error, stop there: nothing has been deleted yet, and `docker compose up -d` starts the app again. If only the restore fails, solve the problem it names and repeat it; the data is in the backup.
-
 ## Backups
 
 Every night at 03:00 Zurich time, the `backup` service writes `backup-YYYYMMDD-HHMMSS.tar.gz` with the database and all images to `backups/`. If the server was off, it catches up as soon as it runs again. A picture that is saved or deleted during those seconds may be missing or left over. After a success, backups older than 14 days are deleted, but the newest 14 always stay, whatever their age. For another folder, set `BACKUP_DIR` in `.env`; it needs the same owner.
@@ -417,7 +395,7 @@ If only one person's password became known, and that person is no administrator,
 
 7. **Keep an eye on it.** Look at Settings → Activity again in the next days. Create a new [API key](#limit-and-key-at-anthropic) only now, and save the new `.env` in your password manager. Delete the copies from step 1 once you no longer need them, as they contain everything.
 
-Nothing can be called back that somebody has read: names, emails, goals, weights, plans and password hashes, also from every backup they could reach. The app itself cannot open the backups, so somebody who was only in there has seen the current data, and not what was deleted before. In an installation from before 27 December 2026 that has not been updated since, it can.
+Nothing can be called back that somebody has read: names, emails, goals, weights, plans and password hashes, also from every backup they could reach. The app itself cannot open the backups, so somebody who was only in there has seen the current data, and not what was deleted before.
 
 ## Development
 
