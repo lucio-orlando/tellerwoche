@@ -441,7 +441,7 @@ test("the list grows with the plan, and what is bought stays bought", async ({ p
   await expect(onions.last()).toBeChecked();
 
   await page.getByRole("button", { name: texts.changeLastDay }).click();
-  await sheet(page).getByRole("radio", { name: /Donnerstag/ }).check({ force: true });
+  await sheet(page).locator("label").filter({ has: page.getByRole("radio", { name: /Donnerstag/ }) }).click();
   await sheet(page).getByRole("button", { name: t.actions.save }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(line(page, "Karotte")).toHaveCount(0);
@@ -471,7 +471,7 @@ test.describe("before a new list", () => {
     await page.goto("/einkauf/check");
     await say(page, "Kürbis", t.newList.none);
     await expect(page.getByRole("group", { name: "Karotte" })).toBeAttached();
-    await page.getByRole("radio", { name: /Dienstag/ }).check({ force: true });
+    await page.locator("label").filter({ has: page.getByRole("radio", { name: /Dienstag/ }) }).click();
     await expect(page.getByRole("group", { name: "Karotte" })).toHaveCount(0);
     await expect(page.getByRole("group", { name: "Kürbis" }).getByRole("button", { pressed: true })).toHaveText(t.newList.none);
     await page.getByRole("button", { name: t.newList.submit }).click();

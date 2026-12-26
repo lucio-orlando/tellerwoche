@@ -345,7 +345,7 @@ test("a meal that moves to another week can be followed there", async ({ page })
   await press(sheet(page), t.plan.changeWhen);
   await press(sheet(page), t.plan.laterDays);
   const later = addDays(wednesday, 7);
-  await sheet(page).getByRole("radio", { name: written(later) }).check({ force: true });
+  await sheet(page).locator("label").filter({ has: page.getByRole("radio", { name: written(later) }) }).click();
   await expect(sheet(page).getByText(`${written(later)}, Abendessen`)).toBeVisible();
   await press(sheet(page), t.actions.save);
   const note = page.getByRole("status").filter({ hasText: written(later) });
@@ -449,7 +449,7 @@ test("the days that have a dinner already are marked", async ({ page }) => {
   // Not the dish itself, which would leave its place.
   await expect(marked).toHaveCount(1);
   await expect(marked).toHaveAccessibleName(`${written(wednesday)}, ${t.plan.planned}`);
-  await sheet(page).getByRole("radio", { name: t.slots.mittagessen }).check({ force: true });
+  await sheet(page).locator("label").filter({ has: page.getByRole("radio", { name: t.slots.mittagessen }) }).click();
   await expect(marked).toHaveAccessibleName(`${written(monday)}, ${t.plan.planned}`);
 });
 
@@ -570,7 +570,7 @@ test("a past meal can be corrected, also with somebody who has left", async ({ p
   await press(sheet(page), t.plan.changeWhen);
   await press(sheet(page), t.plan.laterDays);
   await press(sheet(page), t.plan.laterDays);
-  await sheet(page).getByRole("radio", { name: written(monday) }).check({ force: true });
+  await sheet(page).locator("label").filter({ has: page.getByRole("radio", { name: written(monday) }) }).click();
   await expect(sheet(page).getByRole("checkbox", { name: /Mia/ })).toHaveCount(0);
   await expect(group(page, t.plan.who)).toBeVisible();
   await expect(sheet(page).getByText(`${t.correction.plannedAgain} ${t.correction.givesBack}`)).toBeVisible();
