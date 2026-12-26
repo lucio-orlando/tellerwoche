@@ -1,97 +1,131 @@
 @import "tailwindcss";
 
 /*
- * The look of enamel tableware: white, with a blue rim. Yolk yellow marks today and nothing else.
- * Every text and background pair below has a contrast of at least 4.5:1, and every control border 3:1.
+ * Colour days: everything is neutral, and a strong colour always means a day. Each value stands here once, with
+ * its light and its dark one. Every text and what is behind it have a contrast of at least 4.5:1, and the edge of
+ * every control 3:1, see tests/unit/day-colours.test.ts.
  */
 :root {
   color-scheme: light dark;
-  --ground: #e9f0f5;
-  --surface: #ffffff;
-  --ink: #14213d;
-  --muted: #4a5874;
-  --outline: #6b7a96;
-  --enamel: #1c3f86;
-  --enamel-strong: #142f68;
-  --on-enamel: #ffffff;
-  --enamel-soft: #d5e1f3;
-  --panel: #1c3f86;
+  --ground: light-dark(#ffffff, #131215);
+  --ink: light-dark(#17151a, #f6f3f7);
+  --muted: light-dark(#66626c, #a9a3af);
+  --quiet: light-dark(#f1eff3, #26242a);
+  --line: light-dark(#e9e7ec, #2b2930);
+  --outline: light-dark(#85808c, #7b7583);
+  --danger: light-dark(#b3261e, #ffa99d);
+  --on-danger: light-dark(#ffffff, #131215);
   --plate: #ffffff;
-  --rim: #1c3f86;
-  --yolk: #ffb52e;
-  --on-yolk: #14213d;
-  --danger: #b0261c;
-  --danger-strong: #8c1a12;
-  --on-danger: #ffffff;
-  --danger-soft: #fbe6e3;
-  --success: #17633f;
-  --success-soft: #dcf1e5;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ground: #0d1629;
-    --surface: #17233d;
-    --ink: #e8eef8;
-    --muted: #a9b7d0;
-    --outline: #7788a8;
-    --enamel: #a3bff5;
-    --enamel-strong: #c4d6fa;
-    --on-enamel: #0d1629;
-    --enamel-soft: #263a63;
-    --panel: #1a3264;
-    --plate: #dfe7f3;
-    --danger: #ff9d92;
-    --danger-strong: #ffbdb5;
-    --on-danger: #0d1629;
-    --danger-soft: #45201f;
-    --success: #8ad8ae;
-    --success-soft: #17392b;
-  }
+/* Chosen in the settings. Without the attribute, the app follows the device. */
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* The colours of the days, Monday first, for the element with the attribute and all that is in it. */
+[data-day="0"] {
+  --bright: #a11d5c;
+  --on-bright: #ffffff;
+  --day: light-dark(var(--bright), #5e1338);
+  --on-day: light-dark(var(--on-bright), #ffc9e0);
+}
+
+[data-day="1"] {
+  --bright: #d23a22;
+  --on-bright: #ffffff;
+  --day: light-dark(var(--bright), #7a2214);
+  --on-day: light-dark(var(--on-bright), #ffd3c9);
+}
+
+[data-day="2"] {
+  --bright: #f5842a;
+  --on-bright: #17151a;
+  --day: light-dark(var(--bright), #8a430c);
+  --on-day: light-dark(var(--on-bright), #ffe0c4);
+}
+
+[data-day="3"] {
+  --bright: #ffca2c;
+  --on-bright: #17151a;
+  --day: light-dark(var(--bright), #6b5200);
+  --on-day: light-dark(var(--on-bright), #ffe9a6);
+}
+
+[data-day="4"] {
+  --bright: #97c93d;
+  --on-bright: #17151a;
+  --day: light-dark(var(--bright), #466313);
+  --on-day: light-dark(var(--on-bright), #e6f7c3);
+}
+
+[data-day="5"] {
+  --bright: #1c7a50;
+  --on-bright: #ffffff;
+  --day: light-dark(var(--bright), #0f4a30);
+  --on-day: light-dark(var(--on-bright), #c3efd8);
+}
+
+[data-day="6"] {
+  --bright: #3c4aa3;
+  --on-bright: #ffffff;
+  --day: light-dark(var(--bright), #262f6c);
+  --on-day: light-dark(var(--on-bright), #d5dbff);
+}
+
+/* After the days, so that it wins. It leaves the colour scheme alone, as a ring around a day is one of the page. */
+[data-today] {
+  --day: var(--bright);
+  --on-day: var(--on-bright);
 }
 
 /* The defaults of Tailwind are switched off, so that only these values can be used. */
 @theme inline {
   --color-*: initial;
   --color-ground: var(--ground);
-  --color-surface: var(--surface);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --color-quiet: var(--quiet);
+  --color-line: var(--line);
   --color-outline: var(--outline);
-  --color-enamel: var(--enamel);
-  --color-enamel-strong: var(--enamel-strong);
-  --color-on-enamel: var(--on-enamel);
-  --color-enamel-soft: var(--enamel-soft);
-  --color-panel: var(--panel);
-  --color-plate: var(--plate);
-  --color-rim: var(--rim);
-  --color-yolk: var(--yolk);
-  --color-on-yolk: var(--on-yolk);
   --color-danger: var(--danger);
-  --color-danger-strong: var(--danger-strong);
   --color-on-danger: var(--on-danger);
-  --color-danger-soft: var(--danger-soft);
-  --color-success: var(--success);
-  --color-success-soft: var(--success-soft);
+  --color-day: var(--day);
+  --color-on-day: var(--on-day);
+  --color-plate: var(--plate);
 
   --font-*: initial;
-  --font-sans: var(--font-asap), system-ui, sans-serif;
+  --font-sans: var(--font-gabarito), system-ui, sans-serif;
 
+  /* No size may have the name of a colour: `text-day` is the colour. */
   --text-*: initial;
-  --text-sm: 0.875rem;
-  --text-sm--line-height: 1.25rem;
-  --text-base: 1rem;
-  --text-base--line-height: 1.5rem;
-  --text-lg: 1.375rem;
-  --text-lg--line-height: 1.75rem;
-  --text-xl: 2.125rem;
-  --text-xl--line-height: 2.375rem;
-  --text-display: 4rem;
-  --text-display--line-height: 1;
+  --text-tag: 0.875rem;
+  --text-tag--line-height: 1.2;
+  --text-nav: 0.90625rem;
+  --text-nav--line-height: 1.2;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.35;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.4;
+  --text-row: 1.25rem;
+  --text-row--line-height: 1.25;
+  --text-lg: 1.6875rem;
+  --text-lg--line-height: 1.15;
+  --text-step: 2.125rem;
+  --text-step--line-height: 1.14;
+  --text-dish: 2.3125rem;
+  --text-dish--line-height: 0.98;
+  --text-xl: 2.75rem;
+  --text-xl--line-height: 1.02;
 
   --radius-*: initial;
-  --radius-control: 0.625rem;
-  --radius-card: 1.25rem;
+  --radius-tag: 0.375rem;
+  --radius-day: 0.75rem;
+  --radius-field: 0.875rem;
   --radius-full: 999px;
 
   --breakpoint-*: initial;
@@ -141,24 +175,29 @@
     background: var(--ground);
     color: var(--ink);
     font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
     /* Names can be long, and must never widen the page. */
     overflow-wrap: anywhere;
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* The narrow width leaves room for long German and Spanish words. */
   h1,
   h2 {
-    font-stretch: 80%;
-    font-weight: 700;
+    font-weight: 800;
+    letter-spacing: -0.02em;
     hyphens: auto;
     hyphenate-limit-chars: 14 5 5;
     text-wrap: balance;
   }
 
   :focus-visible {
-    outline: 3px solid var(--enamel);
+    outline: 3px solid var(--ink);
     outline-offset: 2px;
+  }
+
+  [data-day] :focus-visible {
+    outline-color: var(--on-day);
   }
 
   button,
@@ -175,6 +214,11 @@
       transition: none !important;
     }
   }
+}
+
+/* The layer behind an open dialog. It is dark in both modes, which none of the colours is. */
+@utility scrim {
+  background-color: rgb(19 18 21 / 0.6);
 }
 
 /* A phone on its side is too low for anything that stays in sight. */

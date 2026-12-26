@@ -21,7 +21,7 @@ test("the app can be installed, and starts with the week", async ({ page, reques
   const manifest = (await response.json()) as Manifest;
   expect(manifest).toMatchObject({
     name: "Tellerwoche", short_name: "Tellerwoche", id: "/", start_url: "/", scope: "/", display: "standalone",
-    lang: "es", description: messages.es.appDescription, background_color: "#e9f0f5", theme_color: "#e9f0f5",
+    lang: "es", description: messages.es.appDescription, background_color: "#ffffff", theme_color: "#ffffff",
   });
   expect(manifest.icons.map(({ sizes, purpose }) => `${sizes} ${purpose}`)).toEqual(["192x192 any", "512x512 any", "512x512 maskable"]);
   for (const { src, sizes, type } of manifest.icons) {
