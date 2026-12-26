@@ -142,6 +142,7 @@ export async function newHome(word: string, { rice, riceGrams, goals }: { rice: 
   const pastMeal = await saveMeal(ctx, { ...place, date: today, type: "food", foodId: rice, gramsByPerson: { [ctx.personId]: 60 } });
   await db.update(plannedMeal).set({ date: addDays(today, -1) }).where(eq(plannedMeal.id, pastMeal));
 
+  const riceItem = (await itemsOn(list)).find(({ foodId }) => foodId === rice);
   // So old that the next request of the household forgets it.
   await db.insert(shoppingOp).values({ householdId, opId: crypto.randomUUID(), at: new Date("2026-01-01") });
 
@@ -156,7 +157,7 @@ export async function newHome(word: string, { rice, riceGrams, goals }: { rice: 
     list, closedList, item, manualItem,
     product: salts!, scan, sections: renamed,
     change: changes.find(({ reason }) => reason === "scan")!.id,
-    riceScan, riceChange: changes.find(({ foodId, reason }) => foodId === rice && reason === "bought")!.id,
+    riceScan, riceItem: riceItem!, riceChange: changes.find(({ foodId, reason }) => foodId === rice && reason === "bought")!.id,
   };
 }
 

@@ -2,10 +2,11 @@ import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { picture } from "../pictures";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { db } from "@/db/client";
+import { food } from "@/db/schema/foods";
 import { household, person } from "@/db/schema/people";
-import { plannedMeal } from "@/db/schema/plan";
+import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
-import { addDays, todayInZurich } from "@/domain/dates";
+import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { readLine } from "@/domain/ingredient-line";
 import * as tokens from "@/server/access-tokens";
 import * as accounts from "@/server/accounts";
@@ -17,7 +18,7 @@ import { correctMeal, saveNewMeal } from "@/server/correct-meal";
 import type { MemberCtx } from "@/server/ctx";
 import * as devices from "@/server/devices";
 import { planRecipe } from "@/server/dishes";
-import { ForbiddenError, InvalidCodeError, NotFoundError } from "@/server/errors";
+import { ConflictError, ForbiddenError, InvalidCodeError, NotFoundError } from "@/server/errors";
 import * as foods from "@/server/foods";
 import * as images from "@/server/import/images";
 import * as imports from "@/server/import/import-recipe";
@@ -45,6 +46,7 @@ import type { Transaction } from "@/server/session";
 import * as shopping from "@/server/shopping";
 import { applyItemOp } from "@/server/shopping-ops";
 import * as stock from "@/server/stock";
+import * as takingOver from "@/server/take-over";
 import { loadThumbnail } from "@/server/thumbnails";
 import * as twoFactor from "@/server/two-factor";
 import { NEW_PASSWORD, PASSWORD, SETUP_TOKEN } from "./auth-helpers";
@@ -52,6 +54,7 @@ import { COMMON, type Home, type Homes, openHomes } from "./home";
 import {
   type AnyFunction, type Call, call, expectCovered, expectOutcome, householdTables, outcomeOf, readRows, rowsOutside, serverFunctions, textOf, titled,
 } from "./isolation-checks";
+import { activeList, itemsOn, newList, setItem } from "./list-helpers";
 import { grams, newHousehold } from "./plan-helpers";
 import { newCode, scanPackage } from "./scan-helpers";
 
@@ -131,7 +134,7 @@ const MEALS: Call[] = [
   ),
   call(choices.whatIsGone, "their person", (f) => f(own.anna, dishOf(own, { eaters: [foreign.mia] })), "eaterGone"),
   call(loadMeals, "their meals", (f) => f(own.anna, {}, inArray(plannedMeal.id, [foreign.dish, foreign.leftover])), []),
-  call(plan.changePlan, "their person", (f) => f(own.anna, dishOf(own, { eaters: [foreign.mia] }) as never, async (_tx, found) => found), []),
+  call(plan.changePlan, "their person", (f) => f(own.anna, [foreign.mia], async (_tx, found) => found), []),
   part(
     plan.changeMeal, "their meal",
     (f, tx) => f(tx, own.anna, dishOf(own, { eaters: [], guests: 1 }) as never, { id: foreign.dish, version: 1 }, { people: [], evenIfSettled: true }),
@@ -206,7 +209,8 @@ const STOCK: Call[] = [
   call(stock.voidChange, "their change of a shared food", (f) => f(own.anna, foreign.riceChange)),
   call(pantry.undoChange, "their change of a shared food", (f) => f(own.anna, foreign.riceChange)),
   part(stock.takeOut, "their change of a shared food", (f, tx) => f(tx, own.anna, tracked(rice), foreign.riceChange)),
-  part(stock.restate, "their change of a shared food", (f, tx) => f(tx, own.anna, tracked(rice), foreign.riceChange, 1)),
+  part(stock.restate, "their change of a shared food", (f, tx) => f(tx, own.anna, tracked(rice), foreign.riceItem, 1)),
+  part(purchases.correctTick, "their tick of a shared food", (f, tx) => f(tx, own.anna, tracked(rice), foreign.riceItem, 1)),
   part(purchases.scansIn, "their change of a shared food", (f, tx) => f(tx, own.anna, { id: foreign.riceChange, foodId: rice }), []),
   part(purchases.takeOutScans, "their scan of a shared food", (f, tx) => f(tx, own.anna, tracked(rice), [foreign.riceScan]), nothing),
   call(purchases.takeBackScan, "their scan of a shared food", (f) => f(own.anna, foreign.riceScan)),
@@ -216,7 +220,7 @@ const STOCK: Call[] = [
   call(stock.stocksAt, "their food", async (f) => [...(await f(db, own.anna, [tracked(foreign.lentils)], new Date())).values()], [isUnknown]),
   part(stock.lockedStock, "their food", (f, tx) => f(tx, own.anna, tracked(foreign.lentils), new Date()), isUnknown),
   part(stock.takeOut, "their change", (f, tx) => f(tx, own.anna, tracked(foreign.lentils), foreign.change)),
-  part(stock.restate, "their change", (f, tx) => f(tx, own.anna, tracked(foreign.lentils), foreign.change, 1)),
+  part(stock.restate, "their change", (f, tx) => f(tx, own.anna, tracked(foreign.lentils), { stockChangeId: foreign.change, grams: 400 }, 1)),
   part(purchases.scansIn, "their change", (f, tx) => f(tx, own.anna, { id: foreign.change, foodId: foreign.lentils }), []),
   part(purchases.takeOutScans, "their scan", (f, tx) => f(tx, own.anna, tracked(foreign.lentils), [foreign.scan]), nothing),
   part(purchases.closePurchases, "their food", (f, tx) => f(tx, own.anna, foreign.lentils), nothing),
@@ -305,7 +309,33 @@ const LINKS: Call[] = [
   call(accounts.isSetupOpen, "after the setup", (f) => f(), false),
 ];
 
-const ATTACKS = [...MEALS, ...RECIPES, ...FOODS, ...STOCK, ...LISTS, ...PEOPLE, ...LINKS];
+/** Takes meals of the week in which `day` is over to the next one, as they are now. Each gets a new ID unless one is given. */
+async function weekAgain(day: string, ...meals: { from: string; id?: string }[]) {
+  const { id, version } = plannedMeal;
+  const stored = await db.select({ from: id, version }).from(plannedMeal).where(inArray(id, meals.map(({ from }) => from)));
+  const versions = new Map(stored.map((meal) => [meal.from, meal.version]));
+  const wanted = meals.map((meal) => ({ version: versions.get(meal.from)!, beside: 9, id: crypto.randomUUID(), ...meal }));
+  return { monday: addDays(mondayOf(day), 7), weeksAgo: 1, meals: wanted };
+}
+
+const TAKING_OVER: Call[] = [
+  ...(["dish", "snack", "note"] as const).map((meal) =>
+    call(takingOver.takeOver, `their ${meal}`, async (f) => f(own.anna, await weekAgain(tomorrow, { from: foreign[meal] })), ConflictError)),
+  call(takingOver.takeOver, "their leftover", async (f) => f(own.anna, await weekAgain(addDays(today, 2), { from: foreign.leftover })), ConflictError),
+  call(takingOver.takeOver, "their dish beside an own one", async (f) => f(own.anna, await weekAgain(tomorrow, { from: own.dish }, { from: foreign.dish })), ConflictError),
+  call(takingOver.takeOver, "an own dish as their meal", async (f) => f(own.anna, await weekAgain(tomorrow, { from: own.dish, id: foreign.note })), ConflictError),
+  call(takingOver.undoTakeOver, "their meals", (f) => f(own.anna, [foreign.dish, foreign.leftover, foreign.note]), { removed: 0, kept: 0 }),
+  call(
+    takingOver.undoTakeOver, "their meal beside an own one",
+    async (f) => {
+      const [taken] = await takingOver.takeOver(own.anna, await weekAgain(tomorrow, { from: own.note }));
+      return f(own.anna, [taken!, foreign.note]);
+    },
+    { removed: 1, kept: 0 },
+  ),
+];
+
+const ATTACKS = [...MEALS, ...TAKING_OVER, ...RECIPES, ...FOODS, ...STOCK, ...LISTS, ...PEOPLE, ...LINKS];
 
 // ---- Without any ID: every reading, for a member and their home
 
@@ -321,6 +351,8 @@ const READINGS: Reading[] = [
   reading(plan.getWeek, (f, me) => f(me, today)),
   reading(plan.getPlannedLines, (f, me) => f(me, {})),
   reading(loadMeals, (f, me) => f(me, {})),
+  reading(takingOver.getEarlierWeek, (f, me) => f(me, { monday: addDays(mondayOf(tomorrow), 7) })),
+  reading(takingOver.hasEarlierMeals, (f, me) => f(me, addDays(mondayOf(tomorrow), 7)), aboutNobody),
   reading(choices.suggestRecipes, (f, me) => f(me)),
   reading(choices.hasRecipes, (f, me) => f(me), aboutNobody),
   reading(choices.leftoversToPlan, (f, me) => f(me, addDays(today, 2))),
@@ -394,6 +426,7 @@ const CHANGES: Call[] = [
     },
     ForbiddenError,
   ),
+  call(takingOver.takeOver, "", async (f) => f(own.anna, await weekAgain(tomorrow, { from: own.dish })), [anything]),
   call(settling.settlePastMeals, "", (f) => f(own.anna), nothing),
   call(changeContents, "", (f) => f(own.anna, async () => "done"), "done"),
   call(listChange.changeList, "", (f) => f(own.anna, async () => "done"), "done"),
@@ -562,6 +595,45 @@ test("a foreign ID that got into an own recipe by mistake shows nothing of what 
   await db.delete(recipe).where(eq(recipe.id, id));
   expect(shown.ingredients).toEqual([expect.objectContaining({ foodId: foreign.lentils, foodName: null, grams: null })]);
   expect(textOf(shown)).not.toContain(foreign.word);
+});
+
+test("a corrected purchase leaves alone what others have said later about the same food", async () => {
+  const [flour] = await db.insert(food).values({
+    householdId: null, sourceId: 2, name: "Mehl", section: "vorrat", tracking: "amount", kcal: 350, protein: 10, fat: 1, carbs: 72,
+  }).returning();
+  const itemOf = async (home: Home) => {
+    const list = await activeList(home.anna);
+    return (await itemsOn(list!.id)).find(({ foodId }) => foodId === flour!.id)!.id;
+  };
+  for (const { anna } of [own, foreign]) {
+    await plan.saveMeal(anna, { type: "food", date: tomorrow, slot: "snack", foodId: flour!.id, gramsByPerson: { [anna.personId]: 500 } });
+    await newList(anna, tomorrow);
+  }
+  await setItem(own.anna, await itemOf(own), "bought", { grams: 500 });
+  await setItem(foreign.anna, await itemOf(foreign), "have", { grams: 500 });
+  await expectSeparate(async () => setItem(own.anna, await itemOf(own), "bought", { grams: 2000, corrects: 500 }), "applied");
+  expect((await stock.getStock(own.anna, [flour!.id])).get(flour!.id)!.grams).toBe(2000);
+});
+
+test("their recipe and people that got into own meals by mistake are not taken over", async () => {
+  await db.insert(mealShare).values({ householdId: own.householdId, mealId: own.note, personId: foreign.mia });
+  const [taken] = await takingOver.takeOver(own.anna, await weekAgain(tomorrow, { from: own.note }));
+  const eaters = await db.select({ id: mealShare.personId }).from(mealShare).where(eq(mealShare.mealId, taken!));
+  expect(eaters).toEqual([{ id: own.anna.personId }]);
+  await db.delete(mealShare).where(eq(mealShare.personId, foreign.mia));
+
+  const isDish = eq(plannedMeal.id, own.dish);
+  await db.update(plannedMeal).set({ recipeId: foreign.recipe }).where(isDish);
+  const outcome = await expectSeparate(async () => takingOver.takeOver(own.anna, await weekAgain(tomorrow, { from: own.dish })), Error);
+  expect(textOf(outcome)).not.toContain(foreign.word);
+  await db.update(plannedMeal).set({ recipeId: own.recipe }).where(isDish);
+});
+
+test("an earlier week says what there was, and not who ate how much of it", async () => {
+  const week = await takingOver.getEarlierWeek(own.beat, { monday: addDays(mondayOf(tomorrow), 7), weeksAgo: 1 });
+  const known = ["beside", "date", "dishId", "id", "obstacle", "slot", "title", "version", "wasSkipped"];
+  expect(week!.meals.length).toBeGreaterThan(2);
+  for (const meal of week!.meals) expect(Object.keys(meal).sort()).toEqual(known);
 });
 
 // Finds what shows no ID and no name, such as a number that counts the rows of all households. Has to be the last test.

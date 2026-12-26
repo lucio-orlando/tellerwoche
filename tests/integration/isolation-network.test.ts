@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import * as choices from "@/app/(app)/plan/auswahl/route";
+import * as earlierWeek from "@/app/(app)/plan/uebernehmen/route";
 import * as foodSearch from "@/app/(app)/rezepte/lebensmittel/route";
 import * as pantryFood from "@/app/(app)/vorrat/[id]/route";
 import * as pantrySearch from "@/app/(app)/vorrat/suche/route";
@@ -17,6 +18,7 @@ import * as people from "@/app/(app)/einstellungen/personen/actions";
 import * as profile from "@/app/(app)/einstellungen/profil/actions";
 import * as twoFactor from "@/app/(app)/einstellungen/zwei-faktor/actions";
 import * as plan from "@/app/(app)/plan/actions";
+import * as takingOver from "@/app/(app)/plan/take-over-actions";
 import * as recipe from "@/app/(app)/rezepte/[id]/actions";
 import * as review from "@/app/(app)/rezepte/[id]/pruefen/actions";
 import * as newRecipe from "@/app/(app)/rezepte/neu/actions";
@@ -24,7 +26,7 @@ import * as pantry from "@/app/(app)/vorrat/actions";
 import * as welcome from "@/app/(app)/willkommen/actions";
 import * as visitors from "@/app/(public)/actions";
 import * as login from "@/app/(public)/login/actions";
-import { addDays, todayInZurich } from "@/domain/dates";
+import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { confirmIdentityAction } from "@/forms/confirmation-action";
 import { setLocaleAction } from "@/i18n/actions";
 import { currentMember, requireAdmin, requireMember } from "@/server/ctx";
@@ -53,6 +55,8 @@ beforeAll(async () => {
 afterAll(() => homes.close());
 
 const tomorrow = addDays(todayInZurich(), 1);
+/** After the week with most of the meals. */
+const nextMonday = addDays(mondayOf(tomorrow), 7);
 
 const get = (path = "/", headers = {}) => new Request(`http://localhost:3000${path}`, { headers });
 const send = (body: unknown, headers = {}) => {
@@ -77,6 +81,7 @@ const ROUTES: Call[] = [
   call(pantrySearch.GET, "/vorrat/suche, the name of their food", (f) => f(query("suche", foreign.word)), answered(200, [])),
   call(foodSearch.GET, "/rezepte/lebensmittel, the name of their food", (f) => f(query("q", foreign.word)), answered(200, [])),
   call(choices.GET, "/plan/auswahl, a title of theirs", (f) => f(get(`/?tag=${tomorrow}&suche=${foreign.word}`)), containing(200, '"recipes":[]')),
+  call(earlierWeek.GET, "/plan/uebernehmen, a week in which they have meals too", (f) => f(query("woche", nextMonday)), containing(200, "Quitte")),
   call(list.GET, "/api/shopping, as their person", (f) => f(get("/", asPerson(foreign))), answered(409, null)),
   call(list.POST, "/api/shopping, as their person", (f) => f(send({}, asPerson(foreign))), answered(409, null)),
   call(
@@ -120,6 +125,15 @@ const ACTIONS: Call[] = [
   action(plan.saveMealAction, "a new meal with the ID of theirs", () => meal({ newId: foreign.dish })),
   // Whoever deletes what is gone already has what they want.
   call(plan.deleteMealAction, "their meal", (f) => f(...form({ id: foreign.dish, version: 1, withLeftovers: "yes" })), {}),
+  ...(["dish", "note"] as const).map((one) => action(
+    takingOver.takeOverAction, `their ${one}`,
+    () => ({ request: JSON.stringify({ monday: nextMonday, weeksAgo: 1, meals: [{ from: foreign[one], version: 1, beside: 9, id: crypto.randomUUID() }] }) }),
+    "takeOverChanged",
+  )),
+  call(
+    takingOver.undoTakeOverAction, "their meals", (f) => f(...form({ mealIds: JSON.stringify([foreign.dish, foreign.note]) })),
+    { undone: { removed: 0, kept: 0 } },
+  ),
   action(plan.markMealAction, "their meal", () => ({ id: foreign.dish, version: 1, status: "cooked" }), "mealGone"),
   action(recipe.saveRecipeAction, "their recipe", () => ({ recipeId: foreign.recipe, version: 1, title: "X", servings: 1, steps: "" })),
   action(recipe.archiveAction, "their recipe", () => ({ recipeId: foreign.recipe })),
