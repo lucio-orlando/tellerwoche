@@ -751,8 +751,8 @@ export const en: Messages = {
     atHome: "With what’s at home",
     atHomeHint: "Worked out with one serving for everybody in the household.",
     nothingAtHomeTitle: "Nothing at home for these yet",
-    nothingAtHomeText: "None of the ingredients of your recipes are in your stock. Enter what you have at home.",
-    nothingAtHomeFound: "For “{search}”, there is no recipe of which anything is at home.",
+    nothingAtHomeText: "Your stock doesn’t hold enough of any ingredient of your recipes. Enter what you have at home.",
+    nothingAtHomeFound: "For “{search}”, there is no recipe with what’s at home.",
     toStock: "Go to stock",
   },
   suggestions: {

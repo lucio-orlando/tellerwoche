@@ -788,8 +788,8 @@ export const deCH = {
     atHome: "Mit dem, was da ist",
     atHomeHint: "Gerechnet mit einer Portion für alle im Haushalt.",
     nothingAtHomeTitle: "Dafür ist noch nichts da",
-    nothingAtHomeText: "Von den Zutaten eurer Rezepte steht nichts im Vorrat. Trag ein, was ihr zu Hause habt.",
-    nothingAtHomeFound: "Zu «{search}» gibt es kein Rezept, von dem etwas da ist.",
+    nothingAtHomeText: "Von keiner Zutat eurer Rezepte steht genug im Vorrat. Trag ein, was ihr zu Hause habt.",
+    nothingAtHomeFound: "Zu «{search}» gibt es kein Rezept mit dem, was da ist.",
     toStock: "Zum Vorrat",
   },
   /** Why a recipe is a good idea. `gaps` stand below, so nothing looks complete that is not. */
