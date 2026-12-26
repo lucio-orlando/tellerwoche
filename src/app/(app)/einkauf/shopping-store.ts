@@ -62,7 +62,7 @@ export function createShoppingStore(server: ListServer) {
   let opened: string | null = null;
   let state: ShoppingState = { list: undefined, unsaved: 0, trouble, refusals, opened };
   const listeners = new Set<() => void>();
-  /** When an item was last ticked or opened without this person, by its ID. */
+  /** When an item was last ticked or opened by somebody else, by its ID. */
   const surprises = new Map<string, number>();
   let isSending = false;
   /** The reading that is under way. Whatever is newer than it takes it away, as its list is out of date then. */
@@ -79,10 +79,15 @@ export function createShoppingStore(server: ListServer) {
     for (const listener of listeners) listener();
   }
 
+  /** Whoever makes a change knows of it, and is told if the server refuses it. */
+  function expectChange({ op }: Unsaved) {
+    if (op.kind === "set_state") for (const id of op.itemIds) surprises.delete(id);
+  }
+
   function change(next: Unsaved) {
     unsaved = [...unsaved, next];
     publish();
-    if (next.op.kind === "set_state") for (const id of next.op.itemIds) surprises.delete(id);
+    expectChange(next);
     // Whoever goes on may have reception again.
     endPause();
     void sendAll();
@@ -156,9 +161,10 @@ export function createShoppingStore(server: ListServer) {
     trouble = null;
     // No screen shows it any more.
     if (stored !== undefined) stored = list;
-    unsaved = unsaved.slice(1);
-    if (list) unsaved = aimed(unsaved, list);
+    const [done, ...waiting] = unsaved;
+    unsaved = list ? aimed(waiting, list) : waiting;
     publish();
+    if (done) expectChange(done);
   }
 
   /** Until it is time to try again, or somebody wants to. Without a time, only then. */

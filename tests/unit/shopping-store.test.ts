@@ -235,6 +235,17 @@ describe("a tap on a line", () => {
   });
 });
 
+test("a tap right after an own tick was refused tries it again", async () => {
+  store.toggle({ ...item("reis"), itemIds: ["reis"] });
+  fake.sent[0]!.fail(new ServerProblem("refused", "invalidInput"));
+  await settle();
+  expect(states()).toEqual(["reis needed 200", "mehl needed 200"]);
+  store.toggle({ ...item("reis"), itemIds: ["reis"] });
+  expect(states()).toEqual(["reis bought 200", "mehl needed 200"]);
+  fake.sent[1]!.answer(applied(bought("reis"), itemOf("mehl")));
+  await settle();
+});
+
 describe("own items", () => {
   test("appear at once at the end, and only once", async () => {
     store.add("Kerzen");
