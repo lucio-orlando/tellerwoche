@@ -49,6 +49,7 @@ Whatever you use must
 
 - pass on the original `Host` header,
 - add the visitor's address to `X-Forwarded-For`, or replace the header with it,
+- lead visitors from `http://` to `https://`, and [tell browsers to stay there](#security-headers),
 - be the only way to the app.
 
 ### TRUSTED_PROXIES
@@ -67,6 +68,22 @@ List the addresses or ranges of your proxies, separated by commas. The app reads
 
 To check the result, sign in with a phone over mobile data and open Settings → Activity. It should show the public address of the phone, not one that starts with `172.` or `192.168.`.
 
+### Security headers
+
+The app sends its own with every answer, among them a content security policy that differs each time. Let them through as they are: a second policy from the proxy can stop the app from working, and one in place of the app's takes its protection away. Also turn off everything in the proxy or tunnel that adds scripts to pages, as the policy refuses them.
+
+One header is left to the proxy, `Strict-Transport-Security`. With it, browsers use only HTTPS for this address, so that nobody on the way can show a false login over HTTP. It applies to the whole host name and all its ports, for as long as it says, and cannot be taken back before. Only you know whether something else on that name still needs HTTP. If not, send:
+
+```
+Strict-Transport-Security: max-age=31536000
+```
+
+The Caddy below does so. To check it, look for the header in the answer to:
+
+```sh
+curl -sI https://essen.example.ch/login
+```
+
 ### A reverse proxy you already run
 
 If it runs outside Docker, point it to `http://127.0.0.1:3000`. For nginx:
@@ -76,6 +93,8 @@ location / {
     proxy_pass http://127.0.0.1:3000;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    # Only in the server block for HTTPS, see "Security headers".
+    add_header Strict-Transport-Security "max-age=31536000" always;
 }
 ```
 
@@ -110,7 +129,7 @@ The included [Caddyfile](Caddyfile) keeps the secrets of links out of the logs, 
 
 ### A tunnel
 
-A tunnel needs no open ports, and also works if your provider gives you no public address. With Cloudflare Tunnel, run `cloudflared` on the server, point it to `http://localhost:3000` and set `TRUSTED_PROXIES=127.0.0.1`. HTTPS then ends at the provider of the tunnel, which can read everything, including passwords.
+A tunnel needs no open ports, and also works if your provider gives you no public address. With Cloudflare Tunnel, run `cloudflared` on the server, point it to `http://localhost:3000` and set `TRUSTED_PROXIES=127.0.0.1`. HTTPS then ends at the provider of the tunnel, which can read everything, including passwords. The [header for HTTPS](#security-headers) is a setting there as well, as is the redirect from `http://`.
 
 ### Optional: firewall rules
 
