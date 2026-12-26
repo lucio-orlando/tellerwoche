@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_TEXT_LENGTH } from "@/domain/recipe-text";
 import { unsplit } from "../ai/answers";
 import { getAi, type ReadRecipe, type RecipeAi } from "../ai/provider";
 import type { MemberCtx } from "../ctx";
@@ -20,7 +21,6 @@ const IMPORTS = { max: 20, windowSec: 60 * 60 };
 const MAX_PAGE_BYTES = 3 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_LINK_LENGTH = 2_048;
-const MAX_TEXT_LENGTH = 40_000;
 
 /** "busy": this person's last import still runs. "too_many": the imports of this hour are used up. */
 export type FailReason = FetchFailure | "no_recipe" | "unsafe_url" | "ai_unavailable" | "too_long" | "busy" | "too_many";
@@ -119,11 +119,15 @@ export async function retrySplit(ctx: MemberCtx, recipeId: string, ai = getAi(ct
 }
 
 /** The address, if it can be one of a website. What stands behind it is checked when it is opened. */
+/** The address of a website, without a user name and password that somebody copied along with it. */
 function readLink(typed: string): string | null {
   const text = typed.trim();
   if (!text || text.length > MAX_LINK_LENGTH) return null;
   const url = URL.parse(/^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`);
-  return url && /^https?:$/.test(url.protocol) && url.hostname.includes(".") ? url.href : null;
+  if (!url || !/^https?:$/.test(url.protocol) || !url.hostname.includes(".")) return null;
+  url.username = "";
+  url.password = "";
+  return url.href;
 }
 
 /** People whose import runs at this moment, so that slow links of one person leave room for the others. */

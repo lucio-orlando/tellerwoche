@@ -417,7 +417,9 @@ describe("pasted text", () => {
   test("keeps the link that did not work, if it is one", async () => {
     const source = async (link: string) => (await imported(importFromText(home, TEXT, { link, tools: tools(null) }))).recipe.sourceUrl;
     expect(await source(PAGE)).toBe(PAGE);
+    expect(await source("https://anna:geheim@kueche.example/zopf")).toBe("https://kueche.example/zopf");
     expect(await source("javascript:alert(1)")).toBeNull();
+    expect(await source("ftp://kueche.example/zopf")).toBeNull();
   });
 
   test("without a title, gets the one for that case", async () => {
