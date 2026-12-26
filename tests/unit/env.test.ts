@@ -52,6 +52,19 @@ describe("parseEnv", () => {
   });
 
   test.each([
+    ["claude-haiku-5-5", "0.018"],
+    ["claude-sonnet-5-6", "0.36"],
+    ["claude-opus-5-6", "0.72"],
+  ])("the monthly limit must have room for the dearest request to %s", (model, cost) => {
+    const settings = { ...valid, AI_MODEL: model };
+    expect(parseEnv({ ...settings, AI_MONTHLY_LIMIT_USD: cost }).AI_MONTHLY_LIMIT_USD).toBe(Number(cost));
+    const less = String(Number(cost) - 0.001);
+    expect(() => parseEnv({ ...settings, AI_MONTHLY_LIMIT_USD: less })).toThrow(
+      `AI_MONTHLY_LIMIT_USD: ${less} US dollars are too little for one request to ${model}, which can cost ${cost}`,
+    );
+  });
+
+  test.each([
     ["AI_MONTHLY_LIMIT_USD", "2.01", "at most 2"],
     ["AI_MONTHLY_LIMIT_USD", "1e9", "at most 2"],
     ["AI_MONTHLY_LIMIT_USD", "Infinity", ""],

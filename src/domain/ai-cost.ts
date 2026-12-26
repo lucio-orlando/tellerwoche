@@ -19,6 +19,8 @@ const PRICES: Record<AiModel, Price & { long?: Price }> = {
 };
 /** Longer requests cost the long price, if there is one, for all of their tokens. */
 const LONG = 100_000;
+/** The longest answer, twice as long as a long recipe, as the model may think before it answers. */
+export const MAX_OUTPUT_TOKENS = 16_000;
 /** Some writing to the cache costs less. */
 const CACHE_WRITE = 2;
 
@@ -31,3 +33,6 @@ export function costOf(model: AiModel, { input, output, cacheWrite = 0, cacheRea
   const price = input + cacheWrite + cacheRead > LONG ? (long ?? normal) : normal;
   return Math.ceil((input + cacheWrite * CACHE_WRITE + cacheRead) * price.input + output * price.output);
 }
+
+/** The most that any request can cost. None is long enough for the long price, see src/server/ai/claude.ts. */
+export const highestCostOf = (model: AiModel): number => costOf(model, { input: LONG, output: MAX_OUTPUT_TOKENS });
