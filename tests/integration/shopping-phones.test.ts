@@ -120,7 +120,9 @@ test.each(WAYS)("two phones with weak reception book what was said last, or say 
     const row = pick(rows);
     const amounts = said.get(row.foodId!)!;
     const buy = (state = row.state) => {
-      const amount = pick([row.grams!, 1 + upTo(300), 1000 + upTo(1000)]);
+      // The same amount again counts once if the first tick has moved to the new list, as that is the same need.
+      const isNew = (amount: number) => !newLists || state === "bought" || !amounts.includes(amount);
+      const amount = pick([row.grams!, 1 + upTo(300), 1000 + upTo(1000)].filter(isNew));
       store.settle({ ...row, state }, "bought", { grams: amount });
       if (state === "bought") corrected.get(row.foodId!)!.set(row.grams!, amount);
       amounts.push(amount);
