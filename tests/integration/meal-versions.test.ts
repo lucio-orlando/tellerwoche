@@ -82,6 +82,36 @@ describe("marking a meal", () => {
   });
 });
 
+describe("the same change of a meal once more, after a lost answer", () => {
+  test.each<[string, () => MealInput, () => MealInput]>([
+    ["a dish", () => dinner(), () => dinner({ guests: 1, servingsToCook: 3, date: TOMORROW })],
+    [
+      "a dish that is split by hand", () => dinner(),
+      () => dinner({ manualShares: { shares: { [kitchen.anna]: 6000, [kitchen.beat]: 4000 }, guestShare: 0, leftoverShare: 0 } }),
+    ],
+    [
+      "a note", () => ({ type: "note", date: TODAY, slot: "snack", text: "Fondue", eaters: [kitchen.anna] }),
+      () => ({ type: "note", date: TODAY, slot: "snack", text: "Raclette", eaters: [kitchen.anna] }),
+    ],
+    [
+      "a note for somebody else", () => ({ type: "note", date: TODAY, slot: "snack", text: "Fondue", eaters: [kitchen.beat] }),
+      () => ({ type: "note", date: TODAY, slot: "snack", text: "Fondue", eaters: [kitchen.anna] }),
+    ],
+  ])("is saved already: %s", async (_name, before, after) => {
+    const id = await saveMeal(kitchen.home, before());
+    const save = (meal = after()) => correctMeal(kitchen.home, { ...meal, id, version: 1 } as MealInput & { id: string; version: number });
+    await save();
+    await save();
+    expect(await storedMeal(id)).toMatchObject({ version: 2 });
+    for (const other of [{ ...after(), slot: "fruehstueck" } as MealInput, { ...after(), date: YESTERDAY }, before()]) {
+      await expect(save(other), JSON.stringify(other)).rejects.toThrow(ConflictError);
+    }
+    // Somebody has skipped it since. Then it is no longer what was sent.
+    await status(id, "skipped", 2);
+    await expect(save()).rejects.toThrow(ConflictError);
+  });
+});
+
 describe("a new meal with an ID from the browser", () => {
   const newId = "0b0c6d5e-6f3a-4b7e-9d43-1f2a3b4c5d6e";
   const first = (input: MealInput = dinner()) => saveNewMeal(kitchen.home, input, { newId, isAgain: false });

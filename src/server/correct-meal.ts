@@ -8,19 +8,19 @@ import { ConflictError, NotFoundError } from "./errors";
 import { existing } from "./input";
 import { type MealInput, mealInput, newMealKey } from "./meal-input";
 import { countFrom, giveBack, markCooked, renewFigures } from "./meal-settling";
-import { changeMeal, changePlan, deleteMeal, eatersOf } from "./plan";
+import { changeMeal, changePlan, deleteMeal, eatersOf, isStoredAs } from "./plan";
 
 /**
  * Changes a meal that may be cooked or skipped already, with the same checks as `saveMeal`. A cooked meal
  * stays cooked, also one that was cooked ahead, unless it moves to a later day: then it is planned again. On a
  * past day every meal counts as cooked afterwards. If only the day or the slot changes, what it used and what
  * everybody got stays. Otherwise both are calculated with the recipe as it is now, and what is left of a dish
- * follows, eaten or not, as it is from the same pot.
+ * follows, eaten or not, as it is from the same pot. A meal that is stored already as it was sent is saved.
  */
 export async function correctMeal(ctx: MemberCtx, input: MealInput & { id: string; version: number }): Promise<void> {
   const meal = mealInput.parse(input);
   const based = existing.parse(input);
-  await changePlan(ctx, eatersOf(meal), async (tx, people) => {
+  const change = changePlan(ctx, eatersOf(meal), async (tx, people) => {
     const { id, stored, leftovers, isOnlyMoved } = await changeMeal(tx, ctx, meal, based, { people, evenIfSettled: true });
     const { cookedAt } = stored!;
     // Moved to a later day, it is cooked anew. Otherwise a check since then has already seen that the food was gone.
@@ -37,6 +37,11 @@ export async function correctMeal(ctx: MemberCtx, input: MealInput & { id: strin
     }
     if (!isOnlyMoved) await renewFigures(tx, ctx, leftovers.filter(({ status }) => status === "cooked").map((eaten) => eaten.id));
   });
+  try {
+    await change;
+  } catch (error) {
+    if (!(error instanceof ConflictError) || !(await isStoredAs(ctx, based.id, meal))) throw error;
+  }
 }
 
 /**

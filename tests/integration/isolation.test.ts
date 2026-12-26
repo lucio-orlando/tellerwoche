@@ -134,6 +134,7 @@ const MEALS: Call[] = [
   ),
   call(correctMeal, "their meal", (f) => f(own.anna, dishOf(own, { id: foreign.dish, version: 1 }) as never)),
   call(correctMeal, "own meal, their recipe", (f) => f(own.anna, dishOf(own, { id: own.dish, version: 1, recipeId: foreign.recipe }) as never)),
+  call(plan.isStoredAs, "their meal", (f) => f(own.anna, foreign.dish, dishOf(foreign) as never), false),
   call(saveNewMeal, "their recipe", (f) => f(own.anna, dishOf(own, { recipeId: foreign.recipe }), { newId: crypto.randomUUID(), isAgain: false })),
   call(saveNewMeal, "the ID of their meal", (f) => f(own.anna, dishOf(own), { newId: foreign.dish, isAgain: false })),
   call(saveNewMeal, "the ID of their meal again", (f) => f(own.anna, dishOf(own), { newId: foreign.dish, isAgain: true })),

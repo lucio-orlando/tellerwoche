@@ -207,12 +207,15 @@ function portionsEaten(stored: StoredMeal, table: Table): Portions<Record<string
   return stored.servingsToCook === table.servingsToCook ? before : withLeftoverShare(before, suggested.leftoverShare);
 }
 
-function isSameCompany(stored: StoredMeal, { eaters, guests }: SameTable): boolean {
-  const before = new Set(stored.eaters.map(({ personId }) => personId));
-  return stored.guests === guests && before.size === eaters.length && eaters.every(({ personId }) => before.has(personId));
+const isSameCompany = (stored: StoredMeal, { eaters, guests }: SameTable): boolean =>
+  stored.guests === guests && areSamePeople(stored.eaters, eaters.map(({ personId }) => personId));
+
+function areSamePeople(before: { personId: string }[], now: string[]): boolean {
+  const ids = new Set(before.map(({ personId }) => personId));
+  return ids.size === now.length && now.every((id) => ids.has(id));
 }
 
-/** Whether the same people eat the same of the same thing, on whatever day. */
+/** Whether the same people eat the same of the same thing, or read the same note, on whatever day. */
 export function isSameMeal(stored: StoredMeal, meal: Meal): boolean {
   switch (meal.type) {
     case "recipe":
@@ -222,7 +225,7 @@ export function isSameMeal(stored: StoredMeal, meal: Meal): boolean {
     case "leftover":
       return meal.sourceMealId === stored.sourceMealId && isSameSplit(stored.eaters.map(({ personId, share }) => [personId, share]), meal.shares);
     case "note":
-      return stored.type === "note";
+      return meal.text === stored.note && areSamePeople(stored.eaters, meal.eaters);
   }
 }
 

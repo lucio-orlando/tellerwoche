@@ -207,9 +207,22 @@ async function lockStored(
   const stored = await lockMeal(tx, and(ownMeal(ctx, id), isSameKind));
   if (!stored) throw new NotFoundError();
   if (stored.version !== version) throw new ConflictError();
+  return { ...stored, eaters: await eatersAt(tx, id) };
+}
+
+function eatersAt(reader: Reader, mealId: string): Promise<StoredMeal["eaters"]> {
   const { personId, share, grams } = mealShare;
-  const eaters = await tx.select({ personId, share, grams }).from(mealShare).where(eq(mealShare.mealId, id));
-  return { ...stored, eaters };
+  return reader.select({ personId, share, grams }).from(mealShare).where(eq(mealShare.mealId, mealId));
+}
+
+/**
+ * Whether a meal is stored as it was sent, most likely by an earlier try whose answer was lost. One that was
+ * skipped is not, as saving it would plan it again.
+ */
+export async function isStoredAs(ctx: MemberCtx, id: string, meal: Meal): Promise<boolean> {
+  const [stored] = await db.select().from(plannedMeal).where(ownMeal(ctx, id));
+  if (!stored || stored.status === "skipped" || stored.date !== meal.date || stored.slot !== meal.slot) return false;
+  return isSameMeal({ ...stored, eaters: await eatersAt(db, id) }, meal);
 }
 
 const EMPTY = {
