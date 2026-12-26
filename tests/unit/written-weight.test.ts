@@ -38,8 +38,11 @@ test.each<[string, Weighable, string | null]>([
   ["1 kleine Dose (240 g), abgetropft", CHICKPEAS, "140 g ? liquid"], ["1 Dose (400 g), abgetropft", CHICKPEAS, "250 g ? liquid"],
   // The drained weight itself is never made smaller.
   ["1 Dose (400 g, Abtropfgewicht 240 g)", CHICKPEAS, "240 g"], ["2 Dosen à 400 g (240 g abgetropft)", CHICKPEAS, "480 g"],
-  ["1 Dose (800 g, Abtropfgewicht 480 g)", CHICKPEAS, "480 g ?"], ["1 kleine Dose (Abtropfgewicht 130 g)", CHICKPEAS, "130 g ?"],
-  ["1 Dose (Abtropfgewicht 240 g)", UNKNOWN, "240 g ?"], ["1 Dose (400 g, Abtropfgewicht 240 g)", TOMATOES, null],
+  ["1 Dose (800 g, Abtropfgewicht 480 g)", CHICKPEAS, "480 g"], ["1 kleine Dose (Abtropfgewicht 130 g)", CHICKPEAS, "130 g ?"],
+  ["1 Dose (Abtropfgewicht 240 g)", UNKNOWN, "240 g"], ["1 Glas (300 g, Abtropfgewicht 160 g)", UNKNOWN, "160 g"],
+  ["2 Dosen à 480 g Abtropfgewicht", CHICKPEAS, "960 g ?"], ["1 Dose (800 g, Abtropfgewicht)", UNKNOWN, "800 g"],
+  // Where the liquid counts as well, it is not the whole can.
+  ["1 Dose (240 g), Abtropfgewicht", TOMATOES, "240 g ?"], ["1 Dose (400 g, Abtropfgewicht 240 g)", TOMATOES, null],
   // Of several cans, it is the weight of all of them if only that is usual. Of two, it can be that of a big one.
   ["3 Dosen (Abtropfgewicht 720 g)", CHICKPEAS, "720 g"], ["2 Dosen (Abtropfgewicht 480 g)", CHICKPEAS, "480 g ?"],
   ["2 grosse Dosen (800 g, Abtropfgewicht 480 g)", CHICKPEAS, "480 g ?"], ["2 Dosen (850 ml, Abtropfgewicht 530 g)", CHICKPEAS, "530 g ?"],

@@ -46,6 +46,8 @@ function weighCans(line: ReadLine, { count, each, isSmall, isDrained }: Can, { p
   const open = { quantity, unit, isSure: false, includesLiquid: false };
   const sure = { ...open, isSure: true };
   if (canContent === "noLiquid") return sure;
+  // On a single can there is nothing else that it could mean. With tomatoes, the juice counts as well.
+  if (isDrained && !isSmall && count.max === 1 && canContent !== "whole") return sure;
   const usual = usualGrams("dose", portions);
   if (usual === undefined) return open;
   const written = gramsOf(each, portions);
