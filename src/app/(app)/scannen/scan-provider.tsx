@@ -4,11 +4,11 @@ import { createContext, type ReactNode, use, useEffect, useState, useSyncExterna
 import { storesByPerson } from "@/client/stores-by-person";
 import { useStock } from "../vorrat/stock-provider";
 import { scanServerFor } from "./scan-server";
-import { createScanStore, hasUnfinished, type ScanEntry, type ScanStore } from "./scan-store";
+import { countUnfinished, createScanStore, type ScanEntry, type ScanStore } from "./scan-store";
 
 const storeOf = storesByPerson(
   (personId) => createScanStore(scanServerFor(personId)),
-  (store) => hasUnfinished(store.getEntries()),
+  (store) => countUnfinished(store.getEntries()) > 0,
 );
 
 const ScanContext = createContext<ScanStore | null>(null);

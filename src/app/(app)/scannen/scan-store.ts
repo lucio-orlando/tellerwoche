@@ -93,9 +93,9 @@ export const canDismiss = ({ packages }: ScanEntry): boolean =>
 export const openAmong = (entries: readonly ScanEntry[]): ScanEntry[] =>
   entries.filter((entry) => ["open", "failed", "label"].includes(statusOf(entry)));
 
-/** Whether something would be lost with the page. */
-export const hasUnfinished = (entries: readonly ScanEntry[]): boolean =>
-  entries.some((entry) => isBusy(entry) || ["waiting", "open", "failed"].includes(statusOf(entry)));
+const isUnfinished = (entry: ScanEntry) => isBusy(entry) || ["waiting", "open", "failed"].includes(statusOf(entry));
+/** How many lines would be lost with the page. */
+export const countUnfinished = (entries: readonly ScanEntry[]): number => entries.filter(isUnfinished).length;
 
 export type ScanStore = ReturnType<typeof createScanStore>;
 
@@ -339,9 +339,11 @@ export function createScanStore(server: ScanServer) {
         } else drop(opId);
       }
     },
+    /** Gives up everything. One request can be on its way to the server already. */
+    stop: () => set([]),
     /** Removes what is done and long ago. */
     tidy: () => {
-      const isOld = (entry: ScanEntry) => Date.now() - entry.at > OLD_MS && !hasUnfinished([entry]);
+      const isOld = (entry: ScanEntry) => Date.now() - entry.at > OLD_MS && !isUnfinished(entry);
       if (entries.some(isOld)) set(entries.filter((entry) => !isOld(entry)));
     },
   };

@@ -354,13 +354,14 @@ test("whoever leaves while something is sent loses nothing", async ({ page }) =>
   await expect(scan.line(RICE_NAME)).toContainText("500 g");
 });
 
-test("whoever has signed out is still asked before open scans are lost", async ({ page }) => {
+test("whoever is not signed in any more is still asked before open scans are lost", async ({ page }) => {
   const scan = scanPage(page, t);
   await scan.open();
   await scan.type(UNKNOWN);
   await expect(scan.line(texts.newProduct)).toBeVisible();
+  // As if the session had ended by itself.
+  await page.context().clearCookies();
   await page.getByRole("link", { name: t.navigation.settings }).click();
-  await page.getByRole("button", { name: t.actions.signOut }).click();
   await expect(page).toHaveURL(/\/login/);
   const question = page.waitForEvent("dialog", { timeout: 10_000 });
   void page.close({ runBeforeUnload: true });

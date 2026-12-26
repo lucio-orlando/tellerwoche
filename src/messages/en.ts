@@ -241,7 +241,7 @@ export const en: Messages = {
     },
     leaving: {
       title: { one: "{count} change isn’t saved yet", other: "{count} changes aren’t saved yet" },
-      text: "If you sign out now, what you last changed on the shopping list or in the stock will be lost.",
+      text: "If you sign out now, what you last entered on the shopping list, in the stock or by scanning will be lost.",
       wait: "Wait",
       confirm: "Sign out anyway",
     },

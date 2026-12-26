@@ -241,7 +241,7 @@ export const es: Messages = {
     },
     leaving: {
       title: { one: "{count} cambio aún no se ha guardado", other: "{count} cambios aún no se han guardado" },
-      text: "Si cierras la sesión ahora, se perderá lo último que has cambiado en la lista de la compra o en la despensa.",
+      text: "Si cierras la sesión ahora, se perderá lo último que has anotado en la lista de la compra, en la despensa o al escanear.",
       wait: "Esperar",
       confirm: "Cerrar sesión de todos modos",
     },

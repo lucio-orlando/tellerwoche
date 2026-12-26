@@ -7,6 +7,7 @@ import { member } from "./app";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { itemNamed, planShopping, startList } from "./shopping";
+import { addProduct, codeOf, scanPage, UNKNOWN } from "./scan-page";
 import { API, line, posts, saved } from "./shopping-page";
 import { foodNamed } from "./swiss-week";
 
@@ -82,6 +83,84 @@ test.describe("the stock and the list", () => {
   });
 });
 
+test.describe("a scan", () => {
+  const PUMPKIN = codeOf(0);
+  const SCAN = "**/api/scan";
+  const scanner = (page: Page) => page.getByRole("link", { name: t.scan.title, exact: true });
+  const scanned = async (page: Page) => {
+    await scanner(page).click();
+    await expect(page.getByRole("heading", { level: 1, name: t.scan.title })).toBeVisible();
+    await scanPage(page, t).type(PUMPKIN);
+  };
+  test.beforeEach(() => addProduct(kitchen.ctx, PUMPKIN, "Kürbis am Stück", "Kürbis", 800));
+
+  test("is in the stock and on the list, also for somebody who goes there faster than the answer comes", async ({ page }) => {
+    await page.route(SCAN, slowly);
+    await go(page, "stock");
+    await expect(row(page, "Kürbis")).toHaveCount(0);
+    await scanned(page);
+    await go(page, "stock");
+    await expect(row(page, "Kürbis")).toContainText("800 g", SOON);
+    await go(page, "shopping");
+    await expect(line(page, "Kürbis")).toBeChecked(SOON);
+  });
+
+  test("ticks a list that is in view before the answer comes", async ({ page }) => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(SCAN, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await go(page, "shopping");
+    await scanned(page);
+    await go(page, "shopping");
+    await expect(line(page, "Kürbis")).not.toBeChecked();
+    // Right after the list was read, so that the next time is far away.
+    await page.waitForResponse(API);
+    answer();
+    await expect(line(page, "Kürbis")).toBeChecked(SOON);
+  });
+
+  test("shows on the way back as well, and so does taking it back", async ({ page }) => {
+    const scan = scanPage(page, t);
+    await go(page, "stock");
+    await expect(row(page, "Kürbis")).toHaveCount(0);
+    await scanned(page);
+    await expect(scan.line("Kürbis am Stück")).toContainText("800 g");
+    await page.goBack();
+    await expect(row(page, "Kürbis")).toContainText("800 g", SOON);
+    await page.goForward();
+    await scan.button(t.scan.takeBack, "Kürbis am Stück").click();
+    await expect.poll(async () => (await itemNamed(kitchen.ctx, "Kürbis")).state).toBe("needed");
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1, name: t.stock.title })).toBeVisible();
+    // Nothing else is known about it, so it can be gone. If it was seen before, it keeps its place.
+    await expect(row(page, "Kürbis").getByText("800 g")).toHaveCount(0, SOON);
+    await go(page, "shopping");
+    await expect(line(page, "Kürbis")).not.toBeChecked();
+  });
+});
+
+test("closing the page asks while a tap in the stock has no answer", async ({ page }) => {
+  await go(page, "stock");
+  await page.route(SAID, (route) => route.abort());
+  await state(page, "Milch", "Leer").click();
+  await expect(page.getByRole("banner").getByRole("alert").filter({ hasText: "Milch" })).toBeVisible();
+  const question = page.waitForEvent("dialog", { timeout: 10_000 });
+  void page.close({ runBeforeUnload: true });
+  const dialog = await question;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+  await page.unroute(SAID);
+  await page.getByRole("banner").getByRole("button", { name: t.plan.tryAgain }).click();
+  await expect.poll(() => stateOf("Milch")).toBe("out");
+  await expect(page.getByRole("banner").getByRole("alert").filter({ hasText: "Milch" })).toHaveCount(0);
+  // Nothing is asked any more.
+  await page.close({ runBeforeUnload: true });
+  await expect.poll(() => page.isClosed()).toBe(true);
+});
+
 test.describe("after somebody else has signed in beside it", () => {
   const signInBeside = async (page: Page, person?: typeof member) => {
     const beside = await page.context().newPage();
@@ -151,6 +230,39 @@ test("signing out asks once about everything that is not saved, and then drops i
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("banner").getByRole("alert").filter({ hasText: "Milch" })).toHaveCount(0);
   expect(await stateOf("Milch")).toBe("have");
+});
+
+test("signing out counts open scans with the rest, tries them again and then drops them", async ({ page }) => {
+  const SCAN = "**/api/scan";
+  const question = (count: number) => page.getByRole("alertdialog", { name: plural(t.shopping.leaving.title, count, "de-CH") });
+  const signOut = page.getByRole("button", { name: t.actions.signOut });
+  const scan = scanPage(page, t);
+  await addProduct(kitchen.ctx, codeOf(0), "Kürbis am Stück", "Kürbis", 800);
+  await go(page, "stock");
+  await page.route(SAID, (route) => route.abort());
+  await state(page, "Milch", "Leer").click();
+  await expect(page.getByRole("banner").getByRole("alert").filter({ hasText: "Milch" })).toBeVisible();
+  await page.getByRole("link", { name: t.scan.title, exact: true }).click();
+  await scan.type(UNKNOWN);
+  await expect(scan.line(t.scan.newProduct)).toBeVisible();
+  await page.route(SCAN, (route) => route.abort());
+  await scan.type(codeOf(0));
+  await expect(page.getByRole("main").getByRole("listitem").filter({ hasText: t.scan.failures.lost })).toBeVisible();
+  await page.getByRole("link", { name: t.navigation.settings, exact: true }).click();
+  await signOut.click();
+  await expect(question(3)).toBeVisible();
+  await question(3).getByRole("button", { name: t.shopping.leaving.wait }).click();
+  await page.unroute(SCAN);
+  await signOut.click();
+  // The known package is booked by now. What the other one is, only a person can say.
+  await expect(question(2)).toBeVisible();
+  expect((await itemNamed(kitchen.ctx, "Kürbis")).state).toBe("bought");
+  await question(2).getByRole("button", { name: t.shopping.leaving.confirm }).click();
+  await expect(page).toHaveURL("/login");
+  await page.unroute(SAID);
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("banner").locator("> :first-child > * > *")).toHaveCount(0);
 });
 
 test("signing out asks about an amount as well, until its answer is there", async ({ page }) => {

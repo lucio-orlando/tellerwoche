@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
-  canDismiss, countOf, createScanStore, effectOf, failureOf, hasUnfinished, type LinkResult, openAmong, type ScanResult, type ScanStore,
+  canDismiss, countOf, countUnfinished, createScanStore, effectOf, failureOf, type LinkResult, openAmong, type ScanResult, type ScanStore,
   statusOf, type TakeBackResult,
 } from "@/app/(app)/scannen/scan-store";
 import type { PantryDetails } from "@/server/pantry";
@@ -116,16 +116,16 @@ describe("a scan", () => {
   });
 
   test("keeps the page from closing until everything has its answer", async () => {
-    expect(hasUnfinished(store.getEntries())).toBe(false);
+    expect(countUnfinished(store.getEntries())).toBe(0);
     store.add(RICE);
-    expect(hasUnfinished(store.getEntries())).toBe(true);
+    expect(countUnfinished(store.getEntries())).toBe(1);
     const { opId, answer } = next("scan");
     await answer(booked(opId));
     store.addLabel();
-    expect(hasUnfinished(store.getEntries())).toBe(false);
+    expect(countUnfinished(store.getEntries())).toBe(0);
     store.add(OATS);
     await next("scan").answer({ result: "unknown", code: OATS });
-    expect(hasUnfinished(store.getEntries())).toBe(true);
+    expect(countUnfinished(store.getEntries())).toBe(1);
   });
 });
 
@@ -170,7 +170,7 @@ describe("one more and one less", () => {
     await undo.answer({});
     expect(requests).toEqual([]);
     expect(lines()).toEqual([`${RICE} booked 1`]);
-    expect(hasUnfinished(store.getEntries())).toBe(false);
+    expect(countUnfinished(store.getEntries())).toBe(0);
   });
 
   test("that is lost says so, and keeps what is there", async () => {
@@ -409,6 +409,33 @@ describe("a new product without a weight", () => {
     expect(again.opId).toBe(late.opId);
     await again.answer(needsWeight);
     expect(questions()).toEqual(["needs_weight", "needs_weight"]);
+    expect(requests).toEqual([]);
+  });
+});
+
+describe("whoever signs out", () => {
+  test("is told how many lines would be lost, whatever they wait for", async () => {
+    await scanned();
+    store.add(OATS);
+    await next("scan").answer(needsFood(OATS));
+    store.add(RICE);
+    await next("scan").answer({ error: "unconfirmed" });
+    store.add(RICE);
+    store.addLabel();
+    expect(countUnfinished(store.getEntries())).toBe(3);
+  });
+
+  test("leaves nothing behind, and nothing is sent or comes back afterwards", async () => {
+    store.add(OATS);
+    await next("scan").answer(notReached("limit", 5));
+    store.add(RICE);
+    store.add(RICE);
+    const { opId, answer } = next("scan");
+    store.stop();
+    expect(store.getEntries()).toEqual([]);
+    await answer(booked(opId));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(store.getEntries()).toEqual([]);
     expect(requests).toEqual([]);
   });
 });
