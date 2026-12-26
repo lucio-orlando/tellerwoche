@@ -46,6 +46,7 @@ import type { Transaction } from "@/server/session";
 import * as shopping from "@/server/shopping";
 import { applyItemOp } from "@/server/shopping-ops";
 import * as stock from "@/server/stock";
+import * as suggestions from "@/server/suggestions";
 import * as takingOver from "@/server/take-over";
 import { loadThumbnail } from "@/server/thumbnails";
 import * as twoFactor from "@/server/two-factor";
@@ -191,6 +192,7 @@ const FOODS: Call[] = [
   call(foods.searchFoods, "the name of their food", (f) => f(own.anna, foreign.word), []),
   call(foods.matchFood, "their wording", (f) => f(own.anna, `Hülsenfrucht ${foreign.word}`), null),
   call(foods.findConfirmedNames, "their wording", (f) => f(own.anna, [`Hülsenfrucht ${foreign.word}`]), new Map()),
+  call(foods.forgetFoodNames, "their wording", (f) => f(own.anna, [`Hülsenfrucht ${foreign.word}`], db), nothing),
   call(foods.confirmFoodName, "their food", (f) => f(own.anna, "Linse", foreign.lentils)),
   call(foods.updateFoodPrefs, "their food", (f) => f(own.anna, foreign.lentils, { regular: true })),
   call(foods.getPortions, "their food", (f) => f(own.anna, foreign.lentils)),
@@ -205,7 +207,7 @@ const isUnknown = expect.objectContaining({ grams: 0, confirmedAt: null });
 const STOCK: Call[] = [
   call(pantry.getPantryFood, "their food", (f) => f(own.anna, foreign.lentils)),
   call(pantry.searchPantry, "the name of their food", (f) => f(own.anna, foreign.word), []),
-  call(pantry.checkAmount, "their food", (f) => f(own.anna, { foodId: foreign.lentils, grams: 1, seen: 400 })),
+  call(pantry.checkAmount, "their food", (f) => f(own.anna, { foodId: foreign.lentils, grams: 1, seen: 400, seenAt: null })),
   call(pantry.checkState, "their food", (f) => f(own.anna, { foodId: foreign.salt, state: "out", seenAt: null })),
   call(pantry.undoChange, "their change", (f) => f(own.anna, foreign.change)),
   call(stock.getStock, "their food", (f) => f(own.anna, [foreign.lentils])),
@@ -340,7 +342,24 @@ const TAKING_OVER: Call[] = [
   ),
 ];
 
-const ATTACKS = [...MEALS, ...TAKING_OVER, ...RECIPES, ...FOODS, ...STOCK, ...LISTS, ...PEOPLE, ...LINKS];
+/** After everything that is planned, so that something can be suggested. */
+const lunch = { date: addDays(today, 6), slot: "mittagessen" } as const;
+const tableOf = (...eaters: string[]) => ({ eaters, guests: 0, servingsToCook: 2 });
+const SUGGESTIONS: Call[] = [
+  call(suggestions.suggestFor, "for their people", (f) => f(own.anna, { ...lunch, table: tableOf(foreign.anna.personId, foreign.mia) }), anything),
+  call(
+    suggestions.suggestFor, "their person beside an own one",
+    (f) => f(own.anna, { ...lunch, table: { ...tableOf(own.anna.personId, foreign.mia), shares: { [foreign.mia]: 5000 } } }), anything,
+  ),
+  call(suggestions.suggestFor, "instead of their meal", (f) => f(own.anna, { ...lunch, insteadOf: foreign.dish }), anything),
+  call(
+    suggestions.recipesByStock, "a title of theirs", (f) => f(own.anna, foreign.word),
+    { recipes: [], leftOut: { withoutServings: 0, withoutStock: 0, unclear: 0 } },
+  ),
+  call(recipes.findRecipes, "a title of theirs", (f) => f(own.anna, foreign.word), []),
+];
+
+const ATTACKS = [...MEALS, ...SUGGESTIONS, ...TAKING_OVER, ...RECIPES, ...FOODS, ...STOCK, ...LISTS, ...PEOPLE, ...LINKS];
 
 // ---- Without any ID: every reading, for a member and their home
 
@@ -359,6 +378,10 @@ const READINGS: Reading[] = [
   reading(takingOver.getEarlierWeek, (f, me) => f(me, { monday: addDays(mondayOf(tomorrow), 7) })),
   reading(takingOver.hasEarlierMeals, (f, me) => f(me, addDays(mondayOf(tomorrow), 7)), aboutNobody),
   reading(choices.suggestRecipes, (f, me) => f(me)),
+  reading(choices.likingOf, (f, me) => f(me)),
+  reading(suggestions.suggestFor, (f, me) => f(me, lunch)),
+  reading(suggestions.recipesByStock, (f, me) => f(me)),
+  reading(recipes.findRecipes, (f, me) => f(me)),
   reading(choices.hasRecipes, (f, me) => f(me), aboutNobody),
   reading(choices.leftoversToPlan, (f, me) => f(me, addDays(today, 2))),
   reading(choices.findMeal, (f, me, home) => f(me, home.dish)),
@@ -378,6 +401,7 @@ const READINGS: Reading[] = [
   reading(pantry.getPantryFood, (f, me) => f(me, rice)),
   reading(stock.getStock, (f, me) => f(me)),
   reading(stock.readStock, (f, me) => f(me, new Date(), (tx, planned) => stock.knownFoods(tx, me, planned, new Date()))),
+  reading(stock.readSettled, (f, me) => f(me, new Date(), (tx) => stock.knownFoods(tx, me, [], new Date()))),
   reading(stock.knownFoods, (f, me) => f(db, me, [], new Date())),
   reading(stock.ledgersOf, (f, me, home) => f(db, me, [home.lentils], [], new Date())),
   reading(purchases.lastScan, (f, me) => f(db, me), aboutNobody),
@@ -410,7 +434,14 @@ const CHANGES: Call[] = [
   // Of what both households have.
   call(foods.updateFoodPrefs, "a shared food", (f) => f(own.anna, rice, { displayName: "Reis" }), nothing),
   call(foods.savePortion, "a shared food", (f) => f(own.anna, rice, "packung", 500), nothing),
-  call(pantry.checkAmount, "a shared food", async (f) => f(own.anna, { foodId: rice, grams: 1, seen: (await stock.getStock(own.anna, [rice])).get(rice)!.grams }), nothing),
+  call(
+    pantry.checkAmount, "a shared food",
+    async (f) => {
+      const { grams: seen, confirmedAt } = (await stock.getStock(own.anna, [rice])).get(rice)!;
+      return f(own.anna, { foodId: rice, grams: 1, seen, seenAt: confirmedAt?.toISOString() ?? null });
+    },
+    nothing,
+  ),
   call(quickCheck.answerQuickCheck, "a shared food", (f) => f(own.anna, rice, { kind: "none" }), anything),
   call(products.handleScan, "a barcode that both know", (f) => f(own.anna, { opId: crypto.randomUUID(), barcode: COMMON.barcode }), anything),
   call(
@@ -482,9 +513,9 @@ const CHANGES: Call[] = [
 const EXCEPTIONS = {
   "calculates with what it is given": [
     "cookies challengeCookie", "cookies cookieName", "cookies expiredCookie", "cookies localeCookie", "cookies sessionCookies",
-    "dishes isSameMeal", "foods readNewFood", "import/images toWebp", "import/resolve-lines aiProblemOf", "plan eatersOf",
-    "planned-meals figuresOf", "planned-meals linesOf", "planned-meals viewOf", "rate-limit loginLimits", "second-factor openTotpSecret",
-    "shopping endFrom", "user-lock assertListLocked",
+    "dishes isSameMeal", "foods readNewFood", "import/images toWebp", "import/resolve-lines aiProblemOf", "meal-choices choiceOf",
+    "plan eatersOf", "planned-meals figuresOf", "planned-meals linesOf", "planned-meals linesOfRecipe", "planned-meals viewOf",
+    "rate-limit loginLimits", "recipes summaryOf", "second-factor openTotpSecret", "shopping endFrom", "user-lock assertListLocked",
   ],
   "part of a change, for rows that its caller has found as own ones": [
     "access-tokens lockLinks", "access-tokens voidLinks", "dishes leftoversOf", "dishes planLeftover", "dishes takeBack",
@@ -494,7 +525,7 @@ const EXCEPTIONS = {
   ],
   "leaves it to its callers to check the IDs, see the last test": ["recipes createRecipe"],
   "knows only the shared foods": ["cooked-foods findCookedForms", "cooked-foods isCookedFood"],
-  "says who is asking, see isolation-network.test.ts": ["ctx currentMember", "ctx requireAdmin", "ctx requireMember", "i18n getI18n"],
+  "says who is asking, see isolation-network.test.ts": ["ctx currentMember", "ctx memberOfPage", "ctx requireAdmin", "ctx requireMember", "i18n getI18n"],
   "for whoever knows the password, the code or the token, see auth.test.ts and session.test.ts": [
     "auth completeLogin", "auth login", "second-factor spendSecondFactor", "session createSession", "session endPresentedSession",
     "session endSessions", "session refreshSession", "session verifyAccessToken",
@@ -530,6 +561,7 @@ const FOR_ADMINISTRATORS: Call[] = [
 
 /** Everything else, which any member may do, or which is a part of it. Whoever adds a function decides here. */
 const FOR_MEMBERS = [
+  "foods forgetFoodNames", "meal-choices likingOf", "recipes findRecipes", "stock readSettled", "suggestions recipesByStock", "suggestions suggestFor",
   "access-tokens claimToken", "access-tokens invitedName", "access-tokens invitedPerson", "access-tokens resetLinkUser",
   "accounts acceptInvitation", "accounts changePassword", "accounts completeSetup", "accounts dismissResetNotice",
   "accounts getResetNotice", "accounts isSetupOpen", "accounts resetPassword", "ai/provider getAi", "ai/usage reserve",

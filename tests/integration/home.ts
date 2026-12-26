@@ -92,6 +92,8 @@ export async function newHome(word: string, { rice, riceGrams, goals }: { rice: 
       line(COMMON.line, { foodId: lentils, status: "to_taste" }),
     ],
   );
+  // Everything for it is there, so it can be suggested.
+  await createRecipe(ctx, { title: `Suppe ${word}`, servings: 1, steps: [], servingsText: null, sourceUrl: null, imageId: null }, [grams(50, lentils)]);
   await db.update(recipeIngredient).set({ editedAt: new Date() }).where(and(eq(recipeIngredient.recipeId, recipe), eq(recipeIngredient.originalLine, COMMON.line)));
   const [ingredient, , unreadLine] = await db
     .select()

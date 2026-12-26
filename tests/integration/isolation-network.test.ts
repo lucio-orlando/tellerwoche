@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import * as choices from "@/app/(app)/plan/auswahl/route";
 import * as earlierWeek from "@/app/(app)/plan/uebernehmen/route";
+import * as suggested from "@/app/(app)/plan/vorschlaege/route";
 import * as foodSearch from "@/app/(app)/rezepte/lebensmittel/route";
 import * as pantryFood from "@/app/(app)/vorrat/[id]/route";
 import * as pantrySearch from "@/app/(app)/vorrat/suche/route";
 import * as scan from "@/app/api/scan/route";
-import { PERSON_HEADER } from "@/app/api/shopping/person-header";
 import * as list from "@/app/api/shopping/route";
 import * as thumbnail from "@/app/bilder/[id]/klein/route";
 import * as picture from "@/app/bilder/[id]/route";
@@ -26,10 +26,12 @@ import * as pantry from "@/app/(app)/vorrat/actions";
 import * as welcome from "@/app/(app)/willkommen/actions";
 import * as visitors from "@/app/(public)/actions";
 import * as login from "@/app/(public)/login/actions";
+import * as cooking from "@/app/(cooking)/actions";
 import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { confirmIdentityAction } from "@/forms/confirmation-action";
 import { setLocaleAction } from "@/i18n/actions";
-import { currentMember, requireAdmin, requireMember } from "@/server/ctx";
+import { PERSON_HEADER } from "@/person-header";
+import { currentMember, memberOfPage, requireAdmin, requireMember } from "@/server/ctx";
 import { NEW_PASSWORD, PASSWORD, redirectTo, SETUP_TOKEN } from "./auth-helpers";
 import { Browser } from "./browser";
 import { type Home, type Homes, openHomes } from "./home";
@@ -66,7 +68,7 @@ const send = (body: unknown, headers = {}) => {
 const at = (id: string) => ({ params: Promise.resolve({ id }) });
 const answered = (status: number, body: unknown) => ({ status, body: JSON.stringify(body) });
 const containing = (status: number, part: string) => ({ status, body: expect.stringContaining(part) });
-const query = (name: string, value: string) => get(`/?${new URLSearchParams({ [name]: value })}`);
+const query = (name: string, value: string, headers = {}) => get(`/?${new URLSearchParams({ [name]: value })}`, headers);
 
 const noPicture = containing(404, "");
 const change = () => ({ opId: crypto.randomUUID(), at: new Date().toISOString() });
@@ -76,9 +78,26 @@ const isGone = containing(200, '"result":"rejected","reason":"gone"');
 const ROUTES: Call[] = [
   call(picture.GET, "/bilder/[id], their picture", (f) => f(get(), at(foreign.image)), noPicture),
   call(thumbnail.GET, "/bilder/[id]/klein, their picture", (f) => f(get(), at(foreign.image)), noPicture),
-  call(pantryFood.GET, "/vorrat/[id], their food", (f) => f(get(), at(foreign.lentils)), answered(404, null)),
-  call(pantryFood.PUT, "/vorrat/[id], their food", (f) => f(send({ grams: 1, seen: 400 }), at(foreign.lentils)), answered(404, { error: "notFound" })),
-  call(pantrySearch.GET, "/vorrat/suche, the name of their food", (f) => f(query("suche", foreign.word)), answered(200, [])),
+  call(pantryFood.GET, "/vorrat/[id], their food", (f) => f(get("/", asPerson(own)), at(foreign.lentils)), answered(404, { error: "notFound" })),
+  call(pantryFood.GET, "/vorrat/[id], as their person", (f) => f(get("/", asPerson(foreign)), at(own.lentils)), answered(409, { error: "otherPerson" })),
+  call(
+    pantryFood.PUT, "/vorrat/[id], their food",
+    (f) => f(send({ grams: 1, seen: 400, seenAt: null }, asPerson(own)), at(foreign.lentils)), answered(404, { error: "notFound" }),
+  ),
+  call(
+    pantryFood.PUT, "/vorrat/[id], as their person",
+    (f) => f(send({ grams: 1, seen: 400, seenAt: null }, asPerson(foreign)), at(foreign.lentils)), answered(409, { error: "otherPerson" }),
+  ),
+  call(pantrySearch.GET, "/vorrat/suche, the name of their food", (f) => f(query("suche", foreign.word, asPerson(own))), answered(200, [])),
+  call(pantrySearch.GET, "/vorrat/suche, as their person", (f) => f(query("suche", "linsen", asPerson(foreign))), containing(409, "")),
+  call(
+    suggested.POST, "/plan/vorschlaege, their people and meal",
+    (f) => f(send({
+      date: tomorrow, slot: "mittagessen", insteadOf: foreign.dish,
+      table: { eaters: [own.anna.personId, foreign.mia], guests: 0, servingsToCook: 2, shares: { [foreign.mia]: 5000 } },
+    })),
+    containing(200, "["),
+  ),
   call(foodSearch.GET, "/rezepte/lebensmittel, the name of their food", (f) => f(query("q", foreign.word)), answered(200, [])),
   call(choices.GET, "/plan/auswahl, a title of theirs", (f) => f(get(`/?tag=${tomorrow}&suche=${foreign.word}`)), containing(200, '"recipes":[]')),
   call(earlierWeek.GET, "/plan/uebernehmen, a week in which they have meals too", (f) => f(query("woche", nextMonday)), containing(200, "Quitte")),
@@ -135,6 +154,8 @@ const ACTIONS: Call[] = [
     { undone: { removed: 0, kept: 0 } },
   ),
   action(plan.markMealAction, "their meal", () => ({ id: foreign.dish, version: 1, status: "cooked" }), "mealGone"),
+  action(cooking.markCookedAction, "their meal", () => ({ id: foreign.dish, version: 1 }), "mealGone"),
+  call(cooking.lookAgainAction, "their meal", (f) => f(foreign.dish), { isGone: true }),
   action(recipe.saveRecipeAction, "their recipe", () => ({ recipeId: foreign.recipe, version: 1, title: "X", servings: 1, steps: "" })),
   action(recipe.archiveAction, "their recipe", () => ({ recipeId: foreign.recipe })),
   action(recipe.restoreAction, "their recipe", () => ({ recipeId: foreign.recipe })),
@@ -148,9 +169,10 @@ const ACTIONS: Call[] = [
   action(review.addIngredientAction, "their recipe", () => ({ recipeId: foreign.recipe, originalLine: "X" })),
   action(review.removeIngredientAction, "their line", () => line(foreign, foreign)),
   action(review.removeIngredientAction, "their line, own recipe", () => line(own, foreign)),
-  action(pantry.undoAction, "their change", () => ({ food: rice, change: foreign.change })),
-  action(pantry.setTrackingAction, "their food", () => ({ food: foreign.lentils, tracking: "simple" })),
-  action(pantry.setRegularAction, "their food", () => ({ food: foreign.lentils, regular: "yes" })),
+  action(pantry.undoAction, "their change", () => ({ person: own.anna.personId, food: rice, change: foreign.change })),
+  action(pantry.setTrackingAction, "their food", () => ({ person: own.anna.personId, food: foreign.lentils, tracking: "simple" })),
+  action(pantry.setRegularAction, "their food", () => ({ person: own.anna.personId, food: foreign.lentils, regular: "yes" })),
+  action(pantry.setRegularAction, "as their person", () => ({ person: foreign.anna.personId, food: rice, regular: "yes" }), "otherPerson"),
   action(shopping.answerQuestionAction, "their food", () => ({ foodId: foreign.lentils, kind: "none" })),
   // The list that is active stays, as for anybody who sees an old one.
   call(shopping.createListAction, "in place of their list", (f) => f(...form({ endDate: tomorrow, replaces: foreign.list })), redirectTo("/einkauf")),
@@ -263,6 +285,7 @@ describe("signed out", () => {
   test("nobody is found behind the request", async () => {
     const visitor = new Browser();
     expect(await visitor.run(currentMember)).toBeUndefined();
+    expect(await visitor.run(() => memberOfPage(own.anna.personId))).toBe("signedOut");
     for (const who of [requireMember, requireAdmin]) await expect(visitor.run(who)).rejects.toEqual(redirectTo("/login"));
   });
 });
