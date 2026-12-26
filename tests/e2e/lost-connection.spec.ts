@@ -84,3 +84,19 @@ test("so do the settings, and the login keeps everything but the password", asyn
   await page.getByRole("button", { name: t.actions.save }).click();
   await expect(page.getByRole("status").filter({ hasText: t.success.saved })).toBeVisible();
 });
+
+test("without JavaScript, the pages before the login say that the app needs it", async ({ browser, page }) => {
+  const plain = await browser.newContext({ javaScriptEnabled: false, locale: "de-CH" });
+  const without = await plain.newPage();
+  for (const path of ["/login", "/setup", "/einladung/x", "/passwort/x"]) {
+    await without.goto(path);
+    // `getByText` leaves out what stands in a `noscript`.
+    const notice = without.locator("noscript p");
+    await expect(notice, path).toBeVisible();
+    await expect(notice).toHaveText(t.login.needsJavaScript);
+  }
+  await plain.close();
+  await page.goto("/login");
+  await expect(page.getByLabel(t.fields.email)).toBeVisible();
+  await expect(page.locator("noscript")).toBeHidden();
+});

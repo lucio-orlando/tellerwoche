@@ -60,6 +60,7 @@ export const deCH = {
     codeTitle: "Noch ein Schritt",
     codeSubmit: "Bestätigen",
     startOver: "Neu beginnen",
+    needsJavaScript: "Diese App braucht JavaScript. Schalte es in deinem Browser ein und lade die Seite neu.",
     /** After what led here, by the value of ?done. */
     done: {
       setup: "Der Haushalt ist eingerichtet. Melde dich jetzt an.",

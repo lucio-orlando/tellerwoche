@@ -58,6 +58,7 @@ export const es: Messages = {
     codeTitle: "Un paso más",
     codeSubmit: "Confirmar",
     startOver: "Empezar de nuevo",
+    needsJavaScript: "Esta app necesita JavaScript. Actívalo en tu navegador y recarga la página.",
     done: {
       setup: "El hogar está configurado. Ya puedes iniciar sesión.",
       invitation: "Tu cuenta está lista. Ya puedes iniciar sesión.",
