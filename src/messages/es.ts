@@ -368,9 +368,9 @@ export const es: Messages = {
     signedInAs: "Sesión iniciada con {email}",
     backup: {
       title: "Copia de seguridad",
-      today: "La última, hoy, {time}",
-      yesterday: "La última, ayer, {time}",
-      on: "La última, el {date}, {time}",
+      today: "La última, hoy a las {time}",
+      yesterday: "La última, ayer a las {time}",
+      on: "La última, el {date} a las {time}",
       none: "Aún no hay ninguna",
       unknown: "No se puede ver desde aquí. Compruébalo en el servidor.",
       oldWarning: "Hace {days} días que no se hace ninguna copia de seguridad. Compruébalo en el servidor.",
