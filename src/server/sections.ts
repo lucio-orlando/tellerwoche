@@ -1,12 +1,11 @@
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Reader } from "@/db/client";
 import { shopSection } from "@/db/schema/sections";
 import { MAX_SECTION_NAME_LENGTH, type Section, SECTIONS } from "@/domain/food";
 import { tidyLines } from "@/domain/tidy-lines";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, ForbiddenError } from "./errors";
-import type { Reader } from "./session";
 import { lockList } from "./user-lock";
 
 /** A section of the shop. `label` is what the household has typed, or null while it has the usual name. */

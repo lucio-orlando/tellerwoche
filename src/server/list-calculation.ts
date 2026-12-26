@@ -1,4 +1,5 @@
 import { and, arrayOverlaps, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import type { Transaction } from "@/db/client";
 import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { type Needs, wantedItems } from "@/domain/needs";
 import { type Item, mergeItems } from "@/domain/shopping-merge";
@@ -6,7 +7,6 @@ import type { MemberCtx } from "./ctx";
 import { getFoods } from "./foods";
 import type { ListRow } from "./list-change";
 import { readNeeds } from "./needs";
-import type { Transaction } from "./session";
 
 /** Brings the open items of the active list in line with the plan and the stock. Only `changeList` calls it. */
 export async function recalculate(tx: Transaction, ctx: MemberCtx, list: ListRow): Promise<void> {

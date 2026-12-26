@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { user } from "@/db/schema/auth";
 import { person } from "@/db/schema/people";
 import { lockLinks, voidLinks } from "./access-tokens";
@@ -11,7 +11,7 @@ import { idInput } from "./ids";
 import { splitAgain } from "./meal-shares";
 import { NO_GOALS } from "./person-rows";
 import { recordEvent } from "./security-events";
-import { endSessions, type Transaction } from "./session";
+import { endSessions } from "./session";
 import { TWO_FACTOR_OFF, TwoFactorStateError } from "./two-factor";
 import { type LockedPerson, lockPerson } from "./user-lock";
 

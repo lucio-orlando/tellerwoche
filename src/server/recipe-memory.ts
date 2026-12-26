@@ -1,12 +1,11 @@
 import { and, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { recipeIngredient } from "@/db/schema/recipes";
 import { inCan, MAX_WORDING_LENGTH, wordingOf } from "@/domain/food-words";
 import { type ReadLine, readLine } from "@/domain/ingredient-line";
 import { findCookedForms, isCookedFood } from "./cooked-foods";
 import type { MemberCtx } from "./ctx";
 import { confirmFoodName, findConfirmedNames, forgetFoodNames } from "./foods";
-import type { Transaction } from "./session";
 
 // What a household has taught the app about ingredient lines: which food a name means, and which lines
 // need no amount. Never an amount, as "4 EL statt 2" was a wish for one recipe.

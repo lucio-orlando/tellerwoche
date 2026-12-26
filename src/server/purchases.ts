@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Reader, type Transaction } from "@/db/client";
 import { type LIST_EFFECTS, type product, productScan } from "@/db/schema/products";
 import { REOPENED, shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { stockChange } from "@/db/schema/stock";
@@ -10,7 +10,6 @@ import { ConflictError, NotFoundError } from "./errors";
 import { lockFoods } from "./foods";
 import { idInput } from "./ids";
 import { changeList, findActiveList } from "./list-change";
-import type { Reader, Transaction } from "./session";
 import { lockedStock, recordChange, restate, takeOut, type TrackedFood } from "./stock";
 
 // What scanned packages do to the stock and to the shopping list. `countPurchases` decides what counts, from

@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { user } from "@/db/schema/auth";
 import { person } from "@/db/schema/people";
 import { lockLinks, voidLinks } from "./access-tokens";
@@ -14,7 +14,6 @@ import { assertAdminLeft } from "./logins";
 import { leaveMeals, splitAgain } from "./meal-shares";
 import { columnsOf, type Goals, goalsOf, inHousehold, NO_GOALS } from "./person-rows";
 import { recordEvent } from "./security-events";
-import type { Transaction } from "./session";
 import { lockPerson } from "./user-lock";
 
 /** A person as one member may see them. `goals` is null if they are hidden from this member. */

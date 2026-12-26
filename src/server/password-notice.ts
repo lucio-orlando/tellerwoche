@@ -1,9 +1,8 @@
 import { and, eq, gt } from "drizzle-orm";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { loginChallenge } from "@/db/schema/auth";
 import { rateLimit } from "@/db/schema/security";
 import type { MemberCtx } from "./ctx";
-import type { Transaction } from "./session";
 import { lockUser } from "./user-lock";
 
 // Many wrong codes after the right password mean that somebody else seems to know it. The owner is told until there

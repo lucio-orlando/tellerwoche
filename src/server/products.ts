@@ -1,6 +1,6 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Reader, type Transaction } from "@/db/client";
 import { product, productScan } from "@/db/schema/products";
 import { parseBarcode } from "@/domain/barcode";
 import { MAX_PACKAGE_GRAMS, questionAbout } from "@/domain/label";
@@ -14,7 +14,6 @@ import { changeList } from "./list-change";
 import { lookupOpenFoodFacts } from "./open-food-facts";
 import { bookPackage, type ListEffect } from "./purchases";
 import { type Permit, tryAttempt } from "./rate-limit";
-import type { Reader, Transaction } from "./session";
 
 /** How often a household, and one person of it, can make the server ask Open Food Facts. */
 const QUESTIONS_PER_MINUTE = 10;

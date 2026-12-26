@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, lt, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Reader, type Transaction } from "@/db/client";
 import { plannedMeal } from "@/db/schema/plan";
 import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { divideLeftover, type Split } from "@/domain/dividing";
@@ -18,7 +18,6 @@ import { splitAutomatic } from "./meal-shares";
 import { listPeople } from "./people";
 import { changeMeal, changePlan, eatersOf } from "./plan";
 import { type LoadedMeal, loadMeals, viewOf } from "./planned-meals";
-import type { Reader, Transaction } from "./session";
 
 // Plans the meals of an earlier week again. The rules for what can come along are in src/domain/taking-over.ts.
 

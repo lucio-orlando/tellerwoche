@@ -1,8 +1,8 @@
 import { eq, type SQL } from "drizzle-orm";
+import type { Transaction } from "@/db/client";
 import { user } from "@/db/schema/auth";
 import { household, person } from "@/db/schema/people";
 import { idInput } from "./ids";
-import type { Transaction } from "./session";
 
 // To rule out deadlocks, every transaction locks in this order: users (by ID), people (by ID), links (by
 // ID, with `lockLinks`), sessions and challenges, then the shopping list of the household (`lockList`), then

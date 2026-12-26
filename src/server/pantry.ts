@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { z } from "zod";
+import type { Transaction } from "@/db/client";
 import { foodPref } from "@/db/schema/foods";
 import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { stockChange } from "@/db/schema/stock";
@@ -13,7 +14,6 @@ import { ConflictError, NotFoundError } from "./errors";
 import { type FoodView, getFoods, lockFoods, searchFoods, type WeighedFood } from "./foods";
 import { idInput } from "./ids";
 import { changeList } from "./list-change";
-import type { Transaction } from "./session";
 import { type ListMeal, mealsOf } from "./shopping";
 import { gramsInput, knownFoods, type LedgerRow, ledgersOf, lockedStock, readStock, recordChange, voidChange } from "./stock";
 

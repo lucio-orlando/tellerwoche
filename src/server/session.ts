@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, lt, ne, or, sql } from "drizzle-orm";
 import { errors, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { session } from "@/db/schema/auth";
 import { deviceName } from "@/domain/device-name";
 import { type Client, UNKNOWN_CLIENT } from "./client";
@@ -29,10 +29,6 @@ const JWT = { algorithm: "HS256", issuer: "tellerwoche", audience: "tellerwoche-
  * has just signed in, see known-devices.ts.
  */
 export type Tokens = { access: string; refresh?: { token: string; expiresAt: Date }; device?: string };
-
-export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-/** The database, or the transaction that a read is part of. It must not wait there for a second connection. */
-export type Reader = Pick<typeof db, "select" | "selectDistinct">;
 
 const newVerifier = () => randomBytes(32).toString("base64url");
 

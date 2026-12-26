@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, inArray, isNotNull, ne, or, type SQL, sql } from "drizzle-orm";
+import type { Transaction } from "@/db/client";
 import { person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { todayInZurich } from "@/domain/dates";
@@ -9,7 +10,6 @@ import { cookedFor, plannedServings } from "@/domain/to-cook";
 import type { MemberCtx } from "./ctx";
 import { markCooked } from "./meal-settling";
 import type { MealRow } from "./planned-meals";
-import type { Transaction } from "./session";
 
 // How a dish is divided. Callers follow the order of locks in user-lock.ts: people before meals.
 

@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull, lt, notInArray, sql } from "drizzle-orm";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { plannedMeal } from "@/db/schema/plan";
 import { stockChange } from "@/db/schema/stock";
 import { todayInZurich } from "@/domain/dates";
@@ -8,7 +8,6 @@ import type { MemberCtx } from "./ctx";
 import { describeError } from "./errors";
 import { type FoodView, lockFoods } from "./foods";
 import { linesOf, type LoadedMeal, loadMeals, snapshotOf } from "./planned-meals";
-import type { Transaction } from "./session";
 import { lockList } from "./user-lock";
 
 // What happens to a meal that is no plan any more: its figures are kept, and its food comes off the stock.

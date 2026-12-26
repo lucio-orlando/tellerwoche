@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { user } from "@/db/schema/auth";
 import { accessToken, person } from "@/db/schema/people";
 import { env } from "@/env";
@@ -13,7 +13,7 @@ import { sha256 } from "./hash";
 import { idInput } from "./ids";
 import { inHousehold } from "./person-rows";
 import { recordEvent } from "./security-events";
-import { endSessions, type Transaction } from "./session";
+import { endSessions } from "./session";
 import { TWO_FACTOR_OFF } from "./two-factor";
 import { lockPerson, lockUser } from "./user-lock";
 

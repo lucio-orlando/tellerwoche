@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Transaction } from "@/db/client";
 import { SECTIONS, type Tracking } from "@/domain/food";
 import type { Need } from "@/domain/needs";
 import { isFresh, isGone, knownGrams, type Stock, SURE_FOR_MS } from "@/domain/stock";
@@ -10,7 +11,6 @@ import { idInput } from "./ids";
 import { changeList } from "./list-change";
 import { readNeeds } from "./needs";
 import { endFrom, type ListMeal, mealsOf } from "./shopping";
-import type { Transaction } from "./session";
 import { lockedStock, recordChange } from "./stock";
 
 /** A food of which somebody should say how much is left, before the list is made. */

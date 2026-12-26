@@ -1,6 +1,6 @@
 import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { session, user } from "@/db/schema/auth";
 import { person } from "@/db/schema/people";
 import { codeInput, typedPasswordInput } from "./credentials";
@@ -10,7 +10,6 @@ import { verifyPassword } from "./password";
 import { confirmationLimits, reserveAttempt } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
-import type { Transaction } from "./session";
 import { type LockedUser, lockUser, lockUsers } from "./user-lock";
 
 const VALID_MS = 5 * 60 * 1000;

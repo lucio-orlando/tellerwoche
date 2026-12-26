@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, lte, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db } from "@/db/client";
+import { db, type Reader } from "@/db/client";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { stockChange } from "@/db/schema/stock";
 import { servingsOf } from "@/domain/dividing";
@@ -12,7 +12,6 @@ import { personTotal, WHOLE } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { getFoods, type WeighedFood } from "./foods";
 import { getRecipes, type RecipeView } from "./recipes";
-import type { Reader } from "./session";
 
 // Reads planned meals. Amounts and values are always calculated from the recipes and foods as they are
 // now, and the week and the shopping list both start from the same `LoadedMeal`.

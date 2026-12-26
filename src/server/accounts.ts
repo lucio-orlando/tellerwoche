@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { loginChallenge, user } from "@/db/schema/auth";
 import { household, person } from "@/db/schema/people";
 import { env } from "@/env";
@@ -16,7 +16,7 @@ import { assertStrongPassword, hashPassword } from "./password";
 import { forgetPasswordNotice } from "./password-notice";
 import { forgetGuesses } from "./rate-limit";
 import { recordEvent } from "./security-events";
-import { endSessions, type Transaction } from "./session";
+import { endSessions } from "./session";
 import { TWO_FACTOR_OFF } from "./two-factor";
 import { type LockedUser, lockPerson, lockUser } from "./user-lock";
 

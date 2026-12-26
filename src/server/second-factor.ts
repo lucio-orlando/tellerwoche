@@ -1,9 +1,9 @@
 import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import type { Transaction } from "@/db/client";
 import { user } from "@/db/schema/auth";
 import { keysFor } from "./keys";
 import { recoveryCodeHashes } from "./recovery-codes";
 import { open, seal } from "./secret-box";
-import type { Transaction } from "./session";
 import { matchTotpStep } from "./totp";
 import { lockUser } from "./user-lock";
 

@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import type { Transaction } from "@/db/client";
 import { foodPref } from "@/db/schema/foods";
 import { product, productScan } from "@/db/schema/products";
 import { todayInZurich } from "@/domain/dates";
@@ -7,7 +8,6 @@ import type { Stock } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
 import { getFoods, lockFoods } from "./foods";
 import { getPlannedLines } from "./plan";
-import type { Transaction } from "./session";
 import { stocksForList } from "./stock";
 
 /** For a regular food of which nobody knows what a package holds. */

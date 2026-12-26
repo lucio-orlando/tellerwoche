@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Reader, type Transaction } from "@/db/client";
 import { food, foodName, foodPortion, foodPref, foodTerm } from "@/db/schema/foods";
 import { plannedMeal } from "@/db/schema/plan";
 import { recipeIngredient } from "@/db/schema/recipes";
@@ -23,7 +23,6 @@ import type { MemberCtx } from "./ctx";
 import { NotFoundError } from "./errors";
 import { idInput } from "./ids";
 import { changeList } from "./list-change";
-import type { Reader, Transaction } from "./session";
 import { assertListLocked } from "./user-lock";
 
 /** A food as one household sees it, with its own name and settings. */

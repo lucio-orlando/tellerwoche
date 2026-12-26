@@ -1,6 +1,6 @@
 import { and, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Reader, type Transaction } from "@/db/client";
 import { food, foodName, foodPref, foodTerm } from "@/db/schema/foods";
 import { plannedMeal } from "@/db/schema/plan";
 import { product, productScan } from "@/db/schema/products";
@@ -14,7 +14,6 @@ import { ConflictError, NotFoundError } from "./errors";
 import { foodInput, getFoods, lockFoods, type NewFood, ownTerms } from "./foods";
 import { idInput } from "./ids";
 import { changeList } from "./list-change";
-import type { Reader, Transaction } from "./session";
 
 // The foods that a household has typed in. Those of the Swiss database are the same for everybody and stay as they are.
 

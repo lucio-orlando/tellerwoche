@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, ne, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Reader, type Transaction } from "@/db/client";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { addDays, daysOf, mondayOf, todayInZurich } from "@/domain/dates";
 import { dayTotalOf } from "@/domain/meal";
@@ -17,7 +17,6 @@ import { settlePastMeals } from "./meal-settling";
 import { type Eater, lockEaters, raiseVersions, splitAutomatic, updateShares } from "./meal-shares";
 import { listEveryone, type PersonView } from "./people";
 import { figuresOf, linesOf, loadMeals, type MealRow, type MealView, viewOf } from "./planned-meals";
-import type { Reader, Transaction } from "./session";
 
 export { HasLeftoversError, LeftoverTooEarlyError, NoServingsError, NotEnoughLeftError, RecipeArchivedError } from "./dishes";
 

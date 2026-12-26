@@ -1,6 +1,6 @@
+import type { Transaction } from "@/db/client";
 import type { MemberCtx } from "./ctx";
 import { changeList } from "./list-change";
-import type { Transaction } from "./session";
 
 /**
  * A `changeList` for every change of what planned meals consist of: recipes, their lines, what a unit of a

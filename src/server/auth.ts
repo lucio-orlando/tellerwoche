@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { loginChallenge, user } from "@/db/schema/auth";
 import type { Client } from "./client";
 import { codeInput, emailInput, typedPasswordInput } from "./credentials";
@@ -13,7 +13,7 @@ import { notePasswordKnown } from "./password-notice";
 import { codeLimits, isReached, isWithinLimit, loginLimits, reserveSignIn, suspiciousCodes } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
-import { CHALLENGE_SEC, createSession, type Tokens, type Transaction } from "./session";
+import { CHALLENGE_SEC, createSession, type Tokens } from "./session";
 import { lockUser } from "./user-lock";
 
 const MAX_CODES_PER_CHALLENGE = 5;

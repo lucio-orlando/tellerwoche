@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Reader, type Transaction } from "@/db/client";
 import { INGREDIENT_STATUSES, recipe, recipeIngredient } from "@/db/schema/recipes";
 import { isSameAmount, MAX_AMOUNT, readLine } from "@/domain/ingredient-line";
 import { type Line, scale, sumLines, type Total } from "@/domain/nutrition";
@@ -16,7 +16,6 @@ import { idInput } from "./ids";
 import { INGREDIENTS, MAX_TITLE, STEPS } from "./import/json-ld";
 import { oneLine, searchText, versioned } from "./input";
 import { rememberFood } from "./recipe-memory";
-import type { Reader, Transaction } from "./session";
 
 export type IngredientStatus = (typeof INGREDIENT_STATUSES)[number];
 

@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Reader, type Transaction } from "@/db/client";
 import { food, foodPref } from "@/db/schema/foods";
 import { person } from "@/db/schema/people";
 import { plannedMeal } from "@/db/schema/plan";
@@ -22,7 +22,6 @@ import { idInput } from "./ids";
 import { changeList, findActiveList, type ListRow } from "./list-change";
 import { settlePastMeals } from "./meal-settling";
 import { getSections } from "./sections";
-import type { Reader, Transaction } from "./session";
 import { stocksForList } from "./stock";
 import { lockList } from "./user-lock";
 

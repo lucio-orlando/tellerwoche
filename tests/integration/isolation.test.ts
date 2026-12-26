@@ -1,7 +1,7 @@
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { picture } from "../pictures";
 import { beforeAll, describe, expect, test, vi } from "vitest";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { session, user } from "@/db/schema/auth";
 import { food } from "@/db/schema/foods";
 import { household, person } from "@/db/schema/people";
@@ -47,7 +47,6 @@ import { recall, rememberFood } from "@/server/recipe-memory";
 import * as recipes from "@/server/recipes";
 import * as sections from "@/server/sections";
 import { listSecurityEvents } from "@/server/security-events";
-import type { Transaction } from "@/server/session";
 import * as shopping from "@/server/shopping";
 import { applyItemOp } from "@/server/shopping-ops";
 import * as stock from "@/server/stock";

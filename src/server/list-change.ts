@@ -1,8 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { db } from "@/db/client";
+import { db, type Reader, type Transaction } from "@/db/client";
 import { shoppingList } from "@/db/schema/shopping";
 import type { MemberCtx } from "./ctx";
-import type { Reader, Transaction } from "./session";
 import { lockList } from "./user-lock";
 
 export type ListRow = typeof shoppingList.$inferSelect;

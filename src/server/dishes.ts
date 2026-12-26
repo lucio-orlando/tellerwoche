@@ -1,4 +1,5 @@
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import type { Transaction } from "@/db/client";
 import { person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
@@ -12,7 +13,6 @@ import { ConflictError, NotFoundError } from "./errors";
 import type { Meal, MealOf } from "./meal-input";
 import { type Eater, isTaking, type ShareRow, sharesInServings, updateShares } from "./meal-shares";
 import type { EaterView, MealRow } from "./planned-meals";
-import type { Transaction } from "./session";
 
 // The rules for planning a dish and what is left of it. Callers have locked the dish.
 

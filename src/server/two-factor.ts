@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { user } from "@/db/schema/auth";
 import { whenConfirmed } from "./confirmation";
 import { codeInput } from "./credentials";
@@ -12,7 +12,7 @@ import { newRecoveryCodes } from "./recovery-codes";
 import { seal } from "./secret-box";
 import { recordEvent } from "./security-events";
 import { openTotpSecret } from "./second-factor";
-import { endSessions, type Transaction } from "./session";
+import { endSessions } from "./session";
 import { matchTotpStep, newTotpSecret, totpUri } from "./totp";
 import type { LockedUser } from "./user-lock";
 

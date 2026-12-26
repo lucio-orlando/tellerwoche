@@ -1,12 +1,11 @@
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Transaction } from "@/db/client";
 import { weight } from "@/db/schema/weight";
 import { todayInZurich } from "@/domain/dates";
 import { FIRST_DAY, MAX_WEIGHT, MIN_WEIGHT, type Weighing, WEIGHT_STEP } from "@/domain/weight";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, ForbiddenError } from "./errors";
-import type { Transaction } from "./session";
 import { lockUser } from "./user-lock";
 
 // A weight is for the eyes of its person only, also not for those of administrators. So nothing here takes the ID

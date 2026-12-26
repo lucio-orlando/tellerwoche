@@ -1,6 +1,7 @@
 import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
+import type { Transaction } from "@/db/client";
 import { plannedMeal } from "@/db/schema/plan";
 import { type AtHome, atHomeOf, inShort, type Kitchen, leftAfter, type RecipeLine } from "@/domain/at-home";
 import { todayInZurich } from "@/domain/dates";
@@ -18,7 +19,6 @@ import { dayWithin } from "./meal-input";
 import { listPeople, type PersonView } from "./people";
 import { figuresOf, linesOf, linesOfRecipe, type LoadedMeal, loadMeals } from "./planned-meals";
 import { findRecipes, type RecipeSummary, type RecipeView, summaryOf } from "./recipes";
-import type { Transaction } from "./session";
 import { readSettled, readStock, stocksOf } from "./stock";
 
 // Recipes seen from the side of the household: what is there, what the day still needs and what was eaten

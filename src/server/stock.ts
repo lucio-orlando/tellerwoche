@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
+import { db, type Reader, type Transaction } from "@/db/client";
 import { foodPref } from "@/db/schema/foods";
 import { plannedMeal } from "@/db/schema/plan";
 import { recipeIngredient } from "@/db/schema/recipes";
@@ -20,7 +20,6 @@ import { changeList } from "./list-change";
 import { settlePastMeals } from "./meal-settling";
 import { getPlannedLines, MealSettledError } from "./plan";
 import { closePurchases, scansIn, takeOutScans } from "./purchases";
-import type { Reader, Transaction } from "./session";
 
 /**
  * What a person can say about the stock. Meals write their own changes, see meal-settling.ts. A check says
