@@ -8,13 +8,13 @@ import { codeInput, emailInput, typedPasswordInput } from "./credentials";
 import { describeError, InvalidCodeError } from "./errors";
 import { sha256 } from "./hash";
 import { knownDevice, rememberDevice } from "./known-devices";
+import { lockUser } from "./locks";
 import { hashPassword, needsRehash, verifyPassword } from "./password";
 import { notePasswordKnown } from "./password-notice";
 import { codeLimits, isReached, isWithinLimit, loginLimits, reserveSignIn, suspiciousCodes } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
 import { CHALLENGE_SEC, createSession, type Tokens } from "./session";
-import { lockUser } from "./user-lock";
 
 const MAX_CODES_PER_CHALLENGE = 5;
 

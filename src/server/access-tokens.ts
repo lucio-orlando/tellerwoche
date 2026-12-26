@@ -11,11 +11,11 @@ import type { MemberCtx } from "./ctx";
 import { assertAdmin, NotFoundError } from "./errors";
 import { sha256 } from "./hash";
 import { idInput } from "./ids";
+import { lockPerson, lockUser } from "./locks";
 import { inHousehold } from "./person-rows";
 import { recordEvent } from "./security-events";
 import { endSessions } from "./session";
 import { TWO_FACTOR_OFF } from "./two-factor";
-import { lockPerson, lockUser } from "./user-lock";
 
 /** The token is unknown, expired, already used or meant for something else. */
 export class InvalidTokenError extends Error {

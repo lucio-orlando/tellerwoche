@@ -7,8 +7,8 @@ import { cookedNow } from "@/domain/planned";
 import type { MemberCtx } from "./ctx";
 import { describeError } from "./errors";
 import { type FoodView, lockFoods } from "./foods";
+import { lockList } from "./locks";
 import { linesOf, type LoadedMeal, loadMeals, snapshotOf } from "./planned-meals";
-import { lockList } from "./user-lock";
 
 // What happens to a meal that is no plan any more: its figures are kept, and its food comes off the stock.
 

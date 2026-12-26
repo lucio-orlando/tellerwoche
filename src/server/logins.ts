@@ -8,12 +8,12 @@ import { whenConfirmed } from "./confirmation";
 import type { MemberCtx } from "./ctx";
 import { assertAdmin, ForbiddenError, NotFoundError } from "./errors";
 import { idInput } from "./ids";
+import { type LockedPerson, lockPerson } from "./locks";
 import { splitAgain } from "./meal-shares";
 import { NO_GOALS } from "./person-rows";
 import { recordEvent } from "./security-events";
 import { endSessions } from "./session";
 import { TWO_FACTOR_OFF, TwoFactorStateError } from "./two-factor";
-import { type LockedPerson, lockPerson } from "./user-lock";
 
 // What administrators do with the logins of others. For their own there are accounts.ts and two-factor.ts.
 

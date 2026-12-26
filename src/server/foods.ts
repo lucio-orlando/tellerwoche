@@ -23,7 +23,7 @@ import type { MemberCtx } from "./ctx";
 import { NotFoundError } from "./errors";
 import { idInput } from "./ids";
 import { changeList } from "./list-change";
-import { assertListLocked } from "./user-lock";
+import { assertListLocked } from "./locks";
 
 /** A food as one household sees it, with its own name and settings. */
 export type FoodView = {
@@ -284,7 +284,7 @@ export async function getFoods(ctx: MemberCtx, ids: string[], reader: Reader = d
  * Makes everything that writes to the stock of these foods, or switches how they are tracked, wait for each
  * other, and says how the household tracks them now. The lock is the row of the preferences, which is added
  * if need be. The foods of the shopping list are locked and returned as well, as the transaction ends with
- * its calculation, and must not lock more foods then, see user-lock.ts.
+ * its calculation, and must not lock more foods then, see locks.ts.
  */
 export async function lockFoods(tx: Transaction, ctx: MemberCtx, foodIds: string[]): Promise<Map<string, FoodView>> {
   assertListLocked(tx);

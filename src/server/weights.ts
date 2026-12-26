@@ -6,7 +6,7 @@ import { todayInZurich } from "@/domain/dates";
 import { FIRST_DAY, MAX_WEIGHT, MIN_WEIGHT, type Weighing, WEIGHT_STEP } from "@/domain/weight";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, ForbiddenError } from "./errors";
-import { lockUser } from "./user-lock";
+import { lockUser } from "./locks";
 
 // A weight is for the eyes of its person only, also not for those of administrators. So nothing here takes the ID
 // of a person, and nothing outside of this file reads the table. Without a login there are no weights: the

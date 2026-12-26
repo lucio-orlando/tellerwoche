@@ -3,9 +3,9 @@ import { db } from "@/db/client";
 import { session } from "@/db/schema/auth";
 import type { MemberCtx } from "./ctx";
 import { idInput } from "./ids";
+import { lockUser } from "./locks";
 import { recordEvent } from "./security-events";
 import { endSessions } from "./session";
-import { lockUser } from "./user-lock";
 
 export type Device = { id: string; userAgent: string | null; signedInAt: Date; lastSeenAt: Date; current: boolean };
 

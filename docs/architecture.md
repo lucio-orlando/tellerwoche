@@ -73,7 +73,7 @@ The table on Monday gets one serving per person, so 2 of 4. They are divided by 
 
 ## Locks
 
-Two phones often change the same thing. To rule out that two transactions wait for each other, all of them lock in one order, described in [user-lock.ts](../src/server/user-lock.ts):
+Two phones often change the same thing. To rule out that two transactions wait for each other, all of them lock in one order, described in [locks.ts](../src/server/locks.ts):
 
 1. users, then people, each by ID
 2. links, then sessions

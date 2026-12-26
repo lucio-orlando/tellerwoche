@@ -3,7 +3,7 @@ import { db, type Transaction } from "@/db/client";
 import { loginChallenge } from "@/db/schema/auth";
 import { rateLimit } from "@/db/schema/security";
 import type { MemberCtx } from "./ctx";
-import { lockUser } from "./user-lock";
+import { lockUser } from "./locks";
 
 // Many wrong codes after the right password mean that somebody else seems to know it. The owner is told until there
 // is a new one, or until they put the notice away. It is a row beside the counts of attempts, as it is of the same

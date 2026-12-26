@@ -12,13 +12,13 @@ import { emailInput, nameInput, passwordInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { sha256 } from "./hash";
 import { rememberDevice } from "./known-devices";
+import { type LockedUser, lockPerson, lockUser } from "./locks";
 import { assertStrongPassword, hashPassword } from "./password";
 import { forgetPasswordNotice } from "./password-notice";
 import { forgetGuesses } from "./rate-limit";
 import { recordEvent } from "./security-events";
 import { endSessions } from "./session";
 import { TWO_FACTOR_OFF } from "./two-factor";
-import { type LockedUser, lockPerson, lockUser } from "./user-lock";
 
 export class SetupClosedError extends Error {
   constructor() {

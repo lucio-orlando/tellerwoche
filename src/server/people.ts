@@ -10,11 +10,11 @@ import type { MemberCtx } from "./ctx";
 import { ConflictError, ForbiddenError, NotFoundError } from "./errors";
 import { idInput } from "./ids";
 import { changeList } from "./list-change";
+import { lockPerson } from "./locks";
 import { assertAdminLeft } from "./logins";
 import { leaveMeals, splitAgain } from "./meal-shares";
 import { columnsOf, type Goals, goalsOf, inHousehold, NO_GOALS } from "./person-rows";
 import { recordEvent } from "./security-events";
-import { lockPerson } from "./user-lock";
 
 /** A person as one member may see them. `goals` is null if they are hidden from this member. */
 export type PersonView = {

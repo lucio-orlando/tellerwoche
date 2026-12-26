@@ -2,10 +2,10 @@ import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { Transaction } from "@/db/client";
 import { user } from "@/db/schema/auth";
 import { keysFor } from "./keys";
+import { lockUser } from "./locks";
 import { recoveryCodeHashes } from "./recovery-codes";
 import { open, seal } from "./secret-box";
 import { matchTotpStep } from "./totp";
-import { lockUser } from "./user-lock";
 
 /**
  * Checks a code from the authenticator app or a recovery code, and uses it up. The writes are

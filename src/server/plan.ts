@@ -44,7 +44,7 @@ export async function saveMeal(ctx: MemberCtx, input: MealInput): Promise<string
 
 type People = Awaited<ReturnType<typeof lockEaters>>;
 
-/** The transaction in which meals of these people are changed. They are locked before the shopping list, see user-lock.ts. */
+/** The transaction in which meals of these people are changed. They are locked before the shopping list, see locks.ts. */
 export function changePlan<T>(ctx: MemberCtx, eaters: string[], work: (tx: Transaction, people: People) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     const people = await lockEaters(tx, ctx.householdId, eaters);

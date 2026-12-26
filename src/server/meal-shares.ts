@@ -11,7 +11,7 @@ import type { MemberCtx } from "./ctx";
 import { markCooked } from "./meal-settling";
 import type { MealRow } from "./planned-meals";
 
-// How a dish is divided. Callers follow the order of locks in user-lock.ts: people before meals.
+// How a dish is divided. Callers lock in the order of locks.ts: people before meals.
 
 /** Of a leftover: whether it takes something of its dish. One that was skipped gives its share back. */
 export const isTaking = ne(plannedMeal.status, "skipped");

@@ -6,11 +6,11 @@ import { person } from "@/db/schema/people";
 import { codeInput, typedPasswordInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { ForbiddenError } from "./errors";
+import { type LockedUser, lockUser, lockUsers } from "./locks";
 import { verifyPassword } from "./password";
 import { confirmationLimits, reserveAttempt } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
-import { type LockedUser, lockUser, lockUsers } from "./user-lock";
 
 const VALID_MS = 5 * 60 * 1000;
 

@@ -20,10 +20,10 @@ import { describeError, NotFoundError } from "./errors";
 import { getFoods } from "./foods";
 import { idInput } from "./ids";
 import { changeList, findActiveList, type ListRow } from "./list-change";
+import { lockList } from "./locks";
 import { settlePastMeals } from "./meal-settling";
 import { getSections } from "./sections";
 import { stocksForList } from "./stock";
-import { lockList } from "./user-lock";
 
 /**
  * `grams` is what to buy of an open item, see `amountToBuy`, and what was booked of a settled one. Round it only

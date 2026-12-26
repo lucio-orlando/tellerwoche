@@ -6,7 +6,7 @@ import { MAX_SECTION_NAME_LENGTH, type Section, SECTIONS } from "@/domain/food";
 import { tidyLines } from "@/domain/tidy-lines";
 import type { MemberCtx } from "./ctx";
 import { assertAdmin, ConflictError } from "./errors";
-import { lockList } from "./user-lock";
+import { lockList } from "./locks";
 
 /** A section of the shop. `label` is what the household has typed, or null while it has the usual name. */
 export type ShopSection = { section: Section; label: string | null };

@@ -7,6 +7,7 @@ import type { MemberCtx } from "./ctx";
 import { InvalidCodeError } from "./errors";
 import { keysFor } from "./keys";
 import { rememberDevice } from "./known-devices";
+import type { LockedUser } from "./locks";
 import { reserveAttempt, setupLimits } from "./rate-limit";
 import { newRecoveryCodes } from "./recovery-codes";
 import { seal } from "./secret-box";
@@ -14,7 +15,6 @@ import { recordEvent } from "./security-events";
 import { openTotpSecret } from "./second-factor";
 import { endSessions } from "./session";
 import { matchTotpStep, newTotpSecret, totpUri } from "./totp";
-import type { LockedUser } from "./user-lock";
 
 /** An authenticator app has to be set up within this time. */
 const SETUP_MS = 15 * 60 * 1000;
