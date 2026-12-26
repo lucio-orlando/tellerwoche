@@ -10,9 +10,11 @@ export function formatDate(date: Date, locale: Locale, options: Intl.DateTimeFor
   return new Intl.DateTimeFormat(INTL_TAGS[locale], { ...options, timeZone: TIME_ZONE }).format(date);
 }
 
-/** Such as "28. Dezember – 3. Januar". What both days have in common stands there once. */
-export function formatDateRange(from: Date, to: Date, locale: Locale, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(INTL_TAGS[locale], { ...options, timeZone: TIME_ZONE }).formatRange(from, to);
+/** Such as "21.–27. Dezember" or "28. Dez. – 3. Jan.". Without the years, which `formatRange` adds on its own at the end of one. */
+export function formatDays(from: Date, to: Date, locale: Locale, month: "long" | "short"): string {
+  const format = new Intl.DateTimeFormat(INTL_TAGS[locale], { day: "numeric", month, timeZone: TIME_ZONE });
+  const isOneMonth = from.getUTCMonth() === to.getUTCMonth();
+  return isOneMonth ? format.formatRange(from, to) : `${format.format(from)} – ${format.format(to)}`;
 }
 
 /** Such as "Anna, Beat und Mia". */

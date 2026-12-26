@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { fill, formatDate, formatNumber, plural } from "@/i18n/format";
+import { formatDays, fill, formatDate, formatNumber, plural } from "@/i18n/format";
 
 test("fills placeholders", () => {
   expect(fill("{name} isst {share} % mit {name}", { name: "Anna", share: 60 })).toBe("Anna isst 60 % mit Anna");
@@ -34,4 +34,11 @@ test("plurals follow the language", () => {
   // Spanish has a third form for millions, which our texts do not need.
   expect(plural(forms, 1_000_000, "es")).toBe("1.000.000 platos");
   expect(plural({ one: "{count} Teller", other: "{count} Teller" }, 1200, "de-CH")).toBe("1’200 Teller");
+});
+
+test("days of a week name the month once, and never the year", () => {
+  const noon = (day: string) => new Date(`${day}T12:00:00Z`);
+  expect(formatDays(noon("2026-12-21"), noon("2026-12-27"), "de-CH", "long")).toBe("21.–27. Dezember");
+  expect(formatDays(noon("2026-12-28"), noon("2027-01-03"), "de-CH", "long")).toBe("28. Dezember – 3. Januar");
+  expect(formatDays(noon("2026-12-28"), noon("2027-01-03"), "es", "short")).toBe("28 dic – 3 ene");
 });
