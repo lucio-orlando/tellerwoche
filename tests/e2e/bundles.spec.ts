@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { env } from "@/env";
+import config from "../../next.config";
 
 // Everybody can download what is in .next/static, also without a login.
 
@@ -24,6 +25,11 @@ test("no setting of the server is in what browsers download, neither its name no
   const files = await forBrowsers();
   expect(files.size).toBeGreaterThan(5);
   expect(findIn(files, [...names, ...values, "ANTHROPIC", "anthropic", "postgres://", "postgresql://", "sk-ant"])).toEqual([]);
+});
+
+test("the build is told no values for what browsers download", () => {
+  expect(config.env).toBeUndefined();
+  expect(config.compiler?.define).toBeUndefined();
 });
 
 /**
