@@ -4,7 +4,6 @@ import { CookingPot, CopyPlus, Plus } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { isPlannable, type Slot } from "@/domain/meal";
-import { useFreshPage } from "@/client/use-fresh-page";
 import { useI18n } from "@/i18n/client";
 import { Button, buttonClass } from "@/ui/button";
 import { Card } from "@/ui/card";
@@ -30,7 +29,6 @@ function Days({ week }: { week: WeekData }) {
   const { days, today } = week;
   const todayPanel = useRef<HTMLElement>(null);
   const header = useRef<HTMLElement>(null);
-  useFreshPage();
   const parts = PARTS.filter((slots) => days.some(({ meals }) => meals.some(({ slot }) => slots.includes(slot))));
   const isEmpty = parts.length === 0;
   const startsAtTop = useRef(isEmpty);

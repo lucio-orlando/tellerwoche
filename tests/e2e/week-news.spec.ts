@@ -95,6 +95,21 @@ test("waits until nobody touches the week", async ({ page }) => {
   await expect(meal(page, /Pouletcurry/)).toBeAttached();
 });
 
+test("whoever comes back sees the news at once, but a short look away asks for nothing", async ({ page }) => {
+  const asked = await open(page);
+  const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await cook("curry", 2);
+  await page.clock.runFor(2000);
+  await comeBack();
+  await page.clock.runFor(1000);
+  expect(asked).toHaveLength(0);
+  await page.clock.runFor(12_000);
+  await comeBack();
+  await expect(meal(page, /Pouletcurry/)).toBeAttached();
+  await comeBack();
+  expect(asked).toHaveLength(1);
+});
+
 test("asks nothing while a sheet is open, nor in the background, and leaves the sheet alone", async ({ page }) => {
   const asked = await open(page);
   await add(page, "Montag").click();

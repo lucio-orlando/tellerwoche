@@ -13,13 +13,13 @@ export function useFreshPage() {
   useComingBack(() => router.refresh());
 }
 
-/** Calls `onBack` when somebody comes back to the page after a while. */
-export function useComingBack(onBack: () => void) {
+/** Calls `onBack` when somebody comes back to the page and the last time is long enough ago. */
+export function useComingBack(onBack: () => void, staleMs = STALE_MS) {
   const back = useEffectEvent(onBack);
   useEffect(() => {
     let loadedAt = Date.now();
     const refresh = () => {
-      if (document.visibilityState !== "visible" || Date.now() - loadedAt < STALE_MS) return;
+      if (document.visibilityState !== "visible" || Date.now() - loadedAt < staleMs) return;
       loadedAt = Date.now();
       back();
     };
@@ -30,5 +30,5 @@ export function useComingBack(onBack: () => void) {
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("pageshow", refresh);
     };
-  }, []);
+  }, [staleMs]);
 }
