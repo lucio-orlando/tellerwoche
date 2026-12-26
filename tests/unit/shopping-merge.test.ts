@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { type Item, type Merge, mergeItems, type Wanted } from "@/domain/shopping-merge";
+import { type Item, type Merge, mergeItems as merge, type Wanted } from "@/domain/shopping-merge";
 import { seeded } from "./seeded";
 
 const rice = (grams: number | null, mealIds = ["m1"]): Wanted => ({
@@ -11,6 +11,10 @@ const line = (text: string, mealId: string): Wanted => ({
 const item = (id: string, wanted: Wanted, more: Partial<Item> = {}): Item => ({
   ...wanted, id, state: "needed", origin: "plan", stockChangeId: null, ...more,
 });
+
+/** Most tests need no earlier list. */
+const mergeItems = (existing: Item[], wanted: Wanted[], settledEarlier: Item[] = []) =>
+  merge(existing, wanted, settledEarlier);
 
 const NOTHING: Merge = { create: [], update: [], remove: [] };
 
@@ -56,16 +60,17 @@ describe("a food", () => {
     expect(mergeItems([extra, undone], [rice(700)])).toEqual(expected);
   });
 
-  test("ignores differences under 1 g", () => {
-    expect(mergeItems([], [rice(0.99)])).toEqual(NOTHING);
-    expect(mergeItems([], [rice(0.1 + 0.2)])).toEqual(NOTHING);
-    expect(mergeItems([], [rice(1)]).create).toHaveLength(1);
+  test("keeps its amount if less than 1 g has changed", () => {
     expect(mergeItems([item("i1", rice(500))], [rice(500.99)])).toEqual(NOTHING);
     expect(mergeItems([item("i1", rice(500))], [rice(499.01)])).toEqual(NOTHING);
-    expect(mergeItems([item("i1", rice(1.2))], [rice(0.5)])).toEqual(NOTHING);
-    expect(mergeItems([item("i1", rice(1.2))], [rice(0.1)])).toEqual({ ...NOTHING, remove: ["i1"] });
-    // 1 g apart, but not in binary: 1.1 - 0.1 is 1.0, while 4.35 - 3.35 is 0.9999999999999996.
+    // 1 g apart on paper, but 0.9999999999999996 in binary.
     expect(mergeItems([item("i1", rice(3.35))], [rice(4.35)]).update).toHaveLength(1);
+  });
+
+  test("is listed however little is wanted, and follows small amounts closely", () => {
+    expect(mergeItems([], [rice(0.5)]).create).toMatchObject([{ grams: 0.5 }]);
+    expect(mergeItems([item("i1", rice(0.5))], [rice(0.6)])).toEqual(NOTHING);
+    expect(mergeItems([item("i1", rice(0.5))], [rice(1)]).update).toMatchObject([{ grams: 1 }]);
   });
 
   test("follows other meals, names and sections even if the amount stays", () => {
@@ -82,7 +87,7 @@ describe("a food", () => {
     expect(mergeItems([], [rice(null)]).create).toEqual([expect.objectContaining({ foodId: "rice", grams: null })]);
     expect(mergeItems([item("i1", rice(null))], [rice(null)])).toEqual(NOTHING);
     expect(mergeItems([item("i1", rice(500))], [rice(null)]).update).toEqual([item("i1", rice(null))]);
-    expect(mergeItems([item("i1", rice(null))], [rice(0.5)])).toEqual({ ...NOTHING, remove: ["i1"] });
+    expect(mergeItems([item("i1", rice(null))], [rice(500)]).update).toEqual([item("i1", rice(500))]);
   });
 
   test("can be wanted only once, as its stock would count twice", () => {
@@ -110,6 +115,22 @@ describe("a line without a food or weight", () => {
     expect(mergeItems([settled, item("i2", coriander)], [coriander])).toEqual({ ...NOTHING, remove: ["i2"] });
   });
 
+  test("does not come back on the next list either", () => {
+    const earlier = [item("e1", coriander, { state: "bought" })];
+    expect(mergeItems([], [coriander], earlier)).toEqual(NOTHING);
+    expect(mergeItems([item("i1", coriander)], [coriander], earlier)).toEqual({ ...NOTHING, remove: ["i1"] });
+    expect(mergeItems([], [coriander, coriander], earlier).create).toHaveLength(1);
+  });
+
+  test("comes back if nobody settled it on the earlier list, or it was a manual item", () => {
+    const earlier = [
+      item("e1", coriander),
+      item("e2", coriander, { state: "bought", origin: "manual" }),
+      item("e3", line("1 Bund Koriander", "m2"), { state: "have" }),
+    ];
+    expect(mergeItems([], [coriander], earlier).create).toMatchObject([{ mealIds: ["m1"] }]);
+  });
+
   test("goes when its meal goes", () => {
     expect(mergeItems([item("i1", coriander)], [])).toEqual({ ...NOTHING, remove: ["i1"] });
   });
@@ -122,6 +143,11 @@ test("manual items never change and never stand for a planned one", () => {
   expect(mergeItems([manual, text], [rice(500), line("1 Bund Koriander", "m1")])).toMatchObject({
     create: [{ text: "Reis", grams: 500 }, { text: "1 Bund Koriander" }], update: [], remove: [],
   });
+});
+
+test("a food that was settled on an earlier list is in stock and changes nothing", () => {
+  const earlier = [item("e1", rice(500), { state: "bought" })];
+  expect(mergeItems([], [rice(200)], earlier).create).toMatchObject([{ grams: 200 }]);
 });
 
 test("holds its rules for random lists", () => {
@@ -145,12 +171,15 @@ test("holds its rules for random lists", () => {
     );
     const foods = ["a", "b", "c", "d"].filter(() => random() < 0.6).map(someFood);
     const wanted = [...foods, ...Array.from({ length: upTo(4) }, someLine)];
-    const context = JSON.stringify({ existing, wanted });
+    const earlier = Array.from({ length: upTo(3) }, (_, i) =>
+      item(`e${i}`, random() < 0.3 ? someFood("a") : someLine(), { state: pick(["needed", "have", "bought"]) }),
+    );
+    const context = JSON.stringify({ existing, wanted, earlier });
 
-    const merge = mergeItems(existing, wanted);
-    const merged = apply(existing, merge);
-    expect(mergeItems(merged, wanted), context).toEqual(NOTHING);
-    expect(mergeItems(shuffled(existing), shuffled(wanted)), context).toEqual(merge);
+    const result = mergeItems(existing, wanted, earlier);
+    const merged = apply(existing, result);
+    expect(mergeItems(merged, wanted, earlier), context).toEqual(NOTHING);
+    expect(mergeItems(shuffled(existing), shuffled(wanted), shuffled(earlier)), context).toEqual(result);
 
     const isFixed = ({ state, origin }: Item) => state !== "needed" || origin === "manual";
     expect(merged.filter(isFixed), context).toEqual(existing.filter(isFixed));
@@ -160,13 +189,15 @@ test("holds its rules for random lists", () => {
       const items = open.filter((some) => some.foodId === foodId);
       const need = foods.find((some) => some.foodId === foodId);
       expect(items.length, context).toBeLessThanOrEqual(1);
-      if (need?.grams === null) expect(items, context).toMatchObject([{ grams: null }]);
+      expect(items.length > 0, context).toBe(need !== undefined && need.grams !== 0);
+      if (need?.grams === null) expect(items[0].grams, context).toBeNull();
       else expect(Math.abs((items[0]?.grams ?? 0) - (need?.grams ?? 0)), context).toBeLessThan(1);
     }
     for (const text of ["Koriander", "Backpapier"]) {
       for (const mealId of ["m1", "m2"]) {
         const same = (some: Wanted) => some.foodId === null && some.text === text && some.mealIds[0] === mealId;
-        const settled = merged.filter((some) => same(some) && some.origin === "plan" && some.state !== "needed");
+        const all = [...merged, ...earlier].filter(same);
+        const settled = all.filter((some) => some.origin === "plan" && some.state !== "needed");
         const missing = Math.max(0, wanted.filter(same).length - settled.length);
         expect(open.filter(same), context).toHaveLength(missing);
       }

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { sumGrams } from "@/domain/grams";
+import { isNoticeable, sumGrams } from "@/domain/grams";
 
 test("decimals add up as on paper", () => {
   expect(sumGrams([0.1, 0.2])).toBe(0.3);
@@ -22,4 +22,9 @@ test("the order does not matter, not even for halves of a thousandth", () => {
   expect(sumGrams([0.7, 0.0002, 0.1, 0.0001, 0.0002])).toBe(sumGrams(grams));
   expect(sumGrams([...grams].reverse())).toBe(sumGrams(grams));
   expect(sumGrams(Object.freeze(grams))).toBe(0.801);
+});
+
+test("a difference counts from 1 g on, or from half of what is less than 2 g", () => {
+  expect([0.99, 1, -1].map((grams) => isNoticeable(grams, 500))).toEqual([false, true, true]);
+  expect([0.24, 0.25, -0.5].map((grams) => isNoticeable(grams, 0.5))).toEqual([false, true, true]);
 });

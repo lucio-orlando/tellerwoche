@@ -8,3 +8,11 @@ export function sumGrams(grams: readonly number[]): number {
   // Adding 0 turns -0 into 0.
   return Math.round(total * 1000) / 1000 + 0;
 }
+
+/**
+ * Whether a difference is worth buying or changing anything for. Less than 1 g is not, unless it is half or
+ * more of the whole: of 0.5 g dry yeast, all of it can be missing.
+ */
+export function isNoticeable(difference: number, whole: number): boolean {
+  return Math.abs(sumGrams([difference])) >= Math.min(1, whole / 2);
+}

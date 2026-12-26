@@ -1,49 +1,64 @@
 import { describe, expect, test } from "vitest";
-import { type ListedFood, needsOf, type PlannedLine, toBuy, wantedItems } from "@/domain/needs";
+import { needsOf, type RegularFood, toBuy, wantedItems } from "@/domain/needs";
+import type { ListedFood, PlannedLine } from "@/domain/planned";
 import { type Item, mergeItems } from "@/domain/shopping-merge";
 import { currentStock, type Stock, type StockChange } from "@/domain/stock";
 import { seeded } from "./seeded";
 
 const RICE: ListedFood = { id: "rice", name: "Reis", section: "vorrat", tracking: "amount" };
 const MILK: ListedFood = { id: "milk", name: "Milch", section: "milch_eier", tracking: "simple" };
-const RANGE = { startDate: "2027-01-04", endDate: "2027-01-10" };
+const REGULAR_RICE: RegularFood = { ...RICE, usualGrams: 1000 };
+const REGULAR_MILK: RegularFood = { ...MILK, usualGrams: null };
+/** Monday morning, for a list until Sunday. */
+const NOW = new Date("2027-01-04T06:00:00Z");
+const UNTIL = { endDate: "2027-01-10", now: NOW };
 
 const planned = (given: Partial<PlannedLine> = {}): PlannedLine => ({
-  mealId: "m1", date: "2027-01-05", food: RICE, text: "200 g Basmatireis", grams: 200, ...given,
+  mealId: "m1", date: "2027-01-05", slot: "abendessen", food: RICE, text: "200 g Basmatireis", grams: 200, ...given,
 });
 const stock = (given: Partial<Stock> = {}): Stock => ({
   grams: 0, state: null, confirmedAt: null, doubtful: false, ...given,
 });
-const wantedFor = (lines: PlannedLine[], stocks: Record<string, Stock> = {}, regular: ListedFood[] = []) =>
-  wantedItems(needsOf(lines, regular, RANGE), new Map(Object.entries(stocks)));
+const wantedFor = (lines: PlannedLine[], stocks: Record<string, Stock> = {}, regular: RegularFood[] = []) =>
+  wantedItems(needsOf(lines, regular, UNTIL), new Map(Object.entries(stocks)));
 
-describe("toBuy", () => {
-  test.each([
-    [0, 500, 200, false, 300],
-    [200, 500, 300, false, 400],
-    [0, 500, 900, false, 0],
-    [0, 500, 900, true, 500],
-    [800, 500, 0, false, 500],
-    [800, 500, 900, false, 400],
-    [0, 0.1 + 0.2, 0.3, false, 0],
-  ])("before %d, in range %d, stock %d, doubtful %s: %d", (neededBefore, neededInRange, grams, doubtful, expected) => {
-    expect(toBuy({ neededBefore, neededInRange, stock: grams, doubtful })).toBe(expected);
-  });
+test.each([
+  [500, 200, false, 300],
+  [700, 300, false, 400],
+  [500, 900, false, 0],
+  [500, 900, true, 500],
+  [1300, 0, false, 1300],
+  [0.1 + 0.2, 0.3, false, 0],
+])("toBuy: need %d, stock %d, doubtful %s: %d", (needed, grams, doubtful, expected) => {
+  expect(toBuy({ needed, stock: grams, doubtful })).toBe(expected);
 });
 
 describe("needsOf", () => {
-  test("adds up a food over all meals, with the days before the range apart", () => {
+  test("adds up a food over all meals from now to the last day", () => {
     const lines = [
       planned({ mealId: "m3", grams: 300, date: "2027-01-10" }),
       planned({ mealId: "m2", grams: 0.1, date: "2027-01-04" }),
       planned({ mealId: "m2", grams: 0.2, date: "2027-01-04" }),
-      planned({ mealId: "m1", grams: 150, date: "2027-01-03" }),
       planned({ mealId: "m4", grams: 999, date: "2027-01-11" }),
     ];
-    expect(needsOf(lines, [], RANGE)).toEqual({
-      foods: [{ food: RICE, neededBefore: 150, neededInRange: 300.3, mealIds: ["m2", "m3"] }],
+    expect(needsOf(lines, [], UNTIL)).toEqual({
+      foods: [{ food: RICE, needed: 300.3, usualGrams: null, mealIds: ["m2", "m3"] }],
       lines: [],
     });
+  });
+
+  test("leaves out meals from their usual end on", () => {
+    const lines = [
+      planned({ date: "2027-01-03" }),
+      planned({ mealId: "m2", date: "2027-01-04", slot: "fruehstueck", grams: 50 }),
+      planned({ mealId: "m2", date: "2027-01-04", slot: "fruehstueck", grams: null, text: "Zimt" }),
+    ];
+    const mealsAt = (time: string) => {
+      const { foods, lines: loose } = needsOf(lines, [], { ...UNTIL, now: new Date(`2027-01-04T${time}Z`) });
+      return [...foods, ...loose].map(({ mealIds }) => mealIds);
+    };
+    expect(mealsAt("08:59:59")).toEqual([["m2"], ["m2"]]);
+    expect(mealsAt("09:00:00")).toEqual([]);
   });
 
   test("keeps lines without a food or weight apart, under their own text", () => {
@@ -52,7 +67,7 @@ describe("needsOf", () => {
       planned({ mealId: "m2", grams: null, food: null, text: "Zauberpulver" }),
       planned({ mealId: "m2", grams: 20, food: null, text: "20 g Feenstaub" }),
     ];
-    expect(needsOf([...loose, planned({ grams: null, date: "2027-01-03" })], [], RANGE)).toEqual({
+    expect(needsOf([...loose, planned({ grams: null, date: "2027-01-11" })], [], UNTIL)).toEqual({
       foods: [],
       lines: [
         { foodId: null, text: "etwas Reis", grams: null, section: "vorrat", mealIds: ["m1"] },
@@ -64,15 +79,17 @@ describe("needsOf", () => {
 
   test("needs no weight for a simply tracked food", () => {
     const lines = [planned({ food: MILK, grams: null }), planned({ food: MILK, grams: 200, mealId: "m2" })];
-    expect(needsOf(lines, [], RANGE)).toEqual({
-      foods: [{ food: MILK, neededBefore: 0, neededInRange: 0, mealIds: ["m1", "m2"] }],
+    expect(needsOf(lines, [], UNTIL)).toEqual({
+      foods: [{ food: MILK, needed: 0, usualGrams: null, mealIds: ["m1", "m2"] }],
       lines: [],
     });
   });
 
   test("lists regular foods once, planned or not", () => {
-    const { foods } = needsOf([planned()], [RICE, MILK], RANGE);
-    expect(foods.map(({ food, mealIds }) => [food.id, mealIds])).toEqual([["rice", ["m1"]], ["milk", []]]);
+    expect(needsOf([planned()], [REGULAR_RICE, REGULAR_MILK], UNTIL).foods).toEqual([
+      { food: RICE, needed: 200, usualGrams: 1000, mealIds: ["m1"] },
+      { food: MILK, needed: 0, usualGrams: null, mealIds: [] },
+    ]);
   });
 });
 
@@ -91,6 +108,17 @@ describe("wantedItems", () => {
     expect(wantedFor([planned({ food: MILK })])).toMatchObject([{ foodId: "milk" }]);
   });
 
+  test("lists however little is needed, but not what is missing through decimals", () => {
+    const yeast = [planned({ grams: 0.5 })];
+    expect(wantedFor(yeast, { rice: stock() })).toMatchObject([{ grams: 0.5 }]);
+    expect(wantedFor(yeast, { rice: stock({ grams: 900, doubtful: true }) })).toMatchObject([{ grams: 0.5 }]);
+    expect(wantedFor(yeast, { rice: stock({ grams: 0.2 }) })).toMatchObject([{ grams: 0.3 }]);
+    expect(wantedFor(yeast, { rice: stock({ grams: 0.499 }) })).toEqual([]);
+    expect(wantedFor([planned()], { rice: stock({ grams: 199.01 }) })).toEqual([]);
+    expect(wantedFor([planned()], { rice: stock({ grams: 199 }) })).toMatchObject([{ grams: 1 }]);
+    expect(wantedFor([planned({ grams: 0 })], { rice: stock() })).toEqual([]);
+  });
+
   test.each([
     ["have", false, false, false],
     ["have", true, true, false],
@@ -103,16 +131,22 @@ describe("wantedItems", () => {
     const stocks = { milk: stock({ state, doubtful }) };
     const lines = [planned({ food: MILK })];
     expect(wantedFor(lines, stocks)).toEqual(ifPlanned ? [{ ...milk[0], mealIds: ["m1"] }] : []);
-    expect(wantedFor([], stocks, [MILK])).toEqual(ifRegular ? [{ ...milk[0], mealIds: [] }] : []);
+    expect(wantedFor([], stocks, [REGULAR_MILK])).toEqual(ifRegular ? [{ ...milk[0], mealIds: [] }] : []);
   });
 
-  test("leaves out what only the meals before the range need", () => {
-    const lines = [planned({ date: "2027-01-03" }), planned({ date: "2027-01-03", food: MILK })];
-    expect(wantedFor(lines, { rice: stock(), milk: stock({ state: "out" }) })).toEqual([]);
-  });
-
-  test("leaves out a regular food by amount that nobody has planned", () => {
-    expect(wantedFor([], { rice: stock({ doubtful: true }) }, [RICE])).toEqual([]);
+  test("lists the usual amount of a regular food that is used up", () => {
+    const regular = (lines: PlannedLine[], given: Partial<Stock>) =>
+      wantedFor(lines, { rice: stock(given) }, [REGULAR_RICE]).map(({ grams }) => grams);
+    expect(regular([], { grams: 0 })).toEqual([1000]);
+    expect(regular([], { grams: 0.9 })).toEqual([1000]);
+    expect(regular([], { grams: 1 })).toEqual([]);
+    expect(regular([], { grams: 0, doubtful: true })).toEqual([]);
+    expect(wantedFor([], {}, [REGULAR_RICE])).toEqual([]);
+    // The larger amount, not both.
+    expect(regular([planned()], { grams: 0 })).toEqual([1000]);
+    expect(regular([planned({ grams: 1200 })], { grams: 0 })).toEqual([1200]);
+    expect(regular([planned()], { grams: 0, doubtful: true })).toEqual([200]);
+    expect(regular([planned()], { grams: 50 })).toEqual([150]);
   });
 });
 
@@ -120,14 +154,13 @@ test("buying, undoing and planning at random never count anything twice", () => 
   const random = seeded(16);
   const upTo = (n: number) => Math.floor(random() * (n + 1));
   for (let run = 0; run < 300; run++) {
-    const now = new Date("2027-01-04T10:00:00Z");
     const ledger: StockChange[] = [];
     const record = (mode: "set" | "delta", grams: number) => {
       const seq = ledger.length;
-      ledger.push({ id: `s${seq}`, seq, at: now, mode, grams, state: null, reason: "bought", voidedAt: null });
+      ledger.push({ id: `s${seq}`, seq, at: NOW, mode, grams, state: null, reason: "bought", voidedAt: null });
       return `s${seq}`;
     };
-    const riceStock = () => currentStock(ledger, RICE, now);
+    const riceStock = () => currentStock(ledger, RICE, NOW);
     let lines: PlannedLine[] = [];
     let items: Item[] = [];
     let created = 0;
@@ -144,13 +177,13 @@ test("buying, undoing and planning at random never count anything twice", () => 
       }
       if (action === 3 && item?.state === "bought") {
         const change = ledger.find(({ id }) => id === item.stockChangeId);
-        if (change) change.voidedAt = now;
+        if (change) change.voidedAt = NOW;
         items = items.map((some) => (some === item ? { ...item, state: "needed", stockChangeId: null } : some));
         expect(riceStock().grams).toBeCloseTo(before - (item.grams ?? 0), 2);
       }
 
       const settled = items.filter(({ state }) => state === "bought");
-      const { create, update, remove } = mergeItems(items, wantedFor(lines, { rice: riceStock() }));
+      const { create, update, remove } = mergeItems(items, wantedFor(lines, { rice: riceStock() }), []);
       items = items
         .filter(({ id }) => !remove.includes(id))
         .map((some) => update.find(({ id }) => id === some.id) ?? some)

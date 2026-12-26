@@ -1,5 +1,5 @@
 import type { Section } from "./food";
-import { sumGrams } from "./grams";
+import { isNoticeable } from "./grams";
 
 export type Item = {
   id: string;
@@ -17,12 +17,11 @@ export type Item = {
 };
 
 /**
- * What still has to be bought for the plan.
+ * What still has to be bought.
  *
- * A food appears once, with everything that is still missing AFTER the stock is taken off, which is the
- * result of `toBuy`. It is not the whole need: marking an item bought raises the stock, so what was bought
- * is already taken off, and `mergeItems` never takes it off again. `grams` is null for a simply tracked
- * food, which is wanted as long as it is in this list.
+ * A food appears once, with everything that is still missing AFTER the stock is taken off. It is not the
+ * whole need: marking an item bought raises the stock, so what was bought is already taken off, and
+ * `mergeItems` never takes it off again. `grams` is above 0, or null for a simply tracked food.
  *
  * A line without a food or weight has `foodId` null, `grams` null and exactly one meal, and appears as
  * often as it is planned.
@@ -32,19 +31,23 @@ export type Wanted = Pick<Item, "foodId" | "text" | "grams" | "section" | "mealI
 /** `update` holds whole items as they are afterwards, `remove` holds IDs. */
 export type Merge = { create: Omit<Item, "id">[]; update: Item[]; remove: string[] };
 
-/** Smaller differences come from decimals and are no reason to buy or change anything. */
-const SMALLEST_DIFFERENCE = 1;
-
 /**
  * The changes that bring the open items of the plan in line with what is wanted. Settled and manual items
  * are never among them. The same input in another order gives the same result, and merging again after the
  * changes are made gives none.
+ *
+ * `settledEarlier` are items of earlier lists. No stock knows that a line without a food was bought, so
+ * without them it would be on every new list again until its meal is over.
  */
-export function mergeItems(existing: readonly Item[], wanted: readonly Wanted[]): Merge {
+export function mergeItems(
+  existing: readonly Item[],
+  wanted: readonly Wanted[],
+  settledEarlier: readonly Item[],
+): Merge {
   // Everything is sorted first, so the order of the input never decides.
   const items = existing.filter(({ origin }) => origin === "plan").sort((a, b) => compare(a.id, b.id));
   const open = Map.groupBy(items.filter(({ state }) => state === "needed"), keyOf);
-  const settled = Map.groupBy(items.filter(({ state }) => state !== "needed"), keyOf);
+  const settled = Map.groupBy([...items, ...settledEarlier].filter(isSettled), keyOf);
   const missing = Map.groupBy(inOrder(wanted), keyOf);
 
   const merge: Merge = { create: [], update: [], remove: [] };
@@ -53,11 +56,13 @@ export function mergeItems(existing: readonly Item[], wanted: readonly Wanted[])
     const there = open.get(key) ?? [];
     for (const [i, item] of there.entries()) adjust(merge, item, wants[i]);
     for (const want of wants.slice(there.length)) {
-      if (!isTooLittle(want)) merge.create.push({ ...want, state: "needed", origin: "plan", stockChangeId: null });
+      merge.create.push({ ...want, state: "needed", origin: "plan", stockChangeId: null });
     }
   }
   return merge;
 }
+
+const isSettled = ({ state, origin }: Item) => state !== "needed" && origin === "plan";
 
 /** The stock knows what was bought of a food. For a line without one, only its settled item does. */
 function stillWanted(wants: Wanted[], settledCount: number): Wanted[] {
@@ -67,25 +72,21 @@ function stillWanted(wants: Wanted[], settledCount: number): Wanted[] {
 }
 
 function adjust(merge: Merge, item: Item, want: Wanted | undefined): void {
-  const sameGrams = want !== undefined && isSameAmount(item.grams, want.grams);
-  if (!want || (!sameGrams && isTooLittle(want))) {
+  if (!want) {
     merge.remove.push(item.id);
     return;
   }
+  const grams = isSameAmount(item.grams, want.grams) ? item.grams : want.grams;
   const isSame =
-    sameGrams &&
+    item.grams === grams &&
     item.text === want.text &&
     item.section === want.section &&
     String(idsOf(item)) === String(want.mealIds);
-  if (!isSame) merge.update.push({ ...item, ...want, grams: sameGrams ? item.grams : want.grams });
+  if (!isSame) merge.update.push({ ...item, ...want, grams });
 }
 
-const isTooLittle = ({ grams }: Wanted) => grams !== null && grams < SMALLEST_DIFFERENCE;
-
-function isSameAmount(a: number | null, b: number | null): boolean {
-  if (a === null || b === null) return a === b;
-  return Math.abs(sumGrams([a, -b])) < SMALLEST_DIFFERENCE;
-}
+const isSameAmount = (listed: number | null, wanted: number | null): boolean =>
+  listed === null || wanted === null ? listed === wanted : !isNoticeable(wanted - listed, wanted);
 
 /** Items with the same key stand for the same thing. */
 const keyOf = (item: Wanted) => item.foodId ?? JSON.stringify([item.text, idsOf(item)]);
@@ -94,6 +95,7 @@ const idsOf = ({ mealIds }: Wanted) => [...new Set(mealIds)].sort();
 
 function inOrder(wanted: readonly Wanted[]): Wanted[] {
   return wanted
+    .filter(({ grams }) => grams !== 0)
     .map((want) => ({
       foodId: want.foodId,
       text: want.text,
