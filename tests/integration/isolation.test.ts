@@ -2,9 +2,11 @@ import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { picture } from "../pictures";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { db } from "@/db/client";
-import { person } from "@/db/schema/people";
+import { household, person } from "@/db/schema/people";
 import { plannedMeal } from "@/db/schema/plan";
+import { recipe } from "@/db/schema/recipes";
 import { addDays, todayInZurich } from "@/domain/dates";
+import { readLine } from "@/domain/ingredient-line";
 import * as tokens from "@/server/access-tokens";
 import * as accounts from "@/server/accounts";
 import { getAi } from "@/server/ai/provider";
@@ -35,7 +37,7 @@ import * as products from "@/server/products";
 import { saveLocale } from "@/server/profile";
 import * as purchases from "@/server/purchases";
 import * as quickCheck from "@/server/quick-check";
-import { rememberFood } from "@/server/recipe-memory";
+import { recall, rememberFood } from "@/server/recipe-memory";
 import * as recipes from "@/server/recipes";
 import * as sections from "@/server/sections";
 import { listSecurityEvents } from "@/server/security-events";
@@ -46,11 +48,11 @@ import * as stock from "@/server/stock";
 import { loadThumbnail } from "@/server/thumbnails";
 import * as twoFactor from "@/server/two-factor";
 import { NEW_PASSWORD, PASSWORD, SETUP_TOKEN } from "./auth-helpers";
-import { type Home, type Homes, openHomes } from "./home";
+import { COMMON, type Home, type Homes, openHomes } from "./home";
 import {
   type AnyFunction, type Call, call, expectCovered, expectOutcome, outcomeOf, readRows, rowsOutside, serverFunctions, textOf, titled,
 } from "./isolation-checks";
-import { grams } from "./plan-helpers";
+import { grams, newHousehold } from "./plan-helpers";
 import { newCode } from "./scan-helpers";
 
 vi.mock("next/headers", () => import("./next-headers"));
@@ -225,7 +227,7 @@ const STOCK: Call[] = [
       ...(await f(own.anna, { opId: foreign.scan, barcode: foreign.product.code, name: null, grams: 1, food: { id: rice } })),
       scanId: "as sent",
     }),
-    expect.objectContaining({ result: "booked", product: { id: anything, name: "Reis" } }),
+    expect.objectContaining({ result: "booked", product: { id: anything, name: "Reis Quitte" } }),
   ),
   call(products.changeProduct, "their product", (f) => f(own.anna, { id: foreign.product.id, version: 1, name: "X", grams: 1, foodId: rice })),
   call(
@@ -323,11 +325,13 @@ const READINGS: Reading[] = [
   reading(foods.searchFoods, (f, me) => f(me, "linsen")),
   reading(foods.matchFood, (f, me, home) => f(me, `Linsen ${home.word}`)),
   reading(foods.findConfirmedNames, (f, me, home) => f(me, [`Hülsenfrucht ${home.word}`])),
+  reading(recall, async (f, me) => (await f(me, new Map([[COMMON.line, readLine(COMMON.line)]]))).answerOf(COMMON.line)),
   reading(foods.getPortions, (f, me, home) => f(me, home.lentils), aboutNobody),
   reading(foods.getFoods, (f, me, home) => f(me, [home.lentils])),
   reading(pantry.getPantry, (f, me) => f(me)),
   reading(pantry.searchPantry, (f, me) => f(me, "linsen")),
   reading(pantry.getPantryFood, (f, me, home) => f(me, home.lentils)),
+  reading(pantry.getPantryFood, (f, me) => f(me, rice)),
   reading(stock.getStock, (f, me) => f(me)),
   reading(stock.readStock, (f, me) => f(me, new Date(), (tx, planned) => stock.knownFoods(tx, me, planned, new Date()))),
   reading(stock.knownFoods, (f, me) => f(db, me, [], new Date())),
@@ -359,6 +363,28 @@ const READINGS: Reading[] = [
 // ---- Changes that name nothing, and so can only be about the own household
 
 const CHANGES: Call[] = [
+  // Of what both households have.
+  call(foods.updateFoodPrefs, "a shared food", (f) => f(own.anna, rice, { displayName: "Reis" }), nothing),
+  call(foods.savePortion, "a shared food", (f) => f(own.anna, rice, "packung", 500), nothing),
+  call(pantry.checkAmount, "a shared food", async (f) => f(own.anna, { foodId: rice, grams: 1, seen: (await stock.getStock(own.anna, [rice])).get(rice)!.grams }), nothing),
+  call(quickCheck.answerQuickCheck, "a shared food", (f) => f(own.anna, rice, { kind: "none" }), anything),
+  call(products.handleScan, "a barcode that both know", (f) => f(own.anna, { opId: crypto.randomUUID(), barcode: COMMON.barcode }), anything),
+  call(
+    products.linkProduct, "a barcode that both know",
+    (f) => f(own.anna, { opId: crypto.randomUUID(), barcode: COMMON.barcode, name: null, grams: 300, food: { id: own.lentils } }),
+    expect.objectContaining({ result: "booked" }),
+  ),
+  part(purchases.closePurchases, "a shared food", (f, tx) => f(tx, own.anna, rice), nothing),
+  call(stock.setTracking, "a shared food", (f) => f(own.anna, rice, "simple"), nothing),
+  // Theirs is no replacement.
+  part(
+    logins.assertAdminLeft, "without an administrator of their own",
+    async (f, tx) => {
+      await tx.update(person).set({ role: "member" }).where(eq(person.householdId, own.householdId));
+      return f(tx, own.householdId);
+    },
+    ForbiddenError,
+  ),
   call(settling.settlePastMeals, "", (f) => f(own.anna), nothing),
   call(changeContents, "", (f) => f(own.anna, async () => "done"), "done"),
   call(listChange.changeList, "", (f) => f(own.anna, async () => "done"), "done"),
@@ -395,13 +421,12 @@ const EXCEPTIONS = {
   ],
   "part of a change, for rows that its caller has found as own ones": [
     "access-tokens lockLinks", "access-tokens voidLinks", "dishes leftoversOf", "dishes planLeftover", "dishes takeBack",
-    "list-calculation recalculate", "logins assertAdminLeft", "meal-shares leaveRemoved", "meal-shares raiseVersions",
+    "list-calculation recalculate", "meal-shares leaveRemoved", "meal-shares raiseVersions",
     "meal-shares splitAutomatic", "meal-shares updateShares", "plan deleteLeftovers", "purchases bookPackage", "security-events recordEvent",
     "user-lock lockList", "user-lock lockPerson", "user-lock lockUser", "user-lock lockUsers",
   ],
   "leaves it to its callers to check the IDs, see the last test": ["recipes createRecipe"],
   "knows only the shared foods": ["cooked-foods findCookedForms", "cooked-foods isCookedFood"],
-  "resolveLines and importFromText pass on what it knows": ["recipe-memory recall"],
   "says who is asking, see isolation-network.test.ts": ["ctx currentMember", "ctx requireAdmin", "ctx requireMember", "i18n getI18n"],
   "for whoever knows the password, the code or the token, see auth.test.ts and session.test.ts": [
     "auth completeLogin", "auth login", "second-factor spendSecondFactor", "session createSession", "session endPresentedSession",
@@ -479,6 +504,13 @@ describe("a reading shows one's own household and nothing of others", () => {
   });
 });
 
+/** The answers of all readings, each with its name. */
+async function readEverything(me: MemberCtx, home: Home): Promise<string[]> {
+  const answers = [];
+  for (const { fn, read } of READINGS) answers.push(`${fn.name}: ${textOf(await outcomeOf(() => read(me, home)))}`);
+  return answers;
+}
+
 /** Whose goals somebody may see: their own, and an administrator those of people without a login. */
 const VIEWERS = [
   { who: "a member", me: () => own.beat, seen: () => [own.beat.personId] },
@@ -488,18 +520,14 @@ const VIEWERS = [
 test.each(VIEWERS)("no reading of $who depends on a goal that is hidden from them", async ({ me, seen }) => {
   vi.setSystemTime(new Date());
   const others = and(eq(person.householdId, own.householdId), notInArray(person.id, seen()));
-  const readAll = async () => {
-    const answers: Record<string, unknown> = {};
-    for (const { fn, read } of READINGS) answers[fn.name] = textOf(await outcomeOf(() => read(me(), own)));
-    return answers;
-  };
+  const readAll = () => readEverything(me(), own);
   const before = await readAll();
   const change = { goalKcal: 1234, goalProtein: 123, goalFat: 45, goalCarbs: null };
   await db.update(person).set(change).where(others);
   expect(await readAll()).toEqual(before);
   // Once they are visible, the same readings show them.
   await db.update(person).set({ goalsVisible: true }).where(others);
-  expect(Object.values(await readAll()).join()).toContain("1234");
+  expect((await readAll()).join()).toContain("1234");
   await db.update(person).set({ goalsVisible: false }).where(others);
   vi.useRealTimers();
 });
@@ -520,7 +548,22 @@ async function expectSeparate(run: () => Promise<unknown>, expected: unknown): P
 
 test("a foreign ID that got into an own recipe by mistake shows nothing of what it stands for", async () => {
   const fields = { ...recipeText, servingsText: null, sourceUrl: null, imageId: foreign.image };
-  const shown = await recipes.getRecipe(own.anna, await recipes.createRecipe(own.anna, fields, [grams(1, foreign.lentils)]));
+  const id = await recipes.createRecipe(own.anna, fields, [grams(1, foreign.lentils)]);
+  const shown = await recipes.getRecipe(own.anna, id);
+  await db.delete(recipe).where(eq(recipe.id, id));
   expect(shown.ingredients).toEqual([expect.objectContaining({ foodId: foreign.lentils, foodName: null, grams: null })]);
   expect(textOf(shown)).not.toContain(foreign.word);
+});
+
+// Finds what shows no ID and no name, such as a number that counts the rows of all households. Has to be the last test.
+test("every reading answers the same once there is no other household any more", async () => {
+  vi.setSystemTime(new Date());
+  const newcomer = await newHousehold("Neu");
+  const remove = (home: Home) => db.delete(household).where(eq(household.id, home.householdId));
+  const [ofOwn, ofNewcomer] = [await readEverything(own.anna, own), await readEverything(newcomer, foreign)];
+  await remove(foreign);
+  expect(await readEverything(own.anna, own)).toEqual(ofOwn);
+  await remove(own);
+  expect(await readEverything(newcomer, foreign)).toEqual(ofNewcomer);
+  vi.useRealTimers();
 });
