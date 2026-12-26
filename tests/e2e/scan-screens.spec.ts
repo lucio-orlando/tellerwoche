@@ -224,6 +224,7 @@ for (const view of VIEWS) {
     await page.getByRole("button", { name: /^Broccoli/ }).click();
     await look("products-sheet", "[role=dialog]");
     await page.goto("/vorrat");
+    await expect(page.getByRole("link", { name: texts.title })).toBeVisible();
     await look("stock", "main");
     await page.goto("/einkauf");
     await expect(page.getByRole("link", { name: texts.title })).toBeVisible();
