@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#1c3f86">
+  <!-- The plate of src/ui/plate.tsx in white, for the icons on a blue ground. -->
+  <circle cx="16" cy="16" r="16" fill="#ffffff" stroke="none"/>
+  <circle cx="16" cy="16" r="13.6" stroke-width="3" stroke-dasharray="9.9 2.307" stroke-dashoffset="-1.153" transform="rotate(-90 16 16)"/>
+  <circle cx="16" cy="16" r="9.2" stroke-width="1"/>
+</svg>
