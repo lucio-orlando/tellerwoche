@@ -10,10 +10,19 @@ export type Amount = {
   grams: number | null;
 };
 
+/** Less than one of these is measured in the smaller unit. */
+const SMALLER: Partial<Record<Unit, { unit: Unit; count: number }>> = {
+  kg: { unit: "g", count: 1000 },
+  l: { unit: "ml", count: 1000 },
+  dl: { unit: "ml", count: 100 },
+};
+
 /** The amount for another number of servings, as exact as somebody can measure it in a kitchen. */
 export function scaleAmount({ quantity: { min, max }, unit, grams }: Amount, factor: number): Amount {
-  const scale = (amount: number) => measurable(amount * factor, unit);
-  return { quantity: { min: scale(min), max: scale(max) }, unit, grams: grams === null ? null : grams * factor };
+  const smaller = unit && min * factor < 1 ? SMALLER[unit] : undefined;
+  const to = smaller?.unit ?? unit;
+  const scale = (amount: number) => measurable(amount * factor * (smaller?.count ?? 1), to);
+  return { quantity: { min: scale(min), max: scale(max) }, unit: to, grams: grams === null ? null : grams * factor };
 }
 
 /** What a scale or a jug shows. */
@@ -42,7 +51,7 @@ const nearest = (amount: number, parts: number[]) =>
 
 /** An ingredient as the recipe has it, for the servings of the recipe. */
 export type WrittenLine = {
-  /** Null as long as nobody has confirmed what the line means. */
+  /** Null where nobody has confirmed the amount, and the wording can mean more than one. */
   amount: Amount | null;
   /** Whether the wording gives the same amount. A person may have corrected it. */
   isAsWritten: boolean;
@@ -62,14 +71,3 @@ export function amountFor({ amount, isAsWritten, hasAmount }: WrittenLine, facto
 
 /** Whole grams for each share of a dish. Together they are exactly what is on the scale. */
 export const divideWeight = (grams: number, shares: number[]): number[] => apportion(shares, WHOLE, grams);
-
-const NUMBER = String.raw`(?:\d{1,4}(?:[.,]\d{1,2})?(?: ?[½¼¾⅓⅔])?|[½¼¾⅓⅔])`;
-const NO_FOOD = String.raw`°|%|grad|degree|min|std|stunde|hour|hora|sek|sec|seg|tag|day|día|cm|mm|mal(?!\p{L})|times|veces|watt`;
-/** Times, temperatures and lengths, which stay the same however much is cooked. */
-const FIXED = new RegExp(
-  String.raw`(?:stufe|gas mark|level|nivel) \d{1,2}|(?<!\d)${NUMBER}(?: ?(?:[-–]|bis|oder|to|or|a|o) ?${NUMBER})? ?(?:${NO_FOOD})`,
-  "giu",
-);
-
-/** Whether a step names an amount, which is then the one for the servings of the recipe. */
-export const mentionsAmounts = (step: string): boolean => /[\d½¼¾⅓⅔]/.test(step.replace(FIXED, ""));

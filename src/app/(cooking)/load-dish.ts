@@ -1,5 +1,6 @@
-import { mentionsAmounts, type WrittenLine } from "@/domain/cooking";
+import type { WrittenLine } from "@/domain/cooking";
 import { isSameAmount, readLine } from "@/domain/ingredient-line";
+import { mentionsAmounts } from "@/domain/step-amounts";
 import type { I18n } from "@/i18n/client";
 import type { MemberCtx } from "@/server/ctx";
 import { NotFoundError } from "@/server/errors";

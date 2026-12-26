@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { amountFor, divideWeight, mentionsAmounts, scaleAmount } from "@/domain/cooking";
+import { amountFor, divideWeight, scaleAmount } from "@/domain/cooking";
 import type { Unit } from "@/domain/units";
 import { seeded } from "./seeded";
 
@@ -34,7 +34,16 @@ describe("another number of servings", () => {
   test("what is there never becomes nothing", () => {
     expect(scaled(1, "prise", 0.01)).toBeCloseTo(1 / 8, 10);
     expect(scaled(0.5, "g", 0.01)).toBeCloseTo(0.1, 10);
-    expect(scaled(0.1, "kg", 0.01)).toBeCloseTo(0.01, 10);
+  });
+
+  test.each([
+    [{ quantity: one(0.1), unit: "kg" }, 1 / 4, { quantity: one(25), unit: "g" }],
+    [{ quantity: one(0.5), unit: "l" }, 0.75, { quantity: one(375), unit: "ml" }],
+    [{ quantity: one(1), unit: "dl" }, 0.25, { quantity: one(25), unit: "ml" }],
+    [{ quantity: { min: 1, max: 2 }, unit: "kg" }, 0.75, { quantity: { min: 750, max: 1500 }, unit: "g" }],
+    [{ quantity: one(2), unit: "kg" }, 0.5, { quantity: one(1), unit: "kg" }],
+  ] as const)("%o times %d is measured in the smaller unit as soon as it is less than one", (amount, factor, expected) => {
+    expect(scaleAmount({ ...amount, grams: null }, factor)).toEqual({ ...expected, grams: null });
   });
 
   test("both ends of a range and the weight grow alike", () => {
@@ -81,33 +90,5 @@ describe("dividing a weight", () => {
       expect(parts.reduce((sum, part) => sum + part, 0)).toBe(grams);
       parts.forEach((part, i) => expect(Math.abs(part - (grams * shares[i]!) / 10_000)).toBeLessThan(1));
     }
-  });
-});
-
-describe("a step with amounts in it", () => {
-  test.each([
-    "200 g Butter schmelzen.",
-    "2 Eier verquirlen und 10 Minuten warten.",
-    "½ Zitrone auspressen.",
-    "Add 1 cup of stock and simmer for 5 min.",
-    "Hornear 20 minutos con 100 ml de leche.",
-    "In 4 Portionen teilen.",
-  ])("%s", (step) => expect(mentionsAmounts(step)).toBe(true));
-
-  test.each([
-    "Den Lauch in Ringe schneiden.",
-    "Bei 200 Grad 35 Minuten backen.",
-    "Bei 180 °C (Umluft 160°C) 30–35 Min. backen.",
-    "In 2 cm dicke Scheiben schneiden, 1½ Stunden ziehen lassen.",
-    "Bake at 350 degrees for 1 to 2 hours, stirring 3 times.",
-    "Hornear a 180 grados de 20 a 25 minutos.",
-    "Auf Stufe 6 aufkochen.",
-    "",
-  ])("not in: %s", (step) => expect(mentionsAmounts(step)).toBe(false));
-
-  test("takes no longer for a text that wants it to", () => {
-    const start = performance.now();
-    for (const step of ["1".repeat(2000), "1 ".repeat(1000), "1 bis ".repeat(333)]) mentionsAmounts(step);
-    expect(performance.now() - start).toBeLessThan(50);
   });
 });
