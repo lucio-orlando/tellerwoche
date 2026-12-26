@@ -1,7 +1,8 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { answer, type FormState, text, wholeNumber } from "@/forms/form-state";
+import { answer, type FormState, text } from "@/forms/form-state";
+import { wholeNumber } from "@/forms/typed-number";
 import { requireMember } from "@/server/ctx";
 import { saveGoals, savePerson, setGoalVisibility } from "@/server/people";
 

@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { answer, type FormState, text, wholeNumber } from "@/forms/form-state";
+import { answer, type FormState, text } from "@/forms/form-state";
+import { wholeNumber } from "@/forms/typed-number";
 import type { ErrorCode } from "@/messages";
 import { currentMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";

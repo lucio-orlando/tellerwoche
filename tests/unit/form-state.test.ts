@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
-import { answer, decimalNumber, errorCodeOf, wholeNumber } from "@/forms/form-state";
+import { answer, errorCodeOf } from "@/forms/form-state";
+import { decimalNumber, wholeNumber } from "@/forms/typed-number";
 import { formatNumber } from "@/i18n/format";
 import { LOCALES } from "@/i18n/locale";
 import { LeftoverMovedError } from "@/server/dishes";

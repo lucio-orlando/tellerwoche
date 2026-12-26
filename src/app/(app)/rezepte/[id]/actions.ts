@@ -3,7 +3,8 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { afterConflict } from "@/forms/after-conflict";
-import { answer, type FormState, text, wholeNumber } from "@/forms/form-state";
+import { answer, type FormState, text } from "@/forms/form-state";
+import { wholeNumber } from "@/forms/typed-number";
 import { currentMember, requireMember } from "@/server/ctx";
 import { archiveRecipe, restoreRecipe, saveRecipe } from "@/server/recipes";
 
