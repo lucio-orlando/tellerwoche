@@ -3,6 +3,8 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { isUpToDate } from "@/db/migrate";
 import { createTestDatabase } from "./database";
 
+const ID = "00000000-0000-4000-8000-000000000001";
+
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let client: postgres.Sql;
 
@@ -53,4 +55,25 @@ test("the backup is made once, before the pending migrations", async () => {
   await database.migrateFully({ beforeUpdate });
   expect(seen).toEqual([2]);
   expect(await applied()).toBeGreaterThan(2);
+});
+
+test("what was ticked before there were packages counts with the amount that somebody said", async () => {
+  const older = await createTestDatabase("drizzle", { steps: 14 });
+  const sql = postgres(older.url, { max: 1 });
+  try {
+    await sql`insert into household (id, name) values (${ID}, 'Zuhause')`;
+    await sql`insert into food (id, household_id, name, section, tracking, kcal, protein, fat, carbs) values (${ID}, ${ID}, 'Reis', 'vorrat', 'amount', 1, 1, 1, 1)`;
+    await sql`insert into shopping_list (id, household_id, start_date, end_date) values (${ID}, ${ID}, '2026-12-26', '2026-12-28')`;
+    await sql`insert into stock_change (id, household_id, food_id, at, mode, grams, reason) values (${ID}, ${ID}, ${ID}, now(), 'set', 300, 'bought')`;
+    const item = { household_id: ID, list_id: ID, food_id: ID, text: "Reis", section: "vorrat", origin: "plan", meal_ids: [] as string[] };
+    await sql`insert into shopping_item ${sql({ ...item, grams: 300, state: "bought", stock_change_id: ID, settled_at: new Date() })}`;
+    await sql`insert into shopping_item ${sql({ ...item, grams: 200, state: "needed" })}`;
+    await sql`insert into shopping_item ${sql({ ...item, food_id: null, state: "bought", settled_at: new Date() })}`;
+    await older.migrateFully();
+    const items = await sql`select ticked_grams, is_assumed, after_scan from shopping_item order by grams desc nulls last`;
+    expect(items.map((row) => [row.ticked_grams, row.is_assumed, row.after_scan])).toEqual([[300, false, "0"], [null, false, "0"], [null, false, "0"]]);
+  } finally {
+    await sql.end();
+    await older.drop();
+  }
 });

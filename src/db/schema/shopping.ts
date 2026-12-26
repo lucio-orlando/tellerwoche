@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
-import { check, date, doublePrecision, index, pgTable, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint, boolean, check, date, doublePrecision, index, pgTable, primaryKey, text, uniqueIndex, uuid,
+} from "drizzle-orm/pg-core";
 import { SECTIONS } from "../../domain/food";
 import type { Item } from "../../domain/shopping-merge";
 import { time } from "./columns";
@@ -63,6 +65,15 @@ export const shoppingItem = pgTable(
     /** Who has ticked it, and null for an open item. */
     settledBy: uuid("settled_by").references(() => person.id, { onDelete: "set null" }),
     settledAt: time("settled_at"),
+    /**
+     * What the tick said for a food that is tracked by amount. `grams` differs from it once packages are
+     * scanned, see `countPurchases` in src/domain/purchase.ts. Null if a package has ticked the item.
+     */
+    tickedGrams: doublePrecision("ticked_grams"),
+    /** Nobody said the amount of the tick. It is what the list asked for. */
+    isAssumed: boolean("is_assumed").notNull().default(false),
+    /** `seq` of the last package that was scanned before the tick. */
+    afterScan: bigint("after_scan", { mode: "number" }).notNull().default(0),
     createdAt: time("created_at").notNull().defaultNow(),
   },
   (table) => [
@@ -91,11 +102,18 @@ export const shoppingItem = pgTable(
       sql`(${table.settledAt} is null) = (${table.state} = 'needed') and (${table.settledBy} is null or ${table.settledAt} is not null)`,
     ),
     check("shopping_item_change", sql`${table.stockChangeId} is null or ${table.state} <> 'needed'`),
+    check(
+      "shopping_item_ticked",
+      sql`${table.tickedGrams} is null or (${table.tickedGrams} > 0 and ${table.tickedGrams} < 'Infinity'
+        and ${table.state} = 'bought' and ${table.grams} is not null and ${table.stockChangeId} is not null)`,
+    ),
   ],
 );
 
 /** What an item loses that is needed again. */
-export const REOPENED = { state: "needed", stockChangeId: null, settledBy: null, settledAt: null } as const;
+export const REOPENED = {
+  state: "needed", stockChangeId: null, settledBy: null, settledAt: null, tickedGrams: null, isAssumed: false, afterScan: 0,
+} as const;
 
 /** The changes that were already made, so that a repeated request does nothing. Old ones are deleted. */
 export const shoppingOp = pgTable(
