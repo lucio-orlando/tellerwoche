@@ -319,6 +319,22 @@ test.describe("with weak reception", () => {
     await expect(sheet(page).getByLabel(texts.grams)).toHaveValue("3000");
   });
 
+  test("whoever ticks late sees nobody's name beside an amount that somebody has corrected", async ({ page }) => {
+    await openList(page);
+    await page.route(API, posts(async (route) => {
+      await tick(kitchen.ctx, "Kürbis", "bought", 2000);
+      expect(await correct(kitchen.ctx, "Kürbis", 2000, 3000)).toEqual({ result: "applied" });
+      await route.fallback();
+      await page.unroute(API);
+    }));
+    await details(page, "Kürbis").click();
+    await sheet(page).getByLabel(texts.grams).fill("2500");
+    await sheet(page).getByRole("button", { name: /^2\.5.kg/ }).click();
+    await expect(alert(page)).toContainText(new RegExp(fill(texts.changedMeanwhile, { amount: "3.kg" })));
+    await expect(alert(page)).not.toContainText("Anna");
+    expect(await bookedOf("Kürbis")).toEqual([3000]);
+  });
+
   test("what waits goes along to other pages, and is sent once there is reception", async ({ page }) => {
     await openList(page);
     await page.getByRole("link", { name: t.navigation.week }).click();

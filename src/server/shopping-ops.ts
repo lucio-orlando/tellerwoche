@@ -248,6 +248,7 @@ async function sayAmount(tx: Transaction, ctx: MemberCtx, item: ItemRow, { grams
   if (food.tracking !== "amount") throw new Rejected("grams");
   if (item.state === "bought") await correctTick(tx, ctx, food, item, possible(grams));
   else await restate(tx, ctx, food, item, possible(grams));
+  if (grams !== item.grams) await tx.update(shoppingItem).set({ isCorrected: true }).where(ownItem(ctx, item.id));
 }
 
 /** A manual item of a closed list moves to the active one, or nobody would see that it is needed again. */

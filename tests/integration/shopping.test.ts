@@ -87,7 +87,7 @@ describe("what is on the list", () => {
     expect(list.items).toEqual([
       {
         id: expect.any(String), row: expect.any(String), foodId: rice, text: "Reis", grams: 500, section: "vorrat", state: "needed", origin: "plan",
-        mealIds: meals.toSorted(), portions: [], atHome: { grams: 0, state: null, doubtful: true, confirmedAt: null }, isExtra: false, settled: null,
+        mealIds: meals.toSorted(), portions: [], atHome: { grams: 0, state: null, doubtful: true, confirmedAt: null }, isExtra: false, settled: null, isCorrected: false,
       },
     ]);
     expect(list.meals).toEqual([
@@ -758,7 +758,7 @@ describe("correcting the amount of what is ticked", () => {
     clock(TODAY, "14:00");
     const beat = { ...home, personId: await newPerson(home, "Beat") };
     expect(await setItem(beat, id, "bought", { grams: 800, corrects: 500 })).toBe("applied");
-    expect(await rowOf(id)).toEqual({ ...before, grams: 800, tickedGrams: 800, isAssumed: false });
+    expect(await rowOf(id)).toEqual({ ...before, grams: 800, tickedGrams: 800, isAssumed: false, isCorrected: true });
     // Somebody has looked since, whatever was bought before that.
     expect(await gramsOf(home, rice)).toBe(400);
     expect(await booked()).toEqual([800, 400]);
@@ -832,6 +832,25 @@ describe("correcting the amount of what is ticked", () => {
     // Whoever says what is booked anyway has got what they want.
     expect(await setItem(home, id, "bought", { grams: 300, corrects: 400 })).toBe("applied");
     expect([await rowOf(id), await ledgerOf(home)]).toEqual(before);
+  });
+
+  test("is no longer the amount of whoever has ticked it", async () => {
+    await eat(rice, 500);
+    await start();
+    const id = await idOf("Reis");
+    const shownItem = async () => (await getActiveList(home))!.items.find((item) => item.id === id)!;
+    const others = { ...home, personId: await newPerson(home, "Beat") };
+    await setItem(others, id, "bought", { grams: 500 });
+    expect(await shownItem()).toMatchObject({ grams: 500, settled: { by: "Beat" }, isCorrected: false });
+    await setItem(home, id, "bought", { grams: 700, corrects: 500 });
+    expect(await shownItem()).toMatchObject({ grams: 700, settled: { by: "Beat" }, isCorrected: true });
+    // A late tick, which would name Beat for an amount that is not from Beat.
+    expect(await setItem(home, id, "bought", { grams: 300 })).toBe("rejected: already_settled");
+    await setItem(home, id, "needed");
+    await setItem(home, id, "have", { grams: 500 });
+    expect(await shownItem()).toMatchObject({ isCorrected: false });
+    await setItem(others, id, "have", { grams: 600, corrects: 500 });
+    expect(await shownItem()).toMatchObject({ grams: 600, isCorrected: true });
   });
 
   test("means nothing for an item that is open", async () => {

@@ -49,6 +49,8 @@ export type ListItem = Omit<Item, "stockChangeId"> & {
   isExtra: boolean;
   /** Who has ticked it and when, as an ISO time. `by` is a name, or null for somebody who has left the household. */
   settled: { by: string | null; at: string } | null;
+  /** `grams` is not what `settled.by` has ticked, as somebody has corrected it or packages were scanned since. */
+  isCorrected: boolean;
 };
 
 /** A meal that needs an item, by its recipe or food. */
@@ -165,7 +167,8 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, { id: listId, closedAt }:
   const order = (await getSections(ctx, reader)).map(({ section }) => section);
   const settledFoods = new Set(rows.flatMap(({ item }) => (item.state === "needed" ? [] : item.foodId)));
   return rows
-    .map(({ item: { id, foodId, text, grams, section, state, origin, mealIds, settledAt }, by }): ListItem => {
+    .map(({ item, by }): ListItem => {
+      const { id, foodId, text, grams, section, state, origin, mealIds, settledAt, tickedGrams } = item;
       const portions = foods.get(foodId ?? "")?.portions ?? [];
       return {
         id, foodId, text, section, state, origin, mealIds, portions,
@@ -174,6 +177,7 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, { id: listId, closedAt }:
         atHome: atHomeOf(stocks.get(foodId ?? "")),
         isExtra: state === "needed" && foodId !== null && settledFoods.has(foodId),
         settled: settledAt && { by, at: settledAt.toISOString() },
+        isCorrected: item.isCorrected || (tickedGrams !== null && tickedGrams !== grams),
       };
     })
     .sort(inShopOrder(order));

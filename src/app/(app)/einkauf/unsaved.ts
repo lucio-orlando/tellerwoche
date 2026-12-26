@@ -36,7 +36,7 @@ function after(items: ListItem[], op: ItemOp, listId: string): ListItem[] {
 
 const ownItem = (id: string, text: string): ListItem => ({
   id, row: id, foodId: null, text, grams: null, section: "sonstiges", state: "needed", origin: "manual", mealIds: [], portions: [],
-  atHome: null, isExtra: false, settled: null,
+  atHome: null, isExtra: false, settled: null, isCorrected: false,
 });
 
 /** Whether the list shows what this request asked for. A new list says nothing about what is missing on it. */

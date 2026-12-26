@@ -1,0 +1,1 @@
+ALTER TABLE "shopping_item" ADD COLUMN "is_corrected" boolean DEFAULT false NOT NULL;

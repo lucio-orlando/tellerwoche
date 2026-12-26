@@ -70,6 +70,8 @@ export const shoppingItem = pgTable(
      * scanned, see `countPurchases` in src/domain/purchase.ts. Null if a package has ticked the item.
      */
     tickedGrams: doublePrecision("ticked_grams"),
+    /** Somebody has entered another amount since the tick, and need not be `settledBy`. */
+    isCorrected: boolean("is_corrected").notNull().default(false),
     /** Nobody said the amount of the tick. It is what the list asked for. */
     isAssumed: boolean("is_assumed").notNull().default(false),
     /** `seq` of the last package that was scanned before the tick. */
@@ -112,7 +114,8 @@ export const shoppingItem = pgTable(
 
 /** What an item loses that is needed again. */
 export const REOPENED = {
-  state: "needed", stockChangeId: null, settledBy: null, settledAt: null, tickedGrams: null, isAssumed: false, afterScan: 0,
+  state: "needed", stockChangeId: null, settledBy: null, settledAt: null, tickedGrams: null, isCorrected: false, isAssumed: false,
+  afterScan: 0,
 } as const;
 
 /** The changes that were already made, so that a repeated request does nothing. Old ones are deleted. */

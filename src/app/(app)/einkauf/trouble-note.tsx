@@ -28,7 +28,8 @@ export function TroubleNote() {
   const why = ({ reason, booked, isCorrection }: Refusal) => {
     if (!booked || booked.grams === null) return reasons[reason];
     const amount = amountText(booked.grams, booked.portions, i18n);
-    if (isCorrection) return fill(t.shopping.changedMeanwhile, { amount });
+    // Whoever has ticked it need not know this amount.
+    if (isCorrection || booked.isCorrected) return fill(t.shopping.changedMeanwhile, { amount });
     return booked.settled?.by ? fill(t.shopping.alreadyBy, { name: booked.settled.by, amount }) : reasons[reason];
   };
   // A tick and its corrections can all be refused for one reason, which is told once.

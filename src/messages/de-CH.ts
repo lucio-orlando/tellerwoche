@@ -262,7 +262,7 @@ export const deCH = {
     },
     /** Instead of `already_settled`, if the name is known. */
     alreadyBy: "{name} hat schon {amount} abgehakt.",
-    /** The same for a correction. Who has ticked it need not be who has corrected it since, so there is no name. */
+    /** The same for a correction, and for an amount that is not what was ticked. Nobody knows who it is from, so there is no name. */
     changedMeanwhile: "Inzwischen ist eine andere Menge eingetragen: {amount}.",
     notSaved: "Das liess sich nicht speichern. Tipp es nochmals an.",
   },
