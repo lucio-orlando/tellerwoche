@@ -25,6 +25,8 @@ export type WeekData = {
   people: Person[];
   days: Day[];
   hasRecipes: boolean;
+  /** Whether a day of it is still to come, and an earlier week has meals to take over. */
+  canTakeOver: boolean;
 };
 
 /** A day on which everything was skipped is an empty one. */

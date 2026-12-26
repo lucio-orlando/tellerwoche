@@ -6,7 +6,7 @@ import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { divideLeftover, type Split } from "@/domain/dividing";
 import { PLANNED_DAYS } from "@/domain/meal";
 import { leftoverAvailable } from "@/domain/portions";
-import { chosenOf, type EarlierMeal, type Offer, offersOf, sharesAmong, splitAmong } from "@/domain/taking-over";
+import { chosenOf, type EarlierMeal, MAX_TAKEN, type Offer, offersOf, sharesAmong, splitAmong } from "@/domain/taking-over";
 import type { MemberCtx } from "./ctx";
 import { leftoversOf } from "./dishes";
 import { ConflictError } from "./errors";
@@ -24,8 +24,6 @@ import type { Reader, Transaction } from "./session";
 
 /** So far back somebody can page. */
 const WEEKS_BACK = 8;
-/** More than five for every meal of the week. */
-export const MAX_TAKEN = 150;
 
 const weekInput = {
   monday: dayWithin(PLANNED_DAYS).refine((day) => day === mondayOf(day)),

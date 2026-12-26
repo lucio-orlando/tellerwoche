@@ -7,6 +7,7 @@ import { addDays } from "@/domain/dates";
 import { useI18n } from "@/i18n/client";
 import { plural } from "@/i18n/format";
 import { Plate } from "@/ui/plate";
+import { TakeOverButton } from "./take-over-button";
 import { isPlanned, type WeekData } from "./week-data";
 
 type WeekHeaderProps = { week: WeekData; onToday: () => void; ref: Ref<HTMLElement> };
@@ -15,7 +16,7 @@ type WeekHeaderProps = { week: WeekData; onToday: () => void; ref: Ref<HTMLEleme
  * Stays in sight on a phone, unless large text or a low screen would make it cover the meals. The rim of the plate shows which days are planned, and the text
  * says how many.
  */
-export function WeekHeader({ week: { monday, today, title, range, shortRange, days }, onToday, ref }: WeekHeaderProps) {
+export function WeekHeader({ week: { monday, today, title, range, shortRange, days, canTakeOver }, onToday, ref }: WeekHeaderProps) {
   const { t, locale } = useI18n();
   const filled = days.map(isPlanned);
   const count = filled.filter(Boolean).length;
@@ -38,6 +39,11 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
           {count > 0 && <span className="block">{plural(t.week.planned, count, locale)}</span>}
         </p>
       </div>
+      {canTakeOver && days.some(({ meals }) => meals.length > 0) && (
+        <div className="hidden shrink-0 week:block">
+          <TakeOverButton />
+        </div>
+      )}
       <nav aria-label={t.week.change} className="flex shrink-0 divide-x-2 divide-rim overflow-hidden rounded-control border-2 border-rim bg-surface text-enamel">
         <Step to={`/?woche=${addDays(monday, -7)}`} label={t.week.back} icon={ChevronLeft} />
         <Link

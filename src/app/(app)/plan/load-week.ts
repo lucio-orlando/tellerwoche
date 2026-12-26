@@ -1,24 +1,29 @@
-import { addDays, dateOf, mondayOf, weekNumberOf } from "@/domain/dates";
+import { addDays, dateOf, mondayOf } from "@/domain/dates";
+import { isPlannable } from "@/domain/meal";
 import type { Total } from "@/domain/nutrition";
 import type { I18n } from "@/i18n/client";
-import { fill, formatDate, formatDays } from "@/i18n/format";
+import { formatDate, formatDays } from "@/i18n/format";
 import type { MemberCtx } from "@/server/ctx";
 import { hasRecipes } from "@/server/meal-choices";
 import { type DayTotal, getWeek } from "@/server/plan";
 import type { MealView } from "@/server/planned-meals";
+import { hasEarlierMeals } from "@/server/take-over";
+import { weekName } from "./texts";
 import { dayName, type PersonTotal, type WeekData } from "./week-data";
 
 export async function loadWeek(ctx: MemberCtx, day: string, today: string, i18n: I18n): Promise<WeekData> {
   const { locale } = i18n;
   const monday = mondayOf(day);
-  const [week, isAnyRecipe] = await Promise.all([getWeek(ctx, day), hasRecipes(ctx)]);
+  const sunday = addDays(monday, 6);
+  const isOpen = sunday >= today && isPlannable(sunday, today);
+  const [week, isAnyRecipe, canTakeOver] = await Promise.all([getWeek(ctx, day), hasRecipes(ctx), isOpen && hasEarlierMeals(ctx, monday)]);
   const eaten = new Set(week.days.flatMap(({ meals }) => meals.flatMap(({ eaters }) => eaters.map(({ personId }) => personId))));
-  const range = (month: "long" | "short") => formatDays(dateOf(monday), dateOf(addDays(monday, 6)), locale, month);
+  const range = (month: "long" | "short") => formatDays(dateOf(monday), dateOf(sunday), locale, month);
   return {
     monday,
     today,
     viewerId: ctx.personId,
-    title: titleOf(monday, today, i18n),
+    title: weekName(monday, today, i18n),
     range: range("long"),
     shortRange: range("short"),
     // Whoever has left is only named where they ate.
@@ -34,6 +39,7 @@ export async function loadWeek(ctx: MemberCtx, day: string, today: string, i18n:
       totals: totals.flatMap((total) => totalOfDay(total, meals)),
     })),
     hasRecipes: isAnyRecipe,
+    canTakeOver,
   };
 }
 
@@ -48,9 +54,3 @@ function totalOfDay({ personId, total, uncounted }: DayTotal, meals: MealView[])
 const rounded = ({ macros: { kcal, protein, fat, carbs }, missing }: Total): Total => ({
   macros: { kcal: Math.round(kcal), protein: Math.round(protein), fat: Math.round(fat), carbs: Math.round(carbs) }, missing,
 });
-
-function titleOf(monday: string, today: string, { t }: I18n): string {
-  const current = mondayOf(today);
-  const near = { [addDays(current, -7)]: t.week.last, [current]: t.week.current, [addDays(current, 7)]: t.week.next };
-  return near[monday] ?? fill(t.week.number, { number: weekNumberOf(monday) });
-}

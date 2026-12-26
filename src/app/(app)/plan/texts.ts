@@ -1,4 +1,4 @@
-import { dateOf, mondayOf } from "@/domain/dates";
+import { addDays, dateOf, mondayOf, weekNumberOf } from "@/domain/dates";
 import { roundPortion } from "@/domain/dividing";
 import type { MealStatus } from "@/domain/meal";
 import type { I18n } from "@/i18n/client";
@@ -35,6 +35,13 @@ export function doubtsText({ missing, uncertain, uncounted = 0 }: Doubts, { t, l
     uncounted > 0 && plural(t.week.uncounted, uncounted, locale),
     uncertain > 0 && plural(t.nutrition.uncertain, uncertain, locale),
   ].filter(Boolean).join(" · ");
+}
+
+/** "Diese Woche" and the two beside it, or the number. */
+export function weekName(monday: string, today: string, { t }: Pick<I18n, "t">): string {
+  const current = mondayOf(today);
+  const near = { [addDays(current, -7)]: t.week.last, [current]: t.week.current, [addDays(current, 7)]: t.week.next };
+  return near[monday] ?? fill(t.week.number, { number: weekNumberOf(monday) });
 }
 
 /** With the date for a day outside the week in view, where the name of the day alone would mislead. */

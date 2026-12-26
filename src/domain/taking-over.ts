@@ -5,6 +5,9 @@ import { fitsRounded, suggestShares } from "./portions";
 
 // Which meals of an earlier week can be planned again, and why the others cannot.
 
+/** At once. More than five for every meal of a week. */
+export const MAX_TAKEN = 150;
+
 type Place = { date: string; slot: Slot; status: MealStatus };
 
 /** A meal of the earlier week, with what matters for planning it again. Shares are basis points of the dish. */

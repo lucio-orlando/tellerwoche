@@ -1,6 +1,6 @@
 "use client";
 
-import { CookingPot, Plus } from "lucide-react";
+import { CookingPot, CopyPlus, Plus } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { isPlannable, type Slot } from "@/domain/meal";
@@ -10,6 +10,7 @@ import { Button, buttonClass } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { DayPanel } from "./day-panel";
 import { usePlanner } from "./planner";
+import { TakeOverButton } from "./take-over-button";
 import type { WeekData } from "./week-data";
 import { WeekHeader } from "./week-header";
 
@@ -42,6 +43,12 @@ export function Week({ week }: { week: WeekData }) {
             <DayPanel key={day.date} ref={day.date === today ? todayPanel : undefined} day={day} parts={parts} week={week} />
           ))}
         </div>
+        {/* The header of a phone has no room for it. */}
+        {week.canTakeOver && !isEmpty && (
+          <div className="justify-self-center week:hidden">
+            <TakeOverButton />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -57,14 +64,20 @@ function showDay(panel: HTMLElement | null, header: HTMLElement | null, behavior
 }
 
 /** An empty week starts with one meal, and a household without recipes with a recipe. */
-function FirstStep({ week: { days, today, hasRecipes } }: { week: WeekData }) {
+function FirstStep({ week: { days, today, hasRecipes, canTakeOver } }: { week: WeekData }) {
   const { t } = useI18n();
-  const { open } = usePlanner();
+  const { open, takeOver } = usePlanner();
   const isPast = days.at(-1)!.date < today;
   if (!days.some(({ date }) => isPlannable(date, today))) return <Invitation title={t.week.tooFarTitle} text={t.week.tooFarText} />;
   const isCurrent = !isPast && days[0]!.date <= today;
   const plan = () => open({ date: isCurrent ? today : days[0]!.date, slot: "abendessen" });
   if (isPast) return <Invitation title={t.week.emptyPastTitle} text={t.week.emptyPastText} />;
+  const again = canTakeOver && (
+    <Button variant="secondary" onClick={takeOver}>
+      <CopyPlus className="size-5 shrink-0" aria-hidden="true" />
+      {t.takeOver.title}
+    </Button>
+  );
   if (!hasRecipes) {
     return (
       <Invitation title={t.week.noRecipesTitle} text={t.week.noRecipesText}>
@@ -75,15 +88,17 @@ function FirstStep({ week: { days, today, hasRecipes } }: { week: WeekData }) {
         <Button variant="secondary" onClick={plan}>
           {t.week.noRecipesOther}
         </Button>
+        {again}
       </Invitation>
     );
   }
   return (
-    <Invitation title={isCurrent ? t.week.emptyTitle : t.week.emptyLaterTitle} text={t.week.emptyText}>
+    <Invitation title={isCurrent ? t.week.emptyTitle : t.week.emptyLaterTitle} text={canTakeOver ? t.week.emptyTextAgain : t.week.emptyText}>
       <Button onClick={plan}>
         <Plus className="size-5" aria-hidden="true" />
         {t.week.emptyAction}
       </Button>
+      {again}
     </Invitation>
   );
 }
