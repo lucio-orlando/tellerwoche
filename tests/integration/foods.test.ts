@@ -77,6 +77,10 @@ describe("matching", () => {
     ["Pfeffer", "Pfeffer", "exact"],
     ["Kraut, gehackt", "Weisskohl", "fuzzy"],
     ["Bolognesesauce", "Bolognaisesauce", "fuzzy"],
+    ["Lyoner Wurst", "Lyoner", "exact"],
+    ["Lyonerwurst", "Lyoner", "exact"],
+    ["Sesam-Paste", "Sesam", "fuzzy"],
+    ["Erdnuss-Creme", "Erdnussbutter", "fuzzy"],
   ])("%s is %s, %s", async (name, expected, confidence) => {
     expect(await answer(home, name)).toEqual([expected, confidence]);
   });
