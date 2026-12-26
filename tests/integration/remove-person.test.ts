@@ -271,6 +271,33 @@ describe("the plan without them", () => {
     expect(await sharesOf(id)).toEqual({ [anna.personId]: 5000, [mia]: 1667 });
   });
 
+  test("a meal that somebody has just taken them out of stays", async () => {
+    const outing = { type: "note" as const, date: TODAY, slot: "snack" as const, text: "Kino" };
+    const id = await saveMeal(anna, { ...outing, eaters: [mia] });
+    let results: Promise<unknown>[] = [];
+    await whileLocked(sql`select 1 from planned_meal where id = ${id} for update`, async (waiting) => {
+      results = [outcome(saveMeal(anna, { ...outing, id, version: 1, eaters: [] }))];
+      await waiting(1);
+      results.push(outcome(removePerson(anna, mia)));
+      await waiting(2);
+    });
+    expect(await Promise.all(results)).toEqual(["done", "done"]);
+    expect(await mealOf(anna, id, TODAY)).toMatchObject({ title: "Kino", version: 2 });
+  });
+
+  test("their part of a leftover goes back to a dish that they do not eat", async () => {
+    const id = await plan(anna, {
+      date: TODAY, recipeId: dish, eaters: [anna.personId, beat.personId], servingsToCook: 2,
+      manualShares: { shares: { [anna.personId]: 1000, [beat.personId]: 1000 }, guestShare: 0, leftoverShare: 8000 },
+    });
+    await saveMeal(anna, { type: "leftover", date: TOMORROW, slot: "snack", sourceMealId: id, shares: { [mia]: 8000 } });
+    await removePerson(anna, beat.personId);
+    expect(await sharesOf(id)).toEqual({ [anna.personId]: 2000 });
+    await removePerson(anna, mia);
+    expect(await sharesOf(id)).toEqual({ [anna.personId]: 5000 });
+    expect(await mealOf(anna, id, TODAY)).toMatchObject({ leftoverShare: 5000, leftoverTaken: 0, leftovers: [] });
+  });
+
   test("somebody who has the meal open is told that it changed", async () => {
     const id = await plan(anna, { date: TODAY, recipeId: dish, eaters: everybody() });
     await removePerson(anna, mia);

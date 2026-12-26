@@ -105,7 +105,7 @@ describe("the week", () => {
       {
         id, version: 1, date: TODAY, slot: "abendessen", status: "planned", type: "recipe", title: "Reispfanne",
         recipeId: dish, imageId: null, recipeServings: 2, servingsToCook: 4, guests: 1, guestShare: 1000,
-        leftoverShare: 4000, leftoverTaken: 0, sharesByHand: true, missing: 0, uncertain: 0,
+        leftoverShare: 4000, leftoverTaken: 0, leftovers: [], sharesByHand: true, missing: 0, uncertain: 0,
         eaters: [{ personId: anna, share: 3000, grams: null }, { personId: beat, share: 2000, grams: null }],
       },
     ]);
@@ -325,7 +325,9 @@ describe("leftovers", () => {
     await expect(change({ servingsToCook: 3 })).rejects.toThrow(NotEnoughLeftError);
     await expect(change({ guests: 1 })).rejects.toThrow(NotEnoughLeftError);
     expect(await mealOf(home, source, TODAY)).toMatchObject({ version: 1, leftoverShare: 5000 });
-    await change({ manualShares: byHand({ [anna]: 3000, [beat]: 3000 }, 4000) });
+    await change({ manualShares: byHand({ [anna]: 1000, [beat]: 1000 }, 8000) });
+    await saveMeal(home, leftover(source, { [anna]: 4000 }));
+    await expect(change({ version: 2 })).rejects.toMatchObject({ leftoverShare: 5000, taken: 8000 });
   });
 
   test("a split that is automatic again may be a rounded point short of what is planned", async () => {

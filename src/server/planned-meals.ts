@@ -22,6 +22,9 @@ export type EaterView = { personId: string; share: number | null; grams: number 
 /** How much of a dish is left over, and how much of that is planned already. */
 type Leaving = { leftoverShare: number; leftoverTaken: number };
 
+/** A meal that eats what is left of another one. It can lie in another week. */
+type LeftoverView = { mealId: string; date: string; slot: Slot };
+
 /** The totals of single people are not here, but in the day, where hidden ones are left out. */
 export type MealView = {
   id: string;
@@ -50,6 +53,8 @@ export type MealView = {
       /** For all guests together. */
       guestShare: number;
       sharesByHand: boolean;
+      /** Planned from this dish, by date. Another recipe changes them too. */
+      leftovers: LeftoverView[];
     })
   | { type: "food"; foodId: string }
   | { type: "leftover"; recipeId: string; imageId: string | null; source: Leaving & { mealId: string; date: string } }
@@ -62,6 +67,8 @@ export type LoadedMeal = {
   eaters: EaterView[];
   /** What is cooked: the meal itself, or the one that a leftover is from. */
   dish: { row: MealRow; taken: number; recipe: RecipeView } | null;
+  /** What is planned of a dish itself. A leftover has none. */
+  leftovers: LeftoverView[];
   food: WeighedFood | null;
   foods: Map<string, WeighedFood>;
 };
@@ -80,6 +87,9 @@ export async function loadMeals(ctx: MemberCtx, { from, to }: { from?: string; t
       taken: sql<number>`(
         select coalesce(sum(share), 0)::int from ${mealShare} join ${plannedMeal} as leftover on leftover.id = meal_id
         where leftover.source_meal_id = coalesce(${plannedMeal.sourceMealId}, ${plannedMeal.id}))`,
+      leftovers: sql<LeftoverView[]>`(
+        select coalesce(json_agg(json_build_object('mealId', id, 'date', date, 'slot', slot) order by date, created_at, id), '[]')
+        from ${plannedMeal} as leftover where leftover.source_meal_id = ${plannedMeal.id})`,
     })
     .from(plannedMeal)
     .leftJoin(source, eq(source.id, plannedMeal.sourceMealId))
@@ -96,11 +106,13 @@ export async function loadMeals(ctx: MemberCtx, { from, to }: { from?: string; t
   const ingredients = [...recipes.values()].flatMap((found) => found.ingredients);
   const foods = await getFoods(ctx, unique([...rows.map(({ row }) => row.foodId), ...ingredients.map(({ foodId }) => foodId)]));
   return rows
-    .map(({ row, source, eaters, taken }) => {
+    .map(({ row, source, eaters, taken, leftovers }) => {
       const cooked = source ?? row;
       const found = recipes.get(cooked.recipeId ?? "");
       return {
-        row, eaters, foods, food: foods.get(row.foodId ?? "") ?? null, dish: found ? { row: cooked, taken, recipe: found } : null,
+        row, eaters, leftovers, foods,
+        food: foods.get(row.foodId ?? "") ?? null,
+        dish: found ? { row: cooked, taken, recipe: found } : null,
       };
     })
     .sort((a, b) => (a.row.date === b.row.date ? SLOTS.indexOf(a.row.slot) - SLOTS.indexOf(b.row.slot) : 0));
@@ -147,7 +159,7 @@ export function linesOf({ row, eaters, dish, food, foods }: LoadedMeal): Planned
 const listed = ({ id, name, section, tracking }: WeighedFood) => ({ id, name, section, tracking });
 
 export function viewOf(meal: LoadedMeal): MealView {
-  const { row, eaters, dish, food } = meal;
+  const { row, eaters, dish, food, leftovers } = meal;
   const { id, version, date, slot, status } = row;
   // Everybody's part lacks the same lines. A settled meal keeps their number too.
   const settled = Object.values(row.snapshot ?? {}).at(0);
@@ -165,7 +177,7 @@ export function viewOf(meal: LoadedMeal): MealView {
     return { ...base, type: "leftover", recipeId, imageId, source };
   }
   return {
-    ...base, ...leaving, type: "recipe", recipeId, imageId, recipeServings,
+    ...base, ...leaving, leftovers, type: "recipe", recipeId, imageId, recipeServings,
     servingsToCook: row.servingsToCook!, guests: row.guests!, guestShare: row.guestShare!, sharesByHand: row.sharesByHand!,
   };
 }
