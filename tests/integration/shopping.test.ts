@@ -13,7 +13,7 @@ import { NotFoundError } from "@/server/errors";
 import { createFood, savePortion, updateFoodPrefs } from "@/server/foods";
 import { changeList } from "@/server/list-change";
 import { deleteMeal, saveMeal } from "@/server/plan";
-import { changeRange, createList, getActiveList, getClosedLists, getList } from "@/server/shopping";
+import { changeRange, createList, getActiveList, getClosedLists, getList, getMealDays } from "@/server/shopping";
 import { applyItemOp, ListFullError } from "@/server/shopping-ops";
 import { getStock, recordChange, setTracking, voidChange } from "@/server/stock";
 import { startDatabase, whileLocked } from "./auth-helpers";
@@ -85,7 +85,7 @@ describe("what is on the list", () => {
     expect(list.items).toEqual([
       {
         id: expect.any(String), row: expect.any(String), foodId: rice, text: "Reis", grams: 500, section: "vorrat", state: "needed", origin: "plan",
-        mealIds: meals.toSorted(), portions: [], atHome: { grams: 0, state: null, doubtful: true }, isExtra: false, settled: null,
+        mealIds: meals.toSorted(), portions: [], atHome: { grams: 0, state: null, doubtful: true, confirmedAt: null }, isExtra: false, settled: null,
       },
     ]);
     expect(list.meals).toEqual([
@@ -1065,8 +1065,8 @@ describe("lines with the same text", () => {
 
 describe("the end of a list", () => {
   const end = async () => {
-    const { hasEnded, uncoveredFrom } = await shown(home);
-    return [hasEnded, uncoveredFrom];
+    const { hasEnded, uncovered } = await shown(home);
+    return [hasEnded, uncovered[0]?.date ?? null];
   };
 
   test("is the end of its last day, and says from when on meals are on no list", async () => {
@@ -1085,6 +1085,25 @@ describe("the end of a list", () => {
     expect(await end()).toEqual([false, day(6)]);
     await start(day(8));
     expect(await end()).toEqual([false, null]);
+  });
+
+  test("names the meals after it, in the order of time", async () => {
+    await cook([grams(500, rice)], day(3), "Risotto");
+    await eat(chicken, 200, day(2));
+    await start(day(1));
+    const uncovered = (await shown(home)).uncovered.map(({ date, slot, title }) => [date, slot, title]);
+    expect(uncovered).toEqual([[day(2), "abendessen", "Poulet"], [day(3), "abendessen", "Risotto"]]);
+  });
+
+  test("can be chosen by the days on which somebody shops for a meal", async () => {
+    expect(await getMealDays(home)).toEqual([]);
+    for (const date of [day(3), day(1), TODAY]) await eat(rice, 500, date);
+    await eat(chicken, 200, day(3));
+    await saveMeal(home, { type: "note", date: day(2), slot: "abendessen", text: "Pizzeria", eaters: [anna] });
+    expect(await getMealDays(home)).toEqual([TODAY, day(1), day(3)]);
+    clock(TODAY, "21:01");
+    expect(await getMealDays(home)).toEqual([day(1), day(3)]);
+    expect(await getMealDays(neighbours)).toEqual([]);
   });
 
   test("counts no meal for which nobody shops, and none that is over", async () => {
@@ -1106,10 +1125,10 @@ describe("the end of a list", () => {
     await start(day(2));
     await eat(rice, 500, day(4));
     clock(day(3), "12:00");
-    expect(await getList(home, old)).toMatchObject({ isClosed: true, hasEnded: true, uncoveredFrom: null });
+    expect(await getList(home, old)).toMatchObject({ isClosed: true, hasEnded: true, uncovered: [] });
     expect(await getActiveList(neighbours)).toBeNull();
     await newList(neighbours, day(3));
-    expect(await shown(neighbours)).toMatchObject({ uncoveredFrom: null });
+    expect(await shown(neighbours)).toMatchObject({ uncovered: [] });
   });
 });
 
@@ -1121,12 +1140,12 @@ describe("what an item says beside its amount", () => {
     await start();
     await addItem(home, (await shown(home)).id, "Reis");
     const atHome = async () => Object.fromEntries((await shown(home)).items.map(({ text, origin, atHome }) => [`${text} ${origin}`, atHome]));
-    const unknown = { grams: 0, state: null, doubtful: true };
+    const unknown = { grams: 0, state: null, doubtful: true, confirmedAt: null };
     expect(await atHome()).toEqual({ "Reis plan": unknown, "Milch plan": unknown, "Salz plan": null, "Reis manual": null });
     await check(rice, 200);
     await say(milk, "low");
     expect(await atHome()).toMatchObject({
-      "Reis plan": { grams: 200, state: null, doubtful: false }, "Milch plan": { grams: 0, state: "low", doubtful: false },
+      "Reis plan": { grams: 200, state: null, doubtful: false, confirmedAt: new Date().toISOString() }, "Milch plan": { grams: 0, state: "low", doubtful: false },
     });
   });
 
@@ -1138,7 +1157,7 @@ describe("what an item says beside its amount", () => {
     clock(day(8), "11:59");
     expect(await readList(home)).toEqual(["Zwiebel 300 bought"]);
     clock(day(8), "12:01");
-    expect(await itemOf("Zwiebel")).toMatchObject({ grams: 300, atHome: { grams: 300, doubtful: true }, isExtra: true });
+    expect(await itemOf("Zwiebel")).toMatchObject({ grams: 300, atHome: { grams: 300, doubtful: true, confirmedAt: timeInZurich(TODAY, "12:00").toISOString() }, isExtra: true });
     await setItem(home, (await itemOf("Zwiebel")).id, "have");
     expect((await shown(home)).items.map(({ atHome }) => atHome)).toMatchObject([{ grams: 300, doubtful: false }, { grams: 300, doubtful: false }]);
   });

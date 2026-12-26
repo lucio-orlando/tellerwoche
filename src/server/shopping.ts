@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { food, foodPref } from "@/db/schema/foods";
@@ -34,9 +34,10 @@ export type ListItem = Omit<Item, "stockChangeId"> & {
   portions: Portion[];
   /**
    * What the stock says now, beside which `grams` are missing. Doubtful stock counts as nothing, and is the
-   * reason why something comes back that was bought a while ago. Null without a food, and on a closed list.
+   * reason why something comes back that was bought a while ago. `confirmedAt` is when somebody last checked or
+   * bought it, as an ISO time. Null without a food, and on a closed list.
    */
-  atHome: Pick<Stock, "grams" | "state" | "doubtful"> | null;
+  atHome: (Pick<Stock, "grams" | "state" | "doubtful"> & { confirmedAt: string | null }) | null;
   /** Needed on top of what was already settled of the same food on this list. */
   isExtra: boolean;
   /** Who has ticked it and when, as an ISO time. `by` is a name, or null for somebody who has left the household. */
@@ -55,8 +56,8 @@ export type ListView = {
   isClosed: boolean;
   /** The last day is over. An empty list then says nothing about what is missing. */
   hasEnded: boolean;
-  /** The first day after the last one with a meal to shop for. Null if there is none, and for a closed list. */
-  uncoveredFrom: string | null;
+  /** The meals to shop for after the last day, in the order of time. None for a closed list. */
+  uncovered: ListMeal[];
   /** In the order of the shop sections, and by name within one. */
   items: ListItem[];
   /** Those named by `mealIds`, in the order of time. One that was deleted is missing. */
@@ -148,8 +149,8 @@ async function viewOf(reader: Reader, ctx: MemberCtx, list: ListRow): Promise<Li
   const isClosed = list.closedAt !== null;
   const items = await itemsOf(reader, ctx, list);
   const meals = await mealsOf(reader, ctx, items.flatMap(({ mealIds }) => mealIds));
-  const uncoveredFrom = isClosed ? null : await firstMealAfter(reader, ctx, endDate);
-  return { id, startDate, endDate, isClosed, hasEnded: endDate < todayInZurich(), uncoveredFrom, items, meals };
+  const uncovered = isClosed ? [] : await mealsAfter(reader, ctx, endDate);
+  return { id, startDate, endDate, isClosed, hasEnded: endDate < todayInZurich(), uncovered, items, meals };
 }
 
 async function itemsOf(reader: Reader, ctx: MemberCtx, { id: listId, closedAt }: ListRow): Promise<ListItem[]> {
@@ -161,7 +162,6 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, { id: listId, closedAt }:
   const foods = await getFoods(ctx, [...new Set(rows.flatMap(({ item }) => item.foodId ?? []))], reader);
   const stocks = closedAt ? new Map<string, Stock>() : await stocksAt(reader, ctx, [...foods.values()], new Date());
   const settledFoods = new Set(rows.flatMap(({ item }) => (item.state === "needed" ? [] : item.foodId)));
-  const atHomeOf = (stock: Stock | undefined) => stock ? { grams: stock.grams, state: stock.state, doubtful: stock.doubtful } : null;
   return rows
     .map(({ item: { id, foodId, text, grams, section, state, origin, mealIds, settledAt }, by }): ListItem => ({
       id, foodId, text, grams, section, state, origin, mealIds,
@@ -174,28 +174,33 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, { id: listId, closedAt }:
     .sort(inShopOrder);
 }
 
-/** Nobody shops for a note or a leftover, nor for a meal that is over. */
-async function firstMealAfter(reader: Reader, ctx: MemberCtx, date: string): Promise<string | null> {
-  const meals = await reader
-    .selectDistinct({ date: plannedMeal.date, slot: plannedMeal.slot })
-    .from(plannedMeal)
-    .where(
-      and(
-        eq(plannedMeal.householdId, ctx.householdId),
-        eq(plannedMeal.status, "planned"),
-        inArray(plannedMeal.type, ["recipe", "food"]),
-        gt(plannedMeal.date, date),
-      ),
-    )
-    .orderBy(asc(plannedMeal.date));
-  return meals.find((meal) => !isOver(meal, new Date()))?.date ?? null;
+function atHomeOf(stock: Stock | undefined): ListItem["atHome"] {
+  if (!stock) return null;
+  const { grams, state, doubtful, confirmedAt } = stock;
+  return { grams, state, doubtful, confirmedAt: confirmedAt?.toISOString() ?? null };
 }
 
 const inShopOrder = (a: ListItem, b: ListItem) =>
   SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section) || a.text.localeCompare(b.text, "de") || (a.id < b.id ? -1 : 1);
 
 async function mealsOf(reader: Reader, ctx: MemberCtx, ids: string[]): Promise<ListMeal[]> {
-  if (ids.length === 0) return [];
+  return ids.length === 0 ? [] : readMeals(reader, ctx, inArray(plannedMeal.id, [...new Set(ids)]));
+}
+
+/** Nobody shops for a note or a leftover, nor for a meal that is over. */
+async function mealsAfter(reader: Reader, ctx: MemberCtx, date: string): Promise<ListMeal[]> {
+  const isShoppedFor = and(eq(plannedMeal.status, "planned"), inArray(plannedMeal.type, ["recipe", "food"]), gt(plannedMeal.date, date));
+  const now = new Date();
+  return (await readMeals(reader, ctx, isShoppedFor)).filter((meal) => !isOver(meal, now));
+}
+
+/** The days from today on with a meal to shop for, to choose the last day of a list by. */
+export async function getMealDays(ctx: MemberCtx): Promise<string[]> {
+  const meals = await mealsAfter(db, ctx, addDays(todayInZurich(), -1));
+  return [...new Set(meals.map(({ date }) => date))];
+}
+
+async function readMeals(reader: Reader, ctx: MemberCtx, isWanted: SQL | undefined): Promise<ListMeal[]> {
   const meals = await reader
     .select({
       id: plannedMeal.id,
@@ -207,7 +212,7 @@ async function mealsOf(reader: Reader, ctx: MemberCtx, ids: string[]): Promise<L
     .leftJoin(recipe, eq(recipe.id, plannedMeal.recipeId))
     .leftJoin(food, eq(food.id, plannedMeal.foodId))
     .leftJoin(foodPref, and(eq(foodPref.foodId, food.id), eq(foodPref.householdId, ctx.householdId)))
-    .where(and(eq(plannedMeal.householdId, ctx.householdId), inArray(plannedMeal.id, [...new Set(ids)])));
+    .where(and(eq(plannedMeal.householdId, ctx.householdId), isWanted));
   return meals.sort(
     (a, b) => a.date.localeCompare(b.date) || SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || (a.id < b.id ? -1 : 1),
   );
