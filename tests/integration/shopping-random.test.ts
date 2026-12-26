@@ -246,7 +246,7 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     },
     nothing: async () => false,
   };
-  const often = ["plan", "plan", "plan", "move", "mark", "mark", "tick", "tick", "tick", "tick", "untick", "untick", "tick two of one food by mistake", "undo with the stock", "check", "check", "edit a recipe", "edit a recipe", "new list", "correct", "correct", "add", "remove"];
+  const often = ["plan", "plan", "plan", "plan", "plan", "plan", "plan", "plan", "move", "mark", "mark", "tick", "tick", "tick", "tick", "tick", "tick", "tick", "untick", "untick", "tick two of one food by mistake", "undo with the stock", "check", "check", "edit a recipe", "edit a recipe", "new list", "correct", "correct", "add", "remove"];
   const names = [...Object.keys(ACTIONS), ...often];
 
   await newList(home, addDays(today(), 5));
@@ -256,9 +256,11 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
   for (let step = 0; step < 60; step++) {
     now += 1 + upTo(16 * 3_600_000);
     vi.setSystemTime(now);
-    const name = pick(names);
+    const { id, endDate } = (await activeList(home))!;
+    // Not always at once, but nobody shops for weeks with a list that has ended.
+    const name = endDate < today() && random() < 0.5 ? "new list" : pick(names);
     const context = `step ${step}, ${name}`;
-    activeId = (await activeList(home))!.id;
+    activeId = id;
     const done = await ACTIONS[name]!();
     // Time has passed as well, which only whoever looks at the list finds out if nothing else has happened.
     if (done === false) await shown(home);
