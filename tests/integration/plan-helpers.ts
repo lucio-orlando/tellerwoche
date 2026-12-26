@@ -1,9 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { household, person } from "@/db/schema/people";
-import { mealShare } from "@/db/schema/plan";
+import { mealShare, plannedMeal } from "@/db/schema/plan";
+import type { MealStatus } from "@/domain/meal";
 import type { MemberCtx } from "@/server/ctx";
 import type { MealInput } from "@/server/meal-input";
+import { setMealStatus } from "@/server/meal-status";
 import { getWeek, saveMeal } from "@/server/plan";
 import type { MealView } from "@/server/planned-meals";
 import { createRecipe, type NewLine } from "@/server/recipes";
@@ -58,6 +60,12 @@ export async function mealOf<T extends MealView["type"] = "recipe">(
 export async function sharesOf(mealId: string): Promise<Record<string, number | null>> {
   const rows = await db.select().from(mealShare).where(eq(mealShare.mealId, mealId));
   return Object.fromEntries(rows.map(({ personId, share }) => [personId, share]));
+}
+
+/** Marks a meal as somebody does who has just looked at it. */
+export async function mark(ctx: MemberCtx, id: string, status: MealStatus, options: { removeLeftovers?: boolean } = {}) {
+  const [seen] = await db.select({ version: plannedMeal.version }).from(plannedMeal).where(eq(plannedMeal.id, id));
+  return setMealStatus(ctx, id, status, { version: seen?.version ?? 1, removeLeftovers: false, ...options });
 }
 
 /** Settles a meal with figures that the test makes up. The app does it with `setMealStatus`. */

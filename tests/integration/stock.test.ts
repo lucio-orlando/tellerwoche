@@ -8,12 +8,11 @@ import { addDays, timeInZurich } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { createFood, searchFoods } from "@/server/foods";
-import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, MealSettledError, saveMeal } from "@/server/plan";
 import { getStock, MealDeletedError, type NewChange, recordChange, setTracking, voidChange } from "@/server/stock";
 import { seeded } from "../unit/seeded";
 import { startDatabase, whileLocked } from "./auth-helpers";
-import { grams, newDish, newHousehold, outcome, plan } from "./plan-helpers";
+import { grams, mark, newDish, newHousehold, outcome, plan } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf } from "./stock-helpers";
 
 const TODAY = "2026-12-30";
@@ -53,12 +52,12 @@ describe("the stock", () => {
     await check(500);
     clock(TODAY, "13:00");
     const cooked = await snack(200);
-    await setMealStatus(home, cooked, "cooked");
+    await mark(home, cooked, "cooked");
     clock(TODAY, "14:00");
     const now = new Date();
     await buy(300);
     expect(await stockOf(rice)).toEqual({ grams: 600, state: null, confirmedAt: now, doubtful: false });
-    await setMealStatus(home, cooked, "skipped");
+    await mark(home, cooked, "skipped");
     expect(await gramsOf(home, rice)).toBe(800);
   });
 
@@ -232,15 +231,15 @@ describe("undoing", () => {
   test("a deduction goes through the meal", async () => {
     await check(500);
     const meal = await snack(200);
-    await setMealStatus(home, meal, "cooked");
+    await mark(home, meal, "cooked");
     const { id } = await last();
     await expect(voidChange(home, id)).rejects.toThrow(MealSettledError);
     expect(await gramsOf(home, rice)).toBe(300);
-    await setMealStatus(home, meal, "skipped");
+    await mark(home, meal, "skipped");
     await voidChange(home, id);
     expect(await gramsOf(home, rice)).toBe(500);
-    await setMealStatus(home, meal, "cooked");
-    await deleteMeal(home, meal, { version: 1, withLeftovers: false });
+    await mark(home, meal, "cooked");
+    await deleteMeal(home, meal, { version: 4, withLeftovers: false });
     // Nobody can set the meal back any more.
     await expect(voidChange(home, (await last()).id)).rejects.toThrow(MealDeletedError);
   });
@@ -278,7 +277,7 @@ describe("switching the way of tracking", () => {
     };
     await say("have");
     await setTracking(home, milk, "amount");
-    await setMealStatus(home, await snack(500, TODAY, milk), "cooked");
+    await mark(home, await snack(500, TODAY, milk), "cooked");
     await setTracking(home, milk, "simple");
     expect(await stockOf(milk)).toEqual(unknown);
     await both();
@@ -365,7 +364,7 @@ describe("the database itself refuses", () => {
 
   test("a second deduction for the same meal and food, until the first is voided", async () => {
     const meal = await snack(200);
-    await setMealStatus(home, meal, "cooked");
+    await mark(home, meal, "cooked");
     const again = () => db.execute(row("meal_id, mode, reason, grams", `'${meal}', 'delta', 'cooked', -200`));
     await expect(again()).rejects.toMatchObject({ constraint: "stock_change_one_deduction" });
     await db.execute(sql`update stock_change set voided_at = now()`);
@@ -434,7 +433,7 @@ describe("any sequence of changes", () => {
         meals.push({ id: await snack(amount, date), date, amount, status: "planned", entry: null });
       } else if (action === "mark" && meal) {
         const status = pick(["planned", "cooked", "skipped"] as const as unknown as PlannedSnack["status"][])!;
-        await setMealStatus(home, meal.id, status);
+        await mark(home, meal.id, status);
         if (status !== meal.status) {
           if (meal.entry) meal.entry.gone = true;
           meal.entry = status === "cooked" ? { at: Math.min(now, endOf(meal)), delta: -meal.amount } : null;
@@ -480,7 +479,7 @@ test("two dishes with the same foods in another order, and somebody who buys the
   let results: Promise<unknown>[] = [];
   // Everybody stops at the first food.
   await whileLocked(sql`select 1 from food_pref where food_id = ${first} for update`, async (waiting) => {
-    results = [one, other].map((id) => outcome(setMealStatus(home, id, "cooked")));
+    results = [one, other].map((id) => outcome(mark(home, id, "cooked")));
     results.push(outcome(buy(50)), outcome(buy(50, flour)));
     await waiting(3);
   });

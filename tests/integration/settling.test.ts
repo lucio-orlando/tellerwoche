@@ -7,8 +7,8 @@ import { household, person } from "@/db/schema/people";
 import { plannedMeal } from "@/db/schema/plan";
 import { addDays, timeInZurich } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
-import { NotFoundError } from "@/server/errors";
-import { createFood } from "@/server/foods";
+import { ConflictError, NotFoundError } from "@/server/errors";
+import { createFood, lockFoods } from "@/server/foods";
 import type { MealInput } from "@/server/meal-input";
 import { settlePastMeals } from "@/server/meal-settling";
 import { leaveMeals } from "@/server/meal-shares";
@@ -16,8 +16,8 @@ import { setMealStatus } from "@/server/meal-status";
 import { deleteMeal, getWeek, HasLeftoversError, MealSettledError, NotEnoughLeftError, saveMeal } from "@/server/plan";
 import { getRecipe, saveIngredient } from "@/server/recipes";
 import { getStock, recordChange, setTracking } from "@/server/stock";
-import { startDatabase, whileLocked } from "./auth-helpers";
-import { grams, line, mealOf, newDish, newHousehold, newPerson, outcome, plan, sharesOf } from "./plan-helpers";
+import { startDatabase, untilBlocked, whileLocked } from "./auth-helpers";
+import { grams, line, mark, mealOf, newDish, newHousehold, newPerson, outcome, plan, sharesOf } from "./plan-helpers";
 import { clock, gramsOf, ledgerOf, storedMeal } from "./stock-helpers";
 
 // A Wednesday. Its week goes on into the next year.
@@ -153,7 +153,7 @@ describe("a day that is over", () => {
     await dinner();
     const [early, coming] = [await dinner(TOMORROW), await dinner(addDays(TODAY, 2))];
     clock(TOMORROW, "08:00");
-    await setMealStatus(home, early, "cooked");
+    await mark(home, early, "cooked");
     await db.transaction(async (tx) => {
       await tx.update(person).set({ removedAt: new Date() }).where(eq(person.id, beat));
       await leaveMeals(tx, home.householdId, beat);
@@ -233,7 +233,7 @@ describe("settling", () => {
 
   test("costs one query and waits for nobody when nothing is due", async () => {
     await dinner();
-    await setMealStatus(home, await dinner(YESTERDAY), "cooked");
+    await mark(home, await dinner(YESTERDAY), "cooked");
     await whileLocked(sql`select 1 from planned_meal, food_pref, stock_change for update`, async () => {
       expect(await countQueries(() => settlePastMeals(home))).toBe(1);
     });
@@ -354,8 +354,8 @@ describe("a meal marked as cooked", () => {
     await check(rice, 500);
     const id = await dinner();
     const now = clock(TODAY, "18:30");
-    await setMealStatus(home, id, "cooked");
-    expect(await mealOf(home, id, TODAY)).toMatchObject({ status: "cooked", version: 1 });
+    await mark(home, id, "cooked");
+    expect(await mealOf(home, id, TODAY)).toMatchObject({ status: "cooked", version: 2 });
     expect((await ledgerOf(home)).at(-1)).toMatchObject({ at: now });
     // A look into the cupboard after cooking has seen it already.
     clock(TODAY, "19:00");
@@ -371,7 +371,7 @@ describe("a meal marked as cooked", () => {
     clock(TODAY, "21:15");
     await check(rice, 300);
     clock(TODAY, "22:00");
-    await setMealStatus(home, id, "cooked");
+    await mark(home, id, "cooked");
     expect(await gramsOf(home, rice)).toBe(300);
   });
 
@@ -380,30 +380,30 @@ describe("a meal marked as cooked", () => {
     const id = await dinner();
     let results: Promise<unknown>[] = [];
     await whileLocked(sql`select 1 from planned_meal for update`, async (waiting) => {
-      results = [1, 2].map(() => outcome(setMealStatus(home, id, "cooked")));
+      results = [1, 2].map(() => outcome(mark(home, id, "cooked")));
       await waiting(2);
     });
     expect(await Promise.all(results)).toEqual(["done", "done"]);
     const before = await ledgerOf(home);
     clock(TODAY, "13:00");
-    await setMealStatus(home, id, "cooked");
+    await mark(home, id, "cooked");
     expect(await ledgerOf(home)).toEqual(before);
     expect(before).toHaveLength(3);
   });
 
-  test("by one phone while another skips it: the last one counts", async () => {
+  test("by one phone while another skips it: the second is told", async () => {
     await check(rice, 500);
     const id = await dinner();
     let results: Promise<unknown>[] = [];
     await whileLocked(sql`select 1 from planned_meal for update`, async (waiting) => {
-      results = [outcome(setMealStatus(home, id, "cooked"))];
+      results = [outcome(mark(home, id, "cooked"))];
       await waiting(1);
-      results.push(outcome(setMealStatus(home, id, "skipped")));
+      results.push(outcome(mark(home, id, "skipped")));
       await waiting(2);
     });
-    expect(await Promise.all(results)).toEqual(["done", "done"]);
-    expect(await storedMeal(id)).toMatchObject({ status: "skipped", snapshot: null });
-    expect(await gramsOf(home, rice)).toBe(500);
+    expect(await Promise.all(results)).toEqual(["done", expect.any(ConflictError)]);
+    expect(await storedMeal(id)).toMatchObject({ status: "cooked" });
+    expect(await gramsOf(home, rice)).toBe(300);
   });
 
   test("in the night in which it would settle anyway is cooked once", async () => {
@@ -412,7 +412,7 @@ describe("a meal marked as cooked", () => {
     clock(TOMORROW, "00:00");
     let results: Promise<unknown>[] = [];
     await whileLocked(sql`select 1 from planned_meal for update`, async (waiting) => {
-      results = [outcome(setMealStatus(home, id, "cooked")), outcome(settlePastMeals(home))];
+      results = [outcome(mark(home, id, "cooked")), outcome(settlePastMeals(home))];
       await waiting(2);
     });
     expect(await Promise.all(results)).toEqual(["done", "done"]);
@@ -439,16 +439,16 @@ describe("going back", () => {
     const kept = await dinner(TODAY, { eaters: [cleo], servingsToCook: 2 });
     const past = await dinner(YESTERDAY, { eaters: [anna, cleo] });
     await check(rice, 1000);
-    for (const id of [both, tomorrow, alone, kept, past]) await setMealStatus(home, id, "cooked");
+    for (const id of [both, tomorrow, alone, kept, past]) await mark(home, id, "cooked");
     await db.transaction(async (tx) => {
       await tx.update(person).set({ removedAt: new Date() }).where(eq(person.id, cleo));
       await leaveMeals(tx, home.householdId, cleo);
     });
     expect(await sharesOf(both)).toEqual({ [anna]: 5000, [cleo]: 5000 });
-    for (const id of [both, tomorrow, alone, kept, past]) await setMealStatus(home, id, "planned");
+    for (const id of [both, tomorrow, alone, kept, past]) await mark(home, id, "planned");
     expect(await sharesOf(both)).toEqual({ [anna]: 5000 });
     expect(await sharesOf(tomorrow)).toEqual({ [anna]: 5000 });
-    expect(await storedMeal(tomorrow)).toMatchObject({ status: "planned", version: 2, sharesByHand: false, leftoverShare: 5000 });
+    expect(await storedMeal(tomorrow)).toMatchObject({ status: "planned", version: 4, sharesByHand: false, leftoverShare: 5000 });
     expect(await storedMeal(alone)).toBeUndefined();
     // Something of it was to be left over.
     expect(await storedMeal(kept)).toMatchObject({ status: "planned", leftoverShare: 10_000 });
@@ -468,21 +468,21 @@ describe("going back", () => {
       await dinner(YESTERDAY, { eaters: [anna, cleo], manualShares: byHand }),
     ];
     await check(rice, 1000);
-    for (const id of [both, divided, alone, past]) await setMealStatus(home, id, before);
+    for (const id of [both, divided, alone, past]) await mark(home, id, before);
     await db.transaction(async (tx) => {
       await tx.update(person).set({ removedAt: new Date() }).where(eq(person.id, cleo));
       await leaveMeals(tx, home.householdId, cleo);
     });
-    for (const id of [both, divided, past]) for (const status of after) await setMealStatus(home, id, status);
-    await setMealStatus(home, alone, after[0]);
+    for (const id of [both, divided, past]) for (const status of after) await mark(home, id, status);
+    await mark(home, alone, after[0]);
     const status = after.at(-1);
     for (const id of [both, divided]) {
       expect(await sharesOf(id)).toEqual({ [anna]: 5000 });
-      expect(await storedMeal(id)).toMatchObject({ status, version: 2, sharesByHand: false, leftoverShare: 5000 });
+      expect(await storedMeal(id)).toMatchObject({ status, version: 3 + after.length, sharesByHand: false, leftoverShare: 5000 });
     }
     expect(await storedMeal(alone)).toBeUndefined();
     expect(await sharesOf(past)).toEqual({ [anna]: 2000, [cleo]: 8000 });
-    expect(await storedMeal(past)).toMatchObject({ status, version: 1 });
+    expect(await storedMeal(past)).toMatchObject({ status, version: 2 + after.length });
     const cooked = (await ledgerOf(home)).filter(({ mealId, reason, voidedAt }) => reason === "cooked" && mealId && !voidedAt);
     expect(new Set(cooked.map(({ mealId }) => mealId))).toEqual(new Set(status === "cooked" ? [both, divided, past] : []));
   });
@@ -490,14 +490,14 @@ describe("going back", () => {
   test("follows the goals and leftovers of now, also those of the dish that a leftover is from", async () => {
     const id = await dinner(TODAY, { servingsToCook: 4 });
     const rest = await saveMeal(home, leftover(id));
-    for (const meal of [id, rest]) await setMealStatus(home, meal, "cooked");
+    for (const meal of [id, rest]) await mark(home, meal, "cooked");
     await db.update(person).set({ goalKcal: 3000 }).where(eq(person.id, beat));
     await db.update(person).set({ goalKcal: 1000 }).where(eq(person.id, anna));
     expect(await sharesOf(id)).toEqual({ [anna]: 2500, [beat]: 2500 });
-    await setMealStatus(home, id, "planned");
+    await mark(home, id, "planned");
     expect(await sharesOf(id)).toEqual({ [anna]: 1250, [beat]: 3750 });
     await db.update(person).set({ goalKcal: 3000 }).where(eq(person.id, anna));
-    await setMealStatus(home, rest, "planned");
+    await mark(home, rest, "planned");
     expect(await sharesOf(id)).toEqual({ [anna]: 2500, [beat]: 2500 });
   });
 
@@ -505,12 +505,19 @@ describe("going back", () => {
     await check(rice, 500);
     const id = await dinner();
     await saveMeal(home, note());
-    const before = { week: await getWeek(home, TODAY), stock: await getStock(home), meal: await storedMeal(id) };
+    const everything = async () => {
+      // Whoever still has it open has not seen all that, so its version counts up.
+      const { days } = await getWeek(home, TODAY);
+      const { version: _version, ...meal } = (await storedMeal(id))!;
+      return { days: days.map((day) => ({ ...day, meals: day.meals.map((some) => ({ ...some, version: 0 })) })), stock: await getStock(home), meal };
+    };
+    const before = await everything();
     for (const status of ["cooked", "planned", "skipped", "cooked", "skipped", "planned", "cooked", "cooked", "planned", "planned"] as const) {
-      await setMealStatus(home, id, status);
+      await mark(home, id, status);
       expect(await gramsOf(home, rice), status).toBe(status === "cooked" ? 300 : 500);
     }
-    expect({ week: await getWeek(home, TODAY), stock: await getStock(home), meal: await storedMeal(id) }).toEqual(before);
+    expect(await everything()).toEqual(before);
+    expect(await storedMeal(id)).toMatchObject({ version: 9 });
     expect((await ledgerOf(home)).filter(({ mealId, voidedAt }) => mealId && !voidedAt)).toEqual([]);
   });
 
@@ -518,7 +525,7 @@ describe("going back", () => {
     const id = await dinner();
     for (const [time, status] of [["13:00", "cooked"], ["14:00", "planned"], ["15:00", "cooked"], ["16:00", "skipped"]] as const) {
       clock(TODAY, time);
-      await setMealStatus(home, id, status);
+      await mark(home, id, status);
     }
     const voided = (await ledgerOf(home)).map(({ voidedAt }) => voidedAt);
     expect(voided).toEqual(["14:00", "14:00", "16:00", "16:00"].map((time) => timeInZurich(TODAY, time)));
@@ -528,10 +535,10 @@ describe("going back", () => {
     await check(rice, 500);
     const id = await dinner();
     clock(TODAY, "13:00");
-    await setMealStatus(home, id, "cooked");
+    await mark(home, id, "cooked");
     clock(TODAY, "14:00");
     await check(rice, 320);
-    await setMealStatus(home, id, "skipped");
+    await mark(home, id, "skipped");
     expect(await gramsOf(home, rice)).toBe(320);
   });
 
@@ -540,7 +547,7 @@ describe("going back", () => {
     const id = await dinner();
     clock(TOMORROW, "08:00");
     expect([await gramsOf(home, rice), await kcalOf(TODAY, anna)]).toEqual([300, expect.closeTo(570)]);
-    await setMealStatus(home, id, "skipped");
+    await mark(home, id, "skipped");
     expect([await gramsOf(home, rice), await kcalOf(TODAY, anna)]).toEqual([500, 0]);
     clock(addDays(TODAY, 5), "08:00");
     expect(await mealOf(home, id, TODAY)).toMatchObject({ status: "skipped" });
@@ -550,12 +557,12 @@ describe("going back", () => {
   test("lets a settled meal be changed again, which is refused until then", async () => {
     await check(rice, 500);
     const id = await dinner();
-    await setMealStatus(home, id, "cooked");
-    const change = () => dinner(TODAY, { id, version: 1, servingsToCook: 4 });
+    await mark(home, id, "cooked");
+    const change = async () => dinner(TODAY, { id, version: (await storedMeal(id))!.version, servingsToCook: 4 });
     await expect(change()).rejects.toThrow(MealSettledError);
-    await setMealStatus(home, id, "planned");
+    await mark(home, id, "planned");
     await change();
-    await setMealStatus(home, id, "cooked");
+    await mark(home, id, "cooked");
     expect(await gramsOf(home, rice)).toBe(100);
   });
 
@@ -563,12 +570,12 @@ describe("going back", () => {
     await check(rice, 500);
     const id = await dinner();
     clock(TOMORROW, "08:00");
-    const change = () => dinner(TODAY, { id, version: 1, servingsToCook: 4 });
+    const change = async () => dinner(TODAY, { id, version: (await storedMeal(id))!.version, servingsToCook: 4 });
     expect(await gramsOf(home, rice)).toBe(300);
-    await setMealStatus(home, id, "planned");
+    await mark(home, id, "planned");
     expect(await mealOf(home, id, TODAY)).toMatchObject({ status: "cooked" });
     await expect(change()).rejects.toThrow(MealSettledError);
-    await setMealStatus(home, id, "planned");
+    await mark(home, id, "planned");
     await change();
     expect(await gramsOf(home, rice)).toBe(100);
   });
@@ -581,12 +588,12 @@ describe("leftovers of a dish that is skipped", () => {
     await check(rice, 500);
     const id = await withRest();
     const [eaten, planned] = [await saveMeal(home, leftover(id, TODAY)), await saveMeal(home, leftover(id))];
-    await setMealStatus(home, id, "cooked");
-    await setMealStatus(home, eaten, "cooked");
-    await expect(setMealStatus(home, id, "skipped")).rejects.toMatchObject({ count: 2 });
-    await expect(setMealStatus(home, id, "skipped")).rejects.toThrow(HasLeftoversError);
+    await mark(home, id, "cooked");
+    await mark(home, eaten, "cooked");
+    await expect(mark(home, id, "skipped")).rejects.toMatchObject({ count: 2 });
+    await expect(mark(home, id, "skipped")).rejects.toThrow(HasLeftoversError);
     expect([await storedMeal(id), await gramsOf(home, rice)]).toMatchObject([{ status: "cooked" }, 100]);
-    await setMealStatus(home, id, "skipped", { removeLeftovers: true });
+    await mark(home, id, "skipped", { removeLeftovers: true });
     expect([await storedMeal(eaten), await storedMeal(planned)]).toEqual([undefined, undefined]);
     expect([await storedMeal(id), await gramsOf(home, rice)]).toMatchObject([{ status: "skipped", snapshot: null }, 500]);
   });
@@ -595,11 +602,11 @@ describe("leftovers of a dish that is skipped", () => {
     await check(rice, 500);
     const id = await withRest();
     const rest = await saveMeal(home, leftover(id));
-    for (const status of ["cooked", "planned", "cooked"] as const) await setMealStatus(home, id, status, { removeLeftovers: true });
-    await setMealStatus(home, rest, "cooked");
+    for (const status of ["cooked", "planned", "cooked"] as const) await mark(home, id, status, { removeLeftovers: true });
+    await mark(home, rest, "cooked");
     expect((await storedMeal(rest))!.snapshot).toMatchObject({ [anna]: { missing: 0 } });
     expect(await gramsOf(home, rice)).toBe(100);
-    await setMealStatus(home, rest, "skipped");
+    await mark(home, rest, "skipped");
     expect(await gramsOf(home, rice)).toBe(100);
   });
 
@@ -608,7 +615,7 @@ describe("leftovers of a dish that is skipped", () => {
     ["the skipping", ["done", expect.any(NotEnoughLeftError)]],
   ])("cannot be planned at the same moment, %s first", async (first, expected) => {
     const id = await withRest();
-    const work = [() => setMealStatus(home, id, "skipped"), () => saveMeal(home, leftover(id))];
+    const work = [() => mark(home, id, "skipped"), () => saveMeal(home, leftover(id))];
     const results: Promise<unknown>[] = [];
     await whileLocked(sql`select 1 from planned_meal for update`, async (waiting) => {
       for (const [i, index] of (first === "the leftover" ? [1, 0] : [0, 1]).entries()) {
@@ -624,22 +631,22 @@ describe("deleting", () => {
   test("a cooked meal leaves its food eaten", async () => {
     await check(rice, 500);
     const id = await dinner();
-    await setMealStatus(home, id, "cooked");
+    await mark(home, id, "cooked");
     const before = await getStock(home);
-    await deleteMeal(home, id, { version: 1, withLeftovers: false });
+    await deleteMeal(home, id, { version: 2, withLeftovers: false });
     expect(await getStock(home)).toEqual(before);
     expect(before.get(rice)!.grams).toBe(300);
     expect((await ledgerOf(home)).map(({ mealId }) => mealId)).toEqual([null, null, null]);
     // Another meal with the same foods is not in the way of the orphans.
-    await setMealStatus(home, await dinner(), "cooked");
+    await mark(home, await dinner(), "cooked");
     expect(await gramsOf(home, rice)).toBe(100);
   });
 
   test("a meal that was skipped first has given its food back", async () => {
     await check(rice, 500);
     const id = await dinner();
-    for (const status of ["cooked", "skipped"] as const) await setMealStatus(home, id, status);
-    await deleteMeal(home, id, { version: 1, withLeftovers: false });
+    for (const status of ["cooked", "skipped"] as const) await mark(home, id, status);
+    await deleteMeal(home, id, { version: 3, withLeftovers: false });
     expect(await gramsOf(home, rice)).toBe(500);
   });
 
@@ -664,17 +671,19 @@ describe("another household", () => {
   test("cannot mark a meal, and learns nothing from trying", async () => {
     const id = await dinner();
     for (const status of ["cooked", "skipped", "planned"] as const) {
-      await expect(setMealStatus(neighbours, id, status, { removeLeftovers: true })).rejects.toThrow(NotFoundError);
+      await expect(mark(neighbours, id, status, { removeLeftovers: true })).rejects.toThrow(NotFoundError);
     }
-    await expect(setMealStatus(home, crypto.randomUUID(), "cooked")).rejects.toThrow(NotFoundError);
+    await expect(mark(home, crypto.randomUUID(), "cooked")).rejects.toThrow(NotFoundError);
     expect(await storedMeal(id)).toMatchObject({ status: "planned" });
   });
 });
 
 test("what is no status or no ID is refused", async () => {
   const id = await dinner();
-  await expect(setMealStatus(home, id, "eaten" as never)).rejects.toThrow(ZodError);
-  await expect(setMealStatus(home, "x", "cooked")).rejects.toThrow(ZodError);
-  await setMealStatus(home, id.toUpperCase(), "cooked");
+  const seen = { version: 1, removeLeftovers: false };
+  await expect(setMealStatus(home, id, "eaten" as never, seen)).rejects.toThrow(ZodError);
+  await expect(setMealStatus(home, "x", "cooked", seen)).rejects.toThrow(ZodError);
+  await expect(setMealStatus(home, id, "cooked", { ...seen, version: 0 })).rejects.toThrow(ZodError);
+  await setMealStatus(home, id.toUpperCase(), "cooked", seen);
   expect(await storedMeal(id)).toMatchObject({ status: "cooked" });
 });
