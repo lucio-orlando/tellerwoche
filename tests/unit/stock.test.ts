@@ -196,6 +196,23 @@ describe("doubt", () => {
       expect(onDay(9, ...rows).doubtful).toBe(true);
     });
 
+    test("is not brought forward by a check after the purchase", () => {
+      const [looked, purchase] = [set(350, { at: january(8) }), { ...bought, reason: "scan" as const }];
+      const stock = { grams: 350, state: null, confirmedAt: january(8), doubtful: false };
+      expect(onDay(14, checked, purchase, looked)).toEqual(stock);
+      expect(onDay(15, checked, purchase, looked)).toEqual({ ...stock, doubtful: true });
+      expect(onDay(13, checked, voided(purchase), looked)).toEqual({ ...stock, doubtful: true });
+      // A later check counts for itself, and a purchase on old stock has no trust to pass on.
+      expect(onDay(16, checked, bought, set(350, { at: january(12) })).doubtful).toBe(false);
+      expect(onDay(16, checked, buy(400, { at: january(10) }), set(350, { at: january(11) })).doubtful).toBe(true);
+    });
+
+    test("is not brought forward by a check after a purchase that set the stock", () => {
+      const ticked = set(400, { at: thursday, reason: "bought" });
+      expect(onDay(14, ticked, set(350, { at: january(8) })).doubtful).toBe(false);
+      expect(onDay(13, voided(ticked), set(350, { at: january(8) })).doubtful).toBe(true);
+    });
+
     test("is back when the purchase is undone", () => {
       const stock = { grams: 100, state: null, confirmedAt: monday, doubtful: true };
       expect(onDay(9, checked, voided(bought))).toEqual(stock);
@@ -222,6 +239,33 @@ describe("doubt", () => {
       expect(onDay(9, checked, bought, cook(600, { at: thursday }))).toMatchObject({ grams: 0, doubtful: true });
       expect(onDay(9, bought)).toMatchObject({ confirmedAt: null, doubtful: true });
     });
+  });
+});
+
+describe("a food that is known to be gone", () => {
+  const LONG_AGO = { at: daysAgo(300) };
+  const BREAD = { section: "brot", tracking: "amount" } as const;
+
+  test("is not doubted with time", () => {
+    const gone = { grams: 0, state: null, confirmedAt: daysAgo(300), doubtful: false };
+    expect(currentStock([set(0, LONG_AGO)], BREAD, NOW)).toEqual(gone);
+    expect(currentStock([set(500, LONG_AGO), cook(500, LONG_AGO)], BREAD, NOW)).toEqual(gone);
+    expect(currentStock([set(0.9, LONG_AGO)], BREAD, NOW).doubtful).toBe(false);
+    expect(currentStock([set(1, LONG_AGO)], BREAD, NOW).doubtful).toBe(true);
+    expect(currentStock([change({ state: "out", ...LONG_AGO })], MILK, NOW)).toMatchObject({ doubtful: false });
+    expect(currentStock([change({ state: "low", ...LONG_AGO })], MILK, NOW)).toMatchObject({ doubtful: true });
+  });
+
+  test("is doubted if more was used than there was, or if nobody ever checked", () => {
+    expect(currentStock([set(100, LONG_AGO), cook(101, LONG_AGO)], BREAD, NOW).doubtful).toBe(true);
+    expect(currentStock([buy(500), cook(500, { at: NOW })], BREAD, NOW)).toMatchObject({ grams: 0, doubtful: true });
+  });
+
+  test("is trusted again as soon as it is bought", () => {
+    const stock = { grams: 300, state: null, confirmedAt: daysAgo(1), doubtful: false };
+    expect(currentStock([set(0, LONG_AGO), buy(300)], BREAD, NOW)).toEqual(stock);
+    const corrected = buy(300, { reason: "check" });
+    expect(currentStock([set(0, LONG_AGO), corrected], BREAD, NOW).doubtful).toBe(true);
   });
 });
 

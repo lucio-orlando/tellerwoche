@@ -29,7 +29,10 @@ export type Stock = {
   state: StockState | null;
   /** When somebody last checked, or bought more while the stock was not doubtful. Null without any check. */
   confirmedAt: Date | null;
-  /** Whether somebody should look: never checked, confirmed too long ago, or used more than there was. */
+  /**
+   * Whether somebody should look: never checked, confirmed too long ago, or used more than there was. Stock
+   * that is known to be gone is not doubtful.
+   */
   doubtful: boolean;
 };
 
@@ -45,7 +48,8 @@ const USUALLY_DOUBTFUL_AFTER_DAYS = 14;
 /** A weekly shop lasts a week, whatever was bought. */
 const DOUBTFUL_AFTER_PURCHASE_DAYS = 8;
 
-type Confirmation = { at: Date; days: number };
+/** The last check or purchase that counts, and until when the stock is trusted because of it. */
+type Trust = { at: Date; until: number };
 
 /**
  * What is there according to all changes of one food, in any order: the last `set` and the deltas after it.
@@ -60,33 +64,42 @@ export function currentStock(
 ): Stock {
   const byAmount = tracking === "amount";
   const daysAfterCheck = DOUBTFUL_AFTER_DAYS[section] ?? USUALLY_DOUBTFUL_AFTER_DAYS;
-  const confirmedBy = ({ at, reason }: LedgerEntry): Confirmation => ({
-    at,
-    days: isPurchase(reason) ? Math.max(daysAfterCheck, DOUBTFUL_AFTER_PURCHASE_DAYS) : daysAfterCheck,
-  });
-
+  const daysAfterPurchase = Math.max(daysAfterCheck, DOUBTFUL_AFTER_PURCHASE_DAYS);
   let total = 0;
   let state: StockState | null = null;
-  let confirmed: Confirmation | null = null;
+  let trust: Trust | null = null;
+
+  const isTrusted = (at: Date): boolean => {
+    const grams = sumGrams([total]);
+    if (trust === null || grams < 0) return false;
+    // Of what is gone, nothing more can be used, however long ago somebody looked.
+    const isGone = byAmount ? grams < 1 : state === "out";
+    return isGone || at.getTime() < trust.until;
+  };
+  // A look at what was bought never ends the trust sooner than the purchase alone.
+  const trustedSince = ({ at, reason }: LedgerEntry): Trust => {
+    const days = isPurchase(reason) ? daysAfterPurchase : daysAfterCheck;
+    return { at, until: Math.max(trust?.until ?? 0, at.getTime() + days * DAY_MS) };
+  };
+
   for (const change of inOrder(changes)) {
     const grams = byAmount ? (change.grams ?? 0) : 0;
     if (change.mode === "set") {
       const isKnown = (byAmount ? change.grams : change.state) !== null;
+      trust = isKnown ? trustedSince(change) : null;
       total = grams;
       state = byAmount ? null : change.state;
-      confirmed = isKnown ? confirmedBy(change) : null;
     } else {
       // Buying more says nothing about an old rest, so only stock that was trusted until then stays so.
-      const renews = grams > 0 && isPurchase(change.reason) && isTrusted(total, confirmed, change.at);
-      if (renews) confirmed = confirmedBy(change);
+      if (grams > 0 && isPurchase(change.reason) && isTrusted(change.at)) trust = trustedSince(change);
       total += grams;
     }
   }
   return {
     grams: Math.max(0, sumGrams([total])),
     state,
-    confirmedAt: confirmed?.at ?? null,
-    doubtful: !isTrusted(total, confirmed, now),
+    confirmedAt: trust?.at ?? null,
+    doubtful: !isTrusted(now),
   };
 }
 
@@ -94,6 +107,3 @@ const inOrder = (changes: readonly LedgerEntry[]) =>
   changes.filter(({ voidedAt }) => voidedAt === null).sort((a, b) => a.at.getTime() - b.at.getTime() || a.seq - b.seq);
 
 const isPurchase = (reason: LedgerEntry["reason"]) => reason === "bought" || reason === "scan";
-
-const isTrusted = (total: number, confirmed: Confirmation | null, at: Date): boolean =>
-  confirmed !== null && at.getTime() - confirmed.at.getTime() < confirmed.days * DAY_MS && sumGrams([total]) >= 0;
