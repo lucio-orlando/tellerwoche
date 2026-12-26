@@ -9,11 +9,11 @@ import type { ErrorCode } from "@/messages";
 import { type MemberCtx, requireMember } from "@/server/ctx";
 import { LeftoverMovedError } from "@/server/dishes";
 import { ConflictError, NotFoundError } from "@/server/errors";
-import { correctMeal } from "@/server/correct-meal";
+import { correctMeal, saveNewMeal } from "@/server/correct-meal";
 import { findMeal, whatIsGone } from "@/server/meal-choices";
 import type { MealInput } from "@/server/meal-input";
 import { setMealStatus } from "@/server/meal-status";
-import { deleteMeal, saveMeal } from "@/server/plan";
+import { deleteMeal } from "@/server/plan";
 import type { MealView } from "@/server/planned-meals";
 
 /** `stored` is what somebody else has made of the meal meanwhile, or null if it is gone. */
@@ -33,29 +33,38 @@ const sentMeal = z
       return z.NEVER;
     }
   })
-  .pipe(z.looseObject({ id: z.string().optional(), version: z.number().optional(), gramsByPerson: z.record(z.string(), z.string()).optional() }));
+  .pipe(
+    z.looseObject({
+      id: z.string().optional(),
+      version: z.number().optional(),
+      // Of a new one, see `saveNewMeal`.
+      newId: z.string().optional(),
+      isAgain: z.boolean().optional(),
+      gramsByPerson: z.record(z.string(), z.string()).optional(),
+    }),
+  );
 
 export async function saveMealAction(_previous: MealState, form: FormData): Promise<MealState> {
   const ctx = await requireMember();
   return answer<MealState>(async () => {
-    const { gramsByPerson, ...meal } = sentMeal.parse(text(form, "meal"));
+    const { gramsByPerson, newId = "", isAgain = false, ...meal } = sentMeal.parse(text(form, "meal"));
     const grams = gramsByPerson && Object.fromEntries(Object.entries(gramsByPerson).map(([id, typed]) => [id, decimalNumber(typed)]));
     try {
       const input = { ...meal, gramsByPerson: grams } as unknown as MealInput & { id: string; version: number };
       // Also for a meal that is still planned: it may have been cooked since the sheet was opened.
-      await (meal.id === undefined ? saveMeal(ctx, input) : correctMeal(ctx, input));
+      await (meal.id === undefined ? saveNewMeal(ctx, input, { newId, isAgain }) : correctMeal(ctx, input));
     } catch (error) {
-      return failure(ctx, meal as unknown as MealInput, error);
+      return failure(ctx, meal as unknown as MealInput, newId, error);
     }
     refresh();
     return {};
   });
 }
 
-async function failure(ctx: MemberCtx, meal: MealInput, error: unknown): Promise<MealState> {
+async function failure(ctx: MemberCtx, meal: MealInput, newId: string, error: unknown): Promise<MealState> {
   if (error instanceof z.ZodError) return { error: inputErrorOf(error) };
   if (error instanceof ConflictError || error instanceof NotFoundError) {
-    const stored = meal.id ? await findMeal(ctx, meal.id) : undefined;
+    const stored = await findMeal(ctx, meal.id ?? newId);
     if (meal.id && !stored) return changed({ error: "mealGone", stored: null });
     if (stored && error instanceof ConflictError) return changed({ error: "mealConflict", stored });
     if (error instanceof NotFoundError) return changed({ error: await whatIsGone(ctx, meal) });
@@ -84,13 +93,20 @@ export async function deleteMealAction(_previous: MealState, form: FormData): Pr
     try {
       await deleteMeal(ctx, id, { version: Number(text(form, "version")), withLeftovers: text(form, "withLeftovers") === "yes" });
     } catch (error) {
-      if (!(error instanceof ConflictError) && !(error instanceof NotFoundError)) return changed({ error: errorCodeOf(error) });
-      const stored = await findMeal(ctx, id);
-      // Otherwise somebody else was faster, and the result is the same.
-      if (stored) return changed({ error: error instanceof LeftoverMovedError ? "leftoverMoved" : "mealChanged", stored });
+      const state = await refused(ctx, id, error);
+      // Then somebody else was faster, and the result is the same.
+      return state.error === "mealGone" ? changed({}) : state;
     }
     return changed({});
   });
+}
+
+/** Why a meal could not be deleted or marked as it was seen. */
+async function refused(ctx: MemberCtx, id: string, error: unknown): Promise<MealState> {
+  if (!(error instanceof ConflictError) && !(error instanceof NotFoundError)) return changed({ error: errorCodeOf(error) });
+  const stored = await findMeal(ctx, id);
+  if (!stored) return changed({ error: "mealGone", stored: null });
+  return changed({ error: error instanceof LeftoverMovedError ? "leftoverMoved" : "mealChanged", stored });
 }
 
 /** Cooked, skipped or only planned again. `stored` is the meal as it is then. */
@@ -100,10 +116,13 @@ export async function markMealAction(_previous: MealState, form: FormData): Prom
     const id = text(form, "id");
     const status = z.enum(MEAL_STATUSES).parse(text(form, "status"));
     try {
-      await setMealStatus(ctx, id, status, { removeLeftovers: text(form, "removeLeftovers") === "yes" });
+      const options = { version: Number(text(form, "version")), removeLeftovers: text(form, "removeLeftovers") === "yes" };
+      const version = await setMealStatus(ctx, id, status, options);
+      const stored = await findMeal(ctx, id);
+      // Somebody may have changed it again since. Then the next change ends in a conflict, instead of undoing that.
+      return changed({ stored: stored && version ? { ...stored, version } : null });
     } catch (error) {
-      return changed({ error: error instanceof NotFoundError ? "mealGone" : errorCodeOf(error) });
+      return refused(ctx, id, error);
     }
-    return changed({ stored: (await findMeal(ctx, id)) ?? null });
   });
 }

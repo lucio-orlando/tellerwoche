@@ -3,6 +3,7 @@ import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import type { Slot } from "@/domain/meal";
 import { fill, formatDate } from "@/i18n/format";
 import { messages } from "@/messages";
+import { setMealStatus } from "@/server/meal-status";
 import { saveMeal } from "@/server/plan";
 import { db } from "./db";
 import { signIn } from "./household";
@@ -136,6 +137,23 @@ test.describe("the back button of a phone", () => {
     await expect(page).toHaveURL("/rezepte");
   });
 
+  test("closes only the question above the sheet", async ({ page }) => {
+    await cook();
+    await comeFromRecipes(page);
+    await dish(page).click();
+    await press(sheet(page), t.plan.remove);
+    const question = page.getByRole("alertdialog");
+    await expect(question).toBeVisible();
+    await page.goBack();
+    await expect(question).toHaveCount(0);
+    await expect(sheet(page)).toBeVisible();
+    await page.goBack();
+    await isClosed(page);
+    await expect(page).toHaveURL(weekUrl);
+    await page.goBack();
+    await expect(page).toHaveURL("/rezepte");
+  });
+
   test("a sheet that opens again right away stays open", async ({ page }) => {
     await cook();
     await comeFromRecipes(page);
@@ -238,6 +256,39 @@ test("a meal is only deleted as it was seen", async ({ page }) => {
   expect(await db`select id from planned_meal`).toEqual([]);
 });
 
+test("a meal is only marked as it was seen", async ({ page }) => {
+  const id = await cook();
+  await page.goto(weekUrl);
+  await dish(page).click();
+  await press(sheet(page), t.plan.moreGuests);
+  await cook({ id, version: 1, recipe: "suppe" });
+  const status = group(page, t.plan.status);
+  await press(status, t.week.skipped);
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.mealChanged);
+  await expect(sheet(page).getByText(/Kürbissuppe.*Dienstag, Abendessen/)).toBeVisible();
+  // Saving does not replace it without a warning either.
+  await press(sheet(page), t.actions.save);
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.mealConflict);
+  expect(await db`select status, version, guests from planned_meal`).toEqual([{ status: "planned", version: 2, guests: 0 }]);
+  await press(sheet(page), t.plan.loadStored);
+  await press(status, t.week.skipped);
+  await isClosed(page);
+  expect(await db`select status, recipe_id from planned_meal`).toEqual([{ status: "skipped", recipe_id: recipes.suppe }]);
+});
+
+test("a meal that was deleted when somebody marks it comes back with the next save", async ({ page }) => {
+  await cook();
+  await page.goto(weekUrl);
+  await dish(page).click();
+  await db`delete from planned_meal`;
+  await press(group(page, t.plan.status), t.week.cooked);
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.mealGone);
+  await press(sheet(page), t.actions.save);
+  await isClosed(page);
+  await expect(dish(page)).toBeVisible();
+  expect(await db`select status from planned_meal`).toEqual([{ status: "planned" }]);
+});
+
 test("a meal that moves to another week can be followed there", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
@@ -296,7 +347,7 @@ test("a dish is cooked, skipped and planned again", async ({ page }) => {
   await expect(status.getByRole("button", { name: t.plan.planned })).toHaveAttribute("aria-pressed", "true");
   await press(status, t.week.cooked);
   await isClosed(page);
-  await expect(page.getByRole("status").filter({ hasText: "Gekocht: Dienstag, Abendessen" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: fill(t.plan.done.usedStock, { done: "Gekocht: Dienstag, Abendessen" }) })).toBeVisible();
   await expect(dish(page)).toContainText(t.week.cooked);
 
   // Its leftovers cannot stay without it.
@@ -331,15 +382,79 @@ test("marking a meal keeps what was changed and not saved yet", async ({ page })
   await press(group(page, t.plan.status), t.week.cooked);
   await expect(sheet(page).getByText(t.plan.settled.cooked)).toBeVisible();
   await expect(group(page, t.plan.guests)).toContainText("1");
-  // The recipe as it is now only counts if more than the day changes.
   await expect(sheet(page).getByText(t.correction.recalculated)).toBeVisible();
+  // From here on, the amount is a fact, and one guest less does not change it.
   await press(sheet(page), t.plan.fewerGuests);
-  await expect(sheet(page).getByText(t.correction.recalculated)).toHaveCount(0);
+  await expect(group(page, t.plan.cook)).toContainText("3");
   await press(sheet(page), t.plan.moreGuests);
   await press(sheet(page), t.actions.save);
   await isClosed(page);
   await expect(dish(page)).toContainText("1 Gast");
   await expect(dish(page)).toContainText(t.week.cooked);
+});
+
+for (const size of [{ width: 360, height: 640 }, { width: 1280, height: 800 }]) {
+  test(`who ate changes nothing about what was cooked, and what saving does is in view at ${size.width} pixels`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const id = await cook({ servingsToCook: 3 });
+    await setMealStatus(kitchen.ctx, id, "cooked", { version: 1, removeLeftovers: false });
+    // Since then, a serving of it has become more.
+    const [{ before }] = (await db`select sum(grams)::float as before from stock_change where meal_id = ${id}`) as unknown as [{ before: number }];
+    await db`update recipe_ingredient set quantity_min = quantity_min * 2, quantity_max = quantity_max * 2 where recipe_id = ${recipes.magronen}`;
+    await page.goto(weekUrl);
+    await dish(page).click();
+    const kcalOfAnna = async () => {
+      const text = await sheet(page).getByRole("checkbox", { name: "Anna" }).evaluate((box) => document.getElementById(box.getAttribute("aria-describedby")!)!.textContent);
+      return Number(/([\d’]+) kcal/.exec(text!)![1]!.replace("’", ""));
+    };
+    const eaten = await kcalOfAnna();
+    const effect = sheet(page).getByText(t.correction.recalculated);
+    await expect(effect).toHaveCount(0);
+    await sheet(page).getByRole("checkbox", { name: "Beat" }).uncheck();
+    await expect(group(page, t.plan.cook)).toContainText("3");
+    await expect(sheet(page).getByText(fill(t.plan.remains.other, { amount: "2" }))).toBeVisible();
+    await expect(effect).toBeInViewport({ ratio: 1 });
+    expect(await kcalOfAnna()).toBeGreaterThan(1.9 * eaten);
+    await sheet(page).getByRole("checkbox", { name: "Beat" }).check();
+    await expect(effect).toHaveCount(0);
+    expect(await kcalOfAnna()).toBe(eaten);
+    await sheet(page).getByRole("button", { name: t.plan.cookMore }).scrollIntoViewIfNeeded();
+    await press(sheet(page), t.plan.cookMore);
+    await expect(effect).toBeInViewport({ ratio: 1 });
+    await expect(sheet(page).getByRole("button", { name: t.actions.save })).toBeInViewport({ ratio: 1 });
+    await press(sheet(page), t.plan.cookLess);
+    await db`update recipe_ingredient set quantity_min = quantity_min / 2, quantity_max = quantity_max / 2 where recipe_id = ${recipes.magronen}`;
+    await sheet(page).getByRole("checkbox", { name: "Beat" }).uncheck();
+    await press(sheet(page), t.actions.save);
+    await isClosed(page);
+    await expect(dish(page)).toContainText("2 Portionen übrig");
+    expect(await db`select servings_to_cook::float as cooked from planned_meal`).toEqual([{ cooked: 3 }]);
+    expect(await db`select sum(grams)::float as before from stock_change where meal_id = ${id} and voided_at is null`).toEqual([{ before }]);
+  });
+}
+
+test("a skipped leftover can be planned again, and by whoever is first", async ({ page }) => {
+  const rest = await planRest(await cook({ servingsToCook: 4 }));
+  await page.goto(weekUrl);
+  await dish(page, "Mittwoch").click();
+  const status = group(page, t.plan.status);
+  await expect(status.getByRole("button")).toHaveText([t.plan.planned, t.week.eaten, t.week.skipped]);
+  await press(status, t.week.skipped);
+  await isClosed(page);
+  await expect(dish(page)).toContainText("2 Portionen übrig");
+  await addTo(page, "Donnerstag").click();
+  await expect(sheet(page).getByRole("heading", { name: t.plan.leftovers })).toBeVisible();
+  await press(sheet(page), /Älplermagronen.*Dienstag/);
+  await press(sheet(page), t.plan.submit);
+  await isClosed(page);
+  // Now it is gone.
+  await dish(page, "Mittwoch").click();
+  await expect(sheet(page).getByText(t.correction.countsAgain)).toBeVisible();
+  await press(status, t.week.eaten);
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.notEnoughLeft);
+  await press(sheet(page), t.actions.save);
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.notEnoughLeft);
+  expect(await db`select status from planned_meal where id = ${rest}`).toEqual([{ status: "skipped" }]);
 });
 
 test("a past meal can be corrected, also with somebody who has left", async ({ page }) => {
@@ -352,6 +467,8 @@ test("a past meal can be corrected, also with somebody who has left", async ({ p
   await expect(past).toContainText("Mia (nicht mehr im Haushalt)");
   await past.click();
   await expect(group(page, t.plan.status).getByRole("button")).toHaveText([t.week.cooked, t.week.skipped]);
+  await expect(group(page, t.plan.whoAte)).toBeVisible();
+  await expect(group(page, t.plan.cooked)).toContainText("2");
   await expect(sheet(page).getByRole("checkbox", { name: /Mia/ })).toBeChecked();
   await sheet(page).getByRole("checkbox", { name: "Beat" }).check();
   await press(sheet(page), t.actions.save);
@@ -364,6 +481,9 @@ test("a past meal can be corrected, also with somebody who has left", async ({ p
   await press(sheet(page), t.plan.laterDays);
   await sheet(page).getByRole("radio", { name: written(monday) }).check({ force: true });
   await expect(sheet(page).getByRole("checkbox", { name: /Mia/ })).toHaveCount(0);
+  await expect(group(page, t.plan.who)).toBeVisible();
+  await expect(sheet(page).getByText(`${t.correction.plannedAgain} ${t.correction.givesBack}`)).toBeVisible();
+  await expect(sheet(page).getByText(t.plan.settled.cooked)).toHaveCount(0);
   await press(sheet(page), t.actions.save);
   await isClosed(page);
   await page.goto(weekUrl);
@@ -443,6 +563,17 @@ test("whoever is signed out meanwhile comes to the login", async ({ page }) => {
   await expect(page).toHaveURL("/login");
 });
 
+test("whoever is signed out while planning comes to the login", async ({ page }) => {
+  await cook();
+  await page.goto(weekUrl);
+  await dish(page).click();
+  await press(sheet(page), t.plan.moreGuests);
+  await db`delete from session`;
+  await press(sheet(page), t.actions.save);
+  await expect(page).toHaveURL("/login");
+  await isClosed(page);
+});
+
 test("without a connection, nothing that was changed is lost", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
@@ -458,10 +589,53 @@ test("without a connection, nothing that was changed is lost", async ({ page }) 
   await expect(dish(page)).toContainText("1 Gast");
 });
 
+test("an answer that never comes keeps nobody waiting, and a new meal is there once", async ({ page }) => {
+  await page.goto(weekUrl);
+  await addTo(page, "Dienstag").click();
+  await press(sheet(page), /Älplermagronen/);
+  await press(sheet(page), t.plan.moreGuests);
+  // The server gets it, but nobody hears of that.
+  await page.route("**/*", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await route.fetch();
+  });
+  await press(sheet(page), t.plan.submit);
+  await expect(sheet(page).getByRole("button", { name: t.plan.pending })).toBeVisible();
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unavailable, { timeout: 15_000 });
+  expect(await db`select guests, version from planned_meal`).toEqual([{ guests: 1, version: 1 }]);
+  await expect(group(page, t.plan.guests)).toContainText("1");
+  await page.unroute("**/*");
+  await press(sheet(page), t.plan.moreGuests);
+  await press(sheet(page), t.plan.submit);
+  await isClosed(page);
+  await expect(dish(page)).toContainText("2 Gäste");
+  expect(await db`select guests, version from planned_meal`).toEqual([{ guests: 2, version: 2 }]);
+});
+
+test("after an answer that never came, the sheet can be closed", async ({ page }) => {
+  await cook();
+  await comeFromRecipes(page);
+  await dish(page).click();
+  await page.route("**/*", (route) => (route.request().method() === "POST" ? undefined : route.fallback()));
+  await press(group(page, t.plan.status), t.week.cooked);
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unavailable, { timeout: 15_000 });
+  await page.goBack();
+  await isClosed(page);
+  await expect(page).toHaveURL(weekUrl);
+  await page.unroute("**/*");
+  await dish(page).click();
+  await press(group(page, t.plan.status), t.week.cooked);
+  await isClosed(page);
+  await expect(dish(page)).toContainText(t.week.cooked);
+});
+
 test("a search that the database would refuse is refused before", async ({ page }) => {
   const search = (text: string) => page.request.get(`/plan/auswahl?tag=${tuesday}&suche=${text}`);
   expect((await search("suppe")).status()).toBe(200);
   expect((await search("%00")).status()).toBe(400);
+  // A page has nobody to refuse it to, so it shows everything.
+  await page.goto("/rezepte?suche=%00");
+  await expect(page.getByRole("link", { name: /Älplermagronen/ })).toBeVisible();
 });
 
 test("nothing can be planned more than a year away", async ({ page }) => {

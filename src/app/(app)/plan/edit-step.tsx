@@ -1,10 +1,9 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import type { MealStatus } from "@/domain/meal";
 import { leftoverAvailable } from "@/domain/portions";
-import { useAction } from "@/forms/use-action";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { Button } from "@/ui/button";
@@ -12,7 +11,7 @@ import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import { SheetBody, SheetFooter, SheetHeader, useSheetLock } from "@/ui/sheet";
 import { deleteMealAction, markMealAction, type MealState, saveMealAction } from "./actions";
-import { inputOf, isSamePlan, type Plan, planOf, presentPlan, type When } from "./draft";
+import { factsOf, inputOf, isSamePlan, type Plan, planOf, presentPlan, type SaveTarget, shownFigures, type When } from "./draft";
 import { LeaveLink, Remove, StatusField } from "./meal-actions";
 import { PlanFields, TextButton } from "./plan-fields";
 import type { Done } from "./planner";
@@ -24,10 +23,14 @@ type EditStepProps = {
   week: WeekData;
   /** As it was when the sheet opened. Null for a new one. */
   meal: Meal | null;
+  /** The ID under which it is saved as a new one, and whether that was tried before. */
+  fresh: Extract<SaveTarget, { newId: string }>;
   plan: Plan;
   when: When;
   onPlan: (plan: Plan) => void;
   onWhen: (when: When) => void;
+  /** Somebody has tried to save it as a new one. */
+  onSent: () => void;
   /** The meal has another status, and there are changes that are not saved yet. */
   onMarked: (meal: Meal) => void;
   /** Starts again with what somebody else has made of the meal. */
@@ -39,9 +42,14 @@ type EditStepProps = {
 
 const ACTIONS = { save: saveMealAction, remove: deleteMealAction, mark: markMealAction };
 type Act = keyof typeof ACTIONS;
+/** After that, somebody in front of a phone thinks that nothing happens any more. */
+const PATIENCE_MS = 10_000;
 
 /** When it is, who eats and how much. */
-export function EditStep({ week, meal, plan: chosen, when, onPlan, onWhen, onMarked, onLoad, onChooseAgain, onPlanRest, onDone }: EditStepProps) {
+export function EditStep({
+  week, meal, fresh, plan: chosen, when, onPlan, onWhen, onSent, onMarked, onLoad, onChooseAgain, onPlanRest, onDone,
+}: EditStepProps) {
+  const router = useRouter();
   const i18n = useI18n();
   const { t } = i18n;
   const { monday, today } = week;
@@ -50,36 +58,49 @@ export function EditStep({ week, meal, plan: chosen, when, onPlan, onWhen, onMar
   const [isWhenOpen, setIsWhenOpen] = useState(meal !== null || chosen.type === "leftover");
 
   // Whoever has left stays in a meal of the past, but never comes back into one.
-  const ate = (id: string) => when.date < today && meal?.eaters.some(({ personId }) => personId === id);
+  const isPast = when.date < today;
+  const ate = (id: string) => isPast && meal?.eaters.some(({ personId }) => personId === id);
   const people = week.people.filter(({ id, isRemoved }) => !isRemoved || ate(id));
-  const plan = presentPlan(chosen, (id) => people.some((person) => person.id === id));
+  const { plan: certain, staysCooked, isPlannedAgain } = factsOf(chosen, meal, when.date, today);
+  const plan = presentPlan(certain, (id) => people.some((person) => person.id === id));
   const isOtherPlan = meal !== null && !isSamePlan(plan, planOf(meal));
   const isUnsaved = meal === null || isOtherPlan || when.date !== meal.date || when.slot !== meal.slot;
 
-  const [doing, setDoing] = useState<Act>("save");
-  const [state, run, isBusy] = useAction<MealState>(async (previous, form) => {
-    const act = String(form.get("act")) as Act;
-    const next = await sent(() => ACTIONS[act](previous, form));
-    if (act === "save" && next.stored !== undefined) setBased(next.stored && { id: next.stored.id, version: next.stored.version });
-    if (!next.error) finish(act, String(form.get("status")) as MealStatus, next.stored);
-    return next;
-  }, {});
+  const [doing, setDoing] = useState<Act | null>(null);
+  const [state, setState] = useState<MealState>({});
+  const isBusy = doing !== null;
   const finish = (act: Act, status: MealStatus, stored: Meal | null | undefined) => {
-    if (act === "remove") return onDone({ message: fill(t.plan.done.removed, { title: meal!.title }), date: null });
+    if (act === "remove" || (act === "mark" && !stored)) return onDone({ message: fill(t.plan.done.removed, { title: meal!.title }), date: null });
     if (act === "save") {
       return onDone({ message: fill(based ? t.plan.done.saved : t.plan.done.planned, { when: whenText(when, i18n, monday) }), date: when.date });
     }
     // Changes that wait to be saved should not go with it.
-    if (isUnsaved && stored) {
-      setBased({ id: stored.id, version: stored.version });
-      return onMarked(stored);
+    if (isUnsaved) {
+      setBased({ id: stored!.id, version: stored!.version });
+      return onMarked(stored!);
     }
-    onDone({ message: fill(t.plan.done[status], { when: whenText(meal!, i18n, monday) }), date: meal!.date });
+    const done = fill(doneText(status, meal!, i18n), { when: whenText(meal!, i18n, monday) });
+    onDone({ message: stored!.usedStock ? fill(t.plan.done.usedStock, { done }) : done, date: meal!.date });
   };
-  const act = (kind: Act, fields: Record<string, string>) => {
+  // Not as an action of React: that would stay pending as long as the router waits for an answer that never comes.
+  const act = async (kind: Act, fields: Record<string, string>) => {
     if (isBusy) return;
     setDoing(kind);
-    run({ act: kind, ...fields });
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    const next = await answered(ACTIONS[kind]({}, form));
+    if (next === "leaving") return;
+    if (next === "late") {
+      // Going to where we are takes the place of what the router is waiting for, or everything else would wait too.
+      router.replace(`${location.pathname}${location.search}`, { scroll: false });
+    }
+    const answer: MealState = next === "late" ? { error: "unavailable" } : next;
+    setDoing(null);
+    setState(answer);
+    // After a conflict, the next save replaces what is there now. A meal that is gone is planned again.
+    if (answer.stored === null) setBased(null);
+    else if (kind === "save" && answer.stored) setBased({ id: answer.stored.id, version: answer.stored.version });
+    if (!answer.error) finish(kind, fields.status as MealStatus, answer.stored);
   };
   useSheetLock(isBusy);
   /** Nothing changes while the server has not answered, or it would look saved without being so. */
@@ -88,7 +109,9 @@ export function EditStep({ week, meal, plan: chosen, when, onPlan, onWhen, onMar
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    act("save", { meal: JSON.stringify(inputOf(plan, when, based)) });
+    if (isBusy) return;
+    if (!based) onSent();
+    void act("save", { meal: JSON.stringify(inputOf(plan, when, based ?? fresh)) });
   };
 
   const isWithoutServings = plan.type === "recipe" && plan.recipe.servings === null;
@@ -114,9 +137,12 @@ export function EditStep({ week, meal, plan: chosen, when, onPlan, onWhen, onMar
                 leftovers={leftovers}
                 monday={monday}
                 isPast={meal.date < today}
-                onMark={(status, { removeLeftovers }) => act("mark", { id: meal.id, status, removeLeftovers: removeLeftovers ? "yes" : "" })}
+                onMark={(status, { removeLeftovers }) =>
+                  void act("mark", { id: meal.id, version: String(meal.version), status, removeLeftovers: removeLeftovers ? "yes" : "" })
+                }
               />
-              <SettledText meal={meal} isOtherPlan={isOtherPlan} />
+              {meal.status === "skipped" && <p className="text-sm text-muted">{t.plan.settled.skipped}</p>}
+              {staysCooked && meal.usedStock && <p className="text-sm text-muted">{t.plan.settled.cooked}</p>}
             </div>
           )}
           {isWhenOpen && (
@@ -136,7 +162,14 @@ export function EditStep({ week, meal, plan: chosen, when, onPlan, onWhen, onMar
           {isOtherRecipe && leftovers.length > 0 && (
             <p className="rounded-control bg-ground px-3.5 py-2.5">{fill(t.plan.leftoversFollow, { when: occasionsText(leftovers, i18n, monday) })}</p>
           )}
-          <PlanFields plan={plan} people={people} isLocked={isWithoutServings} onChange={unlessBusy(onPlan)} />
+          <PlanFields
+            plan={plan}
+            figures={shownFigures(plan, meal, { isAsEaten: staysCooked && !isOtherPlan })}
+            people={people}
+            isPast={isPast}
+            isLocked={isWithoutServings}
+            onChange={unlessBusy(onPlan)}
+          />
           <div className="flex flex-wrap items-center gap-x-6 border-t-2 border-ground pt-2">
             {!isWhenOpen && <TextButton onClick={() => setIsWhenOpen(true)}>{t.plan.changeWhen}</TextButton>}
             {meal?.type !== "leftover" && <TextButton onClick={() => !isBusy && onChooseAgain()}>{t.plan.chooseAgain}</TextButton>}
@@ -151,7 +184,7 @@ export function EditStep({ week, meal, plan: chosen, when, onPlan, onWhen, onMar
                 leftovers={leftovers}
                 monday={monday}
                 onRemove={({ withLeftovers }) =>
-                  act("remove", { id: meal.id, version: String(meal.version), withLeftovers: withLeftovers ? "yes" : "" })
+                  void act("remove", { id: meal.id, version: String(meal.version), withLeftovers: withLeftovers ? "yes" : "" })
                 }
               />
             )}
@@ -172,6 +205,10 @@ export function EditStep({ week, meal, plan: chosen, when, onPlan, onWhen, onMar
             )}
           </div>
         )}
+        {/* Here, where it is in view while somebody changes something further up. */}
+        <p aria-live="polite" className="text-sm empty:absolute">
+          {!(state.error && state.stored !== undefined) && effectOf({ meal, plan, isOtherPlan, isPlannedAgain }, i18n)}
+        </p>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3">
           {canPlanRest && (
             <Button variant="secondary" onClick={() => !isBusy && onPlanRest(meal)}>
@@ -187,31 +224,45 @@ export function EditStep({ week, meal, plan: chosen, when, onPlan, onWhen, onMar
   );
 }
 
-/** Without a connection there is no answer, and what was typed must not be lost for that. */
-async function sent(action: () => Promise<MealState>): Promise<MealState> {
+/**
+ * What was typed must not be lost because there is no connection. An answer that comes too late is not waited
+ * for, and "leaving" is somebody who is on the way to the login.
+ */
+async function answered(sent: Promise<MealState>): Promise<MealState | "late" | "leaving"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">((resolve) => (timer = setTimeout(resolve, PATIENCE_MS, "late")));
   try {
-    return await action();
+    return await Promise.race([sent, late]);
   } catch (error) {
-    // On the way to the login.
-    unstable_rethrow(error);
+    try {
+      unstable_rethrow(error);
+    } catch {
+      return "leaving";
+    }
     return { error: "unavailable" };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-/** What a meal that is no plan any more counts for, and what changing it does. */
-function SettledText({ meal: { type, status }, isOtherPlan }: { meal: Meal; isOtherPlan: boolean }) {
-  const { t } = useI18n();
-  const texts = [
-    status === "skipped" && t.plan.settled.skipped,
-    // What a leftover needed was taken off with its dish, and nobody knows what is behind a note.
-    status === "cooked" && (type === "recipe" || type === "food") && t.plan.settled.cooked,
-    status === "cooked" && type !== "note" && isOtherPlan && t.correction.recalculated,
-  ].filter(Boolean);
-  return texts.map((text) => (
-    <p key={String(text)} aria-live="polite" className="text-sm text-muted">
-      {text}
-    </p>
-  ));
+/** What saving does besides what can be seen. */
+function effectOf(
+  { meal, plan, isOtherPlan, isPlannedAgain }: { meal: Meal | null; plan: Plan; isOtherPlan: boolean; isPlannedAgain: boolean },
+  { t }: I18n,
+): string {
+  const { correction } = t;
+  if (!meal || meal.status === "planned") return "";
+  if (meal.status === "skipped") return correction.countsAgain;
+  const givesBack = meal.usedStock && correction.givesBack;
+  if (isPlannedAgain) return [correction.plannedAgain, givesBack].filter(Boolean).join(" ");
+  if (!isOtherPlan) return "";
+  // Nobody knows what is behind a note.
+  if (plan.type === "note") return givesBack || "";
+  return plan.type === "food" ? correction.recalculatedFood : correction.recalculated;
+}
+
+function doneText(status: MealStatus, { type }: Meal, { t }: I18n): string {
+  return status === "cooked" && type !== "recipe" ? t.plan.done.eaten : t.plan.done[status];
 }
 
 function titleOf(plan: Plan, { t }: I18n): string {

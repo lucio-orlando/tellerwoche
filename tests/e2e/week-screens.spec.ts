@@ -41,7 +41,7 @@ test("the week and everything that plans a meal look right", async ({ browser })
   await planWeek(kitchen, recipes, monday);
   const [waehe] = await db`select id from planned_meal where recipe_id = ${recipes.waehe}`;
   const cooked = waehe!.id as string;
-  await setMealStatus(kitchen.ctx, cooked, "cooked");
+  await setMealStatus(kitchen.ctx, cooked, "cooked", { version: 1, removeLeftovers: false });
   await everywhere(browser, async (visit) => {
     const { page, t, check } = visit;
     await signIn(visit);
@@ -58,7 +58,8 @@ test("the week and everything that plans a meal look right", async ({ browser })
     await expect(sheet(page).getByText(fill(t.plan.nothing, { search: "Raclette bei Nina" }))).toBeVisible();
     await check("plan-nothing");
     await sheet(page).getByRole("button", { name: fill(t.plan.asNote, { search: "Raclette bei Nina" }) }).click();
-    await expect(sheet(page).getByLabel(t.plan.noteText)).toHaveValue("Raclette bei Nina");
+    // At the end of a week, the day is over, and the question is another one.
+    await expect(sheet(page).getByRole("textbox")).toHaveValue("Raclette bei Nina");
     await check("plan-note");
     await sheet(page).getByRole("button", { name: t.plan.chooseAgain }).click();
     await sheet(page).getByRole("button", { name: t.plan.food, exact: true }).click();

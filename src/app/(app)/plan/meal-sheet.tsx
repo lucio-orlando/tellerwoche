@@ -9,6 +9,7 @@ import { ChooseStep } from "./choose-step";
 import { leftoverChoiceOf, type Plan, planFood, planLeftover, planOf, type When } from "./draft";
 import { EditStep } from "./edit-step";
 import { FoodStep } from "./food-step";
+import { newId } from "./new-id";
 import type { Done, Target } from "./planner";
 import { dateOf, type Meal, type MealOf, type WeekData } from "./week-data";
 
@@ -29,6 +30,7 @@ export function MealSheet({ target, onClose, ...props }: MealSheetProps) {
 }
 
 type Step = "choose" | "food" | "edit";
+const freshMeal = () => ({ newId: newId(), isAgain: false });
 
 /** First what there will be, then who eats how much of it. A stored meal starts with the second step. */
 function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClose"> & { target: Target }) {
@@ -39,6 +41,8 @@ function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClos
   const [step, setStep] = useState<Step>(plan ? "edit" : "choose");
   // Counts what the second step was started for, so that nothing of the last time stays in it.
   const [round, setRound] = useState(0);
+  // The ID of a new meal stays the same until it is saved. Once it was sent, nobody knows whether it has arrived.
+  const [fresh, setFresh] = useState(freshMeal);
   const members = week.people.filter(({ isRemoved }) => !isRemoved);
   const title = formatDate(dateOf(when.date), locale, { weekday: "long", day: "numeric", month: "long" });
 
@@ -51,6 +55,7 @@ function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClos
     setMeal(next.meal);
     setPlan(next.plan);
     setWhen(next.when);
+    setFresh(freshMeal());
     setRound(round + 1);
   };
   const planRest = (dish: MealOf<"recipe">) => {
@@ -65,10 +70,12 @@ function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClos
         key={round}
         week={week}
         meal={meal}
+        fresh={fresh}
         plan={plan}
         when={when}
         onPlan={setPlan}
         onWhen={setWhen}
+        onSent={() => setFresh({ ...fresh, isAgain: true })}
         onMarked={setMeal}
         onLoad={(stored) => startWith({ meal: stored, plan: planOf(stored), when: { date: stored.date, slot: stored.slot } })}
         onChooseAgain={() => setStep("choose")}
