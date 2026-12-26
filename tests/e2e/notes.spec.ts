@@ -1,10 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
+import { mondayOf, todayInZurich } from "@/domain/dates";
 import { messages } from "@/messages";
 import { signIn } from "./household";
 import { fillPantry } from "./pantry";
 import { createKitchen } from "./recipes";
 import { planShopping, startList } from "./shopping";
 import { API, line } from "./shopping-page";
+import { cookbook, planWeek } from "./swiss-week";
 import { isInside, lookThrough } from "./views";
 
 test.describe.configure({ timeout: 60_000 });
@@ -107,6 +109,56 @@ for (const view of PHONES) {
     await expect(notes(page).locator("> * > *")).toHaveCount(0, { timeout: 8000 });
     await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--notes"))).toBe("0px");
     await expect(notes(page).locator("[role=alert], [role=status]")).toHaveCount(4);
+  });
+}
+
+for (const view of PHONES) {
+  test(`the offer to undo a week stands in the same column on ${view.name}, and nothing covers it`, async ({ page }) => {
+    const kitchen = await createKitchen();
+    await fillPantry(kitchen.ctx, { Milch: { is: "low" } });
+    await planWeek(kitchen, await cookbook(kitchen.ctx), mondayOf(todayInZurich()));
+    await signIn({ page, t });
+    await expect(page).toHaveURL("/");
+    await lookThrough(page, view);
+    await page.goto("/vorrat");
+    await page.route(SAID, (route) => route.abort());
+    await row(page, "Milch").getByRole("button", { name: "Leer", exact: true }).click();
+    await expect(aboutStock(page)).toBeVisible();
+    await page.getByRole("link", { name: t.navigation.week, exact: true }).click();
+    await page.getByRole("link", { name: t.week.forward }).click();
+    await page.getByRole("button", { name: t.takeOver.title }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /\d+ Mahlzeiten übernehmen/ }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // It gets the focus, and all of it can be seen although there is an older note.
+    const undo = notes(page).getByRole("button", { name: t.takeOver.undo });
+    const offer = (page: Page) => notes(page).getByRole("status").filter({ hasText: "übernommen" }).locator("> *");
+    await expect(undo).toBeFocused();
+    await expect(offer(page)).toBeInViewport({ ratio: 1 });
+    expect(await isOnTop(page, offer)).toBe(true);
+    const column = await boxOf(page, notes);
+    expect(column.height).toBeLessThanOrEqual(view.height / 2);
+    await expect(async () => {
+      const [first, second] = [await boxOf(page, offer), await boxOf(page, aboutStock)];
+      expect(second.y - first.y - first.height).toBeCloseTo(view.text * 0.12, 0);
+    }).toPass();
+    if (process.env.SCREENS) await page.screenshot({ path: `${process.env.SCREENS}/notes-offer-${view.width}-${view.text}-light.png` });
+    await isInside(page, "body");
+
+    // The last meal of the week can be scrolled out from under it.
+    const end = await page.locator("main").evaluate((main) => {
+      scrollTo(0, document.documentElement.scrollHeight);
+      return Math.max(...[...main.querySelectorAll("a, button")].map((control) => control.getBoundingClientRect().bottom));
+    });
+    expect(end).toBeLessThanOrEqual(column.y);
+
+    // What is said afterwards takes its place, above the older note.
+    await undo.click();
+    const undone = (page: Page) => notes(page).getByRole("status").filter({ hasText: t.takeOver.undone }).locator("> *");
+    await expect(undone(page)).toBeInViewport({ ratio: 1 });
+    expect(await isOnTop(page, undone)).toBe(true);
+    await expect(offer(page)).toHaveCount(0);
+    await expect(aboutStock(page)).toBeAttached();
   });
 }
 

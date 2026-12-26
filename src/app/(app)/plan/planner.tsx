@@ -71,8 +71,6 @@ export function PlannerProvider({ week, children }: { week: WeekData; children: 
   return (
     <PlannerContext value={{ open, takeOver }}>
       {children}
-      {/* So that the end of the week can be scrolled out from under the note, however large its text is. */}
-      {isUndoable && <div className="h-24" />}
       <MealSheet week={week} target={target} onClose={() => setTarget(null)} onDone={finish} />
       <TakeOverSheet week={week} open={isTakingOver} onClose={() => setIsTakingOver(false)} onDone={finishTakingOver} undoButton={undoButton} />
       <DoneNote

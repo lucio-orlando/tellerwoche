@@ -5,6 +5,7 @@ import { type Ref, useState } from "react";
 import { useTimedAction } from "@/forms/use-timed-action";
 import { useI18n } from "@/i18n/client";
 import { plural } from "@/i18n/format";
+import { NOTE } from "@/ui/notes";
 import { undoTakeOverAction, type UndoState } from "./take-over-actions";
 
 type TakenNoteProps = {
@@ -16,7 +17,7 @@ type TakenNoteProps = {
   onClose: () => void;
 };
 
-const buttonClass = "pointer-events-auto min-h-11 rounded-control outline-ground";
+const buttonClass = "min-h-11 rounded-control outline-ground";
 
 /**
  * Says how many meals were taken over, and takes them back. It stays until somebody closes it, also while they look
@@ -38,9 +39,10 @@ export function TakenNote({ mealIds, undoButton, onUndone, onClose }: TakenNoteP
     else setHasFailed(true);
   };
   return (
-    <div className="flex max-w-full animate-rise items-center rounded-control bg-ink py-1 pr-1 pl-3.5 font-medium text-ground">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-        <p className="py-2">{plural(t.takeOver.done, mealIds.length, locale)}</p>
+    <div className={`${NOTE} flex max-w-full items-center bg-ink py-1 pr-1 pl-3.5 font-medium text-ground @max-[15rem]:flex-wrap @max-[15rem]:justify-between @max-[15rem]:py-0.5 @max-[15rem]:pl-3 @max-[15rem]:text-sm`}>
+      {/* With large text, the words need the whole width, and the cross goes beside the button. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 @max-[15rem]:contents">
+        <p className="py-2 @max-[15rem]:basis-full">{plural(t.takeOver.done, mealIds.length, locale)}</p>
         <button
           ref={undoButton}
           type="button"
@@ -50,7 +52,7 @@ export function TakenNote({ mealIds, undoButton, onUndone, onClose }: TakenNoteP
         >
           {t.takeOver.undo}
         </button>
-        {hasFailed && <p className="basis-full pb-2 text-sm">{t.takeOver.undoUnconfirmed}</p>}
+        {hasFailed && <p className="order-last basis-full pb-2 text-sm">{t.takeOver.undoUnconfirmed}</p>}
       </div>
       <button type="button" aria-label={t.actions.close} onClick={onClose} className={`${buttonClass} grid min-w-11 shrink-0 place-items-center`}>
         <X className="size-5" aria-hidden="true" />
