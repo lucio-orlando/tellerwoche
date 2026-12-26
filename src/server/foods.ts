@@ -3,7 +3,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { food, foodName, foodPortion, foodPref, foodTerm } from "@/db/schema/foods";
-import { defaultTracking, type Section, SECTIONS, type Tracking, TRACKINGS } from "@/domain/food";
+import { defaultTracking, type Section, SECTIONS, type Tracking } from "@/domain/food";
 import {
   type Candidate, candidatesOf, cannedCandidatesOf, dishEndOf, inCan, mainWordsOf, MAX_WORDING_LENGTH, plainWords, searchWordsOf, termOf, withoutUmlauts, wordingOf,
 } from "@/domain/food-words";
@@ -47,7 +47,6 @@ const foodInput = z.object({ name: foodNameInput, section: z.enum(SECTIONS), per
 const prefsInput = z.object({
   displayName: foodNameInput.optional(),
   section: z.enum(SECTIONS).optional(),
-  tracking: z.enum(TRACKINGS).optional(),
   regular: z.boolean().optional(),
 });
 const portionInput = z.object({
@@ -195,11 +194,11 @@ export async function createFood(
   });
 }
 
-/** Changes only what is given, and only for this household. */
+/** Changes only what is given, and only for this household. The way of tracking is `setTracking`, as it concerns the stock. */
 export async function updateFoodPrefs(
   ctx: MemberCtx,
   foodId: string,
-  input: { displayName?: string; section?: Section; tracking?: Tracking; regular?: boolean },
+  input: { displayName?: string; section?: Section; regular?: boolean },
 ): Promise<void> {
   const change = prefsInput.parse(input);
   const id = await visibleFood(ctx, foodId);

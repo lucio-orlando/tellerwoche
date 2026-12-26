@@ -19,6 +19,7 @@ import {
   searchFoods,
   updateFoodPrefs,
 } from "@/server/foods";
+import { setTracking } from "@/server/stock";
 import { startDatabase } from "./auth-helpers";
 
 const data = foods as FoodData;
@@ -210,7 +211,8 @@ describe("searching", () => {
       per100g: { kcal: 52, protein: 0.3, fat: 0.3, carbs: 11.6 },
       ownedByHousehold: false,
     });
-    await updateFoodPrefs(home, id, { displayName: "Pausenapfel", section: "snacks", tracking: "amount", regular: true });
+    await updateFoodPrefs(home, id, { displayName: "Pausenapfel", section: "snacks", regular: true });
+    await setTracking(home, id, "amount");
     const changed = { id, name: "Pausenapfel", section: "snacks", tracking: "amount", regular: true };
     expect((await searchFoods(home, "Pausen"))[0]).toMatchObject(changed);
     expect((await searchFoods(home, "Apfel")).find((view) => view.id === id)).toMatchObject(changed);
@@ -329,7 +331,7 @@ describe("preferences", () => {
     const id = await idOf("Milch");
     const view = async () => (await searchFoods(home, "Milch")).find((one) => one.id === id)!;
     await updateFoodPrefs(home, id, { regular: true });
-    await updateFoodPrefs(home, id, { tracking: "amount" });
+    await setTracking(home, id, "amount");
     await updateFoodPrefs(home, id, {});
     expect(await view()).toMatchObject({ name: "Milch", regular: true, tracking: "amount", section: "milch_eier" });
     await updateFoodPrefs(home, id, { regular: false });
@@ -365,7 +367,8 @@ describe("seeding", () => {
   test("a new version of the source keeps IDs and everything the household decided", async () => {
     const [onion, apple] = [await idOf("Zwiebel"), await idOf("Apfel")];
     const own = await createFood(home, { name: "Riegel", section: "snacks", per100g: BAR });
-    await updateFoodPrefs(home, onion, { displayName: "Bölle", section: "sonstiges", tracking: "simple", regular: true });
+    await updateFoodPrefs(home, onion, { displayName: "Bölle", section: "sonstiges", regular: true });
+    await setTracking(home, onion, "simple");
     await savePortion(home, onion, "stueck", 70);
     await savePortion(home, onion, "bund", 150);
     await confirmFoodName(home, "Küchenzwiebel", onion);

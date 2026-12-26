@@ -27,6 +27,7 @@ import {
 } from "@/server/plan";
 import { leaveMeals } from "@/server/meal-shares";
 import { archiveRecipe, getRecipe, saveIngredient, saveRecipe } from "@/server/recipes";
+import { setTracking } from "@/server/stock";
 import { seeded } from "../unit/seeded";
 import { startDatabase, whileLocked } from "./auth-helpers";
 import { grams, line, mealOf, newDish, newHousehold, newPerson, outcome, plan, settle, sharesOf } from "./plan-helpers";
@@ -168,8 +169,10 @@ describe("the week", () => {
         const source = await plan(home, { date, recipeId, eaters: [anna, beat], servingsToCook: 4 });
         for (const input of [leftover(source, { [anna]: 100 }, date), single({ [beat]: 10 }, date), note([anna], date)]) await saveMeal(home, input);
       }
+      // Days that are over are settled first, but only once.
+      await getWeek(home, TODAY);
       expect(await countQueries(() => getWeek(home, TODAY))).toBe(few);
-      expect(few).toBeLessThanOrEqual(8);
+      expect(few).toBeLessThanOrEqual(9);
       expect((await getWeek(home, TODAY)).days.map(({ meals }) => meals.length)).toEqual([4, 4, 5, 4, 4, 4, 4]);
       expect(await countQueries(() => getPlannedLines(home, { from: TODAY, to: SUNDAY }))).toBeLessThanOrEqual(few);
     } finally {
@@ -704,7 +707,8 @@ describe("the lines for the shopping list", () => {
       grams(200, rice), line("1 Bund Dill", { foodId: chicken }), grams(5, chicken, { status: "to_taste", originalLine: "Poulet nach Belieben" }),
       line("Backpapier", { status: "ignored" }), line("etwas", { status: "unresolved", foodId: rice, uncertain: true }),
     ]);
-    await updateFoodPrefs(home, rice, { displayName: "Basmati", section: "sonstiges", tracking: "simple" });
+    await updateFoodPrefs(home, rice, { displayName: "Basmati", section: "sonstiges" });
+    await setTracking(home, rice, "simple");
     const source = await plan(home, { date: TODAY, recipeId, eaters: [anna], servingsToCook: 3 });
     const banana = await saveMeal(home, single({ [anna]: 0.1, [beat]: 0.2 }, TOMORROW));
     await saveMeal(home, leftover(source, { [anna]: 1000 }));
@@ -926,6 +930,8 @@ describe("the database itself refuses", () => {
     ["planned_meal_shares", sql`update planned_meal set leftover_share = 10001`],
     ["planned_meal_shares", sql`update planned_meal set guest_share = -1`],
     ["planned_meal_snapshot", sql`update planned_meal set snapshot = '{}'`],
+    ["planned_meal_snapshot", sql`update planned_meal set snapshot = '{}', status = 'skipped'`],
+    ["planned_meal_snapshot", sql`update planned_meal set status = 'cooked'`],
     ["planned_meal_slot", sql`update planned_meal set slot = 'brunch'`],
     ["planned_meal_status", sql`update planned_meal set status = 'eaten'`],
     ["meal_share_range", sql`update meal_share set share = 10001`],

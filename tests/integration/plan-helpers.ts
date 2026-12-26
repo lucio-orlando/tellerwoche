@@ -60,7 +60,7 @@ export async function sharesOf(mealId: string): Promise<Record<string, number | 
   return Object.fromEntries(rows.map(({ personId, share }) => [personId, share]));
 }
 
-/** As Task 14 will do it. */
+/** Settles a meal with figures that the test makes up. The app does it with `setMealStatus`. */
 export const settle = (id: string, figures: Record<string, unknown> | null, status = "cooked") =>
   db.execute(sql`
     update planned_meal set status = ${status}, snapshot = ${figures && JSON.stringify(figures)}::jsonb where id = ${id}`);
