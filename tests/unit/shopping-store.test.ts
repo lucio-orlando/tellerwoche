@@ -105,6 +105,30 @@ describe("a tick", () => {
     fake.sent[1]!.answer(applied(bought("mehr-reis", { foodId: "food of reis", grams: 500 })));
     await settle();
   });
+
+  test("is corrected twice while the answers take long, and the last word counts", async () => {
+    const more = (change: Partial<ListItem>) => itemOf("mehr-reis", { foodId: "food of reis", ...change });
+    store.enter(listOf([bought("reis"), more({ grams: 550, isExtra: true })]));
+    untick("reis");
+    tick("reis", 300);
+    untick("reis");
+    tick("reis", 500);
+    fake.sent[0]!.answer(applied(more({ grams: 750 })));
+    await settle();
+    // Each answer is about another item than the one that was tapped.
+    expect(states()).toEqual(["mehr-reis bought 500"]);
+    fake.sent[1]!.answer(applied(bought("mehr-reis", { foodId: "food of reis", grams: 300 }), itemOf("rest", { foodId: "food of reis", grams: 450, isExtra: true })));
+    await settle();
+    fake.sent[2]!.answer(applied(itemOf("rest", { foodId: "food of reis", grams: 750 })));
+    await settle();
+    expect(fake.sent.slice(1).map(({ op }) => op)).toMatchObject([
+      { itemIds: ["mehr-reis"], state: "bought", grams: 300 },
+      { itemIds: ["mehr-reis"], state: "needed" },
+      { itemIds: ["rest"], state: "bought", grams: 500 },
+    ]);
+    fake.sent[3]!.answer(applied(bought("rest", { foodId: "food of reis", grams: 500 })));
+    await settle();
+  });
 });
 
 describe("own items", () => {

@@ -131,7 +131,8 @@ export function createShoppingStore(server: ListServer) {
     // No screen shows it any more.
     if (stored !== undefined) stored = list;
     unsaved = unsaved.slice(1);
-    if (unsaved[0] && list) unsaved = [aimed(unsaved[0], list), ...unsaved.slice(1)];
+    // All of them, as somebody can have corrected an amount more than once meanwhile.
+    if (list) unsaved = unsaved.map((next) => aimed(next, list));
     publish();
   }
 
