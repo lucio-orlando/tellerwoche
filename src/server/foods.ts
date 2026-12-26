@@ -192,19 +192,21 @@ export async function forgetFoodNames(ctx: MemberCtx, names: string[], executor:
     .where(and(eq(foodName.householdId, ctx.householdId), inArray(foodName.wording, names.map(wordingOf))));
 }
 
-export async function createFood(
-  ctx: MemberCtx,
-  input: { name: string; section: Section; per100g: Macros },
-): Promise<string> {
-  const { name, section, per100g } = foodInput.parse(input);
-  return db.transaction(async (tx) => {
-    const [added] = await tx
-      .insert(food)
-      .values({ householdId: ctx.householdId, name, section, tracking: defaultTracking(section), ...per100g })
-      .returning({ id: food.id });
-    await tx.insert(foodTerm).values(ownTerms(ctx, added!.id, [name]));
-    return added!.id;
-  });
+export type NewFood = { name: string; section: Section; per100g: Macros };
+
+/** Refuses values that are missing or impossible with a `ZodError`. */
+export const readNewFood = (input: unknown): NewFood => foodInput.parse(input);
+
+/** An own food of the household. As part of a larger change, pass its transaction. */
+export async function createFood(ctx: MemberCtx, input: NewFood, tx?: Transaction): Promise<string> {
+  if (!tx) return db.transaction((own) => createFood(ctx, input, own));
+  const { name, section, per100g } = readNewFood(input);
+  const [added] = await tx
+    .insert(food)
+    .values({ householdId: ctx.householdId, name, section, tracking: defaultTracking(section), ...per100g })
+    .returning({ id: food.id });
+  await tx.insert(foodTerm).values(ownTerms(ctx, added!.id, [name]));
+  return added!.id;
 }
 
 /** Changes only what is given, and only for this household. The way of tracking is `setTracking`, as it concerns the stock. */
