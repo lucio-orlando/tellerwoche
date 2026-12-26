@@ -356,6 +356,16 @@ export const es: Messages = {
     household: "Hogar",
     security: "Seguridad",
     signedInAs: "Sesión iniciada con {email}",
+    backup: {
+      title: "Copia de seguridad",
+      today: "La última, hoy, {time}",
+      yesterday: "La última, ayer, {time}",
+      on: "La última, el {date}, {time}",
+      none: "Aún no hay ninguna",
+      unknown: "No se puede ver desde aquí. Compruébalo en el servidor.",
+      oldWarning: "Hace {days} días que no se hace ninguna copia de seguridad. Compruébalo en el servidor.",
+      noneWarning: "Aún no hay ninguna copia de seguridad. Compruébalo en el servidor.",
+    },
   },
   ai: {
     title: "IA para recetas",

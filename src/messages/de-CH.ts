@@ -370,6 +370,17 @@ export const deCH = {
     household: "Haushalt",
     security: "Sicherheit",
     signedInAs: "Angemeldet mit {email}",
+    /** For administrators. */
+    backup: {
+      title: "Backup",
+      today: "Zuletzt heute, {time}",
+      yesterday: "Zuletzt gestern, {time}",
+      on: "Zuletzt am {date}, {time}",
+      none: "Noch keines",
+      unknown: "Von hier aus nicht zu sehen. Schau auf dem Server nach.",
+      oldWarning: "Seit {days} Tagen kein Backup. Schau auf dem Server nach.",
+      noneWarning: "Noch kein Backup. Schau auf dem Server nach.",
+    },
   },
   /** For administrators. */
   ai: {

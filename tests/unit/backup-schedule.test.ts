@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isBackupDue, lastBackupTime } from "@/domain/backup-schedule";
+import { backupStatus, isBackupDue, lastBackupTime } from "@/domain/backup-schedule";
 
 test.each([
   ["in winter", "2026-12-26T01:59:59Z", "2026-12-25T02:00:00Z"],
@@ -33,4 +33,23 @@ test("a year has one backup per day", () => {
     times.add(lastBackupTime(new Date(start + hour * 60 * 60 * 1000)).getTime());
   }
   expect(times.size).toBe(366); // The first one is from before the start.
+});
+
+test.each([
+  ["made last night", "2026-12-26T02:00:05Z", { state: "recent" }],
+  ["made the night before", "2026-12-25T02:00:05Z", { state: "recent" }],
+  ["made just within two days", "2026-12-24T09:00:00Z", { state: "recent" }],
+  ["older than two days", "2026-12-24T08:59:59Z", { state: "old", days: 2 }],
+  ["made ten days ago", "2026-12-16T02:00:05Z", { state: "old", days: 10 }],
+])("a backup %s", (_name, at, expected) => {
+  const made = new Date(at);
+  expect(backupStatus({ state: "made", at: made }, new Date("2026-12-26T09:00:00Z"))).toEqual({ ...expected, at: made });
+});
+
+test("what is not known about backups never looks like a good one", () => {
+  const now = new Date("2026-12-26T09:00:00Z");
+  expect(backupStatus({ state: "none" }, now)).toEqual({ state: "none" });
+  expect(backupStatus({ state: "unknown" }, now)).toEqual({ state: "unknown" });
+  // The clock was wrong then, or is now.
+  expect(backupStatus({ state: "made", at: new Date("2026-12-26T09:00:01Z") }, now)).toEqual({ state: "unknown" });
 });

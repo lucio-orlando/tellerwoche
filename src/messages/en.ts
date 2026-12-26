@@ -356,6 +356,16 @@ export const en: Messages = {
     household: "Household",
     security: "Security",
     signedInAs: "Signed in as {email}",
+    backup: {
+      title: "Backup",
+      today: "Last one today, {time}",
+      yesterday: "Last one yesterday, {time}",
+      on: "Last one on {date}, {time}",
+      none: "None yet",
+      unknown: "Can’t be seen from here. Have a look on the server.",
+      oldWarning: "No backup for {days} days. Have a look on the server.",
+      noneWarning: "No backup yet. Have a look on the server.",
+    },
   },
   ai: {
     title: "AI for recipes",

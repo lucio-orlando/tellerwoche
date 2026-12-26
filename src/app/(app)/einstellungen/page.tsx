@@ -1,9 +1,11 @@
 import { History, KeyRound, MonitorSmartphone, ScanBarcode, ShieldCheck, Sparkles, Store, Target, User, Users, Weight } from "lucide-react";
 import type { ReactNode } from "react";
 import { z } from "zod";
+import { backupStatus } from "@/domain/backup-schedule";
 import { FOOD_SOURCE } from "@/domain/food-source";
 import { DoneMessage } from "@/forms/done-message";
 import { fill } from "@/i18n/format";
+import { readLastBackup } from "@/last-backup";
 import { getAiUsage } from "@/server/ai/usage";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
@@ -13,6 +15,7 @@ import { List, ListRow } from "@/ui/list";
 import { ListHeading } from "@/ui/list-heading";
 import { PageHeader } from "@/ui/page-header";
 import { ProductCredit } from "@/ui/product-credit";
+import { BackupRow, BackupWarning } from "./backup";
 import { SignOut } from "./sign-out";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.settings.title });
@@ -22,15 +25,18 @@ const query = z.object({ done: z.literal("twoFactorOff").optional().catch(undefi
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<unknown> }) {
   const ctx = await requireMember();
-  const { t } = await getI18n();
+  const i18n = await getI18n();
+  const { t } = i18n;
   const [twoFactor, email] = await Promise.all([getTwoFactor(ctx), getEmail(ctx)]);
   const ai = ctx.role === "admin" && (await getAiUsage(ctx));
+  const backup = ctx.role === "admin" && backupStatus(await readLastBackup(), new Date());
   const { done } = query.parse(await searchParams);
   return (
     <>
       <PageHeader title={t.settings.title} />
       <div className="grid gap-6">
         {done && <DoneMessage success={done} />}
+        {backup && <BackupWarning status={backup} i18n={i18n} />}
         <Group title={t.settings.you}>
           <ListRow href="/einstellungen/ziele" icon={Target} title={t.goals.title} />
           <ListRow href="/einstellungen/gewicht" icon={Weight} title={t.weight.title} text={t.weight.onlyYou} />
@@ -54,6 +60,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <ListRow href="/einstellungen/passwort" icon={KeyRound} title={t.password.title} />
           <ListRow href="/einstellungen/geraete" icon={MonitorSmartphone} title={t.devices.title} />
           <ListRow href="/einstellungen/aktivitaet" icon={History} title={t.activity.title} />
+          {backup && <BackupRow status={backup} i18n={i18n} />}
         </Group>
         <div className="grid gap-3">
           <p className="text-sm wrap-anywhere text-muted">{fill(t.settings.signedInAs, { email })}</p>

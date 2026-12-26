@@ -298,7 +298,7 @@ To go back to an older version after its database has been updated, check out th
 
 Every night at 03:00 Zurich time, the `backup` service writes `backup-YYYYMMDD-HHMMSS.tar.gz` with the database and all images to `backups/`. If the server was off, it catches up as soon as it runs again. A picture that is saved or deleted during those seconds may be missing or left over. After a success, backups older than 14 days are deleted, but the newest 14 always stay, whatever their age. For another folder, set `BACKUP_DIR` in `.env`; it needs the same owner.
 
-Every archive is read back completely before it counts. If a backup fails, the service tries again every hour. The app itself can only read the backup folder.
+Every archive is read back completely before it counts. If a backup fails, the service tries again every hour. The app itself can only read the backup folder, and takes nothing from it but the time of the last good backup. Administrators see it in the settings, with a warning once it is more than two days old.
 
 ```sh
 docker compose ps backup          # unhealthy: no good backup for 26 hours

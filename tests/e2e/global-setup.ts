@@ -15,6 +15,8 @@ export default async function globalSetup() {
   // For the tests, which look into the database and the files as well.
   process.env.DATABASE_URL = database.url;
   process.env.DATA_DIR = await mkdtemp(join(tmpdir(), "tellerwoche-"));
+  // Only there once a test creates it.
+  process.env.BACKUP_DIR = join(process.env.DATA_DIR, "backups");
   process.env.SERVER_LOG = join(process.env.DATA_DIR, "server.log");
   await writeFile(process.env.SERVER_LOG, "");
   const clean = async () => {
