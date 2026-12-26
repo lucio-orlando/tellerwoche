@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { answer, errorCodeOf, type FormState, text } from "@/forms/form-state";
+import { sentJson } from "@/forms/sent-json";
 import { decimalNumber } from "@/forms/typed-number";
 import { MEAL_STATUSES } from "@/domain/meal";
 import type { ErrorCode } from "@/messages";
@@ -22,27 +23,16 @@ export type MealState = FormState & { stored?: MealView | null };
 const MAX_LENGTH = 20_000;
 
 /** Reads what the sheet sends. The server checks every value of it. */
-const sentMeal = z
-  .string()
-  .max(MAX_LENGTH)
-  .transform((sent, { issues }) => {
-    try {
-      return JSON.parse(sent) as unknown;
-    } catch {
-      issues.push({ code: "custom", message: "Not JSON", input: sent });
-      return z.NEVER;
-    }
-  })
-  .pipe(
-    z.looseObject({
-      id: z.string().optional(),
-      version: z.number().optional(),
-      // Of a new one, see `saveNewMeal`.
-      newId: z.string().optional(),
-      isAgain: z.boolean().optional(),
-      gramsByPerson: z.record(z.string(), z.string()).optional(),
-    }),
-  );
+const sentMeal = sentJson(MAX_LENGTH).pipe(
+  z.looseObject({
+    id: z.string().optional(),
+    version: z.number().optional(),
+    // Of a new one, see `saveNewMeal`.
+    newId: z.string().optional(),
+    isAgain: z.boolean().optional(),
+    gramsByPerson: z.record(z.string(), z.string()).optional(),
+  }),
+);
 
 export async function saveMealAction(_previous: MealState, form: FormData): Promise<MealState> {
   const ctx = await requireMember();
