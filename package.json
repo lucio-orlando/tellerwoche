@@ -19,6 +19,7 @@
     "import:try": "esbuild scripts/try-import.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outfile=dist/try-import.mjs && node dist/try-import.mjs",
     "test:unit": "vitest run --dir tests/unit",
     "test:int": "docker compose -f compose.test.yaml up -d --wait && vitest run --dir tests/integration",
+    "test:year": "docker compose -f compose.test.yaml up -d --wait && vitest run --dir tests/year --disable-console-intercept",
     "test:e2e": "docker compose -f compose.test.yaml up -d --wait && next build && playwright test"
   },
   "dependencies": {
