@@ -120,6 +120,8 @@ export function createScanStore(server: ScanServer) {
   let isSending = false;
   let isChecking = false;
   let hasToCheckAgain = false;
+  /** The last question got no answer. */
+  let isUnanswered = false;
 
   const set = (next: readonly ScanEntry[]) => {
     entries = next;
@@ -217,8 +219,9 @@ export function createScanStore(server: ScanServer) {
     tellStock(stock);
     if (one.isUnwanted) void sendBack(opId);
     learn(entry.code!, "booked");
-    // What an earlier line says about the list may not be true any more.
-    if (entries.some(({ isOnList, booked: earlier }) => isOnList && earlier?.food.id === booked.food.id)) void check();
+    // With one more, the others have to be right as well. What an earlier line says about the list may not be true any
+    // more, and a question under way can have been answered before.
+    if (before || isChecking || entries.some(({ isOnList, booked: earlier }) => isOnList && earlier?.food.id === booked.food.id)) void check();
   }
 
   function fail(opId: string, doing: Doing, error: ScanError) {
@@ -258,12 +261,14 @@ export function createScanStore(server: ScanServer) {
       const answer = await server.takeBack(opId, found.entry.booked?.food.id ?? null);
       // Not found, somebody else was faster.
       if ("error" in answer && answer.error !== "notFound") return fail(opId, "takingBack", answer.error);
-      // A question under way can have been answered before.
-      if (isChecking) hasToCheckAgain = true;
-      const foodId = locate(opId)?.entry.booked?.food.id;
+      const entry = locate(opId)?.entry;
+      const foodId = entry?.booked?.food.id;
       if ("openFoods" in answer && foodId) learnList(foodId, answer.openFoods!);
       drop(opId);
       if ("stock" in answer) tellStock(answer.stock);
+      // The same as for one more. If all of them go, each answer says enough.
+      const hasOthers = entry?.packages.some((one) => one.opId !== opId && !one.doing);
+      if (hasOthers || isChecking) void check();
     } catch {
       fail(opId, "takingBack", "unconfirmed");
     }
@@ -287,6 +292,7 @@ export function createScanStore(server: ScanServer) {
         const opIds = booked.flatMap(({ packages }) => packages.filter((one) => one.isBooked && !one.doing).map((one) => one.opId));
         const foodIds = [...new Set(booked.map((entry) => entry.booked!.food.id))];
         const answer = await server.check(opIds, foodIds);
+        isUnanswered = "error" in answer;
         if ("error" in answer) continue;
         const isGone = ({ opId, doing }: Package) => !doing && opIds.includes(opId) && !answer.counting.includes(opId);
         const openFoods = hasToCheckAgain ? null : answer.openFoods;
@@ -371,6 +377,8 @@ export function createScanStore(server: ScanServer) {
     retryLost: () => {
       const packages = entries.toReversed().flatMap((entry) => entry.packages);
       packages.filter(({ failure }) => canPass(failure?.error)).forEach(sendAgain);
+      // One that is still under way was sent without a connection.
+      if (isUnanswered || isChecking) void check();
     },
     /**
      * Leaves it at what is there. What can be booked without anybody knowing is sent once more and then taken back,

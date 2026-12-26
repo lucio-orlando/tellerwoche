@@ -18,10 +18,12 @@ type Request =
 let store: ScanStore;
 /** What has reached the server and has no answer yet, the oldest first. */
 let requests: Request[];
+/** The same for what is only asked, which never holds up anything else. */
+let questions: Request[];
 
 beforeEach(() => {
   vi.useFakeTimers();
-  requests = [];
+  [requests, questions] = [[], []];
   const ask = <T,>(request: object) =>
     new Promise<T>((resolve) => {
       const answer = async (given: T) => {
@@ -29,7 +31,8 @@ beforeEach(() => {
         // Until the store has dealt with it.
         await vi.advanceTimersByTimeAsync(0);
       };
-      requests.push({ ...request, answer } as unknown as Request);
+      const sent = { ...request, answer } as unknown as Request;
+      (sent.kind === "check" ? questions : requests).push(sent);
     });
   store = createScanStore({
     scan: (opId, code) => ask({ kind: "scan", opId, code }),
@@ -41,7 +44,7 @@ beforeEach(() => {
 afterEach(() => void vi.useRealTimers());
 
 const next = <K extends Request["kind"]>(kind: K) => {
-  const request = requests.shift();
+  const request = (kind === "check" ? questions : requests).shift();
   expect(request?.kind).toBe(kind);
   return request as Extract<Request, { kind: K }>;
 };
@@ -519,6 +522,7 @@ describe("a package that was undone somewhere else", () => {
     store.more(id);
     const second = next("scan");
     await second.answer(booked(second.opId));
+    await next("check").answer({ counting: [id, second.opId], openFoods: [], stocks: [] });
     await scanned(OATS);
     store.add(OATS);
     await next("scan").answer(needsFood(OATS));
@@ -556,7 +560,7 @@ describe("a package that was undone somewhere else", () => {
     const id = await scanned(RICE, "ticked");
     void store.check();
     void store.check();
-    expect(requests).toHaveLength(1);
+    expect(questions).toHaveLength(1);
     const early = next("check");
     store.takeBack(id);
     await next("takeBack").answer({ openFoods: ["rice"] });
@@ -564,7 +568,7 @@ describe("a package that was undone somewhere else", () => {
     await early.answer({ counting: [id], openFoods: [], stocks: [] });
     expect(isReopened()).toBe(true);
     await next("check").answer({ counting: [], openFoods: ["rice"], stocks: [] });
-    expect(requests).toEqual([]);
+    expect(questions).toEqual([]);
     expect(isReopened()).toBe(true);
   });
 
@@ -579,7 +583,7 @@ describe("a package that was undone somewhere else", () => {
 
   test("stays as it was without an answer, and nobody is asked for nothing", async () => {
     void store.check();
-    expect(requests).toEqual([]);
+    expect(questions).toEqual([]);
     await scanned();
     void store.check();
     await next("check").answer({ error: "unconfirmed" });
@@ -591,6 +595,65 @@ describe("a package that was undone somewhere else", () => {
     expect(next("check").opIds).toEqual([]);
     await back.answer({});
     expect(lines()).toEqual([`${RICE} takenBack 0`]);
+  });
+});
+
+describe("a question about what still counts", () => {
+  const gone = { counting: [], openFoods: ["rice"], stocks: [] };
+
+  test("without an answer is asked again when the connection is back, also if it is still under way then", async () => {
+    await scanned(RICE, "ticked");
+    void store.check();
+    // The connection is back before the old question is given up.
+    store.retryLost();
+    expect(questions).toHaveLength(1);
+    await next("check").answer({ error: "unconfirmed" });
+    await next("check").answer({ error: "unconfirmed" });
+    expect(questions).toEqual([]);
+    store.retryLost();
+    await next("check").answer(gone);
+    expect(lines()).toEqual([`${RICE} takenBack 0`]);
+    store.retryLost();
+    expect(questions).toEqual([]);
+  });
+
+  test("that was answered before a new scan says nothing about the list", async () => {
+    await scanned(RICE, "ticked");
+    void store.check();
+    const early = next("check");
+    await scanned(RICE, "ticked");
+    await early.answer(gone);
+    await next("check").answer({ counting: [entry().id], openFoods: [], stocks: [] });
+    expect(lines()).toEqual([`${RICE} booked 1`, `${RICE} takenBack 0`]);
+    expect(entry(1).isOnList).toBe(false);
+    expect(questions).toEqual([]);
+  });
+
+  test("comes with the answer to one more and one less, but not with taking back all", async () => {
+    const id = await scanned(RICE, "ticked");
+    expect(questions).toEqual([]);
+    store.more(id);
+    const second = next("scan");
+    expect(questions).toEqual([]);
+    await second.answer(booked(second.opId));
+    // Somebody has undone the first one on another phone.
+    await next("check").answer({ counting: [second.opId], openFoods: [], stocks: [] });
+    expect(lines()).toEqual([`${RICE} booked 1`]);
+    store.more(id);
+    const third = next("scan");
+    await third.answer(booked(third.opId));
+    await next("check").answer({ counting: [second.opId, third.opId], openFoods: [], stocks: [] });
+    store.less(id);
+    await next("takeBack").answer({ openFoods: [] });
+    await next("check").answer({ counting: [second.opId], openFoods: [], stocks: [] });
+    store.more(id);
+    const fourth = next("scan");
+    await fourth.answer(booked(fourth.opId));
+    await next("check").answer({ counting: [second.opId, fourth.opId], openFoods: [], stocks: [] });
+    store.takeBack(id);
+    await next("takeBack").answer({ openFoods: [] });
+    await next("takeBack").answer({ openFoods: [] });
+    expect(questions).toEqual([]);
   });
 });
 

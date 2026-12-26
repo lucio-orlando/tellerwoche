@@ -2,8 +2,9 @@ import { expect, type Page, type Route, test } from "@playwright/test";
 import { plural } from "@/i18n/format";
 import { messages } from "@/messages";
 import { updateFoodPrefs } from "@/server/foods";
-import { getStock, recordChange } from "@/server/stock";
+import { getStock, recordChange, voidChange } from "@/server/stock";
 import { member } from "./app";
+import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { itemNamed, planShopping, startList } from "./shopping";
@@ -189,6 +190,36 @@ test.describe("a package that is undone somewhere else", () => {
     await page.keyboard.press("Escape");
     await openScreen(page);
     await expect(scanPage(page, t).line(NAME)).toContainText(reopened);
+  });
+
+  test("is asked about again once there is a connection", async ({ page, context }) => {
+    await go(page, "shopping");
+    await scanOne(page);
+    await go(page, "shopping");
+    await line(page, "Kürbis").click();
+    await saved(kitchen.ctx, "Kürbis", "needed");
+    await page.route("**/api/scan/now", (route) => route.abort());
+    const asked = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/api/scan/now"));
+    await openScreen(page);
+    await asked;
+    await expect(scanPage(page, t).line(NAME)).toContainText(t.scan.effects.ticked);
+    await context.setOffline(true);
+    await page.unroute("**/api/scan/now");
+    await context.setOffline(false);
+    await expect(scanPage(page, t).line(NAME)).toContainText(reopened);
+  });
+
+  test("on another phone is noticed with the next package", async ({ page }) => {
+    await go(page, "shopping");
+    await scanOne(page);
+    const [change] = await db`select id from stock_change where food_id = ${await foodNamed("Kürbis")} and reason = 'scan'`;
+    await voidChange(kitchen.ctx, change!.id);
+    const scan = scanPage(page, t);
+    await scan.button(t.scan.more, NAME).click();
+    await expect.poll(() => scansOf("Kürbis")).toEqual([800]);
+    await expect(scan.line(NAME)).toContainText("800 g");
+    await expect(scan.line(NAME)).not.toContainText("2 ×");
+    expect(await pumpkin()).toBe(800);
   });
 
   test("and then ticked by hand is not open on the list", async ({ page }) => {
