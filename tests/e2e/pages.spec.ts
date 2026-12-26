@@ -1,6 +1,7 @@
 import { hash } from "@node-rs/argon2";
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import { addDays, todayInZurich } from "@/domain/dates";
 import { messages } from "@/messages";
@@ -13,7 +14,7 @@ import { admin, member } from "./app";
 import { db } from "./db";
 import { createHousehold, signIn } from "./household";
 import { importRecipe, LEEK_PIE } from "./recipes";
-import { HIDDEN_GOALS, SECRETS } from "./server-log";
+import { HIDDEN_GOALS, secrets } from "./server-log";
 import { startList, tick, write } from "./shopping";
 
 // Asks for every page there is, as a document and as the data that Next.js loads when somebody follows a link.
@@ -21,10 +22,13 @@ import { startList, tick, write } from "./shopping";
 
 const t = messages.en;
 
-/** The names that a page reads from the query of its address. */
+/** The names that a page reads from the query of its address, or a function beside it to which it passes that on. */
 function askedBy(file: string): string[] {
-  const code = readFileSync(`src/app/${file}`, "utf8");
-  const together = [...code.matchAll(/\{([^{}]*)\} = (?:\w+\.parse\()?await searchParams/g)].flatMap(([, names]) => names!.split(","));
+  const page = readFileSync(`src/app/${file}`, "utf8");
+  const reader = /(?<![.\w])(\w+)\(await searchParams\)/.exec(page)?.[1];
+  const from = reader && new RegExp(`\\b${reader}\\b[^}]*\\} from "(\\.[^"]+)"`).exec(page)?.[1];
+  const code = page + (from ? readFileSync(`${join("src/app", dirname(file), from)}.ts`, "utf8") : "");
+  const together = [...code.matchAll(/\{([^{}]*)\} = (?:\w+\.parse\()?(?:await searchParams|params\b)/g)].flatMap(([, names]) => names!.split(","));
   const single = [...code.matchAll(/await searchParams\)+\.(\w+)/g)].map(([, name]) => name!);
   const names = [...together, ...single].flatMap((name) => /\w+/.exec(name) ?? []);
   if (code.includes("searchParams") && names.length === 0) throw new Error(`Nobody knows what ${file} reads from its address`);
@@ -41,7 +45,7 @@ const PAGES = FILES.map((file) => ({
 }));
 const inside = PAGES.filter(({ isPublic }) => !isPublic).map(({ path }) => path);
 
-type Ids = { person: string; recipe: string; food: string; list: string };
+type Ids = { person: string; recipe: string; food: string; list: string; meal: string };
 let own: Ids;
 let foreign: Ids;
 const stranger = { ...admin, email: "zoe@example.ch" };
@@ -56,13 +60,13 @@ async function furnish(ctx: MemberCtx, word: string): Promise<Ids> {
   const recipe = await importRecipe(ctx, { ...LEEK_PIE, title: `Wähe ${word}`, steps: [`Backen ${word}`] });
   const date = todayInZurich();
   await saveMeal(ctx, { type: "note", date, slot: "abendessen", text: `Auswärts ${word}`, eaters: [ctx.personId] });
-  await saveMeal(ctx, { type: "recipe", date: addDays(date, 1), slot: "abendessen", recipeId: recipe, servingsToCook: 4, guests: 0, eaters: [ctx.personId] });
+  const meal = await saveMeal(ctx, { type: "recipe", date: addDays(date, 1), slot: "abendessen", recipeId: recipe, servingsToCook: 4, guests: 0, eaters: [ctx.personId] });
   await startList(ctx, addDays(date, 2));
   await write(ctx, `Kerzen ${word}`);
   await tick(ctx, `Kerzen ${word}`);
   const list = (await getActiveList(ctx))!.id;
   await startList(ctx, addDays(date, 3));
-  return { person: ctx.personId, recipe, food, list };
+  return { person: ctx.personId, recipe, food, list, meal };
 }
 
 const memberOf = async (email: string): Promise<MemberCtx> => {
@@ -96,7 +100,7 @@ async function ask(request: APIRequestContext, address: string) {
     request.get(address, { maxRedirects: 0, headers: { "accept-language": "en", ...headers } });
   const [page, data] = [await askFor({}), await askFor({ rsc: "1" })];
   const sent = (await page.text()) + (await data.text());
-  expect(SECRETS.filter((secret) => sent.includes(secret)), address).toEqual([]);
+  expect(secrets().filter((secret) => sent.includes(secret)), address).toEqual([]);
   return { status: page.status(), location: page.headers().location, sent };
 }
 
@@ -141,14 +145,18 @@ test("no page shows anything of another household", async ({ page, browser }) =>
   expect(asking.length).toBeGreaterThan(5);
   for (const { path, asks } of asking) {
     for (const id of Object.values(foreign)) {
-      const address = `${path.replace(/\[\w+\]/, own.recipe)}?${new URLSearchParams(asks.map((name) => [name, id]))}`;
+      const address = `${path.replace(/\[\w+\]/, path.startsWith("/plan/") ? own.meal : own.recipe)}?${new URLSearchParams(asks.map((name) => [name, id]))}`;
       expectNothing(address, (await ask(page.request, address)).sent, new RegExp(WORD), foreign);
     }
   }
   // The same pages show it to those who live there.
   const theirs = await (await browser.newContext()).newPage();
   await arrive(theirs, stranger);
-  for (const path of ["/", "/einkauf", "/vorrat", "/rezepte", `/rezepte/${foreign.recipe}`, `/einkauf/frueher/${foreign.list}`]) {
+  const pages = [
+    "/", "/einkauf", "/vorrat", "/rezepte", `/rezepte/${foreign.recipe}`, `/rezepte/${foreign.recipe}/kochen`,
+    `/plan/${foreign.meal}/kochen`, `/einkauf/frueher/${foreign.list}`,
+  ];
+  for (const path of pages) {
     expect((await ask(theirs.request, path)).sent, path).toContain(WORD);
   }
   // Now that the first household has seen every page, nothing of it was kept for whoever comes next.

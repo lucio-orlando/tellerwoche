@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { env } from "@/env";
 import config from "../../next.config";
+import { secretSettings } from "./server-log";
 
 // Everybody can download what is in .next/static, also without a login.
 
@@ -25,6 +26,16 @@ test("no setting of the server is in what browsers download, neither its name no
   const files = await forBrowsers();
   expect(files.size).toBeGreaterThan(5);
   expect(findIn(files, [...names, ...values, "ANTHROPIC", "anthropic", "postgres://", "postgresql://", "sk-ant"])).toEqual([]);
+});
+
+/** Whoever sees these learns nothing that helps them. */
+const HARMLESS = ["APP_URL", "TRUSTED_PROXIES", "AI_MODEL", "AI_MONTHLY_LIMIT_USD", "AI_DAILY_REQUESTS", "DATA_DIR"];
+
+test("of every setting, somebody has said whether it is secret", () => {
+  expect(
+    Object.keys(env).filter((name) => !(name in secretSettings()) && !HARMLESS.includes(name)),
+    "Could somebody do anything with its value? Then add it to `secretSettings`, and all pages and the log are searched for it. If not, to HARMLESS",
+  ).toEqual([]);
 });
 
 test("the build is told no values for what browsers download", () => {

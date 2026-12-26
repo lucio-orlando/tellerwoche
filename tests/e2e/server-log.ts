@@ -1,7 +1,7 @@
 import type { ChildProcess } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { API_KEY } from "../claude-api";
-import { admin, AUTH_SECRET, member, NEW_PASSWORD, SETUP_TOKEN } from "./app";
+import { admin, AUTH_SECRET, AUTH_SECRET_PREVIOUS, member, NEW_PASSWORD, SETUP_TOKEN } from "./app";
 
 /** Everything that the servers of these tests have written so far. global-setup.ts says where it is, and looks into it at the end. */
 export const serverLog = () => readFileSync(process.env.SERVER_LOG!, "utf8");
@@ -15,8 +15,16 @@ export function keepLog({ stdout, stderr }: ChildProcess): void {
 /** Goals that nothing else in the log can be mistaken for. For tests about what must not get out. */
 export const HIDDEN_GOALS = { kcal: 13471, protein: 1733, fat: 911, carbs: 3557 };
 
+/**
+ * The settings that nobody may see, with what they are in these tests. The database is new in every run, and its
+ * address goes without the parameters, as a page writes the "&" between them in another way.
+ */
+export const secretSettings = () => ({
+  DATABASE_URL: process.env.DATABASE_URL!.split("?")[0]!, AUTH_SECRET, AUTH_SECRET_PREVIOUS, SETUP_TOKEN, ANTHROPIC_API_KEY: API_KEY,
+});
+
 /** What the tests type in or start the server with. */
-export const SECRETS = [admin.password, member.password, NEW_PASSWORD, SETUP_TOKEN, AUTH_SECRET, API_KEY];
+export const secrets = () => [admin.password, member.password, NEW_PASSWORD, ...Object.values(secretSettings())];
 
 /** What is new in every run, by its form. */
 const FORMS: Record<string, RegExp> = {
@@ -54,6 +62,6 @@ export const secretsIn = (log: string): string[] =>
     const texts = [text, decoded(text)];
     const found = Object.keys(FORMS).filter((what) => texts.some((one) => FORMS[what]!.test(one)));
     // Errors of JSON.parse quote the first ten characters. With fewer, "correct " would be found in any sentence.
-    if (SECRETS.some((value) => texts.some((one) => one.includes(value.slice(0, 10))))) found.push("a value that the tests use");
+    if (secrets().some((value) => texts.some((one) => one.includes(value.slice(0, 10))))) found.push("a value that the tests use");
     return found.map((what) => `${what}: ${line}`);
   });

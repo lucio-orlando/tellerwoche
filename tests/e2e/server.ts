@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { resolve } from "node:path";
-import { AUTH_SECRET, SETUP_TOKEN } from "./app";
+import { AUTH_SECRET, AUTH_SECRET_PREVIOUS, SETUP_TOKEN } from "./app";
 import { keepLog } from "./server-log";
 
 export const BUILT_APP = ".next/standalone";
@@ -22,6 +22,7 @@ export async function startServer(url: string, settings: Record<string, string> 
       APP_URL: url,
       SETUP_TOKEN,
       AUTH_SECRET,
+      AUTH_SECRET_PREVIOUS,
       HOSTNAME: hostname,
       PORT: port,
       // Never the key or the settings of whoever runs the tests.
