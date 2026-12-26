@@ -8,7 +8,7 @@ import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { itemNamed, itemsOf, monday, planShopping, startList, sunday, tick, write } from "./shopping";
-import { alert, API, bookedOf, details, group, line, openList as openListOf, place, posts, saved as savedOf, sheet } from "./shopping-page";
+import { alert, API, bookedOf, details, gets, group, line, openList as openListOf, place, posts, saved as savedOf, sheet } from "./shopping-page";
 import { foodNamed } from "./swiss-week";
 
 test.describe.configure({ timeout: 60_000 });
@@ -213,8 +213,8 @@ test.describe("with weak reception", () => {
     await expect(line(page, "Kürbis")).toBeChecked();
     await expect(line(page, "Lauch")).not.toBeChecked();
     await expect(page.getByText(texts.trouble.slow)).toHaveCount(0);
-    expect(order).toEqual(["Kürbis bought", "Lauch bought", "Lauch needed"]);
-    expect(await stateOf("Lauch")).toBe("needed");
+    await expect.poll(() => order).toEqual(["Kürbis bought", "Lauch bought", "Lauch needed"]);
+    await saved("Lauch", "needed");
   });
 
   test("a tick that the server cannot take is taken back, and says so", async ({ page }) => {
@@ -232,8 +232,9 @@ test.describe("with weak reception", () => {
   });
 
   test("a tick that no longer fits says why", async ({ page }) => {
+    // From the start, so that no reading under way brings the news.
+    await page.route(API, gets((route) => route.abort()));
     await openList(page, ["Kerzen"]);
-    await page.route(API, (route) => (route.request().method() === "GET" ? route.abort() : route.fallback()));
     await db`delete from shopping_item where text = 'Kerzen'`;
     await line(page, "Kerzen").click();
     await expect(alert(page)).toContainText(`Kerzen${texts.refusals.gone}`);
