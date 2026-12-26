@@ -10,6 +10,8 @@ export const MIN_WEIGHT = 20_000;
 export const MAX_WEIGHT = 400_000;
 /** Scales show one decimal, and so does the app. */
 export const WEIGHT_STEP = 100;
+/** Anything before is a typing error. */
+export const FIRST_DAY = "2000-01-01";
 
 const DAYS_OF_AVERAGE = 7;
 export const NEEDED_FOR_AVERAGE = 3;
