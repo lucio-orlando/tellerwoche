@@ -237,10 +237,12 @@ describe("signed out", () => {
     const before = await readRows();
     for (const [name, route] of await routes()) {
       if (name === "app/api/health/route GET") continue;
-      const request = name.endsWith("GET") ? query("suche", "linsen") : send({ grams: 1, seen: 1 }, asPerson(own));
+      // They only say that there is none.
+      const isPicture = name.startsWith("app/bilder/");
+      const request = name.endsWith("GET") ? get(`/?suche=linsen&q=linsen&tag=${tomorrow}&woche=${nextMonday}`) : send({ grams: 1, seen: 1 }, asPerson(own));
       const ask = route as (request: Request, context: object) => Promise<Response>;
-      const outcome = await new Browser().run(() => outcomeOf(() => ask(request, at(own.lentils))));
-      expect(outcome, name).toEqual({ status: expect.toBeOneOf([401, 404]), body: expect.any(String) });
+      const outcome = await new Browser().run(() => outcomeOf(() => ask(request, at(isPicture ? own.image : own.lentils))));
+      expect(outcome, name).toEqual({ status: isPicture ? 404 : 401, body: expect.any(String) });
       expect(homes.findOwn(outcome), name).toEqual([]);
     }
     expect(await readRows()).toEqual(before);
