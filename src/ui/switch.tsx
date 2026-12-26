@@ -1,14 +1,18 @@
 "use client";
 
-import { Switch as Radix } from "radix-ui";
 import { type ComponentProps, useId } from "react";
 
-type SwitchProps = Omit<ComponentProps<typeof Radix.Root>, "className" | "children" | "id"> & {
+type SwitchProps = Omit<ComponentProps<"input">, "className" | "children" | "id" | "type" | "role" | "onChange"> & {
   label: string;
   hint?: string;
+  onCheckedChange?: (checked: boolean) => void;
 };
 
-export function Switch({ label, hint, ...field }: SwitchProps) {
+/**
+ * A checkbox that looks like a switch. The one of Radix needs a style attribute, which the content policy
+ * forbids. The knob is all border, as systems with colours of their own take backgrounds away.
+ */
+export function Switch({ label, hint, onCheckedChange, ...field }: SwitchProps) {
   const id = useId();
   return (
     <div className="flex min-h-11 items-center justify-between gap-4">
@@ -22,14 +26,15 @@ export function Switch({ label, hint, ...field }: SwitchProps) {
           </p>
         )}
       </div>
-      <Radix.Root
+      <input
+        type="checkbox"
+        role="switch"
         id={id}
         aria-describedby={hint && `${id}-hint`}
-        className="relative h-8 w-13 shrink-0 rounded-full border-2 border-outline bg-ground transition-colors after:absolute after:-inset-2 disabled:pointer-events-none disabled:opacity-60 data-[state=checked]:border-enamel data-[state=checked]:bg-enamel"
+        onChange={(event) => onCheckedChange?.(event.currentTarget.checked)}
+        className="relative h-8 w-13 shrink-0 appearance-none rounded-full border-2 border-outline bg-ground transition-colors before:absolute before:top-1 before:left-1 before:size-5 before:rounded-full before:border-10 before:border-outline before:transition-transform after:absolute after:-inset-2 checked:border-enamel checked:bg-enamel checked:before:translate-x-5 checked:before:border-on-enamel disabled:pointer-events-none disabled:opacity-60"
         {...field}
-      >
-        <Radix.Thumb className="block size-5 translate-x-1 rounded-full bg-outline transition-transform data-[state=checked]:translate-x-6 data-[state=checked]:bg-on-enamel" />
-      </Radix.Root>
+      />
     </div>
   );
 }
