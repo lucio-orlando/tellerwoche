@@ -1,0 +1,73 @@
+"use client";
+
+import { useActionState } from "react";
+import { SECTIONS } from "@/domain/food";
+import { FormBody } from "@/forms/action-form";
+import { useI18n } from "@/i18n/client";
+import { Dialog } from "@/ui/dialog";
+import { SelectField } from "@/ui/select-field";
+import { TextField } from "@/ui/text-field";
+import { createFoodAction, type OwnFoodState } from "../../actions";
+import type { FoodOption } from "../../food-option";
+
+type OwnFoodDialogProps = {
+  /** What was typed so far. Without it, the dialog is closed. */
+  name?: string;
+  onClose: () => void;
+  onCreated: (food: FoodOption) => void;
+};
+
+export function OwnFoodDialog({ name, onClose, onCreated }: OwnFoodDialogProps) {
+  const { t } = useI18n();
+  const finish = (food: FoodOption) => {
+    onCreated(food);
+    onClose();
+  };
+  return (
+    <Dialog open={name !== undefined} onOpenChange={onClose} title={t.ownFood.title} text={t.ownFood.text}>
+      <OwnFoodForm name={name} onCreated={finish} />
+    </Dialog>
+  );
+}
+
+const NUTRIENTS = ["kcal", "protein", "fat", "carbs"] as const;
+
+function OwnFoodForm({ name = "", onCreated }: { name?: string; onCreated: (food: FoodOption) => void }) {
+  const { t } = useI18n();
+  const create = async (previous: OwnFoodState, form: FormData) => {
+    const state = await createFoodAction(previous, form);
+    if (state.food) onCreated(state.food);
+    return state;
+  };
+  const [state, dispatch, isPending] = useActionState(create, {});
+  return (
+    <form action={dispatch}>
+      <FormBody state={state} initial={{ name }} pending={isPending} submit={t.ownFood.submit}>
+        {(field) => (
+          <>
+            {/* The second time, somebody has read the question. */}
+            {state.error === "zeroNutrients" && <input type="hidden" name="isEmpty" value="yes" />}
+            <TextField label={t.ownFood.name} autoComplete="off" maxLength={100} {...field("name")} />
+            <SelectField
+              label={t.ownFood.section}
+              options={SECTIONS.map((value) => ({ value, label: t.sections[value] }))}
+              {...field("section")}
+            />
+            <div className="grid grid-cols-2 items-start gap-x-4 gap-y-5">
+              {NUTRIENTS.map((nutrient) => (
+                <TextField
+                  key={nutrient}
+                  label={t.goals.fields[nutrient]}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  maxLength={10}
+                  {...field(nutrient)}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </FormBody>
+    </form>
+  );
+}

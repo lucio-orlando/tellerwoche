@@ -1,0 +1,124 @@
+"use client";
+
+import { ChevronRight, CircleCheck, CircleDashed } from "lucide-react";
+import Link from "next/link";
+import { type ReactNode, useState } from "react";
+import { useI18n } from "@/i18n/client";
+import { plural } from "@/i18n/format";
+import type { IngredientView, RecipeView } from "@/server/recipes";
+import { buttonClass } from "@/ui/button";
+import { List } from "@/ui/list";
+import { Section } from "@/ui/section";
+import type { FoodOption } from "../../food-option";
+import { isOpen, lineText } from "../../line-text";
+import { AddLine } from "./add-line";
+import { LineCard } from "./line-card";
+import { ServingsForm } from "./servings-form";
+
+type ReviewProps = {
+  recipe: RecipeView;
+  /** The foods of the lines. */
+  foods: FoodOption[];
+  notice: ReactNode;
+  nutrition: ReactNode;
+};
+
+/**
+ * One line at a time, always at the same place. After an answer the next open line comes by itself,
+ * and the lists below lead to every other one.
+ */
+export function Review({ recipe, foods, notice, nutrition }: ReviewProps) {
+  const { t, locale } = useI18n();
+  const { ingredients } = recipe;
+  // The line that somebody chose or is about to save. It stays, even if another person answers it meanwhile.
+  const [chosenId, setChosenId] = useState<string>();
+  const [later, setLater] = useState<string[]>([]);
+  const [hasStarted, setHasStarted] = useState(false);
+
+  const open = ingredients.filter(isOpen);
+  const next = open.find(({ id }) => !later.includes(id)) ?? later.flatMap((id) => open.find((line) => line.id === id) ?? [])[0];
+  const current = ingredients.find(({ id }) => id === chosenId) ?? next;
+  const choose = (id?: string) => {
+    setHasStarted(true);
+    setChosenId(id);
+  };
+  const postpone = (id: string) => {
+    setLater([...later.filter((other) => other !== id), id]);
+    choose();
+  };
+  const others = (lines: IngredientView[]) => lines.filter((line) => line !== current);
+
+  return (
+    <div className="grid items-start gap-6 wide:grid-cols-2">
+      <div className="grid gap-6">
+        {recipe.servings === null && <ServingsForm recipe={recipe} />}
+        {notice}
+        {current ? (
+          <LineCard
+            // A new card for every line, so that nothing typed for one ends up in the next.
+            key={current.id}
+            recipeId={recipe.id}
+            line={current}
+            foods={foods}
+            canRename={recipe.sourceUrl === null}
+            takesFocus={hasStarted}
+            progress={open.length > 0 ? plural(t.review.open, open.length, locale) : undefined}
+            onSend={() => choose(current.id)}
+            onDone={() => choose()}
+            onLater={open.length > 1 && isOpen(current) ? () => postpone(current.id) : undefined}
+          />
+        ) : (
+          ingredients.length > 0 && (
+            <Section title={t.review.allDone} text={t.review.allDoneText} icon={CircleCheck}>
+              <Link href={`/rezepte/${recipe.id}`} className={buttonClass()}>
+                {t.review.toRecipe}
+              </Link>
+            </Section>
+          )
+        )}
+        <Section title={recipe.perServing ? t.nutrition.perServing : t.nutrition.wholeRecipe}>{nutrition}</Section>
+      </div>
+      <div className="grid gap-6">
+        <LineList title={t.review.openList} lines={others(open)} onChoose={choose} />
+        <LineList title={t.review.done} lines={others(ingredients.filter((line) => !isOpen(line)))} onChoose={choose} />
+        <AddLine recipeId={recipe.id} onAdded={choose} />
+      </div>
+    </div>
+  );
+}
+
+type LineListProps = { title: string; lines: IngredientView[]; onChoose: (id: string) => void };
+
+function LineList({ title, lines, onChoose }: LineListProps) {
+  const i18n = useI18n();
+  if (lines.length === 0) return null;
+  return (
+    <section>
+      <h2 className="mb-2 px-1 text-base">{title}</h2>
+      <List>
+        {lines.map((line) => {
+          const Icon = isOpen(line) ? CircleDashed : CircleCheck;
+          return (
+            <li key={line.id}>
+              <button
+                type="button"
+                onClick={() => onChoose(line.id)}
+                className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left -outline-offset-4 hover:bg-enamel-soft wide:px-5"
+              >
+                <Icon className={`size-5 shrink-0 ${isOpen(line) ? "text-muted" : "text-enamel"}`} aria-hidden="true" />
+                <span className="min-w-0 grow">
+                  <span className="block font-medium">{line.originalLine}</span>
+                  <span className="block text-sm text-muted">
+                    {line.uncertain && `${i18n.t.review.suggestion}: `}
+                    {lineText(line, i18n)}
+                  </span>
+                </span>
+                <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
+              </button>
+            </li>
+          );
+        })}
+      </List>
+    </section>
+  );
+}
