@@ -10,6 +10,7 @@ import { personTotal } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { getFoods, type WeighedFood } from "./foods";
 import { getRecipes, type RecipeView } from "./recipes";
+import type { Reader } from "./session";
 
 // Reads planned meals. Amounts and values are always calculated from the recipes and foods as they are
 // now, and the week and the shopping list both start from the same `LoadedMeal`.
@@ -74,9 +75,14 @@ export type LoadedMeal = {
 };
 
 /** One query for each kind of data, however many meals there are. */
-export async function loadMeals(ctx: MemberCtx, { from, to }: { from?: string; to?: string }, where?: SQL): Promise<LoadedMeal[]> {
+export async function loadMeals(
+  ctx: MemberCtx,
+  { from, to }: { from?: string; to?: string },
+  where?: SQL,
+  reader: Reader = db,
+): Promise<LoadedMeal[]> {
   const source = alias(plannedMeal, "source");
-  const rows = await db
+  const rows = await reader
     .select({
       row: plannedMeal,
       source,
@@ -102,9 +108,10 @@ export async function loadMeals(ctx: MemberCtx, { from, to }: { from?: string; t
       ),
     )
     .orderBy(asc(plannedMeal.date), asc(plannedMeal.createdAt), asc(plannedMeal.id));
-  const recipes = await getRecipes(ctx, unique(rows.map(({ row, source }) => (source ?? row).recipeId)));
+  const recipes = await getRecipes(ctx, unique(rows.map(({ row, source }) => (source ?? row).recipeId)), reader);
   const ingredients = [...recipes.values()].flatMap((found) => found.ingredients);
-  const foods = await getFoods(ctx, unique([...rows.map(({ row }) => row.foodId), ...ingredients.map(({ foodId }) => foodId)]));
+  const foodIds = unique([...rows.map(({ row }) => row.foodId), ...ingredients.map(({ foodId }) => foodId)]);
+  const foods = await getFoods(ctx, foodIds, reader);
   return rows
     .map(({ row, source, eaters, taken, leftovers }) => {
       const cooked = source ?? row;

@@ -14,7 +14,7 @@ import { tidyLines } from "./import/html";
 import { INGREDIENTS, MAX_TITLE, STEPS } from "./import/json-ld";
 import { oneLine, versioned } from "./input";
 import { rememberFood } from "./recipe-memory";
-import type { Transaction } from "./session";
+import type { Reader, Transaction } from "./session";
 
 export type IngredientStatus = (typeof INGREDIENT_STATUSES)[number];
 
@@ -114,8 +114,8 @@ export async function getRecipe(ctx: MemberCtx, id: string): Promise<RecipeView>
 }
 
 /** Several at once, by ID, also archived ones. Those that the household does not have are left out. */
-export async function getRecipes(ctx: MemberCtx, ids: string[]): Promise<Map<string, RecipeView>> {
-  return new Map((await loadRecipes(ctx, inArray(recipe.id, ids))).map((view) => [view.id, view]));
+export async function getRecipes(ctx: MemberCtx, ids: string[], reader?: Reader): Promise<Map<string, RecipeView>> {
+  return new Map((await loadRecipes(ctx, inArray(recipe.id, ids), reader)).map((view) => [view.id, view]));
 }
 
 /** The recipes on offer, newest first. Every word of the search has to be in the title. */
@@ -316,21 +316,21 @@ const columnsOf = <T extends { quantity: Quantity }>({ quantity, ...line }: T) =
 });
 
 /** Everything is calculated from what is stored now, so new weights and foods count at once. */
-async function loadRecipes(ctx: MemberCtx, where: SQL | undefined): Promise<RecipeView[]> {
-  const recipes = await db
+async function loadRecipes(ctx: MemberCtx, where: SQL | undefined, reader: Reader = db): Promise<RecipeView[]> {
+  const recipes = await reader
     .select()
     .from(recipe)
     .where(and(eq(recipe.householdId, ctx.householdId), where))
     .orderBy(desc(recipe.createdAt), recipe.id);
   if (recipes.length === 0) return [];
-  const rows = await db
+  const rows = await reader
     .select()
     .from(recipeIngredient)
     .where(
       and(eq(recipeIngredient.householdId, ctx.householdId), inArray(recipeIngredient.recipeId, recipes.map(({ id }) => id))),
     )
     .orderBy(asc(recipeIngredient.position), asc(recipeIngredient.id));
-  const foods = await getFoods(ctx, [...new Set(rows.flatMap(({ foodId }) => foodId ?? []))]);
+  const foods = await getFoods(ctx, [...new Set(rows.flatMap(({ foodId }) => foodId ?? []))], reader);
   const rowsOf = Map.groupBy(rows, ({ recipeId }) => recipeId);
   return recipes.map(({ householdId: _own, archivedAt, createdAt: _date, ...fields }) => {
     const lines = (rowsOf.get(fields.id) ?? []).map((row) => ({ row, food: foods.get(row.foodId ?? "") }));

@@ -15,6 +15,7 @@ import { nameInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { NotFoundError } from "./errors";
 import { idInput } from "./ids";
+import type { Reader } from "./session";
 
 /** A food as one household sees it, with its own name and settings. */
 export type FoodView = {
@@ -227,15 +228,15 @@ export async function getPortions(ctx: MemberCtx, foodId: string): Promise<Porti
 export type WeighedFood = FoodView & Weighable;
 
 /** The foods with these IDs that the household can see, by ID. */
-export async function getFoods(ctx: MemberCtx, ids: string[]): Promise<Map<string, WeighedFood>> {
+export async function getFoods(ctx: MemberCtx, ids: string[], reader: Reader = db): Promise<Map<string, WeighedFood>> {
   if (ids.length === 0) return new Map();
   const [foods, portions] = await Promise.all([
-    db
+    reader
       .select({ ...viewFields, sourceId: food.sourceId })
       .from(food)
       .leftJoin(foodPref, isPrefOf(ctx))
       .where(and(inArray(food.id, ids), visibleTo(ctx, food.householdId))),
-    portionsOf(ctx, ids),
+    portionsOf(ctx, ids, reader),
   ]);
   return new Map(
     foods.map(({ sourceId, ...view }) => [
@@ -245,8 +246,8 @@ export async function getFoods(ctx: MemberCtx, ids: string[]): Promise<Map<strin
   );
 }
 
-async function portionsOf(ctx: MemberCtx, foodIds: string[]): Promise<Map<string, Portion[]>> {
-  const rows = await db
+async function portionsOf(ctx: MemberCtx, foodIds: string[], reader: Reader = db): Promise<Map<string, Portion[]>> {
+  const rows = await reader
     .select({ foodId: foodPortion.foodId, unit: foodPortion.unit, grams: foodPortion.grams })
     .from(foodPortion)
     .where(and(inArray(foodPortion.foodId, foodIds), visibleTo(ctx, foodPortion.householdId)))
@@ -302,7 +303,8 @@ const viewFields = {
   ownedByHousehold: sql<boolean>`${food.householdId} is not null`,
 };
 const isPrefOf = (ctx: MemberCtx) => and(eq(foodPref.foodId, food.id), eq(foodPref.householdId, ctx.householdId));
-const foodViews = (ctx: MemberCtx) => db.select(viewFields).from(food).leftJoin(foodPref, isPrefOf(ctx));
+const foodViews = (ctx: MemberCtx, reader: Reader = db) =>
+  reader.select(viewFields).from(food).leftJoin(foodPref, isPrefOf(ctx));
 
 function ownTerms(ctx: MemberCtx, foodId: string, names: string[]): (typeof foodTerm.$inferInsert)[] {
   // A name made only of words such as "roh" has no term, but can still be typed.

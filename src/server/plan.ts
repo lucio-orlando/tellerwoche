@@ -16,7 +16,7 @@ import { dayWithin, type Meal, type MealInput, mealInput } from "./meal-input";
 import { type Eater, lockEaters, raiseVersions, splitAutomatic } from "./meal-shares";
 import { listEveryone, type PersonView } from "./people";
 import { figuresOf, linesOf, loadMeals, type MealRow, type MealView, viewOf } from "./planned-meals";
-import type { Transaction } from "./session";
+import type { Reader, Transaction } from "./session";
 
 export { HasLeftoversError, LeftoverTooEarlyError, NoServingsError, NotEnoughLeftError, RecipeArchivedError } from "./dishes";
 
@@ -223,7 +223,11 @@ export async function getWeek(ctx: MemberCtx, day: string): Promise<WeekView> {
  * The food for all meals that are still planned on these days, for the shopping list and the stock. Both
  * ends count, and one that is left out is open. Leftovers and notes need no food.
  */
-export async function getPlannedLines(ctx: MemberCtx, range: { from?: string; to?: string }): Promise<PlannedLine[]> {
-  const meals = await loadMeals(ctx, range, eq(plannedMeal.status, "planned"));
+export async function getPlannedLines(
+  ctx: MemberCtx,
+  range: { from?: string; to?: string },
+  reader?: Reader,
+): Promise<PlannedLine[]> {
+  const meals = await loadMeals(ctx, range, eq(plannedMeal.status, "planned"), reader);
   return meals.flatMap(linesOf);
 }
