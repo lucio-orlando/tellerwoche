@@ -12,6 +12,8 @@ Say what an attacker can do, how to reproduce it and which commit you tried. Do 
 
 This is a household project that one person maintains in their spare time, so there is no promised response time and no reward.
 
+If somebody got into your own installation, start with [After a break-in](README.md#after-a-break-in).
+
 ## Scope
 
 In scope is everything in this repository: the app, its container setup and its backup and restore scripts. Most relevant are ways to

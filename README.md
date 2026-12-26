@@ -37,7 +37,7 @@ This is the guide for whoever runs the server.
 
    `app`, `db` and `backup` should become healthy. A service called `prepare` runs before the app: it creates the tables, loads the foods and ends.
 
-5. Open `/setup` at your address, enter the value of `SETUP_TOKEN` as the setup code, and create the first administrator. The page closes for good afterwards. Turn on two-factor sign-in under Settings, then invite the others under Settings → People.
+5. Open `/setup` at your address, enter the value of `SETUP_TOKEN` as the setup code, and create the first administrator. The page closes for good afterwards, and you can delete the line with `SETUP_TOKEN` from `.env`. Turn on two-factor sign-in under Settings, then invite the others under Settings → People.
 
 6. Save a copy of `.env` in your password manager. Backups do not contain it, and without `AUTH_SECRET` nobody with two-factor sign-in gets in after a restore.
 
@@ -229,7 +229,7 @@ Without AI, you sort the ingredients of imported recipes by hand; everything els
 | `AI_MONTHLY_LIMIT_USD` | 2 | For everybody together. Can only be lowered, down to what one request can cost: 0.018 for Haiku, 0.36 for Sonnet, 0.72 for Opus |
 | `AI_DAILY_REQUESTS` | 30 | Per person. Can only be lowered |
 
-After changing `.env`, run `docker compose up -d`. A restart is not enough, because containers keep the settings they were created with. If a value is not allowed, the app does not start, and `docker compose logs prepare` says which one and why.
+After changing `.env`, run `docker compose up -d`. A restart is not enough, because containers keep the settings they were created with. If a value is not allowed, the app does not start, and `docker compose logs app` says which one and why.
 
 Before each request, the app reserves the most it can cost, and corrects this to the real cost afterwards. If the result stays unknown, the highest cost remains counted. When a limit is reached, imports go on without AI. Administrators see the cost of the month under Settings → AI for recipes.
 
@@ -257,7 +257,7 @@ So set up both in the [Claude Console](https://platform.claude.com), as an admin
 
 With a fixed public IP address, you can also allow only your own addresses, under [Security](https://platform.claude.com/settings/security) → *IP allowlist* (beta). The list applies to the whole organization, and to people who use the Console as well. Keep *Allow admins to access this settings page from any IP address* on, or you can lock yourself out.
 
-**After a break-in, or if the key may have leaked, first delete it** under [API keys](https://platform.claude.com/keys/api-keys). Until then, whoever has it can spend up to the limit of the workspace, about USD 5, again every month. Clean up the server before you create a new key.
+**After a break-in, or if the key may have leaked, first delete it** under [API keys](https://platform.claude.com/keys/api-keys). Until then, whoever has it can spend up to the limit of the workspace, about USD 5, again every month. Clean up the server before you create a new key, see [After a break-in](#after-a-break-in).
 
 ### If the AI does not answer
 
@@ -282,23 +282,39 @@ docker compose up -d --build
 
 If the update changes the database, `prepare` makes a backup first. Without a good backup, nothing is changed and the app does not start; `docker compose logs prepare` has the reason. The same happens if the change itself fails: the database stays as it was. A restart does not get around this: the app checks before each start that its database is up to date.
 
-From time to time, also get security updates for the parts underneath:
-
-```sh
-docker compose pull --ignore-buildable
-docker compose build --pull
-docker compose up -d
-```
+This also brings the security updates for the parts underneath. The images of Node.js, PostgreSQL and Caddy are fixed by their digest, so that nobody can exchange them unnoticed, and Dependabot proposes the new digests every week. In a copy of your own without Dependabot, renew them yourself: `docker buildx imagetools inspect postgres:17` shows the current one at the top. Replace it in `compose.yaml` and `compose.test.yaml`, do the same for `caddy:2`, and for `node:24-trixie-slim` in the `Dockerfile`.
 
 Every update leaves the previous image behind, about 500 MB. `docker image prune` removes images that nothing uses any more, also those of other projects.
 
 To go back to an older version after its database has been updated, check out that version, run `docker compose build`, and [restore](#restoring) the backup made just before the update.
 
+### Older installations: fewer rights for the app
+
+In installations from before 27 December 2026, the app uses a database user who may do everything, even run programs in the container of the database. This says `on` there, and `off` in newer ones:
+
+```sh
+docker compose exec db psql -U meal -Atc "show is_superuser"
+```
+
+Everything keeps working after an update, but only a new database gets the user with fewer rights. To change over, update as above, and then move the data with a backup. This takes a few minutes, and afterwards everyone has to sign in again:
+
+```sh
+docker compose stop app
+docker compose exec backup scripts/backup.sh        # ends with the name of the backup, for below
+sudo cp backups/backup-20270115-201500.tar.gz ..    # a second copy, as the next step deletes the database
+docker compose down
+docker volume rm tellerwoche_db
+docker compose run --rm restore backup-20270115-201500.tar.gz
+docker compose up -d
+```
+
+If the backup reports an error, stop there: nothing has been deleted yet, and `docker compose up -d` starts the app again. If only the restore fails, solve the problem it names and repeat it; the data is in the backup.
+
 ## Backups
 
 Every night at 03:00 Zurich time, the `backup` service writes `backup-YYYYMMDD-HHMMSS.tar.gz` with the database and all images to `backups/`. If the server was off, it catches up as soon as it runs again. A picture that is saved or deleted during those seconds may be missing or left over. After a success, backups older than 14 days are deleted, but the newest 14 always stay, whatever their age. For another folder, set `BACKUP_DIR` in `.env`; it needs the same owner.
 
-Every archive is read back completely before it counts. If a backup fails, the service tries again every hour. The app itself can only read the backup folder, and takes nothing from it but the time of the last good backup. Administrators see it in the settings, with a warning once it is more than two days old.
+Every archive is read back completely before it counts. If a backup fails, the service tries again every hour. The app itself does not see the backups. The service only tells it the time of the last good one, at most a minute later. Administrators see it in the settings, with a warning once it is more than two days old.
 
 ```sh
 docker compose ps backup          # unhealthy: no good backup for 26 hours
@@ -336,7 +352,7 @@ The archive is checked and the data prepared on the side first. If anything goes
 
 **Accounts go back in time as well.** The passwords from the time of the backup are valid again, and so are recovery codes used since then and accounts removed since then. Two-factor sign-in is on or off as it was. Weight entries deleted since then are back too. Open Settings → People afterwards, remove accounts that should be gone, and ask everyone to renew what they have changed since, above all a password that somebody else had learned.
 
-If the current data might still be needed, make a backup of it first. Restore only backups you made yourself: the database part of a foreign file could run commands on your database server.
+If the current data might still be needed, make a backup of it first. Restore only backups you made yourself: a foreign file brings its own accounts, and its database part can contain commands that run in your database.
 
 On a new server:
 
@@ -346,7 +362,62 @@ On a new server:
 
 If `AUTH_SECRET` is lost, people with two-factor sign-in cannot get in. Help the first administrator with `--disable-two-factor`, as described next.
 
-`scripts/test-restore.sh` proves on your machine that backup and restore work. It uses an installation of its own, which it removes again, and ends with `restore ok`.
+`scripts/test-restore.sh` proves on your machine that backup and restore work, and that the database user of the app can neither run programs nor read files on the database server. It uses an installation of its own, which it removes again, and ends with `restore ok`.
+
+## After a break-in
+
+Somebody was in the app, or you suspect it. Take these steps in this order.
+
+If only one person's password became known, and that person is no administrator, it is enough that they change it under Settings → Password. This signs out their other devices.
+
+**If somebody may have controlled the server itself,** and not only the app, nothing on it can be trusted any more. Do steps 1 to 3, set the server up from scratch, and go on with step 4 there, with a new copy of this repository. For the backup, prefer a [copy on another device](#copies-on-another-device), which nobody on the server could change. No volume has to be deleted there.
+
+1. **Stop the app, and keep what is there.** From now on, nobody gets in. The copy keeps old backups from being cleaned up, and the new backup holds the state of today, with its traces:
+
+   ```sh
+   docker compose stop app
+   sudo cp -a backups ../tellerwoche-backups
+   docker compose exec backup scripts/backup.sh
+   docker compose logs --timestamps > ../tellerwoche-logs.txt
+   ```
+
+2. **Delete the API key** in the Claude Console, if you use AI, under [API keys](https://platform.claude.com/keys/api-keys). Until then, whoever has it can spend up to the limit of the workspace.
+
+3. **Find out when it began.** This lists what happened around the accounts in the last 90 days. Look for sign-ins, links and administrators that nobody can explain. Whoever got into the app itself could also change this list.
+
+   ```sh
+   docker compose exec db psql -U meal -P pager=off -c "select e.created_at, e.type, p.name, e.address
+     from security_event e left join person p on p.id = e.person_id order by e.created_at"
+   ```
+
+4. **Replace the secrets in `.env`.** Create new values for `AUTH_SECRET` and `POSTGRES_PASSWORD` with `openssl rand -hex 32`. Leave `AUTH_SECRET_PREVIOUS` and `ANTHROPIC_API_KEY` empty, and delete the line with `SETUP_TOKEN`.
+
+   The new `AUTH_SECRET` signs everyone out on all devices. It also makes all authenticator apps and recovery codes useless, so nobody with two-factor sign-in gets in before step 6. With the old value in `AUTH_SECRET_PREVIOUS`, stolen sessions would go on working. It does not change passwords, nor does it end open invitations and password links. The next step does both.
+
+5. **Start with an empty database, and restore a backup into it.** The new database takes the new password. Choose the last backup from before the break-in. If you do not know when that was, take the one from step 1: nothing is lost then, but whatever the intruder changed is still there. The last command makes all old passwords useless: whoever tries one is only told that it did not work.
+
+   ```sh
+   git pull
+   docker compose build
+   docker compose down
+   docker volume rm tellerwoche_db tellerwoche_data
+   docker compose run --rm restore                                # lists the backups
+   docker compose run --rm restore backup-20270115-030000.tar.gz
+   docker compose exec db psql -U meal -c "update \"user\" set password_hash = 'none'"
+   ```
+
+6. **Give everyone a new password and a new second factor.** Start the app, and create a link for yourself:
+
+   ```sh
+   docker compose up -d
+   docker compose exec app node reset-admin.mjs anna@example.ch --disable-two-factor
+   ```
+
+   Open it, set a password, sign in and turn on two-factor sign-in again. Then go through Settings → People. Remove accounts that nobody knows, and admin rights that somebody should not have. For everyone else, turn off two-factor sign-in if it is on, and create a link for a new password. Whoever used the old password elsewhere has to change it there too.
+
+7. **Keep an eye on it.** Look at Settings → Activity again in the next days. Create a new [API key](#limit-and-key-at-anthropic) only now, and save the new `.env` in your password manager. Delete the copies from step 1 once you no longer need them, as they contain everything.
+
+Nothing can be called back that somebody has read: names, emails, goals, weights, plans and password hashes, also from every backup they could reach. The app itself cannot open the backups, so somebody who was only in there has seen the current data, and not what was deleted before. In an installation from before 27 December 2026 that has not been updated since, it can.
 
 ## Development
 
