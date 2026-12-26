@@ -43,6 +43,7 @@ for (const view of PHONES) {
     await page.goto("/einkauf");
     const picture = async (name: string) => {
       if (!process.env.SCREENS) return;
+      for (const note of await notes(page).locator("> * > *").all()) await expect(note).toHaveCSS("opacity", "1");
       for (const colorScheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme });
         await page.screenshot({ path: `${process.env.SCREENS}/notes-${name}-${view.width}-${view.text}-${colorScheme}.png` });
@@ -54,7 +55,8 @@ for (const view of PHONES) {
     await expect(aboutList(page)).toBeVisible();
     await page.getByRole("link", { name: t.navigation.stock, exact: true }).click();
     await page.route(SAID, (route) => route.abort());
-    await row(page, "Milch").getByRole("button", { name: "Leer", exact: true }).click();
+    const empty = row(page, "Milch").getByRole("button", { name: "Leer", exact: true });
+    await empty.click();
     // What is new can be seen at once, even if older notes need all the room.
     await expect(aboutStock(page)).toBeVisible();
     expect(await isOnTop(page, aboutStock)).toBe(true);
@@ -74,6 +76,13 @@ for (const view of PHONES) {
       return main.querySelector("details:last-of-type summary")!.getBoundingClientRect().bottom;
     });
     expect(await end()).toBeLessThanOrEqual((await boxOf(page, notes)).y);
+
+    // What a keyboard reaches is not behind them either.
+    await page.evaluate(() => scrollTo(0, 0));
+    const last = page.locator("main details:last-of-type summary");
+    await last.focus();
+    const { y, height } = (await last.boundingBox())!;
+    expect(y + height).toBeLessThanOrEqual((await boxOf(page, notes)).y + 1);
 
     // What was just done comes above both, and is not covered.
     await page.unroute(SAID);

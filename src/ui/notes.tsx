@@ -38,15 +38,23 @@ export function Notes({ children }: { children: ReactNode }) {
 
 export const NOTE = "pointer-events-auto mb-3 shrink-0 animate-rise rounded-control";
 
-/** Leaves room for the notes at the end of the page, as `--notes`, so that its last line can be reached. */
+/**
+ * Leaves room for the notes at the end of the page, as `--notes`, so that its last line can be reached. Whatever
+ * gets the focus is scrolled to above them.
+ */
 function useRoomFor(box: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const { style } = document.documentElement;
-    const observer = new ResizeObserver(() => style.setProperty("--notes", `${box.current!.offsetHeight}px`));
+    const observer = new ResizeObserver(() => {
+      const { height, top } = box.current!.getBoundingClientRect();
+      style.setProperty("--notes", `${height}px`);
+      style.scrollPaddingBottom = height > 0 ? `${innerHeight - top}px` : "";
+    });
     observer.observe(box.current!);
     return () => {
       observer.disconnect();
       style.removeProperty("--notes");
+      style.scrollPaddingBottom = "";
     };
   }, [box]);
 }

@@ -58,8 +58,8 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
     setTyped("");
   };
   return (
-    <>
-      <div className="top-0 z-10 -mx-4 mb-5 bg-ground px-4 pt-safe-2 pb-2 screen-high:sticky wide:mx-0 wide:max-w-md wide:px-0">
+    <div className="@container">
+      <div className="top-0 z-10 -mx-4 mb-5 bg-ground px-4 pt-safe-2 pb-2 @min-[15rem]:screen-high:sticky wide:mx-0 wide:max-w-md wide:px-0">
         <SearchField ref={field} label={t.stock.search} value={typed} onChange={setTyped} />
       </div>
       {search ? (
@@ -74,7 +74,7 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
       <FoodSheet opened={opened} onClose={() => setOpened(null)} onSaved={finish} />
       <OwnFoodDialog name={ownFood} onClose={() => setOwnFood(undefined)} onCreated={({ id, name }) => setOpened({ id, name })} />
       <DoneNote text={note} onEnd={() => setNote(undefined)} />
-    </>
+    </div>
   );
 }
 
