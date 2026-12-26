@@ -1,5 +1,5 @@
 import { withoutUmlauts, wordingOf } from "./food-words";
-import { AT_ROOM_TEMPERATURE, EATEN_PARTS, isIn, isPrepared, isSmallWord, PLACES, setOf, SHAPES } from "./line-words";
+import { AT_ROOM_TEMPERATURE, EATEN_PARTS, isIn, isPrepared, isSmallWord, KINDS_OF_PARTS, PLACES, setOf, SHAPES } from "./line-words";
 
 // What a line says beside its food and its amount, and what can make either mean something else. Whether it
 // does depends on the food, see doubts.ts. A word that is in no list here or in line-words.ts belongs to the
@@ -38,9 +38,11 @@ export function purposeOf(line: string): Purpose | null {
 /** "100 to 150 g", "softened to room temperature" and "z. B. Rapsöl" */
 const NO_PURPOSE = /^(?:to (?:\d|room$)|z b$)/;
 
+/** One part, which can take several words: "crumble topping". "Teig und Belag" are two. */
 function isEatenPart(words: string[]): boolean {
-  const telling = words.filter((word) => !isSmallWord(word));
-  return telling.length === 1 && isIn(EATEN_PARTS, telling[0]!);
+  const isTelling = (word: string) => !isSmallWord(word);
+  const telling = words.slice(words.findIndex(isTelling), words.findLastIndex(isTelling) + 1);
+  return telling.some((word) => isIn(EATEN_PARTS, word)) && telling.every((word) => isIn(EATEN_PARTS, word) || isIn(KINDS_OF_PARTS, word));
 }
 
 /**

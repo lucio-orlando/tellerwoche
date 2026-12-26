@@ -36,11 +36,12 @@ describe("more fat than anybody eats", () => {
     "Öl für irgendetwas", "Öl zum Backen", "Öl für die Marinade", "Öl für die Beilage", "Öl nach Bedarf", "Öl nach Wahl", "heisses Öl", "Öl in der Form", "Öl auf dem Blech", "Öl für den Teig und die Form",
     "Öl für den Teig (und zum Einfetten)", "Öl für den Boden der Form",
     "oil for whatever", "oil as needed", "oil to brown the meat", "oil in the tin",
-    "aceite para otra cosa", "mantequilla para el pan", "mantequilla en el molde", "aceite al gusto",
+    "aceite para otra cosa", "mantequilla para el pan", "butter for the cake tin", "butter for cake and frosting", "butter for the pie", "mantequilla en el molde", "aceite al gusto",
   ])("2 dl %s may be something else", (line) => expect(doubt(`2 dl ${line}`, OIL)).toBe("purpose"));
 
   test.each([
     "Butter", "Butter, weich", "kalte Butter, in Würfeln", "Butter für den Teig", "Butter, für die Füllung", "Für den Teig: Butter", "Butter für den Teig, kalt",
+    "Butter für den Mürbeteig", "Butter für die Creme", "butter for the pie crust", "butter for the cake batter", "mantequilla para la masa quebrada",
     "butter for the dough", "butter, softened to room temperature", "extra virgin olive oil", "mantequilla para la masa", "Butter (z. B. Kochbutter)",
   ])("200 g %s are eaten", (line) => expect(doubt(`200 g ${line}`, BUTTER)).toBeNull());
 

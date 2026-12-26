@@ -48,12 +48,16 @@ export const PLACES = setOf(
 const AFTER_PREPOSITION = [SHAPES, AT_ROOM_TEMPERATURE, PLACES];
 /** Parts of a dish that are eaten whole. Not so a marinade, or a side dish that may be fried. */
 export const EATEN_PARTS = setOf(
-  `teig sauce füllung belag guss dressing topping boden streusel glasur
-   dough filling base icing glaze salsa masa relleno cobertura`,
+  `teig mürbeteig kuchenteig hefeteig biskuit sauce füllung creme buttercreme belag guss dressing topping boden streusel
+   crumble glasur dough pastry crust batter cake filling base icing frosting buttercream glaze
+   salsa masa bizcocho relleno crema cobertura`,
 );
+/** They tell which one it is: "pie crust", "masa quebrada". */
+export const KINDS_OF_PARTS = setOf("pie shortcrust quebrada");
 /** Parts of a dish. They are harmless as a purpose only, and titles of a part of the list with a colon: "Teig:" */
 const PARTS = new Set([
   ...EATEN_PARTS,
+  ...KINDS_OF_PARTS,
   ...setOf("garnitur marinade dekoration ausserdem sonstiges zutaten beilage guarnición"),
 ]);
 /** White flour in Switzerland, Germany and Italy. More of the grain in it makes it another one. */
