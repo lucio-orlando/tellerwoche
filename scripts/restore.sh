@@ -7,9 +7,9 @@
 # 2. Rename both databases in one transaction. The running data is untouched until here.
 # 3. Replace the images, remove .restore, and drop the database <name>_previous.
 #
-# So a database <name>_previous means that the restore counts, and has to be finished. Without one, it
-# has to be thrown away. `settle` does either, also for a restore that was killed. As long as .restore
-# exists, backup.sh and the start of the app refuse to work.
+# So as long as .restore exists, a database <name>_previous means that the restore counts, and has to be
+# finished. Without one, it has to be thrown away. `settle` does either, also for a restore that was
+# killed. Meanwhile, backup.sh and the start of the app refuse to work.
 set -euo pipefail
 umask 077
 # Without the notice about a database that does not exist yet.
@@ -38,6 +38,8 @@ in_restored() {
   psql --dbname="$restored" --no-psqlrc --quiet --tuples-only --no-align --set=ON_ERROR_STOP=1 --command="$1"
 }
 
+drop_previous() { server <<<'drop database if exists :"previous"'; }
+
 # Can be repeated after a failure at any point. Sets `outcome` to finished or discarded.
 settle() {
   local renamed
@@ -52,7 +54,10 @@ settle() {
   else
     outcome=discarded
   fi
-  rm -rf -- "$staging" && server <<<'drop database if exists :"previous"'
+  # The images have to be on the disk before the last sign of the restore is gone.
+  rm -rf -- "$staging" && sync --file-system "$DATA_DIR" || return
+  [[ $outcome == discarded ]] || drop_previous ||
+    echo "The restore is complete. Only the old database $previous is left over, which the next restore removes." >&2
 }
 
 settle_or_explain() {
@@ -89,6 +94,8 @@ if [[ -e $staging ]]; then
   echo "An earlier restore was interrupted. It is now $outcome."
 fi
 [[ $# == 1 ]] || exit 0
+# Without .restore, it is left over from a complete restore. It would make this one look complete as well.
+drop_previous || fail "The database $previous of an earlier restore could not be removed."
 file=$1
 [[ $file == */* ]] || file=$BACKUP_DIR/$file
 
@@ -112,9 +119,11 @@ awk -v needed="$needed" -v free="$free" 'BEGIN { exit !(needed < free) }' ||
   fail "There is not enough space: the backup needs $((needed / 1000000 + 1)) MB in the data folder."
 tar --extract --gzip --file "$file" --directory "$staging" --no-same-owner --no-same-permissions ||
   fail "The backup could not be unpacked."
+# After a power failure, the files could otherwise be empty, although the database counts already.
+sync --file-system "$staging" || fail "The backup could not be written to the disk."
 
 # A new database, so that no table of a newer version is left behind and gets in the way of its migration.
-server <<<'drop database if exists :"previous"; create database :"restored" template template0' ||
+server <<<'create database :"restored" template template0' ||
   fail "The database could not be created."
 pg_restore --dbname="$restored" --exit-on-error --single-transaction --no-owner --no-privileges \
   "$staging/database.dump" || fail "The database could not be restored."

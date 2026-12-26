@@ -60,6 +60,20 @@ stand_in() {
 }
 with_stand_ins=(-v "$work/stand-ins:/stand-ins:ro" -e "PATH=/stand-ins:/usr/local/bin:/usr/bin:/bin")
 
+# Fails unless the app, started without `prepare`, says what to do and does not answer.
+refuses_to_start() {
+  docker compose restart app
+  for _ in $(seq 20); do
+    [[ $(docker compose logs --since 20s app) != *"$1"* ]] || break
+    sleep 0.5
+  done
+  [[ $(docker compose logs --since 20s app) == *"$1"* ]] || fail "the app does not say '$1'"
+  if docker compose exec -T app node -e 'fetch("http://127.0.0.1:3000").catch(() => process.exit(1))' 2>/dev/null; then
+    fail "the app runs, although it should say '$1'"
+  fi
+  docker compose stop app
+}
+
 mkdir -m 777 "$BACKUP_DIR"
 mkdir -m 555 "$work/closed"
 docker compose build --quiet
@@ -95,12 +109,16 @@ if BACKUP_DIR="$work/closed" docker compose up --detach >/dev/null 2>&1; then
   fail "the app started without its migrations"
 fi
 [[ -z $(docker compose ps --quiet --status running app) ]] || fail "the app runs without its migrations"
+refuses_to_start "docker compose up -d"
 [[ $output == *"not writable"* ]] || fail "the reason is missing: $output"
 [[ $(migrations) == $((total - 1)) ]] || fail "a migration ran although its backup failed"
 
 step "Backup, then migration, then foods, then start"
 docker compose up --detach --wait
 [[ $(sql 'select count(*) > 1000 from food') == t ]] || fail "the foods are missing"
+[[ $(docker compose exec -T app sh -c 'node -e "
+  require(\"sharp\")({ create: { width: 6000, height: 4000, channels: 3, background: \"red\" } }).jpeg().pipe(process.stdout)
+" | node src/server/import/convert-image.ts | head -c 12 | tail -c 4') == WEBP ]] || fail "the app cannot convert a picture"
 if docker compose exec -T app touch /backups/x 2>/dev/null; then fail "the app can write to the backups"; fi
 [[ $(migrations) == "$total" ]] || fail "the migration did not run"
 # The one before the migration, which also counts for this night.
@@ -108,6 +126,21 @@ if docker compose exec -T app touch /backups/x 2>/dev/null; then fail "the app c
 [[ -z $(in_backups find /backups -name '*.tar.gz' ! -perm 600) ]] || fail "others can read a backup"
 [[ $(in_backups stat -c %a /backups) == 700 ]] || fail "others can open the folder"
 before_migration=$(basename "$(find "$BACKUP_DIR" -name 'backup-*.tar.gz' | sort | head -1)")
+
+step "A database that starts later than the app"
+docker compose stop db
+docker compose restart app
+for _ in $(seq 20); do
+  [[ $(docker compose logs --since 20s app) != *"cannot be used yet"* ]] || break
+  sleep 0.5
+done
+[[ $(docker compose logs --since 20s app) == *"cannot be used yet"* ]] || fail "the app does not say that the database is missing"
+docker compose start db
+for _ in $(seq 60); do
+  [[ $(docker compose ps app --format '{{.Health}}') != healthy ]] || break
+  sleep 1
+done
+[[ $(docker compose ps app --format '{{.Health}}') == healthy ]] || fail "the app did not come back by itself"
 
 step "Old backups go, but never the newest 14, and everything else stays"
 in_backups sh -c 'cd /backups; for day in $(seq 10 29); do touch "backup-202001$day-030000.tar.gz"; done
@@ -213,10 +246,15 @@ until in_backups flock --nonblock /data true 2>/dev/null; do sleep 1; done
 refuses "newer version" restore -v "$work/drizzle:/app/drizzle:ro" restore --yes "$latest"
 
 step "Killed at any point, and nothing is mixed"
-# Kills restore.sh, its parent, around the renaming of the databases and before the new images move in.
+# Each stand-in kills restore.sh, its parent, at one point.
 stand_in psql <<'SH'
 [[ $* != *--command* ]] || exec /usr/bin/psql "$@"
 sql=$(cat)
+if [[ $sql == 'drop database if exists :"previous"'* &&
+  $(/usr/bin/psql --dbname=postgres -qAt --command="select count(*) from pg_database where datname = 'meal_previous'") == 1 ]]; then
+  if [[ $KILL_AT == before-last-drop ]]; then kill -KILL "$PPID"; exit 1; fi
+  [[ $KILL_AT != last-drop-fails ]] || exit 1
+fi
 if [[ $sql == *"alter database"* ]]; then
   if [[ $KILL_AT == before-renaming ]]; then kill -KILL "$PPID"; exit 1; fi
   [[ $KILL_AT != while-renaming ]] || kill -TERM "$PPID"
@@ -230,14 +268,30 @@ stand_in mv <<'SH'
 if [[ $KILL_AT == before-images && ${*: -1} == /data/images ]]; then kill -KILL "$PPID"; exit 1; fi
 exec /usr/bin/mv "$@"
 SH
+stand_in sync <<'SH'
+if [[ $KILL_AT == before-first-sync && -e /data/.restore ]] || [[ $KILL_AT == before-last-sync && ! -e /data/.restore ]]; then
+  kill -KILL "$PPID"
+  exit 1
+fi
+exec /usr/bin/sync "$@"
+SH
+stand_in tar <<'SH'
+[[ $KILL_AT == unpacking* && $* == *--directory* ]] || exec /usr/bin/tar "$@"
+mkdir /data/.restore/images && echo half >/data/.restore/images/one.txt
+[[ $KILL_AT != unpacking-ends ]] || kill -TERM "$PPID"
+exit 1
+SH
 state() {
   echo "$(sql 'select name from household'), $(in_backups sh -c 'cat /data/images/one.txt "/data/images/a folder/ä.txt" 2>/dev/null; true')"
+}
+use_app() {
+  sql "update household set name = 'Now'"
+  docker compose run --rm --no-deps -T --entrypoint sh restore -c 'rm -r /data/images; mkdir /data/images; echo "image now" >/data/images/one.txt'
 }
 killed() {
   local point=$1 expected=$2 output
   docker compose run --rm --no-deps -T restore --yes "$latest" >/dev/null 2>&1 || fail "no clean start for $point"
-  sql "update household set name = 'Now'"
-  docker compose run --rm --no-deps -T --entrypoint sh restore -c 'rm -r /data/images; mkdir /data/images; echo "image now" >/data/images/one.txt'
+  use_app
   if restore "${with_stand_ins[@]}" -e KILL_AT="$point" restore --yes "$latest" >/dev/null; then fail "not killed $point"; fi
   # Whoever comes next must not take half of it for the whole.
   if in_backups test -e /data/.restore && output=$(docker compose run --rm --no-deps -T prepare 2>&1); then
@@ -257,6 +311,25 @@ killed before-renaming "Now, image now"
 killed while-renaming "Zuhause, image"
 killed after-renaming "Zuhause, image"
 killed before-images "Zuhause, image"
+killed before-first-sync "Now, image now"
+killed before-last-sync "Zuhause, image"
+
+# An old database that stays behind must not make a later restore look finished.
+for point in unpacking-fails unpacking-ends; do
+  if restore "${with_stand_ins[@]}" -e KILL_AT=before-last-drop restore --yes "$latest" >/dev/null; then fail "not killed"; fi
+  [[ $(sql "select count(*) from pg_database where datname = 'meal_previous'") == 1 ]] || fail "no database is left over"
+  use_app
+  if restore "${with_stand_ins[@]}" -e KILL_AT="$point" restore --yes "$latest" >/dev/null; then fail "restored: $point"; fi
+  [[ $(state) == "Now, image now" ]] || fail "$point after a leftover database: $(state)"
+  echo "$point after a leftover database: $(state)"
+done
+output=$(restore "${with_stand_ins[@]}" -e KILL_AT=last-drop-fails restore --yes "$latest") || fail "a complete restore failed: $output"
+[[ $output == *"The restore is complete"* && $output != *unfinished* ]] || fail "wrong advice after the last drop: $output"
+[[ $(state) == "Zuhause, image" ]] || fail "after the last drop: $(state)"
+
+if restore "${with_stand_ins[@]}" -e KILL_AT=after-renaming restore --yes "$latest" >/dev/null; then fail "not killed"; fi
+refuses_to_start "docker compose run --rm restore"
+docker compose run --rm --no-deps -T restore
 rm -r "$work/stand-ins"
 
 step "Everything is lost, and comes back from the backup before the migration"
