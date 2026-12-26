@@ -83,6 +83,12 @@ test("whoever has not seen the last change does not overwrite it", async () => {
   expect(await getSections(home)).toEqual(drinksFirst);
 });
 
+test("saving again after a lost answer finds it done", async () => {
+  await saveSections(home, drinksFirst, usual);
+  await saveSections(home, drinksFirst, usual);
+  expect(await getSections(home)).toEqual(drinksFirst);
+});
+
 test("of two first changes at the same moment, one wins and the other is told", async () => {
   let results: Promise<unknown>[] = [];
   await whileLocked(sql`select 1 from household where id = ${home.householdId} for update`, async (waiting) => {

@@ -44,12 +44,15 @@ export async function saveSections(ctx: MemberCtx, sections: ShopSection[], seen
   await db.transaction(async (tx) => {
     // The order is part of the shopping list, and there may be no rows to lock yet.
     await lockList(tx, ctx.householdId);
-    if (!isSame(await getSections(ctx, tx), seen)) throw new ConflictError();
+    const stored = await getSections(ctx, tx);
+    // It is done already, and the answer to the first attempt was lost.
+    if (isSame(stored, wanted)) return;
+    if (!isSame(stored, seen)) throw new ConflictError();
     await tx.delete(shopSection).where(eq(shopSection.householdId, ctx.householdId));
     await tx.insert(shopSection).values(wanted.map((section, position) => ({ householdId: ctx.householdId, position, ...section })));
   });
 }
 
-const isSame = (stored: ShopSection[], seen: ShopSection[]) =>
-  stored.length === seen.length &&
-  stored.every(({ section, label }, place) => seen[place]!.section === section && seen[place]!.label === label);
+const isSame = (stored: ShopSection[], other: ShopSection[]) =>
+  stored.length === other.length &&
+  stored.every(({ section, label }, place) => other[place]!.section === section && other[place]!.label === label);
