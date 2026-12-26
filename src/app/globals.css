@@ -19,6 +19,7 @@
   --plate: #ffffff;
   --rim: #1c3f86;
   --yolk: #ffb52e;
+  --on-yolk: #14213d;
   --danger: #b0261c;
   --danger-strong: #8c1a12;
   --on-danger: #ffffff;
@@ -65,6 +66,7 @@
   --color-plate: var(--plate);
   --color-rim: var(--rim);
   --color-yolk: var(--yolk);
+  --color-on-yolk: var(--on-yolk);
   --color-danger: var(--danger);
   --color-danger-strong: var(--danger-strong);
   --color-on-danger: var(--on-danger);
@@ -94,6 +96,8 @@
 
   --breakpoint-*: initial;
   --breakpoint-wide: 56.25rem;
+  /* From here on, seven days fit beside each other. */
+  --breakpoint-week: 64rem;
 }
 
 @theme {

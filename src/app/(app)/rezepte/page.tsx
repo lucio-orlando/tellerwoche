@@ -71,7 +71,7 @@ function RecipeRow({ recipe, i18n }: { recipe: RecipeSummary; i18n: I18n }) {
   return (
     <li>
       <Link href={`/rezepte/${id}`} className="flex items-center gap-4 p-3 -outline-offset-4 hover:bg-enamel-soft wide:p-4">
-        <RecipePicture imageId={imageId} className="size-18 shrink-0 rounded-control" />
+        <RecipePicture imageId={imageId} className="size-18 shrink-0 rounded-control" isSmall />
         <span className="grid min-w-0 grow gap-0.5">
           <span className="font-semibold">{title}</span>
           {hasIngredients && perServing ? (

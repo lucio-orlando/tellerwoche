@@ -1,7 +1,14 @@
 import { Plate } from "@/ui/plate";
 
+type RecipePictureProps = {
+  imageId: string | null;
+  className: string;
+  /** For lists, where the full picture would only take longer to load. */
+  isSmall?: boolean;
+};
+
 /** The picture of a recipe, or an empty plate. The title stands beside it, so it says nothing new. */
-export function RecipePicture({ imageId, className }: { imageId: string | null; className: string }) {
+export function RecipePicture({ imageId, className, isSmall }: RecipePictureProps) {
   if (!imageId) {
     return (
       <span className={`grid place-items-center bg-enamel-soft ${className}`}>
@@ -9,5 +16,5 @@ export function RecipePicture({ imageId, className }: { imageId: string | null; 
       </span>
     );
   }
-  return <img src={`/bilder/${imageId}`} alt="" loading="lazy" className={`object-cover ${className}`} />;
+  return <img src={`/bilder/${imageId}${isSmall ? "/klein" : ""}`} alt="" loading="lazy" className={`object-cover ${className}`} />;
 }

@@ -2,7 +2,7 @@ import { inspect } from "node:util";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { signOutAction } from "@/app/(app)/actions";
-import HomePage from "@/app/(app)/page";
+import WeekPage from "@/app/(app)/page";
 import { db } from "@/db/client";
 import { user } from "@/db/schema/auth";
 import { household, person } from "@/db/schema/people";
@@ -27,7 +27,7 @@ async function logged(work: () => Promise<unknown>) {
   return { error, text: inspect(error, { depth: Infinity, showHidden: true }) };
 }
 
-async function without<T>(table: "household" | "session", work: () => Promise<T>) {
+async function without<T>(table: "planned_meal" | "session", work: () => Promise<T>) {
   const [name, gone] = [sql.identifier(table), sql.identifier(`${table}_gone`)];
   await db.execute(sql`alter table ${name} rename to ${gone}`);
   try {
@@ -42,8 +42,8 @@ test("an uncaught error in a page or action names the problem, but no parameters
   const { householdId, sessionId } = await setupAdmin(browser);
   // Otherwise the page leads to the welcome instead.
   await db.update(person).set({ goalsVisible: false });
-  const page = await without("household", () => logged(() => browser.run(HomePage)));
-  expect(page.text).toContain('relation "household" does not exist');
+  const page = await without("planned_meal", () => logged(() => browser.run(() => WeekPage({ searchParams: Promise.resolve({}) }))));
+  expect(page.text).toContain('relation "planned_meal" does not exist');
   expect(page.text).not.toContain(householdId);
 
   const action = await without("session", () => logged(() => browser.run(signOutAction)));

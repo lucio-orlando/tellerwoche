@@ -1,27 +1,24 @@
 import { redirect } from "next/navigation";
-import { formatDate } from "@/i18n/format";
+import { z } from "zod";
+import { mondayOf, todayInZurich } from "@/domain/dates";
 import { requireMember } from "@/server/ctx";
-import { householdName } from "@/server/household";
 import { getI18n } from "@/server/i18n";
+import { dayWithin } from "@/server/meal-input";
 import { needsWelcome } from "@/server/people";
-import { Card } from "@/ui/card";
-import { EmptyState } from "@/ui/empty-state";
-import { PageHeader } from "@/ui/page-header";
+import { loadWeek } from "./plan/load-week";
+import { Week } from "./plan/week";
 
-export default async function HomePage() {
+export const generateMetadata = async () => ({ title: (await getI18n()).t.navigation.week });
+
+/** Any day of the week will do. Anything else shows the current one. */
+const query = z.object({ woche: dayWithin(20 * 366).optional().catch(undefined) });
+
+export default async function WeekPage({ searchParams }: { searchParams: Promise<unknown> }) {
   const ctx = await requireMember();
   // Only here, so that a link to another page still leads there.
   if (await needsWelcome(ctx)) redirect("/willkommen");
-  const { t, locale } = await getI18n();
-  return (
-    <>
-      <PageHeader
-        title={await householdName(ctx)}
-        text={formatDate(new Date(), locale, { weekday: "long", day: "numeric", month: "long" })}
-      />
-      <Card>
-        <EmptyState title={t.home.emptyTitle} text={t.home.emptyText} />
-      </Card>
-    </>
-  );
+  const today = todayInZurich();
+  const { woche: day = today } = query.parse(await searchParams);
+  const week = await loadWeek(ctx, day, today, await getI18n());
+  return <Week key={mondayOf(day)} week={week} />;
 }

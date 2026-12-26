@@ -106,7 +106,7 @@ test("the welcome asks once, without suggesting an answer", async ({ browser, pa
   await page.goto("/willkommen");
   await page.getByRole("radio", { name: t.welcome.no }).check();
   await page.getByRole("button", { name: t.welcome.submit }).click();
-  await expect(page.getByRole("heading", { name: "Zuhause" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Diese Woche" })).toBeVisible();
   expect(await db`select goals_visible from person`).toEqual([{ goals_visible: false }]);
   await page.goto("/willkommen");
   await expect(page).toHaveURL("/");
@@ -116,7 +116,7 @@ test("the start page and its error look right", async ({ browser }) => {
   await everywhere(browser, async (visit) => {
     const { page, t, check } = visit;
     await signIn(visit);
-    await expect(page.getByRole("heading", { name: "Zuhause" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Diese Woche" })).toBeVisible();
     await expect(page.getByRole("link", { name: t.navigation.week })).toHaveAttribute("aria-current", "page");
     await check("home");
 
@@ -159,7 +159,7 @@ test("the language of the login applies from signing in until signing out", asyn
 test("keyboard users can skip the navigation", async ({ page }) => {
   await db`truncate rate_limit`;
   await signIn({ page, t: messages.en });
-  await expect(page.getByRole("heading", { name: "Zuhause" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Diese Woche" })).toBeVisible();
   const skip = page.getByRole("link", { name: messages.en.actions.skipToContent });
   await page.reload();
   await page.keyboard.press("Tab");
@@ -195,7 +195,7 @@ test("nothing sits under the notch of a phone held sideways", async ({ page }) =
     await page.goto("/login");
     await clearOfEdges(width, height);
     await signIn({ page, t: messages.en });
-    await expect(page.getByRole("heading", { name: "Zuhause" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Diese Woche" })).toBeVisible();
     await clearOfEdges(width, height);
     await signOut({ page, t: messages.en });
   }

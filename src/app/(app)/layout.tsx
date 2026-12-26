@@ -31,7 +31,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <main
         id="content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-5xl grow pt-safe-6 pr-safe-4 pb-6 pl-safe-4 outline-none wide:pt-safe-10 wide:pr-safe-10 wide:pb-10 wide:pl-10"
+        className="mx-auto w-full max-w-5xl grow has-data-week:max-w-[100rem] pt-safe-6 pr-safe-4 pb-6 pl-safe-4 outline-none wide:pt-safe-10 wide:pr-safe-10 wide:pb-10 wide:pl-10 wide:has-data-week:pr-safe-6 wide:has-data-week:pl-6"
       >
         <ConfirmationProvider>
           <LoginNotices ctx={ctx} />

@@ -1,0 +1,31 @@
+"use client";
+
+import { useState } from "react";
+import { useI18n } from "@/i18n/client";
+import { SheetBody, SheetHeader } from "@/ui/sheet";
+import { FoodField } from "../rezepte/[id]/pruefen/food-field";
+import { OwnFoodDialog } from "../rezepte/[id]/pruefen/own-food-dialog";
+import type { FoodOption } from "../rezepte/food-option";
+import { TextButton } from "./plan-fields";
+
+type FoodStepProps = { title: string; onChoose: (food: FoodOption) => void; onBack: () => void };
+
+/** A single food, such as a banana. */
+export function FoodStep({ title, onChoose, onBack }: FoodStepProps) {
+  const { t } = useI18n();
+  const [ownFood, setOwnFood] = useState<string>();
+  return (
+    <>
+      <SheetHeader title={title}>
+        <TextButton onClick={onBack}>{t.plan.chooseAgain}</TextButton>
+      </SheetHeader>
+      <SheetBody>
+        {/* Room for the list below the field. */}
+        <div className="min-h-104">
+          <FoodField label={t.plan.food} initialQuery="" food={null} onChange={(food) => food && onChoose(food)} onOwnFood={setOwnFood} />
+        </div>
+      </SheetBody>
+      <OwnFoodDialog name={ownFood} onClose={() => setOwnFood(undefined)} onCreated={onChoose} />
+    </>
+  );
+}

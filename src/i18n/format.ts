@@ -10,6 +10,14 @@ export function formatDate(date: Date, locale: Locale, options: Intl.DateTimeFor
   return new Intl.DateTimeFormat(INTL_TAGS[locale], { ...options, timeZone: TIME_ZONE }).format(date);
 }
 
+/** Such as "28. Dezember – 3. Januar". What both days have in common stands there once. */
+export function formatDateRange(from: Date, to: Date, locale: Locale, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat(INTL_TAGS[locale], { ...options, timeZone: TIME_ZONE }).formatRange(from, to);
+}
+
+/** Such as "Anna, Beat und Mia". */
+export const formatList = (names: string[], locale: Locale): string => new Intl.ListFormat(INTL_TAGS[locale]).format(names);
+
 export function formatNumber(value: number, locale: Locale, options?: Intl.NumberFormatOptions): string {
   // Node and browsers group Swiss numbers with different apostrophes, which React would report.
   return new Intl.NumberFormat(INTL_TAGS[locale], options).format(value).replaceAll("'", "’");
