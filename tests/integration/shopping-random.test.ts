@@ -104,7 +104,7 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
   let ticks = 0;
   let unpacked = 0;
   const meals = () => db.select().from(plannedMeal).where(eq(plannedMeal.householdId, home.householdId));
-  const items = () => db.select().from(shoppingItem).where(eq(shoppingItem.householdId, home.householdId));
+  const items = () => db.select().from(shoppingItem).where(eq(shoppingItem.householdId, home.householdId)).orderBy(shoppingItem.createdAt, shoppingItem.id);
   const packages = async () => (await db.select().from(productScan).where(eq(productScan.householdId, home.householdId))).sort((a, b) => a.seq - b.seq);
   /** A few sizes, so that the same product comes again. */
   const scan = async (foodId = pick(foods)) => scanPackage(home, foodId, pick([0.7, 250, 500, 1000]));
