@@ -48,9 +48,7 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
   return (
     <div ref={body} className="grid max-w-2xl gap-4">
       <fieldset>
-        <legend className="mb-3 px-1 text-pretty text-muted">
-          {t.shopSections.choose}
-        </legend>
+        <legend className="mb-3 px-1 text-pretty text-muted">{t.shopSections.choose}</legend>
         <ol ref={list} className="divide-y-2 divide-ground overflow-hidden rounded-card border-2 border-rim bg-surface">
           {sections.map((one, index) => (
             <li key={one.section} className="scroll-mt-4 scroll-mb-64 wide:scroll-mb-40">
