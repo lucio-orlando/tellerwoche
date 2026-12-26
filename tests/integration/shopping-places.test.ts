@@ -135,6 +135,30 @@ const PLACES: Record<string, { before?: () => Promise<unknown>; change: (before:
     before: async () => setItem(home, (await itemOf(rice)).id, "bought"),
     change: async () => setItem(home, (await itemOf(rice)).id, "needed"),
   },
+  "undoing a purchase of the list with the stock": {
+    before: async () => {
+      await setItem(home, (await itemOf(rice)).id, "bought");
+      return (await itemOf(rice)).stockChangeId;
+    },
+    change: (id) => voidChange(home, id as string),
+  },
+  "ticking an item on a closed list": {
+    before: async () => {
+      const { id } = await itemOf(rice);
+      await start();
+      return id;
+    },
+    change: (id) => setItem(home, id as string, "bought"),
+  },
+  "unticking an item on a closed list": {
+    before: async () => {
+      const { id } = await itemOf(rice);
+      await setItem(home, id, "bought");
+      await start();
+      return id;
+    },
+    change: (id) => setItem(home, id as string, "needed"),
+  },
   "removing a person who has a single food": { change: () => removePerson(home, mia) },
 };
 

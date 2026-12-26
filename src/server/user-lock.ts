@@ -42,7 +42,7 @@ export async function lockUsers(tx: Transaction, actingId: string, otherId: stri
 
 /**
  * Makes invitations for a person, their acceptance and the removal of the login wait for each other.
- * Events may still refer to the person.
+ * Events and ticked items may still refer to the person.
  */
 export async function lockPerson(tx: Transaction, where: SQL | undefined): Promise<LockedPerson | undefined> {
   const [locked] = await tx.select().from(person).where(where).for("no key update");
