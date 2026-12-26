@@ -395,6 +395,32 @@ test("after the session has ended, what was typed stays until somebody is signed
   expect(await storedOf(people.beat)).toEqual([[today, 78.1]]);
 });
 
+test("whoever comes back after a while sees the news, and keeps what they have typed even without a connection or a session", async ({ page, context }) => {
+  await page.clock.install();
+  await arrive(page);
+  await field(page).fill("78.1");
+  const comeBackLater = async () => {
+    await page.clock.fastForward("02:00");
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  };
+  const isKept = async () => {
+    await page.waitForTimeout(1000);
+    await expect(field(page)).toHaveValue("78.1");
+  };
+  await context.setOffline(true);
+  await comeBackLater();
+  await isKept();
+  await context.setOffline(false);
+  await weighed(people.beat, { 1: 77 });
+  await comeBackLater();
+  await expect(entry(page, 1)).toContainText("77.0 kg");
+  await db`delete from session`;
+  await comeBackLater();
+  await isKept();
+  await save(page).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.signedOut);
+});
+
 test("the questions before a removal say what happens, but not whether there is anything", async ({ page }) => {
   await signIn({ page, t });
   await expect(page).toHaveURL("/");

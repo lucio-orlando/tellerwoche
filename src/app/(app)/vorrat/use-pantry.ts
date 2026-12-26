@@ -2,6 +2,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { askServer } from "@/client/ask-server";
 import { patiently } from "@/client/patiently";
+import { useLookAgain } from "@/client/use-look-again";
 import { PERSON_HEADER } from "@/person-header";
 import type { PantryFood } from "@/server/pantry";
 import { useStock } from "./stock-provider";
@@ -104,14 +105,14 @@ const JUST_NOW_MS = 10_000;
  * that was on its way while a tick on the shopping list was saved.
  */
 export function useLatestStock(readAt: string) {
-  const router = useRouter();
+  const lookAgain = useLookAgain();
   const { boughtAt } = useStock();
   useEffect(() => {
-    if (readAt <= lastRead) router.refresh();
+    if (readAt <= lastRead) lookAgain();
     // Also of an older page: if the clock of the server goes back, no page would ever be new enough.
     lastRead = readAt;
-  }, [readAt, router]);
+  }, [readAt, lookAgain]);
   useEffect(() => {
-    if (Date.now() - boughtAt < JUST_NOW_MS) router.refresh();
-  }, [boughtAt, router]);
+    if (Date.now() - boughtAt < JUST_NOW_MS) lookAgain();
+  }, [boughtAt, lookAgain]);
 }

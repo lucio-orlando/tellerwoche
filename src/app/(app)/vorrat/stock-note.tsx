@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { useLookAgain } from "@/client/use-look-again";
 import { useI18n } from "@/i18n/client";
 import { NOTE, NOTE_REGION } from "@/ui/notes";
 import { useShoppingStore } from "../einkauf/shopping-provider";
@@ -13,7 +13,7 @@ import { canPass, isLost, needsLogin } from "./stock-store";
 export function StockNote() {
   const i18n = useI18n();
   const { t } = i18n;
-  const router = useRouter();
+  const lookAgain = useLookAgain();
   const { failures: all, retry, dismiss } = useStock();
   const shopping = useShoppingStore();
   const { trouble } = useSyncExternalStore(shopping.subscribe, shopping.getState, shopping.getState);
@@ -23,7 +23,7 @@ export function StockNote() {
   const close = () => {
     dismiss();
     // Somebody else is signed in now, and needs a page of their own.
-    if (failures.some(({ error }) => error === "otherPerson")) router.refresh();
+    if (failures.some(({ error }) => error === "otherPerson")) lookAgain();
   };
   const button = "inline-flex min-h-11 items-center rounded-control text-left font-semibold text-enamel underline underline-offset-4";
   return (

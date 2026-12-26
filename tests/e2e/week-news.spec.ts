@@ -42,6 +42,7 @@ async function open(page: Page) {
   page.on("request", (request) => void (new URL(request.url()).pathname === "/plan/woche" && asked.push(request.url())));
   return asked;
 }
+const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 /** A jump, and not every second of it: the app would give up on an answer that takes no more than a moment. */
 const minute = (page: Page) => page.clock.fastForward(61_000);
 
@@ -98,16 +99,15 @@ test("waits until nobody touches the week", async ({ page }) => {
 
 test("whoever comes back sees the news at once, but a short look away asks for nothing", async ({ page }) => {
   const asked = await open(page);
-  const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await cook("curry", 2);
   await page.clock.runFor(2000);
-  await comeBack();
+  await comeBack(page);
   await page.clock.runFor(1000);
   expect(asked).toHaveLength(0);
   await page.clock.runFor(12_000);
-  await comeBack();
+  await comeBack(page);
   await expect(meal(page, /Pouletcurry/)).toBeAttached();
-  await comeBack();
+  await comeBack(page);
   expect(asked).toHaveLength(1);
 });
 
@@ -199,10 +199,33 @@ test("without a connection, the week stays as it is", async ({ page, context }) 
   await expect(meal(page, /Pouletcurry/)).toBeAttached();
 });
 
-test("whoever is signed out meanwhile comes to the login", async ({ page }) => {
+test("whoever is signed out meanwhile keeps the week, and comes to the login with the next tap", async ({ page }) => {
   await cook("magronen", 0);
   await open(page);
   await db`delete from session`;
   await minute(page);
+  await page.waitForTimeout(1000);
+  await expect(meal(page, /Älplermagronen/)).toBeVisible();
+  await add(page, "Montag").click();
   await expect(page).toHaveURL("/login");
+});
+
+test("whoever comes back to an open sheet finds what they have typed, also without a connection or a session", async ({ page, context }) => {
+  await open(page);
+  await add(page, "Montag").click();
+  await sheet(page).getByRole("button", { name: t.plan.note, exact: true }).click();
+  await sheet(page).getByLabel(t.plan.noteText).fill("Fondue bei Oma");
+  const isKeptAfterAWhile = async () => {
+    await page.clock.fastForward(12_000);
+    await comeBack(page);
+    await page.waitForTimeout(1000);
+    await expect(sheet(page).getByLabel(t.plan.noteText)).toHaveValue("Fondue bei Oma");
+  };
+  await context.setOffline(true);
+  await isKeptAfterAWhile();
+  await context.setOffline(false);
+  await db`delete from session`;
+  await isKeptAfterAWhile();
+  await sheet(page).getByRole("button", { name: t.plan.submit }).click();
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.signedOut);
 });

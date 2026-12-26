@@ -270,6 +270,17 @@ test("the last changes can be taken back, and say why not", async ({ page }) => 
   await (await readAgain).finished();
 });
 
+test("going back without a connection shows what is known", async ({ page, context }) => {
+  await check("Reis", 500);
+  await arrive(page);
+  await page.getByRole("link", { name: t.shopping.title, exact: true }).click();
+  await expect(page).toHaveURL("/einkauf");
+  await context.setOffline(true);
+  await page.goBack();
+  await page.waitForTimeout(1000);
+  await expect(row(page, "Reis")).toContainText("500 g");
+});
+
 test("how a food is counted and whether it is regular", async ({ page }) => {
   await check("Reis", 500);
   await arrive(page);

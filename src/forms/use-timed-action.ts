@@ -1,6 +1,6 @@
-import { unstable_rethrow, useRouter } from "next/navigation";
-import { askServer } from "@/client/ask-server";
+import { unstable_rethrow } from "next/navigation";
 import { PATIENCE_MS } from "@/client/patiently";
+import { useLookAgain } from "@/client/use-look-again";
 import type { FormAction, FormState } from "./form-state";
 import { freeRouter } from "./free-router";
 
@@ -12,9 +12,7 @@ import { freeRouter } from "./free-router";
  * Not as an action of React: that would stay pending as long as the router waits for an answer that never comes.
  */
 export function useTimedAction() {
-  const router = useRouter();
-  /** Brings what is stored by now, but only if that works: otherwise, the page would be gone, with all that was typed. */
-  const lookAgain = () => askServer("/api/session").then(({ ok }) => ok && router.refresh(), () => {});
+  const lookAgain = useLookAgain();
   return async <S extends FormState>(action: FormAction<S>, fields: Record<string, string>): Promise<S | FormState | "leaving"> => {
     const form = new FormData();
     for (const [name, value] of Object.entries(fields)) form.set(name, value);
@@ -22,7 +20,7 @@ export function useTimedAction() {
     if (answer === "leaving") return answer;
     if (answer !== "late") return answer.error === "unavailable" ? { ...answer, error: "unconfirmed" } : answer;
     freeRouter();
-    void lookAgain();
+    lookAgain();
     return { error: "unconfirmed" };
   };
 }

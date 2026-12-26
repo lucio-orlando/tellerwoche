@@ -1,10 +1,10 @@
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { askServer } from "@/client/ask-server";
 import { patiently } from "@/client/patiently";
 import { useCalm } from "@/client/use-calm";
 import { useComingBack } from "@/client/use-fresh-page";
+import { useLookAgain } from "@/client/use-look-again";
 import { useWhileVisible } from "@/client/use-while-visible";
 import { PERSON_HEADER } from "@/person-header";
 import type { WeekData } from "./week-data";
@@ -18,7 +18,7 @@ const STALE_MS = 10_000;
  * once a minute while somebody can see it. Not while a sheet is open: what is chosen there belongs to what was seen.
  */
 export function useLatestWeek(read: WeekData, isSheetOpen: boolean): WeekData {
-  const router = useRouter();
+  const lookAgain = useLookAgain();
   const whenCalm = useCalm();
   const [news, setNews] = useState({ since: read, week: read });
   // What the page brings later, after a change or for another week, is newer.
@@ -40,20 +40,20 @@ export function useLatestWeek(read: WeekData, isSheetOpen: boolean): WeekData {
     if (!answer) return;
     whenCalm(() => {
       if (seen.current !== asked) return;
-      if (answer === "notTheirs") router.refresh();
+      if (answer === "notTheirs") lookAgain();
       else if (answer !== JSON.stringify(week)) inPlace(() => flushSync(() => setNews({ since: read, week: JSON.parse(answer) as WeekData })));
     });
   };
   useWhileVisible(() => void look(), NEWS_MS);
   // Behind an open sheet, which stays as it is, the page gets the week by itself.
-  useComingBack(() => (isSheetOpen ? router.refresh() : void look()), STALE_MS);
+  useComingBack(() => (isSheetOpen ? lookAgain() : void look()), STALE_MS);
   return week;
 }
 
-/** As text, to compare it. "notTheirs" if the session has ended or somebody else has signed in: the page then says so. */
+/** As text, to compare it. "notTheirs" if somebody else has signed in, who needs a page of their own. */
 async function readWeek(viewerId: string): Promise<string | "notTheirs" | null> {
   const response = await askServer(`/plan/woche${location.search}`, { cache: "no-store", headers: { [PERSON_HEADER]: viewerId } });
-  if (response.status === 401 || response.status === 409) return "notTheirs";
+  if (response.status === 409) return "notTheirs";
   return response.ok ? response.text() : null;
 }
 

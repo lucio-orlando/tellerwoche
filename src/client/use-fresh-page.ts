@@ -1,5 +1,5 @@
-import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent } from "react";
+import { useLookAgain } from "./use-look-again";
 
 /** A short look at another app should not reload anything. */
 const STALE_MS = 60_000;
@@ -9,8 +9,7 @@ const STALE_MS = 60_000;
  * changed. An open sheet stays as it is, because it holds what is typed itself.
  */
 export function useFreshPage() {
-  const router = useRouter();
-  useComingBack(() => router.refresh());
+  useComingBack(useLookAgain());
 }
 
 /** Calls `onBack` when somebody comes back to the page and the last time is long enough ago. */
