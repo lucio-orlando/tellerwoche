@@ -112,7 +112,7 @@ test("without a connection or a login, the new order stays", async ({ page }) =>
   const order = await names(page);
   await page.context().setOffline(true);
   await button(page, t.actions.save).click();
-  await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.noConnection);
+  await expect(page.locator("main").getByRole("alert")).toHaveText(t.errors.unconfirmed);
   await page.context().setOffline(false);
   await db`delete from session`;
   await page.context().clearCookies();
