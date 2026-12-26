@@ -4,7 +4,7 @@ import { messages } from "@/messages";
 import { signIn, signOut } from "./household";
 import { fillPantry } from "./pantry";
 import { createKitchen } from "./recipes";
-import { scanPage, UNKNOWN } from "./scan-page";
+import { addPackages, codeOf, scanPage, UNKNOWN } from "./scan-page";
 import { planShopping, startList } from "./shopping";
 import { API, line } from "./shopping-page";
 import { cookbook, planWeek } from "./swiss-week";
@@ -15,6 +15,7 @@ test.use({ locale: "de-CH", actionTimeout: 10_000 });
 
 const t = messages["de-CH"];
 const SAID = /\/vorrat\/[0-9a-f-]{36}$/;
+const SCANS = "**/api/scan";
 const PHONES = [
   { name: "a phone", width: 390, height: 844, text: 100 },
   { name: "a very small phone with text at 200 %", width: 320, height: 568, text: 200 },
@@ -189,6 +190,44 @@ test("without a connection, nothing is told twice, and what is still open then i
   await page.unroute(SAID);
   await notes(page).getByRole("button", { name: t.plan.tryAgain, exact: true }).click();
   await expect(aboutStock(page)).toHaveCount(0);
+});
+
+test("a scan that only lacks a connection waits, and only one with a question needs somebody", async ({ page }) => {
+  const kitchen = await createKitchen();
+  await addPackages(kitchen.ctx);
+  await planShopping(kitchen);
+  await startList(kitchen.ctx);
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  const scan = scanPage(page, t);
+  await scan.open();
+  await page.route(SCANS, (route) => route.abort());
+  for (const code of [codeOf(1), codeOf(2)]) {
+    await scan.type(code);
+    await expect(scan.line(code)).toContainText(t.scan.failures.lost);
+  }
+  const go = (name: "shopping" | "stock") => page.getByRole("navigation").getByRole("link", { name: t.navigation[name], exact: true }).click();
+  await go("stock");
+  await expect(aboutScans(page)).toContainText("2 gescannte Packungen warten auf die Verbindung.");
+  await expect(aboutScans(page)).not.toContainText("brauchen dich");
+
+  await notes(page).getByRole("link", { name: t.scan.toScans }).click();
+  await page.unroute(SCANS);
+  await scan.type(UNKNOWN);
+  await expect(scan.line(t.scan.newProduct)).toBeVisible();
+  await page.route(SCANS, (route) => route.abort());
+  await go("stock");
+  await expect(aboutScans(page)).toContainText("1 gescannte Packung braucht dich noch.");
+  await expect(aboutScans(page)).toContainText("2 gescannte Packungen warten auf die Verbindung.");
+
+  // Without the list as well, its note counts what waits, so this one does not.
+  await page.route(API, (route) => route.abort());
+  await go("shopping");
+  await line(page, "Kürbis").click();
+  await expect(aboutList(page)).toContainText("3 Änderungen warten.");
+  await expect(aboutList(page)).not.toContainText(t.shopping.trouble.keepOpen);
+  await expect(aboutScans(page)).toContainText("1 gescannte Packung braucht dich noch.");
+  await expect(aboutScans(page)).not.toContainText("Verbindung");
 });
 
 for (const view of PHONES) {

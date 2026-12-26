@@ -17,17 +17,21 @@ export function ScanNote() {
   const path = usePathname();
   const shopping = useShoppingStore();
   const { trouble } = useSyncExternalStore(shopping.subscribe, shopping.getState, shopping.getState);
+  const open = openAmong(entries);
+  const lost = waitingAmong(open);
+  const questions = open.length - lost.length;
   // Without a connection, `TroubleNote` counts those that only wait for it.
-  const waiting = trouble === "unreachable" ? waitingAmong(entries) : [];
-  const count = openAmong(entries).filter((entry) => !waiting.includes(entry)).length;
-  const isShown = count > 0 && path !== "/scannen";
+  const waiting = trouble === "unreachable" ? 0 : lost.length;
+  const isShown = questions + waiting > 0 && path !== "/scannen";
   return (
     <div role="status" className={NOTE_REGION}>
       {isShown && (
         <div
           className={`${NOTE} flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 border-2 border-enamel bg-surface px-4 py-1 @max-[15rem]:px-3 @max-[15rem]:text-sm`}
         >
-          <p className="min-w-0 grow basis-48 py-1">{plural(t.scan.note, count, locale)}</p>
+          <p className="min-w-0 grow basis-48 py-1">
+            {questions > 0 && plural(t.scan.note, questions, locale)} {waiting > 0 && plural(t.scan.noteWaiting, waiting, locale)}
+          </p>
           <Link href="/scannen" className="inline-flex min-h-11 items-center font-semibold text-enamel underline underline-offset-4">
             {t.scan.toScans}
           </Link>

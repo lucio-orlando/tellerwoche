@@ -704,6 +704,7 @@ export const deCH = {
       takeBackRefused: "Zurücknehmen geht nicht mehr, weil dieses Lebensmittel inzwischen anders gezählt wird. Stimmt der Vorrat nicht, trag ihn dort neu ein.",
     },
     note: { one: "{count} gescannte Packung braucht dich noch.", other: "{count} gescannte Packungen brauchen dich noch." },
+    noteWaiting: { one: "{count} gescannte Packung wartet auf die Verbindung.", other: "{count} gescannte Packungen warten auf die Verbindung." },
     toScans: "Ansehen",
     sheet: {
       whatIsIt: "Was ist drin?",

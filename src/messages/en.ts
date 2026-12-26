@@ -669,6 +669,7 @@ export const en: Messages = {
       takeBackRefused: "This can’t be taken back any more, as this food is now counted in another way. If the stock is wrong, enter it again there.",
     },
     note: { one: "{count} scanned packet still needs you.", other: "{count} scanned packets still need you." },
+    noteWaiting: { one: "{count} scanned packet is waiting for the connection.", other: "{count} scanned packets are waiting for the connection." },
     toScans: "Have a look",
     sheet: {
       whatIsIt: "What is in it?",

@@ -679,6 +679,7 @@ export const es: Messages = {
       takeBackRefused: "Ya no se puede deshacer, porque este alimento ahora se cuenta de otra manera. Si la despensa no es correcta, apúntalo allí de nuevo.",
     },
     note: { one: "{count} envase escaneado te necesita todavía.", other: "{count} envases escaneados te necesitan todavía." },
+    noteWaiting: { one: "{count} envase escaneado espera la conexión.", other: "{count} envases escaneados esperan la conexión." },
     toScans: "Ver",
     sheet: {
       whatIsIt: "¿Qué contiene?",
