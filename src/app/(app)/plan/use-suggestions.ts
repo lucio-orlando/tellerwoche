@@ -6,20 +6,26 @@ import type { Occasion, SuggestedRecipe } from "@/server/suggestions";
 const UNAIMED_MS = 300;
 const TOUCHES = ["pointerdown", "keydown", "scroll", "wheel"];
 
+type Answer = { asked: string; suggestions: SuggestedRecipe[]; isAbove: boolean };
+
 /**
  * What stands out for this meal. It takes a moment longer than the list below it, and nobody waits for it: if it
  * cannot be loaded, there is none. When it comes late, the rows of the list stay where they are on the screen,
  * and `isAbove` says that something has appeared out of sight.
+ *
+ * What was good for one meal is not for another, so it goes as soon as the question changes. Whoever changes it
+ * does so with `keepRows`.
  */
 export function useSuggestions(occasion: Occasion, list: RefObject<HTMLElement | null>, isListThere: boolean) {
-  const [suggestions, setSuggestions] = useState<SuggestedRecipe[]>([]);
-  const [isAbove, setIsAbove] = useState(false);
+  const [answer, setAnswer] = useState<Answer>();
   /** Since when the rows stand there untouched. */
   const untouchedSince = useRef(0);
   const asked = JSON.stringify(occasion);
+  const isAnswered = answer?.asked === asked;
+  const isAbove = isAnswered && answer.isAbove;
 
   useEffect(() => {
-    // Whoever has just chosen another day has the finger there, and not on a row.
+    // Whoever has just chosen another meal has the finger there, and not on a row.
     untouchedSince.current = Date.now();
     const touch = () => {
       untouchedSince.current = 0;
@@ -32,20 +38,19 @@ export function useSuggestions(occasion: Occasion, list: RefObject<HTMLElement |
 
   useEffect(() => {
     const request = new AbortController();
-    const show = (next: SuggestedRecipe[]) => {
-      const isAimedAt = Date.now() - untouchedSince.current > UNAIMED_MS;
-      const place = () => setSuggestions(next);
-      if (isAimedAt && list.current) setIsAbove(keepInPlace(list.current, place));
-      else place();
-    };
     const load = async () => {
       try {
         const response = await fetch("/plan/vorschlaege", { method: "POST", body: asked, signal: request.signal });
         // Signed out meanwhile: the list notices that as well, and leads to the login.
-        show(response.ok ? await response.json() : []);
+        if (!response.ok) return;
+        const suggestions: SuggestedRecipe[] = await response.json();
+        const place = (isAbove: boolean) => setAnswer({ asked, suggestions, isAbove });
+        const isAimedAt = Date.now() - untouchedSince.current > UNAIMED_MS;
+        if (!isAimedAt || !list.current) return place(false);
+        keepInPlace(list.current, () => place(false));
+        if (isOutOfSight(list.current)) place(true);
       } catch {
-        // What was good for the day before is not for this one.
-        if (!request.signal.aborted) show([]);
+        // The list does without.
       }
     };
     void load();
@@ -55,30 +60,37 @@ export function useSuggestions(occasion: Occasion, list: RefObject<HTMLElement |
   useEffect(() => {
     const scroller = isAbove && list.current && scrollerOf(list.current);
     if (!scroller) return;
-    const from = scroller.scrollTop;
     const look = () => {
-      if (scroller.scrollTop < from - 1) setIsAbove(false);
+      if (!list.current || !isOutOfSight(list.current)) setAnswer((last) => last && { ...last, isAbove: false });
     };
     scroller.addEventListener("scroll", look, { passive: true });
     return () => scroller.removeEventListener("scroll", look);
   }, [isAbove, list]);
 
-  return { suggestions, isAbove };
+  /** `control` is what somebody has just used. If it scrolls together with the rows, it is what has to stay. */
+  const keepRows = (control: HTMLElement | null, change: () => void) => {
+    if (list.current && !scrollerOf(list.current)?.contains(control)) keepInPlace(list.current, change);
+    else change();
+  };
+  return { suggestions: isAnswered ? answer.suggestions : [], isAbove, keepRows };
 }
 
-/** Whether what now stands above the list is out of sight. */
-function keepInPlace(list: HTMLElement, change: () => void): boolean {
+function keepInPlace(list: HTMLElement, change: () => void) {
   const topOfRows = () => list.querySelector("li")?.getBoundingClientRect().top ?? 0;
   const before = topOfRows();
   flushSync(change);
   const moved = topOfRows() - before;
   const scroller = scrollerOf(list);
-  if (moved === 0 || !scroller) return false;
+  if (moved === 0 || !scroller) return;
   // A short list leaves nothing to scroll otherwise.
   list.style.minHeight = `${scroller.clientHeight}px`;
   scroller.scrollTop += moved;
-  const above = list.previousElementSibling;
-  return above !== null && above.getBoundingClientRect().top < scroller.getBoundingClientRect().top;
+}
+
+/** Whether what stands above the list begins higher up than one can see. */
+function isOutOfSight(list: HTMLElement): boolean {
+  const [above, scroller] = [list.previousElementSibling, scrollerOf(list)];
+  return above !== null && scroller !== null && above.getBoundingClientRect().top < scroller.getBoundingClientRect().top;
 }
 
 /** What scrolls differs with the height of the sheet. */

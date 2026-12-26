@@ -2,7 +2,7 @@
 
 import { Apple, ArrowUp, NotebookPen } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, type Ref, useRef, useState } from "react";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { buttonClass, Button } from "@/ui/button";
@@ -49,22 +49,33 @@ export function ChooseStep({ title, when, people, viewerId, mealId, table, offer
   const choices = results?.choices;
   const recipes = choices?.recipes ?? [];
   const list = useRef<HTMLDivElement>(null);
-  const { suggestions, isAbove } = useSuggestions({ ...when, insteadOf: mealId, table: table && seatsOf(table) }, list, Boolean(choices));
+  const suggestedHeading = useRef<HTMLHeadingElement>(null);
+  const { suggestions, isAbove, keepRows } = useSuggestions({ ...when, insteadOf: mealId, table: table && seatsOf(table) }, list, Boolean(choices));
   // Whoever searches knows what they want.
   const suggested = search || results?.search ? [] : suggestions;
   const company = { people, eaters: table?.eaters ?? people.map(({ id }) => id), viewerId };
   const isMatch = (name: string) => name.toLowerCase().includes((results?.search ?? "").toLowerCase());
   const leftovers = offers.leftovers ? (choices?.leftovers ?? []).filter((leftover) => isMatch(leftover.title)) : [];
   const isNothing = choices && recipes.length === 0;
+  const showSuggestions = () => {
+    // The button is about to go, and must not take the focus along.
+    suggestedHeading.current?.focus({ preventScroll: true });
+    suggestedHeading.current?.scrollIntoView();
+  };
   const note = (text: string) => onChoose(planNote(text, people));
   return (
     <>
       <SheetHeader title={title}>
-        <SlotField when={when} onChange={onWhen} />
-        <SearchField ref={field} label={t.plan.search} value={typed} onChange={setTyped} />
+        <SlotField when={when} onChange={(next) => keepRows(field.current, () => onWhen(next))} />
+        {/* The mark takes its place from the field, so that nothing below it moves. */}
+        <div className="flex gap-2">
+          <div className="min-w-0 grow">
+            <SearchField ref={field} label={t.plan.search} value={typed} onChange={setTyped} />
+          </div>
+          {isAbove && suggested.length > 0 && <MarkAbove text={t.suggestions.title} onShow={showSuggestions} />}
+        </div>
       </SheetHeader>
       <SheetBody>
-        {isAbove && suggested.length > 0 && <HintAbove text={t.suggestions.title} />}
         <div className="grid gap-5">
           {!results && <LoadingState />}
           {results && !choices && (
@@ -76,7 +87,7 @@ export function ChooseStep({ title, when, people, viewerId, mealId, table, offer
             </div>
           )}
           {suggested.length > 0 && (
-            <Offers title={t.suggestions.title}>
+            <Offers title={t.suggestions.title} headingRef={suggestedHeading}>
               {suggested.map(({ recipe, reasons }) => {
                 const why = reasonsText(reasons, company, i18n);
                 return (
@@ -159,15 +170,17 @@ export function ChooseStep({ title, when, people, viewerId, mealId, table, offer
 
 const seatsOf = ({ eaters, guests, cooked, byHand }: Table) => ({ eaters, guests, servingsToCook: cooked, shares: byHand?.shares });
 
-/** Lies over the list without taking a tap from it. */
-function HintAbove({ text }: { text: string }) {
+/** Leads to what has appeared above the rows in view. Where there is little room, the arrow has to do. */
+function MarkAbove({ text, onShow }: { text: string; onShow: () => void }) {
   return (
-    <div aria-hidden="true" className="pointer-events-none sticky top-0 z-10 grid h-0 justify-items-end">
-      <span className="flex h-8 items-center gap-1.5 rounded-full bg-enamel px-3 text-sm font-semibold whitespace-nowrap text-on-enamel">
-        <ArrowUp className="size-4 shrink-0" />
-        {text}
-      </span>
-    </div>
+    <button
+      type="button"
+      onClick={onShow}
+      className="flex min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-control bg-enamel px-3 font-semibold whitespace-nowrap text-on-enamel hover:bg-enamel-strong"
+    >
+      <ArrowUp className="size-5 shrink-0" aria-hidden="true" />
+      <span className="@max-[22rem]:sr-only">{text}</span>
+    </button>
   );
 }
 
@@ -183,10 +196,14 @@ function recipeText({ servings, kcalPerServing, missing }: RecipeChoice, i18n: I
   return amount ? fill(t.plan.kcalPerServing, { amount }) : "";
 }
 
-function Offers({ title, children }: { title?: string; children: ReactNode }) {
+function Offers({ title, headingRef, children }: { title?: string; headingRef?: Ref<HTMLHeadingElement>; children: ReactNode }) {
   return (
     <div>
-      {title && <h3 className="mb-1 font-semibold">{title}</h3>}
+      {title && (
+        <h3 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="mb-1 scroll-mt-4 font-semibold outline-none">
+          {title}
+        </h3>
+      )}
       <ul className="-mx-2">{children}</ul>
     </div>
   );
