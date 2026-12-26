@@ -25,7 +25,7 @@ export function LineGroup({ title, ids, meals, rowOf, isLeaving, onToggle, onOpe
   const id = useId();
   const isEmptying = !children && ids.every(isLeaving);
   return (
-    <section aria-labelledby={id} data-leaving={isEmptying || undefined} className="transition-opacity duration-200 data-leaving:opacity-0">
+    <section aria-labelledby={id} data-leaving={isEmptying || undefined} data-settled={isSettled || undefined} className="transition-opacity duration-200 data-leaving:opacity-0">
       <h2 id={id} className="mb-1.5 px-1 text-base text-enamel [font-stretch:90%]">
         {title}
       </h2>

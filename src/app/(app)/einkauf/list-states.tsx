@@ -31,7 +31,7 @@ export function AllDone({ list, rows }: { list: ListView; rows: Row[] }) {
     count("have") > 0 && plural(texts.have, count("have"), locale),
   ].filter(Boolean);
   return (
-    <div role="status" className="grid animate-rise justify-items-center gap-1 px-2 pt-2 pb-4 text-center">
+    <div role="status" tabIndex={-1} data-all-done className="grid animate-rise outline-none justify-items-center gap-1 px-2 pt-2 pb-4 text-center">
       <span className="relative mb-3 grid place-items-center">
         <Plate className="size-28 rounded-full bg-plate p-0.5 text-rim" />
         <Check className="absolute size-14 text-rim" strokeWidth={2.5} aria-hidden="true" />

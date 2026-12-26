@@ -12,6 +12,7 @@ import { AllDone, Ended, NothingMissing, Uncovered } from "./list-states";
 import { NoList } from "./no-list";
 import { type Row, rowsOf } from "./rows";
 import { useList, useShoppingStore } from "./shopping-provider";
+import { useEarlyTaps } from "./use-early-taps";
 import { useSteadyLayout } from "./use-steady-layout";
 
 type ScreenProps = {
@@ -31,26 +32,31 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
   const { t } = useI18n();
   const store = useShoppingStore();
   const rows = useMemo(() => rowsOf(list.items), [list.items]);
-  const { layout, isMoving, rowOf, isLeaving } = useSteadyLayout(rows);
+  const { layout, isMoving, hasEnded, rowOf, isLeaving } = useSteadyLayout(rows, list.hasEnded);
   const { opened } = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const field = useRef<HTMLInputElement>(null);
 
   const lines = { meals: list.meals, rowOf, isLeaving, onToggle: store.toggle, onOpen: ({ id }: Row) => store.open(id) };
+  const earlyTaps = useEarlyTaps(isMoving, ({ id, isOnTick }) => {
+    const row = rows.find((one) => one.id === id);
+    if (row && isOnTick) store.toggle(row);
+    else if (row) store.open(id);
+  });
   const isEverythingSettled = layout.open.length === 0;
   const own = layout.open.find(({ key }) => key === "own");
 
   return (
-    <div className="@container isolate mx-auto max-w-5xl">
+    <div {...earlyTaps} className="@container isolate mx-auto max-w-5xl">
       <ListHeader list={list} rows={rows} onAdd={() => field.current?.focus()} />
       <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 wide:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] ${isMoving ? "pointer-events-none" : ""}`}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-          {list.hasEnded && <Ended list={list} />}
-          {!list.hasEnded && isEverythingSettled && (layout.settled.length > 0 ? <AllDone list={list} rows={rows} /> : <NothingMissing list={list} />)}
+          {hasEnded && <Ended list={list} />}
+          {!hasEnded && isEverythingSettled && (layout.settled.length > 0 ? <AllDone list={list} rows={rows} /> : <NothingMissing list={list} />)}
           {layout.open.map(({ key, ids }) => key !== "own" && <LineGroup key={key} title={t.sections[key]} ids={ids} {...lines} />)}
           <LineGroup title={t.shopping.own} ids={own?.ids ?? []} {...lines}>
             <AddItem ref={field} onAdd={store.add} />
           </LineGroup>
-          {!list.hasEnded && <Uncovered list={list} />}
+          {!hasEnded && <Uncovered list={list} />}
         </div>
         <div className="flex flex-col gap-6">
           {layout.settled.length > 0 && <LineGroup title={t.shopping.settled} ids={layout.settled} {...lines} isSettled />}

@@ -63,8 +63,8 @@ describe("the quick check asks about", () => {
     await plan(home, { date: day(2), recipeId: dish, eaters: [anna] });
     const meals = [1, 2].map((days) => ({ id: expect.any(String), date: day(days), slot: "abendessen", title: "Milchreis" }));
     expect(await getQuickCheck(home, { endDate: SUNDAY })).toEqual([
-      { foodId: milk, name: "Milch", tracking: "simple", isRegular: false, needed: null, enough: null, portions: [], known: null, meals },
-      { foodId: rice, name: "Reis", tracking: "amount", isRegular: false, needed: 400, enough: 400, portions: [], known: null, meals },
+      { foodId: milk, name: "Milch", tracking: "simple", needed: null, enough: null, portions: [], known: null, meals },
+      { foodId: rice, name: "Reis", tracking: "amount", needed: 400, enough: 400, portions: [], known: null, meals },
     ]);
     await check(rice, 300);
     await say(milk, "have");
@@ -104,7 +104,7 @@ describe("the quick check asks about", () => {
     await say(milk, "out");
     clock(day(2), "12:00");
     expect(await asked()).toEqual(["Apfel"]);
-    expect(await getQuickCheck(home, { endDate: SUNDAY })).toMatchObject([{ isRegular: true, needed: null, enough: 500, known: { grams: 500 }, meals: [] }]);
+    expect(await getQuickCheck(home, { endDate: SUNDAY })).toMatchObject([{ needed: null, enough: 500, known: { grams: 500 }, meals: [] }]);
   });
 
   test("no regular food that somebody has looked at or bought today", async () => {

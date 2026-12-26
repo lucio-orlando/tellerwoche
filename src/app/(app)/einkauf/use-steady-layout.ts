@@ -7,36 +7,36 @@ export type PlacedRow = { row: Row; asPlaced: Row; isGone: boolean };
 /** For so long after the last touch, every line stays where it is. */
 const CALM_MS = 3000;
 /** As long as the transition of a line that leaves. */
-export const MOVE_MS = 200;
+const MOVE_MS = 200;
 
 /**
  * Where the lines stand on the screen. What is ticked, comes or goes changes this only while nobody touches the
  * list, so that no other line slides under a finger. Until then, a tick shows where it was made, and can be
  * taken back there. A line that somebody else has removed keeps its place as well, and each keeps its height.
  */
-export function useSteadyLayout(rows: Row[]) {
+export function useSteadyLayout(rows: Row[], hasEnded: boolean) {
   const next = useMemo(() => layoutOf(rows), [rows]);
-  const [held, setHeld] = useState({ layout: next, rows });
+  const [held, setHeld] = useState({ layout: next, rows, hasEnded });
   const [isMoving, setIsMoving] = useState(false);
   const touchedAt = useTouches();
-  const latest = useRef({ layout: next, rows });
+  const latest = useRef(held);
   useEffect(() => {
-    latest.current = { layout: next, rows };
-  }, [next, rows]);
+    latest.current = { layout: next, rows, hasEnded };
+  }, [next, rows, hasEnded]);
 
   const isInPlace = isSame(next, held.layout);
-  const isSettled = isInPlace && isSame(rows, held.rows);
+  const isSettled = isInPlace && isSame(rows, held.rows) && hasEnded === held.hasEnded;
   useEffect(() => {
     if (isSettled) return;
     let timer: ReturnType<typeof setTimeout>;
     const arrive = () => {
-      const heir = heirOfFocus(latest.current.layout);
+      const placeOfFocus = whereFocusGoes(latest.current.layout);
       flushSync(() => {
         setHeld(latest.current);
         setIsMoving(false);
       });
       // Without scrolling, as somebody with a finger on the screen has the focus somewhere as well.
-      if (heir) lineOf(heir)?.querySelector<HTMLElement>("[role=checkbox]")?.focus({ preventScroll: true });
+      placeOfFocus?.()?.focus({ preventScroll: true });
     };
     const moveWhenCalm = () => {
       const wait = touchedAt.current + CALM_MS - Date.now();
@@ -62,6 +62,8 @@ export function useSteadyLayout(rows: Row[]) {
   return {
     layout,
     isMoving,
+    /** The card that says so pushes all lines down, for example at midnight. It leaves at once, as somebody has asked for that. */
+    hasEnded: hasEnded && held.hasEnded,
     /**
      * `isGone`: it is no longer on the list, and only keeps its place for a moment. `asPlaced` is what it was
      * when the lines last moved, for texts that would change its height.
@@ -76,19 +78,24 @@ export function useSteadyLayout(rows: Row[]) {
 
 const isSame = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
 
-const lineOf = (id: string) => document.querySelector<HTMLElement>(`[data-line="${id}"]`);
+const tickOf = (id: string) => document.querySelector<HTMLElement>(`[data-line="${id}"] [role=checkbox]`);
 
 /**
- * The line that takes the place of the one with the focus, if that one is about to leave. Otherwise, whoever
- * uses a keyboard would start at the top of the page after every tick.
+ * Whoever uses a keyboard would start at the top of the page if the line with the focus leaves. Then the line
+ * that takes its place gets it, or what says that all is done after the very last tick. Finds that once the
+ * lines have moved, and is null if the line stays.
  */
-function heirOfFocus(next: Layout): string | undefined {
+function whereFocusGoes(next: Layout): (() => HTMLElement | null) | null {
   const focused = document.activeElement?.closest<HTMLElement>("[data-line]");
-  const staying = new Set(next.open.flatMap(({ ids }) => ids));
-  if (!focused || staying.has(focused.dataset.line!)) return undefined;
-  const lines = [...document.querySelectorAll<HTMLElement>("[data-line]")];
-  const at = lines.indexOf(focused);
-  return [...lines.slice(at + 1), ...lines.slice(0, at).reverse()].find(({ dataset }) => staying.has(dataset.line!))?.dataset.line;
+  if (!focused) return null;
+  const isSettled = focused.closest("[data-settled]") !== null;
+  const peers = new Set(isSettled ? next.settled : next.open.flatMap(({ ids }) => ids));
+  const own = focused.dataset.line!;
+  if (peers.has(own)) return null;
+  const ids = [...document.querySelectorAll<HTMLElement>("[data-line]")].map(({ dataset }) => dataset.line!);
+  const at = ids.indexOf(own);
+  const heir = [...ids.slice(at + 1), ...ids.slice(0, at).reverse()].find((id) => peers.has(id));
+  return () => (heir ? tickOf(heir) : (document.querySelector<HTMLElement>("[data-all-done]") ?? tickOf(own)));
 }
 
 /** When somebody last touched, scrolled or typed. */

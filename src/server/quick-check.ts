@@ -18,8 +18,6 @@ export type Question = {
   foodId: string;
   name: string;
   tracking: Tracking;
-  /** Bought again and again, whether a meal needs it or not. */
-  isRegular: boolean;
   /** For all planned meals together. Null for a simply tracked food, and for one that no meal needs. */
   needed: number | null;
   /** What to send with the answer "enough". Null for a simply tracked food. */
@@ -69,7 +67,6 @@ export async function getQuickCheck(ctx: MemberCtx, range: { endDate: string }):
       foodId: need.food.id,
       name: need.food.name,
       tracking: need.food.tracking,
-      isRegular: isRegular(need),
       needed: need.needed || null,
       enough: need.needed || need.usualGrams,
       portions: foods.get(need.food.id)!.portions,
