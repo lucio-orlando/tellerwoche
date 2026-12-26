@@ -26,6 +26,12 @@ describe("the size of a package", () => {
     ["500 g (4 x 125 g)", 500],
     ["6 x 125 g = 750 g", 750],
     ["33 cl / 330 ml", 330],
+    ["500 gr", 500],
+    ["500 Gramm", 500],
+    ["1 Liter", 1000],
+    ["1,5 litres", 1500],
+    ["500 g.", 500],
+    ["4 x 125 gr. (500 g)", 500],
   ])("%s is %d g", (text, grams) => {
     expect(packageGrams(text)).toBe(grams);
   });
@@ -35,6 +41,8 @@ describe("the size of a package", () => {
     ["no unit", "500"],
     ["no number", "g"],
     ["another unit", "16 oz"],
+    ["a longer word", "5 grosse"],
+    ["a point that may divide thousands, with a word", "1.000 Gramm"],
     ["pieces", "6 Stück"],
     ["words around it", "ca. 500 g"],
     ["two different sizes", "400 g (240 g)"],
@@ -92,6 +100,13 @@ describe("values of a label", () => {
     // Kilojoules in the place of kilocalories, and the other way round.
     expect(plausibleValues({ kcal: 272, protein: 3.4, fat: 3.5, carbs: 4.8 })).toEqual({});
     expect(plausibleValues({ kcal: 89, protein: 13.5, fat: 7, carbs: 58.7 })).toEqual({});
+  });
+
+  test.each([
+    ["erythritol, a sweetener", { kcal: 0, protein: 0, fat: 0, carbs: 100 }],
+    ["psyllium husks, almost only fibre", { kcal: 200, protein: 2, fat: 0.5, carbs: 2 }],
+  ])("are lost although true for %s, so typed ones must never be checked like this", (_food, values) => {
+    expect(plausibleValues(values)).toEqual({});
   });
 
   test.each([

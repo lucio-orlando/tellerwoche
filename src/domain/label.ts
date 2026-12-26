@@ -7,10 +7,13 @@ const MAX_TEXT_LENGTH = 60;
 const MAX_PACKAGE_GRAMS = 50_000;
 
 /** Millilitres count as grams. */
-const UNIT_GRAMS: Record<string, number> = { g: 1, kg: 1000, ml: 1, cl: 10, dl: 100, l: 1000 };
+const UNIT_GRAMS: Record<string, number> = {
+  g: 1, gr: 1, gramm: 1, grammes: 1, kg: 1000,
+  ml: 1, cl: 10, dl: 100, l: 1000, liter: 1000, litre: 1000, litres: 1000,
+};
 
 const COUNT = String.raw`(\d{1,3})`;
-const SIZE = String.raw`(\d{1,3}['’]\d{3}|\d{1,5})(?:[.,](\d{1,3}))? ?(g|kg|ml|cl|dl|l)`;
+const SIZE = String.raw`(\d{1,3}['’]\d{3}|\d{1,5})(?:[.,](\d{1,3}))? ?(${Object.keys(UNIT_GRAMS).join("|")})\.?`;
 const SINGLE = new RegExp(`^(?:${COUNT} ?[x×*] ?)?${SIZE}$`);
 const SINGLE_FIRST = new RegExp(`^${SIZE} ?[x×*] ?${COUNT}$`);
 
@@ -45,7 +48,10 @@ const MAX_KCAL = 900;
 /** The energy of 1 g of protein, fat and carbohydrates, and of one percent of alcohol by volume, in kcal. */
 const ENERGY = { protein: 4, fat: 9, carbs: 4, alcohol: 5.5 };
 
-/** The values per 100 g without those that cannot be true. */
+/**
+ * The values per 100 g without those that are hardly true, for what strangers have entered. Never refuse
+ * with it what somebody types from a package: a few foods, such as erythritol, are really like that.
+ */
 export function plausibleValues(values: Partial<Macros>, alcoholPercent = 0): Partial<Macros> {
   const possible: Partial<Macros> = Object.fromEntries(
     Object.entries(values).filter(([name, value]) => value >= 0 && value <= (name === "kcal" ? MAX_KCAL : 100)),
@@ -56,6 +62,7 @@ export function plausibleValues(values: Partial<Macros>, alcoholPercent = 0): Pa
   if (kcal === undefined) return possible;
   const expected =
     protein * ENERGY.protein + fat * ENERGY.fat + carbs * ENERGY.carbs + alcoholPercent * ENERGY.alcohol;
-  // Fibre adds energy and sweeteners lack it. Kilojoules in place of kilocalories are four times too much.
+  // Kilojoules in place of kilocalories are four times too much. The room below that is for fibre, which
+  // adds energy, and for sweeteners, which lack it. Foods made only of these do not fit, and lose true values.
   return kcal > 2 * expected + 20 || kcal < expected / 2 - 20 ? {} : possible;
 }
