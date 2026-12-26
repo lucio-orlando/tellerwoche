@@ -1,9 +1,9 @@
 "use client";
 
-import { unstable_rethrow, useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { isPlannable, type MealStatus } from "@/domain/meal";
 import { leftoverAvailable } from "@/domain/portions";
+import { useTimedAction } from "@/forms/use-timed-action";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { Button } from "@/ui/button";
@@ -43,14 +43,11 @@ type EditStepProps = {
 
 const ACTIONS = { save: saveMealAction, remove: deleteMealAction, mark: markMealAction };
 type Act = keyof typeof ACTIONS;
-/** After that, somebody in front of a phone thinks that nothing happens any more. */
-const PATIENCE_MS = 10_000;
 
 /** When it is, who eats and how much. */
 export function EditStep({
   week, meal, fresh, plan: chosen, when, onPlan, onWhen, onSent, onMarked, onLoad, onChooseAgain, onPlanRest, onDone,
 }: EditStepProps) {
-  const router = useRouter();
   const i18n = useI18n();
   const { t } = i18n;
   const { monday, today } = week;
@@ -83,19 +80,12 @@ export function EditStep({
     const done = fill(doneText(status, meal!, i18n), { when: whenText(meal!, i18n, monday) });
     onDone({ message: stored!.usedStock ? fill(t.plan.done.usedStock, { done }) : done, date: meal!.date });
   };
-  // Not as an action of React: that would stay pending as long as the router waits for an answer that never comes.
+  const timed = useTimedAction();
   const act = async (kind: Act, fields: Record<string, string>) => {
     if (isBusy) return;
     setDoing(kind);
-    const form = new FormData();
-    for (const [name, value] of Object.entries(fields)) form.set(name, value);
-    const next = await answered(ACTIONS[kind]({}, form));
-    if (next === "leaving") return;
-    if (next === "late") {
-      // Going to where we are takes the place of what the router is waiting for, or everything else would wait too.
-      router.replace(`${location.pathname}${location.search}`, { scroll: false });
-    }
-    const answer: MealState = next === "late" ? { error: "unavailable" } : next;
+    const answer: MealState | "leaving" = await timed(ACTIONS[kind], fields);
+    if (answer === "leaving") return;
     setDoing(null);
     setState(answer);
     // After a conflict, the next save replaces what is there now. A meal that is gone is planned again.
@@ -228,27 +218,6 @@ export function EditStep({
       </SheetFooter>
     </form>
   );
-}
-
-/**
- * What was typed must not be lost because there is no connection. An answer that comes too late is not waited
- * for, and "leaving" is somebody who is on the way to the login.
- */
-async function answered(sent: Promise<MealState>): Promise<MealState | "late" | "leaving"> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<"late">((resolve) => (timer = setTimeout(resolve, PATIENCE_MS, "late")));
-  try {
-    return await Promise.race([sent, late]);
-  } catch (error) {
-    try {
-      unstable_rethrow(error);
-    } catch {
-      return "leaving";
-    }
-    return { error: "unavailable" };
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 /** What saving does besides what can be seen. */
