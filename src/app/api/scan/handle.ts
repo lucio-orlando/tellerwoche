@@ -1,8 +1,8 @@
 import { ZodError } from "zod";
+import { askingMember, readBody, statusOf } from "@/app/member-route";
 import { errorCodeOf } from "@/forms/form-state";
 import type { ErrorCode } from "@/messages";
-import { PERSON_HEADER } from "@/person-header";
-import { type MemberCtx, memberOfPage } from "@/server/ctx";
+import type { MemberCtx } from "@/server/ctx";
 import { getPantryFood, type PantryDetails } from "@/server/pantry";
 import type { Booked, linkProduct, ScanAnswer } from "@/server/products";
 
@@ -12,21 +12,17 @@ export type Refusal = { error: ErrorCode; fields?: string[] };
 export type WithStock = { stock: PantryDetails };
 export type LinkAnswer = Awaited<ReturnType<typeof linkProduct>>;
 
-/**
- * Does the work of a route for the person whose page asks. Scans can wait for a while, and must not count as
- * those of whoever has signed in meanwhile. Without a `body`, there is nothing to read.
- */
+/** Does the work of a route for the person whose page asks. Without `maxBytes`, there is nothing to read. */
 export async function handle(request: Request, maxBytes: number | null, work: (ctx: MemberCtx, body: unknown) => Promise<object>): Promise<Response> {
-  const ctx = await memberOfPage(request.headers.get(PERSON_HEADER));
-  if (typeof ctx === "string") return Response.json(null, { status: ctx === "signedOut" ? 401 : 409 });
-  const length = request.headers.get("content-length");
-  if (maxBytes !== null && (length === null || Number(length) > maxBytes)) return refuse({ error: "invalidInput" }, 413);
+  const ctx = await askingMember(request);
+  if (ctx instanceof Response) return ctx;
+  const body = maxBytes === null ? null : await readBody(request, maxBytes);
+  if (body === undefined) return refuse({ error: "invalidInput" }, 413);
   try {
-    return Response.json(await work(ctx, maxBytes === null ? null : await request.json().catch(() => null)));
+    return Response.json(await work(ctx, body));
   } catch (error) {
     const code = errorCodeOf(error);
-    const status = code === "unavailable" ? 500 : code === "notFound" ? 404 : 400;
-    return refuse(error instanceof ZodError ? withFields(code, error) : { error: code }, status);
+    return refuse(error instanceof ZodError ? withFields(code, error) : { error: code }, statusOf(code));
   }
 }
 

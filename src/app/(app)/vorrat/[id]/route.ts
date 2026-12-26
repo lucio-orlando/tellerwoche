@@ -1,9 +1,9 @@
 import { z } from "zod";
+import { askingMember, readBody, statusOf } from "@/app/member-route";
 import { STOCK_STATES } from "@/domain/stock";
 import { errorCodeOf } from "@/forms/form-state";
 import type { ErrorCode } from "@/messages";
-import { PERSON_HEADER } from "@/person-header";
-import { type MemberCtx, memberOfPage } from "@/server/ctx";
+import type { MemberCtx } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { idInput } from "@/server/ids";
 import { checkAmount, checkState, getPantryFood } from "@/server/pantry";
@@ -13,7 +13,7 @@ type Context = { params: Promise<{ id: string }> };
 
 /** One food with its last changes, for the sheet that is open already. */
 export async function GET(request: Request, { params }: Context): Promise<Response> {
-  const ctx = await askingMember(request);
+  const ctx = await askingMember(request, withError);
   if (ctx instanceof Response) return ctx;
   const id = idInput.safeParse((await params).id);
   if (!id.success) return refusal("notFound", 404);
@@ -36,13 +36,13 @@ const saidInput = z.union([z.strictObject({ state: z.enum(STOCK_STATES), seenAt 
  * answer would hold up all the others and the way to the next page.
  */
 export async function PUT(request: Request, { params }: Context): Promise<Response> {
-  const ctx = await askingMember(request);
+  const ctx = await askingMember(request, withError);
   if (ctx instanceof Response) return ctx;
-  const length = request.headers.get("content-length");
-  if (length === null || Number(length) > MAX_BYTES) return refusal("invalidInput", 413);
+  const body = await readBody(request, MAX_BYTES);
+  if (body === undefined) return refusal("invalidInput", 413);
   const id = idInput.safeParse((await params).id);
   if (!id.success) return refusal("notFound", 404);
-  const said = saidInput.safeParse(await request.json().catch(() => null));
+  const said = saidInput.safeParse(body);
   if (!said.success) return refusal("invalidInput", 400);
   try {
     const isSaved = await save(ctx, id.data, said.data);
@@ -52,13 +52,8 @@ export async function PUT(request: Request, { params }: Context): Promise<Respon
     return answer({ error: isOtherTracking ? "trackingChanged" : "stockChanged", details }, 409);
   } catch (error) {
     const code = errorCodeOf(error);
-    return refusal(code, code === "notFound" ? 404 : code === "unavailable" ? 500 : 400);
+    return refusal(code, statusOf(code));
   }
-}
-
-async function askingMember(request: Request): Promise<MemberCtx | Response> {
-  const member = await memberOfPage(request.headers.get(PERSON_HEADER));
-  return typeof member === "string" ? refusal(member, member === "signedOut" ? 401 : 409) : member;
 }
 
 /** False if somebody else was faster. */
@@ -74,4 +69,5 @@ async function save(ctx: MemberCtx, foodId: string, said: Said): Promise<boolean
 }
 
 const answer = (body: StockAnswer, status = 200) => Response.json(body, { status });
-const refusal = (error: ErrorCode, status: number) => answer({ error }, status);
+const withError = (error: ErrorCode): StockAnswer => ({ error });
+const refusal = (error: ErrorCode, status: number) => answer(withError(error), status);
