@@ -76,6 +76,13 @@ const place = { date: day(1), slot: "abendessen" } as const;
 let dinnerInput: Extract<MealInput, { type: "recipe" }>;
 const itemOf = async (foodId: string) => (await itemsOn((await activeList(home))!.id)).find((item) => item.foodId === foodId)!;
 
+/** Removing a person leaves cooked meals alone. The stock is known, so what is given back changes the list. */
+async function cookedThenRemoved(mealId: string): Promise<void> {
+  await check(300);
+  await setMealStatus(home, mealId, "cooked");
+  await removePerson(home, mia);
+}
+
 const PLACES: Record<string, { before?: () => Promise<unknown>; change: (before: unknown) => Promise<unknown> }> = {
   "planning a meal": { change: () => plan(home, { date: day(3), recipeId: dish, eaters: [mia] }) },
   "changing a meal": {
@@ -99,6 +106,28 @@ const PLACES: Record<string, { before?: () => Promise<unknown>; change: (before:
     },
     change: () => setMealStatus(home, dinner, "planned"),
   },
+  ...Object.fromEntries(
+    (["planned", "skipped"] as const).map((status) => [
+      `a meal that is ${status} after somebody who shared it was removed`,
+      { before: () => cookedThenRemoved(snack), change: () => setMealStatus(home, snack, status) },
+    ]),
+  ),
+  ...Object.fromEntries(
+    (["planned", "skipped"] as const).map((status) => [
+      `a meal that goes when it is ${status}, as it was only for somebody who was removed`,
+      {
+        before: async () => {
+          const id = await saveMeal(home, { type: "food", date: day(1), slot: "snack", foodId: rice, gramsByPerson: { [mia]: 80 } });
+          await cookedThenRemoved(id);
+          return id;
+        },
+        change: async (id: unknown) => {
+          await setMealStatus(home, id as string, status);
+          expect(await db.$count(plannedMeal, eq(plannedMeal.id, id as string))).toBe(0);
+        },
+      },
+    ]),
+  ),
   "the servings of a recipe": { change: async () => saveRecipe(home, { ...(await getRecipe(home, dish)), servings: 4 }) },
   "taking the servings of a recipe out": { change: async () => saveRecipe(home, { ...(await getRecipe(home, dish)), servings: null }) },
   "the food of a line": { change: async () => saveIngredient(home, dish, { ...(await ingredient(0)), foodId: milk }) },
