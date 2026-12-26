@@ -642,7 +642,7 @@ export const deCH = {
     emptyText: "Such ein Lebensmittel, das gerade da ist, und trag es ein. Danach geht vieles von selbst: Was ihr auf der Einkaufsliste abhakt, kommt dazu, und was ihr kocht, geht weg.",
     emptyAction: "Erstes Lebensmittel suchen",
     nothingLeft: "Im Moment ist nichts eingetragen, das noch da ist.",
-    found: "Im Vorrat",
+    found: "Eure Lebensmittel",
     addable: "Hinzufügen",
     results: { one: "{count} Lebensmittel gefunden", other: "{count} Lebensmittel gefunden" },
     nothingFound: "Kein Lebensmittel passt zu «{search}». Versuch ein anderes Wort, oder erfasse ein eigenes.",
@@ -662,10 +662,16 @@ export const deCH = {
     regular: "Kaufen wir immer wieder",
     regularHint: "Fehlt es, kommt es von selbst auf die Einkaufsliste.",
     amount: "Menge in Gramm",
+    amountWrong: "Eine Menge ab 0, zum Beispiel 250 oder 2 kg.",
+    amountTooMuch: "Höchstens 10’000 kg.",
     more: "Mehr {food}",
     less: "Weniger {food}",
     confirm: "Stimmt so",
     usedUp: "Aufgebraucht",
+    /** Before the sheet closes with an amount in it that is not saved. */
+    discardTitle: "Menge verwerfen?",
+    discardText: "Was du getippt hast, ist noch nicht gespeichert.",
+    discard: "Verwerfen",
     /** Read aloud after a change. */
     now: "{food}: {stock}",
     unknown: "unklar",
@@ -695,11 +701,15 @@ export const deCH = {
     noUndo: {
       cooked: "Was eine Mahlzeit gebraucht hat, kommt zurück, wenn du sie in der Woche als ausgefallen markierst.",
       mealDeleted: "Zu einer gelöschten Mahlzeit lässt sich nichts zurücknehmen. Stimmt die Menge nicht, trag sie oben neu ein.",
-      switched: "Umgestellt wird oben, unter «Was zählen wir?».",
+      closedList: "Ein Einkauf von einer abgeschlossenen Liste bleibt dort erledigt. Stimmt der Vorrat nicht, trag ihn oben neu ein.",
+      switched: "Umgestellt wird oben, unter «Was zählen wir?». Was davor eingetragen wurde, zählt nicht mehr.",
     },
     overtaken: "Zählt nicht mehr",
     overtakenText: "Danach hat jemand nachgeschaut, und seither gilt das.",
     noAnswer: "Keine Antwort. Prüf die Verbindung und tipp nochmals.",
+    /** Below the names of foods, after a tap on "there", "low" or "out". */
+    maybeUnsaved: "Es kam keine Antwort. Vielleicht ist es nicht gespeichert.",
+    signedOut: "Du bist nicht mehr angemeldet, darum ist es nicht gespeichert. Melde dich an und versuch es nochmals.",
   },
   /** For administrators. */
   shopSections: {
@@ -938,8 +948,7 @@ export const deCH = {
     noteMissing: "Schreib auf, was geplant ist.",
     invalidGrams: "Eine Zahl über 0, höchstens 10’000 g.",
     dayTooFar: "So weit weg lässt sich nichts planen. Höchstens ein Jahr.",
-    invalidStock: "Eine Zahl ab 0, zum Beispiel 250.",
-    stockChanged: "Inzwischen hat sich etwas geändert. Jetzt gilt: {stock}. Stimmt deine Angabe trotzdem, tipp nochmals.",
+    stockChanged: "Inzwischen hat sich etwas geändert. Jetzt gilt: {stock}. Stimmt deine Angabe trotzdem, tipp nochmals auf «{button}».",
     trackingChanged: "Jemand hat inzwischen umgestellt, was hier gezählt wird. Schau nochmals hin.",
     undoneAlready: "Das hat sich inzwischen geändert. Hier ist der neue Stand.",
   },

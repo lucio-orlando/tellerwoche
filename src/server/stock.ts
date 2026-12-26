@@ -7,7 +7,7 @@ import { stockChange } from "@/db/schema/stock";
 import { todayInZurich } from "@/domain/dates";
 import { type Tracking, TRACKINGS } from "@/domain/food";
 import { deductionsOf, type PlannedLine } from "@/domain/planned";
-import { currentStock, type LedgerEntry, saidWithout, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
+import { currentStock, type LedgerEntry, MAX_STOCK_GRAMS, saidWithout, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
 import { changeContents } from "./change-contents";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -28,9 +28,7 @@ export type NewChange =
   | { reason: "check"; foodId: string; state: StockState }
   | { reason: "bought" | "scan"; foodId: string; grams: number | null };
 
-/** Ten tons. The limit only keeps out nonsense, as an item for a thousand servings has to pass. */
-export const MAX_GRAMS = 10_000_000;
-export const gramsInput = z.number().min(0).max(MAX_GRAMS);
+export const gramsInput = z.number().min(0).max(MAX_STOCK_GRAMS);
 const changeInput = z.union([
   z.strictObject({ reason: z.literal("check"), foodId: idInput, grams: gramsInput }),
   z.strictObject({ reason: z.literal("check"), foodId: idInput, state: z.enum(STOCK_STATES) }),

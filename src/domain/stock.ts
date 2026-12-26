@@ -4,6 +4,9 @@ import { sumGrams } from "./grams";
 export const STOCK_STATES = ["have", "low", "out"] as const;
 export type StockState = (typeof STOCK_STATES)[number];
 
+/** Ten tons. The limit only keeps out nonsense, as an item for a thousand servings has to pass. */
+export const MAX_STOCK_GRAMS = 10_000_000;
+
 export const CHANGE_REASONS = ["scan", "bought", "cooked", "check"] as const;
 
 /** What a row of the ledger says. A `set` has either grams or a state, or neither if nobody knows. */

@@ -10,12 +10,13 @@ const LINK_MS = 12_000;
 type NoteProps = { text: string; link?: { href: string; label: string }; onEnd: () => void };
 
 /**
- * Says for a moment what has just changed, above the navigation of a phone. Whatever it says can be seen on
- * the page as well. Render it always, also without `text`, so that screen readers notice what appears in it.
+ * Says for a moment what has just changed, above the navigation of a phone, or at the top if a note stands
+ * there. Whatever it says can be seen on the page as well. Render it always, also without `text`, so that
+ * screen readers notice what appears in it.
  */
 export function DoneNote({ text, ...note }: Omit<NoteProps, "text"> & { text?: string }) {
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 grid justify-items-center px-4 mb-[env(safe-area-inset-bottom)] wide:bottom-6">
+    <div role="status" className="pointer-events-none fixed inset-x-0 bottom-20 grid justify-items-center px-4 mb-[env(safe-area-inset-bottom)] group-has-data-note/app:top-0 group-has-data-note/app:z-20 group-has-data-note/app:bottom-auto group-has-data-note/app:pt-safe-3 wide:not-group-has-data-note/app:bottom-6">
       {text && <Note key={text} text={text} {...note} />}
     </div>
   );

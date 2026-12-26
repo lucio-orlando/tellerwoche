@@ -9,10 +9,11 @@ export const generateMetadata = async () => ({ title: (await getI18n()).t.stock.
 export default async function PantryPage() {
   const ctx = await requireMember();
   const { t } = await getI18n();
+  const now = new Date();
   return (
     <>
       <PageHeader title={t.stock.title} />
-      <Pantry foods={await getPantry(ctx)} />
+      <Pantry foods={await getPantry(ctx, now)} readAt={now.toISOString()} />
     </>
   );
 }

@@ -10,6 +10,8 @@ import { TroubleNote } from "./einkauf/trouble-note";
 import { LoginNotices } from "./login-notices";
 import { Navigation } from "./navigation";
 import { SectionsProvider } from "./sections";
+import { StockNote } from "./vorrat/stock-note";
+import { StockProvider } from "./vorrat/stock-provider";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   // Sends visitors to the login before any of the app appears. Every page still checks for itself.
@@ -17,6 +19,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const { t } = await getI18n();
   return (
     <ShoppingProvider key={ctx.personId} personId={ctx.personId}>
+    <StockProvider>
       {/* Isolated, so that dialogs beside it lie above everything in it. */}
       <div className="group/app isolate flex min-h-dvh flex-col wide:flex-row">
         {/* For keyboards: it appears with the focus and passes the navigation. */}
@@ -27,6 +30,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
         <header className="sticky bottom-0 z-10 order-last border-t-2 border-rim bg-surface pr-safe-0 pb-safe-0 pl-safe-0 wide:top-0 wide:order-first wide:h-dvh wide:border-t-0 wide:border-r-2 wide:pt-safe-0 wide:pr-0">
           <TroubleNote />
+          <StockNote />
           <div className="wide:w-60 wide:p-4">
             <div className="hidden px-3 pt-2 pb-8 text-enamel wide:block">
               <Logo />
@@ -45,6 +49,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           </ConfirmationProvider>
         </main>
       </div>
+    </StockProvider>
     </ShoppingProvider>
   );
 }

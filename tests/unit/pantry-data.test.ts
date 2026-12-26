@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { arrange, doubtText, findKnown, readGrams, stateOfStock, stepAmount, stockText, writeGrams } from "@/app/(app)/vorrat/pantry-data";
+import {
+  arrange, doubtText, findKnown, problemOf, readGrams, stateOfStock, stepAmount, stockText, withAnswers, writeGrams,
+} from "@/app/(app)/vorrat/pantry-data";
 import { LOCALES } from "@/i18n/locale";
 import { messages } from "@/messages";
-import type { PantryFood } from "@/server/pantry";
+import type { PantryDetails, PantryFood } from "@/server/pantry";
 
 const de = { locale: "de-CH", t: messages["de-CH"] } as const;
 const food = (name: string, more: Partial<PantryFood> = {}): PantryFood => ({
@@ -52,6 +54,21 @@ describe("the arrangement", () => {
   });
 });
 
+describe("answers of the server", () => {
+  const at = (time: string, item: PantryFood) => ({ ...item, readAt: `2026-12-26T${time}.000Z`, changes: [] }) satisfies PantryDetails;
+  const page = "2026-12-26T12:00:00.000Z";
+  const known = (...answers: PantryDetails[]) =>
+    withAnswers([food("Reis"), simple("Milch", "low")], page, new Map(answers.map((one) => [one.id, one])));
+
+  test("count from when the page was read, and bring foods that it does not know", () => {
+    expect(known(at("12:00:01", simple("Milch", "out")), at("12:00:02", food("Mehl")))).toMatchObject([{ name: "Reis" }, { name: "Milch", state: "out" }, { name: "Mehl" }]);
+  });
+
+  test("give way to a page that was read later", () => {
+    expect(known(at("11:59:59", simple("Milch", "out")), at("11:00:00", food("Mehl")))).toMatchObject([{ name: "Reis" }, { name: "Milch", state: "low" }]);
+  });
+});
+
 describe("the search in what is known", () => {
   test("finds parts of names in every spelling, those that begin with it first", () => {
     const foods = [food("Vollreis"), food("Reis"), food("Rüebli"), food("Nüsse"), food("Crème fraîche")];
@@ -97,6 +114,16 @@ describe("the amount in the field", () => {
   test("is read with a point, a comma, or groups of thousands", () => {
     expect(["250", " 7,5 ", "7.5", "1’500", "1'500", "1.500", "0"].map(readGrams)).toEqual([250, 7.5, 7.5, 1500, 1500, 1500, 0]);
     expect(["", "viel", "-3"].map(readGrams)).toEqual([Number.NaN, Number.NaN, Number.NaN]);
+  });
+
+  test("can have a unit, and three digits after the point are no thousands in kilos", () => {
+    expect(["250 g", "250g", "2 kg", "1.5KG", "0,3 kg", "1.250 kg", "1.1 kg"].map(readGrams)).toEqual([250, 250, 2000, 1500, 300, 1250, 1100]);
+    expect(["kg", "2 l", "2 kg kg"].map(readGrams)).toEqual([Number.NaN, Number.NaN, Number.NaN]);
+  });
+
+  test("is wrong without a number, or above ten tons", () => {
+    expect(["0", "250", "10000 kg"].map(problemOf)).toEqual([null, null, null]);
+    expect(["", "-1", "viel", "10001 kg", "99999999"].map(problemOf)).toEqual(["wrong", "wrong", "wrong", "tooMuch", "tooMuch"]);
   });
 
   test("moves by whole pieces, or else by 100 g, and never below nothing", () => {

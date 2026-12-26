@@ -1,10 +1,10 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import { todayInZurich } from "@/domain/dates";
 import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
 import type { MealInput } from "@/server/meal-input";
 import { saveMeal } from "@/server/plan";
-import { getStock, recordChange } from "@/server/stock";
+import { getStock, recordChange, setTracking } from "@/server/stock";
 import { mark } from "../integration/plan-helpers";
 import { APP_URL, member } from "./app";
 import { db } from "./db";
@@ -41,13 +41,19 @@ const stockOf = async (name: string) => (await getStock(kitchen.ctx, [await food
 const check = async (name: string, grams: number) => recordChange(kitchen.ctx, { reason: "check", foodId: await foodNamed(name), grams });
 const undo = (page: Page, change: string) => sheet(page).getByRole("button", { name: new RegExp(`^${change.replace(/[+]/g, "\\$&")}.* zurücknehmen$`) });
 
+/** Sends what the page says about the stock or does in the sheet through `handle`. */
+const onChange = (page: Page, handle: (route: Route) => Promise<void> | void, times?: number) =>
+  page.route(/\/vorrat(\/[0-9a-f-]{36})?$/, (route) => (route.request().method() === "GET" ? route.fallback() : handle(route)), { times });
+const reconnect = (page: Page) => page.unrouteAll({ behavior: "ignoreErrors" });
 /** The next change reaches the server, but its answer never comes back. */
 const loseNextAnswer = (page: Page) =>
-  page.route("**/vorrat", async (route) => {
-    if (route.request().method() !== "POST") return route.continue();
+  onChange(page, async (route) => {
     await route.fetch();
     await route.abort();
-  }, { times: 1 });
+  }, 1);
+/** Longer than anybody has to wait. */
+const LATE = { timeout: 13_000 };
+const note = (page: Page) => page.getByRole("banner").getByRole("alert");
 
 test("the first food is found, entered and shown", async ({ page }) => {
   await arrive(page);
@@ -59,7 +65,7 @@ test("the first food is found, entered and shown", async ({ page }) => {
   await open(page, "Reis");
   await expect(amount(page)).toHaveValue("");
   await press(page, t.actions.save);
-  await expect(amount(page)).toHaveAccessibleDescription(t.errors.invalidStock);
+  await expect(amount(page)).toHaveAccessibleDescription(t.stock.amountWrong);
   await amount(page).fill("1'500");
   await expect(amount(page)).toHaveAccessibleDescription(/1.5 kg/);
   await amount(page).press("Enter");
@@ -132,12 +138,92 @@ test("whoever saves an amount that has changed meanwhile sees what is true now",
   await open(page, "Reis");
   await check("Reis", 200);
   await press(page, t.stock.confirm);
-  await expect(sheet(page).getByRole("alert")).toContainText("Jetzt gilt: 200 g");
+  await expect(sheet(page).getByRole("alert")).toContainText("Jetzt gilt: 200 g. Stimmt deine Angabe trotzdem, tipp nochmals auf «Speichern».");
   await expect(amount(page)).toHaveValue("500");
   expect((await stockOf("Reis")).grams).toBe(200);
   await press(page, t.actions.save);
   await expect(sheet(page)).toHaveCount(0);
   await expect(row(page, "Reis")).toContainText("500 g");
+});
+
+test("an amount counts from the stock that was there when somebody began to type", async ({ page }) => {
+  await check("Zwiebel", 600);
+  await arrive(page);
+  await check("Zwiebel", 200);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/vorrat\/[0-9a-f-]{36}$/, async (route) => {
+    await held;
+    await route.continue();
+  }, { times: 1 });
+  await open(page, "Zwiebel");
+  await press(page, "Weniger Zwiebel");
+  await expect(amount(page)).toHaveValue("500");
+  release();
+  await expect(undo(page, "Geprüft: 2 Stück")).toBeVisible();
+  await press(page, t.actions.save);
+  await expect(sheet(page).getByRole("alert")).toContainText("Jetzt gilt: 2 Stück (200 g)");
+  expect((await stockOf("Zwiebel")).grams).toBe(200);
+  await press(page, t.actions.save);
+  await expect(sheet(page)).toHaveCount(0);
+  expect((await stockOf("Zwiebel")).grams).toBe(500);
+});
+
+test("a conflict names the button that was meant, and a food that is counted in another way says so", async ({ page }) => {
+  await check("Reis", 500);
+  await arrive(page);
+  await open(page, "Reis");
+  await expect(undo(page, "Geprüft: 500 g")).toBeVisible();
+  await check("Reis", 680);
+  await press(page, t.stock.usedUp);
+  await expect(sheet(page).getByRole("alert")).toContainText("tipp nochmals auf «Aufgebraucht».");
+  await amount(page).fill("300");
+  await setTracking(kitchen.ctx, await foodNamed("Reis"), "simple");
+  await press(page, t.actions.save);
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.trackingChanged);
+  await expect(amount(page)).toHaveCount(0);
+});
+
+test("an amount can have a unit, and a wrong one is explained once, at the field", async ({ page }) => {
+  await check("Reis", 500);
+  await arrive(page);
+  await open(page, "Reis");
+  for (const [wrong, why] of [["viel", t.stock.amountWrong], ["99999999", t.stock.amountTooMuch]] as const) {
+    await amount(page).fill(wrong);
+    await press(page, t.actions.save);
+    await expect(amount(page)).toBeFocused();
+    await expect(amount(page)).toHaveAccessibleDescription(why);
+    await expect(sheet(page).getByText(why)).toHaveCount(1);
+    await expect(sheet(page).getByRole("alert")).toHaveCount(0);
+  }
+  await amount(page).fill("1.5 kg");
+  await expect(amount(page)).toHaveAccessibleDescription("1.5 kg");
+  await press(page, t.actions.save);
+  await expect(sheet(page)).toHaveCount(0);
+  expect((await stockOf("Reis")).grams).toBe(1500);
+});
+
+test("a typed amount is not dropped without a word", async ({ page }) => {
+  await check("Reis", 500);
+  await arrive(page);
+  const question = page.getByRole("alertdialog", { name: t.stock.discardTitle });
+  await open(page, "Reis");
+  await amount(page).fill("300");
+  for (const close of [() => page.keyboard.press("Escape"), () => press(page, t.actions.close), () => page.goBack()]) {
+    await close();
+    await question.getByRole("button", { name: t.actions.cancel }).click();
+    await expect(question).toHaveCount(0);
+    await expect(amount(page)).toHaveValue("300");
+  }
+  await page.goBack();
+  await question.getByRole("button", { name: t.stock.discard }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page).toHaveURL("/vorrat");
+  // Without anything typed, there is nothing to ask.
+  await open(page, "Reis");
+  await expect(amount(page)).toHaveValue("500");
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toHaveCount(0);
 });
 
 test("the last changes can be taken back, and say why not", async ({ page }) => {
@@ -183,6 +269,7 @@ test("how a food is counted and whether it is regular", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(state(page, "Reis", "Knapp")).toHaveAttribute("aria-pressed", "true");
   await expect(row(page, "Reis")).toContainText(t.stock.regular);
+  await expect.poll(async () => (await stockOf("Reis")).state).toBe("low");
 });
 
 test("a food of one's own is created and entered in one go", async ({ page }) => {
@@ -211,25 +298,138 @@ test("what nobody can tell is folded away, with regular foods in it", async ({ p
   await expect(row(page, "Kaffee löslich")).toContainText(t.stock.enter);
 });
 
+test("what nobody can tell stays open after the first amount, and as somebody has left it", async ({ page }) => {
+  await markRegulars(kitchen.ctx);
+  await arrive(page);
+  await expect(row(page, "Kaffee löslich")).toBeVisible();
+  await open(page, "Reis");
+  await amount(page).fill("500");
+  await press(page, t.actions.save);
+  await expect(page.getByRole("region", { name: t.sections.vorrat }).getByText("Reis", { exact: true })).toBeVisible();
+  await expect(row(page, "Kaffee löslich")).toBeVisible();
+  await page.locator("summary").filter({ hasText: "Unklar" }).click();
+  await search(page).fill("Reis");
+  await page.getByRole("button", { name: t.actions.clearSearch }).click();
+  await expect(row(page, "Kaffee löslich")).toBeHidden();
+});
+
 test.describe("on a bad connection", () => {
-  test("a tap shows at once, and goes back with a word if it fails", async ({ page }) => {
+  test("taps without an answer hold up nothing, go back and say so, on every page", async ({ page }) => {
+    await fillPantry(kitchen.ctx);
+    await arrive(page);
+    await onChange(page, () => {});
+    await state(page, "Milch", "Leer").click();
+    await state(page, "Banane", "Leer").click();
+    await state(page, "Apfel", "Knapp").click();
+    await expect(state(page, "Apfel", "Knapp")).toHaveAttribute("aria-pressed", "true");
+    // It is said about the food, whatever list it stands in.
+    await search(page).fill("Milch");
+    await expect(state(page, "Milch", "Leer")).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("link", { name: t.recipes.title, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: t.recipes.title })).toBeVisible({ timeout: 4000 });
+    await expect(note(page)).toContainText("Milch, Banane, Apfel", LATE);
+    await expect(note(page)).toContainText(t.stock.maybeUnsaved);
+    await page.getByRole("link", { name: t.stock.title, exact: true }).click();
+    await expect(state(page, "Milch", "Knapp")).toHaveAttribute("aria-pressed", "true");
+    await expect(state(page, "Banane", "Knapp")).toHaveAttribute("aria-pressed", "true");
+    await reconnect(page);
+    await note(page).getByRole("button", { name: t.plan.tryAgain }).click();
+    await expect(note(page)).toBeEmpty();
+    await expect(state(page, "Milch", "Leer")).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => [(await stockOf("Milch")).state, (await stockOf("Banane")).state, (await stockOf("Apfel")).state]).toEqual(["out", "out", "low"]);
+    // The page that the browser has kept does not know of it.
+    await page.goBack();
+    await page.goForward();
+    await page.locator("summary").filter({ hasText: "Aufgebraucht" }).click();
+    await expect(state(page, "Milch", "Leer")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("of several taps on one food, only the last is sent after the first", async ({ page }) => {
     await fillPantry(kitchen.ctx);
     await arrive(page);
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route("**/vorrat", async (route) => {
-      if (route.request().method() !== "POST") return route.continue();
+    const sent: unknown[] = [];
+    await onChange(page, async (route) => {
+      sent.push(route.request().postDataJSON());
       await held;
-      await route.abort();
-    }, { times: 1 });
+      await route.continue();
+    });
     await state(page, "Milch", "Leer").click();
-    await expect(state(page, "Milch", "Leer")).toHaveAttribute("aria-pressed", "true");
+    await state(page, "Milch", "Da").click();
+    await state(page, "Milch", "Knapp").click();
+    await state(page, "Milch", "Da").click();
+    await expect.poll(() => sent).toEqual([{ state: "out" }]);
     release();
-    await expect(row(page, "Milch").getByRole("alert")).toHaveText(t.stock.noAnswer);
-    await expect(state(page, "Milch", "Knapp")).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => sent).toEqual([{ state: "out" }, { state: "have" }]);
+    await expect.poll(async () => (await stockOf("Milch")).state).toBe("have");
+    await expect(state(page, "Milch", "Da")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("a tap that no longer fits says so and shows what is true", async ({ page }) => {
+    await fillPantry(kitchen.ctx);
+    await arrive(page);
+    await setTracking(kitchen.ctx, await foodNamed("Milch"), "amount");
     await state(page, "Milch", "Leer").click();
-    await expect(row(page, "Milch").getByRole("alert")).toHaveCount(0);
+    await expect(note(page)).toContainText(`Milch: ${t.errors.trackingChanged}`);
+    await expect(note(page).getByRole("button", { name: t.plan.tryAgain })).toHaveCount(0);
+    await expect(row(page, "Milch")).toContainText(t.stock.enter);
+    await note(page).getByRole("button", { name: t.actions.dismiss }).click();
+    await expect(note(page)).toBeEmpty();
+  });
+
+  test("whoever is signed out meanwhile can sign in beside it and try the tap again", async ({ page, context }) => {
+    await fillPantry(kitchen.ctx);
+    await arrive(page);
+    const cookies = await context.cookies();
+    await context.clearCookies();
+    await state(page, "Milch", "Leer").click();
+    await expect(note(page)).toContainText(t.stock.signedOut);
+    await expect(note(page).getByRole("link", { name: t.login.newTab })).toBeVisible();
+    await context.addCookies(cookies);
+    await note(page).getByRole("button", { name: t.plan.tryAgain }).click();
     await expect.poll(async () => (await stockOf("Milch")).state).toBe("out");
+  });
+
+  test("the sheet waits ten seconds at most, and can be closed again", async ({ page }) => {
+    await check("Reis", 500);
+    await fillPantry(kitchen.ctx, { Milch: { is: "low" } });
+    await arrive(page);
+    await onChange(page, () => {});
+    await open(page, "Reis");
+    await sheet(page).getByRole("switch").click();
+    await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unavailable, LATE);
+    await expect(sheet(page).getByRole("switch")).not.toBeChecked();
+    await amount(page).fill("300");
+    await press(page, t.actions.save);
+    await expect(sheet(page).getByRole("button", { name: t.plan.pending })).toBeVisible();
+    await expect(sheet(page).getByRole("alert")).toHaveText(t.stock.noAnswer, LATE);
+    await expect(amount(page)).toHaveValue("300");
+    await page.keyboard.press("Escape");
+    await page.getByRole("alertdialog").getByRole("button", { name: t.stock.discard }).click();
+    await expect(sheet(page)).toHaveCount(0);
+    await open(page, "Milch");
+    await press(page, "Leer");
+    // A tap goes on without the sheet.
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(note(page)).toContainText("Milch", LATE);
+    await page.getByRole("link", { name: t.recipes.title, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: t.recipes.title })).toBeVisible();
+  });
+
+  test("a search and the last changes say that they are loading", async ({ page }) => {
+    await fillPantry(kitchen.ctx, { Reis: { is: 500 } });
+    await arrive(page);
+    await page.route(/\/vorrat\/.+$/, () => {});
+    await search(page).fill("Milch");
+    await expect(page.locator("main").getByText(t.loading)).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: t.stock.searchFailed })).toBeVisible(LATE);
+    await search(page).fill("Reis");
+    await open(page, "Reis");
+    await expect(sheet(page).getByRole("heading", { name: t.stock.changes })).toBeVisible();
+    await expect(sheet(page).getByText(t.loading)).toBeVisible();
+    await expect(sheet(page).getByRole("alert")).toHaveText(t.stock.changesFailed, LATE);
   });
 
   test("in the sheet, too, every press shows at once and none gets lost", async ({ page }) => {
@@ -238,7 +438,7 @@ test.describe("on a bad connection", () => {
     await open(page, "Milch");
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route("**/vorrat", async (route) => {
+    await onChange(page, async (route) => {
       await held;
       await route.continue();
     });
@@ -263,7 +463,7 @@ test.describe("on a bad connection", () => {
     await amount(page).fill("300");
     await loseNextAnswer(page);
     await press(page, t.actions.save);
-    await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.noConnection);
+    await expect(sheet(page).getByRole("alert")).toHaveText(t.stock.noAnswer);
     await expect(amount(page)).toHaveValue("300");
     await press(page, t.actions.save);
     await expect(row(page, "Reis")).toContainText("300 g");
@@ -277,7 +477,7 @@ test.describe("on a bad connection", () => {
     await open(page, "Reis");
     await loseNextAnswer(page);
     await undo(page, "Geprüft: 300 g").click();
-    await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.noConnection);
+    await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unavailable);
     await undo(page, "Geprüft: 300 g").click();
     await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.undoneAlready);
     await expect(amount(page)).toHaveValue("500");
@@ -317,6 +517,7 @@ test.describe("on a bad connection", () => {
     await expect(amount(page)).toHaveValue("350");
     await expect(sheet(page).getByRole("link", { name: t.login.newTab })).toBeVisible();
     await page.keyboard.press("Escape");
+    await page.getByRole("alertdialog").getByRole("button", { name: t.stock.discard }).click();
     await search(page).fill("Milch");
     await expect(page).toHaveURL("/login");
   });
@@ -327,12 +528,24 @@ test("what the browser asks for in between is only for the household", async ({ 
   const rice = await foodNamed("Reis");
   const stranger = await playwright.request.newContext({ baseURL: APP_URL });
   for (const path of [`/vorrat/${rice}`, "/vorrat/suche?suche=Reis"]) expect((await stranger.get(path)).status(), path).toBe(401);
+  expect((await stranger.put(`/vorrat/${rice}`, { data: { grams: 0, seen: 500 } })).status()).toBe(401);
   await stranger.dispose();
   await arrive(page);
   expect((await page.request.get(`/vorrat/${rice}`)).status()).toBe(200);
   for (const [path, status] of [["/vorrat/reis", 404], [`/vorrat/${crypto.randomUUID()}`, 404], ["/vorrat/suche", 400], [`/vorrat/suche?suche=${"x".repeat(201)}`, 400]] as const) {
     expect((await page.request.get(path)).status(), path).toBe(status);
   }
+  const say = async (data: unknown, { food = rice, ...headers }: Record<string, string> = {}) =>
+    (await page.request.put(`/vorrat/${food}`, { data, headers: { origin: APP_URL, ...headers } })).status();
+  expect(await say({ grams: 0, seen: 500 }, { origin: "https://example.com" })).toBe(403);
+  expect(await say({ grams: 0, seen: 500 }, { food: crypto.randomUUID() })).toBe(404);
+  for (const wrong of [{}, null, { grams: -1, seen: 500 }, { grams: 1e9, seen: 500 }, { state: "much" }, { state: "out", grams: 0, seen: 500 }]) {
+    expect(await say(wrong), JSON.stringify(wrong)).toBe(400);
+  }
+  expect(await say({ state: "out", more: "x".repeat(2000) })).toBe(413);
+  expect(await say({ grams: 0, seen: 400 })).toBe(409);
+  expect((await stockOf("Reis")).grams).toBe(500);
+  expect(await say({ grams: 0, seen: 500 })).toBe(200);
 });
 
 test("a member can do all of it with the keyboard alone", async ({ page }) => {
@@ -379,6 +592,14 @@ for (const view of [...VIEWS, { name: "a phone of 320 pixels with text at 200 %"
     await press(page, "Mehr Zwiebel");
     await press(page, t.actions.save);
     await expect(row(page, "Zwiebel")).toContainText("7 Stück");
+    await onChange(page, (route) => route.abort(), 1);
+    await state(page, "Banane", "Leer").click();
+    await expect(note(page)).toContainText(t.stock.maybeUnsaved);
+    await isInside(page, "header");
+    // It fades in.
+    await expect(note(page).locator("div").first()).toHaveCSS("opacity", "1");
+    await picture("stock-failed");
+    await note(page).getByRole("button", { name: t.actions.dismiss }).click();
     await search(page).fill("milch");
     await expect(page.getByRole("heading", { name: t.stock.addable })).toBeVisible();
     await isInside(page, "main");

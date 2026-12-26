@@ -47,7 +47,12 @@ export type PantryChange = Pick<LedgerRow, "mode" | "grams" | "state" | "reason"
   undo: Undo;
 };
 
-export type PantryDetails = PantryFood & { /** The last ones, the newest first. */ changes: PantryChange[] };
+export type PantryDetails = PantryFood & {
+  /** As an ISO time. What was read later knows more. */
+  readAt: string;
+  /** The last ones, the newest first. */
+  changes: PantryChange[];
+};
 
 const MAX_CHANGES = 10;
 const MAX_FOUND = 12;
@@ -78,7 +83,7 @@ export async function getPantryFood(ctx: MemberCtx, foodId: string, now = new Da
     const food = (await getFoods(ctx, [id], tx)).get(id);
     if (!food) throw new NotFoundError();
     const ledger = (await ledgersOf(tx, ctx, [id], planned, now)).get(id) ?? [];
-    return { ...withStock(food, ledger, now), changes: await lastChanges(tx, ctx, id, ledger) };
+    return { ...withStock(food, ledger, now), readAt: now.toISOString(), changes: await lastChanges(tx, ctx, id, ledger) };
   });
 }
 

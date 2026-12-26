@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ITEM_STATES, REOPENED, shoppingItem, shoppingList, shoppingOp } from "@/db/schema/shopping";
 import { sumGrams } from "@/domain/grams";
 import { amountToBuy } from "@/domain/shop-amount";
-import { knownGrams } from "@/domain/stock";
+import { knownGrams, MAX_STOCK_GRAMS } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
 import { ConflictError } from "./errors";
 import { getFoods, lockFoods } from "./foods";
@@ -11,7 +11,7 @@ import { idInput } from "./ids";
 import { oneLine } from "./input";
 import { changeList, findActiveList, type ListRow } from "./list-change";
 import type { Transaction } from "./session";
-import { lockedStock, MAX_GRAMS, type NewChange, recordChange, type TrackedFood, voidChange } from "./stock";
+import { lockedStock, type NewChange, recordChange, type TrackedFood, voidChange } from "./stock";
 
 /** There are so many manual items on the list that it can take no more. */
 export class ListFullError extends Error {
@@ -255,7 +255,7 @@ async function found(tx: Transaction, ctx: MemberCtx, food: TrackedFood, amount:
 }
 
 function possible(grams: number | null): number {
-  if (grams === null || !(grams > 0 && grams <= MAX_GRAMS)) throw new Rejected("grams");
+  if (grams === null || !(grams > 0 && grams <= MAX_STOCK_GRAMS)) throw new Rejected("grams");
   return grams;
 }
 

@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { currentMember } from "@/server/ctx";
+import { searchText } from "@/server/input";
 import { type PantryFood, searchPantry } from "@/server/pantry";
 
-/** The database refuses the character NUL, which nobody can type. */
-const query = z.object({ suche: z.string().max(200).regex(/^[^\0]*$/) });
+const query = z.object({ suche: searchText });
 
 /** Foods by their name, also those without any stock. A route, as the browser can give up on an old search. */
 export async function GET(request: Request): Promise<Response> {

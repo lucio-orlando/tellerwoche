@@ -2,13 +2,23 @@ import { daysOf, todayInZurich } from "@/domain/dates";
 import { displayAmount } from "@/domain/display";
 import type { Section } from "@/domain/food";
 import { sumGrams } from "@/domain/grams";
+import { MAX_STOCK_GRAMS } from "@/domain/stock";
 import { decimalNumber, wholeNumber } from "@/forms/typed-number";
 import type { I18n } from "@/i18n/client";
 import { fill, formatNumber, plural } from "@/i18n/format";
 import type { Locale } from "@/i18n/locale";
-import type { PantryFood } from "@/server/pantry";
+import type { PantryDetails, PantryFood } from "@/server/pantry";
 
 // How the stock is arranged and written. Only types come from the server, so the browser can use all of it.
+
+/** The foods of a page that was read at `readAt`, with what the server has answered since. */
+export function withAnswers(foods: PantryFood[], readAt: string, answers: ReadonlyMap<string, PantryDetails>): PantryFood[] {
+  const known = new Map(foods.map((food) => [food.id, food]));
+  for (const answer of answers.values()) {
+    if (answer.readAt >= readAt) known.set(answer.id, answer);
+  }
+  return [...known.values()];
+}
 
 /** Whether something is there. "unclear" if nobody can tell, "gone" if it is known to be used up. */
 export type Place = "there" | "unclear" | "gone";
@@ -90,10 +100,23 @@ export function stepAmount(grams: number, direction: 1 | -1, gramsPerPiece: numb
   return Math.max(0, sumGrams([next * step]));
 }
 
-/** What is typed as a weight. In grams, "1.500" is far more likely 1500 than one and a half. NaN if it is no number. */
+/**
+ * What is typed as a weight, in grams unless it says "kg". NaN if it is no number. In grams, "1.500" is far
+ * more likely 1500 than one and a half, and in kilos it is the other way round.
+ */
 export function readGrams(typed: string): number {
-  const whole = wholeNumber(typed);
-  return (Number.isNaN(whole) ? decimalNumber(typed) : whole) ?? Number.NaN;
+  const text = typed.trim().toLowerCase();
+  const number = text.replace(/k?g$/, "");
+  const [whole, decimal] = [wholeNumber(number), decimalNumber(number)].map((read) => read ?? Number.NaN) as [number, number];
+  if (text.endsWith("kg")) return sumGrams([1000 * (Number.isNaN(decimal) ? whole : decimal)]);
+  return Number.isNaN(whole) ? decimal : whole;
+}
+
+/** What is wrong with a typed weight, or null. */
+export function problemOf(typed: string): "wrong" | "tooMuch" | null {
+  const grams = readGrams(typed);
+  if (Number.isNaN(grams)) return "wrong";
+  return grams > MAX_STOCK_GRAMS ? "tooMuch" : null;
 }
 
 /** Why somebody should look at the stock again, or null. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFreshPage } from "@/client/use-fresh-page";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
@@ -16,13 +16,26 @@ import { OwnFoodDialog } from "../rezepte/[id]/pruefen/own-food-dialog";
 import { useSections } from "../sections";
 import { FoodRow, rowId } from "./food-row";
 import { FoodSheet, type Opened } from "./food-sheet";
-import { arrange, findKnown, type Place, stateOfStock, stockText } from "./pantry-data";
+import { LoadingLine } from "./loading-line";
+import { arrange, findKnown, type Place, stateOfStock, stockText, withAnswers } from "./pantry-data";
+import { useStock } from "./stock-provider";
 import { useFoodSearch } from "./use-pantry";
 
-/** What is at home, and everything to set it right. `foods` is what anything is known about. */
-export function Pantry({ foods }: { foods: PantryFood[] }) {
+type PantryProps = {
+  /** Everything that anything is known about. */
+  foods: PantryFood[];
+  /** When the server has read them, as an ISO time. */
+  readAt: string;
+};
+
+/** What is at home, and everything to set it right. */
+export function Pantry({ foods: read, readAt }: PantryProps) {
   const i18n = useI18n();
   const { t } = i18n;
+  const { answers } = useStock();
+  const foods = useMemo(() => withAnswers(read, readAt, answers), [read, readAt, answers]);
+  // Kept here, so that a search in between closes nothing. With nothing else to see, the unclear foods are open.
+  const [open, setOpen] = useState<Folds>(() => ({ unclear: foods.every((food) => stateOfStock(food) !== "there"), gone: false }));
   const field = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState("");
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -32,7 +45,7 @@ export function Pantry({ foods }: { foods: PantryFood[] }) {
   useFreshPage();
   const search = typed.trim();
 
-  const open = (food: PantryFood) => {
+  const openFood = (food: PantryFood) => {
     setNote(undefined);
     setOpened({ id: food.id, name: food.name, food });
   };
@@ -49,9 +62,9 @@ export function Pantry({ foods }: { foods: PantryFood[] }) {
         <SearchField ref={field} label={t.stock.search} value={typed} onChange={setTyped} />
       </div>
       {search ? (
-        <Found search={search} foods={foods} onOpen={open} onOwnFood={() => setOwnFood(search)} />
+        <Found search={search} foods={foods} onOpen={openFood} onOwnFood={() => setOwnFood(search)} />
       ) : foods.length > 0 ? (
-        <Shelves foods={foods} onOpen={open} />
+        <Shelves foods={foods} open={open} onFold={(fold) => setOpen((before) => ({ ...before, ...fold }))} onOpen={openFood} />
       ) : (
         <EmptyState title={t.stock.emptyTitle} text={t.stock.emptyText}>
           <Button onClick={() => field.current?.focus()}>{t.stock.emptyAction}</Button>
@@ -64,8 +77,12 @@ export function Pantry({ foods }: { foods: PantryFood[] }) {
   );
 }
 
-/** Everything by section, in the order of the shop. What is gone, or what nobody can tell, is folded away. */
-function Shelves({ foods, onOpen }: { foods: PantryFood[]; onOpen: (food: PantryFood) => void }) {
+/** Which of the lists below the others are open. */
+type Folds = { unclear: boolean; gone: boolean };
+type ShelvesProps = { foods: PantryFood[]; open: Folds; onFold: (fold: Partial<Folds>) => void; onOpen: (food: PantryFood) => void };
+
+/** Everything by section, in the order of the shop. What is gone, or what nobody can tell, can be folded away. */
+function Shelves({ foods, open, onFold, onOpen }: ShelvesProps) {
   const { t } = useI18n();
   const sections = useSections();
   const [kept, setKept] = useState<ReadonlyMap<string, Place>>(new Map());
@@ -89,11 +106,20 @@ function Shelves({ foods, onOpen }: { foods: PantryFood[]; onOpen: (food: Pantry
         ))}
       </div>
       {unclear.length > 0 && (
-        <Fold title={fill(t.stock.unclear, { count: unclear.length })} text={t.stock.unclearText} isOpen={groups.length === 0}>
+        <Fold
+          title={fill(t.stock.unclear, { count: unclear.length })}
+          text={t.stock.unclearText}
+          isOpen={open.unclear}
+          onToggle={(isOpen) => onFold({ unclear: isOpen })}
+        >
           {unclear.map(row)}
         </Fold>
       )}
-      {gone.length > 0 && <Fold title={fill(t.stock.gone, { count: gone.length })}>{gone.map(row)}</Fold>}
+      {gone.length > 0 && (
+        <Fold title={fill(t.stock.gone, { count: gone.length })} isOpen={open.gone} onToggle={(isOpen) => onFold({ gone: isOpen })}>
+          {gone.map(row)}
+        </Fold>
+      )}
     </div>
   );
 }
@@ -110,10 +136,19 @@ function Shelf({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Fold({ title, text, isOpen, children }: { title: string; text?: string; isOpen?: boolean; children: ReactNode }) {
+type FoldProps = { title: string; text?: string; isOpen: boolean; onToggle: (isOpen: boolean) => void; children: ReactNode };
+
+function Fold({ title, text, isOpen, onToggle, children }: FoldProps) {
   return (
-    <details open={isOpen} className="group">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control px-1 font-semibold [&::-webkit-details-marker]:hidden">
+    <details open={isOpen} onToggle={(event) => onToggle(event.currentTarget.open)} className="group">
+      <summary
+        // The toggle event comes a moment later, when a search may have taken the place of the list already.
+        onClick={(event) => {
+          event.preventDefault();
+          onToggle(!isOpen);
+        }}
+        className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control px-1 font-semibold [&::-webkit-details-marker]:hidden"
+      >
         <ChevronDown className="size-5 shrink-0 -rotate-90 text-enamel transition-transform group-open:rotate-0" aria-hidden="true" />
         {title}
       </summary>
@@ -154,6 +189,7 @@ function Found({ search, foods, onOpen, onOwnFood }: FoundProps) {
           ))}
         </Shelf>
       )}
+      {!isDone && <LoadingLine />}
       {others.length > 0 && (
         <Shelf title={t.stock.addable}>
           {others.map((food) => (

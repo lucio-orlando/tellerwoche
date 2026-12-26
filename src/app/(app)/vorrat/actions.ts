@@ -3,14 +3,13 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { TRACKINGS } from "@/domain/food";
-import { STOCK_STATES } from "@/domain/stock";
 import { answer, errorCodeOf, type FormState, text } from "@/forms/form-state";
 import type { ErrorCode } from "@/messages";
 import { currentMember, type MemberCtx } from "@/server/ctx";
 import { ConflictError } from "@/server/errors";
 import { updateFoodPrefs } from "@/server/foods";
-import { checkAmount, getPantryFood, type PantryDetails, undoChange } from "@/server/pantry";
-import { recordChange, setTracking } from "@/server/stock";
+import { getPantryFood, type PantryDetails, undoChange } from "@/server/pantry";
+import { setTracking } from "@/server/stock";
 
 /** `details` is the food as it is now, also after an error that has to do with a change of somebody else. */
 export type FoodState = FormState & { details?: PantryDetails };
@@ -29,27 +28,12 @@ async function change(form: FormData, conflict: ErrorCode, work: (ctx: MemberCtx
     try {
       await work(ctx, foodId);
     } catch (thrown) {
-      if (!(thrown instanceof ConflictError)) return { error: errorOf(thrown) };
+      if (!(thrown instanceof ConflictError)) return { error: errorCodeOf(thrown) };
       error = conflict;
     }
     refresh();
     return { error, details: await getPantryFood(ctx, foodId) };
   });
-}
-
-const errorOf = (error: unknown): ErrorCode =>
-  error instanceof z.ZodError && error.issues[0]?.path[0] === "grams" ? "invalidStock" : errorCodeOf(error);
-
-/** Sends `grams` and `seen`, both as JavaScript writes a number. */
-export async function checkAmountAction(_previous: FoodState, form: FormData): Promise<FoodState> {
-  const number = (name: string) => Number(text(form, name) || Number.NaN);
-  return change(form, "stockChanged", (ctx, foodId) => checkAmount(ctx, { foodId, grams: number("grams"), seen: number("seen") }));
-}
-
-export async function setStateAction(_previous: FoodState, form: FormData): Promise<FoodState> {
-  return change(form, "trackingChanged", (ctx, foodId) =>
-    recordChange(ctx, { reason: "check", foodId, state: z.enum(STOCK_STATES).parse(text(form, "state")) }),
-  );
 }
 
 /** Sends the ID of the change as `change`. */
