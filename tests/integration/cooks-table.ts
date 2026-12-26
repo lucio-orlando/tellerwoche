@@ -112,6 +112,7 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
   ["1 kleine Dose Tomatenpüree (70 g)", [1, "dose", "Tomatenpüree"], "70 g Tomatenpüree", "sure"],
   ["2 Dosen Tomatenpüree à 140 g", [2, "dose", "Tomatenpüree"], "280 g Tomatenpüree", "sure"],
   ["1 Glas Tomatensauce (400 g)", [1, null, "Tomatensauce"], "400 g Tomatensauce", "sure"],
+  ["1 Dose Sauerkraut (810 g, Abtropfgewicht 770 g)", [1, "dose", "Sauerkraut"], "770 g Sauerkraut", "sure"],
   ["1 Dose Sauerkraut (770 g)", [1, "dose", "Sauerkraut"], "770 g Sauerkraut", "sure"],
   ["1 Dose gezuckerte Kondensmilch (397 g)", [1, "dose", "Kondensmilch"], "397 g Kondensmilch, gezuckert", "sure"],
   ["1 Dose Kondensmilch (300 g)", [1, "dose", "Kondensmilch"], "300 g Kondensmilch, gezuckert", "ask"],

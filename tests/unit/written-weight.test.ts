@@ -61,6 +61,7 @@ test.each<[string, Weighable, string | null]>([
   ["1 Glas (500 g)", HONEY, "500 g"], ["2 kleine Gläser à 125 g", HONEY, "250 g"], ["2 Gläser (500 g)", HONEY, null],
   // Nobody knows whether there is any.
   ["1 Dose (115 g)", MUSHROOMS, "115 g ?"], ["1 Dose (115 g), abgetropft", MUSHROOMS, "115 g ?"], ["1 Dose (115 g Abtropfgewicht)", MUSHROOMS, "115 g"], ["1 Dose (230 g)", MUSHROOMS, "230 g ?"], ["1 Dose (400 g)", UNKNOWN, "400 g ?"],
+  ["1 Dose (810 g, Abtropfgewicht 770 g)", HONEY, "770 g"], ["2 Dosen (je 810 g, Abtropfgewicht 770 g)", HONEY, "1540 g"],
   // Pieces: together or each, or nobody knows.
   ["4 Stück (600 g)", BREASTS, "600 g"], ["4-6 Stück (750 g)", BREASTS, "750 g"], ["4 (150 g)", BREASTS, "600 g ?"],
   ["2 (200 g)", BREASTS, "200 g ?"], ["4 (3 kg)", BREASTS, "3 kg ?"], ["4 (600 g)", UNKNOWN, "600 g ?"],

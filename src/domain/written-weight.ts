@@ -36,7 +36,7 @@ export function weighWritten(line: ReadLine, food: Weighable = { portions: [], c
 function weighCans(line: ReadLine, { count, each, isSmall, isDrained }: Can, { portions, canContent }: Weighable): WrittenWeight | null {
   const isFull = canContent === "whole" || canContent === "noLiquid";
   // Two weights, but nothing to drain.
-  if (!line.isClear && isFull) return null;
+  if (!line.isClear && canContent === "whole") return null;
   const { quantity, unit } = line.isClear ? line : { quantity: times(count, each.quantity!), unit: each.unit };
   const open = { quantity, unit, isSure: false, includesLiquid: false };
   const sure = { ...open, isSure: true };
