@@ -79,7 +79,7 @@ const oneLine = (max: number) =>
   z.string().transform((text) => tidyLines(text).join(" ")).pipe(z.string().min(1).max(max));
 
 const servingsInput = z.int().min(1).max(999).nullable();
-const recipeInput = z.object({
+export const recipeInput = z.object({
   title: oneLine(MAX_TITLE),
   servings: servingsInput,
   steps: z
