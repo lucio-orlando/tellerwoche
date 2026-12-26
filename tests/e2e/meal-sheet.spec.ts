@@ -438,6 +438,17 @@ test("the days that have a dinner already are marked", async ({ page }) => {
   await expect(marked).toHaveAccessibleName(`${written(monday)}, ${t.plan.planned}`);
 });
 
+test("what is chosen can be told apart in forced colours", async ({ page }) => {
+  await cook();
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto(weekUrl);
+  await dish(page).click();
+  await press(sheet(page), t.plan.changeWhen);
+  const colours = (tiles: Locator) => tiles.evaluateAll((all) => new Set(all.map((tile) => getComputedStyle(tile).backgroundColor)).size);
+  expect(await colours(group(page, t.plan.status).getByRole("button"))).toBe(2);
+  for (const name of [t.plan.day, t.plan.slot]) expect(await colours(group(page, name).locator("label"))).toBe(2);
+});
+
 test("marking a meal keeps what was changed and not saved yet", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
