@@ -1,0 +1,54 @@
+import { describe, expect, test } from "vitest";
+import { displayAmount } from "@/domain/display";
+import type { Portion } from "@/domain/units";
+
+const GERMAN = { locale: "de-CH", piece: { one: "{count} Stück", other: "{count} Stück" } } as const;
+const ENGLISH = { locale: "en", piece: { one: "{count} piece", other: "{count} pieces" } } as const;
+const SPANISH = { locale: "es", piece: { one: "{count} unidad", other: "{count} unidades" } } as const;
+const ONION: Portion[] = [{ unit: "el", grams: 10 }, { unit: "stueck", grams: 100 }];
+
+describe("a weight", () => {
+  test.each([
+    [0, "0 g"],
+    [0.5, "0.5 g"],
+    [2.46, "2.5 g"],
+    [9.96, "10 g"],
+    [12.4, "12 g"],
+    [250, "250 g"],
+    [999.4, "999 g"],
+    [999.6, "1 kg"],
+    [1000, "1 kg"],
+    [1500, "1.5 kg"],
+    [1234, "1.23 kg"],
+    [1_250_000, "1’250 kg"],
+  ])("of %d g is %s", (grams, expected) => {
+    expect(displayAmount(grams, [], GERMAN)).toBe(expected);
+  });
+
+  test("is written as in each language", () => {
+    expect(displayAmount(1500, [], ENGLISH)).toBe("1.5 kg");
+    expect(displayAmount(1500, [], SPANISH)).toBe("1,5 kg");
+  });
+});
+
+describe("pieces", () => {
+  test("come first if their weight is known, in each language", () => {
+    expect(displayAmount(200, ONION, GERMAN)).toBe("2 Stück (200 g)");
+    expect(displayAmount(200, ONION, ENGLISH)).toBe("2 pieces (200 g)");
+    expect(displayAmount(100, ONION, ENGLISH)).toBe("1 piece (100 g)");
+    expect(displayAmount(1550, ONION, SPANISH)).toBe("15,5 unidades (1,55 kg)");
+  });
+
+  test("are rounded to halves, and the weight stays as it is", () => {
+    expect(displayAmount(130, ONION, GERMAN)).toBe("1.5 Stück (130 g)");
+    expect(displayAmount(220, ONION, GERMAN)).toBe("2 Stück (220 g)");
+    expect(displayAmount(25, ONION, GERMAN)).toBe("0.5 Stück (25 g)");
+  });
+
+  test("are left out if there is less than a quarter of one, or no weight for one", () => {
+    expect(displayAmount(24, ONION, GERMAN)).toBe("24 g");
+    expect(displayAmount(0, ONION, GERMAN)).toBe("0 g");
+    expect(displayAmount(200, [{ unit: "bund", grams: 100 }], GERMAN)).toBe("200 g");
+    expect(displayAmount(200, [{ unit: "stueck", grams: 0 }], GERMAN)).toBe("200 g");
+  });
+});

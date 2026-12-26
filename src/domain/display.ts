@@ -1,0 +1,23 @@
+import { formatNumber, plural } from "@/i18n/format";
+import type { Locale } from "@/i18n/locale";
+import type { Portion } from "./units";
+
+/** `piece` holds the texts for a number of pieces, with {count} in them. */
+type Language = { locale: Locale; piece: { one: string; other: string } };
+
+/**
+ * An amount as it is read in the shop: "1.5 kg", or "2 Stück (200 g)" if the food is counted in pieces.
+ * Pieces are rounded to halves, so the weight always stands beside them.
+ */
+export function displayAmount(grams: number, portions: readonly Portion[], { locale, piece }: Language): string {
+  const weight = displayWeight(grams, locale);
+  const gramsPerPiece = portions.find(({ unit }) => unit === "stueck")?.grams ?? 0;
+  const pieces = gramsPerPiece > 0 ? Math.round((grams / gramsPerPiece) * 2) / 2 : 0;
+  return pieces > 0 ? `${plural(piece, pieces, locale)} (${weight})` : weight;
+}
+
+// The signs for grams and kilograms are the same in every language.
+function displayWeight(grams: number, locale: Locale): string {
+  if (Math.round(grams) >= 1000) return `${formatNumber(grams / 1000, locale, { maximumFractionDigits: 2 })} kg`;
+  return `${formatNumber(grams, locale, { maximumFractionDigits: grams < 10 ? 1 : 0 })} g`;
+}
