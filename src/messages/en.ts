@@ -154,7 +154,7 @@ export const en: Messages = {
     choicesFailed: "The recipes could not be loaded.",
     tryAgain: "Try again",
     settled: {
-      cooked: "What it used is already off your stock.",
+      cooked: "What it used no longer counts towards your stock.",
       skipped: "This meal doesn’t count.",
     },
     done: {

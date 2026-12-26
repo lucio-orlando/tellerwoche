@@ -155,7 +155,7 @@ export const deCH = {
     choicesFailed: "Die Rezepte liessen sich nicht laden.",
     tryAgain: "Nochmals versuchen",
     settled: {
-      cooked: "Was es dafür brauchte, ist schon vom Vorrat abgezogen.",
+      cooked: "Was es dafür brauchte, zählt nicht mehr zum Vorrat.",
       skipped: "Diese Mahlzeit zählt nicht.",
     },
     /** Shown for a moment after a change. */

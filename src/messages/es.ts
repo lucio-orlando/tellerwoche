@@ -154,7 +154,7 @@ export const es: Messages = {
     choicesFailed: "No se pudieron cargar las recetas.",
     tryAgain: "Intentar de nuevo",
     settled: {
-      cooked: "Lo que se usó ya está descontado de la despensa.",
+      cooked: "Lo que se usó ya no cuenta en la despensa.",
       skipped: "Esta comida no cuenta.",
     },
     done: {
