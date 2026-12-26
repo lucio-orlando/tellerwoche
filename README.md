@@ -332,7 +332,7 @@ The archive is checked and the data prepared on the side first. If anything goes
 
 If the current data might still be needed, make a backup of it first. Restore only backups you made yourself: a foreign file brings its own accounts, and its database part can contain commands that run in your database.
 
-On a new server:
+### On a new server
 
 1. Follow steps 1 and 2 of [First start](#first-start), but use your saved `.env`. `AUTH_SECRET` must be the same.
 2. Copy the backup into the folder with `sudo cp backup-20270115-030000.tar.gz backups/`, and run `sudo chown -R 1000:1000 backups`.
@@ -346,9 +346,11 @@ If `AUTH_SECRET` is lost, people with two-factor sign-in cannot get in. Help the
 
 Somebody was in the app, or you suspect it. Take these steps in this order.
 
-If only one person's password became known, and that person is no administrator, it is enough that they change it under Settings → Password. This signs out their other devices.
+If only one person's password became known, and that person is no administrator, it is enough that they change it under Settings → Password. This signs out their other devices. The same is enough for an administrator with two-factor sign-in, if Settings → Activity shows nothing that nobody can explain, above all no sign-in: without a code, the password alone lets nobody in.
 
-**If somebody may have controlled the server itself,** and not only the app, nothing on it can be trusted any more. Do steps 1 to 3, set the server up from scratch, and go on with step 4 there, with a new copy of this repository. For the backup, prefer a [copy on another device](#copies-on-another-device), which nobody on the server could change. No volume has to be deleted there.
+**If somebody may have controlled the server itself,** and not only the app, nothing on it can be trusted any more. Do steps 1 to 3, set the server up from scratch, and go on with step 4 there, with a new copy of this repository. [On a new server](#on-a-new-server) says how the backup gets there. Prefer a [copy on another device](#copies-on-another-device), which nobody on the server could change. No volume has to be deleted there.
+
+Then also replace every other secret that was on the server: SSH keys, the token of the tunnel, the access to your DNS or dynamic DNS, and the key of the proxy's certificate, which you should have revoked. With the old token of a tunnel, for example, the intruder could still take the place of the new server.
 
 1. **Stop the app, and keep what is there.** From now on, nobody gets in. The copy keeps old backups from being cleaned up, and the new backup holds the state of today, with its traces:
 
@@ -372,7 +374,7 @@ If only one person's password became known, and that person is no administrator,
 
    The new `AUTH_SECRET` signs everyone out on all devices. It also makes all authenticator apps and recovery codes useless, so nobody with two-factor sign-in gets in before step 6. With the old value in `AUTH_SECRET_PREVIOUS`, stolen sessions would go on working. It does not change passwords, nor does it end open invitations and password links. The next step does both.
 
-5. **Start with an empty database, and restore a backup into it.** The new database takes the new password. Choose the last backup from before the break-in. If you do not know when that was, take the one from step 1: nothing is lost then, but whatever the intruder changed is still there. The last command makes all old passwords useless: whoever tries one is only told that it did not work.
+5. **Start with an empty database, and restore a backup into it.** The new database takes the new password. Choose the last backup from before the break-in. If you do not know when that was, take the one from step 1: nothing is lost then, but whatever the intruder changed is still there. **If somebody may have reached the database itself or the server, use only a backup from before:** a later one can contain hidden commands that go on working after the restore. The last command makes all old passwords useless: whoever tries one is only told that it did not work.
 
    ```sh
    git pull
@@ -407,12 +409,12 @@ Guessing passwords and codes has to be slow, without strangers being able to loc
 
 | From | Passwords | Codes, once the password is right |
 |---|---|---|
-| a browser that has signed in to this login before | 10 in 15 minutes, of its own | 10 in 15 minutes and 30 in 24 hours, of its own |
+| a browser that has signed in to this login before | 10 in 15 minutes of its own, and then those of all others | 10 in 15 minutes and 30 in 24 hours of its own, and then those of all others |
 | all other browsers | 10 in 15 minutes per email and address, 30 per address, 100 per email from anywhere | 10 in 15 minutes and 30 in 24 hours per login, from anywhere |
 
 With IPv6, a whole line (`/48`) also has a limit of its own, 60 attempts and 20 per email, as one line has countless addresses. Recovery codes count like codes from the phone.
 
-**A browser is known** once somebody has signed in there completely, with the code if there is one. It keeps a cookie for a year that says only this. The cookie signs nobody in and replaces neither password nor code. Whoever copies it can try as often as that one browser, and use up its attempts. If that happens, delete the cookies of the app there: the browser then counts like any other until the next sign-in. A new password, or turning two-factor sign-in on or off, makes all these cookies worthless.
+**A browser is known** once somebody has signed in there completely, with the code if there is one. It keeps a cookie for a year that says only this. The cookie signs nobody in and replaces neither password nor code. Whoever copies it can use up the attempts that this one browser has of its own; it then counts like any other until the next sign-in. A new password, or turning on two-factor sign-in, makes all earlier cookies worthless. Only the browser in which that was done stays known.
 
 **If codes are blocked for a day,** somebody has probably guessed 30 times with the right password. The person can still
 
@@ -420,11 +422,11 @@ With IPv6, a whole line (`/48`) also has a limit of its own, 60 attempts and 20 
 - set a new password on a device that is still signed in, or with a link from an administrator, which starts the count anew,
 - as an administrator whom nobody else can help, use the command [below](#an-administrator-cannot-sign-in).
 
-The app also shows a notice to this person that somebody seems to know the password, until there is a new one or the notice is put away. Do not turn two-factor sign-in off then: it is what still keeps the other person out.
+Long before that, after 10 wrong codes in 24 hours, the app shows a notice to this person that somebody seems to know the password, until there is a new one or the notice is put away. In a browser that is known it takes 30, as a wrong clock is more likely there. Do not turn two-factor sign-in off then: it is what still keeps the other person out.
 
 Settings → Activity lists blocked attempts, and also when a signed-in device suddenly uses another browser or system. That can be a stolen cookie.
 
-Requests that are too large or broken leave one short line per hour and kind in the log, so that they cannot push out the lines that matter. Any other error is written in full, but the same one only five times an hour.
+Requests that are too large or broken leave one short line per hour and kind in the log, so that they cannot push out the lines that matter. Any other error is written in full, but the same one only five times an hour. If there are very many different ones, the rest get a short line each, and at some point one that says that it stops. Errors that a request can cause count apart from those of the app itself, so nobody can hide these.
 
 ## An administrator cannot sign in
 
