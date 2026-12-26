@@ -71,7 +71,7 @@ export const deCH = {
   settings: { title: "Einstellungen", you: "Für dich", household: "Haushalt", security: "Sicherheit" },
   foodSource: {
     title: "Nährwerte",
-    text: "Die Angaben zu den Lebensmitteln stammen aus der Schweiz. Einige Namen haben wir gekürzt. Gewürze, die dort fehlen, zählen als 0 kcal.",
+    text: "Die Angaben zu den Lebensmitteln stammen aus der Schweiz. Einige Namen haben wir gekürzt. Gewürze, getrocknete Kräuter und Backtriebmittel, die in diesen Daten fehlen, zählen als 0 kcal.",
   },
   profile: {
     title: "Name und Sprache",

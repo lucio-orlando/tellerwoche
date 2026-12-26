@@ -68,7 +68,7 @@ export const en: Messages = {
   settings: { title: "Settings", you: "For you", household: "Household", security: "Security" },
   foodSource: {
     title: "Nutrition data",
-    text: "The food data comes from Switzerland, so names are in German. We shortened some of them. Spices that are missing there count as 0 kcal.",
+    text: "The food data comes from Switzerland, so names are in German. We shortened some of them. Spices, dried herbs and raising agents that are missing from this data count as 0 kcal.",
   },
   profile: {
     title: "Name and language",
