@@ -494,6 +494,7 @@ export const KNOWN_TABLE: [answered: string, food: string, line: string, ai: Rea
   ["1 Dose Kichererbsen", "Kichererbsen, gekocht", "2 Dosen Kichererbsen (Abtropfgewicht 480 g)", [2, "dose", "Kichererbsen"], "480 g Kichererbsen, gekocht", "ask"],
   ["1 can chickpeas", "Kichererbsen, gekocht", "2 large tins chickpeas (drained weight 480g)", [2, "dose", "Kichererbsen"], "480 g Kichererbsen, gekocht", "ask"],
   ["1 Dose Kichererbsen", "Kichererbsen, gekocht", "3 Dosen Kichererbsen (Abtropfgewicht 720 g)", [3, "dose", "Kichererbsen"], "720 g Kichererbsen, gekocht", "sure"],
+  ["1 Dose Kichererbsen", "Kichererbsen, gekocht", "3 grosse Dosen Kichererbsen (Abtropfgewicht 720 g)", [3, "dose", "Kichererbsen"], "720 g Kichererbsen, gekocht", "ask"],
   ["1 Glas Kapern", "Kapern", "1 Glas Kapern (Abtropfgewicht 60 g)", [1, "dose", "Kapern"], "60 g Kapern", "sure"],
   ["1 can chickpeas", "Kichererbsen, gekocht", "215 g canned chickpeas", [215, "g", "Kichererbsen"], "215 g Kichererbsen, gekocht", "ask"],
   ["1 can chickpeas", "Kichererbsen, gekocht", "2 x 400g/14oz tins chickpeas, drained", [2, "dose", "Kichererbsen"], "500 g Kichererbsen, gekocht", "ask"],

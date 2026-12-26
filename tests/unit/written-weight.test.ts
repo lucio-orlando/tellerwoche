@@ -46,6 +46,8 @@ test.each<[string, Weighable, string | null]>([
   // Of several cans, it is the weight of all of them if only that is usual. Of two, it can be that of a big one.
   ["3 Dosen (Abtropfgewicht 720 g)", CHICKPEAS, "720 g"], ["2 Dosen (Abtropfgewicht 480 g)", CHICKPEAS, "480 g ?"],
   ["2 grosse Dosen (800 g, Abtropfgewicht 480 g)", CHICKPEAS, "480 g ?"], ["2 Dosen (850 ml, Abtropfgewicht 530 g)", CHICKPEAS, "530 g ?"],
+  ["3 grosse Dosen (Abtropfgewicht 720 g)", CHICKPEAS, "720 g ?"], ["3 large tins (drained weight 720 g)", CHICKPEAS, "720 g ?"],
+  ["3 latas grandes (peso escurrido 720 g)", CHICKPEAS, "720 g ?"],
   ["2 Dosen (Abtropfgewicht 240 g)", CHICKPEAS, "480 g ?"], ["2 Dosen (Abtropfgewicht 350 g)", CHICKPEAS, null],
   ["2 Dosen (480 g abgetropft)", CHICKPEAS, null], ["2 kleine Dosen (Abtropfgewicht 240 g)", CHICKPEAS, null],
   ["2 Dosen (Abtropfgewicht 800 g)", TOMATOES, null], ["2 Dosen (Abtropfgewicht 480 g)", UNKNOWN, null],

@@ -66,8 +66,8 @@ export type ReadLine = Amount & {
   isDrained: boolean;
   /** Several pieces with a weight, as in "4 Pouletbrüstchen (600 g)". It can be that of all of them, or of each. */
   pieces: Counted | null;
-  /** The same for several cans with one drained weight: "2 Dosen (Abtropfgewicht 480 g)". */
-  drainedCans: Counted | null;
+  /** The same for several cans with one drained weight: "2 Dosen (Abtropfgewicht 480 g)", or big ones. */
+  drainedCans: (Counted & { hasSize: boolean }) | null;
   /** What can turn the food or its amount into something else. That depends on the food, see doubts.ts. */
   purpose: Purpose | null;
   state: State | null;
@@ -116,7 +116,10 @@ export function readLine(originalLine: string): ReadLine {
     can,
     isDrained,
     pieces: isRead && !meant ? piecesIn(joined) : null,
-    drainedCans: drained?.isDrained && !can && !isSmall ? { count: drained.count, written: drained.each } : null,
+    drainedCans:
+      drained?.isDrained && !can && !isSmall
+        ? { count: drained.count, written: drained.each, hasSize: joined.some(isPackOfSomeSize) }
+        : null,
     purpose: purposeOf(readAddition(line).own),
     state: stateOf(line),
   };
