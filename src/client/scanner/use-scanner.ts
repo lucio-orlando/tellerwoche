@@ -20,13 +20,21 @@ export function useScanner(onCount: (code: string) => void) {
   useEffect(() => {
     if (starts === 0) return;
     const leaving = new AbortController();
+    const countSafely = (code: string) => {
+      try {
+        count(code);
+      } catch (error) {
+        // A fault of the page is no fault of the camera, and the next package may be fine.
+        reportError(error);
+      }
+    };
     scan(video.current!, {
       signal: leaving.signal,
       onProgress: setState,
       onRead: (read) => {
         const readings = read.flatMap(withOneCode);
         const doubtful = readings.filter(({ isDoubtful }) => isDoubtful);
-        gate(readings.map(textOf), performance.now(), doubtful.map(textOf)).forEach((code) => count(code));
+        gate(readings.map(textOf), performance.now(), doubtful.map(textOf)).forEach(countSafely);
       },
     }).catch((error: unknown) => {
       if (leaving.signal.aborted) return;

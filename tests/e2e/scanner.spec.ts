@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test as base, chromium, expect, type Page } from "@playwright/test";
-import { ZXING_WASM_SHA256 } from "barcode-detector/ponyfill";
+import { ZXING_WASM_SHA256 } from "zxing-wasm/reader";
 import { messages } from "@/messages";
 import { APP_URL } from "./app";
 import { type Scene, writeFilm } from "./camera-film";
@@ -25,6 +25,8 @@ const FILM: Scene[] = [
   { seconds: 3, code: RICE, bar: 6, blurred: 2 },
   AWAY,
   { seconds: 3, code: OATS, bar: 2 },
+  AWAY,
+  { seconds: 3, code: RICE, below: GUM },
   AWAY,
 ];
 
@@ -52,14 +54,20 @@ const test = base.extend<object, { film: string }>({
 test.beforeEach(createHousehold);
 
 /** Counts what the page does with the camera. */
-type Watched = Window & { cameras: MediaStreamTrack[]; spoken: string[]; vibrations: number; allow?: () => void };
+type Watched = Window & {
+  cameras: MediaStreamTrack[];
+  spoken: string[];
+  signs: string[];
+  vibrations: number;
+  allow?: () => void;
+};
 
 async function openScanner(page: Page) {
   await signIn({ page, t });
   await expect(page.getByRole("heading", { name: "Zuhause" })).toBeVisible();
   await page.addInitScript(() => {
     const watched = window as unknown as Watched;
-    Object.assign(watched, { cameras: [], spoken: [], vibrations: 0 });
+    Object.assign(watched, { cameras: [], spoken: [], signs: [], vibrations: 0 });
     const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async (constraints) => {
       const stream = await open(constraints);
@@ -73,6 +81,11 @@ async function openScanner(page: Page) {
 
 const start = (page: Page) => page.getByRole("button", { name: t.scanner.start }).click();
 const reading = (page: Page) => expect(page.getByText(t.scanner.hint)).toBeVisible();
+/** Without a permission from before, a browser asks. */
+const forgetPermission = (page: Page) =>
+  page.evaluate(() => {
+    navigator.permissions.query = async () => ({ state: "prompt" }) as PermissionStatus;
+  });
 /** The oldest first. */
 const scans = async (page: Page) => (await page.getByRole("main").getByRole("listitem").allInnerTexts()).reverse();
 const cameras = (page: Page) =>
@@ -88,7 +101,12 @@ test("each package counts once while it is in view, and again after it was away"
   await context.grantPermissions(["camera"]);
   await openScanner(page);
   await page.evaluate(() => {
-    const status = document.querySelector("main p[role=status]")!;
+    const picture = document.querySelector<HTMLElement>("main [role=group]")!;
+    new MutationObserver(() => (window as unknown as Watched).signs.push(picture.innerText)).observe(picture, {
+      childList: true,
+      subtree: true,
+    });
+    const status = document.querySelector("main [role=status]")!;
     new MutationObserver((changes) => {
       for (const { addedNodes } of changes) {
         for (const node of addedNodes) (window as unknown as Watched).spoken.push(node.textContent!);
@@ -98,16 +116,36 @@ test("each package counts once while it is in view, and again after it was away"
   await start(page);
   await reading(page);
   // Longer than the film, whose first package comes again at the end.
-  await expect.poll(() => scans(page), { timeout: 40_000, intervals: [250] }).toHaveLength(5);
-  expect(await scans(page)).toEqual([OATS, GUM, RICE, OATS, OATS]);
+  await expect.poll(() => scans(page), { timeout: 40_000, intervals: [250] }).toHaveLength(7);
+  const codes = await scans(page);
+  // Two in one picture come in any order.
+  expect([...codes.slice(0, 4), ...codes.slice(4, 6).sort(), codes[6]]).toEqual([OATS, GUM, RICE, OATS, RICE, GUM, OATS]);
 
-  const { spoken, vibrations } = await page.evaluate(() => {
-    const { spoken, vibrations } = window as unknown as Watched;
-    return { spoken, vibrations };
+  const { spoken, signs, vibrations } = await page.evaluate(() => {
+    const { spoken, signs, vibrations } = window as unknown as Watched;
+    return { spoken, signs, vibrations };
   });
-  expect(vibrations).toBe(5);
-  expect(spoken.map((text) => text.replace(/\D/g, ""))).toEqual([OATS, GUM, RICE, OATS, OATS]);
+  expect(vibrations).toBe(7);
+  expect(spoken.map((text) => text.replace(/\D/g, ""))).toEqual(codes);
   expect(spoken[1]).toBe("Scanned: 9 6 3 8 5 0 7 4");
+  expect(signs.some((text) => text.includes(RICE) && text.includes(GUM))).toBe(true);
+  await expect(page.getByRole("main").getByRole("status")).toHaveAttribute("aria-atomic", "false");
+});
+
+test("a fault in what the page does with a code does not end the scan", async ({ page, context }) => {
+  await context.grantPermissions(["camera"]);
+  const faults: string[] = [];
+  page.on("pageerror", ({ message }) => faults.push(message));
+  await openScanner(page);
+  await page.evaluate(() => {
+    navigator.vibrate = () => {
+      throw new Error("No code today");
+    };
+  });
+  await start(page);
+  await expect.poll(() => faults, { timeout: 15_000 }).toEqual(["No code today", "No code today"]);
+  await reading(page);
+  expect(await cameras(page)).toEqual(["live"]);
 });
 
 test.describe("under a strict policy", () => {
@@ -161,7 +199,7 @@ test.describe("under a strict policy", () => {
     await enforce(page, "");
     await openScanner(page);
     await start(page);
-    await expect(page.getByRole("heading", { name: t.scanner.problems.notLoaded.title })).toBeVisible();
+    await expect(page.getByRole("heading", { name: t.scanner.problems.broken.title })).toBeVisible();
     expect(await refused(page)).toContain("script-src wasm-eval");
     expect(await cameras(page)).toEqual(["ended"]);
     await page.getByLabel(t.scanner.number).fill(OATS);
@@ -220,6 +258,7 @@ test("the camera stops with the page, also if it was still asking", async ({ pag
       return open(constraints);
     };
   });
+  await forgetPermission(page);
   await start(page);
   await expect(page.getByRole("heading", { name: t.scanner.asking.title })).toBeVisible();
   await page.getByRole("link", { name: t.navigation.settings }).click();
@@ -246,6 +285,37 @@ test("nothing is read while the page is hidden, and the camera stops after a whi
   await setHidden(page, false);
   await reading(page);
   expect(await cameras(page)).toEqual(["ended", "live"]);
+});
+
+test("the camera also stops after a while if the reader is still on its way", async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await context.grantPermissions(["camera"]);
+  let answer = () => {};
+  await page.route("**/*.wasm", async (route) => {
+    await new Promise<void>((resolve) => (answer = resolve));
+    await route.continue();
+  });
+  await openScanner(page);
+  await start(page);
+  await expect.poll(() => cameras(page)).toEqual(["live"]);
+  await setHidden(page, true);
+  await expect.poll(() => cameras(page), { timeout: 12_000 }).toEqual(["ended"]);
+  await setHidden(page, false);
+  await expect.poll(() => cameras(page)).toEqual(["ended", "live"]);
+  answer();
+  await reading(page);
+});
+
+test("a video that somebody paused goes on", async ({ page, context }) => {
+  await context.grantPermissions(["camera"]);
+  await openScanner(page);
+  await start(page);
+  await reading(page);
+  await page.waitForTimeout(3_000);
+  await page.evaluate(() => document.querySelector("video")!.pause());
+  await expect.poll(() => cameras(page)).toEqual(["ended", "live"]);
+  await reading(page);
+  expect(await page.evaluate(() => document.querySelector("video")!.paused)).toBe(false);
 });
 
 test("a camera that the phone took away is opened again", async ({ page, context }) => {
@@ -320,9 +390,18 @@ test("a typed number may have spaces, and a wrong one is explained", async ({ pa
   await expect(number).toHaveAccessibleDescription(new RegExp(`^${t.scanner.numberProblems.mistyped}`));
   expect(await scans(page)).toEqual([]);
 
-  await number.fill("7 610200 337450");
-  await page.getByRole("button", { name: t.scanner.enter }).click();
+  await number.fill("7 610200-337450");
+  await page.getByRole("button", { name: t.scanner.enter }).dblclick();
   await expect(number).toHaveValue("");
+  // Without the camera, too, one sees that it worked. Nobody has to hear about the empty field.
+  await expect(page.locator("form").getByText(OATS)).toBeVisible();
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(`Scanned: ${[...OATS].join(" ")}`);
+  await expect(page.getByRole("main").getByRole("alert")).toBeEmpty();
+  await expect(page.locator("form").getByText(OATS)).toHaveCount(0);
+  await expect(number).toHaveAccessibleDescription(t.scanner.numberHint);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main").getByRole("alert")).toBeEmpty();
+  expect(await scans(page)).toEqual([OATS]);
   await number.fill("2100000012343");
   await page.keyboard.press("Enter");
   expect(await scans(page)).toEqual([OATS, t.scanner.shopLabel]);
@@ -338,6 +417,10 @@ test("every state looks right", async ({ browser }) => {
     await page.context().grantPermissions(["camera"]);
     await page.goto("/scannen");
     await check("off");
+    await page.getByLabel(t.scanner.number).fill(OATS);
+    await page.getByRole("button", { name: t.scanner.enter }).click();
+    await expect(page.locator("form").getByText(OATS)).toBeVisible();
+    await check("typed");
 
     const startWith = async (answer: "wait" | string) => {
       await page.reload();
@@ -348,6 +431,7 @@ test("every state looks right", async ({ browser }) => {
       await page.getByRole("button", { name: t.scanner.start }).click();
     };
     await startWith("wait");
+    await forgetPermission(page);
     await expect(page.getByRole("heading", { name: t.scanner.asking.title })).toBeVisible();
     await check("asking");
     const failures = { refused: "NotAllowedError", missing: "NotFoundError", busy: "NotReadableError" } as const;
@@ -373,12 +457,14 @@ test("every state looks right", async ({ browser }) => {
     await page.getByRole("button", { name: t.scanner.start }).click();
     await expect(page.getByRole("heading", { name: t.scanner.loading.title })).toBeVisible();
     await check("loading");
-    // The package asks a second time in another way.
-    await expect(async () => {
-      answer();
-      await expect(page.getByRole("heading", { name: t.scanner.problems.notLoaded.title })).toBeVisible({ timeout: 200 });
-    }).toPass();
+    answer();
+    await expect(page.getByRole("heading", { name: t.scanner.problems.notLoaded.title })).toBeVisible();
     await check("not-loaded");
+    await page.unroute("**/*.wasm");
+    await page.route("**/*.wasm", (route) => route.fulfill({ body: "no decoder" }));
+    await page.getByRole("button", { name: t.error.retry }).click();
+    await expect(page.getByRole("heading", { name: t.scanner.problems.broken.title })).toBeVisible();
+    await check("broken");
     await page.unroute("**/*.wasm");
 
     await page.evaluate(() => {

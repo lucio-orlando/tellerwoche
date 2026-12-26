@@ -30,6 +30,8 @@ export type Scene = {
   seconds: number;
   /** What is in view. Without one, only the kitchen is. */
   code?: string;
+  /** The code of a second package, below the first. */
+  below?: string;
   /** In degrees. */
   turned?: number;
   /** How far the light of one point spreads, in pixels. */
@@ -38,23 +40,32 @@ export type Scene = {
   bar?: number;
 };
 
-/** One picture of a package in front of a kitchen, moved a little to the side. */
-export async function picture({ code, turned = 0, blurred, bar = 4 }: Omit<Scene, "seconds">, shift = 0): Promise<Buffer> {
-  const bars = code ? barsOf(code) : "";
+function label(code: string, bar: number, y = 0): string {
+  const bars = barsOf(code);
   const width = bars.length * bar;
   const height = width * 0.6;
-  const label = `
-    <g transform="translate(${WIDTH / 2 + shift} ${HEIGHT / 2}) rotate(${turned})">
-      <rect x="-400" y="-450" width="800" height="900" fill="#c8452f"/>
+  return `
+    <g transform="translate(0 ${y})">
       <rect x="${-width / 2 - 12 * bar}" y="${-height / 2 - 20}" width="${width + 24 * bar}" height="${height + 40}" fill="#f4f1ea"/>
       ${[...bars].map((dark, i) => (dark === "1" ? `<rect x="${-width / 2 + i * bar}" y="${-height / 2}" width="${bar}" height="${height}" fill="#1c1a19"/>` : "")).join("")}
     </g>`;
+}
+
+/** One picture of a package in front of a kitchen, moved a little to the side. */
+export async function picture(
+  { code, below, turned = 0, blurred, bar = 4 }: Omit<Scene, "seconds">,
+  shift = 0,
+): Promise<Buffer> {
+  const labels = below ? label(code!, bar, -180) + label(below, bar, 180) : code ? label(code, bar) : "";
   const image = sharp(
     Buffer.from(`
       <svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}">
         <rect width="100%" height="100%" fill="#8d9a94"/>
         <rect y="${HEIGHT * 0.6}" width="100%" height="40%" fill="#b89b77"/>
-        ${code ? label : ""}
+        <g transform="translate(${WIDTH / 2 + shift} ${HEIGHT / 2}) rotate(${turned})">
+          ${labels && '<rect x="-400" y="-450" width="800" height="900" fill="#c8452f"/>'}
+          ${labels}
+        </g>
       </svg>`),
   );
   return (blurred ? image.blur(blurred) : image).jpeg({ quality: 85, chromaSubsampling: "4:2:0" }).toBuffer();

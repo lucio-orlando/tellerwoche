@@ -5,8 +5,8 @@ import type { Camera } from "./camera";
 
 type CameraPictureProps = {
   camera: Camera;
-  /** What has just counted. */
-  counted: { times: number; text: string } | null;
+  /** What has just counted, the oldest first. */
+  counted: { id: number; text: string }[];
 };
 
 /** What lies over the picture of the camera. */
@@ -17,14 +17,19 @@ export function CameraPicture({ camera, counted }: CameraPictureProps) {
       <p className="rounded-control bg-panel px-3 py-1.5 text-center text-sm font-medium text-balance text-plate">
         {t.scanner.hint}
       </p>
-      {counted && (
+      {counted.length > 0 && (
         // Screen readers hear the code from the scanner itself.
-        <div key={counted.times} aria-hidden="true" className="row-start-2 animate-rise self-end">
+        <div aria-hidden="true" className="row-start-2 grid gap-2 self-end">
           <div className="absolute inset-0 rounded-card border-8 border-success" />
-          <p className="relative flex items-center gap-2 rounded-control bg-success-soft px-4 py-3 text-lg font-bold text-success">
-            <Check className="size-7 shrink-0" strokeWidth={3} />
-            {counted.text}
-          </p>
+          {counted.map(({ id, text }) => (
+            <p
+              key={id}
+              className="relative flex animate-rise items-center gap-2 rounded-control bg-success-soft px-4 py-3 text-lg font-bold text-success"
+            >
+              <Check className="size-7 shrink-0" strokeWidth={3} />
+              {text}
+            </p>
+          ))}
         </div>
       )}
       {camera.setLight && <LightButton setLight={camera.setLight} />}

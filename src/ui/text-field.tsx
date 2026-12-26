@@ -2,7 +2,7 @@ import { type ComponentProps, type ReactNode, useId } from "react";
 
 export type TextFieldProps = Omit<ComponentProps<"input">, "className" | "id"> & {
   label: string;
-  hint?: string;
+  hint?: ReactNode;
   error?: string;
   /** Sits inside the field at its end, such as a button. */
   end?: ReactNode;
