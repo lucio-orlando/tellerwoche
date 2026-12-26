@@ -15,14 +15,19 @@ function fakePage() {
     paused = true;
     muted = false;
     srcObject: unknown = null;
-    /** The camera sends no pictures, which the clock of a playing video does not notice. */
+    firstPictureMs = 100;
+    /** No pictures come after the first, which the clock of a playing video does not notice. */
     isSilent = false;
     currentTime = 0;
     waiting = new Map<number, () => void>();
     lastId = 0;
     async play() {
       this.paused = false;
-      setTimeout(() => this.srcObject && this.dispatchEvent(new Event("loadeddata")), 100);
+      setTimeout(() => {
+        if (!this.srcObject) return;
+        this.showPicture();
+        this.dispatchEvent(new Event("loadeddata"));
+      }, this.firstPictureMs);
     }
     requestVideoFrameCallback? = (callback: () => void) => {
       this.waiting.set(++this.lastId, callback);
@@ -32,7 +37,9 @@ function fakePage() {
     tick() {
       if (this.paused || !this.srcObject) return;
       this.currentTime += 1 / 24;
-      if (this.isSilent) return;
+      if (!this.isSilent) this.showPicture();
+    }
+    showPicture() {
       const callbacks = [...this.waiting.values()];
       this.waiting.clear();
       for (const callback of callbacks) callback();
@@ -231,6 +238,22 @@ describe("pictures that stop", () => {
     }
     expect(ended).toBeNull();
   });
+});
+
+test.each([100, 1_800])("a camera with one picture after %d ms and then none ends the scan", async (ms) => {
+  Object.assign(fake.video, { firstPictureMs: ms, isSilent: true });
+  start();
+  await pass(60_000);
+  expect(ended).toMatchObject({ problem: "dark" });
+  expect(fake.cameras()).toEqual(["ended", "ended"]);
+});
+
+test.each([100, 1_800])("a browser that never tells of pictures still reads, with the first after %d ms", async (ms) => {
+  Object.assign(fake.video, { firstPictureMs: ms, requestVideoFrameCallback: () => 0 });
+  start();
+  await pass(6_000);
+  expect(read.mock.calls.length).toBeGreaterThan(20);
+  expect(fake.cameras()).toEqual(["live"]);
 });
 
 test("a clock of the video that never moves is no problem", async () => {
