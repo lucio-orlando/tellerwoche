@@ -37,9 +37,13 @@ const BEFORE_MEASURE = new RegExp(
   "giu",
 );
 
+/** In "Das Mehl sieben", it is no seven. That one stands before a noun: "sieben Eier". */
+const SIFT = /(?<!\p{L})[Ss]ieben(?! \p{Lu})/gu;
+
 export function mentionsAmounts(step: string): boolean {
   const inDigits = step
     .replace(/\s+/g, " ")
+    .replace(SIFT, "")
     .replace(ONE_AND_A_HALF, "1½")
     .replace(HALF, "½")
     .replace(NUMBER_WORD, (word) => (DIGITS[word.toLowerCase()] === 1 ? word : String(DIGITS[word.toLowerCase()])))
