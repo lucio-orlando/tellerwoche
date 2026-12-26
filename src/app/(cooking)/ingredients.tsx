@@ -60,13 +60,14 @@ function LineText({ line, factor }: { line: DishLine; factor: number }) {
   const i18n = useI18n();
   const { t, locale } = i18n;
   const { amount, times } = amountFor(line, factor);
+  const timesText = times !== null && (
+    <span className="block font-semibold">{fill(t.cooking.times, { times: formatNumber(times, locale, { maximumFractionDigits: 2 }) })}</span>
+  );
   if (!amount) {
     return (
       <>
         <span lang="de" className="block text-lg leading-7">{line.text}</span>
-        {times !== null && (
-          <span className="block font-semibold">{fill(t.cooking.times, { times: formatNumber(times, locale, { maximumFractionDigits: 2 }) })}</span>
-        )}
+        {timesText}
       </>
     );
   }
@@ -93,6 +94,7 @@ function LineText({ line, factor }: { line: DishLine; factor: number }) {
           </>
         )}
       </span>
+      {timesText}
       {(line.saysMore || !line.isAsWritten) && <span className="block text-sm text-muted">{fill(t.cooking.inRecipe, { line: line.text })}</span>}
     </>
   );

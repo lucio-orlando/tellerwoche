@@ -37,10 +37,11 @@ const PARTS = { small: [1 / 8, 1 / 4, 1 / 3, 3 / 8, 1 / 2, 5 / 8, 2 / 3, 3 / 4, 
 /** From here on, nobody measures parts of it. */
 const MANY = 10;
 
+const isSpoon = (unit: Unit | null) => unit === "el" || unit === "tl";
+
 /** What is there never becomes nothing. */
 function measurable(amount: number, unit: Unit | null): number {
-  const isSpoon = unit === "el" || unit === "tl";
-  const isMeasured = unit !== null && !isSpoon && (GRAMS[unit] ?? MILLILITRES[unit]) !== undefined;
+  const isMeasured = unit !== null && !isSpoon(unit) && (GRAMS[unit] ?? MILLILITRES[unit]) !== undefined;
   if (!isMeasured && amount < MANY) {
     const whole = Math.floor(amount);
     return whole + nearest(amount - whole, whole === 0 ? PARTS.small : PARTS.large);
@@ -64,14 +65,21 @@ export type WrittenLine = {
   hasAmount: boolean;
 };
 
+/** More than this beside the exact amount, a spoon of yeast or salt can spoil a dish. */
+const MAX_OFF = 0.15;
+
 /**
  * What has to stand beside the wording of a line when `factor` times the recipe is cooked: the amount, or how
- * many times the written one it is, where the app is not sure which amount that is.
+ * many times the written one it is, where the app is not sure which amount that is, or no spoon holds it. With
+ * both, `times` is about the amount, as the wording says another.
  */
 export function amountFor({ amount, isAsWritten, hasAmount }: WrittenLine, factor: number): { amount: Amount | null; times: number | null } {
   if (!amount) return { amount: null, times: hasAmount && factor !== 1 ? factor : null };
   if (factor === 1) return { amount: isAsWritten ? null : amount, times: null };
-  return { amount: scaleAmount(amount, factor), times: null };
+  const scaled = scaleAmount(amount, factor);
+  const isOff = (end: "min" | "max") => Math.abs(scaled.quantity[end] / (amount.quantity[end] * factor) - 1) > MAX_OFF;
+  if (isSpoon(amount.unit) && (isOff("min") || isOff("max"))) return { amount: isAsWritten ? null : amount, times: factor };
+  return { amount: scaled, times: null };
 }
 
 /** Whole grams for each share of a dish. Together they are exactly what is on the scale. */

@@ -87,6 +87,26 @@ describe("the amount beside a line", () => {
     expect(amountFor({ ...certain, amount: corrected, isAsWritten: false }, 1)).toEqual({ amount: corrected, times: null });
   });
 
+  describe("of a spoon that nobody can fill so little or so exactly", () => {
+    const yeast = { amount: { quantity: one(0.25), unit: "tl", grams: null }, isAsWritten: true, hasAmount: true } as const;
+
+    test("is the written one, with how many times that", () => {
+      // An eighth would be the double.
+      expect(amountFor(yeast, 0.25)).toEqual({ amount: null, times: 0.25 });
+      expect(amountFor({ ...yeast, amount: { ...yeast.amount, quantity: { min: 0.25, max: 2 } } }, 0.25)).toEqual({ amount: null, times: 0.25 });
+    });
+
+    test("is the corrected one, as the wording says another", () => {
+      expect(amountFor({ ...yeast, isAsWritten: false }, 0.25)).toEqual({ amount: yeast.amount, times: 0.25 });
+    });
+
+    test("stays rounded where that hardly matters, and for pieces", () => {
+      expect(amountFor(yeast, 0.5)).toEqual({ amount: { ...yeast.amount, quantity: one(1 / 8) }, times: null });
+      expect(amountFor({ ...yeast, amount: { ...yeast.amount, quantity: one(2) } }, 7 / 6).amount!.quantity.min).toBeCloseTo(2 + 1 / 3, 10);
+      expect(amountFor({ ...yeast, amount: { ...yeast.amount, unit: "stueck" } }, 0.25).times).toBeNull();
+    });
+  });
+
   test("is left to the person where the app is not sure what the line says", () => {
     expect(amountFor({ amount: null, isAsWritten: false, hasAmount: true }, 1.5)).toEqual({ amount: null, times: 1.5 });
     expect(amountFor({ amount: null, isAsWritten: false, hasAmount: true }, 1)).toEqual({ amount: null, times: null });
