@@ -749,7 +749,7 @@ export const es: Messages = {
     recovery_code_used: "Código de recuperación usado",
     confirmation_failed: "Contraseña o código incorrectos al confirmar",
     limit_reached: "Bloqueo de 15 minutos tras demasiados intentos",
-    refresh_reused: "Sesión cerrada porque alguien podría haberla copiado",
+    refresh_reused: "Sesión cerrada: se cortó la conexión o alguien copió la sesión. En caso de duda, pon una contraseña nueva.",
     device_ended: "Sesión cerrada en un dispositivo",
     other_devices_ended: "Sesión cerrada en todos los demás dispositivos",
     two_factor_enabled: "Verificación en dos pasos activada",

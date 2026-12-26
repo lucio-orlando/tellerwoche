@@ -775,7 +775,7 @@ export const deCH = {
     recovery_code_used: "Wiederherstellungscode verwendet",
     confirmation_failed: "Falsches Passwort oder falscher Code beim Bestätigen",
     limit_reached: "Nach zu vielen Versuchen für 15 Minuten gesperrt",
-    refresh_reused: "Gerät abgemeldet, weil jemand seine Anmeldung kopiert haben könnte",
+    refresh_reused: "Gerät abgemeldet: Die Verbindung brach ab, oder jemand hat die Anmeldung kopiert. Im Zweifel hilft ein neues Passwort.",
     device_ended: "Ein Gerät abgemeldet",
     other_devices_ended: "Alle anderen Geräte abgemeldet",
     two_factor_enabled: "Zwei-Faktor-Anmeldung eingeschaltet",
