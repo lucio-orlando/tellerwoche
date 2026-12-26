@@ -1,7 +1,7 @@
 "use client";
 
 import { BookOpen, CookingPot } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { isPlannable, type MealStatus } from "@/domain/meal";
 import { leftoverAvailable } from "@/domain/portions";
@@ -78,6 +78,11 @@ export function EditStep({
   const [doing, setDoing] = useState<Act | null>(null);
   const [state, setState] = useState<MealState>({});
   const conflict = useFocusOnAnswer<HTMLDivElement>(state);
+  // The focus alone may leave the beginning of a long message out of view. `nearest` moves nothing that is in view,
+  // and the frame of the sheet stays where it is. Not returned: some browsers answer with a promise.
+  useEffect(() => {
+    void conflict.current?.querySelector("svg")?.scrollIntoView({ block: "nearest" });
+  }, [state, conflict]);
   const isBusy = doing !== null;
   const finish = (act: Act, status: MealStatus, { stored, stock }: MealState) => {
     if (act === "remove" || (act === "mark" && !stored)) return onDone({ message: fill(t.plan.done.removed, { title: meal!.title }), date: null });
@@ -144,7 +149,7 @@ export function EditStep({
         <div aria-busy={isBusy} className="grid gap-5 aria-busy:pointer-events-none">
           {/* Not in the footer, where it would leave no room for the meal on a small phone. */}
           {state.error && state.stored && !isBusy && (
-            <div ref={conflict} className="grid gap-2">
+            <div ref={conflict} className="grid gap-2 [&_svg]:scroll-mt-7">
               <FormMessage tone="error">{t.errors[state.error]}</FormMessage>
               <p className="text-sm">{fill(t.plan.storedNow, { what: summaryOf(state.stored, week, i18n) })}</p>
               <Button variant="secondary" onClick={() => onLoad(state.stored!)}>

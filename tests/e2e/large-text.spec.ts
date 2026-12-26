@@ -1,9 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
+import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { LOCALES } from "@/i18n/locale";
 import { messages } from "@/messages";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen, importRecipe, LEEK_PIE } from "./recipes";
+import { cookbook, planWeek } from "./swiss-week";
 import { isInside, lookThrough } from "./views";
 
 test.describe.configure({ timeout: 90_000 });
@@ -43,3 +45,23 @@ for (const locale of LOCALES) {
     });
   });
 }
+
+test(`somebody else's change is read from its first word on ${SMALL.name}`, async ({ page }) => {
+  const t = messages.en;
+  const kitchen = await createKitchen();
+  const monday = addDays(mondayOf(todayInZurich()), 7);
+  await planWeek(kitchen, await cookbook(kitchen.ctx), monday);
+  await lookThrough(page, SMALL);
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  await page.goto(`/?woche=${monday}`);
+  await page.getByRole("button", { name: /Älplermagronen/ }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: t.plan.moreGuests }).click();
+  await db`update planned_meal set version = version + 1`;
+  await sheet.getByRole("button", { name: t.actions.save }).click();
+  const message = sheet.getByRole("alert");
+  await expect(message).toBeFocused();
+  await expect.poll(async () => (await message.boundingBox())!.y).toBeGreaterThanOrEqual((await sheet.boundingBox())!.y);
+  await isInside(page, "[role=dialog]");
+});
