@@ -1,4 +1,4 @@
-import { CircleDashed, TriangleAlert } from "lucide-react";
+import { CircleDashed } from "lucide-react";
 import type { I18n } from "@/i18n/client";
 import { fill, formatNumber, plural } from "@/i18n/format";
 import type { RecipeView } from "@/server/recipes";
@@ -36,18 +36,15 @@ export function Doubts({ missing, uncertain, i18n: { t, locale } }: { missing: n
   if (missing === 0 && uncertain === 0) return null;
   return (
     <span className="grid gap-1 text-sm">
-      {missing > 0 && (
-        <span className="flex gap-1.5 font-medium text-danger">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {plural(t.nutrition.missing, missing, locale)}
-        </span>
-      )}
-      {uncertain > 0 && (
-        <span className="flex gap-1.5 text-muted">
-          <CircleDashed className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {plural(t.nutrition.uncertain, uncertain, locale)}
-        </span>
-      )}
+      {missing > 0 && <Doubt text={plural(t.nutrition.missing, missing, locale)} />}
+      {uncertain > 0 && <Doubt text={plural(t.nutrition.uncertain, uncertain, locale)} />}
     </span>
   );
 }
+
+const Doubt = ({ text }: { text: string }) => (
+  <span className="flex gap-1.5 text-muted">
+    <CircleDashed className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+    {text}
+  </span>
+);

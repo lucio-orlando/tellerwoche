@@ -886,7 +886,7 @@ export const es: Messages = {
     grams: "{amount} g",
     perServing: "Por ración",
     wholeRecipe: "Receta entera",
-    missing: { one: "Incompleto: falta {count} ingrediente", other: "Incompleto: faltan {count} ingredientes" },
+    missing: { one: "Faltan los valores nutricionales de {count} ingrediente", other: "Faltan los valores nutricionales de {count} ingredientes" },
     uncertain: { one: "{count} ingrediente es solo una suposición", other: "{count} ingredientes son solo suposiciones" },
     needsServings: "Para ver los valores por ración, falta el número de raciones.",
     needsIngredients: "Sin ingredientes no hay valores nutricionales.",
@@ -894,6 +894,7 @@ export const es: Messages = {
   recipes: {
     title: "Recetas",
     add: "Añadir receta",
+    addShort: "Añadir",
     search: "Buscar recetas",
     emptyTitle: "Aún no hay recetas",
     emptyText: "Pega el enlace de una receta que os guste cocinar. La app calcula los valores nutricionales.",

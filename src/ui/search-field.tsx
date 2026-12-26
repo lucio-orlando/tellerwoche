@@ -5,13 +5,22 @@ import { type RefObject, useId } from "react";
 import { useI18n } from "@/i18n/client";
 import { IconButton } from "./icon-button";
 
-type SearchFieldProps = { label: string; value: string; onChange: (typed: string) => void; ref: RefObject<HTMLInputElement | null> };
+type SearchFieldProps = {
+  label: string;
+  onChange: (typed: string) => void;
+  ref: RefObject<HTMLInputElement | null>;
+} & (
+  | { value: string }
+  /** Sent by a form, also without JavaScript. The field then keeps what is typed itself. */
+  | { name: string; defaultValue: string }
+);
 
 /** Searches while somebody types, so it has no button for it. The label stands in the empty field. */
-export function SearchField({ label, value, onChange, ref }: SearchFieldProps) {
+export function SearchField({ label, onChange, ref, ...input }: SearchFieldProps) {
   const { t } = useI18n();
   const id = useId();
   const clear = () => {
+    if (ref.current) ref.current.value = "";
     onChange("");
     // The button is gone, and the next word can be typed right away.
     ref.current?.focus();
@@ -30,11 +39,13 @@ export function SearchField({ label, value, onChange, ref }: SearchFieldProps) {
         autoComplete="off"
         maxLength={200}
         placeholder={label}
-        value={value}
+        {...input}
         onChange={(event) => onChange(event.target.value)}
-        className="min-h-11 w-full min-w-0 bg-transparent px-2.5 outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+        className="peer min-h-11 w-full min-w-0 bg-transparent px-2.5 outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
       />
-      {value && <IconButton label={t.actions.clearSearch} icon={X} onClick={clear} />}
+      <span className="contents peer-placeholder-shown:hidden">
+        <IconButton label={t.actions.clearSearch} icon={X} onClick={clear} />
+      </span>
     </div>
   );
 }

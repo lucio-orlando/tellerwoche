@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/client";
-import { TextField } from "@/ui/text-field";
+import { SearchField } from "@/ui/search-field";
 
 const PAUSE_MS = 250;
 
@@ -58,18 +58,7 @@ export function RecipeSearch({ search, isAtHome }: Wanted) {
     <div className="grid justify-items-start gap-3">
       <form action="/rezepte" role="search" className="w-full">
         {isAtHome && <input type="hidden" name="da" value="1" />}
-        <TextField
-          ref={field}
-          label={t.recipes.search}
-          name="suche"
-          type="search"
-          required={false}
-          maxLength={200}
-          autoComplete="off"
-          enterKeyHint="search"
-          defaultValue={search}
-          onChange={(event) => look(event.target.value)}
-        />
+        <SearchField ref={field} label={t.recipes.search} name="suche" defaultValue={search} onChange={look} />
       </form>
       {/* A link, as the list comes from the server, and going back leads to where one was. */}
       <Link

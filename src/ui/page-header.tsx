@@ -12,8 +12,8 @@ type PageHeaderProps = {
 
 export function PageHeader({ title, text, back, action }: PageHeaderProps) {
   return (
-    <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0 grow basis-48">
+    <header className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0 grow basis-36">
         {back && (
           <Link href={back.href} className="-mt-2 mb-1 inline-flex min-h-11 items-center gap-1 font-medium text-enamel">
             <ChevronLeft className="-ml-1 size-5" aria-hidden="true" />

@@ -922,7 +922,7 @@ export const deCH = {
     grams: "{amount} g",
     perServing: "Pro Portion",
     wholeRecipe: "Ganzes Rezept",
-    missing: { one: "Unvollständig: {count} Zutat fehlt", other: "Unvollständig: {count} Zutaten fehlen" },
+    missing: { one: "Von {count} Zutat fehlen die Nährwerte", other: "Von {count} Zutaten fehlen die Nährwerte" },
     uncertain: { one: "{count} Zutat ist nur vermutet", other: "{count} Zutaten sind nur vermutet" },
     needsServings: "Für die Werte pro Portion fehlt noch die Anzahl Portionen.",
     needsIngredients: "Ohne Zutaten gibt es keine Nährwerte.",
@@ -930,6 +930,7 @@ export const deCH = {
   recipes: {
     title: "Rezepte",
     add: "Rezept hinzufügen",
+    addShort: "Hinzufügen",
     search: "Rezepte suchen",
     emptyTitle: "Noch keine Rezepte",
     emptyText: "Füge den Link zu einem Rezept ein, das ihr gerne kocht. Die Nährwerte rechnet die App aus.",

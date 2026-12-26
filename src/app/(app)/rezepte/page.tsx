@@ -2,7 +2,7 @@ import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { z } from "zod";
 import type { I18n } from "@/i18n/client";
-import { fill, formatNumber, plural } from "@/i18n/format";
+import { fill, formatNumber } from "@/i18n/format";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { searchText } from "@/server/input";
@@ -34,19 +34,13 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   const lacksStock = byStock !== null && byStock.leftOut.withoutStock > 0;
   // Then the empty state has nothing else to say.
   const isWholeStory = recipes.length === 0 && !search && !lacksStock;
-  const add = (
-    <Link href="/rezepte/neu" className={buttonClass()}>
-      <Plus className="size-5" aria-hidden="true" />
-      {t.recipes.add}
-    </Link>
-  );
   if (recipes.length === 0 && !search && !leftOut) {
     return (
       <>
         <PageHeader title={t.recipes.title} />
         <Card>
           <EmptyState title={t.recipes.emptyTitle} text={t.recipes.emptyText}>
-            {add}
+            <AddLink text={t.recipes.add} />
           </EmptyState>
         </Card>
       </>
@@ -54,7 +48,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   }
   return (
     <>
-      <PageHeader title={t.recipes.title} action={add} />
+      <PageHeader title={t.recipes.title} action={<AddLink text={t.recipes.addShort} label={t.recipes.add} />} />
       <div className="grid gap-6">
         <RecipeSearch search={search} isAtHome={isAtHome} />
         {recipes.length > 0 ? (
@@ -82,16 +76,25 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   );
 }
 
+function AddLink({ text, label }: { text: string; label?: string }) {
+  return (
+    <Link href="/rezepte/neu" aria-label={label} className={buttonClass()}>
+      <Plus className="size-5" aria-hidden="true" />
+      {text}
+    </Link>
+  );
+}
+
 function RecipeRow({ recipe, i18n }: { recipe: RecipeSummary | RecipeAtHome; i18n: I18n }) {
-  const { id, title, imageId, servings, perServing, uncertain, hasIngredients } = recipe;
+  const { id, title, imageId, perServing, uncertain, hasIngredients } = recipe;
   const { t, locale } = i18n;
   const whole = (value: number) => formatNumber(value, locale, { maximumFractionDigits: 0 });
   return (
-    <li>
+    <li className="@container">
       <Link href={`/rezepte/${id}`} className="flex items-center gap-4 p-3 -outline-offset-4 hover:bg-enamel-soft wide:p-4">
-        <RecipePicture imageId={imageId} className="size-18 shrink-0 rounded-control" isSmall />
+        <RecipePicture imageId={imageId} className="size-18 shrink-0 rounded-control @max-[16rem]:hidden" isSmall />
         <span className="grid min-w-0 grow gap-0.5">
-          <span className="font-semibold">{title}</span>
+          <span lang="de" className="font-semibold hyphens-auto">{title}</span>
           {"atHome" in recipe ? (
             <WhatIsThere atHome={recipe.atHome} i18n={i18n} />
           ) : hasIngredients && perServing ? (
@@ -100,10 +103,9 @@ function RecipeRow({ recipe, i18n }: { recipe: RecipeSummary | RecipeAtHome; i18
                 {fill(t.goals.amounts.kcal, { amount: whole(perServing.macros.kcal) })}
                 {" · "}
                 {fill(t.goals.amounts.protein, { amount: whole(perServing.macros.protein) })}
-                {" · "}
-                <span className="whitespace-nowrap">{plural(t.recipes.servings, servings ?? 0, locale)}</span>
               </span>
-              <Doubts missing={perServing.missing} uncertain={uncertain} i18n={i18n} />
+              {/* One is enough here. The page of the recipe has them all. */}
+              <Doubts missing={perServing.missing} uncertain={perServing.missing > 0 ? 0 : uncertain} i18n={i18n} />
             </>
           ) : (
             <span className="text-sm text-muted">{hasIngredients ? t.recipes.noServings : t.recipes.noIngredients}</span>

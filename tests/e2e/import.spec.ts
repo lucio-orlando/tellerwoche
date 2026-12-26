@@ -40,7 +40,7 @@ test("paste a recipe, sort its lines and see the macros", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/pruefen\?ai=off$/);
   await expect(page.getByText(t.review.aiOff)).toBeVisible();
-  await expect(page.getByText("Unvollständig: 3 Zutaten fehlen")).toBeVisible();
+  await expect(page.getByText(plural(t.nutrition.missing, 3, "de-CH"))).toBeVisible();
 
   await expect(card(page, "200 g Mehl")).toBeVisible();
   await expect(page.getByLabel(t.review.amount)).toHaveValue("200");
@@ -59,7 +59,7 @@ test("paste a recipe, sort its lines and see the macros", async ({ page }) => {
   await page.getByLabel("Was wiegt 1 Packung in g?").fill("30");
   await page.getByRole("button", { name: t.review.save }).click();
   await expect(card(page, "Salz")).toBeFocused();
-  await expect(page.getByText("Unvollständig: 1 Zutat fehlt")).toBeVisible();
+  await expect(page.getByText(plural(t.nutrition.missing, 1, "de-CH"))).toBeVisible();
   await page.getByRole("button", { name: t.review.noAmount, exact: true }).click();
 
   await expect(page.getByRole("heading", { name: t.review.allDone })).toBeVisible();
@@ -69,7 +69,7 @@ test("paste a recipe, sort its lines and see the macros", async ({ page }) => {
   const { perServing } = await getRecipe(kitchen.ctx, recipe!.id);
   expect(perServing!.macros.kcal).toBeGreaterThan(300);
   await expect(page.getByRole("definition").first()).toHaveText(String(Math.round(perServing!.macros.kcal)));
-  await expect(page.getByText(/Unvollständig/)).toHaveCount(0);
+  await expect(page.getByText(/fehlen die Nährwerte/)).toHaveCount(0);
 
   await page.getByRole("link", { name: t.recipes.title, exact: true }).first().click();
   await expect(page.getByRole("link", { name: /Rührei.*kcal.*Protein/ })).toBeVisible();
