@@ -5,6 +5,7 @@ import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { stockChange } from "@/db/schema/stock";
 import { sumGrams } from "@/domain/grams";
 import type { PlannedLine } from "@/domain/planned";
+import { pieceWeight } from "@/domain/shop-amount";
 import { countingOf, currentStock, STOCK_STATES, type Stock, switchesOf } from "@/domain/stock";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -98,7 +99,7 @@ function withStock(food: WeighedFood, ledger: LedgerRow[], now: Date): PantryFoo
   const { grams, state, doubtful, confirmedAt } = currentStock(ledger, food, now);
   return {
     id, name, section, tracking, regular, grams, state,
-    gramsPerPiece: portions.find(({ unit }) => unit === "stueck")?.grams ?? null,
+    gramsPerPiece: pieceWeight(portions),
     isDoubtful: doubtful,
     isEstimate: doubtful || countingOf(ledger).at(-1)?.reason !== "check",
     confirmedAt: confirmedAt?.toISOString() ?? null,

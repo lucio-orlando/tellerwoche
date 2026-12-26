@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from "react";
 import { packageSizes } from "@/domain/package-sizes";
+import { isGone, MAX_STOCK_GRAMS } from "@/domain/stock";
 import { decimalNumber } from "@/forms/typed-number";
 import { useI18n } from "@/i18n/client";
 import { fill, formatNumber } from "@/i18n/format";
@@ -13,9 +14,6 @@ import type { Row } from "./rows";
 import { useShoppingStore } from "./shopping-provider";
 import type { Amount } from "./shopping-store";
 import { amountText, dayText, mayBeThere, settledText } from "./texts";
-
-/** Ten tons, as on the server. */
-const MAX_GRAMS = 10_000_000;
 
 type ItemSheetProps = { row: Row | null; meals: ListMeal[]; onClose: () => void };
 
@@ -46,7 +44,7 @@ function Details({ row: current, meals, onClose }: ItemSheetProps & { row: Row }
   const isOpen = row.state === "needed";
   // What stands there already is the exact amount, which the field only shows rounded.
   const grams = typed === written ? shown : decimalNumber(typed);
-  const isPossible = shown === null || (grams !== null && grams > 0 && grams <= MAX_GRAMS);
+  const isPossible = shown === null || (grams !== null && grams > 0 && grams <= MAX_STOCK_GRAMS);
 
   const settle = (state: "bought" | "have", amount: Amount) => {
     store.settle(row, state, amount);
@@ -157,7 +155,7 @@ function AtHome({ row: { state, atHome, portions } }: { row: Row }) {
   const i18n = useI18n();
   const { t } = i18n;
   if (state !== "needed" || !atHome) return null;
-  const amount = atHome.grams >= 1 ? amountText(atHome.grams, portions, i18n) : null;
+  const amount = atHome.state === null && !isGone(atHome) ? amountText(atHome.grams, portions, i18n) : null;
   const text = mayBeThere(atHome)
     ? amount && fill(t.shopping.doubtAtHome, { amount })
     : !atHome.doubtful && (atHome.state === "low" ? t.shopping.lowAtHome : amount && fill(t.shopping.atHome, { amount }));

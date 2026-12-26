@@ -2,7 +2,7 @@ import { daysOf, todayInZurich } from "@/domain/dates";
 import { displayAmount } from "@/domain/display";
 import type { Section } from "@/domain/food";
 import { sumGrams } from "@/domain/grams";
-import { MAX_STOCK_GRAMS } from "@/domain/stock";
+import { isGone, MAX_STOCK_GRAMS } from "@/domain/stock";
 import { decimalNumber, wholeNumber } from "@/forms/typed-number";
 import type { I18n } from "@/i18n/client";
 import { fill, formatNumber, plural } from "@/i18n/format";
@@ -28,10 +28,10 @@ export function withAnswers(foods: PantryFood[], readAt: string, answers: Readon
 export type Place = "there" | "unclear" | "gone";
 
 /** An amount that nobody can vouch for still counts as there. */
-export function stateOfStock({ tracking, state, grams, isDoubtful }: PantryFood): Place {
-  if (tracking === "simple") return state === null ? "unclear" : state === "out" ? "gone" : "there";
-  if (grams >= 1) return "there";
-  return isDoubtful ? "unclear" : "gone";
+export function stateOfStock(food: PantryFood): Place {
+  if (food.tracking === "simple" && food.state === null) return "unclear";
+  if (!isGone(food)) return "there";
+  return food.isDoubtful ? "unclear" : "gone";
 }
 
 export type Group = { section: Section; foods: PantryFood[] };
@@ -135,9 +135,10 @@ export function failureText({ said, error }: Failure, { t }: I18n): string {
 }
 
 /** Why somebody should look at the stock again, or null. */
-export function doubtText({ tracking, grams, isDoubtful, confirmedAt }: PantryFood, { locale, t }: I18n, now = new Date()): string | null {
+export function doubtText(food: PantryFood, { locale, t }: I18n, now = new Date()): string | null {
+  const { isDoubtful, confirmedAt } = food;
   if (!isDoubtful) return null;
   if (confirmedAt === null) return t.stock.neverChecked;
-  if (tracking === "amount" && grams < 1) return t.stock.overused;
+  if (isGone(food)) return t.stock.overused;
   return plural(t.stock.unchecked, daysOf(todayInZurich(new Date(confirmedAt)), todayInZurich(now)).length - 1, locale);
 }

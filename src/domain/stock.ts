@@ -45,6 +45,9 @@ export type Stock = {
   doubtful: boolean;
 };
 
+/** Whether nothing is left, if anybody has ever said. Of a food without an amount, `state` tells. */
+export const isGone = ({ grams, state }: Pick<Stock, "grams" | "state">): boolean => (state === null ? grams < 1 : state === "out");
+
 const DAY_MS = 86_400_000;
 const FRESH_DAYS = 5;
 const DOUBTFUL_AFTER_DAYS: Partial<Record<Section, number>> = {
@@ -148,8 +151,7 @@ function isTrusted({ grams, state, trust }: Balance, at: Date): boolean {
   const rounded = grams === null ? null : sumGrams([grams]);
   if (trust === null || (rounded !== null && rounded < 0)) return false;
   // Of what is gone, nothing more can be used, however long ago somebody looked.
-  const isGone = rounded === null ? state === "out" : rounded < 1;
-  return isGone || at.getTime() < trust.until;
+  return isGone({ grams: rounded ?? 0, state }) || at.getTime() < trust.until;
 }
 
 /** The changes that the stock is made of now, the oldest first: the last `set` and everything after it. */

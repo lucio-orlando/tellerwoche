@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { type Tracking, TRACKINGS } from "@/domain/food";
+import { isGone } from "@/domain/stock";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { PantryFood } from "@/server/pantry";
@@ -15,7 +16,7 @@ export function TrackingField({ food, chosen, onChoose }: TrackingFieldProps) {
   const [isAsking, setIsAsking] = useState(false);
   const press = (tracking: Tracking) => {
     if (tracking === chosen) return;
-    if (tracking === "simple" && food.grams >= 1) setIsAsking(true);
+    if (tracking === "simple" && !isGone(food)) setIsAsking(true);
     else onChoose(tracking);
   };
   return (

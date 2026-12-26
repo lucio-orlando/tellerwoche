@@ -6,6 +6,7 @@ export const SPARE = 0.15;
 
 const isSpare = (pieces: number) => sumGrams([pieces, -SPARE]) < 0;
 
+/** Null for a food that nobody counts in pieces. */
 export const pieceWeight = (portions: readonly Portion[]): number | null =>
   portions.find(({ unit, grams }) => unit === "stueck" && grams > 0)?.grams ?? null;
 

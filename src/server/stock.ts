@@ -10,7 +10,7 @@ import { addDays, todayInZurich } from "@/domain/dates";
 import { type Tracking, TRACKINGS } from "@/domain/food";
 import { sumGrams } from "@/domain/grams";
 import { deductionsOf, isOver, type MealTime, neededAt, type PlannedLine, usedAt } from "@/domain/planned";
-import { currentStock, type ForList, type LedgerEntry, MAX_STOCK_GRAMS, saidInstead, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
+import { currentStock, type ForList, isGone, type LedgerEntry, MAX_STOCK_GRAMS, saidInstead, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
 import { changeContents } from "./change-contents";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -310,7 +310,7 @@ export async function setTracking(ctx: MemberCtx, foodId: string, tracking: Trac
     const now = new Date();
     const stock = await lockedStock(tx, ctx, food, now);
     const isKnown = wanted === "simple" && !stock.doubtful;
-    const state = isKnown ? (stock.grams < 1 ? "out" : "have") : null;
+    const state = isKnown ? (isGone(stock) ? "out" : "have") : null;
     await write(tx, ctx, { foodId: id, reason: "check", at: now, mode: "set", state });
     await closePurchases(tx, ctx, id);
     await tx

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SECTIONS, type Section, type Tracking } from "@/domain/food";
-import { countingOf, currentStock, saidInstead, type StockChange, switchesOf } from "@/domain/stock";
+import { countingOf, currentStock, isGone, saidInstead, type StockChange, type StockState, switchesOf } from "@/domain/stock";
 import { seeded } from "./seeded";
 
 const RICE = { section: "vorrat", tracking: "amount" } as const;
@@ -314,6 +314,12 @@ describe("for a list, stock", () => {
   test("that is gone stays gone, whenever it is needed", () => {
     expect(isDoubtful(set(0, { at: daysAgo(10) }), inDays(20))).toBe(false);
   });
+});
+
+test("a food is gone if somebody says so, or if less than a gram of it is left", () => {
+  const gone = (grams: number, state: StockState | null = null) => isGone({ grams, state });
+  expect([gone(0), gone(0.9), gone(1), gone(500)]).toEqual([true, true, false, false]);
+  expect([gone(0, "out"), gone(0, "low"), gone(0, "have")]).toEqual([true, false, false]);
 });
 
 describe("a food that is known to be gone", () => {

@@ -19,7 +19,7 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
   const { name, tracking, needed, enough, portions, known, meals } = question;
   const id = useId();
   const isSimple = tracking === "simple";
-  const last = known && known.grams >= 1 ? Math.round(known.grams) : null;
+  const last = known && known.state === null ? Math.round(known.grams) : null;
   const [isAsking, setIsAsking] = useState(false);
   const [typed, setTyped] = useState(last === null ? "" : String(last));
   const [isWrong, setIsWrong] = useState(false);

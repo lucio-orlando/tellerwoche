@@ -1,5 +1,6 @@
 import { dateOf, daysOf, todayInZurich } from "@/domain/dates";
 import { displayAmount, displayRoughly } from "@/domain/display";
+import { isGone } from "@/domain/stock";
 import type { Portion } from "@/domain/units";
 import type { I18n } from "@/i18n/client";
 import { fill, formatDate, plural } from "@/i18n/format";
@@ -59,8 +60,8 @@ export function doubtText({ atHome }: Row, { t, locale }: I18n): string {
   return plural(t.shopping.doubt, days, locale);
 }
 
-export const mayBeThere = ({ doubtful, confirmedAt, grams, state }: NonNullable<ListItem["atHome"]>) =>
-  doubtful && confirmedAt !== null && (grams >= 1 || state === "have" || state === "low");
+export const mayBeThere = (atHome: NonNullable<ListItem["atHome"]>) =>
+  atHome.doubtful && atHome.confirmedAt !== null && !isGone(atHome);
 
 /** Who has settled it and when: the time today, and later only the day. */
 export function settledText({ state, settled }: Pick<Row, "state" | "settled">, { t, locale }: I18n): string {

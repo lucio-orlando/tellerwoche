@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SECTIONS, type Tracking } from "@/domain/food";
 import type { Need } from "@/domain/needs";
-import { isFresh, knownGrams, type Stock, SURE_FOR_MS } from "@/domain/stock";
+import { isFresh, isGone, knownGrams, type Stock, SURE_FOR_MS } from "@/domain/stock";
 import type { Portion } from "@/domain/units";
 import type { MemberCtx } from "./ctx";
 import { ConflictError } from "./errors";
@@ -84,8 +84,6 @@ export async function getQuickCheck(ctx: MemberCtx, range: { endDate: string }):
     }));
   });
 }
-
-const isGone = ({ grams, state }: Stock) => (state === null ? grams < 1 : state === "out");
 
 const knownOf = (stock: Stock): Question["known"] =>
   stock.confirmedAt === null || isGone(stock) ? null : { grams: stock.grams, state: stock.state };

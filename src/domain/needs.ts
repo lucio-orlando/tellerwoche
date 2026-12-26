@@ -2,7 +2,7 @@ import { isNoticeable, sumGrams } from "./grams";
 import { isOver, type ListedFood, type PlannedLine } from "./planned";
 import { isEnough } from "./shop-amount";
 import type { Wanted } from "./shopping-merge";
-import type { Stock } from "./stock";
+import { isGone, type Stock } from "./stock";
 import type { Portion } from "./units";
 
 /**
@@ -93,13 +93,13 @@ function wantedFood({ food, needed, usualGrams, mealIds }: Need, stock: Stock | 
   const wanted = { foodId: food.id, text: food.name, section: food.section, mealIds };
   const { grams: there, state, doubtful, confirmedAt } = stock ?? UNKNOWN;
   if (food.tracking === "simple") {
-    const isGone = state === "low" || state === "out";
-    return isGone || (doubtful && mealIds.length > 0) ? { ...wanted, grams: null, plannedGrams: needed || null } : null;
+    const isShort = state === "low" || state === "out";
+    return isShort || (doubtful && mealIds.length > 0) ? { ...wanted, grams: null, plannedGrams: needed || null } : null;
   }
   const missing = toBuy({ needed, stock: there, doubtful });
   if (needed > 0 && (!isNoticeable(missing, needed) || isEnough({ missing, needed }, portions))) return null;
   // Also if more was used than there was. Doubt about an old rest lists nothing, the quick check asks.
-  const isUsedUp = confirmedAt !== null && there < 1;
+  const isUsedUp = confirmedAt !== null && isGone({ grams: there, state });
   const grams = Math.max(missing, isUsedUp ? (usualGrams ?? 0) : 0);
   return grams > 0 ? { ...wanted, grams, plannedGrams: null } : null;
 }

@@ -1,5 +1,6 @@
 import { fill, formatNumber, plural } from "@/i18n/format";
 import type { Locale } from "@/i18n/locale";
+import { pieceWeight } from "./shop-amount";
 import type { Portion } from "./units";
 
 /** `piece` holds the texts for a number of pieces, with {count} in them. */
@@ -22,8 +23,8 @@ export function displayRoughly(grams: number, portions: readonly Portion[], { ab
 }
 
 function piecesOf(grams: number, portions: readonly Portion[]): number {
-  const gramsPerPiece = portions.find(({ unit }) => unit === "stueck")?.grams ?? 0;
-  return gramsPerPiece > 0 ? Math.round((grams / gramsPerPiece) * 2) / 2 : 0;
+  const gramsPerPiece = pieceWeight(portions);
+  return gramsPerPiece ? Math.round((grams / gramsPerPiece) * 2) / 2 : 0;
 }
 
 // The signs for grams and kilograms are the same in every language.
