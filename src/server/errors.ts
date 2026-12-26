@@ -18,6 +18,13 @@ export class ConflictError extends Error {
   }
 }
 
+/** This person's last import still runs. */
+export class ImportRunningError extends Error {
+  constructor() {
+    super("An import is running");
+  }
+}
+
 /** The code is wrong or was used before. */
 export class InvalidCodeError extends Error {
   constructor() {

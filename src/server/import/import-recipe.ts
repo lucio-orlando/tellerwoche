@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getAi, type ReadRecipe, type RecipeAi } from "../ai/provider";
 import type { MemberCtx } from "../ctx";
-import { describeError } from "../errors";
+import { describeError, ImportRunningError } from "../errors";
 import { isWithinLimit } from "../rate-limit";
 import { createRecipe, fillUntouchedLines, findUntouchedLines, type NewRecipe, recipeInput } from "../recipes";
 import { decodeHtml } from "./decode-html";
@@ -112,7 +112,7 @@ export async function retrySplit(ctx: MemberCtx, recipeId: string, ai = getAi(ct
     await fillUntouchedLines(ctx, recipeId, new Map(read));
     if (error) throw error;
   };
-  await oneAtATime(ctx, work, undefined);
+  if ((await oneAtATime(ctx, work, "busy")) === "busy") throw new ImportRunningError();
 }
 
 /** The address, if it can be one of a website. What stands behind it is checked when it is opened. */

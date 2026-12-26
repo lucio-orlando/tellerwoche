@@ -4,7 +4,9 @@ import { InvalidTokenError } from "@/server/access-tokens";
 import { EmailTakenError, SetupClosedError } from "@/server/accounts";
 import { ChallengeEndedError, LoginFailedError } from "@/server/auth";
 import { ConfirmationRequiredError } from "@/server/confirmation";
-import { ConflictError, describeError, ForbiddenError, InvalidCodeError, NotFoundError } from "@/server/errors";
+import {
+  ConflictError, describeError, ForbiddenError, ImportRunningError, InvalidCodeError, NotFoundError,
+} from "@/server/errors";
 import { BusyError, WeakPasswordError } from "@/server/password";
 import { RateLimitedError } from "@/server/rate-limit";
 import { TwoFactorStateError } from "@/server/two-factor";
@@ -103,6 +105,7 @@ export function errorCodeOf(error: unknown): ErrorCode {
   if (error instanceof ForbiddenError) return "forbidden";
   if (error instanceof NotFoundError) return "notFound";
   if (error instanceof ConflictError) return "conflict";
+  if (error instanceof ImportRunningError) return "importRunning";
   if (error instanceof TwoFactorStateError) return "twoFactorState";
   if (error instanceof RateLimitedError) return "tooManyAttempts";
   if (error instanceof LoginFailedError) return "loginFailed";

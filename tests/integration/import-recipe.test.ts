@@ -15,7 +15,7 @@ import { AiLimitError, AiUnavailableError } from "@/server/ai/errors";
 import { fakeAi } from "@/server/ai/fake";
 import type { IngredientLine, RecipeAi, SplitLine } from "@/server/ai/provider";
 import type { MemberCtx } from "@/server/ctx";
-import { NotFoundError } from "@/server/errors";
+import { ImportRunningError, NotFoundError } from "@/server/errors";
 import { importFromText, importFromUrl, retrySplit, writeRecipe } from "@/server/import/import-recipe";
 import { createSafeFetch } from "@/server/import/safe-fetch";
 import { getRecipe, listRecipes, removeIngredient, saveIngredient } from "@/server/recipes";
@@ -452,6 +452,18 @@ describe("trying again to split the lines", () => {
     await expect(retrySplit(home, recipe.id, fakeAi({ error: new AiLimitError("day", new Date()) }))).rejects.toThrow(AiLimitError);
     await expect(retrySplit(home, recipe.id, null)).rejects.toThrow(AiUnavailableError);
     expect(await getRecipe(home, recipe.id)).toEqual(recipe);
+  });
+
+  test("does not run beside another import of the same person", async () => {
+    const { recipe } = await imported(importPage(null));
+    const ai = fakeAi({ lines: LINES });
+    await retrySplit(home, recipe.id, {
+      ...ai,
+      splitLines: async (lines) => {
+        await expect(retrySplit(home, recipe.id, ai)).rejects.toThrow(ImportRunningError);
+        return ai.splitLines(lines);
+      },
+    });
   });
 
   test("finds nothing in another household", async () => {
