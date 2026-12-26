@@ -71,11 +71,9 @@ export function troubleOf(entry: ScanEntry, { t }: I18n): string {
 
 /** The whole line in one sentence, for screen readers. */
 export function announce(entry: ScanEntry, stock: PantryDetails | undefined, i18n: I18n): string {
-  const status = statusOf(entry);
   const title = titleOf(entry, i18n.t);
-  if (status === "waiting") return i18n.t.scanner.counted;
   if (openAmong([entry]).length > 0) return `${title}. ${troubleOf(entry, i18n)}`;
-  if (!entry.booked) return `${title}, ${i18n.t.scan.takingBack} …`;
+  if (!entry.booked) return i18n.t.scanner.counted;
   const { amount, effect } = detailsOf(entry, stock, i18n);
   return [title, amount, effect].filter(Boolean).join(", ");
 }

@@ -332,7 +332,11 @@ describe("a new product", () => {
     expect(lines()).toEqual([`${OATS} failed 0`]);
     expect(failureOf(entry())).toEqual({ during: "takingBack", error: "unconfirmed" });
     expect(canDismiss(entry())).toBe(false);
-    store.retryLost();
+    // Signed out meanwhile, it is no more certain than before.
+    store.retry(entry().id);
+    await next("scan").answer({ error: "signedOut" });
+    expect([lines(), canDismiss(entry())]).toEqual([[`${OATS} failed 0`], false]);
+    store.retry(entry().id);
     await next("scan").answer(booked(opId));
     await next("takeBack").answer({ error: "conflict" });
     // It is there and cannot go any more, and has to count then.

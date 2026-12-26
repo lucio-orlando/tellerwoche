@@ -81,9 +81,11 @@ export const effectOf = ({ packages }: ScanEntry): ListEffect =>
 
 export const isBusy = ({ packages }: ScanEntry): boolean => packages.some(({ doing }) => doing);
 export const failureOf = ({ packages }: ScanEntry) => packages.find(({ failure }) => failure)?.failure ?? null;
+/** With these, the server has decided that nothing happens. */
+const isRefusal = (error: ScanError) => ["refused", "conflict", "notFound"].includes(error);
 /** If taking back got no answer, the package can be gone or not, and the line must not say either. */
 export const canDismiss = ({ packages }: ScanEntry): boolean =>
-  packages.every(({ failure }) => !(failure?.during === "takingBack" && failure.error === "unconfirmed"));
+  packages.every(({ failure, isUnsure }) => failure?.during !== "takingBack" || !isUnsure || isRefusal(failure.error));
 
 /** The scans that still need somebody. */
 export const openAmong = (entries: readonly ScanEntry[]): ScanEntry[] =>
@@ -202,7 +204,7 @@ export function createScanStore(server: ScanServer) {
     const one = locate(opId)?.one;
     if (!one) return;
     // Refused, it is not booked, and nothing has to be taken back.
-    if (one.isUnwanted && ["refused", "conflict", "notFound"].includes(error)) return drop(opId);
+    if (one.isUnwanted && isRefusal(error)) return drop(opId);
     const during = one.isUnwanted ? "takingBack" : doing;
     updatePackage(opId, { doing: null, failure: { during, error }, isUnsure: error === "unconfirmed" || one.isUnsure });
   }
