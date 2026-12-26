@@ -85,9 +85,8 @@ function adjust(merge: Merge, item: Item, want: Wanted | undefined): void {
   if (!isSame) merge.update.push({ ...item, ...want, grams });
 }
 
-// Closer than what counts as missing, so that nothing is short after the item is bought.
 const isSameAmount = (listed: number | null, wanted: number | null): boolean =>
-  listed === null || wanted === null ? listed === wanted : !isNoticeable(wanted - listed, wanted, 0.01);
+  listed === null || wanted === null ? listed === wanted : !isNoticeable(wanted - listed, wanted);
 
 /** Items with the same key stand for the same thing. */
 const keyOf = (item: Wanted) => item.foodId ?? JSON.stringify([item.text, idsOf(item)]);

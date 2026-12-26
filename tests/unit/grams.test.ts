@@ -24,7 +24,7 @@ test("the order does not matter, not even for halves of a thousandth", () => {
   expect(sumGrams(Object.freeze(grams))).toBe(0.801);
 });
 
-test("a difference counts from 1 g on, or from a share of what is small", () => {
-  expect([0.99, 1, -1].map((grams) => isNoticeable(grams, 500, 0.1))).toEqual([false, true, true]);
-  expect([0.04, 0.05, -0.5].map((grams) => isNoticeable(grams, 0.5, 0.1))).toEqual([false, true, true]);
+test("a difference counts from 1 g on, or from a hundredth of what is small", () => {
+  expect([0.99, 1, -1].map((grams) => isNoticeable(grams, 500))).toEqual([false, true, true]);
+  expect([0.004, 0.005, -0.5].map((grams) => isNoticeable(grams, 0.5))).toEqual([false, true, true]);
 });

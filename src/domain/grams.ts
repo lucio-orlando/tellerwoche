@@ -10,9 +10,9 @@ export function sumGrams(grams: readonly number[]): number {
 }
 
 /**
- * Whether a difference is worth buying or changing anything for. From 1 g on it always is. Of small amounts
- * a share decides, as all of 0.5 g dry yeast can be missing.
+ * Whether a difference is worth buying or changing anything for. From 1 g on it always is. Of less than
+ * 100 g a hundredth is, as all of 0.5 g dry yeast can be missing.
  */
-export function isNoticeable(difference: number, whole: number, share: number): boolean {
-  return Math.abs(sumGrams([difference])) >= Math.min(1, whole * share);
+export function isNoticeable(difference: number, whole: number): boolean {
+  return Math.abs(sumGrams([difference])) >= Math.min(1, whole / 100);
 }

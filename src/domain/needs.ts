@@ -65,21 +65,24 @@ export function toBuy({ needed, stock, doubtful }: { needed: number; stock: numb
   return Math.max(0, sumGrams([needed, doubtful ? 0 : -stock]));
 }
 
+const UNKNOWN: Stock = { grams: 0, state: null, confirmedAt: null, doubtful: true };
+
 /** What `mergeItems` puts on the list. A food without an entry in `stocks` counts as doubtful. */
 export function wantedItems({ foods, lines }: Needs, stocks: ReadonlyMap<string, Stock>): Wanted[] {
   return [...foods.flatMap((need) => wantedFood(need, stocks.get(need.food.id)) ?? []), ...lines];
 }
 
-/** Doubt alone lists no regular food, as the quick check asks about it. */
 function wantedFood({ food, needed, usualGrams, mealIds }: Need, stock: Stock | undefined): Wanted | null {
   const wanted = { foodId: food.id, text: food.name, section: food.section, mealIds };
-  const { grams: there, state, doubtful } = stock ?? { grams: 0, state: null, doubtful: true };
+  const { grams: there, state, doubtful, confirmedAt } = stock ?? UNKNOWN;
   if (food.tracking === "simple") {
     const isGone = state === "low" || state === "out";
     return isGone || (doubtful && mealIds.length > 0) ? { ...wanted, grams: null } : null;
   }
   const missing = toBuy({ needed, stock: there, doubtful });
-  const isUsedUp = !doubtful && there < 1;
-  const grams = Math.max(isNoticeable(missing, needed, 0.1) ? missing : 0, isUsedUp ? (usualGrams ?? 0) : 0);
+  if (needed > 0 && !isNoticeable(missing, needed)) return null;
+  // Also if more was used than there was. Doubt about an old rest lists nothing, the quick check asks.
+  const isUsedUp = confirmedAt !== null && there < 1;
+  const grams = Math.max(missing, isUsedUp ? (usualGrams ?? 0) : 0);
   return grams > 0 ? { ...wanted, grams } : null;
 }

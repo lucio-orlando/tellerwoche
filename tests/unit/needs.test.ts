@@ -17,7 +17,7 @@ const planned = (given: Partial<PlannedLine> = {}): PlannedLine => ({
   mealId: "m1", date: "2027-01-05", slot: "abendessen", food: RICE, text: "200 g Basmatireis", grams: 200, ...given,
 });
 const stock = (given: Partial<Stock> = {}): Stock => ({
-  grams: 0, state: null, confirmedAt: null, doubtful: false, ...given,
+  grams: 0, state: null, confirmedAt: NOW, doubtful: false, ...given,
 });
 const wantedFor = (lines: PlannedLine[], stocks: Record<string, Stock> = {}, regular: RegularFood[] = []) =>
   wantedItems(needsOf(lines, regular, UNTIL), new Map(Object.entries(stocks)));
@@ -108,6 +108,12 @@ describe("wantedItems", () => {
     expect(wantedFor([planned({ food: MILK })])).toMatchObject([{ foodId: "milk" }]);
   });
 
+  test("lists what the last meal lacks", () => {
+    const days = ["04", "05", "06", "07", "08"];
+    const loaves = days.map((day) => planned({ mealId: day, date: `2027-01-${day}`, grams: 1.5 }));
+    expect(wantedFor(loaves, { rice: stock({ grams: 7 }) })).toMatchObject([{ grams: 0.5 }]);
+  });
+
   test("lists however little is needed, but not what is missing through decimals", () => {
     const yeast = [planned({ grams: 0.5 })];
     expect(wantedFor(yeast, { rice: stock() })).toMatchObject([{ grams: 0.5 }]);
@@ -141,13 +147,37 @@ describe("wantedItems", () => {
     expect(regular([], { grams: 0 })).toEqual([1000]);
     expect(regular([], { grams: 0.9 })).toEqual([1000]);
     expect(regular([], { grams: 1 })).toEqual([]);
-    expect(regular([], { grams: 0, doubtful: true })).toEqual([]);
+    expect(regular([], { grams: 500, doubtful: true })).toEqual([]);
+    // More was used than there was, which says that it is gone as well.
+    expect(regular([], { grams: 0, doubtful: true })).toEqual([1000]);
+    expect(regular([], { grams: 0, doubtful: true, confirmedAt: null })).toEqual([]);
     expect(wantedFor([], {}, [REGULAR_RICE])).toEqual([]);
     // The larger amount, not both.
     expect(regular([planned()], { grams: 0 })).toEqual([1000]);
     expect(regular([planned({ grams: 1200 })], { grams: 0 })).toEqual([1200]);
-    expect(regular([planned()], { grams: 0, doubtful: true })).toEqual([200]);
+    expect(regular([planned()], { grams: 0, doubtful: true, confirmedAt: null })).toEqual([200]);
     expect(regular([planned()], { grams: 50 })).toEqual([150]);
+  });
+
+  test("lists no regular food again that was bought for less than 1 g", () => {
+    const regular = (grams: number) =>
+      wantedFor([planned({ grams: 0.5 })], { rice: stock({ grams }) }, [REGULAR_RICE]).map((item) => item.grams);
+    expect(regular(0.5)).toEqual([]);
+    expect(regular(0.2)).toEqual([1000]);
+  });
+
+  test("lists a regular food whose last meal took a little more than there was", () => {
+    const row = { state: null, voidedAt: null };
+    const ledger: StockChange[] = [
+      { ...row, id: "a", seq: 1, at: NOW, mode: "set", grams: 50, reason: "check" },
+      { ...row, id: "b", seq: 2, at: NOW, mode: "delta", grams: 150, reason: "bought" },
+      ...[3, 4, 5].map((seq): StockChange => ({
+        ...row, id: `${seq}`, seq, at: NOW, mode: "delta", grams: -66.667, reason: "cooked",
+      })),
+    ];
+    const rice = currentStock(ledger, RICE, NOW);
+    expect(rice).toMatchObject({ grams: 0, doubtful: true });
+    expect(wantedFor([], { rice }, [REGULAR_RICE])).toMatchObject([{ grams: 1000 }]);
   });
 });
 
