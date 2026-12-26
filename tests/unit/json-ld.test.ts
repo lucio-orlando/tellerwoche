@@ -223,9 +223,9 @@ describe("limits", () => {
     ["deeply nested data", () => script('{"a":['.repeat(100_000))],
     ["deeply nested data that is complete", () => script("[".repeat(400_000) + "]".repeat(400_000))],
     ["deeply nested steps", () => {
-      let steps: unknown = "Ende";
-      for (let depth = 0; depth < 3000; depth++) steps = [{ itemListElement: steps }];
-      return block({ "@type": "Recipe", name: "Test", recipeIngredient: ["1 Ei"], recipeInstructions: steps });
+      // As text, because JSON.stringify overflows the stack at this depth on Linux.
+      const steps = `${'[{"itemListElement":'.repeat(3000)}"Ende"${"}]".repeat(3000)}`;
+      return script(`{"@type":"Recipe","name":"Test","recipeIngredient":["1 Ei"],"recipeInstructions":${steps}}`);
     }],
     ["countless blocks", () => script('{"@type":"Recipe"}').repeat(40_000)],
     ["countless recipes", () => block(Array(60_000).fill({ "@type": "Recipe", name: "x", recipeIngredient: "<b>" }))],
