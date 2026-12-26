@@ -550,7 +550,7 @@ export const es: Messages = {
     tooManyIngredients: "Como máximo 200 ingredientes de 500 caracteres cada uno.",
     invalidAmount: "Por ejemplo, 2, 1½ o 2–3.",
     invalidWeight: "Un número mayor que 0, por ejemplo 25.",
-    unusualWeight: "Entonces {unit} pesa {weight}, y en todas las recetas. Si es correcto, vuelve a usarlo.",
+    unusualWeight: "Entonces {unit} pesa {weight}, en todas las recetas. Si es correcto, vuelve a tocar el botón.",
     invalidNutrients: "Un número, como máximo 900 kcal y 100 g. Si no lo sabes, búscalo. O cierra esta ventana y elige un alimento parecido.",
     zeroNutrients: "¿De verdad este alimento no tiene valor nutricional? Si es así, añádelo otra vez.",
     foodMissing: "Elige un alimento de la lista.",
