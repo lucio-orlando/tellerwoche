@@ -7,7 +7,6 @@ import { session, user } from "@/db/schema/auth";
 import { person } from "@/db/schema/people";
 import type { Locale } from "@/i18n/locale";
 import { cookieName } from "./cookies";
-import { ForbiddenError } from "./errors";
 import { verifyAccessToken } from "./session";
 
 /** The signed-in member. Functions that act for a member take it first and filter by `householdId`. */
@@ -39,12 +38,6 @@ export async function memberOfPage(personId: string | null): Promise<MemberCtx |
   const ctx = await currentMember();
   if (!ctx) return "signedOut";
   return ctx.personId === personId ? ctx : "otherPerson";
-}
-
-export async function requireAdmin(): Promise<MemberCtx> {
-  const ctx = await requireMember();
-  if (ctx.role !== "admin") throw new ForbiddenError();
-  return ctx;
 }
 
 /** Everything but the two IDs comes from the database, so a removal or a new role applies at once. */

@@ -577,13 +577,13 @@ const EXCEPTIONS = {
   ],
   "leaves it to its callers to check the IDs, see the last test": ["recipes createRecipe"],
   "knows only the shared foods": ["cooked-foods findCookedForms", "cooked-foods isCookedFood"],
-  "says who is asking, see isolation-network.test.ts": ["ctx currentMember", "ctx memberOfPage", "ctx requireAdmin", "ctx requireMember", "i18n getI18n"],
+  "says who is asking, see isolation-network.test.ts": ["ctx currentMember", "ctx memberOfPage", "ctx requireMember", "i18n getI18n"],
   "for whoever knows the password, the code or the token, see auth.test.ts and session.test.ts": [
     "auth completeLogin", "auth login", "second-factor spendSecondFactor", "session createSession", "session endPresentedSession",
     "session endSessions", "session refreshSession", "session verifyAccessToken",
   ],
   "counts attempts, and answers nothing else": [
-    "rate-limit enforceRateLimit", "rate-limit forgetGuesses", "rate-limit isReached", "rate-limit isWithinLimit", "rate-limit limitClient",
+    "rate-limit forgetGuesses", "rate-limit isReached", "rate-limit isWithinLimit", "rate-limit limitClient",
     "rate-limit reserveAttempt", "rate-limit reserveSignIn", "rate-limit tryAttempt",
   ],
   "only for the command on the server": ["access-tokens createAdminResetLink"],

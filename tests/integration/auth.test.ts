@@ -29,7 +29,7 @@ import {
 } from "@/server/accounts";
 import { login, LoginFailedError } from "@/server/auth";
 import { ConfirmationRequiredError, confirmIdentity } from "@/server/confirmation";
-import { type MemberCtx, requireAdmin } from "@/server/ctx";
+import { type MemberCtx, requireMember } from "@/server/ctx";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import * as passwords from "@/server/password";
 import { RateLimitedError } from "@/server/rate-limit";
@@ -150,7 +150,7 @@ describe("setup", () => {
     const ctx = await setupAdmin(browser);
     const [home] = await db.select().from(household);
     expect(ctx).toMatchObject({ householdId: home!.id, role: "admin" });
-    expect(await browser.run(requireAdmin)).toEqual(ctx);
+    expect(await browser.run(requireMember)).toEqual(ctx);
   });
 });
 
@@ -546,11 +546,9 @@ describe("invitations", () => {
   test("member cannot create invitations", async () => {
     const ctx = await setupAdmin();
     await acceptInvitation(guest(tokenOf((await createInvitation(ctx, {})).url)));
-    const browser = new Browser();
-    const member = await signIn("beat@example.ch", PASSWORD, browser);
+    const member = await signIn("beat@example.ch", PASSWORD);
     await expect(createInvitation(member, {})).rejects.toThrow(ForbiddenError);
     await expect(createResetLink(member, ctx.userId)).rejects.toThrow(ForbiddenError);
-    await expect(browser.run(requireAdmin)).rejects.toThrow(ForbiddenError);
   });
 });
 

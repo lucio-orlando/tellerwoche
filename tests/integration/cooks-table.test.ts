@@ -7,12 +7,12 @@ import { household } from "@/db/schema/people";
 import { type FoodData, seedFoods } from "@/db/seed-foods";
 import { readLine } from "@/domain/ingredient-line";
 import type { Quantity } from "@/domain/units";
-import { fakeAi } from "@/server/ai/fake";
 import type { SplitLine } from "@/server/ai/provider";
 import type { MemberCtx } from "@/server/ctx";
 import { createFood, savePortion } from "@/server/foods";
 import { writeRecipe } from "@/server/import/import-recipe";
 import { getRecipe, type IngredientView, saveIngredient } from "@/server/recipes";
+import { fakeAi } from "../fake-ai";
 import { startDatabase } from "./auth-helpers";
 import { COOKS_TABLE, KNOWN_TABLE, type Reading } from "./cooks-table";
 

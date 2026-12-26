@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { type FoodData, seedFoods } from "@/db/seed-foods";
-import { fakeAi } from "@/server/ai/fake";
 import type { RecipeAi, SplitLine } from "@/server/ai/provider";
 import type { MemberCtx } from "@/server/ctx";
 import { importFromText } from "@/server/import/import-recipe";
+import { fakeAi } from "../fake-ai";
 import { db } from "./db";
 import { createHousehold } from "./household";
 

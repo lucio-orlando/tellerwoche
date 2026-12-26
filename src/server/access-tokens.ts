@@ -8,7 +8,7 @@ import { env } from "@/env";
 import { whenConfirmed } from "./confirmation";
 import { emailInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
-import { ForbiddenError, NotFoundError } from "./errors";
+import { assertAdmin, NotFoundError } from "./errors";
 import { sha256 } from "./hash";
 import { idInput } from "./ids";
 import { inHousehold } from "./person-rows";
@@ -55,7 +55,7 @@ export type Invitation = {
 
 /** The invitations that can still be used, newest first. Their links cannot be shown again. */
 export async function listInvitations(ctx: MemberCtx): Promise<Invitation[]> {
-  if (ctx.role !== "admin") throw new ForbiddenError();
+  assertAdmin(ctx);
   return db
     .select({ id: accessToken.id, personId: person.id, name: person.name, expiresAt: accessToken.expiresAt })
     .from(accessToken)
@@ -90,7 +90,7 @@ const isOpenInvitation = () => and(isOpen("invite"), isNull(person.userId));
 
 /** Needs no fresh confirmation, as it lets nobody in. */
 export async function revokeInvitation(ctx: MemberCtx, id: string): Promise<void> {
-  if (ctx.role !== "admin") throw new ForbiddenError();
+  assertAdmin(ctx);
   const linkId = idInput.parse(id);
   await db.transaction(async (tx) => {
     await lockUser(tx, ctx.userId);

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { login, LoginFailedError } from "@/server/auth";
 import { clientOf } from "@/server/client";
-import { enforceRateLimit, limitClient, RateLimitedError, reserveAttempt, tryAttempt } from "@/server/rate-limit";
+import { limitClient, RateLimitedError, reserveAttempt, tryAttempt } from "@/server/rate-limit";
 import { admin, countRows, emptyDatabase, PASSWORD, setup, startDatabase } from "./auth-helpers";
 
 let database: Awaited<ReturnType<typeof startDatabase>>;
@@ -15,26 +15,27 @@ beforeEach(emptyDatabase);
 const inventedAddress = (n: number) => clientOf(new Headers({ "x-forwarded-for": `203.0.113.${n}` }));
 
 test("simultaneous attempts cannot exceed the limit", async () => {
-  const results = await Promise.allSettled(Array.from({ length: 30 }, () => enforceRateLimit("import", 5, 60)));
+  const results = await Promise.allSettled(Array.from({ length: 30 }, () => reserveAttempt([{ key: "import", max: 5, windowSec: 60 }])));
   expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(5);
   const refused = results.filter((result) => result.status === "rejected");
   expect(refused.every((result) => result.reason instanceof RateLimitedError)).toBe(true);
-  await enforceRateLimit("other", 5, 60);
+  await reserveAttempt([{ key: "other", max: 5, windowSec: 60 }]);
 });
 
 test("the window slides and old counts are removed", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
     const start = Date.now();
-    await enforceRateLimit("key", 2, 60);
+    const limit = { key: "key", max: 2, windowSec: 60 };
+    await reserveAttempt([limit]);
     vi.setSystemTime(start + 40_000);
-    await enforceRateLimit("key", 2, 60);
-    await expect(enforceRateLimit("key", 2, 60)).rejects.toThrow(RateLimitedError);
+    await reserveAttempt([limit]);
+    await expect(reserveAttempt([limit])).rejects.toThrow(RateLimitedError);
     vi.setSystemTime(start + 61_000); // Only the first attempt has left the window.
-    await enforceRateLimit("key", 2, 60);
-    await expect(enforceRateLimit("key", 2, 60)).rejects.toThrow(RateLimitedError);
+    await reserveAttempt([limit]);
+    await expect(reserveAttempt([limit])).rejects.toThrow(RateLimitedError);
     vi.setSystemTime(start + 200_000);
-    await enforceRateLimit("other", 2, 60);
+    await reserveAttempt([{ ...limit, key: "other" }]);
     expect(await countRows("rate_limit")).toBe(1);
   } finally {
     vi.useRealTimers();

@@ -42,7 +42,8 @@ export type TrackedFood = Pick<FoodView, "id" | "section" | "tracking">;
 
 /**
  * What is there of these foods, or of all that anything is known about. A food without any check is in it
- * as doubtful. From its usual end on, a meal counts as eaten even if it is not settled yet.
+ * as doubtful. From its usual end on, a meal counts as eaten even if it is not settled yet. Only tests call
+ * this one: the screens read more at once with `readStock`, and the list has `stocksForList`.
  */
 export async function getStock(ctx: MemberCtx, foodIds?: string[], now: Date = new Date()): Promise<Map<string, Stock>> {
   const wanted = z.array(idInput).optional().parse(foodIds);

@@ -36,10 +36,6 @@ async function recordAttempt(executor: Executor, { key, max, windowSec }: Limit,
   return allowed.length > 0;
 }
 
-export async function enforceRateLimit(key: string, max: number, windowSec: number): Promise<void> {
-  await reserveAttempt([{ key, max, windowSec }]);
-}
-
 /** Counts something that is only skipped, not refused, once the limit is reached. */
 export const isWithinLimit = (limit: Limit): Promise<boolean> => recordAttempt(db, limit, new Date());
 

@@ -5,7 +5,7 @@ import { MICRO_USD } from "@/domain/ai-cost";
 import { startOfNextDay, startOfNextMonth, todayInZurich } from "@/domain/dates";
 import { env } from "@/env";
 import type { MemberCtx } from "../ctx";
-import { describeError, ForbiddenError } from "../errors";
+import { assertAdmin, describeError } from "../errors";
 import { AiLimitError } from "./errors";
 
 /** Replaces what was reserved for a request by what it cost, in millionths of a dollar. Only the first call counts. */
@@ -69,7 +69,7 @@ export async function reserve({ personId }: MemberCtx, microUsd: number): Promis
 
 /** Whether AI is on, and what it cost the whole installation this month. Running requests count with their highest cost. */
 export async function getAiUsage(ctx: MemberCtx) {
-  if (ctx.role !== "admin") throw new ForbiddenError();
+  assertAdmin(ctx);
   const now = new Date();
   const [row] = await db.select().from(aiUsage).where(eq(aiUsage.month, monthOf(now)));
   return {

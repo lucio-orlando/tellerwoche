@@ -6,7 +6,7 @@ import { person } from "@/db/schema/people";
 import { lockLinks, voidLinks } from "./access-tokens";
 import { whenConfirmed } from "./confirmation";
 import type { MemberCtx } from "./ctx";
-import { ForbiddenError, NotFoundError } from "./errors";
+import { assertAdmin, ForbiddenError, NotFoundError } from "./errors";
 import { idInput } from "./ids";
 import { splitAgain } from "./meal-shares";
 import { NO_GOALS } from "./person-rows";
@@ -21,7 +21,7 @@ export type Role = MemberCtx["role"];
 export type Login = { userId: string; personId: string; email: string; role: Role; hasTwoFactor: boolean };
 
 export async function listLogins(ctx: MemberCtx): Promise<Login[]> {
-  if (ctx.role !== "admin") throw new ForbiddenError();
+  assertAdmin(ctx);
   const logins = await db
     .select({
       userId: user.id,

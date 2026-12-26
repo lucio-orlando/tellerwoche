@@ -28,8 +28,8 @@ export class MealSettledError extends Error {
 }
 
 /**
- * Plans a meal, or changes one. Any member may do that for everybody. For settled meals there is `correctMeal`,
- * and for what the browser plans `saveNewMeal`.
+ * Plans a meal, or changes one. Any member may do that for everybody. The screens use `saveNewMeal` and
+ * `correctMeal` instead, which also cope with a lost answer and with settled meals. Only tests call this one.
  *
  * Another recipe also changes the leftovers that are planned of the dish, which `MealView.leftovers` lists. If
  * another amount is cooked, they stay as many servings. Whoever was removed from the household can stay with a

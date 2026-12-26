@@ -6,6 +6,10 @@ export class ForbiddenError extends Error {
   }
 }
 
+export function assertAdmin({ role }: { role: "admin" | "member" }): void {
+  if (role !== "admin") throw new ForbiddenError();
+}
+
 /** Also thrown for records of another household, so as not to reveal that they exist. */
 export class NotFoundError extends Error {
   constructor() {

@@ -1,6 +1,6 @@
-import type { RawRecipe } from "../import/json-ld";
-import { unsplit } from "./answers";
-import type { IngredientLine, RecipeAi, SplitLine } from "./provider";
+import { unsplit } from "@/server/ai/answers";
+import type { IngredientLine, RecipeAi, SplitLine } from "@/server/ai/provider";
+import type { RawRecipe } from "@/server/import/json-ld";
 
 type Answers = {
   /** What every text is read as. Without it, no text holds a recipe. */
@@ -12,7 +12,7 @@ type Answers = {
   error?: Error;
 };
 
-/** Stands in for the AI in tests, without key, cost or network. */
+/** Stands in for the AI, without key, cost or network. */
 export function fakeAi({ recipe, isCut = false, lines = {}, error }: Answers = {}): RecipeAi {
   const split = ({ index, text }: IngredientLine): SplitLine => ({ ...unsplit(index), ...lines[text] });
   return {

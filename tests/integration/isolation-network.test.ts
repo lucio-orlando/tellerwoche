@@ -32,7 +32,7 @@ import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import type { FormState } from "@/forms/form-state";
 import { setLocaleAction } from "@/i18n/actions";
 import { PERSON_HEADER } from "@/person-header";
-import { currentMember, memberOfPage, requireAdmin, requireMember } from "@/server/ctx";
+import { currentMember, memberOfPage, requireMember } from "@/server/ctx";
 import { NEW_PASSWORD, PASSWORD, redirectTo, SETUP_TOKEN } from "./auth-helpers";
 import { Browser } from "./browser";
 import { COMMON, type Home, type Homes, openHomes } from "./home";
@@ -399,6 +399,6 @@ describe("signed out", () => {
     const visitor = new Browser();
     expect(await visitor.run(currentMember)).toBeUndefined();
     expect(await visitor.run(() => memberOfPage(own.anna.personId))).toBe("signedOut");
-    for (const who of [requireMember, requireAdmin]) await expect(visitor.run(who)).rejects.toEqual(redirectTo("/login"));
+    await expect(visitor.run(requireMember)).rejects.toEqual(redirectTo("/login"));
   });
 });

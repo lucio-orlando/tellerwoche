@@ -209,7 +209,7 @@ export const readersOutside = async () =>
 export async function householdsFromOutside(): Promise<string[]> {
   const input = /household_?id["']?: *(z\.|\w+Input)|\b(get|getAll|has)\(\s*["'`][\w-]*household/i;
   // Whatever comes after it in the same object could replace the household.
-  const copy = /\.\.\.\(?(ctx\b|await (\w+Member|requireAdmin|memberOfPage)\b)/;
+  const copy = /\.\.\.\(?(ctx\b|await (\w+Member|memberOfPage)\b)/;
   const lines = await Promise.all((await filesBelow("src")).map(async (file) =>
     (await readFile(file, "utf8")).split("\n").filter((line) => copy.test(line) || (isServer(file) ? input : /household[_-]?id/i).test(line)).map((line) => `${file}: ${line.trim()}`)));
   return lines.flat();

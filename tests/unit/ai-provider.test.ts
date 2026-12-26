@@ -39,7 +39,7 @@ describe("fakeAi, for the tests of what uses the AI", () => {
   const ONION = { quantity: { min: 2, max: 2 }, unit: null, foodName: "Zwiebel", note: null, kind: "food" as const };
 
   test("splits the lines it knows, and leaves the others as the real one would", async () => {
-    const { fakeAi } = await import("@/server/ai/fake");
+    const { fakeAi } = await import("../fake-ai");
     const ai = fakeAi({ lines: { "2 Zwiebeln": ONION } });
     expect(await ai.splitLines([{ index: 4, text: "2 Zwiebeln" }, { index: 6, text: "etwas" }])).toEqual([
       { index: 4, ...ONION },
@@ -49,7 +49,7 @@ describe("fakeAi, for the tests of what uses the AI", () => {
   });
 
   test("gives a recipe with its split lines", async () => {
-    const { fakeAi } = await import("@/server/ai/fake");
+    const { fakeAi } = await import("../fake-ai");
     const recipe = { title: "Suppe", servings: 4, ingredientLines: ["2 Zwiebeln"], steps: ["Kochen."], imageUrl: null };
     const ai = fakeAi({ recipe, lines: { "2 Zwiebeln": ONION } });
     expect(await ai.readRecipe("Suppe")).toEqual({ recipe, lines: [{ index: 0, ...ONION }], isCut: false });
@@ -57,7 +57,7 @@ describe("fakeAi, for the tests of what uses the AI", () => {
   });
 
   test("fails as told", async () => {
-    const { fakeAi } = await import("@/server/ai/fake");
+    const { fakeAi } = await import("../fake-ai");
     const { AiUnavailableError } = await import("@/server/ai/errors");
     const ai = fakeAi({ error: new AiUnavailableError("test") });
     await expect(ai.readRecipe("Suppe")).rejects.toThrow(AiUnavailableError);

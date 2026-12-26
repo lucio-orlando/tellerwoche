@@ -5,7 +5,7 @@ import { shopSection } from "@/db/schema/sections";
 import { MAX_SECTION_NAME_LENGTH, type Section, SECTIONS } from "@/domain/food";
 import { tidyLines } from "@/domain/tidy-lines";
 import type { MemberCtx } from "./ctx";
-import { ConflictError, ForbiddenError } from "./errors";
+import { assertAdmin, ConflictError } from "./errors";
 import { lockList } from "./user-lock";
 
 /** A section of the shop. `label` is what the household has typed, or null while it has the usual name. */
@@ -38,7 +38,7 @@ export async function getSections(ctx: MemberCtx, reader: Reader = db): Promise<
  * person has started from. If somebody else has changed that since, it is a `ConflictError`. Administrators only.
  */
 export async function saveSections(ctx: MemberCtx, sections: ShopSection[], seen: ShopSection[]): Promise<void> {
-  if (ctx.role !== "admin") throw new ForbiddenError();
+  assertAdmin(ctx);
   const wanted = sectionsInput.parse(sections);
   await db.transaction(async (tx) => {
     // The order is part of the shopping list, and there may be no rows to lock yet.

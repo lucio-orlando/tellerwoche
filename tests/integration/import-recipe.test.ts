@@ -12,7 +12,6 @@ import { rateLimit } from "@/db/schema/security";
 import { type FoodData, seedFoods } from "@/db/seed-foods";
 import type { Quantity } from "@/domain/units";
 import { AiLimitError, AiUnavailableError } from "@/server/ai/errors";
-import { fakeAi } from "@/server/ai/fake";
 import type { IngredientLine, RecipeAi, SplitLine } from "@/server/ai/provider";
 import type { MemberCtx } from "@/server/ctx";
 import { ImportRunningError, NotFoundError } from "@/server/errors";
@@ -20,6 +19,7 @@ import { importFromText, importFromUrl, retrySplit, writeRecipe } from "@/server
 import { createSafeFetch } from "@/server/import/safe-fetch";
 import { getRecipe, listRecipes, removeIngredient, saveIngredient } from "@/server/recipes";
 import { ZodError } from "zod";
+import { fakeAi } from "../fake-ai";
 import { picture } from "../pictures";
 import { countRows, startDatabase } from "./auth-helpers";
 import { startWebsite } from "./local-web";
