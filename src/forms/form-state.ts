@@ -4,11 +4,16 @@ import { InvalidTokenError } from "@/server/access-tokens";
 import { EmailTakenError, SetupClosedError } from "@/server/accounts";
 import { ChallengeEndedError, LoginFailedError } from "@/server/auth";
 import { ConfirmationRequiredError } from "@/server/confirmation";
+import { LeftoverMovedError } from "@/server/dishes";
 import {
   ConflictError, describeError, ForbiddenError, ImportRunningError, InvalidCodeError, NotFoundError,
 } from "@/server/errors";
 import { BusyError, WeakPasswordError } from "@/server/password";
+import {
+  HasLeftoversError, LeftoverTooEarlyError, MealSettledError, NoServingsError, NotEnoughLeftError, RecipeArchivedError,
+} from "@/server/plan";
 import { RateLimitedError } from "@/server/rate-limit";
+import { MealDeletedError } from "@/server/stock";
 import { TwoFactorStateError } from "@/server/two-factor";
 
 /**
@@ -104,8 +109,16 @@ export function errorCodeOf(error: unknown): ErrorCode {
   if (error instanceof ConfirmationRequiredError) return error.needsCode ? "confirmWithCode" : "confirmPassword";
   if (error instanceof ForbiddenError) return "forbidden";
   if (error instanceof NotFoundError) return "notFound";
+  if (error instanceof LeftoverMovedError) return "leftoverMoved";
+  if (error instanceof MealDeletedError) return "mealDeleted";
   if (error instanceof ConflictError) return "conflict";
   if (error instanceof ImportRunningError) return "importRunning";
+  if (error instanceof HasLeftoversError) return "hasLeftovers";
+  if (error instanceof LeftoverTooEarlyError) return "leftoverTooEarly";
+  if (error instanceof MealSettledError) return "mealSettled";
+  if (error instanceof NoServingsError) return "noServings";
+  if (error instanceof NotEnoughLeftError) return "notEnoughLeft";
+  if (error instanceof RecipeArchivedError) return "recipeArchived";
   if (error instanceof TwoFactorStateError) return "twoFactorState";
   if (error instanceof RateLimitedError) return "tooManyAttempts";
   if (error instanceof LoginFailedError) return "loginFailed";

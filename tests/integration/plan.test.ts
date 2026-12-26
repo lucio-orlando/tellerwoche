@@ -9,6 +9,7 @@ import { addDays, daysOf } from "@/domain/dates";
 import { keepLeftovers } from "@/domain/meal";
 import { suggestShares, validateShares } from "@/domain/portions";
 import type { MemberCtx } from "@/server/ctx";
+import { LeftoverMovedError } from "@/server/dishes";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { createFood, updateFoodPrefs } from "@/server/foods";
 import type { MealInput } from "@/server/meal-input";
@@ -428,7 +429,7 @@ describe("a dish that gives way to a planned leftover", () => {
       results.push(outcome(deleteMeal(home, rest, { withLeftovers: false })));
       await waiting(2);
     });
-    expect(await Promise.all(results)).toEqual(["done", expect.any(ConflictError)]);
+    expect(await Promise.all(results)).toEqual(["done", expect.any(LeftoverMovedError)]);
   });
 });
 

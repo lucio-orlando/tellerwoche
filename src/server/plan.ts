@@ -7,7 +7,7 @@ import { dayTotalOf } from "@/domain/meal";
 import type { Total } from "@/domain/nutrition";
 import type { PlannedLine } from "@/domain/planned";
 import type { MemberCtx } from "./ctx";
-import { HasLeftoversError, leftoversOf, type Parts, planLeftover, planRecipe, type StoredMeal } from "./dishes";
+import { HasLeftoversError, LeftoverMovedError, leftoversOf, type Parts, planLeftover, planRecipe, type StoredMeal } from "./dishes";
 import { ConflictError, NotFoundError } from "./errors";
 import { visibleFood } from "./foods";
 import { idInput } from "./ids";
@@ -102,8 +102,7 @@ export async function lockWithSource(tx: Transaction, ctx: MemberCtx, id: string
   const sources = await lockDishes(tx, ctx, isSourceOf(id));
   const meal = await lockMeal(tx, ownMeal(ctx, id));
   if (!meal) throw new NotFoundError();
-  // Somebody has just moved the leftover to another dish, which is not locked.
-  if (meal.sourceMealId && !sources.some((source) => source.id === meal.sourceMealId)) throw new ConflictError();
+  if (meal.sourceMealId && !sources.some((source) => source.id === meal.sourceMealId)) throw new LeftoverMovedError();
   return { meal, sources };
 }
 

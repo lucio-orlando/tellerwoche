@@ -557,6 +557,8 @@ export const deCH = {
     textTooLong: "Der Text ist zu lang. Kopiere nur das Rezept.",
     conflict: "Jemand hat das inzwischen geändert. Deine Eingaben stehen noch da. Speicherst du nochmals, gelten sie.",
     changedMeanwhile: "Jemand hat diese Zeile inzwischen geändert. Schau dir den neuen Stand an und antworte dann nochmals.",
+    leftoverMoved: "Jemand hat diesen Rest gerade einem anderen Gericht zugeordnet. Versuch es nochmals.",
+    mealDeleted: "Die Mahlzeit dazu ist gelöscht, darum lässt sich das nicht zurücknehmen. Gib stattdessen an, wie viel noch da ist.",
     invalidServings: "Eine ganze Zahl von 1 bis 999.",
     tooManySteps: "Höchstens 100 Schritte mit je 2000 Zeichen.",
     tooManyIngredients: "Höchstens 200 Zutaten mit je 500 Zeichen.",
@@ -566,6 +568,12 @@ export const deCH = {
     invalidNutrients: "Eine Zahl, höchstens 900 kcal und 100 g. Kennst du sie nicht, schau sie nach. Oder schliess dieses Fenster und wähle ein ähnliches Lebensmittel.",
     zeroNutrients: "Hat dieses Lebensmittel wirklich keine Nährwerte? Wenn ja, füge es nochmals hinzu.",
     foodMissing: "Wähle ein Lebensmittel aus der Liste.",
+    noServings: "In diesem Rezept fehlt die Anzahl Portionen. Trag sie zuerst im Rezept ein.",
+    recipeArchived: "Dieses Rezept ist archiviert. Hol es zuerst zurück in die Liste, oder wähle ein anderes.",
+    notEnoughLeft: "So viel bleibt nicht übrig, ein Teil ist schon als Rest geplant. Koch mehr, oder ändere zuerst den Rest.",
+    leftoverTooEarly: "Ein Rest lässt sich erst ab dem Tag planen, an dem das Gericht gekocht wird.",
+    hasLeftovers: "Von diesem Gericht ist inzwischen ein Rest geplant. Schau nochmals hin, bevor du es ersetzt oder löschst.",
+    mealSettled: "Diese Mahlzeit ist schon gekocht oder ausgefallen und lässt sich nicht mehr ändern.",
   },
 };
 

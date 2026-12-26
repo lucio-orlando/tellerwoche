@@ -9,8 +9,8 @@ import type { MemberCtx } from "@/server/ctx";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { createFood, searchFoods } from "@/server/foods";
 import { setMealStatus } from "@/server/meal-status";
-import { MealSettledError, saveMeal } from "@/server/plan";
-import { getStock, type NewChange, recordChange, setTracking, voidChange } from "@/server/stock";
+import { deleteMeal, MealSettledError, saveMeal } from "@/server/plan";
+import { getStock, MealDeletedError, type NewChange, recordChange, setTracking, voidChange } from "@/server/stock";
 import { seeded } from "../unit/seeded";
 import { startDatabase, whileLocked } from "./auth-helpers";
 import { grams, newDish, newHousehold, outcome, plan } from "./plan-helpers";
@@ -239,6 +239,10 @@ describe("undoing", () => {
     await setMealStatus(home, meal, "skipped");
     await voidChange(home, id);
     expect(await gramsOf(home, rice)).toBe(500);
+    await setMealStatus(home, meal, "cooked");
+    await deleteMeal(home, meal, { withLeftovers: false });
+    // Nobody can set the meal back any more.
+    await expect(voidChange(home, (await last()).id)).rejects.toThrow(MealDeletedError);
   });
 });
 

@@ -128,6 +128,13 @@ async function write(tx: Transaction, { householdId }: MemberCtx, row: Omit<type
   return written!.id;
 }
 
+/** The meal that has used the food is deleted. Only a new check can correct the stock. */
+export class MealDeletedError extends Error {
+  constructor() {
+    super("The meal of this change is deleted");
+  }
+}
+
 /**
  * Takes a change back, as if it had never been written. Doing it twice is harmless. What a meal has used
  * only comes back with `setMealStatus`, or the meal would stay cooked without any food.
@@ -138,7 +145,7 @@ export async function voidChange(ctx: MemberCtx, changeId: string, tx?: Transact
     const [found] = await inner.select().from(stockChange).where(own);
     if (!found) throw new NotFoundError();
     if (found.voidedAt) return;
-    if (found.reason === "cooked") throw new MealSettledError();
+    if (found.reason === "cooked") throw found.mealId ? new MealSettledError() : new MealDeletedError();
     await lockFoods(inner, ctx, [found.foodId]);
     await inner.update(stockChange).set({ voidedAt: new Date() }).where(and(own, isNull(stockChange.voidedAt)));
   });

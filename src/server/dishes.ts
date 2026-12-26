@@ -5,7 +5,7 @@ import { todayInZurich } from "@/domain/dates";
 import { keepLeftovers } from "@/domain/meal";
 import { leftoverAvailable, type Portions, suggestShares } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
-import { NotFoundError } from "./errors";
+import { ConflictError, NotFoundError } from "./errors";
 import type { MealOf } from "./meal-input";
 import type { Eater } from "./meal-shares";
 import type { EaterView, MealRow } from "./planned-meals";
@@ -33,6 +33,9 @@ export class LeftoverTooEarlyError extends Error {
     super("The leftover is planned before the dish");
   }
 }
+
+/** Somebody has just moved the leftover to another dish, which is not locked. The next try finds that one. */
+export class LeftoverMovedError extends ConflictError {}
 
 /** Nobody has said yet for how many people the recipe is. */
 export class NoServingsError extends Error {

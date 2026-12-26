@@ -1,9 +1,12 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
-import { answer, decimalNumber, wholeNumber } from "@/forms/form-state";
+import { answer, decimalNumber, errorCodeOf, wholeNumber } from "@/forms/form-state";
 import { formatNumber } from "@/i18n/format";
 import { LOCALES } from "@/i18n/locale";
+import { LeftoverMovedError } from "@/server/dishes";
 import { ConflictError } from "@/server/errors";
+import { HasLeftoversError, MealSettledError } from "@/server/plan";
+import { MealDeletedError } from "@/server/stock";
 
 test.each([
   ["", null],
@@ -78,4 +81,14 @@ test.each([
 
 test("a change that came second says so", async () => {
   expect(await answer(() => Promise.reject(new ConflictError()))).toMatchObject({ error: "conflict" });
+});
+
+test.each([
+  [new HasLeftoversError(1), "hasLeftovers"],
+  [new MealSettledError(), "mealSettled"],
+  // There is nothing to save again, as with other conflicts, or nothing to set back any more.
+  [new LeftoverMovedError(), "leftoverMoved"],
+  [new MealDeletedError(), "mealDeleted"],
+])("a meal that cannot be changed has a text of its own: %s", (error, code) => {
+  expect(errorCodeOf(error)).toBe(code);
 });
