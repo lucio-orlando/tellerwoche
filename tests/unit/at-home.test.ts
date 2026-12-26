@@ -102,6 +102,12 @@ describe("what is at home for a recipe", () => {
     expect(look([...some, toTaste("Salz")], { ...rice, Salz: state("out") }).missing).toEqual(["Salz"]);
   });
 
+  test("what is added to taste and nobody knows is unclear", () => {
+    const decoration: RecipeLine = { food: null, text: "Deko", grams: null, isToTaste: true };
+    expect(look([...lines("Reis", "Linsen", "Mehl", "Zucker"), decoration], { Reis: amount(100), Linsen: amount(100), Mehl: amount(100), Zucker: amount(100) })).toEqual({ ...ALL, unclear: 1 });
+    expect(look([line("Reis"), decoration], { Reis: amount(100) })).toEqual({ ...ALL, unclear: 1, isNearlyAll: false });
+  });
+
   test("a food that is weighed as well counts once", () => {
     expect(look([line("Reis"), toTaste("Reis")], { Reis: amount(100) })).toEqual(ALL);
     expect(look([line("Reis"), toTaste("Reis")], { Reis: amount(0) }).missing).toEqual(["Reis"]);

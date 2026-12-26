@@ -44,10 +44,11 @@ type Found = { food: ListedFood; is: "there" | "missing" | "unclear" };
 
 export function atHomeOf(lines: readonly RecipeLine[], kitchen: Kitchen): AtHome {
   const stockOf = (id: string) => kitchen.left.get(id) ?? NEVER_LOOKED;
-  const isWeighed = ({ food, isToTaste }: RecipeLine) => !isToTaste || food?.tracking === "simple";
-  const { found: weighed, unreadable } = lookFor(lines.filter(isWeighed), kitchen);
+  // Only here does it matter that nobody knows how much is needed. What has no food at all is unclear anyway.
+  const isSomeEnough = ({ food, isToTaste }: RecipeLine) => isToTaste && food?.tracking === "amount";
+  const { found: weighed, unreadable } = lookFor(lines.filter((line) => !isSomeEnough(line)), kitchen);
   const seen = new Set(weighed.map(({ food }) => food.id));
-  const toTaste = new Map(lines.flatMap(({ food, isToTaste }) => (isToTaste && food && !seen.has(food.id) ? [[food.id, food]] : [])));
+  const toTaste = new Map(lines.filter(isSomeEnough).flatMap(({ food }) => (food && !seen.has(food.id) ? [[food.id, food]] : [])));
   const found = [...weighed, ...[...toTaste.values()].map((food): Found => ({ food, is: someOf(stockOf(food.id)) }))];
 
   const foodsThat = (is: Found["is"]) => found.filter((one) => one.is === is).map(({ food }) => food);

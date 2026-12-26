@@ -174,6 +174,14 @@ describe("what is at home", () => {
     ]);
   });
 
+  test("decoration that nobody knows is not at home", async () => {
+    const known = [foods.rice, foods.lentils, foods.spinach, foods.milk];
+    await newDish(home, [...known.map((id) => grams(100, id)), line("Deko", { status: "to_taste" })], { servings: 1 });
+    for (const food of known.slice(0, 3)) await check(food, 500);
+    await check(foods.milk, "have");
+    expect(await atHome()).toMatchObject({ missing: [], unclear: 1, isNearlyAll: true });
+  });
+
   test("two leeks are enough for 2.1", async () => {
     await db.insert(foodPortion).values({ foodId: foods.leek, householdId: home.householdId, unit: "stueck", grams: 200 });
     await newDish(home, [grams(420, foods.leek)], { title: "Lauch", servings: 1 });
