@@ -113,6 +113,15 @@ describe("what a household has answered", () => {
     expect(await next("300 ml cream", [300, "ml", "Rahm"])).toBe("300 ml Vollrahm, sure");
   });
 
+  test("the last answer for a cold line counts, whether the food is cooked or not", async () => {
+    const rice: Reading = [200, "g", "Reis"];
+    await answered("200 g Reis, kalt", rice);
+    await answered("200 g Reis, kalt", rice, { food: "Reis" });
+    expect(await next("200 g Reis, kalt", rice)).toBe("200 g Reis, sure");
+    await answered("200 g Reis, kalt", rice, { food: "Reis, gekocht" });
+    expect(await next("200 g Reis, kalt", rice)).toBe("200 g Reis, gekocht, sure");
+  });
+
   test("a changed amount was a wish for one recipe", async () => {
     await answered("4 EL Olivenöl", [4, "el", "Olivenöl"], { amount: 2 });
     await answered("200 g Butter", [200, "g", "Butter"], { amount: 100 });

@@ -8,10 +8,10 @@ import type { Transaction } from "./session";
 const isCooked = sql<boolean>`coalesce(${food.sourceName} ~ ${COOKED}, false)`;
 
 /** Which of these foods are also eaten cooked, by ID. They have to be foods that the household can see. */
-export async function findCookedForms(ids: string[]): Promise<Map<string, Cooked>> {
+export async function findCookedForms(ids: string[], executor: Pick<typeof db, "select"> = db): Promise<Map<string, Cooked>> {
   if (ids.length === 0) return new Map();
   const { id, sourceName, section, kcal, carbs } = food;
-  const rows = await db
+  const rows = await executor
     .select({ id, sourceName, section, per100g: { kcal, carbs }, isCooked })
     .from(food)
     .where(or(inArray(id, ids), isCooked))

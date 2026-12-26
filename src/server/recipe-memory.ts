@@ -3,7 +3,7 @@ import { db } from "@/db/client";
 import { recipeIngredient } from "@/db/schema/recipes";
 import { inCan, MAX_WORDING_LENGTH, wordingOf } from "@/domain/food-words";
 import { type ReadLine, readLine } from "@/domain/ingredient-line";
-import { isCookedFood } from "./cooked-foods";
+import { findCookedForms, isCookedFood } from "./cooked-foods";
 import type { MemberCtx } from "./ctx";
 import { confirmFoodName, findConfirmedNames } from "./foods";
 import type { Transaction } from "./session";
@@ -22,16 +22,27 @@ const servedNameOf = ({ plainName, state, isCanned }: ReadLine): string | null =
 /** For the name that stands in the line itself, never for what the AI called it. The last answer counts. */
 export async function rememberFood(ctx: MemberCtx, originalLine: string, foodId: string, tx: Transaction): Promise<void> {
   const line = readLine(originalLine);
+  if (!line.name) return;
+  for (const name of await namesFor(line, foodId, tx)) {
+    if (name.length <= MAX_WORDING_LENGTH && wordingOf(name)) await confirmFoodName(ctx, name, foodId, tx);
+  }
+}
+
+/** A cooked food is only what the line calls served. One that could be cooked is that too, so nobody asks again. */
+async function namesFor(line: ReadLine, foodId: string, tx: Transaction): Promise<string[]> {
+  const [name] = namesOf(line);
   const served = servedNameOf(line);
-  const name = served && (await isCookedFood(foodId, tx)) ? served : namesOf(line)[0];
-  if (line.name && name.length <= MAX_WORDING_LENGTH && wordingOf(name)) await confirmFoodName(ctx, name, foodId, tx);
+  if (!served) return [name];
+  if (await isCookedFood(foodId, tx)) return [served];
+  const cooked = (await findCookedForms([foodId], tx)).get(foodId);
+  return cooked && (line.state !== "worked" || cooked.boiledId !== null) ? [name, served] : [name];
 }
 
 const allNamesOf = (line: ReadLine): string[] => [servedNameOf(line) ?? [], namesOf(line)].flat();
 
 export type Memory = {
-  /** What the name in the line means to the household. */
-  foodOf(line: ReadLine): string | undefined;
+  /** What the name in the line means to the household, and whether somebody has said so for cold or cut food. */
+  foodOf(line: ReadLine): { foodId: string; isServed: boolean } | undefined;
   /** How somebody answered the same line, if it has no amount and that is certain. */
   answerOf(originalLine: string): RememberedAnswer | undefined;
 };
@@ -44,7 +55,10 @@ export async function recall(ctx: MemberCtx, lines: Map<string, ReadLine>): Prom
     findAnswers(ctx, withoutAmount),
   ]);
   return {
-    foodOf: (line) => allNamesOf(line).map((name) => foods.get(name)).find((foodId) => foodId !== undefined),
+    foodOf: (line) => {
+      const name = allNamesOf(line).find((one) => foods.has(one));
+      return name === undefined ? undefined : { foodId: foods.get(name)!, isServed: name === servedNameOf(line) };
+    },
     answerOf: (originalLine) => answers.get(originalLine),
   };
 }
