@@ -24,7 +24,7 @@ export function MealRow({ meal, week, isPast }: MealRowProps) {
   const isBig = isBigMeal(meal);
   const isToCook = meal.type === "recipe" && meal.status === "planned" && meal.date === week.today;
   return (
-    <li className="flex items-stretch week:block">
+    <li className="flex items-stretch @max-[11rem]:flex-wrap week:block">
       <button
         type="button"
         onClick={() => open({ meal })}
@@ -58,7 +58,7 @@ export function MealRow({ meal, week, isPast }: MealRowProps) {
         <Link
           href={`/plan/${meal.id}/kochen`}
           aria-label={fill(t.cooking.of, { title: meal.title })}
-          className="flex min-h-11 shrink-0 flex-col items-center justify-center gap-0.5 px-4 text-sm font-semibold text-enamel -outline-offset-4 hover:bg-enamel-soft week:flex-row week:justify-start week:gap-1.5 week:px-2"
+          className="flex min-h-11 shrink-0 flex-col items-center justify-center gap-0.5 px-4 @max-[11rem]:w-full @max-[11rem]:flex-row @max-[11rem]:justify-start text-sm font-semibold text-enamel -outline-offset-4 hover:bg-enamel-soft week:flex-row week:justify-start week:gap-1.5 week:px-2"
         >
           <CookingPot className="size-6 week:size-5" aria-hidden="true" />
           {t.cooking.title}

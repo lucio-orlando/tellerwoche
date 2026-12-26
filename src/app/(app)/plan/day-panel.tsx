@@ -40,10 +40,10 @@ export function DayPanel({ day: { date, name, long, number, meals, totals }, par
       className={`min-w-0 overflow-hidden rounded-card border-2 week:row-span-full week:grid week:grid-rows-subgrid week:rounded-control ${look} ${isPlanned({ meals }) ? "border-t-8" : "week:mt-1.5"} ${isToday ? "border-t-yolk" : ""}`}
     >
       <div className="flex min-h-11 items-center justify-between gap-1 pr-1.5 pl-4 week:relative week:pt-1 week:pr-0 week:pb-1.5 week:pl-2">
-        <h2 id={id} className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-2 text-lg leading-6 week:block week:py-0 week:text-base">
+        <h2 id={id} className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-2 text-lg leading-6 @max-[11rem]:text-base @max-[11rem]:[hyphenate-limit-chars:6_3_3] @max-[11rem]:[font-stretch:75%] week:block week:py-0 week:text-base">
           {isToday && <span className="week:hidden">{t.week.today}</span>}
           <span className={isToday ? "hidden first-letter:uppercase week:block" : "inline-block first-letter:uppercase week:block"}>{name}</span>
-          <span className="text-base font-normal text-muted [font-stretch:100%] week:hidden">
+          <span className="text-base font-normal text-muted [font-stretch:100%] @max-[11rem]:[font-stretch:75%] week:hidden">
             {isToday && `${name}, `}
             {long}
           </span>
