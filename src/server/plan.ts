@@ -226,11 +226,18 @@ async function writeMeal(
   const [saved] = stored
     ? await tx
         .update(plannedMeal)
-        .set({ ...row, version: stored.version + 1 })
+        // One that was skipped takes place after all, so from here on a leftover counts again.
+        .set({ ...row, version: stored.version + 1, status: stored.status === "skipped" ? "planned" : stored.status })
         .where(eq(plannedMeal.id, stored.id))
         .returning({ id: plannedMeal.id })
-    : await tx.insert(plannedMeal).values(row).returning({ id: plannedMeal.id });
-  const mealId = saved!.id;
+    : await tx
+        .insert(plannedMeal)
+        .values({ ...row, id: newId })
+        .onConflictDoNothing({ target: plannedMeal.id })
+        .returning({ id: plannedMeal.id });
+  // With an ID from the browser, there can be such a meal already.
+  if (!saved) throw new ConflictError();
+  const mealId = saved.id;
   if (stored) await tx.delete(mealShare).where(eq(mealShare.mealId, mealId));
   if (eaters.length > 0) await tx.insert(mealShare).values(eaters.map((eater) => ({ householdId, mealId, ...eater })));
   return mealId;

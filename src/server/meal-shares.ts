@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNotNull, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, ne, or, type SQL, sql } from "drizzle-orm";
 import { person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { todayInZurich } from "@/domain/dates";
@@ -8,6 +8,9 @@ import type { MealRow } from "./planned-meals";
 import type { Transaction } from "./session";
 
 // How a dish is divided. Callers follow the order of locks in user-lock.ts: people before meals.
+
+/** Of a leftover: whether it takes something of its dish. One that was skipped gives its share back. */
+export const isTaking = ne(plannedMeal.status, "skipped");
 
 export type Eater = { personId: string; kcalGoal: number | null };
 
@@ -122,7 +125,7 @@ async function split(tx: Transaction, dishes: MealRow[]): Promise<void> {
     .select({ mealId: plannedMeal.sourceMealId, share: sql<number>`sum(${mealShare.share})::int` })
     .from(plannedMeal)
     .innerJoin(mealShare, eq(mealShare.mealId, plannedMeal.id))
-    .where(inArray(plannedMeal.sourceMealId, ids))
+    .where(and(inArray(plannedMeal.sourceMealId, ids), isTaking))
     .groupBy(plannedMeal.sourceMealId);
   const eatersOf = Map.groupBy(eaters, ({ mealId }) => mealId);
   const takenOf = new Map(taken.map(({ mealId, share }) => [mealId, share]));

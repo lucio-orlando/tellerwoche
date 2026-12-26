@@ -1,13 +1,15 @@
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
+import { person } from "@/db/schema/people";
 import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { todayInZurich } from "@/domain/dates";
+import { divideLeftover } from "@/domain/dividing";
 import { keepLeftovers, withLeftoverShare } from "@/domain/meal";
 import { fitsRounded, keepServings, leftoverAvailable, type Portions, suggestShares, WHOLE } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import type { Meal, MealOf } from "./meal-input";
-import type { Eater, ShareRow } from "./meal-shares";
+import { type Eater, isTaking, type ShareRow, updateShares } from "./meal-shares";
 import type { EaterView, MealRow } from "./planned-meals";
 import type { Transaction } from "./session";
 
@@ -68,12 +70,49 @@ export async function planLeftover(
   source: MealRow,
   stored: StoredMeal | undefined,
 ): Promise<Parts> {
-  const leftoverShare = source.status === "skipped" ? 0 : source.leftoverShare!;
   if (date < source.date) throw new LeftoverTooEarlyError();
-  const { taken } = await leftoversOf(tx, sourceMealId, stored?.id);
+  const comesBack = stored?.status === "skipped" && stored.sourceMealId === sourceMealId;
+  return { columns: { sourceMealId }, eaters: withShares(await sharesLeft(tx, shares, source, { exceptId: stored?.id, comesBack })) };
+}
+
+/**
+ * Checks that so much of a locked dish is left over and not planned yet. A skipped leftover that comes back
+ * takes what is there if only rounding is missing: since it was skipped, the dish was divided without it.
+ */
+async function sharesLeft(
+  tx: Transaction,
+  shares: Record<string, number>,
+  source: MealRow,
+  { exceptId, comesBack }: { exceptId: string | undefined; comesBack: boolean },
+): Promise<Record<string, number>> {
+  const leftoverShare = source.status === "skipped" ? 0 : source.leftoverShare!;
+  const { taken, portions } = await leftoversOf(tx, source.id, exceptId);
+  const available = leftoverAvailable(leftoverShare, [taken]);
   const wanted = Object.values(shares).reduce((sum, part) => sum + part, 0);
-  if (wanted > leftoverAvailable(leftoverShare, [taken])) throw new NotEnoughLeftError(leftoverShare, taken);
-  return { columns: { sourceMealId }, eaters: withShares(shares) };
+  if (wanted <= available) return shares;
+  if (comesBack && available > 0) {
+    const servings = source.servingsToCook!;
+    const eaters = await tx.$count(mealShare, eq(mealShare.mealId, source.id));
+    const planned = { points: taken + wanted, portions: portions + Object.keys(shares).length, servings };
+    if (fitsRounded(planned, { points: leftoverShare, portions: eaters + Math.sign(source.guests!), servings })) {
+      return divideLeftover(shares, available);
+    }
+  }
+  throw new NotEnoughLeftError(leftoverShare, taken);
+}
+
+/** A locked leftover that was skipped takes its share of the locked dish again, if that is still there. */
+export async function takeBack(tx: Transaction, leftover: MealRow, source: MealRow): Promise<void> {
+  if (leftover.date < source.date) throw new LeftoverTooEarlyError();
+  // Whoever was removed since only gets something of a meal of the past.
+  const eaten = await tx
+    .select({ personId: mealShare.personId, share: mealShare.share })
+    .from(mealShare)
+    .innerJoin(person, eq(person.id, mealShare.personId))
+    .where(and(eq(mealShare.mealId, leftover.id), leftover.date < todayInZurich() ? undefined : isNull(person.removedAt)));
+  const before = Object.fromEntries(eaten.map(({ personId, share }) => [personId, share!]));
+  const shares = await sharesLeft(tx, before, source, { exceptId: leftover.id, comesBack: true });
+  if (shares !== before) await updateShares(tx, Object.entries(shares).map(([personId, share]) => ({ mealId: leftover.id, personId, share })));
 }
 
 /** What the people at the table decide about a dish. */
@@ -93,8 +132,7 @@ export async function planRecipe(
   await assertCookable(tx, ctx, recipeId, { stored, isUnchanged });
   const { firstDate, ...planned } = stored ? await leftoversOf(tx, stored.id) : NO_LEFTOVERS;
   if (firstDate && firstDate < date) throw new LeftoverTooEarlyError();
-  const leftoverShares = stored && planned.count > 0 ? await sharesInServings(tx, stored, servingsToCook) : undefined;
-  const taken = leftoverShares ? leftoverShares.reduce((sum, { share }) => sum + share, 0) : planned.taken;
+  const { rows: leftoverShares, taken = planned.taken } = stored ? await sharesInServings(tx, stored, servingsToCook) : {};
 
   const today = todayInZurich();
   const isPast = stored !== undefined && stored.date < today && date < today;
@@ -117,17 +155,29 @@ export async function planRecipe(
   };
 }
 
-/** Undefined if as much is cooked as before, or if the meal was no dish. */
-async function sharesInServings(tx: Transaction, stored: StoredMeal, servingsToCook: number): Promise<ShareRow[] | undefined> {
-  if (stored.servingsToCook === null || stored.servingsToCook === servingsToCook) return undefined;
-  const rows = await tx
-    .select({ mealId: mealShare.mealId, personId: mealShare.personId, share: mealShare.share })
+/**
+ * What is planned of a dish, in as many servings as before. Nothing if as much is cooked, or if the meal was no
+ * dish. `taken` is without the skipped ones, which only keep their servings in case they come back.
+ */
+async function sharesInServings(tx: Transaction, stored: StoredMeal, servingsToCook: number): Promise<{ rows?: ShareRow[]; taken?: number }> {
+  if (stored.servingsToCook === null || stored.servingsToCook === servingsToCook) return {};
+  const from = stored.servingsToCook;
+  const all = await tx
+    .select({ mealId: mealShare.mealId, personId: mealShare.personId, share: mealShare.share, status: plannedMeal.status })
     .from(mealShare)
     .innerJoin(plannedMeal, eq(plannedMeal.id, mealShare.mealId))
     .where(eq(plannedMeal.sourceMealId, stored.id))
     .orderBy(asc(mealShare.mealId), asc(mealShare.personId));
-  const shares = keepServings(rows.map(({ share }) => share!), stored.servingsToCook, servingsToCook);
-  return rows.map(({ mealId, personId }, i) => ({ mealId, personId, share: shares[i]! }));
+  if (all.length === 0) return {};
+  const inServings = (some: typeof all): ShareRow[] => {
+    const shares = keepServings(some.map(({ share }) => share!), from, servingsToCook);
+    return some.map(({ mealId, personId }, i) => ({ mealId, personId, share: shares[i]! }));
+  };
+  const { skipped = [], counted = [] } = Object.groupBy(all, ({ status }) => (status === "skipped" ? "skipped" : "counted"));
+  const planned = inServings(counted);
+  // Nobody can eat more than the whole dish.
+  const kept = inServings(skipped).map((row) => ({ ...row, share: Math.min(row.share, WHOLE) }));
+  return { rows: [...planned, ...kept], taken: planned.reduce((sum, { share }) => sum + share, 0) };
 }
 
 /**
@@ -222,7 +272,10 @@ const portionsOf = ({ eaters, guestShare, leftoverShare }: StoredMeal): Portions
   leftoverShare: leftoverShare!,
 });
 
-/** `portions` counts what each person eats of each of them. */
+/**
+ * `count` is about all of them. The rest is without those that were skipped, as they give their share back:
+ * `portions` counts what each person eats of each of them.
+ */
 type Leftovers = { count: number; portions: number; taken: number; firstDate: string | null };
 const NO_LEFTOVERS: Leftovers = { count: 0, portions: 0, taken: 0, firstDate: null };
 
@@ -231,9 +284,9 @@ export async function leftoversOf(tx: Transaction, sourceId: string, exceptId?: 
   const [found] = await tx
     .select({
       count: sql<number>`count(distinct ${plannedMeal.id})::int`,
-      portions: sql<number>`count(${mealShare.personId})::int`,
-      taken: sql<number>`coalesce(sum(${mealShare.share}), 0)::int`,
-      firstDate: sql<string | null>`min(${plannedMeal.date})::text`,
+      portions: sql<number>`count(${mealShare.personId}) filter (where ${isTaking})::int`,
+      taken: sql<number>`coalesce(sum(${mealShare.share}) filter (where ${isTaking}), 0)::int`,
+      firstDate: sql<string | null>`min(${plannedMeal.date}) filter (where ${isTaking})::text`,
     })
     .from(plannedMeal)
     .leftJoin(mealShare, eq(mealShare.mealId, plannedMeal.id))

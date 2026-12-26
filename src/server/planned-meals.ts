@@ -20,7 +20,7 @@ export type MealRow = typeof plannedMeal.$inferSelect;
 /** Of a dish somebody eats a `share`, of a single food `grams`, and of a note neither. */
 export type EaterView = { personId: string; share: number | null; grams: number | null };
 
-/** How much of a dish is left over, and how much of that is planned already. */
+/** How much of a dish is left over, and how much of that is planned already. What was skipped is not. */
 type Leaving = { leftoverShare: number; leftoverTaken: number };
 
 /** A meal that eats what is left of another one. It can lie in another week. */
@@ -99,7 +99,7 @@ export async function loadMeals(
         from ${mealShare} where meal_id = ${plannedMeal.id})`,
       taken: sql<number>`(
         select coalesce(sum(share), 0)::int from ${mealShare} join ${plannedMeal} as leftover on leftover.id = meal_id
-        where leftover.source_meal_id = coalesce(${plannedMeal.sourceMealId}, ${plannedMeal.id}))`,
+        where leftover.source_meal_id = coalesce(${plannedMeal.sourceMealId}, ${plannedMeal.id}) and leftover.status <> 'skipped')`,
       leftovers: sql<LeftoverView[]>`(
         select coalesce(json_agg(json_build_object('mealId', id, 'date', date, 'slot', slot) order by date, created_at, id), '[]')
         from ${plannedMeal} as leftover where leftover.source_meal_id = ${plannedMeal.id})`,
