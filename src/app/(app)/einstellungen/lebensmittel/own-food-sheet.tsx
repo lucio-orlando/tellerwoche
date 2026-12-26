@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { NUTRIENTS } from "@/domain/nutrition";
 import { isQuestion, sureOf } from "@/forms/food-values";
 import type { FormState } from "@/forms/form-state";
 import { useTimedAction } from "@/forms/use-timed-action";
@@ -12,7 +13,7 @@ import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import { Sheet, SheetBody, SheetFooter, SheetHeader, useAskBeforeClosing, useSheetLock } from "@/ui/sheet";
-import { NUTRIENTS, type OwnFood, OwnFoodFields, problemsOfFood, typedValues } from "../../scannen/own-food-fields";
+import { type OwnFood, OwnFoodFields, problemsOfFood, typedValues } from "../../scannen/own-food-fields";
 import { useSections } from "../../sections";
 import { changeOwnFoodAction, removeOwnFoodAction } from "./actions";
 

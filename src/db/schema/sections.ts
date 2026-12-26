@@ -1,14 +1,12 @@
-import { integer, pgTable, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core";
+import { integer, pgTable, primaryKey, text, unique } from "drizzle-orm/pg-core";
 import { SECTIONS } from "../../domain/food";
-import { household } from "./people";
+import { householdId } from "./people";
 
 /** The sections of the shop as one household walks through them. Without rows, they are as in `SECTIONS`. */
 export const shopSection = pgTable(
   "shop_section",
   {
-    householdId: uuid("household_id")
-      .notNull()
-      .references(() => household.id, { onDelete: "cascade" }),
+    householdId: householdId(),
     section: text("section", { enum: SECTIONS }).notNull(),
     /** As the household has typed it, for every language. Empty as long as nobody has renamed it. */
     label: text("label"),

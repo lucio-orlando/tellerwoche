@@ -1,5 +1,5 @@
 import type { Section } from "@/domain/food";
-import type { Macros } from "@/domain/nutrition";
+import { type Macros, NUTRIENTS } from "@/domain/nutrition";
 import { decimalNumber } from "@/forms/typed-number";
 import { useI18n } from "@/i18n/client";
 import type { Locale } from "@/i18n/locale";
@@ -8,10 +8,8 @@ import { SelectField } from "@/ui/select-field";
 import { TextField } from "@/ui/text-field";
 import { useSections } from "../sections";
 
-export const NUTRIENTS = ["kcal", "protein", "fat", "carbs"] as const satisfies (keyof Macros)[];
-
 /** As it is typed. */
-export type OwnFood = { name: string; section: Section; per100g: Record<(typeof NUTRIENTS)[number], string> };
+export type OwnFood = { name: string; section: Section; per100g: Record<keyof Macros, string> };
 
 /** Known values as somebody would type them. An unknown one stays empty. */
 export const typedValues = (per100g: Partial<Macros>, locale: Locale): OwnFood["per100g"] => {
@@ -20,7 +18,7 @@ export const typedValues = (per100g: Partial<Macros>, locale: Locale): OwnFood["
 };
 
 /** The fields that are empty or hold no number. The server has the last word. */
-export function problemsOfFood({ name, per100g }: OwnFood): ("name" | (typeof NUTRIENTS)[number])[] {
+export function problemsOfFood({ name, per100g }: OwnFood): ("name" | keyof Macros)[] {
   const missing = NUTRIENTS.filter((nutrient) => !Number.isFinite(decimalNumber(per100g[nutrient]) ?? Number.NaN));
   return [...(name.trim() ? [] : ["name" as const]), ...missing];
 }

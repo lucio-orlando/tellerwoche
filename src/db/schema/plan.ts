@@ -5,13 +5,8 @@ import {
 import { MEAL_STATUSES, MEAL_TYPES, type MealSnapshot, SLOTS } from "../../domain/meal";
 import { time } from "./columns";
 import { food } from "./foods";
-import { household, person } from "./people";
+import { householdId, person } from "./people";
 import { recipe } from "./recipes";
-
-const householdId = () =>
-  uuid("household_id")
-    .notNull()
-    .references(() => household.id, { onDelete: "cascade" });
 
 /** Parts of a dish are basis points of everything that is cooked. */
 export const plannedMeal = pgTable(

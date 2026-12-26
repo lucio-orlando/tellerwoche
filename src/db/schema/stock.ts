@@ -3,7 +3,7 @@ import { bigint, check, doublePrecision, index, pgTable, text, uniqueIndex, uuid
 import { CHANGE_REASONS, STOCK_STATES } from "../../domain/stock";
 import { time } from "./columns";
 import { food } from "./foods";
-import { household } from "./people";
+import { householdId } from "./people";
 import { plannedMeal } from "./plan";
 
 /**
@@ -16,9 +16,7 @@ export const stockChange = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     /** Counts up as rows are written, and decides between changes at the same time. */
     seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
-    householdId: uuid("household_id")
-      .notNull()
-      .references(() => household.id, { onDelete: "cascade" }),
+    householdId: householdId(),
     foodId: uuid("food_id")
       .notNull()
       .references(() => food.id),

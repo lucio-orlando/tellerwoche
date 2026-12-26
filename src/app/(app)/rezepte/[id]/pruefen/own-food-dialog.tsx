@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { NUTRIENTS } from "@/domain/nutrition";
 import { FormBody } from "@/forms/action-form";
 import { isQuestion, sureOf } from "@/forms/food-values";
 import { useFormAction } from "@/forms/use-form-action";
@@ -32,8 +33,6 @@ export function OwnFoodDialog({ name, onClose, onCreated }: OwnFoodDialogProps) 
     </Dialog>
   );
 }
-
-const NUTRIENTS = ["kcal", "protein", "fat", "carbs"] as const;
 
 function OwnFoodForm({ name = "", onCreated }: { name?: string; onCreated: (food: FoodOption) => void }) {
   const { t } = useI18n();

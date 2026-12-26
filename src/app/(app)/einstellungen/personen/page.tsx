@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NUTRIENTS } from "@/domain/nutrition";
 import { DoneMessage } from "@/forms/done-message";
 import { PageOf } from "@/forms/page-of";
 import type { I18n } from "@/i18n/client";
@@ -70,7 +71,7 @@ function hrefOf({ id }: PersonView, ctx: MemberCtx) {
 }
 
 function goalsText(goals: Goals, { t, locale }: I18n) {
-  const amounts = (["kcal", "protein", "fat", "carbs"] as const).flatMap((name) => {
+  const amounts = NUTRIENTS.flatMap((name) => {
     const amount = goals[name];
     return amount === null ? [] : fill(t.goals.amounts[name], { amount: formatNumber(amount, locale) });
   });

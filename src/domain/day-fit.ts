@@ -1,5 +1,5 @@
 import type { Slot } from "./meal";
-import { addTotals, type Macros, type Total } from "./nutrition";
+import { addTotals, type Macros, NUTRIENTS, type Total } from "./nutrition";
 import { personTotal, suggestShares } from "./portions";
 
 // Whether a recipe brings the people who eat it close to their goals for the day.
@@ -24,7 +24,6 @@ export type Table = { days: DayOf[]; shares: Record<string, number>; servingsToC
 
 /** How far off a day may be. Energy is what people plan by, and the rest varies more from day to day. */
 const TOLERANCE: Macros = { kcal: 0.1, protein: 0.2, fat: 0.2, carbs: 0.2 };
-const NUTRIENTS = Object.keys(TOLERANCE) as (keyof Macros)[];
 const BIG_MEALS: readonly Slot[] = ["mittagessen", "abendessen"];
 
 const hasGoals = (goals: Goals | null): goals is Goals => goals !== null && NUTRIENTS.some((name) => (goals[name] ?? 0) > 0);

@@ -4,13 +4,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { time } from "./columns";
 import { food } from "./foods";
-import { household } from "./people";
+import { householdId } from "./people";
 import { stockChange } from "./stock";
-
-const householdId = () =>
-  uuid("household_id")
-    .notNull()
-    .references(() => household.id, { onDelete: "cascade" });
 
 /** A package that a household has scanned before, and which food is in it. */
 export const product = pgTable(

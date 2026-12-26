@@ -9,6 +9,7 @@ import { GRAMS, MILLILITRES, type Quantity, type Unit } from "./units";
 // take for certain depends on that, as only a reading that leaves nothing out can be.
 
 const MAX_LENGTH = 500;
+/** For one line, in any unit. */
 export const MAX_AMOUNT = 100_000;
 
 const FRACTIONS: Record<string, number> = {

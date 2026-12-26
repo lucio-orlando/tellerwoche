@@ -6,13 +6,8 @@ import { SECTIONS } from "../../domain/food";
 import type { Item } from "../../domain/shopping-merge";
 import { time } from "./columns";
 import { food } from "./foods";
-import { household, person } from "./people";
+import { householdId, person } from "./people";
 import { stockChange } from "./stock";
-
-const householdId = () =>
-  uuid("household_id")
-    .notNull()
-    .references(() => household.id, { onDelete: "cascade" });
 
 /** Only the newest list of a household is active. A new one closes it. */
 export const shoppingList = pgTable(

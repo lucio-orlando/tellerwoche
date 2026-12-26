@@ -4,12 +4,7 @@ import { UNITS } from "../../domain/units";
 import { time } from "./columns";
 import { food } from "./foods";
 import { image } from "./images";
-import { household } from "./people";
-
-const householdId = () =>
-  uuid("household_id")
-    .notNull()
-    .references(() => household.id, { onDelete: "cascade" });
+import { householdId } from "./people";
 
 export const recipe = pgTable(
   "recipe",

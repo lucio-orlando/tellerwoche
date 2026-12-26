@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_AMOUNT } from "@/domain/ingredient-line";
 import { type Quantity, UNITS } from "@/domain/units";
 import { cut, textLines } from "../import/html";
 import { INGREDIENTS, MAX_TITLE, STEPS } from "../import/json-ld";
@@ -49,7 +50,6 @@ export const recipeAnswer = z.object({
 });
 
 const MIN_AMOUNT = 0.001;
-const MAX_AMOUNT = 100_000;
 const MAX_SERVINGS = 999;
 /** A longer one is no name of a food. */
 const MAX_NAME = 100;

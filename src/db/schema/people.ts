@@ -11,7 +11,8 @@ export const household = pgTable("household", {
   createdAt: createdAt(),
 });
 
-const householdId = () =>
+/** Whose row it is. Everything goes with the household. */
+export const householdId = () =>
   uuid("household_id")
     .notNull()
     .references(() => household.id, { onDelete: "cascade" });

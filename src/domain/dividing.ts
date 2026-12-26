@@ -1,4 +1,4 @@
-import { type Portions, WHOLE } from "./portions";
+import { type Portions, sum, WHOLE } from "./portions";
 
 // What happens to a dish while somebody divides it by hand. Every step returns a split that is whole
 // again, and leaves over at least what is `reserved`: leftovers that are planned already.
@@ -109,5 +109,3 @@ function spread(amounts: number[], points: number): number[] {
   for (const i of favoured) parts[i]!++;
   return parts;
 }
-
-const sum = (numbers: number[]): number => numbers.reduce((total, n) => total + n, 0);

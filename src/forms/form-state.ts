@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import { NUTRIENTS } from "@/domain/nutrition";
 import type { ErrorCode, SuccessCode } from "@/messages";
 import { InvalidTokenError } from "@/server/access-tokens";
 import { EmailTakenError, SetupClosedError } from "@/server/accounts";
@@ -35,7 +36,7 @@ export type FormState = {
 
 export type FormAction<S extends FormState = FormState> = (previous: S, form: FormData) => Promise<S>;
 
-const GOALS = new Set<unknown>(["kcal", "protein", "fat", "carbs"]);
+const GOALS = new Set<unknown>(NUTRIENTS);
 
 /** What is wrong with an input, by the name of its field. */
 const INPUT_ERRORS: Record<string, ErrorCode> = {

@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useOptimistic } from "react";
+import { NUTRIENTS } from "@/domain/nutrition";
 import { AnswerMessage } from "@/forms/action-button";
 import { ActionForm, useFocusOnAnswer } from "@/forms/action-form";
 import { LateNote } from "@/forms/late-note";
@@ -20,11 +21,9 @@ type GoalsSectionsProps = {
   visibleLabel: string;
 };
 
-const FIELDS = ["kcal", "protein", "fat", "carbs"] as const;
-
 export function GoalsSections({ personId, goals, isVisible, visibleLabel }: GoalsSectionsProps) {
   const { t } = useI18n();
-  const initial = Object.fromEntries(FIELDS.map((name) => [name, goals[name]?.toString() ?? ""]));
+  const initial = Object.fromEntries(NUTRIENTS.map((name) => [name, goals[name]?.toString() ?? ""]));
   return (
     <>
       <Section title={t.goals.daily} text={t.goals.text}>
@@ -33,7 +32,7 @@ export function GoalsSections({ personId, goals, isVisible, visibleLabel }: Goal
             <>
               <input type="hidden" name="personId" value={personId} />
               <div className="grid grid-cols-2 items-start gap-x-4 gap-y-5">
-                {FIELDS.map((name) => (
+                {NUTRIENTS.map((name) => (
                   <TextField
                     key={name}
                     label={t.goals.fields[name]}

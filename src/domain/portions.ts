@@ -117,4 +117,4 @@ export function leftoverAvailable(leftoverShare: number, taken: number[]): numbe
   return Math.max(0, leftoverShare - sum(taken));
 }
 
-const sum = (numbers: number[]): number => numbers.reduce((total, n) => total + n, 0);
+export const sum = (numbers: number[]): number => numbers.reduce((total, n) => total + n, 0);

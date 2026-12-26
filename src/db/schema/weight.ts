@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { check, date, integer, pgTable, primaryKey, uuid } from "drizzle-orm/pg-core";
 import { MAX_WEIGHT, MIN_WEIGHT } from "../../domain/weight";
 import { user } from "./auth";
-import { household, person } from "./people";
+import { householdId, person } from "./people";
 
 /**
  * What people have weighed, one row per person and day. Nobody but they may ever see it, so only
@@ -14,9 +14,7 @@ import { household, person } from "./people";
 export const weight = pgTable(
   "weight",
   {
-    householdId: uuid("household_id")
-      .notNull()
-      .references(() => household.id, { onDelete: "cascade" }),
+    householdId: householdId(),
     personId: uuid("person_id")
       .notNull()
       .references(() => person.id, { onDelete: "cascade" }),

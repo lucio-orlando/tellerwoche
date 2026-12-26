@@ -1,5 +1,5 @@
-import type { Macros } from "@/domain/nutrition";
 import { FOOD_SOURCE } from "@/domain/food-source";
+import { type Macros, NUTRIENTS } from "@/domain/nutrition";
 
 export type Cell = string | number | boolean | Date | null;
 
@@ -66,7 +66,7 @@ function foodOf(id: number, name: string, values: Values): SourceFood | string {
   const factor = per100gFactor(text(values.base), density);
   if (factor === null) return "given per 100 ml without a density";
   const per100g = { kcal: 0, protein: 0, fat: 0, carbs: 0 };
-  for (const nutrient of ["kcal", "protein", "fat", "carbs"] as const) {
+  for (const nutrient of NUTRIENTS) {
     const amount = amountOf(values[nutrient]);
     if (amount === null) return `no value for ${COLUMNS[nutrient]}`;
     per100g[nutrient] = rounded(amount * factor);

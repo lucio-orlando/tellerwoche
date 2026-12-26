@@ -3,7 +3,7 @@
 import { type FormEvent, useState } from "react";
 import { MAX_PACKAGE_GRAMS } from "@/domain/label";
 import type { Section } from "@/domain/food";
-import type { Macros } from "@/domain/nutrition";
+import { type Macros, NUTRIENTS } from "@/domain/nutrition";
 import { decimalNumber } from "@/forms/typed-number";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
@@ -16,7 +16,7 @@ import { Sheet, SheetBody, SheetFooter, SheetHeader, useAskBeforeClosing, useShe
 import { TextField } from "@/ui/text-field";
 import { FoodPicker, type PickedFood } from "../vorrat/food-picker";
 import { readGrams, writeWeight } from "../vorrat/pantry-data";
-import { NUTRIENTS, type OwnFood, OwnFoodFields, problemsOfFood, typedValues } from "./own-food-fields";
+import { type OwnFood, OwnFoodFields, problemsOfFood, typedValues } from "./own-food-fields";
 import { useScans } from "./scan-provider";
 import type { Link, LinkResult, Missing, ScanEntry } from "./scan-store";
 import { titleOf } from "./scan-texts";
@@ -45,7 +45,7 @@ function factsOf(missing: Missing) {
   return { name: null, grams: null, per100g: {} as Partial<Macros>, suggestion: null };
 }
 
-type Problem = "food" | "grams" | "name" | (typeof NUTRIENTS)[number];
+type Problem = "food" | "grams" | "name" | keyof Macros;
 
 function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Missing; onClose: () => void }) {
   const { t, locale } = useI18n();

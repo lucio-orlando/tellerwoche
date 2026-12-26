@@ -2,6 +2,8 @@ import { isAmount } from "./units";
 
 /** Energy in kcal, everything else in grams. */
 export type Macros = { kcal: number; protein: number; fat: number; carbs: number };
+/** In the order in which people read them. */
+export const NUTRIENTS = ["kcal", "protein", "fat", "carbs"] as const satisfies (keyof Macros)[];
 
 /** One ingredient. Null stands for what is not known yet. */
 export type Line = { status: "ok" | "to_taste" | "ignored"; grams: number | null; per100g: Macros | null };
