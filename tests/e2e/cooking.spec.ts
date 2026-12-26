@@ -267,6 +267,79 @@ test("a meal that is gone can still be dished up", async ({ page }) => {
   await expect(page).toHaveURL("/");
 });
 
+const LEAVE = {
+  "the cross": (page: Page) => page.getByRole("link", { name: t.cooking.leave }).click(),
+  "the back button": (page: Page) => page.goBack(),
+};
+for (const [name, leave] of Object.entries(LEAVE)) {
+  test(`${name} leads to the week as it is now`, async ({ page }) => {
+    await page.getByRole("link", { name: /kochen$/ }).click();
+    await isAt(page, t.recipe.ingredients);
+    const soup = await createDal(kitchen.ctx, { title: "Linsensuppe" });
+    await planDinner(kitchen.ctx, { date: today, recipeId: soup, eaters: [kitchen.anna] });
+    await leave(page);
+    await expect(page).toHaveURL("/");
+    await expect(page.getByRole("button", { name: /Linsensuppe/ })).toBeVisible();
+  });
+}
+
+test("a meal that is gone does not stand in the week any more", async ({ page }) => {
+  await page.getByRole("link", { name: /kochen$/ }).click();
+  await isAt(page, t.recipe.ingredients);
+  await db`delete from planned_meal where id = ${meal}`;
+  await jump(page, t.cooking.dishUp);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(t.cooking.gone);
+  await page.getByRole("link", { name: t.cooking.toWeek }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("button", { name: /Rote-Linsen-Dal/ })).toHaveCount(0);
+});
+
+test("without a connection, leaving still leads to the week", async ({ page }) => {
+  await page.getByRole("link", { name: /kochen$/ }).click();
+  await isAt(page, t.recipe.ingredients);
+  await page.context().setOffline(true);
+  await page.getByRole("link", { name: t.cooking.leave }).click();
+  await expect(page).toHaveURL("/");
+  await page.waitForTimeout(1000);
+  await expect(page.getByRole("button", { name: /Rote-Linsen-Dal/ })).toBeVisible();
+});
+
+test("two taps on the cross leave once", async ({ page }) => {
+  await page.goto("/rezepte");
+  await page.getByRole("link", { name: /Rote-Linsen-Dal/ }).click();
+  await page.getByRole("link", { name: t.cooking.title, exact: true }).click();
+  await isAt(page, t.recipe.ingredients);
+  await page.getByRole("link", { name: t.cooking.leave }).evaluate((cross: HTMLElement) => {
+    cross.click();
+    cross.click();
+  });
+  await expect(page).toHaveURL(`/rezepte/${dal}`);
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(`/rezepte/${dal}`);
+});
+
+test("somebody who has typed the address goes to the week, wherever they were before", async ({ page }) => {
+  await page.getByRole("link", { name: /kochen$/ }).click();
+  await isAt(page, t.recipe.ingredients);
+  await page.goto("/einstellungen");
+  await page.goto(`/plan/${meal}/kochen`);
+  await isAt(page, t.recipe.ingredients);
+  await page.getByRole("link", { name: t.cooking.leave }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("the plates are for those who eat now, also if the screen was never off", async ({ page }) => {
+  await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
+  await page.getByLabel(t.cooking.weight).fill("1200");
+  await expect(plate(page, "Anna")).toContainText("200 g");
+  await back(page).click();
+  await isAt(page, step(count));
+  await planDinner(kitchen.ctx, { id: meal, version: 1, date: today, recipeId: dal, eaters: [kitchen.anna, kitchen.beat], servingsToCook: 2 });
+  await page.getByRole("button", { name: t.cooking.dishUp }).click();
+  await expect(plate(page, "Anna")).toContainText("600 g");
+  await expect(page.getByLabel(t.cooking.weight)).toHaveValue("1200");
+});
+
 test("without a connection nothing is marked, and nothing is lost", async ({ page }) => {
   await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
   await page.getByLabel(t.cooking.weight).fill("1200");
