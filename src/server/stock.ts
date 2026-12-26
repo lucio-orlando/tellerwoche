@@ -7,7 +7,7 @@ import { stockChange } from "@/db/schema/stock";
 import { todayInZurich } from "@/domain/dates";
 import { type Tracking, TRACKINGS } from "@/domain/food";
 import { deductionsOf, type PlannedLine } from "@/domain/planned";
-import { currentStock, type LedgerEntry, MAX_STOCK_GRAMS, saidWithout, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
+import { currentStock, type LedgerEntry, MAX_STOCK_GRAMS, saidInstead, type Stock, STOCK_STATES, type StockState } from "@/domain/stock";
 import { changeContents } from "./change-contents";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -178,18 +178,22 @@ export async function voidChange(ctx: MemberCtx, changeId: string, tx?: Transact
     if (found.voidedAt) return;
     if (found.reason === "cooked") throw found.mealId ? new MealSettledError() : new MealDeletedError();
     const food = (await lockFoods(inner, ctx, [found.foodId])).get(found.foodId)!;
-    await sayWithout(inner, ctx, food, found);
-    await inner.update(stockChange).set({ voidedAt: new Date() }).where(own);
-    await inner.update(shoppingItem).set(REOPENED).where(eq(shoppingItem.stockChangeId, found.id));
+    await takeOut(inner, ctx, food, found);
   };
   await changeList(ctx, undo, tx);
 }
 
-/**
- * Corrects later changes that have counted this one in, see `saidWithout`. They keep their IDs, so that
- * whoever has entered them can still undo them.
- */
-async function sayWithout(tx: Transaction, ctx: MemberCtx, food: TrackedFood, taken: typeof stockChange.$inferSelect): Promise<void> {
+type StoredChange = typeof stockChange.$inferSelect;
+
+/** Voids a change of a locked food, and opens the item again that has written it. */
+async function takeOut(tx: Transaction, ctx: MemberCtx, food: TrackedFood, change: StoredChange): Promise<void> {
+  await correctLater(tx, ctx, food, change, null);
+  await tx.update(stockChange).set({ voidedAt: new Date() }).where(eq(stockChange.id, change.id));
+  await tx.update(shoppingItem).set(REOPENED).where(eq(shoppingItem.stockChangeId, change.id));
+}
+
+/** Corrects later changes that have counted this one in, see `saidInstead`. */
+async function correctLater(tx: Transaction, ctx: MemberCtx, food: TrackedFood, changed: StoredChange, instead: number | null): Promise<void> {
   const isOfFood = and(eq(stockChange.householdId, ctx.householdId), eq(stockChange.foodId, food.id), isNull(stockChange.voidedAt));
   const rows = await tx
     .select({ change: stockChange, booked: shoppingItem.grams })
@@ -199,11 +203,15 @@ async function sayWithout(tx: Transaction, ctx: MemberCtx, food: TrackedFood, ta
   const booked = new Map(rows.flatMap(({ change, booked }) => (booked === null ? [] : [[change.id, booked] as const])));
   const now = new Date();
   const used = deductionsOf(await plannedUntil(tx, ctx, now), now).filter(({ foodId }) => foodId === food.id);
-  for (const { id, grams } of saidWithout([...rows.map(({ change }) => change), ...used], taken, booked, food)) {
-    const { id: _id, seq: _seq, ...before } = rows.find(({ change }) => change.id === id)!.change;
-    await tx.insert(stockChange).values({ ...before, voidedAt: now });
-    await tx.update(stockChange).set({ mode: "set", grams }).where(eq(stockChange.id, id));
+  for (const { id, ...says } of saidInstead([...rows.map(({ change }) => change), ...used], changed, instead, booked, food)) {
+    await correct(tx, rows.find(({ change }) => change.id === id)!.change, says);
   }
+}
+
+/** It keeps its ID, so that whoever has entered it can still undo it. A voided copy keeps what it said before. */
+async function correct(tx: Transaction, { id, seq: _seq, ...before }: StoredChange, says: Partial<Says>): Promise<void> {
+  await tx.insert(stockChange).values({ ...before, voidedAt: new Date() });
+  await tx.update(stockChange).set(says).where(eq(stockChange.id, id));
 }
 
 /**

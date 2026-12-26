@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SECTIONS, type Section, type Tracking } from "@/domain/food";
-import { countingOf, currentStock, saidWithout, type StockChange, switchesOf } from "@/domain/stock";
+import { countingOf, currentStock, saidInstead, type StockChange, switchesOf } from "@/domain/stock";
 import { seeded } from "./seeded";
 
 const RICE = { section: "vorrat", tracking: "amount" } as const;
@@ -306,14 +306,23 @@ describe("a food that is known to be gone", () => {
   });
 });
 
+/** The rows after one of them says something else, or nothing. */
+function instead(changed: StockChange, grams: number | null, rows: StockChange[], booked: [StockChange, number][]) {
+  const anew = saidInstead(rows, changed, grams, new Map(booked.map(([{ id }, amount]) => [id, amount])), RICE);
+  const byId = new Map(anew.map(({ id, ...says }) => [id, says]));
+  const after = rows.map((row) => (row !== changed ? { ...row, ...byId.get(row.id) } : grams === null ? voided(row) : { ...row, grams }));
+  return { anew, after };
+}
+const stockOf = (rows: StockChange[]) => {
+  const { grams, doubtful } = currentStock(rows, RICE, NOW);
+  return doubtful ? `${grams}?` : grams;
+};
+
 describe("what items of the list have booked after a change that is taken back", () => {
   /** What the items say then, and what is there. Every item is given with the amount that it has booked. */
   function without(taken: StockChange, rows: StockChange[], booked: [StockChange, number][]) {
-    const anew = saidWithout(rows, voided(taken), new Map(booked.map(([{ id }, grams]) => [id, grams])), RICE);
-    const byId = new Map(anew.map(({ id, grams }) => [id, grams]));
-    const after = rows.map((row) => (row === taken ? voided(row) : byId.has(row.id) ? { ...row, mode: "set" as const, grams: byId.get(row.id)! } : row));
-    const { grams, doubtful } = currentStock(after, RICE, NOW);
-    return { said: anew.map(({ grams }) => grams), stock: doubtful ? `${grams}?` : grams };
+    const { anew, after } = instead(taken, null, rows, booked);
+    return { said: anew.map(({ grams }) => grams), stock: stockOf(after) };
   }
   const [at3, at2, at1] = [3, 2, 1].map((days) => ({ at: daysAgo(days) }));
   const bought = (grams: number, more: Partial<StockChange>) => set(grams, { reason: "bought", ...more });
@@ -369,7 +378,71 @@ describe("what items of the list have booked after a change that is taken back",
 
   test("nothing of a simply tracked food", () => {
     const [first, second] = [change({ state: "have", reason: "bought", ...at3 }), change({ state: "have", ...at1 })];
-    expect(saidWithout([second], voided(first), new Map(), MILK)).toEqual([]);
+    expect(saidInstead([first, second], first, null, new Map(), MILK)).toEqual([]);
+  });
+
+  test("a find that came after another purchase and a meal loses only what was left of it", () => {
+    const [first, second, found] = [bought(300, at3), buy(400, at1), set(600, { at: NOW })];
+    const rows = [first, cook(200), second, found];
+    expect(without(first, rows, [[first, 300], [second, 400], [found, 100]])).toEqual({ said: [400, 500], stock: 500 });
+  });
+});
+
+describe("what later changes say after a purchase that was another amount", () => {
+  const [at3, at2, at1] = [3, 2, 1].map((days) => ({ at: daysAgo(days) }));
+
+  test("a find goes up and down with it", () => {
+    const [known, first, found] = [set(100, at3), buy(300, at2), set(600, at1)];
+    const rows = [known, first, found];
+    const items: [StockChange, number][] = [[first, 300], [found, 200]];
+    expect(stockOf(instead(first, 500, rows, items).after)).toBe(800);
+    expect(stockOf(instead(first, 50, rows, items).after)).toBe(350);
+  });
+
+  test("what somebody has looked at stays", () => {
+    const [first, looked] = [set(300, { ...at3, reason: "bought" }), set(450, at2)];
+    expect(instead(first, 500, [first, looked, buy(100, at1)], [[first, 300]]).anew).toEqual([]);
+  });
+
+  test("a purchase beside what is certain now adds to it, and is all there is if that is doubtful again", () => {
+    const [first, second] = [set(300, { ...at3, reason: "bought" }), set(200, { ...at1, reason: "bought" })];
+    const rows = [first, cook(400, at2), second];
+    const more = instead(first, 500, rows, [[first, 300], [second, 200]]);
+    expect(more.anew).toEqual([{ id: second.id, mode: "delta", grams: 200 }]);
+    expect(stockOf(more.after)).toBe(300);
+    const back = instead(more.after[0]!, 300, more.after, [[first, 500], [second, 200]]);
+    expect(back.after).toEqual(rows);
+  });
+
+  test("everything is as before if it is that amount again", () => {
+    const random = seeded(181);
+    const upTo = (n: number) => Math.floor(random() * (n + 1));
+    let changed = 0;
+    for (let run = 0; run < 2000; run++) {
+      const rows: StockChange[] = [];
+      const booked: [StockChange, number][] = [];
+      // As the app writes them: beside doubtful stock, what is bought or found is all there is.
+      for (let i = 0; i <= 1 + upTo(5); i++) {
+        const more = { at: daysAgo(8 - i) };
+        const grams = 1 + upTo(500);
+        const before = currentStock(rows, RICE, more.at);
+        const known = before.doubtful ? 0 : before.grams;
+        const row = [
+          () => (before.doubtful ? set : buy)(grams, { ...more, reason: "bought" }),
+          () => (before.doubtful ? set : buy)(grams, { ...more, reason: "scan" }),
+          () => set(known + grams, more),
+          () => cook(grams, more),
+        ][i === 0 ? 0 : upTo(3)]!();
+        rows.push(row);
+        if (row.reason === "bought" || row.reason === "check") booked.push([row, grams]);
+      }
+      const first = rows[0]!;
+      const other = instead(first, 1 + upTo(900), rows, booked);
+      changed += other.anew.length;
+      const back = instead(other.after[0]!, first.grams, other.after, booked);
+      expect(back.after, JSON.stringify(rows)).toEqual(rows);
+    }
+    expect(changed).toBeGreaterThan(500);
   });
 });
 

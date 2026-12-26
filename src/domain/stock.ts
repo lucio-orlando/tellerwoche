@@ -73,18 +73,20 @@ export function currentStock(
   { section, tracking }: { section: Section; tracking: Tracking },
   now: Date,
 ): Stock {
-  const unknown: Balance = { grams: tracking === "amount" ? 0 : null, state: null, trust: null };
-  const balance = inOrder(changes).reduce(
-    (before, change) => (change.mode === "set" ? afterSet : afterDelta)(before, change, section),
-    unknown,
-  );
-  return {
-    grams: Math.max(0, sumGrams([balance.grams ?? 0])),
-    state: balance.state,
-    confirmedAt: balance.trust?.at ?? null,
-    doubtful: !isTrusted(balance, now),
-  };
+  return stockAt(inOrder(changes).reduce((before, change) => after(before, change, section), unknownBalance(tracking)), now);
 }
+
+const unknownBalance = (tracking: Tracking): Balance => ({ grams: tracking === "amount" ? 0 : null, state: null, trust: null });
+
+const after = (before: Balance, change: LedgerEntry, section: Section): Balance =>
+  (change.mode === "set" ? afterSet : afterDelta)(before, change, section);
+
+const stockAt = (balance: Balance, now: Date): Stock => ({
+  grams: Math.max(0, sumGrams([balance.grams ?? 0])),
+  state: balance.state,
+  confirmedAt: balance.trust?.at ?? null,
+  doubtful: !isTrusted(balance, now),
+});
 
 function afterSet(before: Balance, change: LedgerEntry, section: Section): Balance {
   const isAmount = before.grams !== null;
@@ -152,42 +154,43 @@ export const knownGrams = ({ grams, doubtful }: Pick<Stock, "grams" | "doubtful"
 type Written = LedgerEntry & { id?: string };
 
 /**
- * What later changes would have said without one that is taken back now, as they have counted it in. "Have it"
- * on the shopping list says how much there is in all, so it goes down by what is gone. A purchase beside stock
- * that is doubtful without the change is all that is sure then, wherever it was entered. Every change named in
- * the result becomes a `set` with these grams.
+ * What later changes would have said if one purchase had been another amount, or had never been made, as they
+ * have counted it in:
+ * - "Have it" on the shopping list says how much there is in all, so it goes up or down with what was known.
+ * - A purchase beside doubtful stock is all that is sure, and beside certain stock it adds to that. A change
+ *   can turn one into the other, wherever the purchase was entered.
  *
- * `booked` holds what each item of a list has added, by the ID of its change. What a person has checked stays,
- * and so does everything after it.
+ * `instead` is the new amount, or null for none. `booked` holds what each item of a list has added, by the ID
+ * of its change. What a person has checked stays, and so does everything after it.
  */
-export function saidWithout(
+export function saidInstead(
   changes: readonly Written[],
-  taken: StockChange,
+  changed: StockChange,
+  instead: number | null,
   booked: ReadonlyMap<string, number>,
-  food: { section: Section; tracking: Tracking },
-): { id: string; grams: number }[] {
-  const rows = inOrder(changes.filter(({ id }) => id !== taken.id));
-  const start = rows.findIndex((row) => compare(taken, row) < 0);
-  if (taken.grams === null || start < 0) return [];
-  const before = (index: number) => currentStock(rows.slice(0, index), food, rows[index]!.at);
-  const anew: { id: string; grams: number }[] = [];
-  const say = (index: number, grams: number) => {
-    const row = rows[index]!;
-    rows[index] = { ...row, mode: "set", grams };
-    anew.push({ id: row.id!, grams });
-  };
-
-  let gone = booked.get(taken.id) ?? (taken.mode === "delta" ? taken.grams : taken.grams - knownGrams(before(start)));
-  for (let i = start; i < rows.length; i++) {
-    const { id = "", mode, grams } = rows[i]!;
-    if (mode === "set") {
-      const own = booked.get(id);
-      const counted = own === undefined ? 0 : sumGrams([grams ?? 0, -own]);
-      // Somebody has looked, or nothing was left by then. From here on, it makes no difference.
-      if (counted <= 0) break;
-      gone = Math.min(gone, counted);
-      say(i, sumGrams([grams!, -gone]));
-    } else if (isPurchase(rows[i]!) && before(i).doubtful) say(i, grams!);
+  { section, tracking }: { section: Section; tracking: Tracking },
+): { id: string; mode: LedgerEntry["mode"]; grams: number }[] {
+  if (changed.grams === null) return [];
+  const anew: { id: string; mode: LedgerEntry["mode"]; grams: number }[] = [];
+  const rows = inOrder([...changes.filter(({ id }) => id !== changed.id), { ...changed, voidedAt: null }]);
+  const start = rows.findIndex(({ id }) => id === changed.id);
+  let was = rows.slice(0, start).reduce((before, row) => after(before, row, section), unknownBalance(tracking));
+  let is = instead === null ? was : after(was, { ...changed, grams: instead }, section);
+  was = after(was, changed, section);
+  for (const row of rows.slice(start + 1)) {
+    const [stockWas, stockIs] = [stockAt(was, row.at), stockAt(is, row.at)];
+    const own = booked.get(row.id ?? "");
+    const says = { mode: row.mode, grams: row.grams };
+    if (isPurchase(row)) {
+      if (stockIs.doubtful) says.mode = "set";
+      else if (stockWas.doubtful) says.mode = "delta";
+    } else if (row.mode === "set") {
+      if (own === undefined || row.grams === null) break;
+      says.grams = Math.max(own, sumGrams([row.grams, knownGrams(stockIs), -knownGrams(stockWas)]));
+    }
+    if (says.mode !== row.mode || says.grams !== row.grams) anew.push({ id: row.id!, mode: says.mode, grams: says.grams! });
+    was = after(was, row, section);
+    is = after(is, { ...row, ...says }, section);
   }
   return anew;
 }
