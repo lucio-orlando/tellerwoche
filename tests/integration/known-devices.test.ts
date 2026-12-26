@@ -360,3 +360,26 @@ describe("what a stranger learns", () => {
     }
   });
 });
+
+describe("IPv6", () => {
+  test("one line cannot use its 65536 networks against an email", async () => {
+    await setup();
+    const outcomes: string[] = [];
+    for (let network = 1; network <= 40; network++) {
+      outcomes.push(await enter(new Browser(`2001:db8:1:${network.toString(16)}::1`), "wrong password"));
+    }
+    expect(tally(outcomes)).toEqual({ loginFailed: 20, tooManyAttempts: 20 });
+    // Another line is not affected, nor another person on the same one.
+    expect(await enter(new Browser("2001:db8:2:1::1"), "wrong password")).toBe("loginFailed");
+    expect(await enter(new Browser("2001:db8:1:1::1"), "wrong password", "other@example.ch")).toBe("loginFailed");
+    expect(await enter(new Browser("2001:db8:1:1::1"))).toBe("tooManyAttempts");
+  });
+
+  test("nor against many", async () => {
+    const outcomes: string[] = [];
+    for (let n = 1; n <= 70; n++) {
+      outcomes.push(await enter(new Browser(`2001:db8:1:${n.toString(16)}::1`), "wrong password", `x${n}@example.ch`));
+    }
+    expect(tally(outcomes)).toEqual({ loginFailed: 60, tooManyAttempts: 10 });
+  });
+});

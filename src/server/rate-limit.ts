@@ -1,7 +1,7 @@
 import { inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { rateLimit } from "@/db/schema/security";
-import type { Client } from "./client";
+import { type Client, networkAround } from "./client";
 import { describeError } from "./errors";
 import { recordEvent } from "./security-events";
 
@@ -126,9 +126,12 @@ export function loginLimits(emailKey: string, { address }: Client, deviceId: str
   const limit = (key: string, max: number) => ({ key: `login:${key}`, max, windowSec: WINDOW_SEC });
   if (deviceId) return [limit(`device:${deviceId}`, 10)];
   if (!address) return [limit("unknown", 300), limit(emailKey, 100)];
+  const network = networkAround(address);
   return [
     limit(address, 30),
     limit(`${emailKey}:${address}`, 10),
+    // Twice as much for a whole line, on which a family may well use several networks.
+    ...(network ? [limit(network, 60), limit(`${emailKey}:${network}`, 20)] : []),
     limit(emailKey, 100),
   ];
 }

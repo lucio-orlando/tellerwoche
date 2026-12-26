@@ -32,6 +32,12 @@ function clientAddress(headers: Headers): string | null {
   return null;
 }
 
+/** The /48 around an IPv6 client. A single line can have all 65536 networks in it. */
+export function networkAround(address: string): string | null {
+  if (!address.includes(":")) return null;
+  return `${ipaddr.IPv6.networkAddressFromCIDR(address.replace(/\/\d+$/, "/48")).toString()}/48`;
+}
+
 function parseAddress(value: string): Address | null {
   const valid = ipaddr.IPv4.isValidFourPartDecimal(value) || ipaddr.IPv6.isValid(value);
   // `process` turns ::ffff:192.0.2.1 into 192.0.2.1.
