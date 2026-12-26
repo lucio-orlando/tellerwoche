@@ -443,7 +443,7 @@ export const deCH = {
     servingsTitle: "Für wie viele Portionen?",
     servingsText: "Danach siehst du die Nährwerte pro Portion.",
     servingsOnPage: "Im Rezept steht «{text}».",
-    servingsGuess: "Die KI hat {count} gelesen, aber so steht es nicht im Rezept. Stimmt die Zahl?",
+    servingsGuess: "Die KI hat {count} gelesen, aber im Rezept steht es nicht eindeutig. Stimmt die Zahl?",
     open: { one: "Noch {count} Zutat offen", other: "Noch {count} Zutaten offen" },
     done: "Zugeordnet",
     openList: "Offen",
