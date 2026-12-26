@@ -2,6 +2,7 @@
   "name": "tellerwoche",
   "version": "0.1.0",
   "description": "A self-hosted meal planner for one household: the week, its shopping list, the stock at home and what everybody eats.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "engines": {

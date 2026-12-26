@@ -631,7 +631,6 @@ This builds the app, lets an invented household live in it on a fixed day, and w
 
 ## License
 
-<!-- OWNER: choose a license, add the file LICENSE and replace this line. -->
-**License: to be decided by the owner.**
+The code is under the [MIT License](LICENSE).
 
-The values of the foods come from the Swiss Food Composition Database of the Federal Food Safety and Veterinary Office, and product data from [Open Food Facts](https://openfoodfacts.org) under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+The food data is not part of that and keeps the terms of its sources. The values of the foods come from the Swiss Food Composition Database of the Federal Food Safety and Veterinary Office, and product data from [Open Food Facts](https://openfoodfacts.org) under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
