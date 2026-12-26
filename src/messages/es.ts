@@ -1165,7 +1165,6 @@ export const es: Messages = {
     stockChanged: "Mientras tanto algo ha cambiado. Ahora queda así: {stock}. Si tu dato sigue siendo correcto, vuelve a tocar «{button}».",
     trackingChanged: "Alguien ha cambiado lo que se cuenta aquí. Échale otro vistazo.",
     invalidOwnWeight: "Un número de 20 a 400 con un decimal como máximo, por ejemplo 72,4.",
-    otherPerson: "Ahora hay otra persona con la sesión iniciada, así que no está guardado. Vuelve a iniciar la tuya e inténtalo otra vez.",
     undoneAlready: "Esto ha cambiado mientras tanto. Así está ahora.",
   },
 };

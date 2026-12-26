@@ -1155,7 +1155,6 @@ export const en: Messages = {
     stockChanged: "Something has changed in the meantime. Now it is: {stock}. If your entry is still right, tap “{button}” again.",
     trackingChanged: "Somebody has switched what is counted here. Have another look.",
     invalidOwnWeight: "A number from 20 to 400 with one decimal at most, for example 72.4.",
-    otherPerson: "Somebody else is signed in now, so it isn’t saved. Sign in as yourself again, then try once more.",
     undoneAlready: "This has changed in the meantime. Here is how it is now.",
   },
 };

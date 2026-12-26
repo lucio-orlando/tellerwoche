@@ -1204,7 +1204,6 @@ export const deCH = {
     stockChanged: "Inzwischen hat sich etwas geändert. Jetzt gilt: {stock}. Stimmt deine Angabe trotzdem, tipp nochmals auf «{button}».",
     trackingChanged: "Jemand hat inzwischen umgestellt, was hier gezählt wird. Schau nochmals hin.",
     invalidOwnWeight: "Eine Zahl von 20 bis 400 mit höchstens einer Stelle nach dem Punkt, zum Beispiel 72.4.",
-    otherPerson: "Jetzt ist jemand anderes angemeldet, darum ist es nicht gespeichert. Melde dich selbst wieder an und versuch es dann nochmals.",
     undoneAlready: "Das hat sich inzwischen geändert. Hier ist der neue Stand.",
   },
 };
