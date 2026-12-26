@@ -63,6 +63,15 @@ describe("more fat than anybody eats", () => {
     expect(doubt("200 ml Öl zum Braten, plus etwas mehr für die Form", OIL)).toBe("frying");
   });
 
+  test("more than 500 g is too much for one line, whatever it is for", () => {
+    const line = (amount: string) => [doubt(`${amount} Butter`, BUTTER), doubt(`${amount} Butter für den Teig`, BUTTER), doubt(`${amount} Butter zum Braten`, BUTTER)];
+    expect(line("500 g")).toEqual([null, null, "frying"]);
+    expect(line("501 g")).toEqual(["purpose", "purpose", "frying"]);
+    expect(line("400-600 g")).toEqual(["purpose", "purpose", "frying"]);
+    expect(doubt("1 Flasche Öl", OIL)).toBeNull();
+    expect(doubt("1 kg Mayonnaise", fat(75.2))).toBeNull();
+  });
+
   test("up to 50 g are eaten, whatever they are for", () => {
     expect([doubt("50 g Butter zum Braten", BUTTER), doubt("51 g Butter zum Braten", BUTTER)]).toEqual([null, "frying"]);
     expect([doubt("3 EL Öl zum Braten", OIL), doubt("4 EL Öl zum Braten", OIL)]).toEqual([null, "frying"]);

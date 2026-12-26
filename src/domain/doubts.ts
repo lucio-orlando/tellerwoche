@@ -7,7 +7,7 @@ import { type Portion, toGrams } from "./units";
 // the food may be cooked already. No list of wordings decides that, as one that is missing would hide a
 // wrong value. It is enough that the line says something of the kind, and that it matters for this food.
 
-/** Fat for "frying", or for some other "purpose", and food that is "cooked". */
+/** Fat for "frying", or for some other "purpose" that the line may leave out, and food that is "cooked". */
 export type Doubt = "frying" | "purpose" | "cooked";
 
 export type DoubtedFood = {
@@ -23,10 +23,14 @@ export type Cooked = { boiledId: string | null };
 const PURE_FAT = 76;
 /** More than this stays in the pan. A litre of oil for frying is not eaten, but three spoons of it are. */
 const MAX_EATEN_FAT = 50;
+/** More than this is for something else, even if only the title above the line says so. */
+const MAX_FAT = 500;
 
 export function doubtOf({ purpose, state }: ReadLine, amount: Amount, food: DoubtedFood): Doubt | null {
-  if (purpose && food.per100g.fat >= PURE_FAT && isMoreThanEaten(amount, food.portions)) {
-    return purpose === "frying" ? "frying" : "purpose";
+  if (food.per100g.fat >= PURE_FAT) {
+    const grams = mostGrams(amount, food.portions);
+    if (purpose && (grams === null || grams > MAX_EATEN_FAT)) return purpose === "frying" ? "frying" : "purpose";
+    if (grams !== null && grams > MAX_FAT) return "purpose";
   }
   const { cooked } = food;
   if (!cooked || !state) return null;
@@ -34,7 +38,6 @@ export function doubtOf({ purpose, state }: ReadLine, amount: Amount, food: Doub
   return isMeantCooked ? "cooked" : null;
 }
 
-function isMoreThanEaten({ quantity, unit }: Amount, portions: Portion[]): boolean {
-  const grams = toGrams(quantity, unit, portions);
-  return grams === null || grams > MAX_EATEN_FAT;
-}
+/** Of a range, its upper end. */
+const mostGrams = ({ quantity, unit }: Amount, portions: Portion[]) =>
+  toGrams(quantity && { min: quantity.max, max: quantity.max }, unit, portions);
