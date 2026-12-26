@@ -108,6 +108,11 @@ describe("setup", () => {
     expect([await countRows("household"), await countRows("user"), await countRows("person")]).toEqual([1, 1, 1]);
   });
 
+  test("the setup code may bring along what was copied with it", async () => {
+    await setup({ setupToken: ` ${SETUP_TOKEN}\n` });
+    expect(await countRows("household")).toBe(1);
+  });
+
   test("two simultaneous setups create one household", async () => {
     const results = await Promise.allSettled([setup(), setup({ email: "second@example.ch" })]);
     expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);

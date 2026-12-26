@@ -30,7 +30,7 @@ export class EmailTakenError extends Error {
 }
 
 const loginInput = z.object({ name: nameInput, email: emailInput, password: passwordInput });
-const setupInput = loginInput.extend({ setupToken: z.string(), householdName: nameInput });
+const setupInput = loginInput.extend({ setupToken: z.string().trim(), householdName: nameInput });
 const acceptInput = loginInput.extend({ token: z.string() });
 const resetInput = z.object({ token: z.string(), password: passwordInput });
 
