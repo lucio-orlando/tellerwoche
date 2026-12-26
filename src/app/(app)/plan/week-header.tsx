@@ -2,29 +2,36 @@
 
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
+import type { Ref } from "react";
 import { addDays } from "@/domain/dates";
 import { useI18n } from "@/i18n/client";
 import { plural } from "@/i18n/format";
 import { Plate } from "@/ui/plate";
 import { isPlanned, type WeekData } from "./week-data";
 
-type WeekHeaderProps = { week: WeekData; onToday: () => void };
+type WeekHeaderProps = { week: WeekData; onToday: () => void; ref: Ref<HTMLElement> };
 
-/** Stays in sight on a phone. The rim of the plate shows which days are planned, and the text says how many. */
-export function WeekHeader({ week: { monday, today, title, range, shortRange, days }, onToday }: WeekHeaderProps) {
+/**
+ * Stays in sight on a phone, unless large text or a low screen would make it cover the meals. The rim of the plate shows which days are planned, and the text
+ * says how many.
+ */
+export function WeekHeader({ week: { monday, today, title, range, shortRange, days }, onToday, ref }: WeekHeaderProps) {
   const { t, locale } = useI18n();
   const filled = days.map(isPlanned);
   const count = filled.filter(Boolean).length;
   const isCurrent = days.some(({ date }) => date === today);
   return (
-    <header className="sticky top-0 z-10 -mx-4 -mt-[max(1.5rem,env(safe-area-inset-top))] mb-1 flex items-center gap-3 bg-ground px-4 pt-safe-3 pb-3 week:static week:mx-0 week:mb-4 week:gap-5 week:px-0">
+    <header
+      ref={ref}
+      className="top-0 z-10 -mx-4 -mt-[max(1.5rem,env(safe-area-inset-top))] mb-1 flex flex-wrap items-center gap-2 bg-ground px-4 pt-safe-3 pb-3 max-week:@min-[22rem]:gap-3 @min-[20rem]:flex-nowrap max-week:@min-[20rem]:screen-high:sticky week:mx-0 week:mb-4 week:gap-5 week:px-0"
+    >
       <Plate
         day={isCurrent ? days.findIndex(({ date }) => date === today) : undefined}
         filled={filled}
-        className="size-14 shrink-0 rounded-full bg-plate p-0.5 text-rim week:size-20"
+        className="size-11 shrink-0 rounded-full bg-plate p-0.5 text-rim max-week:@min-[22rem]:size-14 week:size-20"
       />
-      <div className="min-w-0 grow">
-        <h1 className="text-lg leading-6 week:text-xl week:leading-9">{title}</h1>
+      <div className="min-w-0 grow basis-24">
+        <h1 className="text-lg leading-6 [font-stretch:88%] @min-[22rem]:[font-stretch:100%] week:text-xl week:leading-9">{title}</h1>
         <p className="text-sm text-muted week:text-base">
           <span className="block week:hidden">{shortRange}</span>
           <span className="hidden week:block">{range}</span>

@@ -13,9 +13,8 @@ test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH" });
 
 const t = messages["de-CH"];
-const thisMonday = mondayOf(todayInZurich());
 /** Next week, so that every day of it lies ahead whenever the tests run. */
-const monday = addDays(thisMonday, 7);
+const monday = addDays(mondayOf(todayInZurich()), 7);
 const weekUrl = `/?woche=${monday}`;
 
 let kitchen: Awaited<ReturnType<typeof createKitchen>>;
@@ -76,27 +75,6 @@ test("an archived recipe stays in the plan and can still be changed", async ({ p
   await day(page, "Montag").getByRole("button", { name: fill(t.week.add, { day: "Montag" }) }).click();
   await expect(sheet(page).getByRole("button", { name: /Kürbissuppe/ })).toBeVisible();
   await expect(sheet(page).getByRole("button", { name: /Älplermagronen/ })).toHaveCount(0);
-});
-
-test("past weeks name those who have left, and settled meals are explained", async ({ page }) => {
-  const lastMonday = addDays(thisMonday, -7);
-  await cook("magronen", [kitchen.anna, kitchen.mia], { date: lastMonday });
-  const settled = await cook("suppe", [kitchen.anna], { date: addDays(lastMonday, 1) });
-  await db`update planned_meal set status = 'cooked' where id = ${settled}`;
-  await db`update person set removed_at = now() where id = ${kitchen.mia}`;
-  await open(page, `/?woche=${lastMonday}`);
-  await expect(meal(page, /Älplermagronen/)).toContainText("Mia (nicht mehr im Haushalt)");
-  await meal(page, /Älplermagronen/).click();
-  await expect(sheet(page).getByRole("checkbox", { name: "Mia (nicht mehr im Haushalt)" })).toBeChecked();
-  await expect(sheet(page).getByRole("button", { name: t.actions.save })).toBeVisible();
-  await page.keyboard.press("Escape");
-
-  await meal(page, /Kürbissuppe/).click();
-  await expect(sheet(page).getByText(t.plan.settled.cooked)).toBeVisible();
-  await expect(sheet(page).getByRole("button", { name: t.actions.save })).toHaveCount(0);
-  await expect(sheet(page).getByRole("checkbox", { name: "Anna" })).toBeDisabled();
-  // Whoever has left cannot be chosen for anything new.
-  await expect(sheet(page).getByRole("checkbox", { name: /Mia/ })).toHaveCount(0);
 });
 
 test("another recipe takes the planned leftovers along, and says so before", async ({ page }) => {

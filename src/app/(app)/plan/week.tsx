@@ -3,58 +3,56 @@
 import { CookingPot, Plus } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { SLOTS } from "@/domain/meal";
+import { isPlannable, type Slot } from "@/domain/meal";
 import { useI18n } from "@/i18n/client";
 import { Button, buttonClass } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { DayPanel } from "./day-panel";
-import { PlannerProvider, usePlanner } from "./planner";
+import { usePlanner } from "./planner";
 import { useFreshWeek } from "./use-fresh-week";
 import type { WeekData } from "./week-data";
 import { WeekHeader } from "./week-header";
 
-/** The rows that all seven columns share: the heading, one for each slot in use, what is free, and the totals. */
-const ROWS = [
-  "week:grid-rows-[auto_1fr_auto]",
-  "week:grid-rows-[auto_auto_1fr_auto]",
-  "week:grid-rows-[auto_auto_auto_1fr_auto]",
-  "week:grid-rows-[auto_auto_auto_auto_1fr_auto]",
-  "week:grid-rows-[auto_auto_auto_auto_auto_1fr_auto]",
-];
+/** The rows that all seven columns share: the heading, one for each part of the day in use, what is free, and the totals. */
+const ROWS = ["week:grid-rows-[auto_1fr_auto]", "week:grid-rows-[auto_auto_1fr_auto]", "week:grid-rows-[auto_auto_auto_1fr_auto]"];
+/** Lunch and dinner are the big meals. The small ones before them are only lines, so that the totals stay in view. */
+const PARTS: Slot[][] = [["fruehstueck", "mittagessen"], ["snack", "abendessen"]];
 
 /** The week: days below each other on a phone, with today first in view, and seven columns on wide screens. */
 export function Week({ week }: { week: WeekData }) {
   const { days, today } = week;
   const todayPanel = useRef<HTMLElement>(null);
+  const header = useRef<HTMLElement>(null);
   useFreshWeek();
-  const slots = SLOTS.filter((slot) => days.some(({ meals }) => meals.some((meal) => meal.slot === slot)));
-  const isEmpty = slots.length === 0;
+  const parts = PARTS.filter((slots) => days.some(({ meals }) => meals.some(({ slot }) => slots.includes(slot))));
+  const isEmpty = parts.length === 0;
   const startsAtTop = useRef(isEmpty);
   // Only when the week opens. If the browser has brought back an earlier position, that one counts.
   useLayoutEffect(() => {
-    if (window.scrollY === 0 && !startsAtTop.current) showDay(todayPanel.current);
+    if (window.scrollY === 0 && !startsAtTop.current) showDay(todayPanel.current, header.current);
   }, []);
   return (
-    <PlannerProvider week={week}>
-      {/* Isolated, so that nothing in here lies over a dialog. */}
-      <div data-week className="isolate">
-        <WeekHeader week={week} onToday={() => showDay(todayPanel.current, "smooth")} />
-        <div className="grid gap-4">
-          {isEmpty && <FirstStep week={week} />}
-          <div className={`grid gap-4 week:grid-cols-7 week:gap-x-1.5 week:gap-y-0 ${isEmpty ? "" : "week:min-h-[calc(100dvh-14rem)]"} ${ROWS[slots.length]}`}>
-            {days.map((day) => (
-              <DayPanel key={day.date} ref={day.date === today ? todayPanel : undefined} day={day} slots={slots} week={week} />
-            ))}
-          </div>
+    // Isolated, so that nothing in here lies over a dialog.
+    <div data-week className="@container isolate">
+      <WeekHeader ref={header} week={week} onToday={() => showDay(todayPanel.current, header.current, "smooth")} />
+      <div className="grid gap-4">
+        {isEmpty && <FirstStep week={week} />}
+        <div className={`grid gap-4 week:grid-cols-7 week:gap-x-1.5 week:gap-y-0 ${isEmpty ? "" : "week:min-h-[calc(100dvh-14rem)]"} ${ROWS[parts.length]}`}>
+          {days.map((day) => (
+            <DayPanel key={day.date} ref={day.date === today ? todayPanel : undefined} day={day} parts={parts} week={week} />
+          ))}
         </div>
       </div>
-    </PlannerProvider>
+    </div>
   );
 }
 
 /** On wide screens the whole week is in view anyway, and today of another week is not there. */
-function showDay(panel: HTMLElement | null, behavior: ScrollBehavior = "instant") {
-  if (!panel || matchMedia("(min-width: 64rem)").matches) return;
+function showDay(panel: HTMLElement | null, header: HTMLElement | null, behavior: ScrollBehavior = "instant") {
+  if (!panel || !header || matchMedia("(min-width: 64rem)").matches) return;
+  // The header is higher where its text needs two lines, and with large text it does not stay in sight.
+  const covered = getComputedStyle(header).position === "sticky" ? header.offsetHeight : 0;
+  panel.style.scrollMarginTop = `calc(${covered}px + 0.5rem)`;
   panel.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : behavior, block: "start" });
 }
 
@@ -63,6 +61,7 @@ function FirstStep({ week: { days, today, hasRecipes } }: { week: WeekData }) {
   const { t } = useI18n();
   const { open } = usePlanner();
   const isPast = days.at(-1)!.date < today;
+  if (!days.some(({ date }) => isPlannable(date, today))) return <Invitation title={t.week.tooFarTitle} text={t.week.tooFarText} />;
   const isCurrent = !isPast && days[0]!.date <= today;
   const plan = () => open({ date: isCurrent ? today : days[0]!.date, slot: "abendessen" });
   if (isPast) return <Invitation title={t.week.emptyPastTitle} text={t.week.emptyPastText} />;
