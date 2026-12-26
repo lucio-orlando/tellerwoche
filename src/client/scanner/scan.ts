@@ -1,6 +1,6 @@
 import { type Camera, openCamera } from "./camera";
 import { ScannerError } from "./problem";
-import { loadReader, type Reader } from "./reader";
+import { loadReader, type Reader, type Reading } from "./reader";
 import { pause, waitFor } from "./wait";
 
 /** From one reading to the next. Two in a row count, so a code needs about a quarter of a second. */
@@ -21,7 +21,7 @@ type Scan = {
   signal: AbortSignal;
   onProgress(progress: Progress): void;
   /** Called for every picture that was read, with what is in it. */
-  onRead(codes: string[]): void;
+  onRead(readings: Reading[]): void;
 };
 
 /**

@@ -97,6 +97,33 @@ test("a clock that stands still or goes back counts nothing twice", () => {
   expect(counted([["a", 9000], ["a", 9100], ["", 9200], ["", 100], ["a", 200], ["a", 300]])).toEqual(["a 9100"]);
 });
 
+describe("a doubtful code", () => {
+  /** Every letter is a picture: "a" is sure, "?" is the same code in doubt, and "-" shows nothing. */
+  const countedAt = (pictures: string) => {
+    const gate = createScanGate();
+    return [...pictures].flatMap((picture, i) =>
+      gate(picture === "-" ? [] : ["a"], i * 100, picture === "?" ? ["a"] : []).map(() => i),
+    );
+  };
+
+  test("needs three reads in a row", () => {
+    expect(countedAt("??")).toEqual([]);
+    expect(countedAt("???")).toEqual([2]);
+    expect(countedAt("??-??-???")).toEqual([8]);
+  });
+
+  test("counts as soon as a later read is sure", () => {
+    expect(countedAt("?a")).toEqual([1]);
+    expect(countedAt("a?")).toEqual([]);
+    expect(countedAt("a??")).toEqual([2]);
+  });
+
+  test("counts once while it is held", () => {
+    expect(countedAt("?".repeat(100))).toEqual([2]);
+    expect(countedAt("aa???a??aa")).toEqual([1]);
+  });
+});
+
 test("every gate has its own memory", () => {
   const [first, second] = [createScanGate(), createScanGate()];
   first(["a"], 0);

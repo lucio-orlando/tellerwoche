@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { openCamera } from "@/client/scanner/camera";
-import { clearTexts, visiblePart } from "@/client/scanner/reader";
-import { problemOf } from "@/client/scanner/typed-number";
+import { loadReader, settle, visiblePart } from "@/client/scanner/reader";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const mediaError = (name: string) => new DOMException("", name);
 
@@ -84,6 +86,39 @@ describe("the camera", () => {
   });
 });
 
+describe("the download of the reader", () => {
+  test("ends after 30 seconds if nothing comes, and the next try asks again", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal("fetch", fetch);
+    for (const times of [1, 2]) {
+      const settled = vi.fn();
+      const loading = expect(loadReader().finally(settled)).rejects.toMatchObject({ problem: "notLoaded" });
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1_000);
+      await loading;
+      expect(fetch).toHaveBeenCalledTimes(times);
+    }
+  });
+
+  test.each([
+    ["no connection", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["an answer without it", async () => new Response("", { status: 503 })],
+  ])("fails with %s", async (_what, answer) => {
+    vi.stubGlobal("fetch", answer);
+    await expect(loadReader()).rejects.toMatchObject({ problem: "notLoaded" });
+  });
+
+  test("is not blamed for a reader that came but does not start", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", async () => new Response("no decoder"));
+    const error = await loadReader().catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toHaveProperty("problem");
+  });
+});
+
 describe("the part of the picture that is read", () => {
   test("is what the screen shows of it", () => {
     // Upright video in a square: the top and bottom are cut off.
@@ -105,44 +140,42 @@ describe("the part of the picture that is read", () => {
 });
 
 describe("the barcodes of one picture", () => {
-  const barcode = (rawValue: string, x: number, y: number, width = 400, height = 200) => ({
-    rawValue,
-    boundingBox: { x, y, width, height },
+  const barcode = (text: string, x = 0, y = 0, width = 400, height = 200, lines = 50) => ({ text, x, y, width, height, lines });
+  const MILK = barcode("7610200337450");
+  const RICE = barcode("4006381333931", 420);
+  /** The reader often finds only a line of a code, near its upper edge. */
+  const RIGHT = barcode("8180086437821", 270, 376, 540, 4, 78);
+  const WRONG = barcode("0190896431221", 258, 417, 560, 228, 9);
+
+  test("are sure if many lines confirm them, and doubtful if not", () => {
+    expect(settle([MILK, RICE], [RICE])).toEqual([
+      { text: RICE.text, isDoubtful: false },
+      { text: MILK.text, isDoubtful: true },
+    ]);
   });
 
-  test("count each on its own, also side by side and above each other", () => {
-    const picture = [barcode("7610200337450", 0, 0), barcode("4006381333931", 420, 0), barcode("96385074", 0, 260)];
-    expect(clearTexts(picture)).toEqual(["7610200337450", "4006381333931", "96385074"]);
+  test("are what many lines say if one place has two numbers", () => {
+    expect(settle([RIGHT, WRONG], [RIGHT])).toEqual([{ text: RIGHT.text, isDoubtful: false }]);
+    expect(settle([WRONG], [RIGHT])).toEqual([{ text: RIGHT.text, isDoubtful: false }]);
   });
 
-  test("say nothing if one place has two numbers, as a blurred code does", () => {
-    // The reader often finds only a line of the code, near its upper edge.
-    const picture = [barcode("7180421590922", 270, 376, 540, 4), barcode("0100327590922", 258, 417, 560, 228)];
-    expect(clearTexts([...picture, barcode("96385074", 0, 1000)])).toEqual(["96385074"]);
+  test("are the one with far more lines if one place has two confirmed numbers", () => {
+    expect(settle([RIGHT, WRONG], [RIGHT, WRONG])).toEqual([{ text: RIGHT.text, isDoubtful: false }]);
   });
 
-  test("are the same with and without zeros at the start", () => {
-    const picture = [barcode("036000291452", 0, 0), barcode("0036000291452", 0, 10), barcode("036000291452", 0, 90)];
-    expect(clearTexts(picture)).toHaveLength(3);
+  test("say nothing if one place has two numbers and many lines confirm neither", () => {
+    expect(settle([RIGHT, WRONG, RICE], [RICE])).toEqual([{ text: RICE.text, isDoubtful: false }]);
   });
-});
 
-describe("a typed number", () => {
-  test.each([
-    ["7610200337450", null],
-    ["7 610200 337450", null],
-    [" 9638 5074 ", null],
-    ["036000291452", null],
-    ["2100000012343", null],
-    ["", "incomplete"],
-    ["761020033745", "mistyped"],
-    ["76102003374", "incomplete"],
-    ["76102003374500", "incomplete"],
-    ["7610200337451", "mistyped"],
-    ["96385075", "mistyped"],
-    ["Milch", "incomplete"],
-    ["00000000", "mistyped"],
-  ])("%s: %s", (typed, problem) => {
-    expect(problemOf(typed)).toBe(problem);
+  test("may be two low ones close above each other, if many lines confirm both", () => {
+    const [upper, lower] = [barcode("96385074", 0, 0, 200, 60, 10), barcode("40123455", 0, 80, 200, 60, 8)];
+    expect(settle([upper, lower], [upper, lower])).toHaveLength(2);
+  });
+
+  test("come once, with and without zeros at the start", () => {
+    const short = barcode("036000291452");
+    const long = barcode("0036000291452", 0, 10);
+    expect(settle([short, long, short], [])).toEqual([{ text: short.text, isDoubtful: true }]);
+    expect(settle([short, long], [long])).toEqual([{ text: long.text, isDoubtful: false }]);
   });
 });

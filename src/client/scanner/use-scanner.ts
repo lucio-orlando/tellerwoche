@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { parseBarcode } from "@/domain/barcode";
 import { type Problem, ScannerError } from "./problem";
+import type { Reading } from "./reader";
 import { type Progress, scan } from "./scan";
 import { createScanGate } from "./scan-gate";
 
@@ -22,11 +23,15 @@ export function useScanner(onCount: (code: string) => void) {
     scan(video.current!, {
       signal: leaving.signal,
       onProgress: setState,
-      onRead: (texts) => gate(texts.flatMap(codeOf), performance.now()).forEach((code) => count(code)),
+      onRead: (read) => {
+        const readings = read.flatMap(withOneCode);
+        const doubtful = readings.filter(({ isDoubtful }) => isDoubtful);
+        gate(readings.map(textOf), performance.now(), doubtful.map(textOf)).forEach((code) => count(code));
+      },
     }).catch((error: unknown) => {
       if (leaving.signal.aborted) return;
       if (!(error instanceof ScannerError)) console.error("Scanning failed:", error);
-      setState({ name: "problem", problem: error instanceof ScannerError ? error.problem : "notLoaded" });
+      setState({ name: "problem", problem: error instanceof ScannerError ? error.problem : "broken" });
     });
     return () => leaving.abort();
   }, [starts, gate]);
@@ -34,9 +39,11 @@ export function useScanner(onCount: (code: string) => void) {
   return { video, state, start: () => setStarts(starts + 1) };
 }
 
+const textOf = ({ text }: Reading) => text;
+
 /** One code per product, whatever the camera makes of it. Labels of the shop keep their digits, and misreads go. */
-function codeOf(text: string): string[] {
+function withOneCode({ text, isDoubtful }: Reading): Reading[] {
   const barcode = parseBarcode(text);
   if (!barcode) return [];
-  return [barcode.kind === "product" ? barcode.code : text];
+  return [{ text: barcode.kind === "product" ? barcode.code : text, isDoubtful }];
 }
