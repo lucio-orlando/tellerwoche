@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "@/messages";
 import { admin, AUTH_SECRET, member, NEW_PASSWORD } from "./app";
@@ -7,6 +8,12 @@ import { createHousehold, signIn } from "./household";
 import { HIDDEN_GOALS, HIDDEN_WEIGHT, secretsIn, serverLog } from "./server-log";
 
 const TOKEN = "q".repeat(43);
+
+/** The ID under which the browser calls a form of the login. */
+function actionId(name: string): string {
+  const { node } = JSON.parse(readFileSync(".next/server/server-reference-manifest.json", "utf8")) as { node: Record<string, { exportedName?: string }> };
+  return Object.keys(node).find((id) => node[id]!.exportedName === name)!;
+}
 
 // global-setup.ts looks for secrets in what the server writes during all browser tests. Here it gets every reason
 // to write some: the database refuses what people enter, and its error quotes the whole row.
@@ -134,6 +141,22 @@ test("requests that are too large or broken leave a few short lines, however man
   expect(log.length).toBeLessThan(1000);
   expect(log).not.toMatch(/\n\s+at /);
   expect(log).not.toContain(TOKEN);
+});
+
+test("a stranger who causes ever new errors neither fills the log nor hides those of the app", async ({ page, request, baseURL }) => {
+  await arrive(page);
+  const before = serverLog().length;
+  const headers = { origin: baseURL!, "content-type": "text/plain", "next-action": actionId("loginAction") };
+  const send = (n: number, data: string) => request.post("/login", { data: data.replaceAll("#", String(n)), headers });
+  for (let n = 1; n <= 210; n++) await send(n, '[null,"$ny#"]');
+  expect(serverLog().slice(before).length).toBeLessThan(1000);
+  await db`alter table shopping_list rename to shopping_list_gone`;
+  try {
+    await page.goto("/einkauf");
+    await expect.poll(() => serverLog().slice(before)).toContain("shopping_list");
+  } finally {
+    await db`alter table shopping_list_gone rename to shopping_list`;
+  }
 });
 
 const EXAMPLES = {
