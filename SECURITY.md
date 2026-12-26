@@ -16,7 +16,7 @@ This is a household project that one person maintains in their spare time, so th
 
 In scope is everything in this repository: the app, its container setup and its backup and restore scripts. Most relevant are ways to
 
-- get in without an account, or around two-factor sign-in or the login limits,
+- get in without an account, or around two-factor sign-in or the [limits when signing in](README.md#limits-when-signing-in),
 - reach the data of another household, or do what only an administrator may,
 - make the server fail or reach into its network with a recipe page, a picture or other input,
 - get passwords, tokens or personal data into logs, backups that others can read, or an outside service.

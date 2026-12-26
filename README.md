@@ -56,7 +56,7 @@ Whatever you use must
 
 ### TRUSTED_PROXIES
 
-Login attempts are limited per visitor address. The app learns the address from `X-Forwarded-For`, but only if `TRUSTED_PROXIES` is set, because without a proxy anyone could write that header. If it is empty, all visitors share the same limits, and the log says so at the start.
+[Attempts to sign in are limited](#limits-when-signing-in), among others per visitor address. The app learns the address from `X-Forwarded-For`, but only if `TRUSTED_PROXIES` is set, because without a proxy anyone could write that header. If it is empty, all visitors share the same limits, except in browsers that are known, and the log says so at the start.
 
 List the addresses or ranges of your proxies, separated by commas. The app reads the header from the right, skips these addresses, and takes the first other one as the visitor.
 
@@ -352,6 +352,31 @@ If `AUTH_SECRET` is lost, people with two-factor sign-in cannot get in. Help the
 
 Outside Docker, set `DATA_DIR` to a writable folder; the default `/data` only exists in the container.
 
+## Limits when signing in
+
+Guessing passwords and codes has to be slow, without strangers being able to lock out the household. These wrong attempts are possible:
+
+| From | Passwords | Codes, once the password is right |
+|---|---|---|
+| a browser that has signed in to this login before | 10 in 15 minutes, of its own | 10 in 15 minutes and 30 in 24 hours, of its own |
+| all other browsers | 10 in 15 minutes per email and address, 30 per address, 100 per email from anywhere | 10 in 15 minutes and 30 in 24 hours per login, from anywhere |
+
+With IPv6, a whole line (`/48`) also has a limit of its own, 60 attempts and 20 per email, as one line has countless addresses. Recovery codes count like codes from the phone.
+
+**A browser is known** once somebody has signed in there completely, with the code if there is one. It keeps a cookie for a year that says only this. The cookie signs nobody in and replaces neither password nor code. Whoever copies it can try as often as that one browser, and use up its attempts. If that happens, delete the cookies of the app there: the browser then counts like any other until the next sign-in. A new password, or turning two-factor sign-in on or off, makes all these cookies worthless.
+
+**If codes are blocked for a day,** somebody has probably guessed 30 times with the right password. The person can still
+
+- sign in on a browser that is known,
+- set a new password on a device that is still signed in, or with a link from an administrator, which starts the count anew,
+- as an administrator whom nobody else can help, use the command [below](#an-administrator-cannot-sign-in).
+
+The app also shows a notice to this person that somebody seems to know the password, until there is a new one or the notice is put away. Do not turn two-factor sign-in off then: it is what still keeps the other person out.
+
+Settings → Activity lists blocked attempts, and also when a signed-in device suddenly uses another browser or system. That can be a stolen cookie.
+
+Requests that are too large or broken leave at most one short line per hour and kind in the log, so that they cannot push out the lines that matter.
+
 ## An administrator cannot sign in
 
 This prints a link that sets a new password, once and within 24 hours:
@@ -360,7 +385,7 @@ This prints a link that sets a new password, once and within 24 hours:
 docker compose exec app node reset-admin.mjs anna@example.ch
 ```
 
-If the phone with the two-factor codes and the recovery codes are both lost, add `--disable-two-factor`. It also turns two-factor sign-in off and signs out all of this person's devices.
+If the phone with the two-factor codes and the recovery codes are both lost, add `--disable-two-factor`. It also turns two-factor sign-in off and signs out all of this person's devices. Leave it out if only too many wrong codes were entered: the new password starts their count anew.
 
 Everyone else gets such a link from an administrator, under Settings → People.
 
