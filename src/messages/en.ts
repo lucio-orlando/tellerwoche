@@ -276,7 +276,7 @@ export const en: Messages = {
     questionsText: "Whatever you don’t answer goes on the list if the plan needs it.",
     needed: "Needed: {amount}",
     regular: "You buy this regularly",
-    known: "Last time it was about {amount}",
+    known: "Last seen: approx. {amount}",
     enough: "Enough",
     some: "Some",
     little: "A little",

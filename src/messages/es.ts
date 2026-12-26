@@ -276,7 +276,7 @@ export const es: Messages = {
     questionsText: "Lo que no respondas irá a la lista si el plan lo necesita.",
     needed: "Hacen falta: {amount}",
     regular: "Lo compras a menudo",
-    known: "La última vez había aprox. {amount}",
+    known: "Última vez: aprox. {amount}",
     enough: "Suficiente",
     some: "Algo",
     little: "Poco",

@@ -288,7 +288,7 @@ export const deCH = {
     questionsText: "Was du nicht beantwortest, kommt auf die Liste, falls der Plan es braucht.",
     needed: "Gebraucht: {amount}",
     regular: "Kauft ihr regelmässig",
-    known: "Zuletzt waren es ca. {amount}",
+    known: "Zuletzt ca. {amount}",
     enough: "Genug",
     some: "Etwas",
     little: "Wenig",

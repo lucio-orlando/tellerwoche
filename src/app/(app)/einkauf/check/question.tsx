@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { Answer, Question as QuestionData } from "@/server/quick-check";
 import { TextField } from "@/ui/text-field";
-import { amountText, occasionsText } from "../texts";
+import { amountText, occasionsText, roughText } from "../texts";
 import type { Given } from "./use-answers";
 
 type QuestionProps = { question: QuestionData; given: Given | undefined; onAnswer: (answer: Answer) => void };
@@ -46,21 +46,23 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
   const answers = { enough: texts.enough, some: isSimple ? texts.little : texts.some, none: texts.none };
   const facts = [
     needed ? fill(texts.needed, { amount: amountText(needed, portions, i18n) }) : null,
-    meals.length > 0 ? occasionsText(meals, i18n) : texts.regular,
-  ].filter(Boolean);
+    meals.length === 0 ? texts.regular : null,
+    last === null ? null : fill(texts.known, { amount: roughText(last, portions, i18n) }),
+  ].filter((fact) => fact !== null);
+  // Without any amount, the meal is all that helps to judge what is enough.
+  if (facts.length === 0) facts.push(occasionsText(meals, i18n));
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)] gap-3 px-4 py-4 wide:px-5">
+    <li className="grid grid-cols-[minmax(0,1fr)] gap-2 px-4 py-3 wide:px-5">
       <div>
         <h3 id={id} lang="de" className="text-lg font-semibold [font-stretch:88%]">
           {name}
         </h3>
-        {facts.map((fact) => (
-          <p key={fact} className="text-sm text-muted">
-            {fact}
-          </p>
-        ))}
-        {last !== null && <p className="text-sm text-muted">{fill(texts.known, { amount: amountText(last, portions, i18n) })}</p>}
+        <p className="flex flex-wrap gap-x-4 text-sm text-muted">
+          {facts.map((fact) => (
+            <span key={fact}>{fact} </span>
+          ))}
+        </p>
       </div>
       <div role="group" aria-labelledby={id} className="grid grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] gap-2">
         {(["enough", "some", "none"] as const).map((kind) => (

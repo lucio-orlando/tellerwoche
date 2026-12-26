@@ -52,9 +52,12 @@ export function whatForOf({ text }: Pick<Row, "text">, meals: readonly ListMeal[
 /** How much the plan needs of a food that is only there or not. A tick books no amount of it. */
 export function plannedText({ plannedGrams, portions }: Row, i18n: I18n): string | null {
   if (plannedGrams === null) return null;
-  const amount = displayRoughly(plannedGrams, portions, languageOf(i18n)).replaceAll(" ", NO_BREAK);
-  return fill(i18n.t.stock.about, { amount });
+  return fill(i18n.t.stock.about, { amount: roughText(plannedGrams, portions, i18n) });
 }
+
+/** Only the pieces, or else only the weight. */
+export const roughText = (grams: number, portions: readonly Portion[], i18n: I18n): string =>
+  displayRoughly(grams, portions, languageOf(i18n)).replaceAll(" ", NO_BREAK);
 
 /** Why something is on the list that no meal needs. */
 export function reasonText({ origin, mealIds, atHome }: Row, { t }: I18n): string {
