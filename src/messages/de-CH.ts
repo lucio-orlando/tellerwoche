@@ -65,7 +65,7 @@ export const deCH = {
     emptyPastTitle: "Hier war nichts geplant",
     emptyPastText: "Du kannst trotzdem nachtragen, was es gab.",
     noRecipesTitle: "Zuerst ein Rezept",
-    noRecipesText: "Hol ein Lieblingsrezept aus dem Internet oder schreib es auf. Danach planst du es mit wenigen Klicks ein.",
+    noRecipesText: "Hol ein Lieblingsrezept aus dem Internet oder schreib es auf. Danach ist es schnell eingeplant.",
     noRecipesOther: "Ohne Rezept planen",
   },
   plan: {
