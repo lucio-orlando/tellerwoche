@@ -13,6 +13,30 @@ const t = messages["de-CH"];
 const texts = t.shopping;
 const LARGE_AND_NARROW = { name: "a very small phone with text at 200 %", width: 320, height: 640, text: 200 };
 
+for (const [locale, language] of [["en-GB", "en"], ["es-ES", "es"]] as const) {
+  test.describe(language, () => {
+    test.use({ locale });
+    test("an amount stands beside its food on a very small phone", async ({ page }) => {
+      const kitchen = await createKitchen();
+      await planShopping(kitchen);
+      await startList(kitchen.ctx);
+      await signIn({ page, t: messages[language] });
+      await expect(page).toHaveURL("/");
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.goto("/einkauf");
+      const about = page.locator("main li[data-line]").filter({ hasText: messages[language].stock.about.split("{")[0]! });
+      await expect(about.first()).toBeVisible();
+      const below = await about.evaluateAll((rows) =>
+        rows.filter((row) => row.querySelector("[role=checkbox]")!.getBoundingClientRect().bottom <= row.querySelector("[role=checkbox] + button")!.getBoundingClientRect().top)
+          .map((row) => (row as HTMLElement).innerText),
+      );
+      expect(below).toEqual([]);
+      if (process.env.SCREENS) await page.screenshot({ path: `${process.env.SCREENS}/narrow-list-320-${language}.png`, fullPage: true });
+      await isInside(page, "body");
+    });
+  });
+}
+
 for (const view of [...VIEWS, LARGE_AND_NARROW]) {
   test(`the shopping list can be used on ${view.name}`, async ({ page }) => {
     const { ctx } = await createKitchen().then(async (kitchen) => (await planShopping(kitchen), kitchen));

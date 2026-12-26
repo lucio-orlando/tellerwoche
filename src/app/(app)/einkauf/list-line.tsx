@@ -66,7 +66,7 @@ export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, o
           aria-label={amount ? fill(t.shopping.details, { amount, name: row.text }) : fill(t.shopping.more, { name: row.text })}
           className="group ml-auto flex min-h-12 min-w-14 shrink-0 items-center justify-end py-2 pr-2.5 pl-1 -outline-offset-4"
         >
-          {planned && <span className="max-w-30 px-3 text-center leading-5 text-muted tabular-nums [font-stretch:88%]">{planned}</span>}
+          {planned && <span className="max-w-30 px-3 text-center leading-5 text-muted tabular-nums [font-stretch:88%] @max-[20rem]:w-min @max-[20rem]:wrap-normal">{planned}</span>}
           {booked && (
             <span className={`grid min-h-11 max-w-30 place-items-center rounded-control px-3 text-center leading-5 font-semibold tabular-nums [font-stretch:88%] ${isTicked ? "text-muted" : "bg-ground group-active:bg-enamel-soft"}`}>
               {booked}
