@@ -188,7 +188,7 @@ test("the average, its change and the chart follow the entries", async ({ page }
   const average = page.getByRole("region", { name: t.weight.average });
   await expect(average).toContainText("72.2 kg");
   await expect(average).toContainText("0.3 kg weniger als vor einer Woche");
-  await expect(chart(page)).toHaveAccessibleName(/^6 Messungen vom .* bis .*, zwischen 72\.0 und 72\.6 kg\. Der 7-Tage-Durchschnitt liegt am Anfang bei 72\.5 kg und am Ende bei 72\.2 kg\.$/);
+  await expect(chart(page)).toHaveAccessibleName(/^6 Messungen vom .* bis .*, zwischen 72\.0 und 72\.6 kg\. Der 7-Tage-Durchschnitt liegt am \d+\. \S+ bei 72\.5 kg und am \d+\. \S+ bei 72\.2 kg\.$/);
   await page.getByRole("radio", { name: t.weight.periods.quarter }).check({ force: true });
   await expect(chart(page)).toHaveAccessibleName(/^7 Messungen .* zwischen 72\.0 und 75\.0 kg/);
   // Going up is told in the same way.

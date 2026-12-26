@@ -4,11 +4,10 @@ import { useState } from "react";
 import { addDays, dateOf } from "@/domain/dates";
 import { averageOn, chartOf, type Point, type Weighing, type WeightChart, weekChange } from "@/domain/weight";
 import { useI18n } from "@/i18n/client";
-import { fill, formatDate, plural } from "@/i18n/format";
-import type { Locale } from "@/i18n/locale";
+import { formatDate, plural } from "@/i18n/format";
 import { ChoiceTile } from "@/ui/choice-tile";
 import { Section } from "@/ui/section";
-import { changeText, kilos } from "./texts";
+import { changeText, chartText, kilos } from "./texts";
 
 const PERIODS = { month: 31, quarter: 92, year: 365 };
 type Period = keyof typeof PERIODS;
@@ -60,19 +59,15 @@ export function Course({ weighings, today }: CourseProps) {
 
 /**
  * Its lengths are percent and its letters stand beside it, so both keep their size on every screen. For screen
- * readers it is one sentence, and the list below has the numbers.
+ * readers it is a text, and the list below has the numbers.
  */
 function Chart({ chart, period, today }: { chart: WeightChart | null; period: Period; today: string }) {
-  const { t, locale } = useI18n();
+  const i18n = useI18n();
+  const { t, locale } = i18n;
   if (!chart) return <p className="text-muted">{t.weight.nothing}</p>;
-  const { dots, lines, ticks, days, count, lowest, highest, averages } = chart;
+  const { dots, lines, ticks, days } = chart;
   const isYear = period === "year";
-  const sentence = [
-    fill(plural(t.weight.chart, count, locale), {
-      from: longDate(addDays(today, 1 - PERIODS[period]), locale), to: longDate(today, locale), lowest: kilos(lowest, locale), highest: kilos(highest, locale),
-    }),
-    averages && fill(t.weight.chartLine, { first: kilos(averages.first, locale), last: kilos(averages.last, locale) }),
-  ];
+  const text = chartText(chart, addDays(today, 1 - PERIODS[period]), today, i18n);
   return (
     <div className="grid gap-3">
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-4 pt-2.5 text-sm text-muted">
@@ -82,7 +77,7 @@ function Chart({ chart, period, today }: { chart: WeightChart | null; period: Pe
             <span key={grams}>{grams / 1000}</span>
           ))}
         </div>
-        <svg role="img" aria-label={sentence.filter(Boolean).join(" ")} suppressHydrationWarning className="h-48 w-full overflow-visible">
+        <svg role="img" aria-label={text} suppressHydrationWarning className="h-48 w-full overflow-visible">
           {ticks.map((grams, i) => {
             const y = `${(i * 100) / (ticks.length - 1)}%`;
             return <line key={grams} x1="0" x2="100%" y1={y} y2={y} strokeWidth="2" className="stroke-ground" />;
@@ -119,9 +114,6 @@ function Chart({ chart, period, today }: { chart: WeightChart | null; period: Pe
 
 /** A line of one point starts and ends there, and its round ends make it a dot. */
 const pathOf = (line: Point[]) => `M${[line[0]!, ...line].map(({ x, y }) => `${x} ${y}`).join("L")}`;
-
-const longDate = (day: string, locale: Locale) =>
-  formatDate(dateOf(day), locale, { day: "numeric", month: "long", year: "numeric" });
 
 /** What the dots and the line are. */
 function Key({ hasLine }: { hasLine: boolean }) {

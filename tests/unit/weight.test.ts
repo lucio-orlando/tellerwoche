@@ -116,14 +116,20 @@ describe("the chart", () => {
   test("an average of a single day is a line of one point", () => {
     const { lines, averages } = chartOf(measured({ 0: 73, 1: 72, 2: 71, 20: 72 }), TODAY, 31)!;
     expect(lines).toEqual([[{ x: 98.39, y: 50 }]]);
-    expect(averages).toEqual({ first: 72_000, last: 72_000 });
+    expect(averages).toEqual({ first: { day: TODAY, average: 72_000 }, last: { day: TODAY, average: 72_000 } });
+  });
+
+  test("says on which days the first and the last average are, however far from both ends", () => {
+    const { averages } = chartOf(measured({ 22: 75, 23: 75.1, 24: 75.2, 25: 75.3 }), TODAY, 31)!;
+    expect(averages).toEqual({ first: { day: addDays(TODAY, -23), average: 75_200 }, last: { day: addDays(TODAY, -18), average: 75_100 } });
   });
 
   test("400 values: a year of them, all inside", () => {
     const all = measured(Object.fromEntries(Array.from({ length: 400 }, (_, i) => [i, 70 + (i % 9) / 10])));
     const { dots, lines, count, averages } = chartOf(all, TODAY, 365)!;
     expect([count, dots.length, lines.length, lines[0]!.length]).toEqual([365, 365, 1, 365]);
-    expect(averages!.last).toBeCloseTo(averageOn(all, TODAY).average!);
+    expect(averages!.first.day).toBe(addDays(TODAY, -364));
+    expect(averages!.last).toEqual({ day: TODAY, average: expect.closeTo(averageOn(all, TODAY).average!) });
     for (const { x, y } of [...dots, ...lines.flat()]) {
       expect(Math.min(x, y)).toBeGreaterThanOrEqual(0);
       expect(Math.max(x, y)).toBeLessThanOrEqual(100);

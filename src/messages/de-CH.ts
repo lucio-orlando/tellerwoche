@@ -433,7 +433,11 @@ export const deCH = {
     nothing: "In diesem Zeitraum gibt es keine Messungen.",
     /** The chart in words, for screen readers. */
     chart: { one: "{count} Messung vom {from} bis {to}, {lowest} kg.", other: "{count} Messungen vom {from} bis {to}, zwischen {lowest} und {highest} kg." },
-    chartLine: "Der 7-Tage-Durchschnitt liegt am Anfang bei {first} kg und am Ende bei {last} kg.",
+    /** For more than one. */
+    chartSame: "{count} Messungen vom {from} bis {to}, immer {lowest} kg.",
+    chartLine: "Der 7-Tage-Durchschnitt liegt am {from} bei {first} kg und am {to} bei {last} kg.",
+    chartPoint: "Einen 7-Tage-Durchschnitt gibt es nur am {day}: {average} kg.",
+    chartNoLine: "Einen 7-Tage-Durchschnitt gibt es in diesem Zeitraum nicht.",
     entries: "Einträge",
     entry: "{weight} kg",
     /** After an entry, for screen readers. */
@@ -1203,12 +1207,12 @@ export const deCH = {
     takeOverNothing: "Wähle mindestens eine Mahlzeit.",
     stockChanged: "Inzwischen hat sich etwas geändert. Jetzt gilt: {stock}. Stimmt deine Angabe trotzdem, tipp nochmals auf «{button}».",
     trackingChanged: "Jemand hat inzwischen umgestellt, was hier gezählt wird. Schau nochmals hin.",
+    /** On a page from yesterday, for a weight of today. */
+    newDay: "Es hat ein neuer Tag begonnen, darum ist noch nichts gespeichert. Schau, ob das Datum stimmt, und speichere nochmals.",
     invalidOwnWeight: "Eine Zahl von 20 bis 400 mit höchstens einer Stelle nach dem Punkt, zum Beispiel 72.4.",
     undoneAlready: "Das hat sich inzwischen geändert. Hier ist der neue Stand.",
   },
 };
-    /** On a page from yesterday, for a weight of today. */
-    newDay: "Es hat ein neuer Tag begonnen, darum ist noch nichts gespeichert. Schau, ob das Datum stimmt, und speichere nochmals.",
 
 export type Messages = typeof deCH;
 export type SuccessCode = keyof Messages["success"];

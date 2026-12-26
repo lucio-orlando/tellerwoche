@@ -61,6 +61,8 @@ const toStep = (weight: number) => Math.round(weight / WEIGHT_STEP) * WEIGHT_STE
 /** In percent of the width and height, from the upper left corner. */
 export type Point = { x: number; y: number };
 
+type DayAverage = { day: string; average: number };
+
 export type WeightChart = {
   dots: Point[];
   /** The averages. Where one is missing, a line ends, and the next one starts after that. */
@@ -72,22 +74,23 @@ export type WeightChart = {
   count: number;
   lowest: number;
   highest: number;
-  /** At both ends of the period, as far as there are any. */
-  averages: { first: number; last: number } | null;
+  /** The first and the last in the period, which can be far from its ends. Null if there is none. */
+  averages: { first: DayAverage; last: DayAverage } | null;
 };
 
 /** The last `length` days up to today. Null if nothing was measured in them. */
 export function chartOf(weighings: Weighing[], today: string, length: number): WeightChart | null {
   const weightOn = new Map(weighings.map(({ day, weight }) => [day, weight]));
   // The first days of the line need those before the period.
-  const all = daysOf(addDays(today, 2 - length - DAYS_OF_AVERAGE), today).map((day) => weightOn.get(day));
+  const allDays = daysOf(addDays(today, 2 - length - DAYS_OF_AVERAGE), today);
+  const all = allDays.map((day) => weightOn.get(day));
   const measured = all.slice(DAYS_OF_AVERAGE - 1);
   const averages = measured.map((_, i) => averageOf(all.slice(i, i + DAYS_OF_AVERAGE).filter((weight) => weight !== undefined)).average);
 
   const weights = measured.filter((weight) => weight !== undefined);
   if (weights.length === 0) return null;
-  const known = averages.filter((average) => average !== null);
-  const ticks = ticksFor([...weights, ...known]);
+  const known = averages.flatMap((average, i) => (average === null ? [] : { day: allDays[i + DAYS_OF_AVERAGE - 1]!, average }));
+  const ticks = ticksFor([...weights, ...known.map(({ average }) => average)]);
   const [top, bottom] = [ticks[0]!, ticks.at(-1)!];
   const at = (index: number, weight: number): Point => ({
     x: percent((index + 0.5) / length),
