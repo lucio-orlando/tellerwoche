@@ -96,8 +96,8 @@ export function useDetails(foodId: string) {
   return { details, isFailed: isFailed && !details, retry };
 }
 
-/** When the newest page was read that has been on the screen. */
-let newest = "";
+/** When the page was read that was last on the screen. */
+let lastRead = "";
 /** Longer than a page takes to come. */
 const JUST_NOW_MS = 10_000;
 
@@ -109,8 +109,9 @@ export function useLatestStock(readAt: string) {
   const router = useRouter();
   const { boughtAt } = useStock();
   useEffect(() => {
-    if (readAt <= newest) router.refresh();
-    else newest = readAt;
+    if (readAt <= lastRead) router.refresh();
+    // Also of an older page: if the clock of the server goes back, no page would ever be new enough.
+    lastRead = readAt;
   }, [readAt, router]);
   useEffect(() => {
     if (Date.now() - boughtAt < JUST_NOW_MS) router.refresh();

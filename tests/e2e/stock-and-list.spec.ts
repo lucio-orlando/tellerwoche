@@ -193,3 +193,20 @@ test("signing out asks about an amount as well, until its answer is there", asyn
   await signOut.click();
   await expect(page).toHaveURL("/login");
 });
+
+test("a clock that goes back on the server does not keep the page loading", async ({ page }) => {
+  let pages = 0;
+  await go(page, "stock");
+  await page.route(/\/vorrat(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/("readAt\\?":\\?")[^"\\]+/g, (_, name) => `${name}2020-01-01T00:00:${String(10 + pages).padStart(2, "0")}.000Z`);
+    pages += 1;
+    await route.fulfill({ response, body });
+  });
+  await go(page, "shopping");
+  await go(page, "stock");
+  await expect.poll(() => pages).toBeGreaterThan(0);
+  await page.waitForTimeout(1500);
+  expect(pages).toBeLessThanOrEqual(3);
+  await expect(row(page, "Milch")).toBeVisible();
+});
