@@ -1,0 +1,185 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { db } from "@/db/client";
+import { foodPref } from "@/db/schema/foods";
+import { addDays, timeInZurich } from "@/domain/dates";
+import type { MemberCtx } from "@/server/ctx";
+import { createFood, lockFoods, savePortion, updateFoodPrefs } from "@/server/foods";
+import { setMealStatus } from "@/server/meal-status";
+import { removePerson, saveGoals } from "@/server/people";
+import { deleteMeal, saveMeal } from "@/server/plan";
+import {
+  archiveRecipe, fillUntouchedLines, findUntouchedLines, getRecipe, removeIngredient, saveIngredient, saveRecipe,
+} from "@/server/recipes";
+import { changeRange, createList } from "@/server/shopping";
+import { recordChange, setTracking, voidChange } from "@/server/stock";
+import { emptyDatabase, setupAdmin, startDatabase } from "./auth-helpers";
+import { activeList, expectRight, itemsOn, setItem } from "./list-helpers";
+import { grams, line, newDish, newPerson, plan } from "./plan-helpers";
+
+vi.mock("next/headers", () => import("./next-headers"));
+
+// Everything that the shopping list is calculated from, and every way to change it.
+
+const TODAY = "2026-12-30";
+const day = (days: number) => addDays(TODAY, days);
+
+let database: Awaited<ReturnType<typeof startDatabase>>;
+let home: MemberCtx;
+let mia: string;
+let rice: string;
+let milk: string;
+let onion: string;
+let dish: string;
+let dinner: string;
+let snack: string;
+
+beforeAll(async () => {
+  database = await startDatabase();
+});
+afterAll(() => database.stop());
+beforeEach(async () => {
+  await emptyDatabase();
+  vi.useFakeTimers({ toFake: ["Date"], now: timeInZurich(TODAY, "12:00") });
+  home = await setupAdmin();
+  mia = await newPerson(home, "Mia");
+  const per100g = { kcal: 350, protein: 7, fat: 1, carbs: 78 };
+  rice = await createFood(home, { name: "Reis", section: "vorrat", per100g });
+  milk = await createFood(home, { name: "Milch", section: "milch_eier", per100g });
+  onion = await createFood(home, { name: "Zwiebel", section: "gemuese_fruechte", per100g });
+  await savePortion(home, onion, "stueck", 100);
+  dish = await newDish(home, [
+    grams(500, rice),
+    line("2 Zwiebeln", { quantity: { min: 2, max: 2 }, foodId: onion }),
+    line("etwas Rätselhaftes", { status: "unresolved" }),
+  ]);
+  dinner = await plan(home, { date: day(1), recipeId: dish, eaters: [home.personId, mia] });
+  snack = await saveMeal(home, {
+    type: "food", date: day(2), slot: "snack", foodId: rice, gramsByPerson: { [home.personId]: 50, [mia]: 70 },
+  });
+  return () => void vi.useRealTimers();
+});
+
+const start = () => createList(home, { endDate: day(4), carryOver: true });
+const ingredient = async (index: number) => (await getRecipe(home, dish)).ingredients[index]!;
+const check = (amount: number) => recordChange(home, { reason: "check", foodId: rice, grams: amount });
+const itemOf = async (foodId: string) => (await itemsOn((await activeList(home))!.id)).find((item) => item.foodId === foodId)!;
+
+const PLACES: Record<string, { before?: () => Promise<unknown>; change: (before: unknown) => Promise<unknown> }> = {
+  "planning a meal": { change: () => plan(home, { date: day(3), recipeId: dish, eaters: [mia] }) },
+  "changing a meal": {
+    change: () => plan(home, { id: dinner, version: 1, date: day(1), recipeId: dish, eaters: [home.personId, mia], servingsToCook: 4 }),
+  },
+  "deleting a meal": { change: () => deleteMeal(home, dinner, { withLeftovers: false }) },
+  "marking a meal as cooked": { change: () => setMealStatus(home, dinner, "cooked") },
+  "skipping a meal": { change: () => setMealStatus(home, dinner, "skipped") },
+  "planning a meal again": { before: () => setMealStatus(home, dinner, "cooked"), change: () => setMealStatus(home, dinner, "planned") },
+  "planning a meal again whose recipe has another food by now": {
+    before: async () => {
+      await setMealStatus(home, dinner, "cooked");
+      await saveIngredient(home, dish, { ...(await ingredient(0)), foodId: milk });
+    },
+    change: () => setMealStatus(home, dinner, "planned"),
+  },
+  "the servings of a recipe": { change: async () => saveRecipe(home, { ...(await getRecipe(home, dish)), servings: 4 }) },
+  "taking the servings of a recipe out": { change: async () => saveRecipe(home, { ...(await getRecipe(home, dish)), servings: null }) },
+  "the food of a line": { change: async () => saveIngredient(home, dish, { ...(await ingredient(0)), foodId: milk }) },
+  "the amount of a line": {
+    change: async () => saveIngredient(home, dish, { ...(await ingredient(0)), quantity: { min: 5, max: 5 } }),
+  },
+  "ignoring a line": { change: async () => saveIngredient(home, dish, { ...(await ingredient(2)), status: "ignored" }) },
+  "the weight in a line": { change: async () => saveIngredient(home, dish, { ...(await ingredient(1)), grams: 300 }) },
+  "a new line": {
+    change: () => saveIngredient(home, dish, { originalLine: "1 l Milch", quantity: null, unit: null, foodId: milk, status: "ok" }),
+  },
+  "removing a line": { change: async () => removeIngredient(home, dish, await ingredient(0)) },
+  "reading a line again": {
+    change: async () => {
+      const [[id, open]] = [...(await findUntouchedLines(home, dish))] as [[string, ReturnType<typeof line>]];
+      await fillUntouchedLines(home, dish, new Map([[id, { ...open, ...grams(30, rice), originalLine: open.originalLine }]]));
+    },
+  },
+  "the weight of a food": { change: () => savePortion(home, onion, "stueck", 150) },
+  "the name of a food": { change: () => updateFoodPrefs(home, rice, { displayName: "Basmati" }) },
+  "the section of a food": { change: () => updateFoodPrefs(home, rice, { section: "sonstiges" }) },
+  "making a food regular": {
+    before: () => recordChange(home, { reason: "check", foodId: milk, state: "low" }),
+    change: () => updateFoodPrefs(home, milk, { regular: true }),
+  },
+  "switching the tracking": { change: () => setTracking(home, rice, "simple") },
+  "checking the stock": { change: () => check(300) },
+  "buying without the list": { change: () => recordChange(home, { reason: "bought", foodId: rice, grams: 100 }) },
+  "scanning a package": { change: () => recordChange(home, { reason: "scan", foodId: rice, grams: 100 }) },
+  "undoing a change of the stock": { before: () => check(300), change: (id) => voidChange(home, id as string) },
+  "the last day of the list": { change: () => changeRange(home, { endDate: day(1) }) },
+  "ticking an item": { change: async () => setItem(home, (await itemOf(rice)).id, "bought") },
+  "unticking an item": {
+    before: async () => setItem(home, (await itemOf(rice)).id, "bought"),
+    change: async () => setItem(home, (await itemOf(rice)).id, "needed"),
+  },
+  "removing a person who has a single food": { change: () => removePerson(home, mia) },
+};
+
+const stored = async () => (await itemsOn((await activeList(home))!.id)).map(({ createdAt: _at, ...item }) => item);
+
+describe("the active list follows", () => {
+  test.each(Object.entries(PLACES))("%s", async (_name, { before, change }) => {
+    await start();
+    const made = await before?.();
+    await expectRight(home, "before");
+    const items = await stored();
+    await change(made);
+    expect(await stored(), "the change matters").not.toEqual(items);
+    await expectRight(home, "after");
+  });
+});
+
+test("the list stays the same for what it does not depend on", async () => {
+  await start();
+  const items = await stored();
+  await newDish(home, [grams(500, milk)]);
+  await archiveRecipe(home, dish);
+  await saveGoals(home, mia, { kcal: 1000, protein: null, fat: null, carbs: null });
+  const sourceMealId = await plan(home, { date: day(1), recipeId: await newDish(home, []), eaters: [mia], servingsToCook: 2 });
+  await saveMeal(home, { type: "leftover", date: day(2), slot: "snack", sourceMealId, shares: { [mia]: 5000 } });
+  await saveMeal(home, { type: "note", date: day(1), slot: "snack", text: "Pizzeria", eaters: [mia] });
+  expect(await stored()).toEqual(items);
+  await expectRight(home);
+});
+
+describe("whoever forgets the list is found", () => {
+  test("a change of the stock without it fails", async () => {
+    await expect(db.transaction((tx) => lockFoods(tx, home, [rice]))).rejects.toThrow(/changeList/);
+    expect(await db.select().from(foodPref).where(eq(foodPref.foodId, rice))).toEqual([]);
+  });
+
+  /** Functions that write to one of the tables below without `changeList`, and why the list stays right. */
+  const HARMLESS: Record<string, string> = {
+    "foods.ts createFood": "nobody can have planned a new food",
+    "recipes.ts createRecipe": "nobody can have planned a new recipe",
+    "recipes.ts setArchived": "planned meals keep an archived recipe",
+    "meal-settling.ts settle": "a meal that is over counts as eaten before it is settled",
+    "stock.ts getStock": "only reads",
+    "foods.ts confirmFoodName": "only new recipes use it",
+  };
+  const TABLES = "plannedMeal|recipe|recipeIngredient|food|foodPref|foodPortion|stockChange";
+
+  test("every function that opens a transaction in a file that writes meals, recipes, foods or stock", async () => {
+    const folder = "src/server";
+    const files = (await readdir(folder, { recursive: true })).filter((name) => name.endsWith(".ts"));
+    const found: string[] = [];
+    for (const name of files) {
+      const text = await readFile(join(folder, name), "utf8");
+      if (!new RegExp(`\\.(insert|update|delete)\\((${TABLES})\\)|insert into \\$\\{(${TABLES})\\}`).test(text)) continue;
+      // Declarations start at the beginning of a line.
+      for (const part of text.split(/^(?=export |async |function |const |type |class |\/\*\*)/m)) {
+        const own = /\bdb\.transaction\(|\bdb\s*\.(insert|update|delete)\(|: Executor = db[^]*\.(insert|update|delete)\(/.test(part);
+        const called = /(?:function|const) (\w+)/.exec(part)?.[1];
+        if (own && !part.includes("changeList(")) found.push(`${name} ${called}`);
+      }
+    }
+    expect(found.sort()).toEqual(Object.keys(HARMLESS).sort());
+  });
+});
