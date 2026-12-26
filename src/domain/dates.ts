@@ -77,6 +77,9 @@ export function daysOf(first: string, last: string): string[] {
   return Array.from({ length: count }, (_, i) => dayAt(start + i * DAY_MS));
 }
 
+/** Noon, so that it is this day in Zurich and wherever it is read. */
+export const dateOf = (day: string): Date => new Date(`${day}T12:00:00Z`);
+
 function startOf(date: string): number {
   const time = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(`${date}T00:00:00Z`) : Number.NaN;
   // Date.parse may read 30 February as 2 March.

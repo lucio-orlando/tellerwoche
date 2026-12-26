@@ -179,6 +179,12 @@
   @container sheet (min-height: 28rem) {
     @slot;
   }
+  /* A short sheet has no height of its own to ask for, so that of the screen has to do. */
+  @media (min-height: 44rem) {
+    [data-short] & {
+      @slot;
+    }
+  }
 }
 
 @utility pt-safe-* {

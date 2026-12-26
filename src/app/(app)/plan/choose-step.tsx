@@ -15,7 +15,7 @@ import { servingsOf } from "@/domain/dividing";
 import { known, portions } from "./texts";
 import { useChoices } from "./use-choices";
 import { dayName, type Person } from "./week-data";
-import { SlotField } from "./when-field";
+import { SlotField } from "./slot-field";
 
 type ChooseStepProps = {
   title: string;

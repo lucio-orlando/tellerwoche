@@ -2,11 +2,12 @@
 
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import type { MealStatus } from "@/domain/meal";
+import { isPlannable, type MealStatus } from "@/domain/meal";
 import { leftoverAvailable } from "@/domain/portions";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { Button } from "@/ui/button";
+import { DayField } from "@/ui/day-field";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import { SheetBody, SheetFooter, SheetHeader, useSheetLock } from "@/ui/sheet";
@@ -15,9 +16,9 @@ import { factsOf, inputOf, isSamePlan, type Plan, planOf, presentPlan, type Save
 import { LeaveLink, Remove, StatusField } from "./meal-actions";
 import { PlanFields, TextButton } from "./plan-fields";
 import type { Done } from "./planner";
+import { SlotField } from "./slot-field";
 import { eatersText, occasionsText, portions, whenText } from "./texts";
 import { dayName, type Meal, type MealOf, type Person, type WeekData } from "./week-data";
-import { DayField, SlotField } from "./when-field";
 
 type EditStepProps = {
   week: WeekData;
@@ -147,7 +148,12 @@ export function EditStep({
           )}
           {isWhenOpen && (
             <div className="grid gap-3">
-              <DayField when={when} today={today} onChange={unlessBusy(onWhen)} />
+              <DayField
+                date={when.date}
+                today={today}
+                isPossible={(date) => isPlannable(date, today)}
+                onChange={unlessBusy((date) => onWhen({ ...when, date }))}
+              />
               <SlotField when={when} onChange={unlessBusy(onWhen)} />
             </div>
           )}

@@ -1,4 +1,4 @@
-import { addDays, mondayOf, weekNumberOf } from "@/domain/dates";
+import { addDays, dateOf, mondayOf, weekNumberOf } from "@/domain/dates";
 import type { Total } from "@/domain/nutrition";
 import type { I18n } from "@/i18n/client";
 import { fill, formatDate, formatDays } from "@/i18n/format";
@@ -6,7 +6,7 @@ import type { MemberCtx } from "@/server/ctx";
 import { hasRecipes } from "@/server/meal-choices";
 import { type DayTotal, getWeek } from "@/server/plan";
 import type { MealView } from "@/server/planned-meals";
-import { dateOf, dayName, type PersonTotal, type WeekData } from "./week-data";
+import { dayName, type PersonTotal, type WeekData } from "./week-data";
 
 export async function loadWeek(ctx: MemberCtx, day: string, today: string, i18n: I18n): Promise<WeekData> {
   const { locale } = i18n;

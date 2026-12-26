@@ -1,3 +1,4 @@
+import { dateOf } from "@/domain/dates";
 import type { I18n } from "@/i18n/client";
 import { formatDate } from "@/i18n/format";
 import type { Goals } from "@/server/people";
@@ -29,6 +30,4 @@ export type WeekData = {
 /** A day on which everything was skipped is an empty one. */
 export const isPlanned = ({ meals }: Pick<Day, "meals">) => meals.some(({ status }) => status !== "skipped");
 
-/** Noon, so that it is this day in Zurich and wherever it is read. */
-export const dateOf = (day: string): Date => new Date(`${day}T12:00:00Z`);
 export const dayName = (day: string, { locale }: Pick<I18n, "locale">) => formatDate(dateOf(day), locale, { weekday: "long" });

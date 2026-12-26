@@ -10,7 +10,13 @@ import { overlayClass } from "./dialog-styles";
 import { IconButton } from "./icon-button";
 import { useReturnFocus } from "./use-return-focus";
 
-type SheetProps = { open: boolean; onClose: () => void; children: ReactNode };
+type SheetProps = {
+  open: boolean;
+  onClose: () => void;
+  /** Only as high as what is in it, for a few things within reach of the thumb. */
+  isShort?: boolean;
+  children: ReactNode;
+};
 
 type Inside = {
   isLocked: RefObject<boolean>;
@@ -18,6 +24,10 @@ type Inside = {
   question: RefObject<(() => void) | null>;
 };
 const InsideContext = createContext<Inside | null>(null);
+
+const HIGH =
+  "@container-size/sheet h-[calc(100dvh-var(--keyboard,0px)-max(0.75rem,env(safe-area-inset-top)))] wide:h-[min(46rem,calc(100dvh-3rem))]";
+const SHORT = "@container flex max-h-[calc(100dvh-var(--keyboard,0px)-max(3rem,env(safe-area-inset-top)))] wide:h-fit";
 
 /**
  * For work that takes more than one answer. Nearly the whole screen on a phone, where it stays above the
@@ -28,7 +38,7 @@ const InsideContext = createContext<Inside | null>(null);
  * history. So links inside need `replace`: they take the place of that entry, and going back leads to the page
  * again. Only one sheet can be open at a time.
  */
-export function Sheet({ open, onClose, children }: SheetProps) {
+export function Sheet({ open, onClose, isShort, children }: SheetProps) {
   const returnFocus = useReturnFocus(open);
   const isLocked = useRef(false);
   const question = useRef<(() => void) | null>(null);
@@ -51,10 +61,11 @@ export function Sheet({ open, onClose, children }: SheetProps) {
             (event.currentTarget as HTMLElement).focus();
           }}
           onCloseAutoFocus={returnFocus}
-          className="@container-size/sheet fixed inset-x-0 bottom-(--keyboard,0px) mx-auto h-[calc(100dvh-var(--keyboard,0px)-max(0.75rem,env(safe-area-inset-top)))] animate-rise overflow-hidden rounded-t-card bg-surface outline-none wide:inset-y-0 wide:my-auto wide:h-[min(46rem,calc(100dvh-3rem))] wide:max-w-lg wide:rounded-card"
+          data-short={isShort || undefined}
+          className={`fixed inset-x-0 bottom-(--keyboard,0px) mx-auto animate-rise overflow-hidden rounded-t-card bg-surface outline-none wide:inset-y-0 wide:my-auto wide:max-w-lg wide:rounded-card ${isShort ? SHORT : HIGH}`}
         >
           {/* With large text or on a low screen, header and footer would leave no room. Then all of it scrolls. */}
-          <div className="h-full overflow-y-auto overscroll-contain sheet-high:flex sheet-high:flex-col sheet-high:overflow-hidden">
+          <div className="h-full w-full overflow-y-auto overscroll-contain sheet-high:flex sheet-high:flex-col sheet-high:overflow-hidden">
             <InsideContext value={inside}>{children}</InsideContext>
           </div>
         </Radix.Content>

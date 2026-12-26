@@ -1,10 +1,10 @@
-import { mondayOf } from "@/domain/dates";
+import { dateOf, mondayOf } from "@/domain/dates";
 import { roundPortion } from "@/domain/dividing";
 import type { MealStatus } from "@/domain/meal";
 import type { I18n } from "@/i18n/client";
 import { fill, formatDate, formatList, formatNumber, plural } from "@/i18n/format";
 import type { When } from "./draft";
-import { dateOf, dayName, type Meal, type Person } from "./week-data";
+import { dayName, type Meal, type Person } from "./week-data";
 
 // How the week puts numbers and people into words, wherever they appear.
 
