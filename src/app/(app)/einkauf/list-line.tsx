@@ -54,7 +54,7 @@ export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, o
             {whatFor ? <ForMeals {...whatFor} /> : note && <span className="block text-sm text-muted">{note}</span>}
             {!isSettled && asPlaced.atHome && mayBeThere(asPlaced.atHome) && (
               <span className="flex items-center gap-1 text-sm text-muted">
-                <CircleHelp className="size-4 shrink-0" aria-hidden="true" />
+                <CircleHelp className="size-4 shrink-0 @max-[15rem]:hidden" aria-hidden="true" />
                 {t.shopping.doubt}
               </span>
             )}
