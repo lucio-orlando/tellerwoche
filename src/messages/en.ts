@@ -947,7 +947,7 @@ export const en: Messages = {
     dayTooFar: "That’s too far away to plan. One year at most.",
     takeOverChanged: "Something has changed in the meantime. Look at the new version, then copy the meals.",
     takeOverUnconfirmed: "There was no confirmation. Everything may be copied already. Tap it again, nothing will be planned twice.",
-    takeOverTooMany: "150 meals at most at a time. Leave some out.",
+    takeOverTooMany: "{count} meals at most at a time. Leave some out.",
     takeOverNothing: "Choose at least one meal.",
     stockChanged: "Something has changed in the meantime. Now it is: {stock}. If your entry is still right, tap “{button}” again.",
     trackingChanged: "Somebody has switched what is counted here. Have another look.",

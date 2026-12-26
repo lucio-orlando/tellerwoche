@@ -107,7 +107,7 @@ function TakeOver({ week: { monday, today }, onDone }: Pick<TakeOverSheetProps, 
       </SheetBody>
       {result !== null && result !== "failed" && (
         <SheetFooter>
-          {error && !isBusy && <FormMessage tone="error">{t.errors[error]}</FormMessage>}
+          {error && !isBusy && <FormMessage tone="error">{fill(t.errors[error], { count: MAX_TAKEN })}</FormMessage>}
           <PendingButton pending={isBusy || !earlier} onClick={() => void submit()}>
             {isBusy ? t.takeOver.pending : chosen.size > 0 ? plural(t.takeOver.submit, chosen.size, locale) : t.takeOver.submitNone}
           </PendingButton>

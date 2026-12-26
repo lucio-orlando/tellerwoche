@@ -987,7 +987,7 @@ export const deCH = {
     dayTooFar: "So weit weg lässt sich nichts planen. Höchstens ein Jahr.",
     takeOverChanged: "Inzwischen hat sich etwas geändert. Schau dir den neuen Stand an und übernimm die Mahlzeiten dann.",
     takeOverUnconfirmed: "Es kam keine Bestätigung. Vielleicht ist schon alles übernommen. Tipp nochmals darauf, doppelt geplant wird nichts.",
-    takeOverTooMany: "Höchstens 150 Mahlzeiten auf einmal. Nimm ein paar weg.",
+    takeOverTooMany: "Höchstens {count} Mahlzeiten auf einmal. Nimm ein paar weg.",
     takeOverNothing: "Wähle mindestens eine Mahlzeit.",
     stockChanged: "Inzwischen hat sich etwas geändert. Jetzt gilt: {stock}. Stimmt deine Angabe trotzdem, tipp nochmals auf «{button}».",
     trackingChanged: "Jemand hat inzwischen umgestellt, was hier gezählt wird. Schau nochmals hin.",
