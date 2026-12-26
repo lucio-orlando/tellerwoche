@@ -1,4 +1,5 @@
 import type { LinkAnswer, Refusal, WithStock } from "@/app/api/scan/handle";
+import type { ScansAnswer } from "@/app/api/scan/now/route";
 import type { PantryDetails } from "@/server/pantry";
 import type { Booked, LinkInput, ScanAnswer } from "@/server/products";
 import type { ListEffect } from "@/server/purchases";
@@ -10,14 +11,16 @@ type WithBooked<A> = Exclude<A, Booked> | (Booked & WithStock);
 
 export type ScanResult = WithBooked<ScanAnswer> | Failed;
 export type LinkResult = WithBooked<LinkAnswer> | Failed;
-export type TakeBackResult = Partial<WithStock> | Failed;
+export type TakeBackResult = Partial<WithStock & Pick<ScansAnswer, "openFoods">> | Failed;
+export type CheckResult = ScansAnswer | Failed;
 export type Link = Omit<LinkInput, "opId">;
 
 export type ScanServer = {
   scan: (opId: string, code: string) => Promise<ScanResult>;
   link: (opId: string, link: Link) => Promise<LinkResult>;
-  /** With the ID of a food, the answer brings its stock. */
+  /** With the ID of a food, the answer brings its stock, and whether it is open on the list. */
   takeBack: (opId: string, foodId: string | null) => Promise<TakeBackResult>;
+  check: (opIds: string[], foodIds: string[]) => Promise<CheckResult>;
 };
 
 /** What has to be said before the package can be booked. */
@@ -48,8 +51,10 @@ export type ScanEntry = {
   code: string | null;
   missing: Missing | null;
   booked: Booked | null;
-  /** At least once, an item of the list was ticked by it. It is open again after taking back. */
-  hasTicked: boolean;
+  /** At least one of its packages had to do with an item of the list. */
+  wasOnList: boolean;
+  /** An item of its food is open on the list, as far as the server has said. */
+  isOnList: boolean;
   packages: readonly Package[];
   /** From when on the same question makes sense again. Null if that takes too long to wait for. */
   askAgain: { at: number; isByItself: boolean } | null;
@@ -113,6 +118,8 @@ export function createScanStore(server: ScanServer) {
   /** What is known about codes since the last scan was sent, whose answer may not know of it yet. */
   const justLearned = new Map<string, Learned>();
   let isSending = false;
+  let isChecking = false;
+  let hasToCheckAgain = false;
 
   const set = (next: readonly ScanEntry[]) => {
     entries = next;
@@ -205,11 +212,13 @@ export function createScanStore(server: ScanServer) {
     updatePackage(
       opId,
       { isBooked: true, list: booked.list, doing: null, failure: null, isUnsure: false, isUnwanted: false },
-      { booked, missing: null, askAgain: null, hasTicked: entry.hasTicked || booked.list === "ticked" },
+      { booked, missing: null, askAgain: null, wasOnList: entry.wasOnList || booked.list !== "none" },
     );
     tellStock(stock);
     if (one.isUnwanted) void sendBack(opId);
     learn(entry.code!, "booked");
+    // What an earlier line says about the list may not be true any more.
+    if (entries.some(({ isOnList, booked: earlier }) => isOnList && earlier?.food.id === booked.food.id)) void check();
   }
 
   function fail(opId: string, doing: Doing, error: ScanError) {
@@ -249,10 +258,48 @@ export function createScanStore(server: ScanServer) {
       const answer = await server.takeBack(opId, found.entry.booked?.food.id ?? null);
       // Not found, somebody else was faster.
       if ("error" in answer && answer.error !== "notFound") return fail(opId, "takingBack", answer.error);
+      // A question under way can have been answered before.
+      if (isChecking) hasToCheckAgain = true;
+      const foodId = locate(opId)?.entry.booked?.food.id;
+      if ("openFoods" in answer && foodId) learnList(foodId, answer.openFoods!);
       drop(opId);
       if ("stock" in answer) tellStock(answer.stock);
     } catch {
       fail(opId, "takingBack", "unconfirmed");
+    }
+  }
+
+  const learnList = (foodId: string, openFoods: string[]) =>
+    set(entries.map((entry) => (entry.booked?.food.id === foodId ? withList(entry, openFoods) : entry)));
+
+  /**
+   * Packages can be taken back on the list and in the stock as well, by anybody. Once one is, it never counts again,
+   * so an answer can be late but not wrong. Without an answer, the lines stay as they are.
+   */
+  async function check() {
+    if (isChecking) return void (hasToCheckAgain = true);
+    isChecking = true;
+    try {
+      do {
+        hasToCheckAgain = false;
+        const booked = entries.filter((entry) => entry.booked);
+        if (booked.length === 0) return;
+        const opIds = booked.flatMap(({ packages }) => packages.filter((one) => one.isBooked && !one.doing).map((one) => one.opId));
+        const foodIds = [...new Set(booked.map((entry) => entry.booked!.food.id))];
+        const answer = await server.check(opIds, foodIds);
+        if ("error" in answer) continue;
+        const isGone = ({ opId, doing }: Package) => !doing && opIds.includes(opId) && !answer.counting.includes(opId);
+        const openFoods = hasToCheckAgain ? null : answer.openFoods;
+        // All at once, so that a line is read out once.
+        set(entries.map((entry) => {
+          if (!entry.booked || !foodIds.includes(entry.booked.food.id)) return entry;
+          const left = { ...entry, packages: entry.packages.filter((one) => !isGone(one)) };
+          return openFoods ? withList(left, openFoods) : left;
+        }));
+        answer.stocks.forEach(tellStock);
+      } while (hasToCheckAgain);
+    } finally {
+      isChecking = false;
     }
   }
 
@@ -319,6 +366,7 @@ export function createScanStore(server: ScanServer) {
       const entry = find(id);
       if (entry) retry(entry);
     },
+    check,
     /** Everything that got no answer or came under the wrong person, once there is a connection or the person is back. */
     retryLost: () => {
       const packages = entries.toReversed().flatMap((entry) => entry.packages);
@@ -351,11 +399,13 @@ export function createScanStore(server: ScanServer) {
   };
 }
 
+const withList = (entry: ScanEntry, openFoods: string[]): ScanEntry => ({ ...entry, isOnList: openFoods.includes(entry.booked!.food.id) });
+
 const newPackage = (): Package => ({
   opId: crypto.randomUUID(), isBooked: false, list: "none", doing: null, failure: null, isUnsure: false, isUnwanted: false,
 });
 
 const newEntry = (code: string | null, one?: Package): ScanEntry => ({
-  id: one?.opId ?? crypto.randomUUID(), at: Date.now(), code, missing: null, booked: null, hasTicked: false,
+  id: one?.opId ?? crypto.randomUUID(), at: Date.now(), code, missing: null, booked: null, wasOnList: false, isOnList: false,
   packages: one ? [one] : [], askAgain: null, hasAskedByItself: false,
 });

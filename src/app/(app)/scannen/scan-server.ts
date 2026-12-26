@@ -18,6 +18,7 @@ export function scanServerFor(personId: string): ScanServer {
   return {
     scan: (opId, barcode) => ask("POST", "", { opId, barcode }),
     link: (opId, link) => ask("PUT", `/${opId}`, link),
+    check: (opIds, foodIds) => ask("POST", "/now", { opIds, foodIds }),
     takeBack: (opId, foodId) => ask("DELETE", `/${opId}${foodId ? `?food=${foodId}` : ""}`),
   };
 }

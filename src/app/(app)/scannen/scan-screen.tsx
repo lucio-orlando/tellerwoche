@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { type FocusEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import { Scanner } from "@/client/scanner/scanner";
+import { useComingBack } from "@/client/use-fresh-page";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { Button } from "@/ui/button";
 import { ProductCredit } from "@/ui/product-credit";
+import { useStock } from "../vorrat/stock-provider";
 import { LinkSheet } from "./link-sheet";
 import { ScanLine, lineId } from "./scan-line";
 import { useScans } from "./scan-provider";
@@ -27,6 +29,10 @@ export function ScanScreen() {
   const keepFocus = useKeptFocus(entries, assigned !== null);
   const cameInAt = useRef(-MOVING_MS);
   useEffect(() => store.tidy(), [store]);
+  const { boughtAt } = useStock();
+  // Whoever has undone something and comes here faster than that is saved needs the answer from after it.
+  useEffect(() => void store.check(), [store, boughtAt]);
+  useComingBack(store.check);
 
   const ignoreMistaps = (event: MouseEvent) => {
     // A key has no finger that could be too late.

@@ -7,8 +7,8 @@ import { member } from "./app";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { itemNamed, planShopping, startList } from "./shopping";
-import { addProduct, codeOf, scanPage, UNKNOWN } from "./scan-page";
-import { API, line, posts, saved } from "./shopping-page";
+import { addProduct, codeOf, scanPage, scansOf, UNKNOWN } from "./scan-page";
+import { API, details, line, posts, saved, sheet } from "./shopping-page";
 import { foodNamed } from "./swiss-week";
 
 test.describe.configure({ timeout: 60_000 });
@@ -139,6 +139,89 @@ test.describe("a scan", () => {
     await expect(row(page, "Kürbis").getByText("800 g")).toHaveCount(0, SOON);
     await go(page, "shopping");
     await expect(line(page, "Kürbis")).not.toBeChecked();
+  });
+});
+
+test.describe("a package that is undone somewhere else", () => {
+  const NAME = "Kürbis am Stück";
+  const pumpkin = async () => Math.round((await getStock(kitchen.ctx, [await foodNamed("Kürbis")])).values().next().value!.grams);
+  const openScreen = async (page: Page) => {
+    await page.getByRole("link", { name: t.scan.title, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: t.scan.title })).toBeVisible();
+  };
+  /** Scans a pumpkin, which ticks the list. */
+  const scanOne = async (page: Page) => {
+    await openScreen(page);
+    await scanPage(page, t).type(codeOf(0));
+    await expect(scanPage(page, t).line(NAME)).toContainText(`800 g, ${t.scan.effects.ticked}`);
+  };
+  const reopened = `${t.scan.takenBack}, ${t.scan.reopened}`;
+  test.beforeEach(() => addProduct(kitchen.ctx, codeOf(0), NAME, "Kürbis", 800));
+
+  test("on the list is taken back on the scan screen, also if that is opened before the answer", async ({ page }) => {
+    await go(page, "shopping");
+    await scanOne(page);
+    await go(page, "shopping");
+    await expect(line(page, "Kürbis")).toBeChecked();
+    await page.route(API, posts(slowly));
+    await line(page, "Kürbis").click();
+    await openScreen(page);
+    const scanned = scanPage(page, t).line(NAME);
+    await expect(scanned).toContainText(reopened);
+    await expect(scanPage(page, t).button(t.scan.more, NAME)).toHaveCount(0);
+    expect(await pumpkin()).toBe(0);
+    // The next package is a line of its own, and what the first one says about the list is no longer true.
+    await page.unroute(API);
+    await scanPage(page, t).type(codeOf(0));
+    await expect(scanned.first()).toContainText(`800 g, ${t.scan.effects.ticked}`);
+    await expect(scanned.last()).toContainText(t.scan.takenBack);
+    await expect(scanned.last()).not.toContainText(t.scan.reopened);
+    expect(await pumpkin()).toBe(800);
+  });
+
+  test("in the stock is taken back on the scan screen", async ({ page }) => {
+    await go(page, "stock");
+    await scanOne(page);
+    await go(page, "stock");
+    await row(page, "Kürbis").getByRole("button").first().click();
+    await page.getByRole("dialog").getByRole("button", { name: t.stock.undo }).click();
+    await expect(page.getByRole("dialog")).toContainText(t.stock.undone.split("{")[0]!.trim());
+    await page.keyboard.press("Escape");
+    await openScreen(page);
+    await expect(scanPage(page, t).line(NAME)).toContainText(reopened);
+  });
+
+  test("and then ticked by hand is not open on the list", async ({ page }) => {
+    await go(page, "shopping");
+    await scanOne(page);
+    await go(page, "shopping");
+    await line(page, "Kürbis").click();
+    await saved(kitchen.ctx, "Kürbis", "needed");
+    await line(page, "Kürbis").click();
+    await saved(kitchen.ctx, "Kürbis", "bought");
+    await openScreen(page);
+    const scanned = scanPage(page, t).line(NAME);
+    await expect(scanned).toContainText(t.scan.takenBack);
+    await expect(scanned).not.toContainText(t.scan.reopened);
+  });
+
+  test("by a smaller amount on the list is taken back, and the other one of the line stays", async ({ page }) => {
+    await go(page, "shopping");
+    await scanOne(page);
+    await scanPage(page, t).button(t.scan.more, NAME).click();
+    await expect(scanPage(page, t).line(NAME)).toContainText("2 × 800 g");
+    await expect.poll(pumpkin).toBe(1600);
+    await go(page, "shopping");
+    await details(page, "Kürbis").click();
+    await sheet(page).getByLabel(t.shopping.grams).fill("300");
+    await sheet(page).getByRole("button", { name: t.shopping.changeAmount }).click();
+    await expect.poll(pumpkin).toBe(1100);
+    expect(await scansOf("Kürbis")).toEqual([800]);
+    await openScreen(page);
+    const scanned = scanPage(page, t).line(NAME);
+    await expect(scanned).not.toContainText("2 ×");
+    await expect(scanned).toContainText("800 g");
+    await expect(scanned).toContainText("1.1 kg");
   });
 });
 

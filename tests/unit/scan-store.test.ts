@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
-  canDismiss, countOf, countUnfinished, createScanStore, effectOf, failureOf, type LinkResult, openAmong, type ScanResult, type ScanStore,
+  type CheckResult, canDismiss, countOf, countUnfinished, createScanStore, effectOf, failureOf, type LinkResult, openAmong, type ScanResult, type ScanStore,
   statusOf, type TakeBackResult,
 } from "@/app/(app)/scannen/scan-store";
 import type { PantryDetails } from "@/server/pantry";
@@ -12,7 +12,8 @@ const OATS = "7610000000024";
 type Request =
   | { kind: "scan"; opId: string; code: string; answer: (answer: ScanResult) => Promise<void> }
   | { kind: "link"; opId: string; answer: (answer: LinkResult) => Promise<void> }
-  | { kind: "takeBack"; opId: string; food: string | null; answer: (answer: TakeBackResult) => Promise<void> };
+  | { kind: "takeBack"; opId: string; food: string | null; answer: (answer: TakeBackResult) => Promise<void> }
+  | { kind: "check"; opIds: string[]; foodIds: string[]; answer: (answer: CheckResult) => Promise<void> };
 
 let store: ScanStore;
 /** What has reached the server and has no answer yet, the oldest first. */
@@ -34,6 +35,7 @@ beforeEach(() => {
     scan: (opId, code) => ask({ kind: "scan", opId, code }),
     link: (opId) => ask({ kind: "link", opId }),
     takeBack: (opId, food) => ask({ kind: "takeBack", opId, food }),
+    check: (opIds, foodIds) => ask({ kind: "check", opIds, foodIds }),
   });
 });
 afterEach(() => void vi.useRealTimers());
@@ -219,7 +221,7 @@ describe("taking back", () => {
     // Somebody else was faster.
     await next("takeBack").answer({ error: "notFound" });
     expect(lines()).toEqual([`${RICE} takenBack 0`]);
-    expect(entry()).toMatchObject({ booked: { product: { name: "Basmati" } }, hasTicked: true });
+    expect(entry()).toMatchObject({ booked: { product: { name: "Basmati" } } });
   });
 
   test("that fails leaves the package, and can be tried again or left", async () => {
@@ -506,6 +508,89 @@ describe("a service that gives no answer", () => {
     store.dismiss(entry().id);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(requests).toEqual([]);
+  });
+});
+
+describe("a package that was undone somewhere else", () => {
+  const isReopened = (place = 0) => entry(place).wasOnList && entry(place).isOnList;
+
+  test("goes with one question for all lines, and one more then counts by itself", async () => {
+    const id = await scanned(RICE, "ticked");
+    store.more(id);
+    const second = next("scan");
+    await second.answer(booked(second.opId));
+    await scanned(OATS);
+    store.add(OATS);
+    await next("scan").answer(needsFood(OATS));
+    void store.check();
+    const question = next("check");
+    // What was never booked is no question for it.
+    expect(question).toMatchObject({ opIds: [entry(1).id, id, second.opId], foodIds: ["rice"] });
+    const stock = { id: "rice", grams: 500 } as PantryDetails;
+    const told: PantryDetails[] = [];
+    store.onStock((one) => told.push(one));
+    await question.answer({ counting: [entry(1).id, second.opId], openFoods: ["rice"], stocks: [stock] });
+    expect(told).toEqual([stock]);
+    expect(lines()).toEqual([`${OATS} open 1`, `${OATS} booked 1`, `${RICE} booked 1`]);
+    store.more(id);
+    const third = next("scan");
+    await third.answer(booked(third.opId));
+    expect(lines()[2]).toBe(`${RICE} booked 2`);
+  });
+
+  test("leaves the line as taken back, and says whether the list is open for as long as it is", async () => {
+    await scanned(RICE, "ticked");
+    void store.check();
+    await next("check").answer({ counting: [], openFoods: ["rice"], stocks: [] });
+    expect(lines()).toEqual([`${RICE} takenBack 0`]);
+    expect(isReopened()).toBe(true);
+    // Somebody ticks it by hand.
+    void store.check();
+    const question = next("check");
+    expect(question).toMatchObject({ opIds: [], foodIds: ["rice"] });
+    await question.answer({ counting: [], openFoods: [], stocks: [] });
+    expect(isReopened()).toBe(false);
+  });
+
+  test("is asked about again if something was taken back meanwhile, as the answer cannot know that", async () => {
+    const id = await scanned(RICE, "ticked");
+    void store.check();
+    void store.check();
+    expect(requests).toHaveLength(1);
+    const early = next("check");
+    store.takeBack(id);
+    await next("takeBack").answer({ openFoods: ["rice"] });
+    expect(isReopened()).toBe(true);
+    await early.answer({ counting: [id], openFoods: [], stocks: [] });
+    expect(isReopened()).toBe(true);
+    await next("check").answer({ counting: [], openFoods: ["rice"], stocks: [] });
+    expect(requests).toEqual([]);
+    expect(isReopened()).toBe(true);
+  });
+
+  test("is asked about again once another package has ticked the list", async () => {
+    store.takeBack(await scanned(RICE, "ticked"));
+    await next("takeBack").answer({ openFoods: ["rice"] });
+    await scanned(RICE, "ticked");
+    await next("check").answer({ counting: [entry().id], openFoods: [], stocks: [] });
+    expect(lines()).toEqual([`${RICE} booked 1`, `${RICE} takenBack 0`]);
+    expect(isReopened(1)).toBe(false);
+  });
+
+  test("stays as it was without an answer, and nobody is asked for nothing", async () => {
+    void store.check();
+    expect(requests).toEqual([]);
+    await scanned();
+    void store.check();
+    await next("check").answer({ error: "unconfirmed" });
+    expect(lines()).toEqual([`${RICE} booked 1`]);
+    // One that is just being taken back has an answer of its own.
+    store.takeBack(entry().id);
+    void store.check();
+    const back = next("takeBack");
+    expect(next("check").opIds).toEqual([]);
+    await back.answer({});
+    expect(lines()).toEqual([`${RICE} takenBack 0`]);
   });
 });
 

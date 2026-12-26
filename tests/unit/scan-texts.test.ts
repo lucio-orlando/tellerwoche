@@ -12,7 +12,7 @@ const packageOf = (list: ListEffect = "none", failure: ScanEntry["packages"][num
   opId: "1", isBooked: true, list, doing: null, failure, isUnsure: false, isUnwanted: false,
 });
 const entryOf = (more: Partial<ScanEntry> = {}): ScanEntry => ({
-  id: "1", at: 0, code: CODE, missing: null, booked: null, hasTicked: false, packages: [packageOf()], askAgain: null, hasAskedByItself: false, ...more,
+  id: "1", at: 0, code: CODE, missing: null, booked: null, wasOnList: false, isOnList: false, packages: [packageOf()], askAgain: null, hasAskedByItself: false, ...more,
 });
 const bookedOf = (list: ListEffect, more: Partial<ScanEntry> = {}, grams: number | null = 500, food = "Reis") =>
   entryOf({
@@ -49,7 +49,11 @@ describe("a booked package", () => {
 
   test("that was taken back says whether the list is open again", () => {
     expect(spoken(bookedOf("none", { packages: [] }))).toBe("Basmati, zurückgenommen");
-    expect(spoken(bookedOf("none", { packages: [], hasTicked: true }))).toBe("Basmati, zurückgenommen, auf der Liste wieder offen");
+    expect(spoken(bookedOf("none", { packages: [], wasOnList: true, isOnList: true }))).toBe("Basmati, zurückgenommen, auf der Liste wieder offen");
+    // Somebody has ticked it by hand since.
+    expect(spoken(bookedOf("none", { packages: [], wasOnList: true }))).toBe("Basmati, zurückgenommen");
+    // It has come onto the list only after the scan.
+    expect(spoken(bookedOf("none", { packages: [], isOnList: true }))).toBe("Basmati, zurückgenommen");
   });
 });
 

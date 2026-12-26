@@ -39,7 +39,7 @@ export function detailsOf(entry: ScanEntry, stock: PantryDetails | undefined, i1
   };
 }
 
-const takenBackText = ({ hasTicked }: ScanEntry, { scan }: Messages) => (hasTicked ? `${scan.takenBack}, ${scan.reopened}` : scan.takenBack);
+const takenBackText = ({ wasOnList, isOnList }: ScanEntry, { scan }: Messages) => (wasOnList && isOnList ? `${scan.takenBack}, ${scan.reopened}` : scan.takenBack);
 
 /** Where the list says nothing, the amount at home does, above all if it has not gone up. */
 function effectText(entry: ScanEntry, stock: PantryDetails | undefined, i18n: I18n): string {
