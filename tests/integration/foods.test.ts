@@ -89,6 +89,7 @@ describe("matching", () => {
     ["cucumber with dill", "Gurke", "fuzzy"],
     ["mantequilla sin sal", "Butter", "fuzzy"],
     ["arroz con curry", "Reis", "fuzzy"],
+    ["Joghurt mit gezuckerten Erdbeeren", "Joghurt", "fuzzy"],
     ["Erdnuss, geröstet, ohne Salz", "Erdnuss, geröstet, ohne Salz", "exact"],
     ["Lyoner Wurst", "Lyoner", "exact"],
     ["Lyonerwurst", "Lyoner", "exact"],

@@ -91,6 +91,8 @@ const SPICE_DISH = /(?:.(?:curry|chill?i)s?|(?:reh|hirsch|hasen?|kaninchen|g[aä
 /** What follows them is only added or missing: "Gurken mit Dill" are cucumbers, and so are "Gurken ohne Salz". */
 const COMPANIONS = new Set(["mit", "ohne", "with", "without", "con", "sin"]);
 
+const COMPANY = new RegExp(String.raw`(?<!\p{L})(?:${[...COMPANIONS].join("|")})(?!\p{L})[^,;()]*`, "giu");
+
 /** Words between several things, so the first of them can be meant: "Dill für die Sauce", "Salz und Curry". */
 const LINKS = new Set([
   ...COMPANIONS, "und", "oder", "für", "fur", "in", "im", "an", "am", "auf", "aus", "von", "vom", "zu", "zum", "zur", "nach", "etwas", "wenig",
@@ -155,7 +157,7 @@ export function candidatesOf(name: string): Candidate[] {
   const tellingOrFresh = qualities.filter((quality) => quality === FRESH || !NEUTRAL.includes(quality));
   const before = nouns.slice(0, -1);
   const phrases = singulars(last).map((noun) => [...before, noun]);
-  const main = mainThingOf(all);
+  const main = mainThingOf(name, all);
 
   const whole = [qualities, tellingOrFresh, telling].flatMap((some) => phrases.map((phrase) => joined(phrase, some)));
   const parts = [
@@ -170,10 +172,10 @@ export function candidatesOf(name: string): Candidate[] {
   return [...found.values()];
 }
 
-/** "Gurken" for "Gurken mit Dill". Null if nothing is added or missing. */
-function mainThingOf({ nouns, qualities }: Parts): string | null {
+/** "Joghurt" for "Joghurt mit gezuckerten Erdbeeren". Null if nothing is added or missing. */
+function mainThingOf(name: string, { nouns }: Parts): string | null {
   const end = nouns.findIndex((noun, index) => index > 0 && COMPANIONS.has(noun));
-  return end < 0 ? null : joined(nouns.slice(0, end), qualities);
+  return end < 0 ? null : joined(nouns.slice(0, end), partsOf(name.replace(COMPANY, "")).qualities);
 }
 
 /**
