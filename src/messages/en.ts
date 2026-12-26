@@ -58,7 +58,7 @@ export const en: Messages = {
     codeTitle: "One more step",
     codeSubmit: "Confirm",
     startOver: "Start over",
-    newTab: "Sign in in a new tab",
+    newTab: "Sign in (new tab)",
     needsJavaScript: "This app needs JavaScript. Turn it on in your browser and reload the page.",
     done: {
       setup: "The household is set up. You can sign in now.",
@@ -494,7 +494,7 @@ export const en: Messages = {
   errors: {
     unavailable: "That didn’t work just now. Try again later.",
     noConnection: "The connection to the app failed. Check it and try again. If that doesn’t help, reload the page, but first copy anything you haven’t saved yet.",
-    signedOut: "You are no longer signed in. Sign in in a new tab, then send this form again. What you typed stays here.",
+    signedOut: "You are no longer signed in. Open a new tab to sign in, then send this form again. What you typed stays here.",
     tooManyAttempts: "Too many attempts. Try again in 15 minutes.",
     loginFailed: "The email or password is wrong.",
     invalidCode: "The code is wrong or has already been used.",

@@ -177,19 +177,31 @@ describe("public sign-up is closed", () => {
     expect(await countRows("user")).toBe(0);
   });
 
-  test("the actions of the app send a stranger to the login, whatever the form holds", async () => {
+  test("the actions of the app send a stranger to the login or hand the form back, whatever it holds", async () => {
     const open = ["signOutAction", "setLocaleAction"];
+    // What was typed there took long, so the form stays. It says how to sign in.
+    const handsBack = ["importLinkAction", "importTextAction", "writeRecipeAction", "saveRecipeAction"];
+    const returned: string[] = [];
     for await (const file of serverActionFiles()) {
       if (file.includes("(public)")) continue;
       const actions: Record<string, (...args: unknown[]) => Promise<unknown>> = await import(resolve(file));
       for (const [name, action] of Object.entries(actions)) {
         if (open.includes(name)) continue;
         const args = name === "confirmIdentityAction" ? [formOf(newcomer)] : [{}, formOf(newcomer)];
+        if (handsBack.includes(name)) {
+          const state = await new Browser().run(() => action(...args));
+          // Nothing but the error and the fields of the form.
+          expect(state, name).toEqual({ error: "signedOut", values: expect.any(Object) });
+          returned.push(name);
+          continue;
+        }
         await expect(new Browser().run(() => action(...args)), name).rejects.toMatchObject({
           digest: expect.stringContaining("/login"),
         });
       }
     }
+    expect(returned.sort()).toEqual([...handsBack].sort());
+    expect(await countRows("recipe")).toBe(0);
   });
 
   test.each([
