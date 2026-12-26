@@ -1,6 +1,5 @@
 import type { I18n } from "@/i18n/client";
 import { formatDate } from "@/i18n/format";
-import type { Occasion } from "@/server/meal-choices";
 import type { Goals } from "@/server/people";
 import type { DayTotal } from "@/server/plan";
 import type { MealView } from "@/server/planned-meals";
@@ -9,8 +8,7 @@ import type { MealView } from "@/server/planned-meals";
 
 /** `goals` is null if they are hidden from the viewer. */
 export type Person = { id: string; name: string; isRemoved: boolean; goals: Goals | null };
-/** `leftovers` says when leftovers of this dish are planned. */
-export type Meal = MealView & { leftovers: Occasion[] };
+export type Meal = MealView;
 export type MealOf<T extends Meal["type"]> = Extract<Meal, { type: T }>;
 /** `uncertain` counts ingredients that are only suggested. */
 export type PersonTotal = DayTotal & { uncertain: number };

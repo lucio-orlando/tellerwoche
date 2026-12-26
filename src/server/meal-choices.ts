@@ -1,9 +1,8 @@
-import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { addDays, todayInZurich } from "@/domain/dates";
-import { type Slot, SLOTS } from "@/domain/meal";
 import { leftoverAvailable } from "@/domain/portions";
 import type { MemberCtx } from "./ctx";
 import { idInput } from "./ids";
@@ -97,20 +96,6 @@ export async function leftoversToPlan(ctx: MemberCtx, date: string): Promise<Lef
       return [{ mealId, date, title, imageId, kcalPerServing, servingsToCook, missing, uncertain, shares, available }];
     })
     .reverse();
-}
-
-export type Occasion = { date: string; slot: Slot };
-
-/** When leftovers of these dishes are planned, by the ID of the dish. Dishes without any have no entry. */
-export async function plannedLeftovers(ctx: MemberCtx, mealIds: string[]): Promise<Map<string, Occasion[]>> {
-  if (mealIds.length === 0) return new Map();
-  const rows = await db
-    .select({ mealId: plannedMeal.sourceMealId, date: plannedMeal.date, slot: plannedMeal.slot })
-    .from(plannedMeal)
-    .where(and(eq(plannedMeal.householdId, ctx.householdId), inArray(plannedMeal.sourceMealId, mealIds)));
-  rows.sort((a, b) => a.date.localeCompare(b.date) || SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
-  const byDish = Map.groupBy(rows, ({ mealId }) => mealId!);
-  return new Map([...byDish].map(([id, leftovers]) => [id, leftovers.map(({ date, slot }) => ({ date, slot }))]));
 }
 
 /** A single meal, wherever it is planned. Nothing if it is gone. */

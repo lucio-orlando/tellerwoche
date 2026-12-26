@@ -2,7 +2,7 @@ import { roundPortion } from "@/domain/dividing";
 import { writeAmount } from "@/i18n/amount";
 import type { I18n } from "@/i18n/client";
 import { fill, formatList, formatNumber, plural } from "@/i18n/format";
-import type { Occasion } from "@/server/meal-choices";
+import type { When } from "./draft";
 import { dayName, type Meal, type Person } from "./week-data";
 
 // How the week puts numbers and people into words, wherever they appear.
@@ -20,13 +20,13 @@ export const whole = (value: number, { locale }: Pick<I18n, "locale">) => format
 export const known = (value: number, isComplete: boolean, i18n: I18n) =>
   isComplete ? whole(value, i18n) : fill(i18n.t.week.atLeast, { amount: whole(value, i18n) });
 
-export function whenText({ date, slot }: Occasion, i18n: I18n): string {
+export function whenText({ date, slot }: When, i18n: I18n): string {
   const name = i18n.t.slots[slot];
   // After a comma, only German keeps the capital letter.
   return `${dayName(date, i18n)}, ${i18n.locale === "de-CH" ? name : name.toLowerCase()}`;
 }
 
-export const occasionsText = (occasions: Occasion[], i18n: I18n) =>
+export const occasionsText = (occasions: When[], i18n: I18n) =>
   formatList(occasions.map((occasion) => whenText(occasion, i18n)), i18n.locale);
 
 export const nameOf = ({ name, isRemoved }: Person, { t }: I18n) => (isRemoved ? fill(t.week.formerly, { name }) : name);

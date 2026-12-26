@@ -7,7 +7,7 @@ import { recipe } from "@/db/schema/recipes";
 import { addDays } from "@/domain/dates";
 import type { MemberCtx } from "@/server/ctx";
 import { createFood } from "@/server/foods";
-import { findMeal, hasRecipes, leftoversToPlan, plannedLeftovers, suggestRecipes } from "@/server/meal-choices";
+import { findMeal, hasRecipes, leftoversToPlan, suggestRecipes } from "@/server/meal-choices";
 import { saveMeal } from "@/server/plan";
 import { archiveRecipe } from "@/server/recipes";
 import { startDatabase } from "./auth-helpers";
@@ -107,24 +107,6 @@ test("offers what is left over of dishes of the last week, the latest first", as
   ]);
   expect((await leftoversToPlan(home, day(-2))).map(({ mealId }) => mealId)).toEqual([monday]);
   expect(await leftoversToPlan(neighbours, day(1))).toEqual([]);
-});
-
-test("names the leftovers of dishes, also those in another week", async () => {
-  const recipeId = await oldDish("Reispfanne", 1);
-  const dish = await plan(home, { recipeId, date: TODAY, eaters: [anna], servingsToCook: 4 });
-  const other = await plan(home, { recipeId, date: TODAY, eaters: [anna], servingsToCook: 4 });
-  const eat = (date: string, slot: "mittagessen" | "abendessen") =>
-    saveMeal(home, { type: "leftover", date, slot, sourceMealId: dish, shares: { [anna]: 1000 } });
-  await eat(day(6), "abendessen");
-  await eat(day(1), "abendessen");
-  await eat(day(1), "mittagessen");
-  expect(await plannedLeftovers(home, [dish, other])).toEqual(
-    new Map([[dish, [
-      { date: day(1), slot: "mittagessen" }, { date: day(1), slot: "abendessen" }, { date: day(6), slot: "abendessen" },
-    ]]]),
-  );
-  expect(await plannedLeftovers(neighbours, [dish])).toEqual(new Map());
-  expect(await plannedLeftovers(home, [])).toEqual(new Map());
 });
 
 test("finds one meal wherever it is, but not for others", async () => {

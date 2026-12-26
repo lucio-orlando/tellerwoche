@@ -3,7 +3,7 @@ import type { Total } from "@/domain/nutrition";
 import type { I18n } from "@/i18n/client";
 import { fill, formatDate, formatDays } from "@/i18n/format";
 import type { MemberCtx } from "@/server/ctx";
-import { hasRecipes, plannedLeftovers } from "@/server/meal-choices";
+import { hasRecipes } from "@/server/meal-choices";
 import { type DayTotal, getWeek } from "@/server/plan";
 import type { MealView } from "@/server/planned-meals";
 import { dateOf, dayName, type PersonTotal, type WeekData } from "./week-data";
@@ -12,8 +12,6 @@ export async function loadWeek(ctx: MemberCtx, day: string, today: string, i18n:
   const { locale } = i18n;
   const monday = mondayOf(day);
   const [week, isAnyRecipe] = await Promise.all([getWeek(ctx, day), hasRecipes(ctx)]);
-  const withLeftovers = week.days.flatMap(({ meals }) => meals.filter((meal) => meal.type === "recipe" && meal.leftoverTaken > 0));
-  const leftovers = await plannedLeftovers(ctx, withLeftovers.map(({ id }) => id));
   const eaten = new Set(week.days.flatMap(({ meals }) => meals.flatMap(({ eaters }) => eaters.map(({ personId }) => personId))));
   const range = (month: "long" | "short") => formatDays(dateOf(monday), dateOf(addDays(monday, 6)), locale, month);
   return {
@@ -33,7 +31,7 @@ export async function loadWeek(ctx: MemberCtx, day: string, today: string, i18n:
       short: formatDate(dateOf(date), locale, { weekday: "short" }).replace(".", ""),
       long: formatDate(dateOf(date), locale, { day: "numeric", month: "long" }),
       number: formatDate(dateOf(date), locale, { day: "numeric" }),
-      meals: meals.map((meal) => ({ ...meal, leftovers: leftovers.get(meal.id) ?? [] })),
+      meals,
       totals: totals.flatMap((total) => totalOfDay(total, meals)),
     })),
     hasRecipes: isAnyRecipe,

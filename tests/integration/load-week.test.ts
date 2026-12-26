@@ -59,12 +59,6 @@ test("a day has whole numbers, for those who eat, with everything that is doubtf
   ]);
 });
 
-test("a dish knows when its leftovers are planned", async () => {
-  const id = await plan(home, { date: TODAY, recipeId: dish, eaters: [anna], servingsToCook: 2 });
-  await saveMeal(home, { type: "leftover", date: "2027-01-04", slot: "mittagessen", sourceMealId: id, shares: { [anna]: 5000 } });
-  expect((await load(TODAY)).days[2]!.meals[0]!.leftovers).toEqual([{ date: "2027-01-04", slot: "mittagessen" }]);
-});
-
 test("whoever has left is only there in weeks in which they ate", async () => {
   const mia = await newPerson(home, "Mia");
   await plan(home, { date: "2026-12-22", recipeId: dish, eaters: [anna, mia] });

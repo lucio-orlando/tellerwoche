@@ -65,7 +65,7 @@ export function EditStep({ week, meal, plan, when, onPlan, onWhen, onChooseAgain
   const isWithoutServings = plan.type === "recipe" && plan.recipe.servings === null;
   // Whoever has left can stay in a past meal, but never comes back into one.
   const people = week.people.filter(({ id, isRemoved }) => !isRemoved || meal?.eaters.some(({ personId }) => personId === id));
-  const leftovers = week.days.flatMap(({ meals }) => meals).find(({ id }) => id === meal?.id)?.leftovers ?? meal?.leftovers ?? [];
+  const leftovers = leftoversOf(week.days.flatMap(({ meals }) => meals).find(({ id }) => id === meal?.id) ?? meal);
   const isOtherRecipe = meal?.type === "recipe" && plan.type === "recipe" && plan.recipe.id !== meal.recipeId;
   const recipeId = plan.type === "recipe" ? plan.recipe.id : plan.type === "leftover" ? plan.source.recipeId : undefined;
   const canPlanRest = meal?.type === "recipe" && !isChanged && hasRest(meal);
@@ -119,8 +119,8 @@ export function EditStep({ week, meal, plan, when, onPlan, onWhen, onChooseAgain
               <FormMessage tone="error">{t.errors[state.error]}</FormMessage>
               {stored && state.error === "mealConflict" && (
                 <>
-                  <p className="text-sm">{fill(t.plan.storedNow, { what: summaryOf({ ...stored, leftovers: [] }, week.people, i18n) })}</p>
-                  <Button variant="secondary" onClick={() => loadStored({ ...stored, leftovers: [] })}>
+                  <p className="text-sm">{fill(t.plan.storedNow, { what: summaryOf(stored, week.people, i18n) })}</p>
+                  <Button variant="secondary" onClick={() => loadStored(stored)}>
                     {t.plan.loadStored}
                   </Button>
                 </>
@@ -149,6 +149,7 @@ function titleOf(plan: Plan, { t }: I18n): string {
   return plan.type === "food" ? plan.food.title : plan.recipe.title;
 }
 
+const leftoversOf = (meal: Meal | null): When[] => (meal?.type === "recipe" ? meal.leftovers : []);
 const hasRest = ({ leftoverShare, leftoverTaken }: MealOf<"recipe">) => leftoverAvailable(leftoverShare, [leftoverTaken]) > 0;
 
 /** What somebody else has made of the meal, in a few words. */
@@ -157,7 +158,7 @@ function summaryOf(meal: Meal, people: Person[], i18n: I18n): string {
   return [meal.title, whenText(meal, i18n), eatersText(meal, people, i18n), cooked].filter(Boolean).join(" · ");
 }
 
-type RemoveProps = { meal: Meal; leftovers: Meal["leftovers"]; onDone: (message: string, date: string) => void };
+type RemoveProps = { meal: Meal; leftovers: When[]; onDone: (message: string, date: string) => void };
 
 /** Asks first, and names the leftovers that go with a dish. */
 function Remove({ meal, leftovers, onDone }: RemoveProps) {

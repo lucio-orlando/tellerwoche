@@ -76,7 +76,7 @@ function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClos
       title={title}
       when={when}
       people={members}
-      offers={{ leftovers: !meal, others: !meal?.leftovers.length }}
+      offers={{ leftovers: !meal, others: !(meal?.type === "recipe" && meal.leftovers.length > 0) }}
       onWhen={setWhen}
       onChoose={choose}
       onFood={() => setStep("food")}
