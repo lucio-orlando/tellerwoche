@@ -847,3 +847,28 @@ for (const view of [...VIEWS, { name: "a phone of 320 pixels with text at 200 %"
     await expect(page.getByText(t.success.saved)).toBeVisible();
   });
 }
+
+test("which state is chosen can be told in forced colours, and a doubtful one is still readable", async ({ page }) => {
+  await fillPantry(kitchen.ctx);
+  await page.emulateMedia({ forcedColors: "active" });
+  await arrive(page);
+  // Of the button and its text. Any other surface looks like the page, whatever its computed colour is.
+  const coloursOf = (button: Element) => [getComputedStyle(button).backgroundColor, getComputedStyle(button).color];
+  const highlight = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    Object.assign(probe.style, { backgroundColor: "Highlight", color: "HighlightText", forcedColorAdjust: "none" });
+    const { backgroundColor, color } = getComputedStyle(probe);
+    probe.remove();
+    return [backgroundColor, color];
+  });
+  expect(await state(page, "Milch", t.stock.states.low).evaluate(coloursOf)).toEqual(highlight);
+  const [, plain] = await state(page, "Milch", t.stock.states.have).evaluate(coloursOf);
+  expect(plain).not.toBe(highlight[1]);
+  // Nobody has looked at it for long.
+  const cheese = state(page, "Greyerzer", t.stock.states.have);
+  await expect(cheese).toHaveAttribute("data-doubtful");
+  const [surface, text] = await cheese.evaluate(coloursOf);
+  expect(surface).not.toBe(highlight[0]);
+  expect(text).toBe(plain);
+  if (process.env.SCREENS) await page.screenshot({ path: `${process.env.SCREENS}/stock-forced-colours.png`, fullPage: true });
+});

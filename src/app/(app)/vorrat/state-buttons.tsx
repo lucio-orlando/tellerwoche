@@ -22,7 +22,7 @@ export function StateButtons({ food, state, isDoubtful, onPress }: StateButtonsP
           aria-pressed={one === state}
           data-doubtful={isDoubtful || undefined}
           onClick={() => (one !== state || isDoubtful) && onPress(one)}
-          className="min-h-11 min-w-13 grow rounded-control border-2 border-transparent px-1.5 text-sm font-semibold whitespace-nowrap text-muted [font-stretch:88%] hover:text-ink aria-pressed:border-enamel aria-pressed:bg-enamel-soft aria-pressed:text-ink data-doubtful:aria-pressed:border-dashed data-doubtful:aria-pressed:bg-surface"
+          className="min-h-11 min-w-13 grow rounded-control border-2 border-transparent px-1.5 text-sm font-semibold whitespace-nowrap text-muted [font-stretch:88%] hover:text-ink aria-pressed:border-enamel aria-pressed:bg-enamel-soft aria-pressed:text-ink data-doubtful:aria-pressed:border-dashed data-doubtful:aria-pressed:bg-surface forced-colors:not-data-doubtful:aria-pressed:bg-[Highlight] forced-colors:not-data-doubtful:aria-pressed:text-[HighlightText] forced-colors:not-data-doubtful:aria-pressed:forced-color-adjust-none"
         >
           {t.stock.states[one]}
         </button>
