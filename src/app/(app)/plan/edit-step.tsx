@@ -115,6 +115,9 @@ export function EditStep({
     void act("save", { meal: JSON.stringify(inputOf(plan, when, based ?? fresh)) });
   };
 
+  // The days of the week in view that have something else at that time already.
+  const isTaken = ({ id, slot, status }: Meal) => slot === when.slot && status !== "skipped" && id !== meal?.id;
+  const taken = week.days.filter(({ meals }) => meals.some(isTaken)).map(({ date }) => date);
   const isWithoutServings = plan.type === "recipe" && plan.recipe.servings === null;
   const leftovers = leftoversOf(week.days.flatMap(({ meals }) => meals).find(({ id }) => id === meal?.id) ?? meal);
   const isOtherRecipe = meal?.type === "recipe" && plan.type === "recipe" && plan.recipe.id !== meal.recipeId;
@@ -143,6 +146,7 @@ export function EditStep({
                 date={when.date}
                 today={today}
                 isPossible={(date) => isPlannable(date, today)}
+                planned={taken}
                 onChange={unlessBusy((date) => onWhen({ ...when, date }))}
               />
               <SlotField when={when} onChange={unlessBusy(onWhen)} />

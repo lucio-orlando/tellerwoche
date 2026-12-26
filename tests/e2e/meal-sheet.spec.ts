@@ -423,6 +423,21 @@ test("marking a dish says nothing about the stock if nothing of it was there", a
   }
 });
 
+test("the days that have a dinner already are marked", async ({ page }) => {
+  await cook();
+  await cook({ date: wednesday, recipe: "curry" });
+  await cook({ date: monday, recipe: "curry", slot: "mittagessen" });
+  await page.goto(weekUrl);
+  await dish(page).click();
+  await press(sheet(page), t.plan.changeWhen);
+  const marked = sheet(page).getByRole("radio", { name: new RegExp(`, ${t.plan.planned}$`) });
+  // Not the dish itself, which would leave its place.
+  await expect(marked).toHaveCount(1);
+  await expect(marked).toHaveAccessibleName(`${written(wednesday)}, ${t.plan.planned}`);
+  await sheet(page).getByRole("radio", { name: t.slots.mittagessen }).check({ force: true });
+  await expect(marked).toHaveAccessibleName(`${written(monday)}, ${t.plan.planned}`);
+});
+
 test("marking a meal keeps what was changed and not saved yet", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
