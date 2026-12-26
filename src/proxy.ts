@@ -6,8 +6,9 @@ import { messages } from "@/messages";
 import { clientOf } from "@/server/client";
 import { cookieName, expiredCookie, sessionCookies } from "@/server/cookies";
 import { describeError } from "@/server/errors";
-import { isForeignChange } from "@/server/request-origin";
+import { isForeignChange, logForeignChange } from "@/server/request-origin";
 import { refreshSession, verifyAccessToken } from "@/server/session";
+import { WRONG_ADDRESS } from "@/wrong-address";
 
 // Also runs for server actions, which are POST requests to their page. Everybody may see the icons. Everything
 // that can be a page has to be in here, or its scripts would lack the nonce.
@@ -27,7 +28,10 @@ const PICTURES = /^\/bilder\/[^/]+(\/klein)?$/;
  * whether someone may do something is decided by `requireMember`.
  */
 export async function proxy(request: NextRequest): Promise<NextResponse> {
-  if (isForeignChange(request.method, request.headers)) return new NextResponse(null, { status: 403 });
+  if (isForeignChange(request.method, request.headers)) {
+    logForeignChange(request.headers);
+    return new NextResponse(WRONG_ADDRESS, { status: 403, headers: { "Content-Type": "text/plain" } });
+  }
   const policy = contentPolicy(randomBytes(16).toString("base64"));
   // Next.js reads the nonce from here and puts it on its scripts.
   request.headers.set("Content-Security-Policy", policy);

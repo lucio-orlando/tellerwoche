@@ -1,4 +1,5 @@
 import { unstable_rethrow } from "next/navigation";
+import { WRONG_ADDRESS } from "@/wrong-address";
 import type { FormAction, FormState } from "./form-state";
 
 const SECRETS = new Set(["password", "code", "setupToken"]);
@@ -16,7 +17,8 @@ export function keepInput<S extends FormState>(action: FormAction<S>): FormActio
       unstable_rethrow(error);
       const typed = [...form].filter((field): field is [string, string] => typeof field[1] === "string" && !SECRETS.has(field[0]));
       const { success: _success, fields: _fields, facts: _facts, ...rest } = previous;
-      return { ...rest, error: "noConnection", values: Object.fromEntries(typed) } as S;
+      const isWrongAddress = error instanceof Error && error.message === WRONG_ADDRESS;
+      return { ...rest, error: isWrongAddress ? "wrongAddress" : "noConnection", values: Object.fromEntries(typed) } as S;
     }
   };
 }

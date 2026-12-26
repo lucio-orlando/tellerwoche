@@ -1078,6 +1078,7 @@ export const en: Messages = {
     unconfirmed: "There was no confirmation. It may not be saved.",
     unavailable: "That didn’t work just now. Try again later.",
     noConnection: "The connection to the app failed. Check it and try again. If that doesn’t help, reload the page, but first copy anything you haven’t saved yet.",
+    wrongAddress: "The app accepts nothing at this address. Open it at the address that was set up for it.",
     signedOut: "You are no longer signed in. Open a new tab to sign in, then send this form again. What you typed stays here.",
     /** On a page that was made for the person before. */
     otherPerson: "Somebody else is signed in now, so it isn’t saved. Sign in as yourself again, then try once more.",

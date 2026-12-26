@@ -45,6 +45,8 @@ This is the guide for whoever runs the server.
 
 The app itself speaks plain HTTP on `127.0.0.1:3000` of the server, which nobody else can reach. Something in front of it has to provide HTTPS. With an address other than localhost, the app refuses to start without `https://` in `APP_URL`.
 
+Always open the app at exactly the address in `APP_URL`. At any other, such as the server's IP address or the same name with `www.`, the pages appear, but every form is refused, also the first one at `/setup`. The log then names both addresses: `docker compose logs app`.
+
 Whatever you use must
 
 - pass on the original `Host` header,

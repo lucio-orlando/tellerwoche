@@ -1128,6 +1128,7 @@ export const deCH = {
     unconfirmed: "Es kam keine Bestätigung. Vielleicht ist es nicht gespeichert.",
     unavailable: "Das hat gerade nicht geklappt. Versuch es später nochmals.",
     noConnection: "Die Verbindung zur App ist fehlgeschlagen. Prüfe sie und versuch es nochmals. Hilft das nicht, lade die Seite neu. Kopiere vorher, was noch nicht gespeichert ist.",
+    wrongAddress: "Unter dieser Adresse nimmt die App nichts an. Öffne sie unter der Adresse, die für sie eingerichtet ist.",
     signedOut: "Du bist nicht mehr angemeldet. Melde dich in einem neuen Tab an und schick das Formular dann nochmals ab. Was du getippt hast, bleibt hier stehen.",
     /** On a page that was made for the person before. */
     otherPerson: "Jetzt ist jemand anderes angemeldet, darum ist es nicht gespeichert. Melde dich selbst wieder an und versuch es dann nochmals.",

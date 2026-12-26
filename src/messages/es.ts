@@ -1088,6 +1088,7 @@ export const es: Messages = {
     unconfirmed: "No ha llegado confirmación. Puede que no esté guardado.",
     unavailable: "No ha funcionado. Inténtalo más tarde.",
     noConnection: "Ha fallado la conexión con la app. Compruébala e inténtalo otra vez. Si no funciona, recarga la página, pero copia antes lo que aún no hayas guardado.",
+    wrongAddress: "En esta dirección, la app no acepta nada. Ábrela en la dirección que se configuró para ella.",
     signedOut: "Ya no tienes la sesión iniciada. Iníciala en una pestaña nueva y vuelve a enviar el formulario. Lo que has escrito se queda aquí.",
     /** On a page that was made for the person before. */
     otherPerson: "Ahora hay otra persona con la sesión iniciada, así que no está guardado. Vuelve a iniciar la tuya e inténtalo otra vez.",

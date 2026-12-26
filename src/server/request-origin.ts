@@ -14,3 +14,25 @@ export function isForeignChange(method: string, headers: Headers): boolean {
   const site = headers.get("sec-fetch-site");
   return site !== null && site !== "same-origin";
 }
+
+/** Anybody can cause this again and again, so only a few addresses get a line until the next start. */
+const MAX_LINES = 5;
+const MAX_LENGTH = 100;
+const logged = new Set<string>();
+
+/**
+ * Whoever opens the app at another address than APP_URL sees every page, but no form works. That is a likely
+ * mistake of the first hour, so the log says which address is right. The one that was sent is not to be trusted:
+ * only its host is written, and not too much of it.
+ */
+export function logForeignChange(headers: Headers): void {
+  const origin = originOf(headers.get("origin"));
+  if (logged.has(origin) || logged.size >= MAX_LINES) return;
+  logged.add(origin);
+  console.warn(`Refused a form that was sent from ${origin}. Forms only work at APP_URL, which is ${env.APP_URL}.`);
+}
+
+function originOf(sent: string | null): string {
+  const origin = sent !== null && URL.canParse(sent) ? new URL(sent).origin : "null";
+  return origin === "null" ? "an unknown page" : origin.slice(0, MAX_LENGTH);
+}

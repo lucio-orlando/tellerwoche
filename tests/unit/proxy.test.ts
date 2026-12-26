@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
-import { beforeAll, expect, test, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
+import { WRONG_ADDRESS } from "@/wrong-address";
 
 let proxy: (typeof import("@/proxy"))["proxy"];
 beforeAll(async () => {
@@ -19,4 +20,39 @@ test.each(["/login", "/", "/rezepte"])("the page %s is drawn with the policy tha
   const policy = answer.headers.get("content-security-policy");
   expect(policy).toMatch(/'nonce-[\w+/]{22}=='/);
   expect(answer.headers.get("x-middleware-request-content-security-policy")).toBe(policy);
+});
+
+describe("a form from another address than APP_URL", () => {
+  let log: MockInstance<typeof console.warn>;
+  beforeEach(() => {
+    log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    return () => log.mockRestore();
+  });
+  const send = (origin: string) => proxy(new NextRequest("http://localhost:3000/login", { method: "POST", headers: { origin } }));
+  const lines = () => log.mock.calls.map(([line]) => String(line));
+
+  test("is refused with a word that the page understands, and the log says once which address is right", async () => {
+    for (let i = 0; i < 3; i++) {
+      const answer = await send("http://127.0.0.1:3000");
+      expect([answer.status, answer.headers.get("content-type"), await answer.text()]).toEqual([403, "text/plain", WRONG_ADDRESS]);
+    }
+    expect(lines()).toEqual(["Refused a form that was sent from http://127.0.0.1:3000. Forms only work at APP_URL, which is http://localhost:3000."]);
+  });
+
+  test("nobody can fill the log with it, or write there what they like", async () => {
+    await send(`https://anna:geheim@${"a".repeat(5000)}.example`);
+    await send("null");
+    await send("not an address, but anna@example.ch");
+    for (let i = 0; i < 50; i++) await send(`https://${i}.example`);
+    const written = lines();
+    expect(written.length).toBeLessThanOrEqual(5);
+    expect(Math.max(...written.map((line) => line.length))).toBeLessThan(250);
+    expect(written.join()).not.toMatch(/anna|geheim/);
+    expect(written.join()).toContain("an unknown page");
+  });
+
+  test("everything else is let through without a word", async () => {
+    expect((await send("http://localhost:3000")).status).toBe(200);
+    expect(lines()).toEqual([]);
+  });
 });

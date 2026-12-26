@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { expect, test } from "vitest";
 import type { FormState } from "@/forms/form-state";
 import { keepInput } from "@/forms/keep-input";
+import { WRONG_ADDRESS } from "@/wrong-address";
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -16,6 +17,13 @@ test("without a connection, a form keeps what was typed and says so", async () =
   expect(await keepInput(offline)({}, form({ title: "Lauchwähe", steps: "Backen." }))).toEqual({
     error: "noConnection", values: { title: "Lauchwähe", steps: "Backen." },
   });
+});
+
+test("at an address where the app takes no forms, it says that instead", async () => {
+  const refused = async (): Promise<FormState> => {
+    throw new Error(WRONG_ADDRESS);
+  };
+  expect(await keepInput(refused)({}, form({ email: "anna@example.ch" }))).toEqual({ error: "wrongAddress", values: { email: "anna@example.ch" } });
 });
 
 test("passwords and codes are never kept", async () => {
