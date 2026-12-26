@@ -2,7 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import type { FormState } from "@/forms/form-state";
 import { useAction } from "@/forms/use-action";
 import { type I18n, useI18n } from "@/i18n/client";
@@ -71,10 +71,8 @@ export function EditStep({ week, meal, plan, when, onPlan, onWhen, onChooseAgain
   const canPlanRest = meal?.type === "recipe" && !isChanged && hasRest(meal);
   const title = titleOf(plan, i18n);
 
-  const heading = useRef<HTMLFormElement>(null);
-  useEffect(() => heading.current?.focus(), []);
   return (
-    <form ref={heading} tabIndex={-1} onSubmit={submit} className="contents" noValidate>
+    <form onSubmit={submit} className="contents" noValidate>
       <SheetHeader title={title} lang={plan.type === "note" ? undefined : "de"}>
         <p className="-mt-4 text-muted first-letter:uppercase">
           {whenText(when, i18n)}

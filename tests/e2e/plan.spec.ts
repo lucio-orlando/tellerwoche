@@ -49,6 +49,8 @@ test("a meal with the usual settings takes at most four taps", async ({ page }) 
   });
   await addTo(page, "Dienstag").tap();
   await editor(page).getByRole("button", { name: /Älplermagronen/ }).tap();
+  // The list is gone, and the focus must not go with it.
+  await expect(editor(page)).toBeFocused();
   await editor(page).getByRole("button", { name: t.plan.submit }).tap();
   await expect(day(page, "Dienstag").getByRole("button", { name: /Abendessen.*Älplermagronen/ })).toBeVisible();
   await expect(editor(page)).toHaveCount(0);
