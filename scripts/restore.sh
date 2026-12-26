@@ -57,8 +57,11 @@ settle() {
   rm -rf -- "$staging" || return
   [[ $outcome == finished ]] || return 0
   # The images have to be on the disk before the last sign of the restore is gone.
-  sync --file-system "$DATA_DIR" && drop_previous ||
+  if ! sync --file-system "$DATA_DIR"; then
+    echo "All data is replaced, but the disk did not confirm the images. Check them before you delete the backup." >&2
+  elif ! drop_previous; then
     echo "The restore is complete. Only the old database $previous is left over, which the next restore removes." >&2
+  fi
 }
 
 settle_or_explain() {

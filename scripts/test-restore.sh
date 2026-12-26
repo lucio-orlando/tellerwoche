@@ -328,8 +328,9 @@ for point in unpacking-fails unpacking-ends; do
   echo "$point after a leftover database: $(state)"
 done
 for point in last-sync-fails last-drop-fails; do
+  if [[ $point == last-sync-fails ]]; then advice="Check them before you delete the backup"; else advice="The restore is complete"; fi
   output=$(restore "${with_stand_ins[@]}" -e KILL_AT="$point" restore --yes "$latest") || fail "a complete restore failed, $point: $output"
-  [[ $output == *"The restore is complete"* && $output != *unfinished* ]] || fail "wrong advice, $point: $output"
+  [[ $output == *"$advice"* && $output != *unfinished* ]] || fail "wrong advice, $point: $output"
   [[ $(state) == "Zuhause, image" ]] || fail "$point: $(state)"
   [[ $(sql "select count(*) from pg_database where datname = 'meal_previous'") == 1 ]] || fail "no database is left over, $point"
   sql 'drop database meal_previous'
