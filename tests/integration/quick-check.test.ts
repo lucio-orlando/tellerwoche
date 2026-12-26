@@ -215,6 +215,24 @@ describe("the quick check asks about", () => {
     expect(names.slice(-4)).toEqual(["Gemüse 21", "Gemüse 25", "Milch", "Reis"]);
   });
 
+  test("dairy before vegetables, and last of all what is bought every week anyway", async () => {
+    const add10 = (name: string, section: "gemuese_fruechte" | "milch_eier") => Promise.all(Array.from({ length: 10 }, (_, i) => add(`${name} ${10 + i}`, section)));
+    const [weekly, vegetables, dairy] = [await add10("Apfel", "gemuese_fruechte"), await add10("Gemüse", "gemuese_fruechte"), await add10("Käse", "milch_eier")];
+    for (const id of weekly) await regular(id);
+    for (const id of [...weekly, ...vegetables]) await check(id, 300);
+    for (const id of dairy) await say(id, "have");
+    clock(day(20), "12:00");
+    const ask = async (foods: string[], date: string) => {
+      const dish = await newDish(home, foods.map((id) => grams(100, id)), { servings: 1 });
+      await plan(home, { date, recipeId: dish, eaters: [anna] });
+      const names = await asked(date);
+      const count = (name: string) => names.filter((one) => one.startsWith(name)).length;
+      return [count("Käse"), count("Gemüse"), names.length];
+    };
+    expect(await ask([...weekly, ...vegetables], day(21))).toEqual([0, 10, 15]);
+    expect(await ask(dairy, day(22))).toEqual([10, 5, 15]);
+  });
+
   test("every regular food beside those, as nothing would put it on the list if nobody was asked", async () => {
     const vegetables = await Promise.all(Array.from({ length: 16 }, (_, i) => add(`Gemüse ${10 + i}`, "gemuese_fruechte")));
     await plan(home, { date: day(1), recipeId: await newDish(home, vegetables.map((id) => grams(100, id)), { servings: 1 }), eaters: [anna] });

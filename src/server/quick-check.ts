@@ -67,7 +67,8 @@ export async function getQuickCheck(ctx: MemberCtx, range: { endDate: string }):
     const ofThePlan = all.filter(({ mealIds }) => mealIds.length > 0);
     const isListedAnyway = (need: Need) => stockOf(need).doubtful;
     const room = Math.max(0, MAX_QUESTIONS - ofThePlan.filter((need) => !isListedAnyway(need)).length);
-    const doubted = ofThePlan.filter(isListedAnyway).sort((a, b) => chanceOf(b, stockOf(b)) - chanceOf(a, stockOf(a)));
+    const worthOf = (need: Need) => worthAsking(need, stockOf(need), isRegular(need));
+    const doubted = ofThePlan.filter(isListedAnyway).sort((a, b) => worthOf(b) - worthOf(a));
     const leftOut = new Set(doubted.slice(room));
     const asked = all.filter((need) => !leftOut.has(need));
     const foods = await getFoods(ctx, asked.map(({ food }) => food.id), tx);
@@ -88,8 +89,16 @@ export async function getQuickCheck(ctx: MemberCtx, range: { endDate: string }):
 const knownOf = (stock: Stock): Question["known"] =>
   stock.confirmedAt === null || isGone(stock) ? null : { grams: stock.grams, state: stock.state };
 
-/** Whether somebody may still find it: hardly what was never there or is gone, and rather rice than a salad. */
-const chanceOf = ({ food }: Need, stock: Stock) => (knownOf(stock) === null ? 0 : isFresh(food.section) ? 1 : 2);
+/**
+ * How likely an answer saves buying it. Hardly for what was never there or is gone. What the household buys every
+ * week is most likely eaten, and goes on the list anyway. Cream or cheese is rather left than a salad, and rice than both.
+ */
+function worthAsking({ food }: Need, stock: Stock, isRegular: boolean): number {
+  if (knownOf(stock) === null) return 0;
+  if (!isFresh(food.section)) return 4;
+  if (isRegular) return 1;
+  return food.section === "milch_eier" ? 3 : 2;
+}
 
 const byPlanAndSection = (a: Need, b: Need) =>
   Number(b.mealIds.length > 0) - Number(a.mealIds.length > 0) ||
