@@ -60,8 +60,8 @@ const PARTS = new Set([
   ...KINDS_OF_PARTS,
   ...setOf("garnitur marinade dekoration ausserdem sonstiges zutaten beilage guarnición"),
 ]);
-/** White flour in Switzerland, Germany and Italy. More of the grain in it makes it another one. */
-const WHITE_FLOUR = /^typ(?:00?|400|405|550|630|720|812)$/;
+/** White flour in Switzerland, Germany, Italy and France. More of the grain in it makes it another one. */
+const WHITE_FLOUR = /^typ(?:00?|45|55|65|400|405|550|630|720|812)$/;
 const ENDINGS = ["", "e", "er", "es", "en", "em"];
 
 export function isIn(words: Set<string>, word: string): boolean {

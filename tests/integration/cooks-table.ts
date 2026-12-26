@@ -153,6 +153,11 @@ export const COOKS_TABLE: [line: string, ai: Reading, stored: string, answer: "s
   ["200 g Mehl Type 405", [200, "g", "Mehl"], "200 g Weissmehl", "sure"],
   ["200 g Mehl (Typ 405)", [200, "g", "Mehl"], "200 g Mehl", "sure"],
   ["200 g Weizenmehl Type 550", [200, "g", "Mehl"], "200 g Weizenmehl, Typ 550", "sure"],
+  ["200 g Mehl Type-405", [200, "g", "Mehl"], "200 g Weissmehl", "sure"],
+  ["200 g Mehl T45", [200, "g", "Mehl"], "200 g Mehl", "sure"],
+  ["200 g Mehl (T55)", [200, "g", "Mehl"], "200 g Mehl", "sure"],
+  ["200 g Mehl T65", [200, "g", "Mehl"], "200 g Mehl", "sure"],
+  ["200 g Mehl T150", [200, "g", "Mehl"], "200 g Mehl", "ask"],
   ["200 g Mehl Type 1050", [200, "g", "Mehl"], "200 g Mehl", "ask"],
   // One or several, and what is done with it.
   ["2 Zehe/n Knoblauch", [2, "zehe", "Knoblauch"], "2 zehe Knoblauch", "sure"],

@@ -67,8 +67,8 @@ export type ReadLine = Amount & {
 };
 
 const PLURAL = /(\p{L}{3}|\bei)(?:\((?:n|en|e|er|s|es)\)|\/-?(?:n|en|e|er|s|es)(?!\p{L}))/giu;
-/** Joined to one word, the number of a flour is no amount. */
-const FLOUR_TYPE = /(?<!\p{L})(?:type?|tipo)\.? ?(\d{1,4})(?!\d)/giu;
+/** Joined to one word, the number of a flour is no amount. The French write "T45". */
+const FLOUR_TYPE = /(?<!\p{L})(?:(?:type?|tipo)[.-]? ?|t(?=[456]5(?!\d)))(\d{1,4})(?!\d)/giu;
 const JOINED_TYPE = /(?<!\p{L})Typ(\d+)/gu;
 
 export function readLine(line: string): ReadLine {
