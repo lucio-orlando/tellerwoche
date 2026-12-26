@@ -35,6 +35,8 @@ const everywhere = [
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // Or `next dev` writes an AGENTS.md into the repository.
+  agentRules: false,
   // Closes /_next/image, where strangers could have pictures converted. The app does that itself.
   images: { unoptimized: true },
   // A native module, which cannot be bundled.
