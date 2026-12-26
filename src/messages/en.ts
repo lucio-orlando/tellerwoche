@@ -268,6 +268,7 @@ export const en: Messages = {
     little: "A little",
     none: "None",
     howMuch: "How much is left, in g?",
+    amountNeeded: "Enter a number, for example 250. Or tap “Enough” or “None”.",
     carryOver: "Take your open notes along",
     submit: "Create list",
     pending: "Creating the list",

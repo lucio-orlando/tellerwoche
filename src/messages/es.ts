@@ -268,6 +268,7 @@ export const es: Messages = {
     little: "Poco",
     none: "Nada",
     howMuch: "¿Cuánto queda, en g?",
+    amountNeeded: "Escribe un número, por ejemplo 250. O toca «Suficiente» o «Nada».",
     carryOver: "Llevar tus notas pendientes",
     submit: "Crear lista",
     pending: "Creando la lista",

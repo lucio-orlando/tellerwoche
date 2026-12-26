@@ -25,20 +25,22 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
   const [isWrong, setIsWrong] = useState(false);
   const sent = useRef<number | null>(null);
 
-  const sendAmount = (grams: number | null) => {
-    if (grams === null || grams === sent.current) return;
-    const isPossible = grams >= 0;
+  const sendAmount = () => {
+    const grams = decimalNumber(typed);
+    const isPossible = grams !== null && grams >= 0;
     setIsWrong(!isPossible);
-    if (!isPossible) return;
+    if (!isPossible || grams === sent.current) return;
     sent.current = grams;
     onAnswer({ kind: "some", grams });
   };
   const press = (kind: Answer["kind"]) => {
     sent.current = null;
+    setIsWrong(false);
     setIsAsking(kind === "some" && !isSimple);
     if (kind === "enough") onAnswer({ kind, grams: enough });
     else if (kind === "none" || isSimple) onAnswer({ kind });
-    else sendAmount(decimalNumber(typed));
+    // Without an amount from the last time, the empty field asks for one.
+    else if (last !== null || typed !== "") sendAmount();
   };
   const pressed = isAsking ? "some" : given?.kind;
   const answers = { enough: texts.enough, some: isSimple ? texts.little : texts.some, none: texts.none };
@@ -76,7 +78,7 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
       {isAsking && (
         <TextField
           label={texts.howMuch}
-          error={isWrong ? t.errors.invalidWeight : undefined}
+          error={isWrong ? texts.amountNeeded : undefined}
           inputMode="decimal"
           autoComplete="off"
           autoFocus={last === null}
@@ -84,7 +86,7 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
           onFocus={(event) => event.target.select()}
-          onBlur={() => sendAmount(decimalNumber(typed))}
+          onBlur={sendAmount}
           onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
         />
       )}

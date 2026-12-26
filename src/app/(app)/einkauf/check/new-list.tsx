@@ -43,6 +43,7 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
   const [state, run, isCreating] = useAction(createListAction, {});
   const [isWaiting, setIsWaiting] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  const isToldOfAmount = useRef(false);
   const { shown, answers, answer, allSaved } = useAnswers(questions);
   const isBusy = isWaiting || isCreating;
   const planned = mealDays.filter((day) => day <= chosen).length;
@@ -58,7 +59,12 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
     setIsWaiting(true);
     const isComplete = await allSaved();
     setIsWaiting(false);
-    if (isComplete) run({ endDate: chosen, carryOver: carryOver ? "yes" : "", replaces: replaces ?? "" });
+    const unclear = list.current?.querySelector<HTMLElement>("[aria-invalid=true]");
+    // Told once, and does not stand in the way a second time, like an answer that could not be saved.
+    if (unclear && !isToldOfAmount.current) {
+      isToldOfAmount.current = true;
+      unclear.focus();
+    } else if (isComplete) run({ endDate: chosen, carryOver: carryOver ? "yes" : "", replaces: replaces ?? "" });
     else list.current?.querySelector("[role=alert]")?.scrollIntoView({ block: "center" });
   };
 

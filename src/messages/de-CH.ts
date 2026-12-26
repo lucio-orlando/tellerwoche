@@ -277,6 +277,7 @@ export const deCH = {
     little: "Wenig",
     none: "Nichts",
     howMuch: "Wie viel ist noch da, in g?",
+    amountNeeded: "Schreib eine Zahl, zum Beispiel 250. Oder tipp auf «Genug» oder «Nichts».",
     carryOver: "Offene eigene Einträge mitnehmen",
     submit: "Liste erstellen",
     pending: "Wird erstellt",
