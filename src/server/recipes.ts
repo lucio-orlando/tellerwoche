@@ -81,7 +81,7 @@ export type NewLine = {
 export type NewRecipe = Pick<RecipeView, "title" | "servings" | "servingsText" | "steps" | "sourceUrl" | "imageId">;
 
 /** What people type is plain text in one line, whatever signs it contains. */
-const oneLine = (max: number) =>
+export const oneLine = (max: number) =>
   z.string().transform((text) => tidyLines(text).join(" ")).pipe(z.string().min(1).max(max));
 
 const servingsInput = z.int().min(1).max(999).nullable();
@@ -95,7 +95,7 @@ export const recipeInput = z.object({
 });
 
 /** A change has to say which version it is based on, or it could undo somebody else's. */
-const versioned = z.union([
+export const versioned = z.union([
   z.object({ id: z.undefined().optional() }),
   z.object({ id: idInput, version: z.int().positive() }),
 ]);
@@ -120,6 +120,11 @@ export async function getRecipe(ctx: MemberCtx, id: string): Promise<RecipeView>
   const [found] = await loadRecipes(ctx, eq(recipe.id, idInput.parse(id)));
   if (!found) throw new NotFoundError();
   return found;
+}
+
+/** Several at once, by ID, also archived ones. Those that the household does not have are left out. */
+export async function getRecipes(ctx: MemberCtx, ids: string[]): Promise<Map<string, RecipeView>> {
+  return new Map((await loadRecipes(ctx, inArray(recipe.id, ids))).map((view) => [view.id, view]));
 }
 
 /** The recipes on offer, newest first. Every word of the search has to be in the title. */
