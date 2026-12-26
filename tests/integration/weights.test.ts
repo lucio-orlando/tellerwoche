@@ -134,6 +134,8 @@ describe("nobody else", () => {
     const stranger = { ...beat, householdId: other!.id };
     expect(await getWeights(anna)).toEqual([{ day: TODAY, weight: 61_100 }]);
     expect(await getWeights(stranger)).toEqual([]);
+    // Nor with the login of one and the person of another.
+    expect(await getWeights({ ...beat, personId: anna.personId })).toEqual([]);
 
     await weigh(anna, null);
     await deleteAllWeights(anna);
