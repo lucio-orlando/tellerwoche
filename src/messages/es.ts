@@ -491,6 +491,9 @@ export const es: Messages = {
     section: "Sección de la tienda",
     submit: "Añadir",
   },
+  correction: {
+    recalculated: "Si cambias algo más que el día o el momento del día, se vuelve a calcular con la receta tal como está ahora.",
+  },
   success: {
     saved: "Guardado.",
     recipeSaved: "La receta se ha guardado.",

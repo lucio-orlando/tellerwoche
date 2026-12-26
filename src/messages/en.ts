@@ -481,6 +481,9 @@ export const en: Messages = {
     section: "Section in the shop",
     submit: "Add",
   },
+  correction: {
+    recalculated: "If you change more than the day or the time of day, everything is worked out again with the recipe as it is now.",
+  },
   success: {
     saved: "Saved.",
     recipeSaved: "The recipe is saved.",
