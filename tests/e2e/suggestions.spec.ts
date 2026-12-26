@@ -239,6 +239,27 @@ test.describe("the recipes with what is at home", () => {
     await expect(filter(page)).not.toHaveAttribute("aria-current");
   });
 
+  test("belong to the text in the field, also after going back", async ({ page }) => {
+    await signIn({ page, t });
+    await expect(page).toHaveURL("/");
+    await fillPantry(kitchen.ctx);
+    await page.goto("/rezepte?suche=suppe");
+    await filter(page).click();
+    await expect(page).toHaveURL("/rezepte?da=1&suche=suppe");
+    const field = page.getByRole("searchbox");
+    await field.fill("curry");
+    await expect(page).toHaveURL("/rezepte?da=1&suche=curry");
+    await expect(rows(page)).toHaveText([/Pouletcurry/]);
+    await page.goBack();
+    await expect(rows(page)).toHaveText([/Kürbissuppe/]);
+    await expect(field).toHaveValue("suppe");
+    // Whoever is about to type the next word keeps the space before it.
+    await field.fill("mit ");
+    await expect(page).toHaveURL("/rezepte?suche=mit");
+    await page.waitForTimeout(500);
+    await expect(field).toHaveValue("mit ");
+  });
+
   test("do not send anybody to the stock if that would not help", async ({ page }) => {
     await db`delete from recipe_ingredient`;
     await signIn({ page, t });

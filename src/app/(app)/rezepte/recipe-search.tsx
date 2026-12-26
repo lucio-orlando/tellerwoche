@@ -27,11 +27,15 @@ export function RecipeSearch({ search, isAtHome }: Wanted) {
   const { t } = useI18n();
   const router = useRouter();
   const wanted = useRef<Wanted>({ search, isAtHome });
+  const field = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
-    // Going back changes it as well. Whoever is typing is ahead of the page.
-    if (timer.current === undefined) wanted.current = { search, isAtHome };
+    // Whoever is typing is ahead of the page.
+    if (timer.current !== undefined) return;
+    // After going back, the list is for another text. Otherwise what was typed stays, with the space at its end.
+    if (search !== wanted.current.search && field.current) field.current.value = search;
+    wanted.current = { search, isAtHome };
   }, [search, isAtHome]);
 
   const look = (typed: string) => {
@@ -55,6 +59,7 @@ export function RecipeSearch({ search, isAtHome }: Wanted) {
       <form action="/rezepte" role="search" className="w-full">
         {isAtHome && <input type="hidden" name="da" value="1" />}
         <TextField
+          ref={field}
           label={t.recipes.search}
           name="suche"
           type="search"
