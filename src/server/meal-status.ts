@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db/client";
 import { plannedMeal } from "@/db/schema/plan";
 import { MEAL_STATUSES, type MealStatus } from "@/domain/meal";
 import type { MemberCtx } from "./ctx";
 import { idInput } from "./ids";
+import { changeList } from "./list-change";
 import { giveBack, markCooked } from "./meal-settling";
 import { leaveRemoved } from "./meal-shares";
 import { deleteLeftovers, lockWithSource } from "./plan";
@@ -26,7 +26,7 @@ export async function setMealStatus(
   { removeLeftovers }: { removeLeftovers: boolean } = { removeLeftovers: false },
 ): Promise<void> {
   const wanted = statusInput.parse({ id: mealId, status, removeLeftovers });
-  await db.transaction(async (tx) => {
+  await changeList(ctx, async (tx) => {
     const { meal, sources } = await lockWithSource(tx, ctx, wanted.id);
     if (meal.status === wanted.status) return;
     if (wanted.status === "skipped") await deleteLeftovers(tx, meal.id, { isWanted: wanted.removeLeftovers });

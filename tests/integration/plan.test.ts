@@ -10,7 +10,6 @@ import { keepLeftovers } from "@/domain/meal";
 import { suggestShares, validateShares, WHOLE } from "@/domain/portions";
 import { correctMeal } from "@/server/correct-meal";
 import type { MemberCtx } from "@/server/ctx";
-import { LeftoverMovedError } from "@/server/dishes";
 import { ConflictError, NotFoundError } from "@/server/errors";
 import { createFood, updateFoodPrefs } from "@/server/foods";
 import type { MealInput } from "@/server/meal-input";
@@ -512,7 +511,7 @@ describe("a dish that gives way to a planned leftover", () => {
     expect(await shares()).toEqual({ [anna]: 2500, [beat]: 2500 });
   });
 
-  test("a leftover that moves to another dish while somebody deletes it stays", async () => {
+  test("a leftover that moves to another dish while somebody deletes it is gone, and both dishes know", async () => {
     const other = await planWithRest();
     let results: Promise<unknown>[] = [];
     await whileLocked(sql`select 1 from planned_meal where id = ${rest} for update`, async (waiting) => {
@@ -521,7 +520,10 @@ describe("a dish that gives way to a planned leftover", () => {
       results.push(outcome(deleteMeal(home, rest, { version: 1, withLeftovers: false })));
       await waiting(2);
     });
-    expect(await Promise.all(results)).toEqual(["done", expect.any(LeftoverMovedError)]);
+    expect(await Promise.all(results)).toEqual(["done", "done"]);
+    // Whoever deletes waits for the move, so it finds the new dish.
+    expect([await countMeals(), await shares()]).toEqual([2, { [anna]: 2500, [beat]: 2500 }]);
+    expect(await sharesOf(other)).toEqual({ [anna]: 2500, [beat]: 2500 });
   });
 });
 

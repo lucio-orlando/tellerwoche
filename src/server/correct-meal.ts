@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { db } from "@/db/client";
 import { plannedMeal } from "@/db/schema/plan";
 import { todayInZurich } from "@/domain/dates";
 import { usedAt } from "@/domain/planned";
@@ -8,7 +7,7 @@ import { lockFoods } from "./foods";
 import { existing } from "./input";
 import { type MealInput, mealInput } from "./meal-input";
 import { countFrom, foodsOf, giveBack, markCooked, renewFigures } from "./meal-settling";
-import { changeMeal } from "./plan";
+import { changeMeal, changePlan } from "./plan";
 
 /**
  * Changes a meal that may be cooked or skipped already, with the same checks as `saveMeal`. A cooked meal
@@ -20,8 +19,8 @@ import { changeMeal } from "./plan";
 export async function correctMeal(ctx: MemberCtx, input: MealInput & { id: string; version: number }): Promise<void> {
   const meal = mealInput.parse(input);
   const based = existing.parse(input);
-  await db.transaction(async (tx) => {
-    const { id, stored, leftovers, isSameDish, isOnlyMoved } = await changeMeal(tx, ctx, meal, based, { evenIfSettled: true });
+  await changePlan(ctx, meal, async (tx, people) => {
+    const { id, stored, leftovers, isSameDish, isOnlyMoved } = await changeMeal(tx, ctx, meal, based, { people, evenIfSettled: true });
     const { cookedAt } = stored!;
     // Moved to a later day, it is cooked anew. Otherwise a check since then has already seen that the food was gone.
     const since = meal.date <= stored!.date ? cookedAt : null;

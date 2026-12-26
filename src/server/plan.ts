@@ -11,6 +11,7 @@ import { HasLeftoversError, isSameMeal, LeftoverMovedError, leftoversOf, type Pa
 import { ConflictError, NotFoundError } from "./errors";
 import { visibleFood } from "./foods";
 import { existing, versioned } from "./input";
+import { changeList } from "./list-change";
 import { dayWithin, type Meal, type MealInput, mealInput } from "./meal-input";
 import { settlePastMeals } from "./meal-settling";
 import { type Eater, lockEaters, raiseVersions, splitAutomatic, updateShares } from "./meal-shares";
@@ -36,7 +37,17 @@ export class MealSettledError extends Error {
 export async function saveMeal(ctx: MemberCtx, input: MealInput): Promise<string> {
   const meal = mealInput.parse(input);
   const based = versioned.parse(input);
-  return db.transaction(async (tx) => (await changeMeal(tx, ctx, meal, based, { evenIfSettled: false })).id);
+  return changePlan(ctx, meal, async (tx, people) => (await changeMeal(tx, ctx, meal, based, { people, evenIfSettled: false })).id);
+}
+
+type People = Awaited<ReturnType<typeof lockEaters>>;
+
+/** The transaction in which this meal is changed. Whoever eats it is locked before the shopping list, see user-lock.ts. */
+export function changePlan<T>(ctx: MemberCtx, meal: Meal, work: (tx: Transaction, people: People) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    const people = await lockEaters(tx, ctx.householdId, eatersOf(meal));
+    return changeList(ctx, () => work(tx, people), tx);
+  });
 }
 
 type ChangedMeal = {
@@ -52,17 +63,15 @@ type ChangedMeal = {
 
 /**
  * Everything about saving a meal but its status, and what comes off the stock. The meal and its leftovers
- * are locked afterwards. The order of the locks is that of user-lock.ts.
+ * are locked afterwards. Part of a `changePlan`.
  */
 export async function changeMeal(
   tx: Transaction,
   ctx: MemberCtx,
   meal: Meal,
   based: z.infer<typeof versioned>,
-  { evenIfSettled }: { evenIfSettled: boolean },
+  { people, evenIfSettled }: { people: People; evenIfSettled: boolean },
 ): Promise<ChangedMeal> {
-  const personIds = eatersOf(meal);
-  const people = await lockEaters(tx, ctx.householdId, personIds);
   // Also the dish that the leftover was from: more is left of that one now.
   const sources = meal.type === "leftover" ? await lockDishes(tx, ctx, either(hasId(meal.sourceMealId), based.id)) : [];
   const stored = based.id ? await lockStored(tx, ctx, based, meal.type === "leftover") : undefined;
@@ -70,7 +79,7 @@ export async function changeMeal(
   // Whoever was removed since stays with what they ate, but nothing is planned for them any more.
   const ateBefore = new Set(meal.date < todayInZurich() ? stored?.eaters.map(({ personId }) => personId) : []);
   const canEat = ({ personId, isRemoved }: { personId: string; isRemoved: boolean }) => !isRemoved || ateBefore.has(personId);
-  if (people.length < personIds.length || !people.every(canEat)) throw new NotFoundError();
+  if (people.length < eatersOf(meal).length || !people.every(canEat)) throw new NotFoundError();
   const parts = await partsOf(tx, ctx, meal, { people, sources, stored });
   const id = await writeMeal(tx, ctx, meal, parts, stored);
   await splitAutomatic(tx, sources);
@@ -122,7 +131,7 @@ export async function deleteMeal(
   const { id: mealId, version, withLeftovers } = existing.extend({ withLeftovers: z.boolean() }).parse({ ...options, id });
   // A dinner of yesterday was eaten, even if nobody has opened the week since.
   await settlePastMeals(ctx);
-  await db.transaction(async (tx) => {
+  await changeList(ctx, async (tx) => {
     const { meal, sources } = await lockWithSource(tx, ctx, mealId);
     if (meal.version !== version) throw new ConflictError();
     await deleteLeftovers(tx, mealId, { isWanted: withLeftovers });

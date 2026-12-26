@@ -12,6 +12,7 @@ import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import { type FoodView, getFoods, lockFoods } from "./foods";
 import { idInput } from "./ids";
+import { changeList } from "./list-change";
 import { settlePastMeals } from "./meal-settling";
 import { getPlannedLines, MealSettledError } from "./plan";
 import type { Reader, Transaction } from "./session";
@@ -88,17 +89,18 @@ export async function stocksOf(
 /**
  * Writes what somebody has checked, bought or scanned, and returns the ID with which it can be undone. A
  * change that does not fit the way in which the food is tracked now is a `ConflictError`. As part of a larger
- * transaction, pass that. If it goes on to other foods, it has to lock them all before, see `lockFoods`.
+ * transaction, pass that, which must not have locked any meal or food outside of `changeList`.
  */
 export async function recordChange(ctx: MemberCtx, change: NewChange, tx?: Transaction): Promise<string> {
   const wanted = changeInput.parse(change);
-  return within(tx, async (inner) => {
+  const record = async (inner: Transaction) => {
     const food = (await lockFoods(inner, ctx, [wanted.foodId])).get(wanted.foodId)!;
     // Only now, or a change that had to wait would come before the one it waited for.
     const now = new Date();
     const says = wanted.reason === "check" ? checked(food, wanted) : await purchased(inner, ctx, food, wanted.grams, now);
     return write(inner, ctx, { foodId: food.id, reason: wanted.reason, at: now, ...says });
-  });
+  };
+  return changeList(ctx, record, tx);
 }
 
 type Says = Pick<typeof stockChange.$inferInsert, "mode" | "grams" | "state">;
@@ -141,14 +143,15 @@ export class MealDeletedError extends Error {
  */
 export async function voidChange(ctx: MemberCtx, changeId: string, tx?: Transaction): Promise<void> {
   const own = and(eq(stockChange.id, idInput.parse(changeId)), eq(stockChange.householdId, ctx.householdId));
-  await within(tx, async (inner) => {
+  const undo = async (inner: Transaction) => {
     const [found] = await inner.select().from(stockChange).where(own);
     if (!found) throw new NotFoundError();
     if (found.voidedAt) return;
     if (found.reason === "cooked") throw found.mealId ? new MealSettledError() : new MealDeletedError();
     await lockFoods(inner, ctx, [found.foodId]);
     await inner.update(stockChange).set({ voidedAt: new Date() }).where(and(own, isNull(stockChange.voidedAt)));
-  });
+  };
+  await changeList(ctx, undo, tx);
 }
 
 /**
@@ -173,6 +176,3 @@ export async function setTracking(ctx: MemberCtx, foodId: string, tracking: Trac
       .where(and(eq(foodPref.householdId, ctx.householdId), eq(foodPref.foodId, id)));
   });
 }
-
-const within = <T>(tx: Transaction | undefined, work: (tx: Transaction) => Promise<T>): Promise<T> =>
-  tx ? work(tx) : db.transaction(work);

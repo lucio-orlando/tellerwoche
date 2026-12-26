@@ -10,6 +10,7 @@ import { nameInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, ForbiddenError, NotFoundError } from "./errors";
 import { idInput } from "./ids";
+import { changeList } from "./list-change";
 import { assertAdminLeft } from "./logins";
 import { leaveMeals, splitAgain } from "./meal-shares";
 import { recordEvent } from "./security-events";
@@ -104,7 +105,7 @@ export async function removePerson(ctx: MemberCtx, personId: string): Promise<vo
     // Sessions go with it.
     if (userId) await tx.delete(user).where(eq(user.id, userId));
     await assertAdminLeft(tx, ctx.householdId);
-    await leaveMeals(tx, ctx.householdId, id);
+    await changeList(ctx, () => leaveMeals(tx, ctx.householdId, id), tx);
     if (userId) await recordEvent(tx, "login_removed", { personId: id, actorId: ctx.personId });
   };
   await whenConfirmed(ctx, remove, { adminOnly: true, alsoLock: known?.userId ?? undefined });
