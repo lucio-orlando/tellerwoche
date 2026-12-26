@@ -7,7 +7,7 @@ import { codeInput, typedPasswordInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { ForbiddenError } from "./errors";
 import { verifyPassword } from "./password";
-import { reserveUserAttempt } from "./rate-limit";
+import { confirmationLimits, reserveAttempt } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
 import type { Transaction } from "./session";
@@ -37,7 +37,7 @@ const confirmationInput = z.object({ password: typedPasswordInput, code: codeInp
  */
 export async function confirmIdentity(ctx: MemberCtx, input: z.input<typeof confirmationInput>): Promise<void> {
   const { password, code } = confirmationInput.parse(input);
-  const release = await reserveUserAttempt("confirmation", ctx.userId);
+  const release = await reserveAttempt(confirmationLimits(ctx.userId), { userId: ctx.userId });
   const [found] = await db
     .select({ passwordHash: user.passwordHash, totpEnabledAt: user.totpEnabledAt })
     .from(user)

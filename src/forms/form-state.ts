@@ -13,7 +13,7 @@ import { BusyError, WeakPasswordError } from "@/server/password";
 import {
   HasLeftoversError, LeftoverTooEarlyError, MealSettledError, NoServingsError, NotEnoughLeftError, RecipeArchivedError,
 } from "@/server/plan";
-import { RateLimitedError } from "@/server/rate-limit";
+import { RateLimitedError, WINDOW_SEC } from "@/server/rate-limit";
 import { NewListNeededError } from "@/server/shopping";
 import { ListFullError } from "@/server/shopping-ops";
 import { MealDeletedError } from "@/server/stock";
@@ -112,7 +112,7 @@ export function errorCodeOf(error: unknown): ErrorCode {
   if (error instanceof NotEnoughLeftError) return "notEnoughLeft";
   if (error instanceof RecipeArchivedError) return "recipeArchived";
   if (error instanceof TwoFactorStateError) return "twoFactorState";
-  if (error instanceof RateLimitedError) return "tooManyAttempts";
+  if (error instanceof RateLimitedError) return error.windowSec > WINDOW_SEC ? "tooManyToday" : "tooManyAttempts";
   if (error instanceof LoginFailedError) return "loginFailed";
   if (error instanceof InvalidCodeError) return "invalidCode";
   if (error instanceof ChallengeEndedError) return "challengeEnded";

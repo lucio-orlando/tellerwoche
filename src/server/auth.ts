@@ -9,7 +9,7 @@ import { describeError, InvalidCodeError } from "./errors";
 import { sha256 } from "./hash";
 import { knownDevice, rememberDevice } from "./known-devices";
 import { hashPassword, needsRehash, verifyPassword } from "./password";
-import { isWithinLimit, loginLimits, reserveAttempt, reserveUserAttempt } from "./rate-limit";
+import { codeLimits, isWithinLimit, loginLimits, reserveAttempt } from "./rate-limit";
 import { spendSecondFactor } from "./second-factor";
 import { recordEvent } from "./security-events";
 import { CHALLENGE_SEC, createSession, type Tokens, type Transaction } from "./session";
@@ -140,10 +140,12 @@ export async function completeLogin(
     .where(eq(user.id, userId));
   // Removed at this very moment.
   if (!found) throw new ChallengeEndedError();
-  // Someone with the password could otherwise go on guessing with new challenges.
-  const release = await reserveUserAttempt("code", userId, client.address);
-
   const event = { userId, address: client.address };
+  // Someone with the password could otherwise go on guessing with new challenges.
+  const deviceId = knownDevice(devices, found);
+  const limits = codeLimits(userId, deviceId);
+  const release = await reserveAttempt(limits, event);
+
   const tokens = await db.transaction(async (tx) => {
     // This also locks the user's row, so a password reset comes either before or after this login.
     const factor = await spendSecondFactor(tx, userId, code.data);

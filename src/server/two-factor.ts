@@ -6,7 +6,7 @@ import { codeInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
 import { InvalidCodeError } from "./errors";
 import { keysFor } from "./keys";
-import { reserveUserAttempt } from "./rate-limit";
+import { reserveAttempt, setupLimits } from "./rate-limit";
 import { newRecoveryCodes } from "./recovery-codes";
 import { seal } from "./secret-box";
 import { recordEvent } from "./security-events";
@@ -58,7 +58,7 @@ export async function startTwoFactor(ctx: MemberCtx): Promise<{ uri: string; sec
 /** Turns two-factor login on with a first code, and returns the recovery codes. They are shown only once. */
 export async function confirmTwoFactor(ctx: MemberCtx, input: { code: string }): Promise<{ recoveryCodes: string[] }> {
   const code = codeInput.parse(input.code).replace(/\s/g, "");
-  const release = await reserveUserAttempt("code", ctx.userId);
+  const release = await reserveAttempt(setupLimits(ctx.userId), { userId: ctx.userId });
   const { codes, hashes } = newRecoveryCodes();
   const turnOn = async (tx: Transaction, { totpSecret, totpStartedAt, totpEnabledAt }: LockedUser) => {
     const pending = !totpEnabledAt && totpStartedAt && Date.now() - totpStartedAt.getTime() <= SETUP_MS;

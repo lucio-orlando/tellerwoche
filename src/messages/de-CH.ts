@@ -831,7 +831,7 @@ export const deCH = {
     second_factor_failed: "Falscher Code beim Anmelden",
     recovery_code_used: "Wiederherstellungscode verwendet",
     confirmation_failed: "Falsches Passwort oder falscher Code beim Bestätigen",
-    limit_reached: "Nach zu vielen Versuchen für 15 Minuten gesperrt",
+    limit_reached: "Nach zu vielen Versuchen vorübergehend gesperrt",
     refresh_reused: "Gerät abgemeldet: Die Verbindung brach ab, oder jemand hat die Anmeldung kopiert. Im Zweifel hilft ein neues Passwort.",
     device_ended: "Ein Gerät abgemeldet",
     other_devices_ended: "Alle anderen Geräte abgemeldet",
@@ -1192,6 +1192,10 @@ export const deCH = {
     /** On a page that was made for the person before. */
     otherPerson: "Jetzt ist jemand anderes angemeldet, darum ist es nicht gespeichert. Melde dich selbst wieder an und versuch es dann nochmals.",
     tooManyAttempts: "Zu viele Versuche. Versuch es in 15 Minuten nochmals.",
+    /** When confirming a protected change. Signing in counts as a confirmation. */
+    tooManyToday: "Zu viele Versuche in den letzten 24 Stunden. Melde dich ab und neu an, dann kannst du weitermachen.",
+    /** At the login, after the right password. */
+    tooManyCodes: "In den letzten 24 Stunden gab es zu viele falsche Codes. Nimm ein Gerät, auf dem du dich schon einmal angemeldet hast. Oder setz ein neues Passwort: auf einem Gerät, das noch angemeldet ist, oder mit einem Link von jemandem mit Admin-Rechten.",
     loginFailed: "E-Mail oder Passwort ist falsch.",
     invalidCode: "Der Code ist falsch oder wurde bereits verwendet.",
     challengeEnded: "Die Anmeldung hat zu lange gedauert oder es gab zu viele falsche Codes. Melde dich neu an.",

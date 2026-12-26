@@ -552,12 +552,14 @@ const EXCEPTIONS = {
     "cookies sessionCookies", "dishes isSameMeal", "foods ownTerms", "foods readNewFood", "import/images toWebp", "import/resolve-lines aiProblemOf",
     "meal-choices choiceOf", "person-rows columnsOf", "person-rows goalsOf", "person-rows inHousehold",
     "plan eatersOf", "planned-meals figuresOf", "planned-meals linesOf", "planned-meals linesOfRecipe", "planned-meals snapshotOf", "planned-meals viewOf",
-    "rate-limit loginLimits", "recipes summaryOf", "second-factor openTotpSecret", "shopping endFrom", "user-lock assertListLocked",
+    "rate-limit codeLimits", "rate-limit confirmationLimits", "rate-limit loginLimits", "rate-limit setupLimits",
+    "recipes summaryOf", "second-factor openTotpSecret", "shopping endFrom", "user-lock assertListLocked",
   ],
   "part of a change, for rows that its caller has found as own ones": [
     "access-tokens lockLinks", "access-tokens voidLinks", "dishes leftoversOf", "dishes planLeftover", "dishes takeBack",
     "list-calculation recalculate", "meal-shares leaveRemoved", "meal-shares raiseVersions", "meal-shares sharesInServings",
-    "meal-shares splitAutomatic", "meal-shares updateShares", "plan deleteLeftovers", "purchases bookPackage", "security-events recordEvent",
+    "meal-shares splitAutomatic", "meal-shares updateShares",
+    "plan deleteLeftovers", "purchases bookPackage", "security-events recordEvent",
     "user-lock lockList", "user-lock lockPerson", "user-lock lockUser", "user-lock lockUsers",
   ],
   "leaves it to its callers to check the IDs, see the last test": ["recipes createRecipe"],
@@ -568,8 +570,8 @@ const EXCEPTIONS = {
     "session endSessions", "session refreshSession", "session verifyAccessToken",
   ],
   "counts attempts, and answers nothing else": [
-    "rate-limit enforceRateLimit", "rate-limit isWithinLimit", "rate-limit limitClient", "rate-limit reserveAttempt",
-    "rate-limit reserveUserAttempt", "rate-limit tryAttempt",
+    "rate-limit enforceRateLimit", "rate-limit forgetGuesses", "rate-limit isUsedUp", "rate-limit isWithinLimit", "rate-limit limitClient",
+    "rate-limit reserveAttempt", "rate-limit tryAttempt",
   ],
   "only for the command on the server": ["access-tokens createAdminResetLink"],
 };

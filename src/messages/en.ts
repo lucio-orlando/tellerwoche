@@ -791,7 +791,7 @@ export const en: Messages = {
     second_factor_failed: "Wrong code when signing in",
     recovery_code_used: "Recovery code used",
     confirmation_failed: "Wrong password or code when confirming",
-    limit_reached: "Blocked for 15 minutes after too many attempts",
+    limit_reached: "Blocked for a while after too many attempts",
     refresh_reused: "Device signed out: the connection dropped, or someone copied the sign-in. If in doubt, set a new password.",
     device_ended: "One device signed out",
     other_devices_ended: "All other devices signed out",
@@ -1138,6 +1138,8 @@ export const en: Messages = {
     /** On a page that was made for the person before. */
     otherPerson: "Somebody else is signed in now, so it isn’t saved. Sign in as yourself again, then try once more.",
     tooManyAttempts: "Too many attempts. Try again in 15 minutes.",
+    tooManyToday: "Too many attempts in the last 24 hours. Sign out and in again, then you can go on.",
+    tooManyCodes: "There were too many wrong codes in the last 24 hours. Use a device you have signed in on before. Or set a new password: on a device that is still signed in, or with a link from someone with admin rights.",
     loginFailed: "The email or password is wrong.",
     invalidCode: "The code is wrong or has already been used.",
     challengeEnded: "Signing in took too long, or there were too many wrong codes. Sign in again.",

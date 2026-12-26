@@ -801,7 +801,7 @@ export const es: Messages = {
     second_factor_failed: "Código incorrecto al iniciar sesión",
     recovery_code_used: "Código de recuperación usado",
     confirmation_failed: "Contraseña o código incorrectos al confirmar",
-    limit_reached: "Bloqueo de 15 minutos tras demasiados intentos",
+    limit_reached: "Bloqueo temporal tras demasiados intentos",
     refresh_reused: "Sesión cerrada: se cortó la conexión o alguien copió la sesión. En caso de duda, pon una contraseña nueva.",
     device_ended: "Sesión cerrada en un dispositivo",
     other_devices_ended: "Sesión cerrada en todos los demás dispositivos",
@@ -1148,6 +1148,8 @@ export const es: Messages = {
     /** On a page that was made for the person before. */
     otherPerson: "Ahora hay otra persona con la sesión iniciada, así que no está guardado. Vuelve a iniciar la tuya e inténtalo otra vez.",
     tooManyAttempts: "Demasiados intentos. Vuelve a intentarlo en 15 minutos.",
+    tooManyToday: "Demasiados intentos en las últimas 24 horas. Cierra sesión y vuelve a iniciarla para poder seguir.",
+    tooManyCodes: "En las últimas 24 horas ha habido demasiados códigos incorrectos. Usa un dispositivo en el que ya hayas iniciado sesión alguna vez. O pon una contraseña nueva: en un dispositivo con la sesión abierta, o con un enlace de alguien con permisos de admin.",
     loginFailed: "El correo o la contraseña no son correctos.",
     invalidCode: "El código no es correcto o ya se ha usado.",
     challengeEnded: "Has tardado demasiado o ha habido demasiados códigos incorrectos. Inicia sesión de nuevo.",

@@ -32,7 +32,12 @@ export async function codeAction(_previous: LoginState, form: FormData): Promise
   try {
     tokens = await completeLogin({ challenge, code: text(form, "code") }, clientOf(await headers()), devices);
   } catch (error) {
-    return { step: error instanceof ChallengeEndedError ? undefined : "code", error: errorCodeOf(error) };
+    const code = errorCodeOf(error);
+    return {
+      step: error instanceof ChallengeEndedError ? undefined : "code",
+      // Whoever is not signed in has other ways out.
+      error: code === "tooManyToday" ? "tooManyCodes" : code,
+    };
   }
   return enter(tokens);
 }

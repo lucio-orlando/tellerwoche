@@ -1,4 +1,4 @@
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { rateLimit } from "@/db/schema/security";
 import { type Client, networkAround } from "./client";
@@ -6,13 +6,14 @@ import { describeError } from "./errors";
 import { recordEvent } from "./security-events";
 
 export class RateLimitedError extends Error {
-  constructor() {
+  /** After `windowSec` at the latest, there are attempts again. */
+  constructor(readonly windowSec: number) {
     super("Too many attempts");
   }
 }
 
 type Executor = Pick<typeof db, "execute">;
-type Limit = { key: string; max: number; windowSec: number };
+export type Limit = { key: string; max: number; windowSec: number };
 
 const timestamp = (at: Date) => sql`${at.toISOString()}::timestamptz`;
 
@@ -62,7 +63,7 @@ export async function reserveAttempt(
     const { key, windowSec } = reached;
     const event = { key: `event:${key}:${who.userId ?? "nobody"}`, max: 1, windowSec };
     if (await isWithinLimit(event)) await recordEvent(db, "limit_reached", who);
-    throw new RateLimitedError();
+    throw new RateLimitedError(windowSec);
   }
 
   return () => takeAttemptBack(limits, now);
@@ -81,6 +82,16 @@ export async function tryAttempt(limits: Limit[]): Promise<Permit> {
     return (ends.at(-max) ?? 0) - now.getTime();
   });
   return { retryAfterSec: Math.max(1, Math.ceil(Math.max(...waits) / 1000)) };
+}
+
+/** Whether the last attempt that one of these limits allows was made. */
+export async function isUsedUp(limits: Limit[]): Promise<boolean> {
+  const now = Date.now();
+  const rows = await db.select().from(rateLimit).where(inArray(rateLimit.key, limits.map(({ key }) => key)));
+  return limits.some(({ key, max, windowSec }) => {
+    const attempts = rows.find((row) => row.key === key)?.attempts ?? [];
+    return attempts.filter((at) => at.getTime() > now - windowSec * 1000).length >= max;
+  });
 }
 
 /** Counts against all limits, or against none and returns the one that is reached. */
@@ -116,6 +127,7 @@ class ReachedLimit extends Error {
 }
 
 export const WINDOW_SEC = 15 * 60;
+const DAY_SEC = 24 * 60 * 60;
 
 /**
  * Login attempts that do not end in a session. A browser that is known for this login, see known-devices.ts, only
@@ -142,6 +154,29 @@ export async function limitClient(action: string, { address }: Client): Promise<
   await reserveAttempt([limit], { address });
 }
 
-/** Limits wrong passwords or codes of one user, wherever they come from. */
-export const reserveUserAttempt = (kind: "code" | "confirmation", userId: string, address?: string | null) =>
-  reserveAttempt([{ key: `${kind}:${userId}`, max: 10, windowSec: WINDOW_SEC }], { userId, address });
+/**
+ * For guesses about one login, wherever they come from. Ten in 15 minutes alone would be almost a thousand codes a
+ * day, and enough to find the right one within months. The day comes first, as it is the longer wait.
+ */
+const guesses = (key: string): [perDay: Limit, inAWhile: Limit] => [
+  { key: `${key}:day`, max: 30, windowSec: DAY_SEC },
+  { key, max: 10, windowSec: WINDOW_SEC },
+];
+
+/** Wrong codes after the right password. A known device has counts of its own here as well, see `loginLimits`. */
+export const codeLimits = (userId: string, deviceId: string | null) =>
+  guesses(deviceId ? `code:device:${deviceId}` : `code:${userId}`);
+
+/** Wrong passwords or codes of somebody who is signed in. */
+export const confirmationLimits = (userId: string) => guesses(`confirmation:${userId}`);
+
+/** The first codes of an authenticator app. Wrong ones at the login must not keep anybody from setting it up. */
+export const setupLimits = (userId: string): Limit[] => [{ key: `setup-code:${userId}`, max: 10, windowSec: WINDOW_SEC }];
+
+/** After a new password: whoever was guessing does not know it. The counts of known devices end with their cookies. */
+export async function forgetGuesses(tx: Pick<typeof db, "delete">, userId: string): Promise<void> {
+  // One by one, in the order in which attempts lock them, or both could wait for each other.
+  for (const { key } of [...codeLimits(userId, null), ...confirmationLimits(userId)]) {
+    await tx.delete(rateLimit).where(eq(rateLimit.key, key));
+  }
+}
