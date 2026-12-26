@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { ITEM_STATES, REOPENED, shoppingItem, shoppingList, shoppingOp } from "@/db/schema/shopping";
 import { sumGrams } from "@/domain/grams";
@@ -51,7 +51,7 @@ export type ItemOp = z.input<typeof opInput>;
 export type RejectReason =
   /** The item has left the list, or was never on it. */
   | "gone"
-  /** It is open on a closed list, and the active one does not need it, or somebody has ticked it there. */
+  /** It is open on a closed list, and the active one does not need it, or somebody has ticked it since. */
   | "not_needed"
   /** Unticking what is open on a closed list. Its tick, if there was one, is on the active list. */
   | "list_closed"
@@ -117,46 +117,84 @@ function apply(tx: Transaction, ctx: MemberCtx, op: Op): Promise<void> {
 }
 
 type ItemRow = typeof shoppingItem.$inferSelect;
+type SetState = Extract<Op, { kind: "set_state" }>;
 
 const ownItem = (ctx: MemberCtx, id: string) => and(eq(shoppingItem.householdId, ctx.householdId), eq(shoppingItem.id, id));
 
 /** Lines of one row are settled as far as they are still there. */
-async function setState(tx: Transaction, ctx: MemberCtx, { itemIds, state, grams }: Extract<Op, { kind: "set_state" }>) {
+async function setState(tx: Transaction, ctx: MemberCtx, { itemIds, state, grams }: SetState) {
   const active = await findActiveList(tx, ctx);
   // Without a list, there has never been an item.
   if (!active) throw new Rejected("gone");
   const now = new Date();
+  const done = new Set<string>();
   const refused: RejectReason[] = [];
   for (const id of itemIds) {
-    const item = await meantBy(tx, ctx, active, id, state);
-    if (typeof item === "string") refused.push(item);
-    else if (state === "needed") await untick(tx, ctx, active, item);
+    const item = await meantBy(tx, ctx, active, id, { state, done });
+    if (typeof item === "string") {
+      refused.push(item);
+      continue;
+    }
+    if (state === "needed") await untick(tx, ctx, active, item);
     else await tick(tx, ctx, item, { state, grams, now });
+    done.add(item.id);
   }
-  if (refused.length === itemIds.length) throw new Rejected(refused[0]!);
+  if (done.size === 0) throw new Rejected(refused[0]!);
 }
 
-/** The item that has to change, as a phone may not have noticed yet that its list is closed. */
-async function meantBy(tx: Transaction, ctx: MemberCtx, active: ListRow, id: string, state: ItemRow["state"]): Promise<ItemRow | RejectReason> {
+/**
+ * The item that has to change, as a phone may not have noticed yet that its list is closed. `done` are those
+ * that the same request has changed already.
+ */
+async function meantBy(
+  tx: Transaction,
+  ctx: MemberCtx,
+  active: ListRow,
+  id: string,
+  { state, done }: Pick<SetState, "state"> & { done: ReadonlySet<string> },
+): Promise<ItemRow | RejectReason> {
   const [item] = await tx.select().from(shoppingItem).where(ownItem(ctx, id));
   // Whoever asks cannot tell whether it was never there, or belongs to others.
   if (!item) return "gone";
   if (item.listId === active.id || item.state !== "needed") return item;
   // What this phone has ticked is on the active list, so saying yes would leave the purchase in the stock.
   if (state === "needed") return "list_closed";
-  return (await sameOn(tx, active, item)) ?? "not_needed";
+  return (await sameOn(tx, ctx, active, item, done)) ?? "not_needed";
 }
 
-/** The open item of the active list for the same food or text, for the same meal if there are more. */
-async function sameOn(tx: Transaction, active: ListRow, { foodId, text, origin, mealIds }: ItemRow): Promise<ItemRow | undefined> {
-  const isSame = foodId ? eq(shoppingItem.foodId, foodId) : and(isNull(shoppingItem.foodId), eq(shoppingItem.text, text));
-  const open = await tx
-    .select()
+/**
+ * The open item of the active list that stands for an open one of a closed list: the one for the same food,
+ * or for the same line, or if that is gone, for another line with the same text. None if anybody has settled
+ * such an item since the list was closed. It may well be this purchase, and nobody could tell afterwards why
+ * it is in the stock twice. Whoever has really bought more finds the rest on the active list.
+ */
+async function sameOn(
+  tx: Transaction,
+  ctx: MemberCtx,
+  active: ListRow,
+  { listId, foodId, text, origin, mealIds }: ItemRow,
+  done: ReadonlySet<string>,
+): Promise<ItemRow | undefined> {
+  const [closed] = await tx.select({ at: shoppingList.closedAt }).from(shoppingList).where(eq(shoppingList.id, listId));
+  const rows = await tx
+    .select({ item: shoppingItem })
     .from(shoppingItem)
-    .where(and(eq(shoppingItem.listId, active.id), eq(shoppingItem.state, "needed"), isSame))
+    .innerJoin(shoppingList, eq(shoppingList.id, shoppingItem.listId))
+    .where(
+      and(
+        eq(shoppingItem.householdId, ctx.householdId),
+        foodId ? eq(shoppingItem.foodId, foodId) : and(isNull(shoppingItem.foodId), eq(shoppingItem.text, text)),
+        or(isNull(shoppingList.closedAt), gt(shoppingList.closedAt, closed!.at!)),
+        or(eq(shoppingItem.listId, active.id), ne(shoppingItem.state, "needed")),
+      ),
+    )
     .orderBy(asc(shoppingItem.id));
-  const isClosest = (item: ItemRow) => item.origin === origin && String(item.mealIds) === String(mealIds);
-  return open.find(isClosest) ?? open.find((item) => item.origin === origin) ?? open[0];
+  const same = rows.map(({ item }) => item).filter(({ id }) => !done.has(id));
+  // A manual item has no meal, and a line of a recipe has one.
+  const lines = foodId ? [] : same.filter((item) => String(item.mealIds) === String(mealIds));
+  const candidates = lines.length > 0 ? lines : same;
+  if (candidates.some(({ state }) => state !== "needed")) return undefined;
+  return candidates.find((item) => item.origin === origin) ?? candidates[0];
 }
 
 type Tick = { state: "bought" | "have"; grams: number | null; now: Date };

@@ -194,12 +194,28 @@ describe.each(ORDERS)("two changes that meet at the %s, reversed: %s", (stop, is
     expect(await gramsOf(home, second)).toBe(500);
   });
 
+  test("two phones with the same line of a closed list", async () => {
+    await eat(second, 500);
+    await start();
+    const { id: old } = await itemOf(second);
+    await start();
+    await eat(second, 600, day(2));
+    const answers: string[] = [];
+    const tick = async () => answers.push(await setItem(home, old, "bought", { grams: 400 }));
+    await meet(stop, isReversed, tick, tick);
+    expect(answers.toSorted()).toEqual(["applied", "rejected: not_needed"]);
+    expect(await gramsOf(home, second)).toBe(500);
+    await expectRight(home);
+  });
+
   test("ticking on the active list, and on a phone with the closed one", async () => {
     await eat(second, 500);
     await start();
     const { id: old } = await itemOf(second);
     await start();
     const { id } = await itemOf(second);
+    // More than the old list knows of, so that something stays open.
+    await eat(second, 600, day(2));
     const answers: string[] = [];
     const tick = (itemId: string) => async () => answers.push(await setItem(home, itemId, "bought", { grams: 400 }));
     await meet(stop, isReversed, tick(id), tick(old));

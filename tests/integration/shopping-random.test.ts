@@ -146,7 +146,11 @@ test.each([1, 2, 3, 4, 5, 6])("a household over three weeks, seed %i", async (se
     // A phone that has not noticed the new list.
     "tick on any list": async () => {
       const item = await someItem(({ state }) => state === "needed");
-      return item !== null && (await setItem(home, item.id, pick(["bought", "have"]))) === "applied";
+      if (!item || (await setItem(home, item.id, pick(["bought", "have"]))) !== "applied") return false;
+      if (item.listId === activeId) return;
+      const before = await ledgerOf(home);
+      expect(await setItem(home, item.id, pick(["bought", "have"])), "a second phone").toBe("rejected: not_needed");
+      expect(await ledgerOf(home), "a second phone").toEqual(before);
     },
     untick: async () => {
       const item = await someItem(({ state }) => state !== "needed");

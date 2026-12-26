@@ -699,7 +699,77 @@ describe("a phone that still shows a closed list", () => {
     expect(await ledgerOf(home)).toEqual([]);
   });
 
-  test("ticks the line of the same meal, or else that of another one", async () => {
+  test("never books twice what somebody has bought since, from whichever list", async () => {
+    const { close, idOn } = await closed();
+    await close();
+    await eat(rice, 300, day(6));
+    const twice = async () => {
+      const before = await ledgerOf(home);
+      for (const state of ["bought", "have"] as const) {
+        expect(await setItem(home, idOn("Reis"), state, { grams: 300 })).toBe("rejected: not_needed");
+      }
+      expect(await ledgerOf(home)).toEqual(before);
+    };
+    // Twice on the old list, and the rest stays open.
+    expect(await setItem(home, idOn("Reis"), "bought", { grams: 300 })).toBe("applied");
+    await twice();
+    expect((await riceOnly()).toSorted()).toEqual(["Reis 300 bought", "Reis 500"]);
+    // Taken back, it can be bought again, now on the active one.
+    await setItem(home, await idOf("Reis", "bought"), "needed");
+    expect(await setItem(home, idOn("Reis"), "have", { grams: 300 })).toBe("applied");
+    await setItem(home, await idOf("Reis", "have"), "needed");
+    await setItem(home, await idOf("Reis"), "bought", { grams: 300 });
+    await twice();
+    // Also when that list is closed by now.
+    clock(TODAY, "12:05");
+    await start(day(9));
+    expect(await riceOnly()).toEqual(["Reis 500"]);
+    await twice();
+    await expectRight(home);
+  });
+
+  test("counts nothing that was bought before with the list itself", async () => {
+    await cook([grams(500, rice)]);
+    await start();
+    await tick("Reis");
+    await eat(rice, 200, day(2));
+    const extra = await idOf("Reis");
+    await start(day(8));
+    expect(await setItem(home, extra, "bought")).toBe("applied");
+    expect(await gramsOf(home, rice)).toBe(700);
+  });
+
+  test("finds what was bought for other meals as well", async () => {
+    const { close, idOn } = await closed();
+    await close();
+    const second = await cook([grams(200, rice)], day(2));
+    await setItem(home, await idOf("Reis"), "bought", { grams: 100 });
+    // What is open is for the same meal as on the old list again, and what was bought was for both.
+    await deleteMeal(home, second, { version: 1, withLeftovers: false });
+    expect((await riceOnly()).toSorted()).toEqual(["Reis 100 bought", "Reis 400"]);
+    expect(await setItem(home, idOn("Reis"), "bought", { grams: 100 })).toBe("rejected: not_needed");
+    expect(await gramsOf(home, rice)).toBe(100);
+  });
+
+  test("ticks on the active list, not on another closed one, whatever others have bought", async () => {
+    const texts = ["Salz", "Pfeffer", "Zimt", "Nelken", "Lorbeer", "Thymian"];
+    await cook(texts.map((text) => line(text)));
+    const old = await start();
+    await addItem(home, old, "Kerzen");
+    const first = await itemsOn(old);
+    const second = await start(day(8), false);
+    clock(TODAY, "12:05");
+    const active = await start(day(9));
+    await addItem(home, active, "Kerzen");
+    const theirs = await newList(neighbours, SUNDAY);
+    await addItem(neighbours, theirs, "Kerzen");
+    await setItem(neighbours, (await itemsOn(theirs))[0]!.id, "bought");
+    for (const { id, text } of first) expect(await setItem(home, id, "bought"), text).toBe("applied");
+    expect((await itemsOn(active)).map(({ state }) => state)).toEqual(first.map(() => "bought"));
+    expect((await itemsOn(second)).map(({ state }) => state)).toEqual(texts.map(() => "needed"));
+  });
+
+  test("ticks the line of the same meal, or that of another one if it is gone", async () => {
     const lines = [line("Salz")];
     const [first, second] = [await cook(lines, day(1)), await cook(lines, day(2))];
     const old = await start();
@@ -709,12 +779,26 @@ describe("a phone that still shows a closed list", () => {
     const settled = async () => (await shown(home)).items.filter(({ state }) => state === "bought").map(({ mealIds }) => mealIds[0]);
     await setItem(home, idOfMeal(second), "bought");
     expect(await settled()).toEqual([second]);
-    await setItem(home, idOfMeal(second), "bought");
+    expect(await setItem(home, idOfMeal(second), "bought")).toBe("rejected: not_needed");
+    expect(await settled()).toEqual([second]);
+    // Nobody has bought this one, although the text is the same.
+    expect(await setItem(home, idOfMeal(first), "bought")).toBe("applied");
     expect((await settled()).toSorted()).toEqual([first, second].toSorted());
+
+    const third = await cook(lines, day(3));
+    await start(day(9));
+    const [old3] = (await shown(home)).items;
+    await start(day(10));
+    await deleteMeal(home, third, { version: 1, withLeftovers: false });
+    for (const date of [day(4), day(5)]) await cook(lines, date);
+    expect(await setItem(home, old3!.id, "bought")).toBe("applied");
+    expect(await setItem(home, old3!.id, "bought")).toBe("rejected: not_needed");
+    expect(await settled()).toHaveLength(1);
+    expect((await shown(home)).items).toHaveLength(2);
   });
 
   test("ticks what is of the same kind first, and no food for a text", async () => {
-    await cook([line("Salz")], day(1));
+    const meal = await cook([line("Salz")], day(1));
     const old = await start();
     for (const text of ["Salz", "Reis"]) await addItem(home, old, text);
     const items = await itemsOn(old);
@@ -727,11 +811,11 @@ describe("a phone that still shows a closed list", () => {
       await cook([line("Salz")], day(2 + i));
     }
     const settled = async () => (await itemsOn(active)).filter(({ state }) => state === "bought").map(({ origin }) => origin).toSorted();
+    await deleteMeal(home, meal, { version: 1, withLeftovers: false });
+    await setItem(home, planned, "bought");
+    expect(await settled()).toEqual(["plan"]);
     await setItem(home, manual, "bought");
-    expect(await settled()).toEqual(["manual"]);
-    // The first is for the same meal, and the others for another one.
-    for (let i = 0; i < 4; i++) await setItem(home, planned, "bought");
-    expect(await settled()).toEqual(["manual", "plan", "plan", "plan", "plan"]);
+    expect(await settled()).toEqual(["manual", "plan"]);
     await eat(rice, 500);
     expect(await setItem(home, manualRice, "bought")).toBe("rejected: not_needed");
     expect(await ledgerOf(home)).toEqual([]);
@@ -941,6 +1025,18 @@ describe("lines with the same text", () => {
     expect(await readList(home)).toEqual(["etwas Petersilie bought"]);
     await deleteMeal(home, meals[1]!, { version: 1, withLeftovers: false });
     expect(await setItem(home, [crypto.randomUUID(), crypto.randomUUID()], "bought")).toBe("rejected: gone");
+  });
+
+  test("of a closed list each tick another one, also if their meals are gone", async () => {
+    const meals = [await cook(parsley, day(1)), await cook(parsley, day(2))];
+    await start();
+    const ids = await parsleyIds();
+    await start(day(8));
+    for (const meal of meals) await deleteMeal(home, meal, { version: 1, withLeftovers: false });
+    for (const date of [day(3), day(4)]) await cook(parsley, date);
+    expect(await setItem(home, ids, "bought")).toBe("applied");
+    expect(await readList(home)).toEqual(["etwas Petersilie bought", "etwas Petersilie bought"]);
+    expect(await setItem(home, ids, "bought")).toBe("rejected: not_needed");
   });
 
   test("of a closed list each tick another one of the active list", async () => {
