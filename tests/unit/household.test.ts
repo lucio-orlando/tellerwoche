@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { addDays, daysOf, MEAL_ENDS, timeInZurich, todayInZurich } from "@/domain/dates";
 import { needsOf, type RegularFood, wantedItems } from "@/domain/needs";
-import { deductionsOf, isOver, type ListedFood, type PlannedLine } from "@/domain/planned";
+import { cookedNow, deductionsOf, isOver, type ListedFood, type PlannedLine } from "@/domain/planned";
 import { type Item, mergeItems } from "@/domain/shopping-merge";
 import { currentStock, type Stock, type StockChange } from "@/domain/stock";
 import { seeded } from "./seeded";
@@ -16,6 +16,9 @@ const BREAD: RegularFood = { id: "bread", name: "Brot", section: "brot", trackin
 const REGULAR = [OATS, BREAD];
 const PLANNED = [CHICKEN, RICE, YEAST, OATS];
 const FOODS = [...PLANNED, BREAD];
+const isRegular = (id: string) => REGULAR.some((food) => food.id === id);
+/** What a scanned package holds, of every food. */
+const PACKAGE = 300;
 const SLOTS = Object.keys(MEAL_ENDS) as (keyof typeof MEAL_ENDS)[];
 /** Two weeks in which the clocks go forward on the first Sunday. */
 const DAYS = daysOf("2027-03-22", "2027-04-04");
@@ -33,7 +36,7 @@ class Household {
   #endDate = DAYS[0];
   #now = new Date(0);
   readonly #eaten = new Set<string>();
-  /** Foods that were bought at the last shop, that somebody found used up, and that left the list while nobody did anything. */
+  /** Foods that were bought at the last shop, that somebody found used up, and that left the list by themselves. */
   readonly #bought = new Set<string>();
   readonly #usedUp = new Set<string>();
   readonly #gone = new Set<string>();
@@ -96,7 +99,10 @@ class Household {
       const [stock, listed] = [this.#stockOf(id), this.#listed(id)];
       if (this.#usedUp.has(id)) expect(listed, `${this.#context(id)} is forgotten`).toBeGreaterThan(0);
       // A regular food comes on the list when the last of it is eaten.
-      if (REGULAR.some((food) => food.id === id) && stock.grams < 1) continue;
+      if (id === OATS.id && stock.confirmedAt && this.#there(id) < 0.01 && !this.#isTakenOffTwice(id)) {
+        expect(listed, `${this.#context(id)} is used up`).toBeGreaterThan(0);
+      }
+      if (isRegular(id) && stock.grams < 1) continue;
       if (this.#bought.has(id) || this.#gone.has(id)) expect(listed, `${this.#context(id)} is back`).toBe(0);
       if (was.listed > 0 && listed === 0) this.#gone.add(id);
       // Meals that are over leave the needs and the stock together, so what is missing stays the same.
@@ -118,13 +124,15 @@ class Household {
     this.#eaten.add(mealId);
     const lines = this.#planned.filter((line) => line.mealId === mealId);
     for (const { food, grams } of lines) {
-      const [id, there] = [food?.id ?? "", this.#real.get(food?.id ?? "") ?? 0];
-      expect(there - (grams ?? 0), `${this.#context(id)} for ${mealId}`).toBeGreaterThan(-1.01);
-      this.#real.set(id, Math.max(0, there - (grams ?? 0)));
+      const [id, used] = [food?.id ?? "", grams ?? 0];
+      const missing = used - this.#there(id);
+      expect(missing, `${this.#context(id)} for ${mealId}`).toBeLessThan(Math.min(1.01, used / 10));
+      this.#real.set(id, Math.max(0, -missing));
     }
     // Sometimes somebody marks the meal as cooked.
     if (this.#random() < 0.3) {
-      for (const { food, grams } of lines) this.#record(food?.id ?? "", "delta", -(grams ?? 0), "cooked");
+      for (const { mealId: _, foodId, ...row } of cookedNow(lines, this.#now)) this.#write(foodId, row);
+      this.#gone.clear();
       this.#planned = this.#planned.filter((line) => line.mealId !== mealId);
     }
   }
@@ -132,39 +140,83 @@ class Household {
   #shop(endDate: string): void {
     this.#endDate = endDate;
     this.#recalculate();
-    // Bread is often sold out, so it can stay on the list for more than a week.
-    const isInBag = ({ foodId, state }: Item) =>
-      state === "needed" && (foodId !== BREAD.id || this.#random() < 0.3);
-    const bag = this.#items.filter(isInBag);
     // The trust in a purchase only has to last until the next shop.
     this.#bought.clear();
-    for (const item of bag) {
-      const [id, grams] = [item.foodId ?? "", item.grams ?? 0];
-      this.#record(id, this.#stockOf(id).doubtful ? "set" : "delta", grams, "bought");
-      this.#real.set(id, (this.#real.get(id) ?? 0) + grams);
-      this.#bought.add(id);
+    for (const item of this.#items.filter(({ state }) => state === "needed")) {
+      const id = item.foodId ?? "";
+      const enough = this.#enough(id);
+      // Bread is often sold out, so it can stay on the list for more than a week.
+      if (id === BREAD.id && this.#random() < 0.7) continue;
+      if (enough > 0 && this.#there(id) >= enough && this.#random() < 0.5) {
+        this.#record(id, "set", enough, "check");
+        this.#setState(item, "have");
+      } else {
+        if (this.#random() < 0.2) this.#tickByMistake(item);
+        this.#buy(item);
+      }
       this.#usedUp.delete(id);
+      expect(this.#listed(id), `${this.#context(id)} is back at once`).toBe(0);
     }
-    this.#items = this.#items.map((item) => (bag.includes(item) ? { ...item, state: "bought" } : item));
+  }
+
+  #buy(item: Item): void {
+    const [id, grams] = [item.foodId ?? "", item.grams ?? 0];
+    const tick = this.#add(id, grams, "bought");
+    this.#setState(item, "bought");
+    this.#bought.add(id);
+    let packages = 0;
+    if (this.#random() < 0.3) {
+      // The first scan stands for what was ticked, every other one for another package.
+      tick.voidedAt = this.#now;
+      for (packages = 1 + this.#upTo(1); packages * PACKAGE < grams; ) packages++;
+      for (let i = 0; i < packages; i++) this.#add(id, PACKAGE, "scan");
+    }
+    this.#real.set(id, this.#there(id) + (packages * PACKAGE || grams));
     this.#recalculate();
-    for (const { foodId } of bag) expect(this.#listed(foodId ?? ""), `${foodId} is back at once`).toBe(0);
+  }
+
+  #tickByMistake(item: Item): void {
+    const id = item.foodId ?? "";
+    const before = this.#stockOf(id);
+    const tick = this.#add(id, item.grams ?? 0, "bought");
+    this.#setState(item, "bought");
+    tick.voidedAt = this.#now;
+    this.#setState(item, "needed");
+    expect(this.#stockOf(id), `${this.#context(id)} after undoing`).toEqual(before);
+    expect(this.#items.filter(({ foodId, state }) => foodId === id && state === "needed")).toEqual([item]);
+  }
+
+  #setState(item: Item, state: Item["state"]): void {
+    this.#items = this.#items.map((some) => (some.id === item.id ? { ...some, state } : some));
+    this.#recalculate();
   }
 
   #lookIntoCupboards(): void {
     for (const { id } of FOODS.filter(() => this.#random() < 0.5)) {
-      const there = this.#real.get(id) ?? 0;
-      const needed = this.#needs().foods.find(({ food }) => food.id === id)?.needed ?? 0;
-      const isEnough = needed > 0 && there >= needed && this.#random() < 0.5;
-      this.#record(id, "set", isEnough ? needed : there, "check");
-      // Whoever eats early and looks before the meal is over has it taken off twice.
-      const isTakenOffTwice = this.#planned.some(
-        (line) => line.food?.id === id && this.#eaten.has(line.mealId) && !isOver(line, this.#now),
-      );
-      if (isTakenOffTwice || there < 1) this.#bought.delete(id);
-      if (id === BREAD.id && there < 1) this.#usedUp.add(id);
+      const there = this.#there(id);
+      const enough = this.#enough(id);
+      const saysEnough = enough > 0 && there >= enough && this.#random() < 0.5;
+      this.#record(id, "set", saysEnough ? enough : there, "check");
+      if (this.#isTakenOffTwice(id) || there < 1) this.#bought.delete(id);
+      if (isRegular(id) && there < 1) this.#usedUp.add(id);
       else this.#usedUp.delete(id);
     }
   }
+
+  /** Whoever eats early and looks before the meal is over has it taken off twice. */
+  #isTakenOffTwice = (id: string) =>
+    this.#planned.some(
+      (line) => line.food?.id === id && this.#eaten.has(line.mealId) && !isOver(line, this.#now),
+    );
+
+  /** What the app writes for "enough" and "have it". 0 if it has to ask for the amount. */
+  #enough(id: string): number {
+    const need = this.#needs().foods.find(({ food }) => food.id === id);
+    const { grams, doubtful } = this.#stockOf(id);
+    return need ? Math.max(need.needed || (need.usualGrams ?? 0), doubtful ? 0 : grams) : 0;
+  }
+
+  #there = (id: string) => this.#real.get(id) ?? 0;
 
   #needs = () => needsOf(this.#planned, REGULAR, { endDate: this.#endDate, now: this.#now });
 
@@ -186,14 +238,20 @@ class Household {
   #listed = (foodId: string) =>
     this.#items.find((item) => item.foodId === foodId && item.state === "needed")?.grams ?? 0;
 
-  #record(id: string, mode: StockChange["mode"], grams: number, reason: StockChange["reason"]): void {
+  /** A purchase on doubtful stock says what is there. */
+  #add = (id: string, grams: number, reason: "bought" | "scan") =>
+    this.#record(id, this.#stockOf(id).doubtful ? "set" : "delta", grams, reason);
+
+  #record(id: string, mode: StockChange["mode"], grams: number, reason: StockChange["reason"]): StockChange {
     this.#gone.delete(id);
-    this.#write(id, { at: this.#now, mode, grams, state: null, reason, voidedAt: null });
+    return this.#write(id, { at: this.#now, mode, grams, state: null, reason, voidedAt: null });
   }
 
-  #write(id: string, row: Omit<StockChange, "id" | "seq">): void {
+  #write(id: string, row: Omit<StockChange, "id" | "seq">): StockChange {
     const seq = this.#written++;
-    this.#ledger.get(id)?.push({ ...row, id: `s${seq}`, seq });
+    const change = { ...row, id: `s${seq}`, seq };
+    this.#ledger.get(id)?.push(change);
+    return change;
   }
 
   #upTo = (n: number) => Math.floor(this.#random() * (n + 1));
