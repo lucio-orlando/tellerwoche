@@ -234,6 +234,7 @@ test("a meal that was moved is not marked without a word", async ({ page }) => {
   await expect(main.getByText(t.slots.abendessen)).toContainText(new RegExp(dayName(later, { locale: "de-CH" }), "i"));
   await expect(otherDay).toBeVisible();
   await expect(page.getByRole("button", { name: t.week.cooked, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: t.cooking.markAnyway })).toHaveAccessibleDescription(fill(t.cooking.otherDay, { day: dayText(later) }));
   expect(await statusOf(meal)).toBe("planned");
   await lookAtIt(page);
   await page.getByRole("button", { name: t.cooking.markAnyway }).click();
@@ -253,6 +254,11 @@ test("nor is one that was skipped", async ({ page }) => {
   await page.getByRole("button", { name: t.cooking.markAnyway }).click();
   await expect(page.getByRole("status").getByText(t.cooking.isCooked)).toBeVisible();
   expect(await statusOf(meal)).toBe("cooked");
+  // Whoever only opens the page starts at its top.
+  await page.reload();
+  await expect(page.getByRole("status").getByText(t.cooking.isCooked)).toBeVisible();
+  await lookAtIt(page);
+  await expect(page.getByRole("status").getByText(t.cooking.isCooked)).not.toBeFocused();
 });
 
 /** Another app was in front for two minutes. */
@@ -291,8 +297,11 @@ test("coming back takes nothing away when the meal is gone, or the connection", 
   await expect(page.getByRole("button", { name: t.week.cooked })).toBeVisible();
   await page.context().setOffline(false);
   await db`delete from planned_meal where id = ${meal}`;
+  await cooked(page).focus();
   await comeBack(page);
+  // The button is gone, so the focus goes to what says why.
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(t.cooking.gone);
+  await expect(page.getByRole("main").getByRole("alert")).toBeFocused();
   await expect(plate(page, "Anna")).toContainText("200 g");
   await expect(page.getByRole("button", { name: t.week.cooked })).toHaveCount(0);
 });

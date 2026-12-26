@@ -68,13 +68,19 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
   const turn = (direction: 1 | -1) => goTo(turned(place, direction, steps));
   const swiping = useTurning(turn, sheet !== null);
   const marking = useMarking(meal, isGone);
-  const { outcome, doubt, mark, isBusy } = marking;
+  const { outcome, doubt, doubtId, mark, isBusy } = marking;
   const next: Next = !isAtEnd
     ? { icon: ChevronRight, label: place === steps ? t.cooking.dishUp : t.cooking.next, onPress: () => turn(1), isTurning: true }
     : !meal
       ? { icon: CookingPot, label: t.review.back }
       : outcome === "planned"
-        ? { icon: Check, label: doubt ? t.cooking.markAnyway : t.week.cooked, onPress: () => void mark(), isBusy, seen: String(meal.version) }
+        ? {
+            icon: Check,
+            ...(doubt ? { label: t.cooking.markAnyway, describedBy: doubtId } : { label: t.week.cooked }),
+            onPress: () => void mark(),
+            isBusy,
+            seen: String(meal.version),
+          }
         : { icon: CalendarDays, label: t.cooking.toWeek };
   const pot: Pot = {
     servings,

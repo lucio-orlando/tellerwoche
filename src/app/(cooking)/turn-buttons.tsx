@@ -10,6 +10,8 @@ import { useHurry } from "./use-hurry";
 export type Next = {
   icon: LucideIcon;
   label: string;
+  /** The id of what somebody should know before pressing. */
+  describedBy?: string;
   onPress?: () => void;
   /** Turns the page, which the arrow key does as well. Only that may be done by a tap too many. */
   isTurning?: boolean;
@@ -73,7 +75,7 @@ type NextButtonProps = {
   isHurried: (press: { timeStamp: number }) => boolean;
 };
 
-function NextButton({ next: { icon, label, onPress, isTurning, isBusy }, isHurried }: NextButtonProps) {
+function NextButton({ next: { icon, label, describedBy, onPress, isTurning, isBusy }, isHurried }: NextButtonProps) {
   if (onPress && isTurning) return <TurnButton icon={icon} label={label} shortcut="ArrowRight" isPrimary onPress={onPress} />;
   const ignoreHurry = (event: MouseEvent) => {
     if (isHurried(event)) event.preventDefault();
@@ -90,6 +92,7 @@ function NextButton({ next: { icon, label, onPress, isTurning, isBusy }, isHurri
     <TurnButton
       icon={icon}
       label={label}
+      describedBy={describedBy}
       isPrimary
       isBusy={isBusy}
       isWordFirst
@@ -105,16 +108,24 @@ type FaceProps = {
   /** With large text on a small phone, a word and an icon do not fit. An arrow says enough, but not everything does. */
   isWordFirst?: boolean;
 };
-type TurnButtonProps = FaceProps & { shortcut?: string; isPrimary?: boolean; isBusy?: boolean; onMouseDown?: (event: MouseEvent) => void; onPress: (event: MouseEvent) => void };
+type TurnButtonProps = FaceProps & {
+  describedBy?: string;
+  shortcut?: string;
+  isPrimary?: boolean;
+  isBusy?: boolean;
+  onMouseDown?: (event: MouseEvent) => void;
+  onPress: (event: MouseEvent) => void;
+};
 
 /** Ignores presses while it is busy. A disabled button would lose the focus. */
-function TurnButton({ shortcut, isPrimary, isBusy, onMouseDown, onPress, ...face }: TurnButtonProps) {
+function TurnButton({ describedBy, shortcut, isPrimary, isBusy, onMouseDown, onPress, ...face }: TurnButtonProps) {
   return (
     <button
       type="button"
       onMouseDown={onMouseDown}
       onClick={isBusy ? undefined : onPress}
       aria-disabled={isBusy || undefined}
+      aria-describedby={describedBy}
       aria-keyshortcuts={shortcut}
       className={turnClass(isPrimary)}
     >
