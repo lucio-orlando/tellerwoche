@@ -308,7 +308,8 @@ const PEOPLE: Call[] = [
 
 /** Links work without a login, but only for what they were made for. */
 const LINKS: Call[] = [
-  call(tokens.invitedName, "a link for a password", (f) => f(foreign.resetLink), null),
+  call(tokens.openInvitation, "a link for a password", (f) => f(foreign.resetLink), null),
+  call(tokens.isResetLinkOpen, "an invitation", (f) => f(foreign.invitation), false),
   call(
     accounts.acceptInvitation, "a link for a password",
     (f) => f({ token: foreign.resetLink, name: "X", email: "x@example.ch", password: NEW_PASSWORD }), tokens.InvalidTokenError,
@@ -642,7 +643,7 @@ const FOR_THEMSELVES: Personal[] = [
 
 /** What pages, routes and actions use of everything else. Every member may do it, to the whole household. */
 const FOR_MEMBERS = [
-  "access-tokens invitedName", "accounts acceptInvitation", "accounts completeSetup", "accounts isSetupOpen", "accounts resetPassword",
+  "access-tokens isResetLinkOpen", "access-tokens openInvitation", "accounts acceptInvitation", "accounts completeSetup", "accounts isSetupOpen", "accounts resetPassword",
   "ai/provider getAi", "correct-meal correctMeal", "correct-meal saveNewMeal", "foods createFood", "foods getFoods", "foods searchFoods",
   "foods updateFoodPrefs", "import/images loadImage", "import/import-recipe importFromText", "import/import-recipe importFromUrl",
   "import/import-recipe retrySplit", "import/import-recipe writeRecipe", "meal-choices findMeal", "meal-choices hasRecipes",

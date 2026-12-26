@@ -64,24 +64,29 @@ export async function listInvitations(ctx: MemberCtx): Promise<Invitation[]> {
     .orderBy(desc(accessToken.createdAt));
 }
 
-/** The name of the existing person whom an invitation is for. Whoever has the link may know it. */
-export async function invitedName(token: string): Promise<string | null> {
+/**
+ * An invitation that can still be used, with the name of the existing person whom it is for. Whoever has the link may
+ * know that. Of any other link this only says that it does not work, and not why.
+ */
+export async function openInvitation(token: string): Promise<{ name: string | null } | null> {
   const [invited] = await db
     .select({ name: person.name })
     .from(accessToken)
-    .innerJoin(person, eq(person.id, accessToken.personId))
+    .leftJoin(person, eq(person.id, accessToken.personId))
     .where(and(eq(accessToken.tokenHash, sha256(token)), isOpenInvitation()));
-  return invited?.name ?? null;
+  return invited ?? null;
 }
 
+/** Whether a link for a new password can still be used. It says no more than that. */
+export async function isResetLinkOpen(token: string): Promise<boolean> {
+  return (await db.$count(accessToken, and(eq(accessToken.tokenHash, sha256(token)), isOpen("reset")))) > 0;
+}
+
+const isOpen = (kind: "invite" | "reset") =>
+  and(eq(accessToken.kind, kind), isNull(accessToken.usedAt), gt(accessToken.expiresAt, new Date()));
+
 /** For queries that join the person. Someone with a login cannot use another invitation. */
-const isOpenInvitation = () =>
-  and(
-    eq(accessToken.kind, "invite"),
-    isNull(accessToken.usedAt),
-    gt(accessToken.expiresAt, new Date()),
-    isNull(person.userId),
-  );
+const isOpenInvitation = () => and(isOpen("invite"), isNull(person.userId));
 
 /** Needs no fresh confirmation, as it lets nobody in. */
 export async function revokeInvitation(ctx: MemberCtx, id: string): Promise<void> {
@@ -220,18 +225,10 @@ export async function voidLinks(tx: Transaction, links: { id: string }[]): Promi
 
 /** Marks the token as used. If the transaction fails later, the token stays usable. */
 export async function claimToken(tx: Transaction, kind: "invite" | "reset", token: string) {
-  const now = new Date();
   const [claimed] = await tx
     .update(accessToken)
-    .set({ usedAt: now })
-    .where(
-      and(
-        eq(accessToken.tokenHash, sha256(token)),
-        eq(accessToken.kind, kind),
-        isNull(accessToken.usedAt),
-        gt(accessToken.expiresAt, now),
-      ),
-    )
+    .set({ usedAt: new Date() })
+    .where(and(eq(accessToken.tokenHash, sha256(token)), isOpen(kind)))
     .returning();
   if (!claimed) throw new InvalidTokenError();
   return claimed;

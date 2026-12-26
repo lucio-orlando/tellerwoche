@@ -41,14 +41,25 @@ test("setup looks right and creates the household", async ({ browser, page }) =>
 });
 
 test("the public screens look right", async ({ browser }) => {
+  await db`
+    insert into access_token (household_id, user_id, kind, token_hash, expires_at)
+    select p.household_id, case when kind = 'reset' then p.user_id end, kind, encode(sha256(token::bytea), 'hex'), now() + interval '1 day'
+    from person p, (values ('invite', 'invitation'), ('reset', 'reset')) as link (kind, token)`;
   await everywhere(browser, async ({ page, t, check }) => {
     await page.goto("/setup");
     await expect(page.getByText(t.errors.setupClosed)).toBeVisible();
     await check("setup-closed");
-    await page.goto(`/einladung/${"x".repeat(43)}`);
-    await check("invitation");
-    await page.goto(`/passwort/${"x".repeat(43)}`);
-    await check("reset");
+    // Before anybody has filled in a form for nothing.
+    for (const [path, name] of [["einladung", "invitation"], ["passwort", "reset"]] as const) {
+      await page.goto(`/${path}/${"x".repeat(43)}`);
+      await expect(page.getByText(t.errors.invalidLink)).toBeVisible();
+      await expect(page.getByRole("textbox")).toHaveCount(0);
+      await expect(page.getByRole("link", { name: t.actions.toLogin })).toBeVisible();
+      await check(`${name}-dead`);
+      await page.goto(`/${path}/${name}`);
+      await expect(page.getByLabel(name === "reset" ? t.fields.newPassword : t.fields.password, { exact: true })).toBeVisible();
+      await check(name);
+    }
     await page.goto("/login");
     await check("login");
     await page.goto("/login?done=invitation");

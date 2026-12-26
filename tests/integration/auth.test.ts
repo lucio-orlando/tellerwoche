@@ -14,7 +14,10 @@ import {
   createInvitation,
   createResetLink,
   InvalidTokenError,
-  invitedName,
+  isResetLinkOpen,
+  listInvitations,
+  openInvitation,
+  revokeInvitation,
 } from "@/server/access-tokens";
 import {
   acceptInvitation,
@@ -498,7 +501,7 @@ describe("invitations", () => {
     expect([await countRows("user"), await countRows("person")]).toEqual([2, 2]);
   });
 
-  test("an invitation knows the name of the person it is for, as long as it works", async () => {
+  test("whoever opens an invitation learns whom it is for, or that it does not work any more", async () => {
     const ctx = await setupAdmin();
     const [child] = await db.insert(person).values({ householdId: ctx.householdId, name: "Mia" }).returning();
     const [first, second, reset, open] = [
@@ -507,15 +510,18 @@ describe("invitations", () => {
       await createResetLink(ctx, ctx.userId),
       await createInvitation(ctx, {}),
     ].map(({ url }) => tokenOf(url));
-    expect(await invitedName(first!)).toBe("Mia");
-    for (const token of [reset!, open!, "x".repeat(43), ""]) expect(await invitedName(token)).toBeNull();
+    expect(await openInvitation(first!)).toEqual({ name: "Mia" });
+    expect(await openInvitation(open!)).toEqual({ name: null });
+    for (const token of [reset!, "x".repeat(43), ""]) expect(await openInvitation(token)).toBeNull();
 
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 7 * DAY + 1000 });
-    expect(await invitedName(first!)).toBeNull();
+    for (const token of [first!, open!]) expect(await openInvitation(token)).toBeNull();
     vi.useRealTimers();
 
     await acceptInvitation(guest(first!, { name: "Mia" }));
-    for (const token of [first!, second!]) expect(await invitedName(token)).toBeNull();
+    for (const token of [first!, second!]) expect(await openInvitation(token)).toBeNull();
+    for (const { id } of await listInvitations(ctx)) await revokeInvitation(ctx, id);
+    expect(await openInvitation(open!)).toBeNull();
   });
 
   test("an invitation cannot target a person of another household", async () => {
@@ -553,14 +559,19 @@ describe("passwords", () => {
     const ctx = await setupAdmin();
     const older = tokenOf((await createResetLink(ctx, ctx.userId)).url);
     const token = tokenOf((await createResetLink(ctx, ctx.userId)).url);
+    const invitation = tokenOf((await createInvitation(ctx, {})).url);
+    const isOpen = () => Promise.all([token, older, invitation, "x".repeat(43), ""].map(isResetLinkOpen));
+    expect(await isOpen()).toEqual([true, true, false, false, false]);
     const created = Date.now();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(created + DAY + 1000);
+    expect(await isOpen()).toEqual(Array(5).fill(false));
     await expect(resetPassword({ token, password: NEW_PASSWORD })).rejects.toThrow(InvalidTokenError);
     vi.setSystemTime(created + DAY - 1000);
     await resetPassword({ token, password: NEW_PASSWORD });
     await expect(resetPassword({ token, password: PASSWORD })).rejects.toThrow(InvalidTokenError);
     await expect(resetPassword({ token: older, password: PASSWORD })).rejects.toThrow(InvalidTokenError);
+    expect(await isOpen()).toEqual(Array(5).fill(false));
   });
 
   test("a reset that fails part-way keeps the token and the old password", async () => {

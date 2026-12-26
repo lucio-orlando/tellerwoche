@@ -1,7 +1,8 @@
 import { fill } from "@/i18n/format";
-import { invitedName } from "@/server/access-tokens";
+import { openInvitation } from "@/server/access-tokens";
 import { getI18n } from "@/server/i18n";
 import { PageHeader } from "@/ui/page-header";
+import { DeadLink } from "../../dead-link";
 import { InvitationForm } from "./invitation-form";
 
 // Otherwise Next.js would keep the page, and with it the token, in its cache on disk.
@@ -12,7 +13,9 @@ export const generateMetadata = async () => ({ title: (await getI18n()).t.invita
 export default async function InvitationPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const { t } = await getI18n();
-  const name = await invitedName(token);
+  const invitation = await openInvitation(token);
+  if (!invitation) return <DeadLink title={t.invitation.title} />;
+  const { name } = invitation;
   return (
     <>
       <PageHeader title={t.invitation.title} text={name ? fill(t.invitation.forPerson, { name }) : undefined} />
