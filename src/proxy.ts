@@ -1,4 +1,6 @@
+import { randomBytes } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
+import { contentPolicy } from "@/content-policy";
 import { chooseLocale } from "@/i18n/locale";
 import { messages } from "@/messages";
 import { clientOf } from "@/server/client";
@@ -7,23 +9,33 @@ import { describeError } from "@/server/errors";
 import { isForeignChange } from "@/server/request-origin";
 import { refreshSession, verifyAccessToken } from "@/server/session";
 
-// Also runs for server actions, which are POST requests to their page.
-export const config = { matcher: ["/((?!_next/|api/health$).*)"] };
+// Also runs for server actions, which are POST requests to their page. Everything that can be a page has to
+// be in here, or its scripts would lack the nonce.
+export const config = { matcher: ["/((?!_next/static/|api/health$).*)"] };
 
 // These set or need no session. Renewing one here could overwrite the cookies of a new login.
 const PUBLIC = /^\/(login|setup|einladung|passwort)(\/|$)/;
 
-// These say themselves how long the browser may keep them. What the proxy sets would win.
-const PICTURES = /^\/bilder\//;
+// These say themselves how long the browser may keep them, and are no pages. What the proxy sets would win.
+const PICTURES = /^\/bilder\/[^/]+(\/klein)?$/;
 
 /**
- * Refuses changes from foreign pages, and renews an expired access token for pages, route handlers
- * and server actions alike. It only saves people from signing in again: whether someone may do
- * something is decided by `requireMember`.
+ * Refuses changes from foreign pages, gives every page its content policy, and renews an expired access
+ * token for pages, route handlers and server actions alike. It only saves people from signing in again:
+ * whether someone may do something is decided by `requireMember`.
  */
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (isForeignChange(request.method, request.headers)) return new NextResponse(null, { status: 403 });
-  if (PUBLIC.test(request.nextUrl.pathname)) return NextResponse.next();
+  const policy = contentPolicy(randomBytes(16).toString("base64"));
+  // Next.js reads the nonce from here and puts it on its scripts.
+  request.headers.set("Content-Security-Policy", policy);
+  const response = await answer(request);
+  if (!PICTURES.test(request.nextUrl.pathname)) response.headers.set("Content-Security-Policy", policy);
+  return response;
+}
+
+async function answer(request: NextRequest): Promise<NextResponse> {
+  if (PUBLIC.test(request.nextUrl.pathname)) return NextResponse.next({ request });
   try {
     return await withFreshSession(request);
   } catch (error) {
@@ -36,10 +48,10 @@ async function withFreshSession(request: NextRequest): Promise<NextResponse> {
   const accessToken = request.cookies.get(cookieName("access_token"))?.value;
   // The token has to last until the page has checked it.
   if (accessToken && (await verifyAccessToken(accessToken, { validForSec: 10 }))) {
-    return PICTURES.test(request.nextUrl.pathname) ? NextResponse.next() : noStore(NextResponse.next());
+    return PICTURES.test(request.nextUrl.pathname) ? NextResponse.next({ request }) : noStore(NextResponse.next({ request }));
   }
   const refreshToken = request.cookies.get(cookieName("refresh_token"))?.value;
-  if (!accessToken && !refreshToken) return noStore(NextResponse.next());
+  if (!accessToken && !refreshToken) return noStore(NextResponse.next({ request }));
 
   const tokens = refreshToken ? await refreshSession(refreshToken, clientOf(request.headers)) : null;
   const cookies = tokens ? sessionCookies(tokens) : [expiredCookie("access_token"), expiredCookie("refresh_token")];

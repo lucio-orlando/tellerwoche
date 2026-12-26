@@ -11,9 +11,30 @@ const UNUSED = [
 ];
 const permissions = ["camera=(self)", ...UNUSED.map((feature) => `${feature}=()`)].join(", ");
 
+// For every answer of the app, also errors and static files. HSTS is missing here on purpose: it applies to
+// the whole host name, so whoever runs the reverse proxy decides, see the README.
+const everywhere = [
+  // For what is no page. Pages get a policy of their own from src/proxy.ts, which takes the place of this one.
+  // If that were ever missing, the page would not work, but it would not be unprotected either.
+  { key: "Content-Security-Policy", value: "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  // Not "no-referrer", with which browsers hide the origin of a form that is sent without JavaScript. The
+  // proxy would then take it for a foreign one.
+  { key: "Referrer-Policy", value: "same-origin" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+  // For browsers that do not know `frame-ancestors`.
+  { key: "X-Frame-Options", value: "DENY" },
+  // Nobody should find the planner of a household with a search engine.
+  { key: "X-Robots-Tag", value: "noindex" },
+  { key: "Permissions-Policy", value: permissions },
+];
+
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // Closes /_next/image, where strangers could have pictures converted. The app does that itself.
+  images: { unoptimized: true },
   // A native module, which cannot be bundled.
   serverExternalPackages: ["@node-rs/argon2"],
   // A program that src/server/import/images.ts starts. No import leads to it or to what it needs.
@@ -29,7 +50,7 @@ const config: NextConfig = {
   // In development, Next.js would print the arguments of server actions, including passwords.
   logging: { serverFunctions: false },
   headers: async () => [
-    { source: "/:path*", headers: [{ key: "Permissions-Policy", value: permissions }] },
+    { source: "/:path*", headers: everywhere },
     { source: "/einladung/:token", headers: noReferrer },
     { source: "/passwort/:token", headers: noReferrer },
   ],
