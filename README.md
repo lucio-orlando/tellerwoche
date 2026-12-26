@@ -55,6 +55,8 @@ These are decisions, not gaps to be filled later. The [architecture](docs/archit
 | Claude API, optional | Reads recipe pages that have no structured data. Limited in cost, and off without a key |
 | Vitest, Playwright, axe | Rules, database, whole weeks in a browser, and accessibility |
 
+The code, the tests and this documentation were written with [Claude Code](https://claude.com/claude-code), from my requirements and a design that I approved.
+
 ## Contents
 
 - **Run it:** [What you need](#what-you-need) · [First start](#first-start) · [Reaching the app](#reaching-the-app) · [On the Home Screen](#on-the-home-screen) · [Scanning packages](#scanning-packages) · [AI for recipes](#ai-for-recipes-optional) · [Updating](#updating) · [Backups](#backups) · [After a break-in](#after-a-break-in) · [Limits when signing in](#limits-when-signing-in) · [An administrator cannot sign in](#an-administrator-cannot-sign-in)
