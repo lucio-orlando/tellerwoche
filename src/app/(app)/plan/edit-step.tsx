@@ -5,6 +5,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { isPlannable, type MealStatus } from "@/domain/meal";
 import { leftoverAvailable } from "@/domain/portions";
+import { useFocusOnAnswer } from "@/forms/action-form";
 import { useTimedAction } from "@/forms/use-timed-action";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
@@ -76,6 +77,7 @@ export function EditStep({
 
   const [doing, setDoing] = useState<Act | null>(null);
   const [state, setState] = useState<MealState>({});
+  const conflict = useFocusOnAnswer<HTMLDivElement>(state);
   const isBusy = doing !== null;
   const finish = (act: Act, status: MealStatus, { stored, stock }: MealState) => {
     if (act === "remove" || (act === "mark" && !stored)) return onDone({ message: fill(t.plan.done.removed, { title: meal!.title }), date: null });
@@ -140,6 +142,16 @@ export function EditStep({
       </SheetHeader>
       <SheetBody>
         <div aria-busy={isBusy} className="grid gap-5 aria-busy:pointer-events-none">
+          {/* Not in the footer, where it would leave no room for the meal on a small phone. */}
+          {state.error && state.stored && !isBusy && (
+            <div ref={conflict} className="grid gap-2">
+              <FormMessage tone="error">{t.errors[state.error]}</FormMessage>
+              <p className="text-sm">{fill(t.plan.storedNow, { what: summaryOf(state.stored, week, i18n) })}</p>
+              <Button variant="secondary" onClick={() => onLoad(state.stored!)}>
+                {t.plan.loadStored}
+              </Button>
+            </div>
+          )}
           {isWhenOpen && (
             <div ref={whenFields} className="grid scroll-mt-4 gap-3">
               <DayField
@@ -224,19 +236,7 @@ export function EditStep({
         </div>
       </SheetBody>
       <SheetFooter>
-        {state.error && !isBusy && (
-          <div className="grid gap-2">
-            <FormMessage tone="error">{t.errors[state.error]}</FormMessage>
-            {state.stored && (
-              <>
-                <p className="text-sm">{fill(t.plan.storedNow, { what: summaryOf(state.stored, week, i18n) })}</p>
-                <Button variant="secondary" onClick={() => onLoad(state.stored!)}>
-                  {t.plan.loadStored}
-                </Button>
-              </>
-            )}
-          </div>
-        )}
+        {state.error && !state.stored && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}
         {/* Here, where it is in view while somebody changes something further up. */}
         <p aria-live="polite" className="text-sm empty:absolute">
           {!(state.error && state.stored !== undefined) && effectOf({ meal, plan, isOtherPlan, isPlannedAgain }, i18n)}

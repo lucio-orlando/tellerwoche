@@ -254,6 +254,21 @@ test("a failure is shown in the sheet that it belongs to", async ({ page }) => {
   await isClosed(page);
 });
 
+test("somebody else's change leaves most of a small phone to the meal", async ({ page }) => {
+  const id = await cook();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(weekUrl);
+  await dish(page).click();
+  await press(sheet(page), t.plan.moreGuests);
+  await cook({ id, version: 1, servingsToCook: 6 });
+  await press(sheet(page), t.actions.save);
+  // At the top of what scrolls, and right there, although somebody was further down.
+  await expect(sheet(page).getByRole("alert")).toBeFocused();
+  await expect(sheet(page).getByRole("alert")).toBeInViewport({ ratio: 1 });
+  const footer = (await sheet(page).boundingBox())!.y + (await sheet(page).boundingBox())!.height - (await sheet(page).getByRole("button", { name: t.actions.save }).boundingBox())!.y;
+  expect(footer).toBeLessThan(80);
+});
+
 test("loading what somebody else has made of it starts anew", async ({ page }) => {
   const id = await cook();
   await page.goto(weekUrl);
