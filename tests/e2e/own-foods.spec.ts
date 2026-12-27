@@ -41,6 +41,8 @@ test("an own food can be corrected, a change by somebody else is not lost silent
   const field = (name: "kcal" | "protein" | "fat" | "carbs") => sheet.getByLabel(t.goals.fields[name]);
   await expect(field("protein")).toHaveValue("17.5");
   await expect(sheet.getByText(texts.nutrientsHint)).toHaveCount(0);
+  await expect(sheet.getByLabel(t.ownFood.produce.label)).toHaveValue("");
+  await sheet.getByLabel(t.ownFood.produce.label).selectOption("no");
 
   await field("kcal").fill("");
   await save();
@@ -68,9 +70,10 @@ test("an own food can be corrected, a change by somebody else is not lost silent
   await save();
   await expect(sheet).toHaveCount(0);
   await expect(row(page, "Räuchertofu")).toContainText("172 kcal pro 100 g");
-  expect((await db`select kcal, protein, version from food where name = 'Räuchertofu'`)[0]).toEqual({ kcal: 172, protein: 18, version: 3 });
+  expect((await db`select kcal, protein, is_produce, version from food where name = 'Räuchertofu'`)[0]).toEqual({ kcal: 172, protein: 18, is_produce: false, version: 3 });
 
   await row(page, "Räuchertofu").click();
+  await expect(sheet.getByLabel(t.ownFood.produce.label)).toHaveValue("no");
   await sheet.getByRole("button", { name: t.ownFoods.remove }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: t.ownFoods.remove }).click();
   await expect(sheet).toHaveCount(0);

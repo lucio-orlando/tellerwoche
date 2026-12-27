@@ -351,6 +351,7 @@ test("a product becomes a food of its own, whose missing values stay missing", a
   const fat = scan.sheet.getByLabel(t.goals.fields.fat);
   await expect(fat).toHaveValue("");
   await scan.sheet.getByLabel(t.ownFood.section).selectOption("vorrat");
+  await scan.sheet.getByLabel(t.ownFood.produce.label).selectOption("no");
   await scan.sheet.getByRole("button", { name: t.actions.save }).click();
   await expect(fat).toHaveAccessibleDescription("Eine Zahl von 0 bis 100.");
   await expect(fat).toBeFocused();
@@ -366,7 +367,7 @@ test("a product becomes a food of its own, whose missing values stay missing", a
   await expect(scan.sheet).toHaveCount(0);
   await expect(scan.line(name)).toContainText("180 g");
   const [food] = await db`select * from food where name = ${name}`;
-  expect(food).toMatchObject({ household_id: kitchen.ctx.householdId, section: "vorrat" });
+  expect(food).toMatchObject({ household_id: kitchen.ctx.householdId, section: "vorrat", is_produce: false });
 });
 
 test("four zeros are asked about once", async ({ page }) => {
