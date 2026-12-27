@@ -322,6 +322,39 @@ test("without a picture, the area of the camera has an edge in the dark, and so 
   expect(button).not.toBe(area);
 });
 
+test.describe("with a mouse", () => {
+  test.use({ isMobile: false, hasTouch: false });
+
+  test("the button that tries again stands out from the area of the camera, also under the pointer", async ({ page, context }) => {
+    await context.clearPermissions();
+    await openScanner(page);
+    await start(page);
+    const button = page.getByRole("button", { name: t.error.retry, exact: true });
+    const contrast = async () => {
+      // The colour changes slowly.
+      await page.waitForTimeout(400);
+      return button.evaluate((element) => {
+        const luminance = (colour: string) => {
+          const canvas = new OffscreenCanvas(1, 1).getContext("2d")!;
+          canvas.fillStyle = colour;
+          canvas.fillRect(0, 0, 1, 1);
+          const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+        };
+        const area = element.closest(".bg-quiet:not(button)")!;
+        const [dark, light] = [element, area].map((one) => luminance(getComputedStyle(one).backgroundColor)).sort((a, b) => a - b);
+        return (light! + 0.05) / (dark! + 0.05);
+      });
+    };
+    // It comes up right where the camera was started.
+    await page.mouse.move(0, 0);
+    const before = await contrast();
+    expect(before).toBeGreaterThan(1.15);
+    await button.hover();
+    expect(await contrast()).toBeGreaterThan(before);
+  });
+});
+
 test("a device without a camera takes typed numbers", async ({}) => {
   const browser = await chromium.launch({ channel: "chromium", args: ["--use-fake-device-for-media-stream=device-count=0"] });
   try {

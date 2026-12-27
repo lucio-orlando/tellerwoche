@@ -26,8 +26,8 @@ export function CameraWaiting({ state, onStart }: CameraWaitingProps) {
       return (
         <Notice icon={<CameraOff className="size-10" />} {...t.scanner.problems[state.problem]}>
           {canChange(state.problem) && (
-            // On a page, a quiet button has the colour that is all around it here.
-            <div className="*:bg-ground *:hover:bg-line">
+            // On a page, a quiet button has the colour that is all around it here, and under a pointer nearly the same.
+            <div className="*:bg-ground *:hover:bg-[color-mix(in_srgb,var(--ink)_18%,var(--quiet))]">
               <Button variant="secondary" onClick={onStart}>
                 {t.error.retry}
               </Button>
