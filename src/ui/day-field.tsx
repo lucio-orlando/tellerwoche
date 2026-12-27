@@ -40,7 +40,7 @@ export function DayField({ date: chosen, today, isPossible, planned = [], isRang
         <IconButton look="quiet" label={t.plan.laterDays} icon={ChevronRight} onClick={() => move(7)} />
       </div>
       {/* The ring of the chosen day lies above its neighbours, but above nothing else. */}
-      <div className="isolate grid grid-cols-4 gap-1.5 @min-[20rem]:grid-cols-7">
+      <div className="isolate grid grid-cols-3 gap-1.5 @min-[12rem]:grid-cols-4 @min-[20rem]:grid-cols-7">
         {daysOf(monday, sunday).map((date) => {
           const isFilled = date === chosen || (isRange && date >= today && date <= chosen);
           const isPlanned = planned.includes(date);
@@ -58,7 +58,7 @@ export function DayField({ date: chosen, today, isPossible, planned = [], isRang
                 {formatDate(dateOf(date), locale, { weekday: "long", day: "numeric", month: "long" })}
                 {isPlanned && `, ${t.plan.planned}`}
               </span>
-              <span aria-hidden="true" suppressHydrationWarning className="text-sm font-bold">
+              <span aria-hidden="true" suppressHydrationWarning className="text-sm font-bold whitespace-nowrap">
                 {formatShortDay(dateOf(date), locale)}
               </span>
               {/* Where the days begin today, that one needs no mark. */}

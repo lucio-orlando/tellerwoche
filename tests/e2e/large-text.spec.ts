@@ -99,6 +99,25 @@ for (const locale of LOCALES) {
       }
     });
 
+    test(`the short names of the days stay whole on ${SMALL.name}`, async ({ page }) => {
+      const { ctx } = await createKitchen();
+      await cookbook(ctx);
+      await lookThrough(page, SMALL);
+      await signIn({ page, t });
+      await expect(page).toHaveURL("/");
+      const monday = addDays(mondayOf(todayInZurich()), 7);
+      await page.goto(`/?woche=${monday}`);
+      await openDay(page, monday);
+      await page.locator(`[data-add]`).filter({ visible: true }).first().click();
+      const sheet = page.getByRole("dialog");
+      await sheet.getByRole("button", { name: /Älplermagronen/ }).click();
+      await sheet.getByRole("button", { name: t.plan.changeWhen }).click();
+      const names = sheet.getByRole("group", { name: t.plan.day }).locator("label > [aria-hidden]:nth-of-type(2)");
+      await expect(names).toHaveCount(7);
+      for (const name of await names.all()) expect(await brokenWords(await name.evaluateHandle((element) => element))).toEqual([]);
+      await isInside(page, "[role=dialog]");
+    });
+
     test("the two dates of a week stay whole on a small phone", async ({ page }) => {
       await planShopping(await createKitchen());
       await signIn({ page, t });
