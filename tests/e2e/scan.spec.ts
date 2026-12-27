@@ -12,6 +12,7 @@ import {
 } from "./scan-page";
 import { itemNamed, planShopping, startList, tick, tickAll } from "./shopping";
 import { foodNamed } from "./swiss-week";
+import { shortestRest } from "./syllables";
 import { lookThrough } from "./views";
 
 test.describe.configure({ timeout: 90_000 });
@@ -113,6 +114,20 @@ test("every line has less and more in sight, and only taking all of it back is b
   await scan.button(texts.change, RICE_NAME).click();
   await scan.button(texts.takeBack, RICE_NAME).click();
   await isTakenBack(scan.line(RICE_NAME), t);
+});
+
+test("with large text, a long name leaves no rest of one or two letters on the line of its arrow", async ({ page }) => {
+  await addProduct(kitchen.ctx, codeOf(20), "Bio Vollkornspaghetti", "Teigwaren", 500);
+  await addProduct(kitchen.ctx, codeOf(21), "Kartoffelpüree", "Kartoffel", 500);
+  const scan = scanPage(page, t);
+  await scan.open();
+  for (const place of [20, 21, 0]) await scan.type(codeOf(place));
+  await expect(scan.line("Kartoffelpüree")).toContainText("500 g");
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  for (let width = 320; width <= 480; width += 4) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await shortestRest(page.getByRole("region", { name: texts.list }).getByRole("heading", { level: 3 })), `${width} pixels`).toBeGreaterThan(2);
+  }
 });
 
 test("on a phone, the camera begins at the very top and is dark, and the way back lies on it", async ({ page }) => {

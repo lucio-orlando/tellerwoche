@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { StockState } from "@/domain/stock";
 import { useI18n } from "@/i18n/client";
 import type { PantryFood } from "@/server/pantry";
-import { AfterWord } from "@/ui/after-word";
+import { AfterWord, HYPHENS_BEFORE } from "@/ui/after-word";
 import { doubtText, stateOfStock, stockText, withoutBreaks } from "./pantry-data";
 import { StateButtons } from "./state-buttons";
 import { useStock } from "./stock-provider";
@@ -34,6 +34,7 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
   };
   const isSimple = food.tracking === "simple";
   const isThere = !isNew && stateOfStock(food) !== "unclear";
+  const hasArrow = isSimple || isThere;
   const isUnsure = unsure.has(food.id);
   const doubt = said ? null : isUnsure ? t.stock.unconfirmed : isNew ? null : doubtText(food, i18n);
   return (
@@ -46,7 +47,7 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
       >
         <span className="min-w-0 grow basis-24">
           <span className="block text-row font-semibold @max-[20rem]:text-base">
-            <span lang="de" className="hyphens-auto">
+            <span lang="de" className={HYPHENS_BEFORE[food.regular && hasArrow ? 2 : food.regular || hasArrow ? 1 : 0]}>
               {food.name}
             </span>
             {food.regular && (
@@ -55,7 +56,7 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
                 <span className="sr-only">{t.stock.regular}</span>
               </AfterWord>
             )}
-            {(isSimple || isThere) && (
+            {hasArrow && (
               <AfterWord>
                 <ChevronRight className="ml-0.5 inline size-4.5 align-[-0.15em] group-hover:text-ink" aria-hidden="true" />
               </AfterWord>

@@ -5,6 +5,7 @@ import { messages } from "@/messages";
 import type { MealInput } from "@/server/meal-input";
 import { saveMeal } from "@/server/plan";
 import { getStock, recordChange, setTracking } from "@/server/stock";
+import { updateFoodPrefs } from "@/server/foods";
 import { mark } from "../integration/plan-helpers";
 import { PERSON_HEADER } from "@/person-header";
 import { APP_URL, member } from "./app";
@@ -14,6 +15,7 @@ import { addNotch, goThrough, loseMilk, PLACES_TO_LOOK, PLACES_WITH_A_NOTE } fro
 import { fillPantry, markRegulars } from "./pantry";
 import { createKitchen } from "./recipes";
 import { cookbook, foodNamed } from "./swiss-week";
+import { shortestRest } from "./syllables";
 import { isInside, lookThrough, VIEWS } from "./views";
 
 test.describe.configure({ timeout: 60_000 });
@@ -552,6 +554,24 @@ test("on a wide screen, no department changes its column when a food is used up,
   await expect(page.getByRole("region", { name: t.stock.found })).toBeVisible();
   await page.getByRole("button", { name: t.actions.clearSearch }).click();
   expect(await columns()).toEqual(before);
+});
+
+test("a name leaves no rest of one or two letters on the line of its icons", async ({ page }) => {
+  const names = ["Milchschokolade", "Haferflocken", "Olivenöl", "Mozzarella", "Greyerzer", "Apfelmus, ungezuckert", "Kichererbsen, gekocht"];
+  for (const name of names) await setTracking(kitchen.ctx, await foodNamed(name), "simple");
+  await fillPantry(kitchen.ctx, Object.fromEntries(names.map((name) => [name, { is: "have" }])));
+  await arrive(page);
+  for (const isRegular of [false, true]) {
+    if (isRegular) {
+      for (const name of names) await updateFoodPrefs(kitchen.ctx, await foodNamed(name), { regular: true });
+      await page.reload();
+      await expect(row(page, "Olivenöl")).toContainText(t.stock.regular);
+    }
+    for (let width = 260; width <= 420; width += 4) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await shortestRest(page.locator("main li button > span > span > span[lang=de]")), `${width} pixels, regular: ${isRegular}`).toBeGreaterThan(2);
+    }
+  }
 });
 
 test("with large text, the hint in the search field is shorter and not cut off", async ({ page }) => {

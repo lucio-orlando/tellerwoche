@@ -49,6 +49,8 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
   const isOpenStill = openAmong([entry]).length > 0;
   const isFoldable = status === "booked" && !isLatest;
   // Long names of strangers would fill the screen, and with large text the words would not fit.
+  // The arrow counts as two letters of the last word, see `AfterWord`.
+  const beforeArrow = "inline hyphens-auto [hyphenate-limit-chars:14_5_7]";
   const size = isLatest && title.length <= 24 ? "text-lg @min-[15rem]:text-step" : "text-row";
   return (
     <li
@@ -61,7 +63,7 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
         <Icon className={`mt-0.5 shrink-0 ${isLatest ? "size-7" : "size-6"} ${sign}`} strokeWidth={status === "booked" ? 3 : 2} aria-hidden="true" />
         <div className={`relative min-w-0 grow ${isFoldable ? "group basis-40" : "order-last basis-full @min-[15rem]:order-none @min-[15rem]:basis-0"}`}>
-          <h3 className={`font-bold ${size} ${isFoldable ? "inline" : ""} ${status === "takenBack" ? "text-muted line-through" : ""}`}>{title}</h3>
+          <h3 className={`font-bold ${size} ${isFoldable ? beforeArrow : ""} ${status === "takenBack" ? "text-muted line-through" : ""}`}>{title}</h3>
           {isFoldable && (
             <AfterWord>
               <ChevronDown className={`ml-0.5 inline size-5 transition-transform group-hover:text-ink ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
