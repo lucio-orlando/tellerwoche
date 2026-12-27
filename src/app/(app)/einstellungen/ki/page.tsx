@@ -5,6 +5,7 @@ import type { Locale } from "@/i18n/locale";
 import { getAiUsage } from "@/server/ai/usage";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
+import { Meter } from "@/ui/meter";
 import { Section } from "@/ui/section";
 import { SettingsHeader } from "../settings-header";
 
@@ -25,10 +26,13 @@ export default async function AiPage() {
           text={isOn ? plural(t.ai.onText, requestsPerDay, locale) : t.ai.offText}
         />
         <Section title={t.ai.cost}>
-          <p>
-            <span className="block text-xl font-semibold tabular-nums">{formatUsd(usedMicroUsd, locale)}</span>
-            {fill(t.ai.ofLimit, { limit: formatUsd(limitMicroUsd, locale) })}
-          </p>
+          <div className="grid gap-3">
+            <p className="text-muted">
+              <span className="block text-xl font-bold text-ink tabular-nums">{formatUsd(usedMicroUsd, locale)}</span>
+              {fill(t.ai.ofLimit, { limit: formatUsd(limitMicroUsd, locale) })}
+            </p>
+            <Meter share={limitMicroUsd > 0 ? usedMicroUsd / limitMicroUsd : 1} />
+          </div>
           <div className="grid gap-2 text-muted">
             <p>{fill(t.ai.costText, { date: formatDate(until, locale) })}</p>
             <p>{t.ai.estimate}</p>
