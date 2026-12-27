@@ -11,7 +11,12 @@ import { cookbook } from "./swiss-week";
 test.use({ locale: "de-CH" });
 
 const t = messages["de-CH"];
-const press = (page: Page, name: string) => page.getByRole("main").getByRole("button", { name, exact: true }).click();
+/** Whatever was typed before, the tap comes once the scripts have taken over: until then, a button does nothing. */
+const press = async (page: Page, name: string) => {
+  const button = page.getByRole("main").getByRole("button", { name, exact: true });
+  await expect.poll(() => button.evaluate((element) => Object.keys(element).some((key) => key.startsWith("__reactProps")))).toBe(true);
+  await button.click();
+};
 
 const FIELDS: { path: string; field: string; typed: string; counts: (page: Page) => Promise<void> }[] = [
   {
