@@ -69,6 +69,35 @@ test("the bar of the browser has the colour of the page", async ({ page }) => {
   }
 });
 
+test("a shared link shows what the app is, and nothing about the household", async ({ page, request }) => {
+  await createHousehold();
+  const { invitation, reset, login } = messages["de-CH"];
+  for (const [path, title] of [["/login", login.title], [`/einladung/${"a".repeat(43)}`, invitation.title], [`/passwort/${"a".repeat(43)}`, reset.title]] as const) {
+    await page.goto(path);
+    const tags = await page.locator("meta[property^='og:'], meta[name^='twitter:']").evaluateAll((all) =>
+      Object.fromEntries(all.map((tag) => [tag.getAttribute("property") ?? tag.getAttribute("name"), tag.getAttribute("content")])));
+    expect(tags, path).toMatchObject({
+      "og:type": "website", "og:site_name": "Tellerwoche", "og:locale": "de_CH", "og:title": `${title} – Tellerwoche`,
+      "og:description": messages["de-CH"].appDescription, "og:image:width": "1200", "og:image:height": "630", "twitter:card": "summary_large_image",
+    });
+    // The address of an invitation is a key, so it stays out of what a chat keeps.
+    expect(JSON.stringify(tags), path).not.toContain("aaaa");
+    const image = new URL(tags["og:image"]!);
+    expect(image.origin).toBe(new URL(page.url()).origin);
+    const response = await request.get(image.pathname);
+    expect(response.headers()["content-type"]).toBe("image/png");
+    const file = await response.body();
+    // Some chats leave out larger ones.
+    expect(file.length).toBeLessThan(300_000);
+    expect(await sharp(file).metadata()).toMatchObject({ width: 1200, height: 630, hasAlpha: false });
+  }
+});
+
+test("a phone takes no amount for a telephone number", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.locator("meta[name=format-detection]")).toHaveAttribute("content", /telephone=no/);
+});
+
 test("whoever is signed in stays so when the app is closed and started from the Home Screen", async ({ page, browser }) => {
   await createHousehold();
   await signIn({ page, t: messages["de-CH"] });
