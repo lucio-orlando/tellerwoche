@@ -213,9 +213,9 @@ function Offers({ title, headingRef, children }: { title?: string; headingRef?: 
   );
 }
 
-/** Its lines are whole pixels high with every size of text, or suggestions that come late would move the list by half a one. */
 type OfferProps = { title: string; imageId: string | null; reasons?: string; text: string; onChoose?: () => void; href?: string };
 
+/** Its lines are whole pixels high with every size of text, or suggestions that come late would move the list by half a one. */
 function Offer({ title, imageId, reasons, text, onChoose, href }: OfferProps) {
   const className = "flex min-h-18 w-full items-center gap-3.5 rounded-field px-2 py-1.5 text-left hover:bg-quiet active:bg-quiet";
   const content = (
