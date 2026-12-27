@@ -197,6 +197,8 @@ test("a food of one's own needs all values, and a second look if they are all 0"
   // The browser itself asks for the empty field.
   await expect(dialog.getByLabel(t.goals.fields.carbs)).toBeFocused();
   await dialog.getByLabel(t.goals.fields.carbs).fill("0");
+  await dialog.getByLabel(t.ownFood.section).selectOption("gewuerze_oel");
+  await dialog.getByLabel(t.ownFood.produce.label).selectOption("yes");
   await dialog.getByRole("button", { name: t.ownFood.submit }).click();
   await expect(dialog.getByText(t.errors.zeroNutrients)).toBeVisible();
   // It is answered by the next try, also if that fails on something else.
@@ -207,6 +209,8 @@ test("a food of one's own needs all values, and a second look if they are all 0"
   await dialog.getByRole("button", { name: t.ownFood.submit }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: t.review.food })).toHaveValue("Zauberpulver");
+  // What was chosen has outlived the questions.
+  expect((await db`select section, is_produce from food where name = 'Zauberpulver'`)[0]).toEqual({ section: "gewuerze_oel", is_produce: true });
   // Nothing to weigh, as it adds nothing.
   await page.getByRole("button", { name: t.review.save }).click();
   await expect(page.getByRole("heading", { name: t.review.allDone })).toBeVisible();

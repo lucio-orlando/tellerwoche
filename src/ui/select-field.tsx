@@ -11,7 +11,9 @@ export function SelectField({ label, hint, error, options, ...select }: SelectFi
     <Field label={label} hint={hint} error={error}>
       {(control) => (
         <div className={`${boxClass} relative`}>
+          {/* React empties a form after its answer, and only a new list takes over a new `defaultValue` before that. */}
           <select
+            key={String(select.defaultValue)}
             className="min-h-11 w-full min-w-0 grow appearance-none self-stretch rounded-field bg-quiet pr-11 pl-[min(1rem,5vw)] text-row outline-none"
             {...control}
             {...select}
