@@ -70,7 +70,7 @@ export function DishUp({ meal, servings, recipeId, weights, onWeights, marking }
 /** What became of marking the meal, or why somebody should think twice. */
 function Messages({ marking: { success, error, doubt, doubtId, messages } }: { marking: Marking }) {
   return (
-    <div ref={messages} className="grid gap-3 empty:hidden *:scroll-mt-4 *:scroll-mb-28">
+    <div ref={messages} className="grid gap-3 empty:hidden *:scroll-mt-4 portrait:*:scroll-mb-36">
       {success && <FormMessage tone="success">{success}</FormMessage>}
       {error && <FormMessage tone="error">{error}</FormMessage>}
       {doubt && <Hint id={doubtId}>{doubt}</Hint>}
