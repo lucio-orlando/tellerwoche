@@ -94,7 +94,8 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
           )}
         </div>
         {isFoldable && (
-          <div className="-my-1 ml-auto">
+          // Beside the text or, without room for both, below it.
+          <div className="mt-1 ml-auto @min-[21.25rem]:-my-1">
             <Count entry={entry} name={title} />
           </div>
         )}
