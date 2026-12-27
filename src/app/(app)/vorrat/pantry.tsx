@@ -14,8 +14,8 @@ import { rowId } from "./food-row";
 import { FoodSheet, type Opened } from "./food-sheet";
 import { Found } from "./found";
 import { rowsInSight } from "./in-sight";
-import { PantryHeader } from "./pantry-header";
 import { type Place, stateOfStock, stockText, withAnswers } from "./pantry-data";
+import { PantryHeader } from "./pantry-header";
 import { ScanBar, ScanTop } from "./scan-link";
 import { type Folds, Shelves } from "./shelves";
 import { useStock } from "./stock-provider";
@@ -62,6 +62,7 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
     keepFocusOn(search ? () => field.current : () => findRow(saved.id));
     setTyped("");
   };
+  /** Before it changes, so that no row jumps under the finger. */
   const keep = (food: PantryFood) => setKept((before) => (before.has(food.id) ? before : new Map(before).set(food.id, stateOfStock(food))));
   // Then the first food comes first.
   const isEmpty = foods.length === 0 && !search;
