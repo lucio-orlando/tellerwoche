@@ -1,12 +1,36 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { APP_NAME } from "@/app-name";
 import { dateOf, todayInZurich } from "@/domain/dates";
+import { env } from "@/env";
 import { fill, formatDate } from "@/i18n/format";
 import { LanguageSwitch } from "@/i18n/language-switch";
+import type { Locale } from "@/i18n/locale";
 import { getI18n } from "@/server/i18n";
 import { dayProps } from "@/ui/day";
 import { FormMessage } from "@/ui/form-message";
 import { Plate } from "@/ui/plate";
+
+const REGIONS: Record<Locale, string> = { "de-CH": "de_CH", en: "en_US", es: "es_ES" };
+
+/**
+ * What a chat shows beside a link, such as that of an invitation. Only these pages are open to everybody, so only they
+ * need it. Their address stays out of it, as it can be a key.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const { t, locale } = await getI18n();
+  return {
+    metadataBase: new URL(env.APP_URL),
+    openGraph: {
+      type: "website",
+      siteName: APP_NAME,
+      locale: REGIONS[locale],
+      description: t.appDescription,
+      images: { url: "/icons/preview.png", width: 1200, height: 630, alt: APP_NAME },
+    },
+    twitter: { card: "summary_large_image" },
+  };
+}
 
 /** A form below an area in the colour of today, which is the left half of wide screens. On low screens it is only a bar. */
 export default async function PublicLayout({ children }: { children: ReactNode }) {

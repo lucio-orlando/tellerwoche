@@ -1,4 +1,4 @@
-// Draws the icons of the installed app and of old browsers. The results are part of the repository:
+// Draws the icons of the installed app and of old browsers, and the picture for shared links. The results are part of the repository:
 //   npm run icons:build
 import { readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
@@ -36,5 +36,8 @@ for (const size of [192, 512]) await (await drawIcon(size, { plate: 0.78, corner
 await (await drawIcon(512, { plate: 0.68 })).toFile("public/icons/maskable-512.png");
 // iOS rounds the corners itself, and shows what is transparent in black.
 await (await drawIcon(180, { plate: 0.76 })).removeAlpha().toFile("src/app/apple-icon.png");
+// What a chat shows beside a link. Some cut it to a square, so everything is in the middle.
+const wide = { width: 1200, height: 630, channels: 3 as const, background: "#ffffff" };
+await sharp({ create: wide }).composite([{ input: await drawSvg("scripts/icons/plate.svg", 440) }]).png({ compressionLevel: 9, palette: true }).toFile("public/icons/preview.png");
 const small = await Promise.all([16, 32, 48].map(async (size) => ({ size, png: await drawSvg("src/app/icon.svg", size) })));
 await writeFile("src/app/favicon.ico", toIco(small));

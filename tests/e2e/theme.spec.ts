@@ -59,6 +59,8 @@ for (const device of ["light", "dark"] as const) {
         expect(await savedIn(page)).toBe(theme === "auto" ? undefined : theme);
         await page.reload();
         await looks(page, mode);
+        // So that not even the empty page before the first drawing is white in the dark.
+        await expect(page.locator("meta[name=color-scheme]")).toHaveAttribute("content", theme === "auto" ? "light dark" : theme);
         await expect(button(page, theme)).toHaveAttribute("aria-pressed", "true");
       }
     });

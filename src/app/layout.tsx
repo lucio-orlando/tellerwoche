@@ -18,6 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
     description: t.appDescription,
     // An iPhone would otherwise suggest the title of the open page as the name of the app.
     appleWebApp: { title: APP_NAME },
+    // It would also turn amounts and dates into links.
+    formatDetection: { telephone: false, date: false, address: false, email: false },
   };
 }
 
@@ -32,6 +34,8 @@ export async function generateViewport(): Promise<Viewport> {
     initialScale: 1,
     // Lets the design reach behind the notch. Everything in reach of a thumb keeps the safe distance.
     viewportFit: "cover",
+    // Known before the styles are, so that nothing flashes white in the dark.
+    colorScheme: theme === "auto" ? "light dark" : theme,
     themeColor: theme === "auto" ? following : GROUND[theme],
   };
 }
