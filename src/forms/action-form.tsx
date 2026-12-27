@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { ErrorCode } from "@/messages";
-import { ActionBar } from "@/ui/action-bar";
+import { aboveActionBar, ActionBar } from "@/ui/action-bar";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import type { FormAction, FormState } from "./form-state";
@@ -107,10 +107,7 @@ export function FormBody({ state, initial, pending, isLate = false, submit, isPa
   }
   return (
     <div ref={body} className="@container flex grow flex-col">
-      {/* On a phone, what gets the focus comes out from behind the bar. */}
-      <div className="grid grow content-start gap-5 max-wide:**:scroll-mb-[calc(9.5rem+env(safe-area-inset-bottom)+var(--notes,0px))]">
-        {content}
-      </div>
+      <div className={`grid grow content-start gap-5 ${aboveActionBar}`}>{content}</div>
       <ActionBar>{end}</ActionBar>
     </div>
   );

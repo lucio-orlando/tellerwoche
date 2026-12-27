@@ -8,7 +8,7 @@ import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import type { Question as QuestionData } from "@/server/quick-check";
-import { ActionBar } from "@/ui/action-bar";
+import { aboveActionBar, ActionBar } from "@/ui/action-bar";
 import { DayField } from "@/ui/day-field";
 import { FormMessage } from "@/ui/form-message";
 import { List } from "@/ui/list";
@@ -77,8 +77,7 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
   return (
     <div className="@container wide:max-w-2xl">
       <PageHeader title={texts.title} text={texts.until} back={{ href: "/einkauf", label: t.shopping.title }} />
-      {/* What gets the focus comes out from behind the button. */}
-      <div className="-mt-2 grid grid-cols-[minmax(0,1fr)] gap-8 max-wide:**:scroll-mb-[calc(9.5rem+env(safe-area-inset-bottom)+var(--notes,0px))] wide:**:scroll-mb-[calc(5.5rem+var(--notes,0px))]">
+      <div className={`-mt-2 grid grid-cols-[minmax(0,1fr)] gap-8 ${aboveActionBar} wide:screen-high:[--bar:5.5rem]`}>
         <section aria-label={texts.until} className="grid gap-3">
           <DayField date={chosen} today={today} isPossible={(day) => isPossibleEnd(day, today)} planned={mealDays} isRange onChange={choose} />
           <p aria-live="polite">

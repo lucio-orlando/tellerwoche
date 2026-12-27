@@ -178,12 +178,12 @@ test("on a phone, the line that somebody writes in never lies behind the button 
     await page.keyboard.press("Tab");
     await expect(save).toBeFocused();
   }
-  // On a low screen the button scrolls along, so there is nothing to keep room for.
+  // The navigation and a ring, and the button. On a low screen that scrolls along, so there is no room to keep for it.
   const roomBelow = () => page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom);
   await page.locator("textarea").first().focus();
-  expect(await roomBelow()).toBe("152px");
+  expect(await roomBelow()).toBe("160px");
   await page.setViewportSize({ width: 740, height: 360 });
-  expect(await roomBelow()).toBe("auto");
+  expect(await roomBelow()).toBe("72px");
 });
 
 async function addPicture(recipeId: string) {

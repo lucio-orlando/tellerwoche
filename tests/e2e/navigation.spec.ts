@@ -5,6 +5,7 @@ import { db } from "./db";
 import { createHousehold, signIn } from "./household";
 import { createKitchen, importRecipe, LEEK_PIE } from "./recipes";
 import { planShopping, startList } from "./shopping";
+import { cookbook } from "./swiss-week";
 import { isInside, lookThrough, VIEWS } from "./views";
 
 const PLACES = [["/", "week"], ["/einkauf", "shopping"], ["/rezepte", "recipes"], ["/vorrat", "stock"]] as const;
@@ -13,6 +14,8 @@ const SCREENS = [
   { name: "a narrow wide screen", viewport: { width: 900, height: 700 }, isWide: true },
   { name: "a wide screen", viewport: { width: 1280, height: 800 }, isWide: true },
 ];
+/** What stands around a control that has the focus. */
+const RING = 5;
 const tabs = (page: Page, t: Messages) => page.getByRole("navigation", { name: t.navigation.label }).getByRole("link");
 const settings = (page: Page, t: Messages) => page.getByRole("link", { name: t.navigation.settings, exact: true });
 
@@ -87,6 +90,34 @@ test("on a wide screen, the bar at the top stays in sight and covers nothing tha
     const top = await page.evaluate(() => document.activeElement!.closest("main") && document.activeElement!.getBoundingClientRect().top);
     if (top === null) throw new Error("The focus has left the page");
     expect(top).toBeGreaterThanOrEqual(76);
+  }
+});
+
+test("on a phone on its side, nothing that has the focus lies behind the navigation", async ({ page }) => {
+  const t = messages.en;
+  const { ctx } = await createKitchen();
+  await cookbook(ctx);
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  await db`
+    insert into session (user_id, verifier_hash, rotated_at, confirmed_at, expires_at, user_agent, created_at)
+    select ${ctx.userId}, agent, now(), now(), now() + interval '1 day', agent, now() from unnest(array['One', 'Two', 'Three', 'Four']) as agent`;
+  await page.setViewportSize({ width: 640, height: 400 });
+  for (const path of ["/rezepte", "/einstellungen", "/einstellungen/personen", "/einstellungen/geraete"]) {
+    await page.goto(path);
+    await expect(page.locator("main li").nth(2)).toBeVisible();
+    await page.locator("#content").focus();
+    for (let step = 1; ; step++) {
+      await page.keyboard.press("Tab");
+      const focused = await page.evaluate(() => {
+        const { bottom } = document.activeElement!.getBoundingClientRect();
+        return { isInPage: document.activeElement!.closest("main") !== null, what: document.activeElement!.outerHTML.slice(0, 90), bottom };
+      });
+      if (!focused.isInPage) break;
+      const { y } = (await page.getByRole("banner").boundingBox())!;
+      expect(focused.bottom + RING, `${path}, ${step}: ${focused.what}`).toBeLessThanOrEqual(y);
+    }
+    expect(await page.evaluate(() => scrollY), `${path} has more than fits on the screen`).toBeGreaterThan(100);
   }
 });
 

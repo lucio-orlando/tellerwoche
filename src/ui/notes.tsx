@@ -27,7 +27,7 @@ export function Notes({ children }: { children: ReactNode }) {
   return (
     <div
       ref={box}
-      className="@container pointer-events-none absolute inset-x-0 bottom-full flex max-h-[50dvh] flex-col items-center overflow-y-auto px-3 wide:fixed wide:bottom-3"
+      className="@container pointer-events-none absolute inset-x-0 bottom-full flex max-h-[50dvh] flex-col items-center overflow-y-auto px-3 wide:fixed wide:bottom-0 wide:mb-3"
     >
       <div id={DONE_ID} role="status" className={`${NOTE_REGION} sticky top-0 z-10`} />
       <div id={OFFER_ID} role="status" className={NOTE_REGION} />
@@ -44,7 +44,7 @@ export const NOTE = "pointer-events-auto mb-3 shrink-0 animate-rise rounded-[1.6
 
 /**
  * Leaves room for the notes at the end of the page, as `--notes`, so that its last line can be reached. Whatever
- * gets the focus is scrolled to above them.
+ * gets the focus is scrolled to above them, see `scroll-padding-bottom` in globals.css.
  */
 function useRoomFor(box: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -52,15 +52,15 @@ function useRoomFor(box: RefObject<HTMLElement | null>) {
     const view = box.current!;
     const { style } = document.documentElement;
     const observer = new ResizeObserver(() => {
-      const { height, top } = view.getBoundingClientRect();
-      style.setProperty("--notes", `${height}px`);
-      style.scrollPaddingBottom = height > 0 ? `${innerHeight - top}px` : "";
+      const { height } = view.getBoundingClientRect();
+      // On a wide screen they stand a little above its edge.
+      const below = height > 0 ? parseFloat(getComputedStyle(view).marginBottom) : 0;
+      style.setProperty("--notes", `${height + below}px`);
     });
     observer.observe(view);
     return () => {
       observer.disconnect();
       style.removeProperty("--notes");
-      style.scrollPaddingBottom = "";
     };
   }, [box]);
 }
