@@ -380,6 +380,19 @@ test("half a word stays in the field when the first department appears", async (
 test.describe("on a wide screen", () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
+  test("earlier lists are as narrow as the lists of the settings", async ({ page }) => {
+    await startList(kitchen.ctx, sunday);
+    await tick(kitchen.ctx, "Kürbis");
+    await startList(kitchen.ctx, sunday);
+    const widthOf = async (path: string) => {
+      await page.goto(path);
+      return (await page.locator("main ul").first().boundingBox())!.width;
+    };
+    const width = await widthOf("/einstellungen");
+    expect(await widthOf("/einkauf/frueher")).toBe(width);
+    expect(await widthOf((await page.locator("main li a").first().getAttribute("href"))!)).toBe(width);
+  });
+
   test("adding, scanning and the basket stand beside the list, in reach also far down", async ({ page }) => {
     await openList(page, ["Kerzen"]);
     await tick(kitchen.ctx, "Kürbis");
