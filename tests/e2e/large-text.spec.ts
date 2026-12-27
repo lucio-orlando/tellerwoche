@@ -44,6 +44,28 @@ for (const locale of LOCALES) {
       });
     });
 
+    test(`the words beside a switch stay whole on ${SMALL.name}`, async ({ page }) => {
+      const { mia } = await createKitchen();
+      await lookThrough(page, SMALL);
+      await signIn({ page, t });
+      await expect(page).toHaveURL("/");
+      for (const path of ["/einstellungen/ziele", `/einstellungen/personen/${mia}`]) {
+        await page.goto(path);
+        await page.evaluate(() => document.fonts.ready);
+        const broken = await page.getByRole("switch").evaluate((button: HTMLButtonElement) => {
+          const text = button.labels[0]!.firstChild!;
+          return [...text.textContent!.matchAll(/[^\s-]+/g)].flatMap(({ 0: word, index }) => {
+            const range = document.createRange();
+            range.setStart(text, index);
+            range.setEnd(text, index + word.length);
+            return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1 ? word : [];
+          });
+        });
+        expect(broken, path).toEqual([]);
+        await isInside(page, "main");
+      }
+    });
+
     for (const text of [100, 200]) {
       test(`on a very small phone with text at ${text} %, the nutrients are whole words, side by side if they fit`, async ({ page }) => {
         const { ctx } = await createKitchen();
