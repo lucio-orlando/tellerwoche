@@ -267,13 +267,14 @@ test.describe("the days", () => {
     await isOnlyThursday(page);
     for (const name of THURSDAY) await tick(kitchen.ctx, name);
     await page.waitForFunction(() => document.querySelector("[data-line] [aria-checked=false]") && document.querySelectorAll("[data-line]").length > 4, undefined, { polling: "raf", timeout: 12_000 });
-    const first = lines(page).first();
-    const box = (await first.boundingBox())!;
+    const apple = line(page, "Apfel");
+    const box = (await apple.boundingBox())!;
     await page.touchscreen.tap(box.x + 60, box.y + box.height / 2);
     await page.waitForTimeout(800);
-    await expect(first).not.toBeChecked();
+    // At once, as a ticked line would soon be gone from here.
+    expect(await apple.getAttribute("aria-checked")).toBe("false");
     await page.touchscreen.tap(box.x + 60, box.y + box.height / 2);
-    await expect(first).toBeChecked();
+    await expect(apple).toBeChecked();
   });
 
   test("begin with the first line, however far somebody has scrolled", async ({ page }) => {
