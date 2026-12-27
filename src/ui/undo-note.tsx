@@ -25,7 +25,7 @@ const buttonClass = "min-h-11 rounded-field outline-ground";
 export function UndoNote({ text, label, isBusy, problem, button, onUndo, onClose }: UndoNoteProps) {
   const { t } = useI18n();
   return (
-    <div className={`${NOTE} flex max-w-full items-center bg-ink py-1 pr-1 pl-3.5 font-medium text-ground @max-[15rem]:flex-wrap @max-[15rem]:justify-between @max-[15rem]:py-0.5 @max-[15rem]:pl-3 @max-[15rem]:text-sm`}>
+    <div className={`${NOTE} flex max-w-full items-center bg-ink py-1 pr-1 pl-3.5 font-medium text-ground @max-[15rem]:flex-wrap @max-[15rem]:justify-between @max-[15rem]:py-0.5 @max-[15rem]:pl-3 @max-[15rem]:text-tag`}>
       {/* With large text, the words need the whole width, and the cross goes beside the button. */}
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 @max-[15rem]:contents">
         <p className="py-2 @max-[15rem]:basis-full">{text}</p>

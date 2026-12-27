@@ -179,6 +179,8 @@
     line-height: var(--text-base--line-height);
     /* Names can be long, and must never widen the page. */
     overflow-wrap: anywhere;
+    /* Where words are hyphenated at all, short ones stay whole. */
+    hyphenate-limit-chars: 8 3 3;
     -webkit-tap-highlight-color: transparent;
   }
 

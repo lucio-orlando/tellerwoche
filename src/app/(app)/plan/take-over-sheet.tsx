@@ -134,9 +134,9 @@ function Pager({ monday, today, weeksAgo, weeks, isLocked, onPage }: PagerProps)
   const from = addDays(monday, -7 * weeksAgo);
   const step = (to: number | undefined) => (to === undefined || isLocked ? undefined : () => onPage(to));
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex items-center justify-between gap-2 @max-[16rem]:gap-0">
       <Arrow label={t.takeOver.earlier} icon={ChevronLeft} onPress={step(weeks.find((other) => other > weeksAgo))} />
-      <p aria-live="polite" className="min-w-0 text-center">
+      <p aria-live="polite" className="min-w-0 text-center hyphens-auto">
         <span className="block font-semibold">{weekName(from, today, i18n)}</span>{" "}
         <span className="block text-sm text-muted">{formatDays(dateOf(from), dateOf(addDays(from, 6)), locale, "long")}</span>
       </p>

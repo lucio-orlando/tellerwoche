@@ -191,7 +191,7 @@ export function SheetHeader({ title, lang, children }: { title: string; lang?: s
   return (
     <div className="grid gap-3 border-b-2 border-line px-4 pt-3 pb-3 wide:px-6 wide:pt-5">
       <div className="flex items-start justify-between gap-2">
-        <Radix.Title lang={lang} className="min-w-0 py-2 text-lg wrap-anywhere hyphens-auto">
+        <Radix.Title lang={lang} className="min-w-0 py-2 text-lg wrap-anywhere hyphens-auto @max-[16rem]:text-row @max-[16rem]:[hyphenate-limit-chars:8_3_3]">
           {title}
         </Radix.Title>
         <div className="-mr-2">

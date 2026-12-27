@@ -141,7 +141,7 @@ const turnClass = (isPrimary = false) =>
 
 const Face = ({ icon: Icon, label, isWordFirst }: FaceProps) => (
   <>
-    <Icon className={`size-8 shrink-0 ${isWordFirst ? "@max-[11rem]:hidden" : ""}`} aria-hidden="true" />
-    <span className={`max-w-full ${isWordFirst ? "leading-tight" : "@max-[11rem]:sr-only"}`}>{label}</span>
+    <Icon className={`size-8 shrink-0 ${isWordFirst ? "@max-[12rem]:hidden" : ""}`} aria-hidden="true" />
+    <span className={`max-w-full hyphens-auto ${isWordFirst ? "leading-tight" : "@max-[14rem]:text-sm @max-[12rem]:sr-only"}`}>{label}</span>
   </>
 );

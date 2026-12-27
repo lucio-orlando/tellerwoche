@@ -15,9 +15,9 @@ export function Nutrition({ recipe: { ingredients, total, perServing, uncertain 
   return (
     <div className="grid gap-4">
       <dl className="flex flex-wrap gap-x-4 gap-y-3">
-        <div className="flex basis-full flex-row-reverse items-baseline justify-end gap-2">
+        <div className="flex basis-full flex-row-reverse flex-wrap-reverse items-baseline justify-end gap-2">
           <dt className="text-muted">{t.nutrition.kcal}</dt>
-          <dd className="text-xl font-semibold tabular-nums">{whole(macros.kcal)}</dd>
+          <dd className="text-xl font-semibold whitespace-nowrap tabular-nums">{whole(macros.kcal)}</dd>
         </div>
         {(["protein", "fat", "carbs"] as const).map((name) => (
           <div key={name} className="flex grow basis-0 flex-col-reverse justify-end wrap-normal">

@@ -106,7 +106,7 @@ function Ingredients({ recipe, i18n }: { recipe: RecipeView; i18n: I18n }) {
         <ul className="@container grid gap-3.5">
           {recipe.ingredients.map((line) => (
             // The wordings stand below each other, also beside the circle of an open line.
-            <li key={line.id} className={`flex gap-3 ${open > 0 && !isOpen(line) ? "pl-8 @max-[11rem]:pl-0" : ""}`}>
+            <li key={line.id} className={`flex gap-3 @max-[15rem]:hyphens-auto ${open > 0 && !isOpen(line) ? "pl-8 @max-[11rem]:pl-0" : ""}`}>
               {isOpen(line) ? <LineSummary line={line} i18n={i18n} /> : <SettledLine line={line} i18n={i18n} />}
             </li>
           ))}
@@ -124,7 +124,7 @@ function Ingredients({ recipe, i18n }: { recipe: RecipeView; i18n: I18n }) {
 
 function Steps({ steps }: { steps: string[] }) {
   return (
-    <ol className="grid gap-4">
+    <ol className="grid gap-4 max-[22rem]:hyphens-auto">
       {steps.map((step, index) => (
         <li key={index} className="flex gap-3">
           <span className="w-6 shrink-0 font-semibold text-ink tabular-nums" aria-hidden="true">

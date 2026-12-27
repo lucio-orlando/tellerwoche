@@ -27,7 +27,7 @@ export function ScanNote() {
     <div role="status" className={NOTE_REGION}>
       {isShown && (
         <div
-          className={`${NOTE} flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 border-2 border-ink bg-ground px-4 py-1 @max-[15rem]:px-3 @max-[15rem]:text-sm`}
+          className={`${NOTE} flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 border-2 border-ink bg-ground px-4 py-1 @max-[15rem]:px-3 @max-[15rem]:text-tag`}
         >
           <p className="min-w-0 grow basis-48 py-1">
             {questions > 0 && plural(t.scan.note, questions, locale)} {waiting > 0 && plural(t.scan.noteWaiting, waiting, locale)}

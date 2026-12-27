@@ -29,7 +29,7 @@ export function StockNote() {
   return (
     <div role="alert" className={NOTE_REGION}>
       {failures.length > 0 && (
-        <div className={`${NOTE} w-full max-w-md border-2 border-danger bg-ground px-4 pt-3 pb-1 @max-[15rem]:px-3 @max-[15rem]:text-sm`}>
+        <div className={`${NOTE} w-full max-w-md border-2 border-danger bg-ground px-4 pt-3 pb-1 @max-[15rem]:px-3 @max-[15rem]:text-tag`}>
           {[...byText].map(([text, group]) => (
             <p key={text} className="text-pretty">
               <strong lang="de" className="font-semibold">

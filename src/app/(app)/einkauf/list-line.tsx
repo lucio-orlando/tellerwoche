@@ -47,7 +47,7 @@ export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, o
         >
           <TickMark state={row.state} />
           <span className="min-w-0 grow">
-            <span lang={row.origin === "plan" ? "de" : undefined} className={`block leading-6 font-semibold ${isSettled ? "" : "text-row"} ${isTicked ? "text-muted line-through decoration-2" : ""}`}>
+            <span lang={row.origin === "plan" ? "de" : undefined} className={`block leading-6 font-semibold hyphens-auto ${isSettled ? "" : "text-row @max-[15rem]:text-base"} ${isTicked ? "text-muted line-through decoration-2" : ""}`}>
               {row.text}
               {row.isExtra && <span className="ml-2 inline-block rounded-full bg-quiet px-2.5 align-middle text-sm font-semibold text-ink no-underline">{t.shopping.extra}</span>}
             </span>
@@ -99,7 +99,7 @@ function ForMeals({ day, fullDay, title, more }: WhatFor) {
           <span aria-hidden="true" suppressHydrationWarning className="shrink-0 first-letter:uppercase @max-[15rem]:inline-block">
             {day} ·
           </span>{" "}
-          <span lang="de" className="min-w-0 truncate @max-[15rem]:whitespace-normal">
+          <span lang="de" className="min-w-0 truncate @max-[15rem]:whitespace-normal @max-[15rem]:hyphens-auto">
             {title}
           </span>
         </>

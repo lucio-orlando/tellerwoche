@@ -84,7 +84,7 @@ export function TroubleNote() {
       </div>
       <div role="status" className={NOTE_REGION}>
         {trouble && Icon && (
-          <div className={`${NOTE} flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 bg-ink px-4 py-1.5 text-ground @max-[15rem]:px-3 @max-[15rem]:py-0.5 @max-[15rem]:text-sm`}>
+          <div className={`${NOTE} flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 bg-ink px-4 py-1.5 text-ground @max-[15rem]:px-3 @max-[15rem]:py-0.5 @max-[15rem]:text-tag`}>
             <p className={`flex min-w-0 grow ${isOffline ? "basis-40" : "basis-72"} items-start gap-2.5 py-1`}>
               <Icon className="mt-0.5 size-5 shrink-0 @max-[15rem]:hidden" aria-hidden="true" />
               <span>

@@ -10,7 +10,7 @@ export function Section({ title, text, icon: Icon, children }: SectionProps) {
   return (
     <section aria-labelledby={id}>
       <Card>
-        <h2 id={id} className="flex items-center gap-2.5 text-lg">
+        <h2 id={id} className="flex items-center gap-2.5 text-lg max-[22rem]:[hyphenate-limit-chars:8_3_3]">
           {Icon && <Icon className="size-6 max-w-[7.5vw] shrink-0 text-ink" aria-hidden="true" />}
           {title}
         </h2>

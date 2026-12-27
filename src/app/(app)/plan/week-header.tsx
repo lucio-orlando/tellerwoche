@@ -24,7 +24,7 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
   return (
     <header
       ref={ref}
-      className="top-0 z-10 -mx-4 -mt-[max(1.5rem,env(safe-area-inset-top))] mb-1 flex flex-wrap items-center gap-2 bg-ground px-4 pt-safe-3 pb-3 max-week:@min-[22rem]:gap-3 @min-[20rem]:flex-nowrap max-week:@min-[20rem]:screen-high:sticky week:mx-0 week:mb-4 week:gap-5 week:px-0"
+      className="top-0 z-10 -mx-4 -mt-[max(1.5rem,env(safe-area-inset-top))] mb-1 flex flex-wrap items-center gap-2 bg-ground px-4 pt-safe-3 pb-3 @min-[20rem]:flex-nowrap max-week:@min-[20rem]:screen-high:sticky week:mx-0 week:mb-4 week:gap-5 week:px-0"
     >
       <Plate
         day={isCurrent ? days.findIndex(({ date }) => date === today) : undefined}
@@ -32,7 +32,7 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
         className="size-11 shrink-0 p-0.5 text-outline max-week:@min-[22rem]:size-14 week:size-20"
       />
       <div className="min-w-0 grow basis-24">
-        <h1 className="text-row leading-6 @min-[20.5rem]:whitespace-nowrap week:text-step week:leading-9">{title}</h1>
+        <h1 className="text-base leading-6 @min-[20.5rem]:whitespace-nowrap max-week:@min-[22.25rem]:text-row week:text-step week:leading-9">{title}</h1>
         <p className="text-sm text-muted week:text-base">
           <span className="block week:hidden">{shortRange}</span>
           <span className="hidden week:block">{range}</span>
@@ -54,7 +54,7 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
             event.preventDefault();
             onToday();
           }}
-          className="grid min-h-11 shrink-0 place-items-center px-2.5 text-sm font-semibold -outline-offset-4 hover:bg-quiet @max-[21rem]:px-1 week:px-4 week:text-base"
+          className="grid min-h-11 shrink-0 place-items-center px-2.5 text-sm font-semibold -outline-offset-4 hover:bg-quiet @max-[24rem]:px-1 week:px-4 week:text-base"
         >
           {t.week.today}
         </Link>
