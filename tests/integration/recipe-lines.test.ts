@@ -55,6 +55,7 @@ function saying(said: string): RecipeAi {
   const parts = { quantity, unit: unit === "-" ? null : (unit as Unit), foodName: foodName!, note: null, kind: kind as SplitLine["kind"] };
   return {
     readRecipe: neverAsked,
+    translate: neverAsked,
     splitLines: async (lines) => lines.map(({ index }) => ({ index, ...parts })),
   };
 }

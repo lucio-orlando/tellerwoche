@@ -90,6 +90,7 @@ const LINES: Record<string, Parts> = {
 function listening(ai: RecipeAi) {
   const asked: string[] = [];
   return {
+    ...ai,
     asked,
     readRecipe: (text: string) => (asked.push(text), ai.readRecipe(text)),
     splitLines: (lines: IngredientLine[]) => (asked.push(...lines.map(({ text }) => text)), ai.splitLines(lines)),

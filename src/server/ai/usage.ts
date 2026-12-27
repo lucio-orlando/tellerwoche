@@ -20,8 +20,10 @@ const monthlyLimit = () => Math.floor(env.AI_MONTHLY_LIMIT_USD * MICRO_USD);
  *
  * Both limits are checked and counted in a single statement, which locks the month first. Simultaneous
  * requests therefore pass one after the other and see each other's reservations.
+ *
+ * `isCatchUp` leaves out the day: an administrator has seen the cost of all of them together and said yes.
  */
-export async function reserve({ personId }: MemberCtx, microUsd: number): Promise<Settle> {
+export async function reserve({ personId }: MemberCtx, microUsd: number, { isCatchUp = false } = {}): Promise<Settle> {
   const now = new Date();
   const month = monthOf(now);
   const limit = sql`${monthlyLimit()}::bigint`;
@@ -36,14 +38,14 @@ export async function reserve({ personId }: MemberCtx, microUsd: number): Promis
         returning 1
       ), passed_day as (
         insert into ${aiRequests} (person_id, day, count)
-        select ${personId}::uuid, ${todayInZurich(now)}::date, 1 from passed_month
+        select ${personId}::uuid, ${todayInZurich(now)}::date, 1 from passed_month where not ${isCatchUp}::boolean
         on conflict (person_id, day) do update set count = ${aiRequests.count} + 1
           where ${aiRequests.count} < ${env.AI_DAILY_REQUESTS}
         returning 1
       )
       select exists (select from passed_month) as month, exists (select from passed_day) as day`);
     if (!passed?.month) throw new AiLimitError("month", startOfNextMonth(now));
-    if (!passed.day) throw new AiLimitError("day", startOfNextDay(now));
+    if (!passed.day && !isCatchUp) throw new AiLimitError("day", startOfNextDay(now));
   });
 
   let isSettled = false;

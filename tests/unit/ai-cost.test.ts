@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { AI_MODELS, costOf } from "@/domain/ai-cost";
+import { AI_MODELS, costOf, inRequests, usualTranslationCost } from "@/domain/ai-cost";
 
 const MILLION = 1_000_000;
 
@@ -32,5 +32,31 @@ describe("costOf, in millionths of a dollar", () => {
 
   test("the cheapest model comes first, as it is the default", () => {
     expect(AI_MODELS[0]).toBe("claude-haiku-5-5");
+  });
+});
+
+describe("translating a recipe", () => {
+  const usual = Array.from({ length: 18 }, (_, i) => `${i} ${"x".repeat(108)}`);
+
+  test("costs a tenth or two of a cent per usual recipe and language", () => {
+    const [one, two] = [1, 2].map((languages) => usualTranslationCost("claude-haiku-5-5", [{ texts: usual, languages }]));
+    expect(one).toBeGreaterThan(500);
+    expect(one).toBeLessThan(2000);
+    // The recipe itself is only read once.
+    expect(two! - one!).toBeLessThan(one!);
+    expect(usualTranslationCost("claude-haiku-5-5", [])).toBe(0);
+  });
+
+  test("takes one request, and several for a long one, which keep every text once", () => {
+    expect(inRequests(usual, 2)).toEqual([usual]);
+    const long = Array.from({ length: 30 }, (_, i) => `${i} ${"x".repeat(900)}`);
+    const parts = inRequests(long, 2);
+    expect(parts.flat()).toEqual(long);
+    expect(parts.length).toBeGreaterThan(2);
+    expect(parts.length).toBeLessThan(10);
+    // More languages need more room for the answer.
+    expect(inRequests(long, 1).length).toBeLessThan(parts.length);
+    expect(inRequests(["x".repeat(2000), "y".repeat(2000)], 3)).toHaveLength(2);
+    expect(inRequests([], 2)).toEqual([]);
   });
 });

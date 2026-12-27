@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { MAX_AMOUNT } from "@/domain/ingredient-line";
+import type { Dictionary } from "@/domain/translation";
 import { type Quantity, UNITS } from "@/domain/units";
+import { langOf, type Locale } from "@/i18n/locale";
 import { cut, textLines } from "../import/html";
 import { INGREDIENTS, MAX_TITLE, STEPS } from "../import/json-ld";
 import type { IngredientLine, ReadRecipe, SplitLine } from "./provider";
@@ -27,6 +29,12 @@ export const recipeForm = z.object({
     .nullable(),
 });
 
+/** Only with the languages that somebody pays for. */
+export const translationForm = (languages: Locale[]) =>
+  z.object({
+    texts: z.array(z.object({ ...Object.fromEntries(languages.map((language) => [langOf(language), z.string()])), index: z.number() })),
+  });
+
 // How the answer is read. It is paid for, so one odd value costs no more than its own line. The API also
 // promises no lengths and no ranges of numbers, which are corrected below.
 const lowerCase = (value: unknown) => (typeof value === "string" ? value.toLowerCase() : value);
@@ -48,6 +56,8 @@ export const recipeAnswer = z.object({
     })
     .nullable(),
 });
+
+export const translationAnswer = z.object({ texts: z.array(z.looseObject({ index: z.number() }).nullable().catch(null)) });
 
 const MIN_AMOUNT = 0.001;
 const MAX_SERVINGS = 999;
@@ -71,6 +81,27 @@ export const unsplit = (index: number): SplitLine => ({
   note: null,
   kind: "food",
 });
+
+/** Again by index alone. What is missing, empty or given twice is left out. */
+export function toDictionaries(
+  texts: string[],
+  languages: Locale[],
+  answer: z.infer<typeof translationAnswer>,
+): Partial<Record<Locale, Dictionary>> {
+  const answers = texts.map((_text, index) => {
+    const [found, ...others] = answer.texts.filter((one) => one?.index === index);
+    return others.length === 0 ? found : undefined;
+  });
+  const dictionaryIn = (language: Locale): Dictionary =>
+    Object.fromEntries(
+      texts.flatMap((text, index) => {
+        const translated = answers[index]?.[langOf(language)];
+        const plain = typeof translated === "string" ? inSpelling(language, tidy(translated, STEPS.length)) : "";
+        return plain ? [[text, plain]] : [];
+      }),
+    );
+  return Object.fromEntries(languages.map((language) => [language, dictionaryIn(language)]));
+}
 
 /** Null without a title or ingredients, like a page's structured data. */
 export function toRecipe({ recipe }: z.infer<typeof recipeAnswer>): Omit<ReadRecipe, "isCut"> | null {
@@ -98,7 +129,7 @@ function split(index: number, answer: object): SplitLine {
   const { data } = readParts.safeParse(answer);
   if (!data) return unsplit(index);
   const { quantity, unit, foodName, note, kind } = data;
-  const name = tidy(foodName ?? "", MAX_NAME + 1).replaceAll("ß", "ss").replaceAll("ẞ", "SS");
+  const name = inSpelling("de-CH", tidy(foodName ?? "", MAX_NAME + 1));
   const hasAmount = kind !== "to_taste";
   return {
     index,
@@ -116,6 +147,10 @@ function toQuantity({ min, max }: NonNullable<Quantity>): Quantity {
 }
 
 const isBetween = (min: number, value: number, max: number) => value >= min && value <= max;
+
+/** Switzerland has no "ß". */
+const inSpelling = (language: Locale, text: string) =>
+  language === "de-CH" ? text.replaceAll("ß", "ss").replaceAll("ẞ", "SS") : text;
 
 /** Plain text in one line. The model may repeat whatever a page contains. */
 const tidy = (text: string, max: number) => cut(textLines(text).join(" "), max);

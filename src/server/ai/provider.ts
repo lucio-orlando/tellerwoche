@@ -1,5 +1,7 @@
+import type { Dictionary } from "@/domain/translation";
 import type { Quantity, Unit } from "@/domain/units";
 import { env } from "@/env";
+import type { Locale } from "@/i18n/locale";
 import type { MemberCtx } from "../ctx";
 import type { RawRecipe } from "../import/json-ld";
 import { createClaude } from "./claude";
@@ -29,8 +31,11 @@ export type ReadRecipe = {
   isCut: boolean;
 };
 
+/** Texts of one recipe. Its title tells what the others are about, even if it is not one of them. */
+export type ToTranslate = { title: string; texts: string[]; languages: Locale[] };
+
 /**
- * Each call is at most one request, which counts for the member. Both throw an `AiLimitError` if nothing
+ * Each call is at most one request, which counts for the member. All of them throw an `AiLimitError` if nothing
  * may be asked at the moment, and an `AiUnavailableError` if there is no usable answer.
  */
 export interface RecipeAi {
@@ -38,12 +43,20 @@ export interface RecipeAi {
   readRecipe(text: string): Promise<ReadRecipe | null>;
   /** Splits the lines of a recipe that is known already. Every line comes back, in the given order. */
   splitLines(lines: IngredientLine[]): Promise<SplitLine[]>;
+  /**
+   * Gives what came back for each language, as the AI has it: nobody has compared the numbers yet. A text without a
+   * usable translation is left out. Use `inRequests` before, as only so much fits into one.
+   */
+  translate(wanted: ToTranslate): Promise<Partial<Record<Locale, Dictionary>>>;
 }
 
-/** Null without an API key. The app then works without AI. */
-export function getAi(ctx: MemberCtx): RecipeAi | null {
+/**
+ * Null without an API key. The app then works without AI. `isCatchUp` is for the many requests that an
+ * administrator has started with one tap: they do not count for the day, but always for the month.
+ */
+export function getAi(ctx: MemberCtx, { isCatchUp = false } = {}): RecipeAi | null {
   const apiKey = env.ANTHROPIC_API_KEY;
   return apiKey
-    ? createClaude({ apiKey, model: env.AI_MODEL, reserve: (microUsd) => reserve(ctx, microUsd) })
+    ? createClaude({ apiKey, model: env.AI_MODEL, reserve: (microUsd) => reserve(ctx, microUsd, { isCatchUp }) })
     : null;
 }

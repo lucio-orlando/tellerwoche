@@ -36,3 +36,41 @@ export function costOf(model: AiModel, { input, output, cacheWrite = 0, cacheRea
 
 /** The most that any request can cost. None is long enough for the long price, see src/server/ai/claude.ts. */
 export const highestCostOf = (model: AiModel): number => costOf(model, { input: LONG, output: MAX_OUTPUT_TOKENS });
+
+/** How many letters of an answer fit into a request, so that it is there well before the time is over. */
+const LETTERS_PER_REQUEST = 9000;
+
+/** The texts of a recipe in as few requests as possible. `languages` says into how many each is translated. */
+export function inRequests(texts: string[], languages: number): string[][] {
+  const requests: string[][] = [];
+  let left = 0;
+  for (const text of texts) {
+    left -= text.length * languages;
+    if (left < 0) {
+      requests.push([]);
+      left = LETTERS_PER_REQUEST - text.length * languages;
+    }
+    requests.at(-1)!.push(text);
+  }
+  return requests;
+}
+
+/** Tokens per letter, a bit more than usual. */
+const PER_LETTER = 0.4;
+/** The instructions, and what the model thinks before it answers. */
+const AROUND = { input: 1200, output: 300 };
+/** The index of a text and the signs around it, in the question and in the answer. */
+const PER_TEXT = { input: 14, output: 16 };
+
+/** About what it costs to translate these recipes, in millionths of a dollar. Nobody knows it exactly before. */
+export function usualTranslationCost(model: AiModel, recipes: { texts: string[]; languages: number }[]): number {
+  const requests = recipes.flatMap(({ texts, languages }) => inRequests(texts, languages).map((part) => ({ part, languages })));
+  const costs = requests.map(({ part, languages }) => {
+    const letters = part.reduce((sum, text) => sum + text.length, 0) * PER_LETTER;
+    return costOf(model, {
+      input: AROUND.input + letters + part.length * PER_TEXT.input,
+      output: AROUND.output + letters * languages + part.length * PER_TEXT.output,
+    });
+  });
+  return costs.reduce((sum, cost) => sum + cost, 0);
+}

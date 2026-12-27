@@ -203,6 +203,24 @@ describe("the limit of a day", () => {
   });
 });
 
+describe("catching up, which an administrator has started for all recipes", () => {
+  test("does not count for the day, and passes when it is used up", async () => {
+    changed.AI_DAILY_REQUESTS = 1;
+    for (let i = 0; i < 5; i++) await reserve(anna, 100, { isCatchUp: true });
+    await reserve(anna, 100);
+    await expect(reserve(anna, 100)).rejects.toMatchObject({ limit: "day" });
+    await reserve(anna, 100, { isCatchUp: true });
+    expect(await used()).toBe(700);
+  });
+
+  test("never passes the limit of the month", async () => {
+    await reserve(anna, MONTHLY - 1, { isCatchUp: true });
+    await expect(reserve(anna, 2, { isCatchUp: true })).rejects.toEqual(refusal("month", "2026-12-31T23:00:00Z"));
+    await expect(reserve(anna, 2)).rejects.toMatchObject({ limit: "month" });
+    expect(await used()).toBe(MONTHLY - 1);
+  });
+});
+
 describe("the use of this month", () => {
   test("tells whether there is a key, and not the key", async () => {
     Object.assign(changed, { ANTHROPIC_API_KEY: API_KEY });
