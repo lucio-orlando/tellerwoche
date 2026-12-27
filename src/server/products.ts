@@ -133,7 +133,7 @@ export async function linkProduct(ctx: MemberCtx, input: LinkInput): Promise<Boo
     if (await findProduct(tx, ctx, code)) await addWeight(tx, ctx, code, grams);
     else {
       const foodId = "id" in chosen ? await visibleFood(ctx, chosen.id, tx) : await createFood(ctx, chosen, tx);
-      const foodName = (await getFoods(ctx, [foodId], tx)).get(foodId)!.name;
+      const foodName = (await getFoods(ctx, [foodId], tx)).get(foodId)!.storedName;
       await tx.insert(product).values({
         householdId: ctx.householdId, code, name: name ?? foodName, foodId, packageGrams: grams,
       });

@@ -44,7 +44,7 @@ beforeEach(async () => {
 /** The functions for foods look at nothing but the household. */
 async function memberOfNewHousehold(): Promise<MemberCtx> {
   const [added] = await db.insert(household).values({ name: "Zuhause" }).returning();
-  return { userId: NOBODY, personId: NOBODY, sessionId: NOBODY, role: "member", locale: null, householdId: added!.id };
+  return { userId: NOBODY, personId: NOBODY, sessionId: NOBODY, role: "member", locale: null, language: "de-CH", householdId: added!.id };
 }
 
 async function idOf(name: string) {
@@ -231,6 +231,7 @@ describe("searching", () => {
     const shared = { id, name: "Apfel", section: "gemuese_fruechte", tracking: "simple", regular: false };
     expect((await searchFoods(home, "Apfel"))[0]).toEqual({
       ...shared,
+      storedName: "Apfel",
       sourceName: "Apfel, roh",
       per100g: { kcal: 52, protein: 0.3, fat: 0.3, carbs: 11.6 },
       extras: { fibre: expect.any(Number), saturatedFat: expect.any(Number) },
@@ -248,7 +249,7 @@ describe("searching", () => {
   test("own foods are found by their household only", async () => {
     const id = await createFood(home, { name: " Eiweissriegel Vanille ", section: "snacks", per100g: BAR });
     expect((await searchFoods(home, "eiweissr"))[0]).toEqual({
-      id, name: "Eiweissriegel Vanille", sourceName: null, section: "snacks", tracking: "simple", regular: false, per100g: BAR, ownedByHousehold: true,
+      id, name: "Eiweissriegel Vanille", storedName: "Eiweissriegel Vanille", sourceName: null, section: "snacks", tracking: "simple", regular: false, per100g: BAR, ownedByHousehold: true,
       extras: { fibre: null, saturatedFat: null }, isProduce: false,
     });
     expect((await searchFoods(neighbours, "eiweissriegel vanille")).some((view) => view.id === id)).toBe(false);

@@ -74,7 +74,7 @@ async function furnish(ctx: MemberCtx, word: string): Promise<Ids> {
 
 const memberOf = async (email: string): Promise<MemberCtx> => {
   const [row] = await db`select p.id, p.household_id, p.user_id from person p join "user" u on u.id = p.user_id where u.email = ${email}`;
-  return { userId: row!.user_id, personId: row!.id, sessionId: row!.id, householdId: row!.household_id, role: "admin", locale: null };
+  return { userId: row!.user_id, personId: row!.id, sessionId: row!.id, householdId: row!.household_id, role: "admin", locale: null, language: "de-CH" };
 };
 
 test.beforeAll(async () => {

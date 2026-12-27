@@ -46,7 +46,7 @@ beforeEach(async () => {
 
 async function memberOfNewHousehold(): Promise<MemberCtx> {
   const [added] = await db.insert(household).values({ name: "Zuhause" }).returning();
-  return { userId: NOBODY, personId: NOBODY, sessionId: NOBODY, role: "member", locale: null, householdId: added!.id };
+  return { userId: NOBODY, personId: NOBODY, sessionId: NOBODY, role: "member", locale: null, language: "de-CH", householdId: added!.id };
 }
 async function idOf(name: string) {
   const [found] = await db.select({ id: food.id }).from(food).where(and(eq(food.name, name), isNull(food.householdId)));

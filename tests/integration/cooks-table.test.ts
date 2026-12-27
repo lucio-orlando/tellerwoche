@@ -28,7 +28,7 @@ afterAll(() => database.stop());
 beforeEach(async () => {
   await db.delete(household);
   const [added] = await db.insert(household).values({ name: "Zuhause" }).returning();
-  home = { userId: NOBODY, personId: NOBODY, sessionId: NOBODY, role: "member", locale: null, householdId: added!.id };
+  home = { userId: NOBODY, personId: NOBODY, sessionId: NOBODY, role: "member", locale: null, language: "de-CH", householdId: added!.id };
 });
 
 const toQuantity = (amount: Reading[0]): Quantity => {

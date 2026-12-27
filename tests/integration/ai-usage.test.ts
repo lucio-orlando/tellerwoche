@@ -30,7 +30,7 @@ beforeEach(async () => {
   const [home] = await db.insert(household).values({ name: "Zuhause" }).returning();
   const add = async (name: string, role: "admin" | "member"): Promise<MemberCtx> => {
     const [added] = await db.insert(person).values({ householdId: home!.id, name, role }).returning();
-    return { userId: "", householdId: home!.id, personId: added!.id, role, sessionId: "", locale: null };
+    return { userId: "", householdId: home!.id, personId: added!.id, role, sessionId: "", locale: null, language: "de-CH" };
   };
   anna = await add("Anna", "admin");
   beat = await add("Beat", "member");

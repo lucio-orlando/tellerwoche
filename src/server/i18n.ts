@@ -1,11 +1,10 @@
-import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import type { I18n } from "@/i18n/client";
-import { chooseLocale, type Locale } from "@/i18n/locale";
+import type { Locale } from "@/i18n/locale";
 import { type Messages, messages } from "@/messages";
-import { cookieName } from "./cookies";
 import { currentLogin } from "./ctx";
 import { describeError } from "./errors";
+import { languageOfRequest } from "./language";
 
 export type ServerI18n = { locale: Locale; t: Messages };
 
@@ -14,9 +13,7 @@ export type ServerI18n = { locale: Locale; t: Messages };
  * `useI18n`.
  */
 export const getI18n = cache(async (): Promise<ServerI18n> => {
-  const cookie = (await cookies()).get(cookieName("locale"))?.value;
-  const acceptLanguage = (await headers()).get("accept-language");
-  const locale = chooseLocale({ stored: await storedLocale(), cookie, acceptLanguage });
+  const locale = (await languageOfLogin()) ?? (await languageOfRequest());
   return { locale, t: messages[locale] };
 });
 
@@ -26,9 +23,9 @@ export function forBrowser({ locale, t: { mail: _mail, activity: _activity, even
 }
 
 /** Never fails, as the page that reports a broken database needs a language too. */
-async function storedLocale() {
+async function languageOfLogin(): Promise<Locale | undefined> {
   try {
-    return (await currentLogin())?.ctx.locale;
+    return (await currentLogin())?.ctx.language;
   } catch (error) {
     console.error("The stored language could not be read:", describeError(error));
     return undefined;

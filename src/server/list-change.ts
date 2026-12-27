@@ -2,6 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db, type Reader, type Transaction } from "@/db/client";
 import { shoppingList } from "@/db/schema/shopping";
 import type { MemberCtx } from "./ctx";
+import { inStoredLanguage } from "./language";
 import { lockList } from "./locks";
 
 export type ListRow = typeof shoppingList.$inferSelect;
@@ -36,7 +37,7 @@ export async function changeList<T>(
   if (list) {
     // It reads meals, recipes, foods and stock, whose files all import this one.
     const { recalculate } = await import("./list-calculation");
-    await recalculate(outer, ctx, list);
+    await recalculate(outer, inStoredLanguage(ctx), list);
   }
   return result;
 }

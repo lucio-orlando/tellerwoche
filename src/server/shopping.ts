@@ -15,9 +15,10 @@ import { amountToBuy } from "@/domain/shop-amount";
 import type { Item } from "@/domain/shopping-merge";
 import type { Stock } from "@/domain/stock";
 import type { Portion } from "@/domain/units";
+import type { Locale } from "@/i18n/locale";
 import type { MemberCtx } from "./ctx";
 import { describeError, NotFoundError } from "./errors";
-import { getFoods } from "./foods";
+import { getFoods, nameFor } from "./foods";
 import { idInput } from "./ids";
 import { changeList, findActiveList, type ListRow } from "./list-change";
 import { lockList } from "./locks";
@@ -184,9 +185,12 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, list: ListRow, rows: Item
   return rows
     .map(({ item, by }): ListItem => {
       const { id, foodId, text, grams, plannedGrams, section, state, origin, mealIds, settledAt, tickedGrams } = item;
-      const portions = foods.get(foodId ?? "")?.portions ?? [];
+      const food = foods.get(foodId ?? "");
+      const portions = food?.portions ?? [];
       return {
-        id, foodId, text, section, state, origin, mealIds, portions,
+        id, foodId, section, state, origin, mealIds, portions,
+        // Whatever else stands there is what somebody has typed or a recipe says.
+        text: food && text === food.storedName ? food.name : text,
         grams: state === "needed" && grams !== null ? amountToBuy(grams, portions) : grams,
         plannedGrams: plannedGrams && amountToBuy(plannedGrams, portions),
         row: foodId === null && origin === "plan" ? JSON.stringify([text, section, state, by, settledAt]) : id,
@@ -196,7 +200,7 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, list: ListRow, rows: Item
         isCorrected: item.isCorrected || (tickedGrams !== null && tickedGrams !== grams),
       };
     })
-    .sort(inShopOrder(order));
+    .sort(inShopOrder(order, ctx.language));
 }
 
 function atHomeOf(stock: Stock | undefined): ListItem["atHome"] {
@@ -205,8 +209,8 @@ function atHomeOf(stock: Stock | undefined): ListItem["atHome"] {
   return { ...rest, confirmedAt: confirmedAt?.toISOString() ?? null };
 }
 
-const inShopOrder = (sections: Section[]) => (a: ListItem, b: ListItem) =>
-  sections.indexOf(a.section) - sections.indexOf(b.section) || a.text.localeCompare(b.text, "de") || (a.id < b.id ? -1 : 1);
+const inShopOrder = (sections: Section[], language: Locale) => (a: ListItem, b: ListItem) =>
+  sections.indexOf(a.section) - sections.indexOf(b.section) || a.text.localeCompare(b.text, language) || (a.id < b.id ? -1 : 1);
 
 /** Those of these meals that still exist, in the order of time. */
 export async function mealsOf(reader: Reader, ctx: MemberCtx, ids: string[]): Promise<ListMeal[]> {
@@ -232,7 +236,7 @@ async function readMeals(reader: Reader, ctx: MemberCtx, isWanted: SQL | undefin
       id: plannedMeal.id,
       date: plannedMeal.date,
       slot: plannedMeal.slot,
-      title: sql<string>`coalesce(${recipe.title}, ${foodPref.displayName}, ${food.name})`,
+      title: sql<string>`coalesce(${recipe.title}, ${nameFor(ctx)})`,
     })
     .from(plannedMeal)
     .leftJoin(recipe, eq(recipe.id, plannedMeal.recipeId))

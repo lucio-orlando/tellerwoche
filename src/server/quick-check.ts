@@ -4,6 +4,7 @@ import { SECTIONS, type Tracking } from "@/domain/food";
 import type { Need } from "@/domain/needs";
 import { isFresh, isGone, knownGrams, type Stock, SURE_FOR_MS } from "@/domain/stock";
 import type { Portion } from "@/domain/units";
+import type { Locale } from "@/i18n/locale";
 import type { MemberCtx } from "./ctx";
 import { ConflictError } from "./errors";
 import { type FoodView, getFoods, lockFoods } from "./foods";
@@ -63,7 +64,7 @@ export async function getQuickCheck(ctx: MemberCtx, range: { endDate: string }):
       if (stock.doubtful) return need.mealIds.length > 0 || isRegular(need);
       return isRegular(need) && !isGone(stock) && now.getTime() - stock.confirmedAt!.getTime() > SURE_FOR_MS;
     };
-    const all = needs.foods.filter(isAsked).sort(byPlanAndSection);
+    const all = needs.foods.filter(isAsked).sort(byPlanAndSection(ctx.language));
     const ofThePlan = all.filter(({ mealIds }) => mealIds.length > 0);
     const isListedAnyway = (need: Need) => stockOf(need).doubtful;
     const room = Math.max(0, MAX_QUESTIONS - ofThePlan.filter((need) => !isListedAnyway(need)).length);
@@ -100,10 +101,10 @@ function worthAsking({ food }: Need, stock: Stock, isRegular: boolean): number {
   return food.section === "milch_eier" ? 3 : 2;
 }
 
-const byPlanAndSection = (a: Need, b: Need) =>
+const byPlanAndSection = (language: Locale) => (a: Need, b: Need) =>
   Number(b.mealIds.length > 0) - Number(a.mealIds.length > 0) ||
   SECTIONS.indexOf(a.food.section) - SECTIONS.indexOf(b.food.section) ||
-  a.food.name.localeCompare(b.food.name, "de");
+  a.food.name.localeCompare(b.food.name, language);
 
 const STATES = { enough: "have", some: "low", none: "out" } as const;
 

@@ -35,11 +35,13 @@ test("a signed-in person's choice belongs to their login, on every device", asyn
   const { userId } = await setupAdmin(browser);
   browser.acceptLanguage = "en";
   expect(await localeFor(browser)).toBe("en");
+  expect(await browser.member()).toMatchObject({ locale: null, language: "en" });
 
   await choose(browser, "es");
   expect(await db.select({ locale: user.locale }).from(user).where(eq(user.id, userId))).toEqual([{ locale: "es" }]);
   browser.jar.delete("locale");
   expect(await localeFor(browser)).toBe("es");
+  expect(await browser.member()).toMatchObject({ locale: "es", language: "es" });
   // Signed out, the browser counts again.
   browser.loseAccessToken();
   expect(await localeFor(browser)).toBe("en");

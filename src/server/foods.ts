@@ -15,6 +15,7 @@ import type { Macros } from "@/domain/nutrition";
 import { type Extras, NO_EXTRAS } from "@/domain/strengths";
 import { MILLILITRES, type Portion, type Unit, UNITS } from "@/domain/units";
 import type { Weighable } from "@/domain/written-weight";
+import type { Locale } from "@/i18n/locale";
 import { canContentOf } from "./can-content";
 import { nameInput } from "./credentials";
 import { changeContents } from "./change-contents";
@@ -29,8 +30,11 @@ import { assertListLocked } from "./locks";
 /** A food as one household sees it, with its own name and settings. */
 export type FoodView = {
   id: string;
+  /** In the language of whoever reads it, unless the household has typed it in. */
   name: string;
-  /** What the source calls it. Null for foods of our own or of the household. */
+  /** What to write down for others, who may read another language. */
+  storedName: string;
+  /** What the source calls it, for those who read German. Null for foods of our own or of the household. */
   sourceName: string | null;
   section: Section;
   tracking: Tracking;
@@ -92,7 +96,7 @@ export async function searchFoods(ctx: MemberCtx, query: string, limit = 20): Pr
     .selectDistinctOn([foodTerm.foodId], {
       foodId: foodTerm.foodId,
       rank: rank.as("rank"),
-      use: sql<number>`array_position(array['same', 'suggest', 'search'], ${use})`.as("use_rank"),
+      use: sql<number>`array_position(array['same', 'suggest', 'name', 'search'], ${use})`.as("use_rank"),
       length: sql<number>`length(${term})`.as("term_length"),
     })
     .from(foodTerm)
@@ -106,7 +110,7 @@ export async function searchFoods(ctx: MemberCtx, query: string, limit = 20): Pr
     .as("hit");
   return foodViews(ctx)
     .innerJoin(hit, eq(hit.foodId, food.id))
-    .orderBy(hit.rank, hit.use, hit.length, food.name, food.id)
+    .orderBy(hit.rank, hit.use, hit.length, nameFor(ctx), food.id)
     .limit(max);
 }
 
@@ -281,7 +285,7 @@ export async function getFoods(ctx: MemberCtx, ids: string[], reader: Reader = d
   if (ids.length === 0) return new Map();
   const [foods, portions] = await Promise.all([
     reader
-      .select({ ...FOOD_VIEW, sourceId: food.sourceId, isTapWater: food.isTapWater })
+      .select({ ...viewFor(ctx), sourceId: food.sourceId, isTapWater: food.isTapWater })
       .from(food)
       .leftJoin(foodPref, prefsOf(ctx))
       .where(and(inArray(food.id, ids), visibleTo(ctx, food.householdId))),
@@ -311,7 +315,7 @@ export async function lockFoods(tx: Transaction, ctx: MemberCtx, foodIds: string
     select ${ctx.householdId}::uuid, ${food.id} from ${food} where ${isAmong} order by ${food.id}
     on conflict do nothing`);
   const locked = await tx
-    .select(FOOD_VIEW)
+    .select(viewFor(ctx))
     .from(food)
     .innerJoin(foodPref, prefsOf(ctx))
     .where(isAmong)
@@ -388,11 +392,21 @@ export async function visibleFood(ctx: MemberCtx, foodId: string, executor: Exec
 
 /** The household can have its own. */
 const SECTION = sql<Section>`coalesce(${foodPref.section}, ${food.section})`;
+const STORED_NAME = sql<string>`coalesce(${foodPref.displayName}, ${food.name})`;
+const NAMES = {
+  "de-CH": STORED_NAME,
+  en: sql<string>`coalesce(${foodPref.displayName}, ${food.nameEn}, ${food.name})`,
+  es: sql<string>`coalesce(${foodPref.displayName}, ${food.nameEs}, ${food.name})`,
+} satisfies Record<Locale, SQL<string>>;
+/** For a query with the food and the preferences of the household. */
+export const nameFor = ({ language }: MemberCtx): SQL<string> => NAMES[language];
+const viewFor = (ctx: MemberCtx) => ({ ...FOOD_VIEW, name: nameFor(ctx), sourceName: ctx.language === "de-CH" ? SOURCE_NAME : NO_NAME });
+// Below 0, it is the name of the food that ours takes its values from.
+const SOURCE_NAME = sql<string | null>`case when ${food.sourceId} > 0 then ${food.sourceName} end`;
+const NO_NAME = sql<string | null>`null::text`;
 const FOOD_VIEW = {
   id: food.id,
-  name: sql<string>`coalesce(${foodPref.displayName}, ${food.name})`,
-  // Below 0, it is the name of the food that ours takes its values from.
-  sourceName: sql<string | null>`case when ${food.sourceId} > 0 then ${food.sourceName} end`,
+  storedName: STORED_NAME,
   section: SECTION,
   tracking: sql<Tracking>`coalesce(${foodPref.tracking}, ${food.tracking})`,
   regular: sql<boolean>`coalesce(${foodPref.regular}, false)`,
@@ -405,7 +419,7 @@ const FOOD_VIEW = {
 
 const prefsOf = (ctx: MemberCtx) => and(eq(foodPref.foodId, food.id), eq(foodPref.householdId, ctx.householdId));
 
-const foodViews = (ctx: MemberCtx, reader: Reader = db) => reader.select(FOOD_VIEW).from(food).leftJoin(foodPref, prefsOf(ctx));
+const foodViews = (ctx: MemberCtx, reader: Reader = db) => reader.select(viewFor(ctx)).from(food).leftJoin(foodPref, prefsOf(ctx));
 
 /** The words that find an own food, or a shared one by the name that the household has given it. */
 export function ownTerms(ctx: MemberCtx, foodId: string, names: string[]): (typeof foodTerm.$inferInsert)[] {
@@ -420,7 +434,8 @@ export function ownTerms(ctx: MemberCtx, foodId: string, names: string[]): (type
 const visibleTo = (ctx: MemberCtx, householdId: PgColumn) =>
   or(isNull(householdId), eq(householdId, ctx.householdId));
 
-const isOffered = sql`${foodTerm.use} <> 'search'`;
+/** A word with a typing error is one of the language that people cook in. */
+const isOffered = sql`${foodTerm.use} in ('same', 'suggest')`;
 
 /** The operator uses the index, but its limit is a setting of the server, so the second part decides. */
 const isSimilar = (text: string) =>

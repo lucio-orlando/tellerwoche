@@ -16,7 +16,7 @@ export async function createKitchen() {
   await addFoods();
   const [row] = await db`select household_id, user_id from person where id = ${people.anna}`;
   const ctx: MemberCtx = {
-    userId: row!.user_id, personId: people.anna, sessionId: people.anna, householdId: row!.household_id, role: "admin", locale: null,
+    userId: row!.user_id, personId: people.anna, sessionId: people.anna, householdId: row!.household_id, role: "admin", locale: null, language: "de-CH",
   };
   return { ...people, ctx };
 }

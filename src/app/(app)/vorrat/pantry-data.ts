@@ -57,7 +57,7 @@ export function arrange(foods: PantryFood[], sections: Section[], places: Readon
 }
 
 type Named = { name: string };
-// The names are German in every language.
+// The other languages have the same order, but for a single letter of Spanish.
 const byName = (a: Named, b: Named) => a.name.localeCompare(b.name, "de");
 
 /** The foods, or whatever else has a name, with this in it, those that begin with it first. */

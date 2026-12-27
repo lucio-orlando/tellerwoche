@@ -49,7 +49,7 @@ export async function getOwnFoods(ctx: MemberCtx): Promise<OwnFoodView[]> {
       const view = views.get(row.id);
       return view ? [{ ...row, name: view.name, section: view.section, per100g: view.per100g, extras: view.extras }] : [];
     })
-    .sort((a, b) => a.name.localeCompare(b.name, "de") || a.id.localeCompare(b.id));
+    .sort((a, b) => a.name.localeCompare(b.name, ctx.language) || a.id.localeCompare(b.id));
 }
 
 /**

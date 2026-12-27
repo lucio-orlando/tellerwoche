@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { MemberCtx } from "@/server/ctx";
 import { API_KEY, stubApi } from "../claude-api";
 
-const anna: MemberCtx = { userId: "", householdId: "", personId: "", role: "admin", sessionId: "", locale: null };
+const anna: MemberCtx = { userId: "", householdId: "", personId: "", role: "admin", sessionId: "", locale: null, language: "de-CH" };
 
 beforeEach(() => {
   vi.resetModules();

@@ -8,6 +8,7 @@ import { person } from "@/db/schema/people";
 import { isOnServer } from "@/env";
 import type { Locale } from "@/i18n/locale";
 import { cookieName } from "./cookies";
+import { languageOfRequest } from "./language";
 import { verifyAccessToken } from "./session";
 
 /** The signed-in member. Functions that act for a member take it first and filter by `householdId`. */
@@ -19,6 +20,8 @@ export type MemberCtx = {
   sessionId: string;
   /** The language stored on the login, or null to follow the browser. */
   locale: Locale | null;
+  /** The language they read in now, whichever of the two it comes from. */
+  language: Locale;
 };
 
 /** On a server, a login without a second step is good for nothing but setting it up. */
@@ -78,5 +81,7 @@ async function findLogin(accessToken: string): Promise<Login | undefined> {
     .where(
       and(eq(session.id, claims.sessionId), eq(session.userId, claims.userId), gt(session.expiresAt, new Date())),
     );
-  return found && { ctx: { ...claims, ...found.member }, needsSecondStep: isOnServer() && !found.totpEnabledAt };
+  if (!found) return undefined;
+  const ctx = { ...claims, ...found.member, language: await languageOfRequest(found.member.locale) };
+  return { ctx, needsSecondStep: isOnServer() && !found.totpEnabledAt };
 }

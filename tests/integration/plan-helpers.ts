@@ -15,7 +15,7 @@ const NOBODY = "00000000-0000-4000-8000-000000000000";
 export async function newHousehold(name = "Anna"): Promise<MemberCtx> {
   const [added] = await db.insert(household).values({ name: "Zuhause" }).returning();
   const ctx: MemberCtx = {
-    userId: NOBODY, personId: NOBODY, sessionId: NOBODY, role: "member", locale: null, householdId: added!.id,
+    userId: NOBODY, personId: NOBODY, sessionId: NOBODY, role: "member", locale: null, language: "de-CH", householdId: added!.id,
   };
   return { ...ctx, personId: await newPerson(ctx, name) };
 }

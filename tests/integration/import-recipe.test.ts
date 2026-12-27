@@ -56,7 +56,7 @@ beforeEach(async () => {
 
 async function memberOfNewHousehold(personId: string): Promise<MemberCtx> {
   const [added] = await db.insert(household).values({ name: "Zuhause" }).returning();
-  return { userId: NOBODY, personId, sessionId: NOBODY, role: "member", locale: null, householdId: added!.id };
+  return { userId: NOBODY, personId, sessionId: NOBODY, role: "member", locale: null, language: "de-CH", householdId: added!.id };
 }
 
 const html = (response: ServerResponse, body: string | Buffer) => {
