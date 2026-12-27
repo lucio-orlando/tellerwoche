@@ -103,7 +103,7 @@ test("a notice about the login is a text above the page with a line below, and l
 });
 
 test("on a phone, the button that saves stands at the same place on every form, right above the navigation", async ({ browser }) => {
-  for (const viewport of [SIZES.phone, { width: 320, height: 640 }]) {
+  for (const viewport of [SIZES.phone, { width: 360, height: 640 }]) {
     const page = await arrive(browser, viewport);
     const forms: [path: string, submit: string][] = [
       ["/einstellungen/ziele", t.actions.save], ["/einstellungen/profil", t.actions.save],

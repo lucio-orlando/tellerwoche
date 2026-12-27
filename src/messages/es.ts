@@ -422,6 +422,7 @@ export const es: Messages = {
     title: "Mis objetivos",
     daily: "Objetivos diarios",
     text: "Rellena solo lo que importe y deja lo demás vacío. La app no recomienda ningún valor.",
+    energy: "Energía",
     fields: {
       kcal: "Energía en kcal",
       protein: "Proteínas en g",

@@ -447,6 +447,8 @@ export const deCH = {
     title: "Meine Ziele",
     daily: "Ziele pro Tag",
     text: "Fülle nur aus, was zählt, und lass den Rest leer. Die App empfiehlt keine Werte.",
+    /** Above a field with its unit in it. The others are called as in `nutrition`. */
+    energy: "Energie",
     fields: { kcal: "Energie in kcal", protein: "Protein in g", fat: "Fett in g", carbs: "Kohlenhydrate in g" },
     amounts: {
       kcal: "{amount} kcal",

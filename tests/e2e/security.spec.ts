@@ -257,7 +257,7 @@ test("what one person has left open changes nothing for whoever signs in after t
   await twoFactor.getByRole("button", { name: t.twoFactor.start }).click();
   await refused(twoFactor);
   await profile.getByRole("radio", { name: "Español" }).check();
-  await profile.getByRole("button", { name: t.actions.save }).nth(1).click();
+  await profile.getByRole("button", { name: t.actions.save }).click();
   await refused(profile);
   await welcome.getByRole("radio", { name: t.welcome.yes }).check();
   await welcome.getByRole("button", { name: t.welcome.submit }).click();
@@ -281,13 +281,13 @@ test("the language can be changed and handed back to the browser", async ({ page
   await arrive(page);
   await page.goto("/einstellungen/profil");
   await page.getByRole("radio", { name: "Español" }).check();
-  await page.getByRole("button", { name: t.actions.save }).nth(1).click();
+  await page.getByRole("button", { name: t.actions.save }).click();
   const es = messages.es;
   await expect(page.getByRole("status").filter({ hasText: es.success.saved })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await expect(page.getByRole("radio", { name: "Español" })).toBeChecked();
   await page.getByRole("radio", { name: es.profile.followBrowser }).check();
-  await page.getByRole("button", { name: es.actions.save }).nth(1).click();
+  await page.getByRole("button", { name: es.actions.save }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("radio", { name: t.profile.followBrowser })).toBeChecked();
 });

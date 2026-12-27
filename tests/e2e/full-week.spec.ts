@@ -256,7 +256,7 @@ test("a household lives through a whole week", async ({ browser, week }) => {
 
     await anna.goto("/einstellungen/profil");
     await anna.getByRole("radio", { name: "Deutsch" }).check();
-    await anna.getByRole("button", { name: en.actions.save }).nth(1).click();
+    await press(anna, en.actions.save);
     await expect(anna.locator("html")).toHaveAttribute("lang", "de-CH");
 
     // From now on, her password alone is not enough. A code works only once, so she needs the next one.

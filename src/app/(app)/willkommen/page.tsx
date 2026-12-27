@@ -16,7 +16,7 @@ export default async function WelcomePage() {
   const { t } = await getI18n();
   const me = (await listPeople(ctx)).find(({ id }) => id === ctx.personId)!;
   return (
-    <div className="max-w-xl">
+    <div className="flex max-w-xl grow flex-col">
       <PageHeader title={fill(t.welcome.greeting, { name: me.name })} text={t.welcome.text} />
       <PageOf person={ctx.personId}>
         <WelcomeForm />

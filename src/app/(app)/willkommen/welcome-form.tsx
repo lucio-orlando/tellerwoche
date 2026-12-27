@@ -9,7 +9,7 @@ import { chooseVisibilityAction } from "./actions";
 export function WelcomeForm() {
   const { t } = useI18n();
   return (
-    <ActionForm action={chooseVisibilityAction} submit={t.welcome.submit}>
+    <ActionForm action={chooseVisibilityAction} submit={t.welcome.submit} isPage>
       {(field) => (
         <ChoiceField
           label={t.welcome.question}

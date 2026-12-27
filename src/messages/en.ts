@@ -422,6 +422,7 @@ export const en: Messages = {
     title: "My goals",
     daily: "Daily goals",
     text: "Only fill in what matters and leave the rest empty. The app doesn’t recommend any values.",
+    energy: "Energy",
     fields: { kcal: "Energy in kcal", protein: "Protein in g", fat: "Fat in g", carbs: "Carbs in g" },
     amounts: { kcal: "{amount} kcal", protein: "{amount} g protein", fat: "{amount} g fat", carbs: "{amount} g carbs" },
     none: "No goals",

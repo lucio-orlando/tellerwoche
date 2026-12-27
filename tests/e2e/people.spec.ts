@@ -47,8 +47,10 @@ test("hidden goals never reach the browser of anyone else", async ({ page }) => 
   const owner = page.locator("form", { has: page.getByLabel(t.goals.fields.kcal) }).locator("[name=personId]");
   await owner.evaluate((input: HTMLInputElement, id) => (input.value = id), beat);
   await page.getByLabel(t.goals.fields.fat).fill("5");
-  await page.getByRole("button", { name: t.actions.save }).nth(1).click();
+  await page.getByLabel(t.fields.name, { exact: true }).fill("Berta");
+  await page.getByRole("button", { name: t.actions.save }).click();
   await expect(page.getByText(t.errors.forbidden)).toBeVisible();
+  expect(await db`select name, goal_fat from person where id = ${beat}`).toEqual([{ name: "Beat", goal_fat: fat }]);
   expect(isIn(await hidden())).toEqual([false, false, false, false]);
 
   await db`update person set goals_visible = true where id = ${beat}`;
@@ -103,7 +105,7 @@ test("an added person gets goals and then a login of their own", async ({ page, 
   await page.getByRole("button", { name: t.people.addSubmit }).click();
   await expect(page.getByRole("heading", { name: "Leo", level: 1 })).toBeVisible();
   await page.getByLabel(t.goals.fields.kcal).fill("1500");
-  await page.getByRole("button", { name: t.actions.save }).nth(1).click();
+  await page.getByRole("button", { name: t.actions.save }).click();
   await expect(page.getByText(t.success.saved)).toBeVisible();
 
   const invite = page.getByRole("button", { name: t.people.inviteSubmit });

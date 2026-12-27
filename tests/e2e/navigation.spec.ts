@@ -66,7 +66,7 @@ test("the round button follows a new name at once", async ({ page }) => {
   await expect(settings(page, t)).toHaveText("A");
   await page.goto("/einstellungen/profil");
   await page.getByLabel(t.fields.name, { exact: true }).fill("👩‍🍳 Mia");
-  await page.getByRole("button", { name: t.actions.save }).first().click();
+  await page.getByRole("button", { name: t.actions.save }).click();
   await expect(page.getByRole("banner").getByRole("link", { name: t.navigation.settings, exact: true })).toHaveText("👩‍🍳");
 });
 

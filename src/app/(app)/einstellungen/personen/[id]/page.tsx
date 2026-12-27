@@ -10,12 +10,12 @@ import { type Login, listLogins } from "@/server/logins";
 import { getManagedGoals, listPeople, type PersonView } from "@/server/people";
 import { PageHeader } from "@/ui/page-header";
 import { Section } from "@/ui/section";
-import { GoalsSections } from "../../goals-sections";
-import { NameForm } from "../../name-form";
+import { VisibilitySwitch } from "../../visibility-switch";
 import {
   inviteAction, removeLoginAction, removePersonAction, resetLinkAction, setRoleAction, turnOffTwoFactorAction,
 } from "../actions";
 import { LinkButton } from "../link-button";
+import { PersonForm } from "../person-form";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.people.title });
 
@@ -35,14 +35,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
     <PageOf person={ctx.personId}>
       <PageHeader title={person.name} back={{ href: "/einstellungen/personen", label: t.people.title }} />
       <div className="grid gap-10">
-        <NameForm personId={id} name={person.name} />
+        <PersonForm personId={id} name={person.name} goals={managed && managed.goals} />
         {managed && (
-          <GoalsSections
-            personId={id}
-            goals={managed.goals}
-            isVisible={managed.isVisible === true}
-            visibleLabel={fill(t.goals.visibleOf, { name: person.name })}
-          />
+          <Section title={t.goals.visibility}>
+            <VisibilitySwitch
+              personId={id}
+              isVisible={managed.isVisible === true}
+              label={fill(t.goals.visibleOf, { name: person.name })}
+            />
+          </Section>
         )}
         {login ? <LoginSections login={login} name={person.name} t={t} /> : <InviteSection person={person} t={t} />}
         <LeaveSection person={person} t={t} />

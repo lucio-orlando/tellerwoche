@@ -8,7 +8,7 @@ import { changePasswordAction } from "./actions";
 export function PasswordForm() {
   const { t } = useI18n();
   return (
-    <ActionForm action={changePasswordAction} submit={t.password.submit}>
+    <ActionForm action={changePasswordAction} submit={t.password.submit} isPage>
       {(field) => <NewPasswordField label={t.fields.newPassword} {...field("password")} />}
     </ActionForm>
   );

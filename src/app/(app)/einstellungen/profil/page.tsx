@@ -2,9 +2,8 @@ import { PageOf } from "@/forms/page-of";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { listPeople } from "@/server/people";
-import { NameForm } from "../name-form";
 import { SettingsHeader } from "../settings-header";
-import { LanguageForm } from "./language-form";
+import { ProfileForm } from "./profile-form";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.profile.title });
 
@@ -15,10 +14,7 @@ export default async function ProfilePage() {
   return (
     <PageOf person={ctx.personId}>
       <SettingsHeader title={t.profile.title} />
-      <div className="grid gap-10">
-        <NameForm personId={me.id} name={me.name} hint={t.profile.nameHint} />
-        <LanguageForm stored={ctx.locale} />
-      </div>
+      <ProfileForm name={me.name} locale={ctx.locale} />
     </PageOf>
   );
 }
