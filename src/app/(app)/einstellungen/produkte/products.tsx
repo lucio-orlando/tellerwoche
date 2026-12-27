@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
@@ -13,6 +12,7 @@ import { List } from "@/ui/list";
 import { ProductCredit } from "@/ui/product-credit";
 import { SearchField } from "@/ui/search-field";
 import { findKnown } from "../../vorrat/pantry-data";
+import { OpenRow } from "../open-row";
 import { ProductSheet } from "./product-sheet";
 import { weightText } from "./weight-text";
 
@@ -35,7 +35,7 @@ export function Products({ products }: { products: ProductView[] }) {
     );
   }
   return (
-    <div className="grid max-w-2xl gap-5">
+    <div className="grid gap-5">
       <SearchField ref={field} label={t.products.search} value={typed} onChange={setTyped} />
       <p role="status" className={shown.length > 0 ? "sr-only" : "text-muted"}>
         {search && (shown.length > 0 ? plural(t.products.results, shown.length, locale) : fill(t.products.nothingFound, { search }))}
@@ -63,23 +63,12 @@ export function Products({ products }: { products: ProductView[] }) {
 
 function ProductRow({ product, onOpen }: { product: ProductView; onOpen: () => void }) {
   const i18n = useI18n();
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex min-h-16 w-full items-center gap-4 px-4 py-3 text-left -outline-offset-4 hover:bg-quiet wide:px-5"
-      >
-        <span className="min-w-0 grow">
-          <span className="block font-semibold">{product.name}</span>
-          <span className="block text-sm text-muted">
-            <span lang="de">{product.food.name}</span>, {weightText(product, i18n)}
-          </span>
-        </span>
-        <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
-      </button>
-    </li>
+  const text = (
+    <>
+      <span lang="de">{product.food.name}</span>, {weightText(product, i18n)}
+    </>
   );
+  return <OpenRow title={product.name} text={text} onOpen={onOpen} />;
 }
 
 /** By its own name first, then by the food in it or the number on the package. */

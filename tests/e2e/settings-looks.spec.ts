@@ -169,7 +169,7 @@ test("whatever opens something says so, and rows look alike in all lists", async
     return page.locator("main ul").getByText(title, { exact: true }).evaluate((element) => getComputedStyle(element).fontSize);
   };
   const size = await sizeOf("", t.people.title);
-  expect(await sizeOf("/produkte", "Broccoli")).toBe(size);
+  expect(await sizeOf("/produkte", "Barilla Penne Rigate")).toBe(size);
   expect(await sizeOf("/lebensmittel", "Smoked tofu")).toBe(size);
   await page.context().close();
 });

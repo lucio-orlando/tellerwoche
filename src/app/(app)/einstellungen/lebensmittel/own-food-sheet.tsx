@@ -105,7 +105,7 @@ function OwnFoodForm({ food, onClose, onDone }: OwnFoodSheetProps & { food: OwnF
             <p className="text-sm text-muted">{t.ownFoods.used}</p>
           ) : (
             <div>
-              <Button variant="secondary" onClick={() => setAsking("remove")}>
+              <Button variant="dangerQuiet" onClick={() => setAsking("remove")}>
                 {t.ownFoods.remove}
               </Button>
             </div>
