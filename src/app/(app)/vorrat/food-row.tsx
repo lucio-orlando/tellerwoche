@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { StockState } from "@/domain/stock";
 import { useI18n } from "@/i18n/client";
 import type { PantryFood } from "@/server/pantry";
-import { AfterWord, HYPHENS_BEFORE } from "@/ui/after-word";
+import { AfterWord, BeforeIcons } from "@/ui/after-word";
 import { doubtText, stateOfStock, stockText, withoutBreaks } from "./pantry-data";
 import { StateButtons } from "./state-buttons";
 import { useStock } from "./stock-provider";
@@ -47,8 +47,8 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
       >
         <span className="min-w-0 grow basis-24">
           <span className="block text-row font-semibold @max-[20rem]:text-base">
-            <span lang="de" className={HYPHENS_BEFORE[food.regular && hasArrow ? 2 : food.regular || hasArrow ? 1 : 0]}>
-              {food.name}
+            <span lang="de" className="hyphens-auto">
+              <BeforeIcons text={food.name} count={Number(food.regular) + Number(hasArrow)} />
             </span>
             {food.regular && (
               <AfterWord>

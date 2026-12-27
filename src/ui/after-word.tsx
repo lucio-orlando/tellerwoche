@@ -6,7 +6,18 @@ export function AfterWord({ children }: { children: ReactNode }) {
 }
 
 /**
- * For the text before none, one or two of these, if it is hyphenated. Each counts as two letters of the last word, so
- * three letters could not stay together without it, as in "Milchschokola-de".
+ * The text before none, one or two of these, inside of what is hyphenated. Each counts as two letters of the last word,
+ * so three letters could not stay together without a limit of its own, as in "Milchschokola-de". For a long word before
+ * it, that limit could leave no place for a hyphen at all.
  */
-export const HYPHENS_BEFORE = ["hyphens-auto", "hyphens-auto [hyphenate-limit-chars:8_3_5]", "hyphens-auto [hyphenate-limit-chars:8_3_7]"] as const;
+export function BeforeIcons({ text, count }: { text: string; count: number }) {
+  const last = text.lastIndexOf(" ") + 1;
+  return (
+    <>
+      {text.slice(0, last)}
+      <span className={LIMITS[count]}>{text.slice(last)}</span>
+    </>
+  );
+}
+
+const LIMITS = ["", "[hyphenate-limit-chars:8_3_5]", "[hyphenate-limit-chars:8_3_7]"];

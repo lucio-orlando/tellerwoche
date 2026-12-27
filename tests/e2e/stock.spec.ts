@@ -645,6 +645,22 @@ test("a name leaves no rest of one or two letters on the line of its icons", asy
   }
 });
 
+test("with large text, a long word at the start of a name has a hyphen where its line ends", async ({ page }) => {
+  const name = "Joghurtalternative aus Soja, nature";
+  await setTracking(kitchen.ctx, await foodNamed(name), "simple");
+  await fillPantry(kitchen.ctx, { [name]: { is: "have" } });
+  await updateFoodPrefs(kitchen.ctx, await foodNamed(name), { regular: true });
+  await lookThrough(page, { name: "", width: 320, height: 568, text: 200 });
+  await arrive(page);
+  const sticksOut = await page.getByText(name, { exact: true }).evaluate((element) => {
+    // Then only a hyphen can still split a word, and one without sticks out.
+    element.style.overflowWrap = "normal";
+    const { right } = element.parentElement!.getBoundingClientRect();
+    return [...element.getClientRects()].some((line) => line.right > right + 0.5);
+  });
+  expect(sticksOut).toBe(false);
+});
+
 test.describe("on a bad connection", () => {
   test("taps without an answer hold up nothing, go back and say so, on every page", async ({ page }) => {
     await fillPantry(kitchen.ctx);
