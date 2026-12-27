@@ -97,11 +97,12 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
   const calm = hasRunOut ? "animate-calm" : "";
   const isAllDone = !hasEnded && layout.open.length === 0 && layout.settled.length > 0;
   const scan = isAllDone ? "none" : hasEnded ? "quiet" : "main";
+  const options = <ListOptions list={list} mealDays={mealDays} hasEarlier={hasEarlier} />;
   return (
     <div {...earlyTaps} className="@container isolate">
       {/* On a phone, the boxes for the columns are not there, so that the header stays in sight down to the end. */}
       <div
-        className={`max-wide:contents wide:grid wide:grid-cols-[minmax(0,1fr)_clamp(15.5rem,26vw,21.875rem)] wide:grid-rows-[auto_1fr] wide:gap-x-[clamp(2.5rem,4.7vw,4rem)] ${isMoving ? "pointer-events-none" : ""}`}
+        className={`max-wide:contents wide:grid wide:grid-cols-[minmax(0,1fr)_clamp(15.5rem,26vw,21.875rem)] wide:gap-x-[clamp(2.5rem,4.7vw,4rem)] ${isMoving ? "pointer-events-none" : ""}`}
       >
         <div className="max-wide:contents">
           <ListHeader list={list} rows={rows} today={today} sticks={days.length <= DAYS_IN_A_ROW}>
@@ -118,16 +119,16 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
             </OpenGroups>
           </div>
         </div>
-        <div className="max-wide:contents wide:row-span-2">
+        {/* What is seldom needed stands at the end of a phone, and at the side before the basket, which can be long. */}
+        <div className="max-wide:contents">
           <ListSide scan={scan} onAdd={add} />
+          <div className={`mt-1 max-wide:hidden ${linesInSight}`}>{options}</div>
           {settled.length > 0 && (
-            <div className={`mt-10 wide:mt-3 ${linesInSight} ${calm}`}>
+            <div className={`mt-10 wide:mt-8 ${linesInSight} ${calm}`}>
               <LineGroup title={<BasketTitle />} ids={settled} {...lines} isSettled />
             </div>
           )}
-        </div>
-        <div className={`mt-10 wide:w-[calc(50%-1.5rem)] wide:min-w-60 ${linesInSight}`}>
-          <ListOptions list={list} mealDays={mealDays} hasEarlier={hasEarlier} />
+          <div className={`mt-10 wide:hidden ${linesInSight}`}>{options}</div>
         </div>
       </div>
       <ListBar scan={scan} onNote={goToField} />

@@ -365,6 +365,32 @@ test.describe("on a wide screen", () => {
     expect(columns(await placesIn(page.locator("main")))).toMatchObject(columns(start));
   });
 
+  test("the last day and a new list stay at the side, above the basket", async ({ page }) => {
+    await openList(page);
+    await tick(kitchen.ctx, "Kürbis");
+    await page.reload();
+    const inOrder = [
+      page.getByRole("link", { name: texts.scan }), page.getByRole("button", { name: texts.changeLastDay }),
+      page.locator("main").getByRole("link", { name: texts.newList }), group(page, texts.settled),
+    ];
+    const boxes = [];
+    for (const one of inOrder) {
+      await expect(one).toBeInViewport();
+      boxes.push((await one.boundingBox())!);
+    }
+    const list = (await group(page, t.sections.gemuese_fruechte).boundingBox())!;
+    for (const [at, { x, y }] of boxes.entries()) {
+      expect(x).toBeGreaterThan(list.x + list.width);
+      if (at > 0) expect(y).toBeGreaterThan(boxes[at - 1]!.y);
+    }
+    // The keyboard meets them in the same order.
+    await inOrder[0]!.focus();
+    for (const next of inOrder.slice(1, 3)) {
+      await page.keyboard.press("Tab");
+      await expect(next).toBeFocused();
+    }
+  });
+
   test("the button of a new list is in reach before all questions are read", async ({ page }) => {
     await page.goto("/einkauf/check");
     const button = page.getByRole("button", { name: t.newList.submit });
