@@ -12,7 +12,7 @@ const MAX_LENGTH = 500;
 /** For one line, in any unit. */
 export const MAX_AMOUNT = 100_000;
 
-const FRACTIONS: Record<string, number> = {
+export const FRACTIONS: Record<string, number> = {
   "½": 1 / 2, "¼": 1 / 4, "¾": 3 / 4, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 1 / 8, "⅜": 3 / 8, "⅝": 5 / 8, "⅞": 7 / 8,
 };
 export const SIGNS = Object.keys(FRACTIONS).join("");
@@ -26,7 +26,7 @@ export const AMOUNT = String.raw`(${NUMBER})(?: ?(?:[-‐-―−]|bis|oder|to|or
 const TYPED = new RegExp(`^${AMOUNT}$`, "iu");
 const SIZE = String.raw`(?:mittel|m\.-)?gro(?:ss|ß)\p{L}{0,2}|klein\p{L}{0,2}|mittel|mittlere?|mini|large|medium|small|big`;
 /** How full a spoon is. An ordinary one is neither, so it counts the same. */
-const FILLED = String.raw`(?:gestr\p{L}*|geh(?:äuft\p{L}*)?|level|heap(?:ed|ing)|rasa?s?|colmad[ao]s?)(?!\p{L})\.?`;
+export const FILLED = String.raw`(?:gestr\p{L}*|geh(?:äuft\p{L}*)?|level|heap(?:ed|ing)|rasa?s?|colmad[ao]s?)(?!\p{L})\.?`;
 /** An amount anywhere in a line, or two that are multiplied, as in "2 x 250 g", and the word after it. No "70 %", "180 °C" or "200-g-Packung". */
 const WRITTEN = new RegExp(
   String.raw`(?<![\d.,’'/⁄${SIGNS}\p{L}])${AMOUNT}(?! ?[%°]|-\p{L})(?: ?[x×](?= ?\d) ?${AMOUNT})?(?: ?[x×](?!\p{L}))?((?: ${FILLED})?(?: (${SIZE}|(?:gr|kl)\.(?= ?(?:${CONTAINER_NAMES})(?!\p{L})))(?= ))?(?: ?(\p{L}+)(\.?))?)`,

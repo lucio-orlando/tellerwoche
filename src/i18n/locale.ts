@@ -4,6 +4,10 @@ export const LOCALE_NAMES = { "de-CH": "Deutsch", en: "English", es: "Español" 
 export type Locale = keyof typeof LOCALE_NAMES;
 export const LOCALES = Object.keys(LOCALE_NAMES) as [Locale, ...Locale[]];
 
+/** For the `lang` of a text. Browsers know better how to cut German words than those of a single country. */
+export type Lang = "de" | "en" | "es";
+export const langOf = (locale: Locale) => languageOf(locale) as Lang;
+
 type Wishes = { stored?: string | null; cookie?: string; acceptLanguage?: string | null };
 
 /** What the login says, else the cookie, else the browser, else German. Unknown values are ignored. */
