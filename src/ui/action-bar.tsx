@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
  */
 export function ActionBar({ children }: { children: ReactNode }) {
   return (
-    <div className="bottom-[calc(4rem+env(safe-area-inset-bottom)+var(--notes,0px))] -mx-4 mt-6 flex flex-wrap gap-2 bg-ground px-4 py-3 *:flex-auto max-wide:@min-[20rem]:screen-high:sticky wide:mx-0 wide:px-0 [&>p]:basis-full">
+    <div className="bottom-[calc(4rem+env(safe-area-inset-bottom)+var(--notes,0px))] -mx-4 mt-6 flex flex-wrap gap-2 bg-ground px-4 py-3 *:flex-auto max-wide:@min-[18rem]:screen-high:sticky wide:mx-0 wide:px-0 [&>p]:basis-full">
       {children}
     </div>
   );
