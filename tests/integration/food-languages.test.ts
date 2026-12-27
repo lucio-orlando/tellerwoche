@@ -118,7 +118,11 @@ describe("what others read as well", () => {
     // Whoever corrects only the weight has not named it.
     await changeProduct(english, { id: seen!.id, version: seen!.version, name: "Onion", grams: 750, foodId: seen!.food.id });
     expect(await getProducts(spanish)).toMatchObject([{ name: "Cebolla", grams: 750 }]);
-    await changeProduct(english, { id: seen!.id, version: seen!.version + 1, name: "Red ones", grams: 750, foodId: seen!.food.id });
+    // Nor has whoever corrects what is in it.
+    const milk = await idOf("Milch");
+    await changeProduct(spanish, { id: seen!.id, version: seen!.version + 1, name: "Cebolla", grams: 750, foodId: milk });
+    expect(await getProducts(german)).toMatchObject([{ name: "Zwiebel", food: { name: "Milch" } }]);
+    await changeProduct(english, { id: seen!.id, version: seen!.version + 2, name: "Red ones", grams: 750, foodId: seen!.food.id });
     expect(await getProducts(german)).toMatchObject([{ name: "Red ones" }]);
   });
 

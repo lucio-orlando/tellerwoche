@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Reader, type Transaction } from "@/db/client";
 import { product, productScan } from "@/db/schema/products";
@@ -148,11 +148,12 @@ export async function getProducts(ctx: MemberCtx): Promise<ProductView[]> {
     .select()
     .from(product)
     .where(eq(product.householdId, ctx.householdId))
-    .orderBy(asc(sql`lower(${product.name})`), product.id);
+    .orderBy(product.id);
   const foods = await getFoods(ctx, [...new Set(rows.map(({ foodId }) => foodId))]);
-  return rows.map(({ id, version, code, name, packageGrams, foodId }) => ({
+  const products = rows.map(({ id, version, code, name, packageGrams, foodId }) => ({
     id, version, code, name: nameOf({ name }, foods.get(foodId)!), grams: packageGrams, food: named(foods.get(foodId)!),
   }));
+  return products.sort((a, b) => a.name.localeCompare(b.name, ctx.language));
 }
 
 /** Corrects a product for the packages from now on. What was scanned before stays, and can be taken back. */
@@ -162,13 +163,15 @@ export async function changeProduct(
 ): Promise<void> {
   const { id, version, name, grams, foodId } = changeInput.parse(input);
   const isOwn = and(eq(product.householdId, ctx.householdId), eq(product.id, id));
-  const [found] = await db.select({ id: product.id }).from(product).where(isOwn);
+  const [found] = await db.select({ name: product.name, foodId: product.foodId }).from(product).where(isOwn);
   if (!found) throw new NotFoundError();
   await visibleFood(ctx, foodId);
-  const food = (await getFoods(ctx, [foodId])).get(foodId)!;
+  const foods = await getFoods(ctx, [found.foodId, foodId]);
+  // Whoever leaves the name as they see it has not given one, and in their language it would be wrong for the others.
+  const stored = name === nameOf(found, foods.get(found.foodId)!) ? found.name : name;
   const changed = await db
     .update(product)
-    .set({ name: name === food.name ? food.storedName : name, packageGrams: grams, foodId, version: version + 1 })
+    .set({ name: stored, packageGrams: grams, foodId, version: version + 1 })
     .where(and(isOwn, eq(product.version, version)))
     .returning({ id: product.id });
   if (changed.length === 0) throw new ConflictError();
