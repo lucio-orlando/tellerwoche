@@ -137,17 +137,33 @@ test("the camera keeps its height while the bars of the browser fold away, so th
   expect(await places()).toEqual(before);
 });
 
-test("with large text, a long name leaves no rest of one or two letters on the line of its arrow", async ({ page }) => {
-  await addProduct(kitchen.ctx, codeOf(20), "Bio Vollkornspaghetti", "Teigwaren", 500);
+test("a name is only hyphenated where its language is known", async ({ page }) => {
+  // The first is called like its food, and those have German names. The others are words of strangers or of the household.
+  await addProduct(kitchen.ctx, codeOf(20), "Milchschokolade", "Milchschokolade", 100);
   await addProduct(kitchen.ctx, codeOf(21), "Kartoffelpüree", "Kartoffel", 500);
   const scan = scanPage(page, t);
   await scan.open();
   for (const place of [20, 21, 0]) await scan.type(codeOf(place));
   await expect(scan.line("Kartoffelpüree")).toContainText("500 g");
+  const languageOf = (name: string) =>
+    scan.line(name).getByRole("heading", { level: 3 }).evaluate((heading: HTMLElement) => [heading.lang, getComputedStyle(heading).hyphens]);
+  expect(await languageOf("Milchschokolade")).toEqual(["de", "auto"]);
+  for (const name of ["Kartoffelpüree", RICE_NAME]) expect(await languageOf(name)).toEqual(["", "manual"]);
+});
+
+test("with large text, a long name leaves no rest of one or two letters on the line of its arrow", async ({ page }) => {
+  const names = ["Milchschokolade", "Haferflocken", "Vollkornteigwaren"];
+  for (const [index, name] of names.entries()) await addProduct(kitchen.ctx, codeOf(20 + index), name, name, 500);
+  const scan = scanPage(page, t);
+  await scan.open();
+  for (const place of [20, 21, 22, 0]) await scan.type(codeOf(place));
+  await expect(scan.line("Vollkornteigwaren")).toContainText("500 g");
   await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const headings = page.getByRole("region", { name: texts.list }).locator("h3[lang=de]");
+  await expect(headings).toHaveCount(3);
   for (let width = 320; width <= 480; width += 4) {
     await page.setViewportSize({ width, height: 844 });
-    expect(await shortestRest(page.getByRole("region", { name: texts.list }).getByRole("heading", { level: 3 })), `${width} pixels`).toBeGreaterThan(2);
+    expect(await shortestRest(headings), `${width} pixels`).toBeGreaterThan(2);
   }
 });
 
