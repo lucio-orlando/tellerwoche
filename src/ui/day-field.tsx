@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { addDays, dateOf, daysOf, mondayOf } from "@/domain/dates";
 import { useI18n } from "@/i18n/client";
 import { formatDate, formatDays, formatShortDay } from "@/i18n/format";
@@ -19,6 +19,9 @@ type DayFieldProps = {
   onChange: (date: string) => void;
 };
 
+/** Between two dates that `formatDays` writes with a month each. */
+const DASH = " – ";
+
 /**
  * A day of the week in view. The arrows lead to other weeks, so that nothing has to be dragged. It has to
  * stand in a container, whose width it goes by. Browsers may write dates differently from the server.
@@ -35,7 +38,15 @@ export function DayField({ date: chosen, today, isPossible, planned = [], isRang
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <IconButton look="quiet" label={t.plan.earlierDays} icon={ChevronLeft} onClick={() => move(-7)} />
         <p aria-live="polite" suppressHydrationWarning className="min-w-0 flex-1 text-center font-semibold @max-[13rem]:order-last @max-[13rem]:basis-full">
-          {formatDays(dateOf(monday), dateOf(sunday), locale, "long")}
+          {/* Each of two dates stays whole where it fits. */}
+          {formatDays(dateOf(monday), dateOf(sunday), locale, "long").split(DASH).map((date, index) => (
+            <Fragment key={date}>
+              {index > 0 && DASH}
+              <span suppressHydrationWarning className="inline-block">
+                {date}
+              </span>
+            </Fragment>
+          ))}
         </p>
         <IconButton look="quiet" label={t.plan.laterDays} icon={ChevronRight} onClick={() => move(7)} />
       </div>

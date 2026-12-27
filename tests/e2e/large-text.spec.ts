@@ -98,6 +98,36 @@ for (const locale of LOCALES) {
       }
     });
 
+    test("the two dates of a week stay whole on a small phone", async ({ page }) => {
+      await planShopping(await createKitchen());
+      await signIn({ page, t });
+      await expect(page).toHaveURL("/");
+      await page.goto("/einkauf/check");
+      const week = page.getByRole("group", { name: t.plan.day }).locator("p");
+      // To the next one with two months.
+      while (!(await week.textContent())!.includes(" – ")) await page.getByRole("button", { name: t.plan.laterDays }).click();
+      for (const [width, text] of [[320, 100], [390, 200]] as const) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), text);
+        const lines = await week.evaluate((element) => {
+          const found = new Map<number, string>();
+          const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          while (texts.nextNode()) {
+            for (const { 0: word, index } of texts.currentNode.textContent!.matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(texts.currentNode, index);
+              range.setEnd(texts.currentNode, index + word.length);
+              const top = Math.round(range.getBoundingClientRect().top);
+              found.set(top, `${found.get(top) ?? ""}${word} `);
+            }
+          }
+          return [...found.values()];
+        });
+        const isWhole = (await week.textContent())!.split(" – ").map((date) => lines.some((line) => line.includes(date)));
+        expect(isWhole, `${width} px, ${text} %: ${lines.join("/ ")}`).toEqual([true, true]);
+      }
+    });
+
     for (const text of [100, 200]) {
       test(`on a very small phone with text at ${text} %, the nutrients are whole words, side by side if they fit`, async ({ page }) => {
         const { ctx } = await createKitchen();
