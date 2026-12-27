@@ -851,6 +851,7 @@ export const es: Messages = {
     device_ended: "Sesión cerrada en un dispositivo",
     other_devices_ended: "Sesión cerrada en todos los demás dispositivos",
     two_factor_enabled: "Verificación en dos pasos activada",
+    two_factor_moved: "Verificación en dos pasos pasada a un móvil nuevo",
     two_factor_disabled: "Verificación en dos pasos desactivada",
     two_factor_disabled_on_server: "Verificación en dos pasos desactivada",
     recovery_codes_renewed: "Códigos de recuperación nuevos creados",
@@ -909,6 +910,10 @@ export const es: Messages = {
       two_factor_enabled: {
         subject: "Verificación en dos pasos activada",
         text: "Para iniciar sesión hace falta ahora también un código de la app de autenticación que se acaba de conectar. Si no es la tuya, pide enseguida a alguien con permisos de admin que desactive la verificación en dos pasos y te dé un enlace para una contraseña nueva.",
+      },
+      two_factor_moved: {
+        subject: "Verificación en dos pasos en un móvil nuevo",
+        text: "Los códigos vienen ahora de la app de autenticación que se acaba de conectar. La app anterior y los códigos de recuperación antiguos ya no sirven. Si no es la tuya, pide enseguida a alguien con permisos de admin que desactive la verificación en dos pasos y te dé un enlace para una contraseña nueva.",
       },
       two_factor_disabled: {
         subject: "Verificación en dos pasos desactivada",

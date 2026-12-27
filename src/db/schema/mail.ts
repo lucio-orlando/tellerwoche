@@ -12,6 +12,7 @@ export const MAIL_KINDS = [
   "password_reset",
   "reset_link_created",
   "two_factor_enabled",
+  "two_factor_moved",
   "two_factor_disabled",
   "recovery_codes_renewed",
   "invitation_used",

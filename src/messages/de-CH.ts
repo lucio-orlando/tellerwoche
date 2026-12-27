@@ -897,6 +897,7 @@ export const deCH = {
     device_ended: "Ein Gerät abgemeldet",
     other_devices_ended: "Alle anderen Geräte abgemeldet",
     two_factor_enabled: "Zwei-Faktor-Anmeldung eingeschaltet",
+    two_factor_moved: "Zwei-Faktor-Anmeldung auf ein neues Handy übertragen",
     two_factor_disabled: "Zwei-Faktor-Anmeldung ausgeschaltet",
     two_factor_disabled_on_server: "Zwei-Faktor-Anmeldung ausgeschaltet",
     recovery_codes_renewed: "Neue Wiederherstellungscodes erstellt",
@@ -959,6 +960,10 @@ export const deCH = {
       two_factor_enabled: {
         subject: "Zwei-Faktor-Anmeldung eingeschaltet",
         text: "Zum Anmelden braucht es ab jetzt auch einen Code aus der Authenticator-App, die gerade verbunden wurde. Falls das nicht deine ist, bitte sofort jemanden mit Admin-Rechten, die Zwei-Faktor-Anmeldung auszuschalten und dir einen Link für ein neues Passwort zu geben.",
+      },
+      two_factor_moved: {
+        subject: "Zwei-Faktor-Anmeldung auf einem neuen Handy",
+        text: "Die Codes kommen ab jetzt aus der Authenticator-App, die gerade verbunden wurde. Die bisherige App und die alten Wiederherstellungscodes gelten nicht mehr. Falls das nicht deine ist, bitte sofort jemanden mit Admin-Rechten, die Zwei-Faktor-Anmeldung auszuschalten und dir einen Link für ein neues Passwort zu geben.",
       },
       two_factor_disabled: {
         subject: "Zwei-Faktor-Anmeldung ausgeschaltet",

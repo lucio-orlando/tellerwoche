@@ -105,7 +105,6 @@ describe("turning it on", () => {
     expect(await laptop.member()).toEqual(ctx);
     await expect(phone.member()).rejects.toEqual(redirectTo("/login"));
 
-    await expect(startTwoFactor(ctx)).rejects.toThrow(TwoFactorStateError);
     await expect(confirmTwoFactor(ctx, { code: code() })).rejects.toThrow(TwoFactorStateError);
   });
 
@@ -248,6 +247,51 @@ describe("login with a second factor", () => {
     await expect(complete(code(), "203.0.113.50")).rejects.toThrow(RateLimitedError);
     pass(15 * MINUTE + 1000);
     await complete(code(), "203.0.113.50");
+  });
+});
+
+describe("a new phone", () => {
+  test("replaces the old one with its first code, and not before", async () => {
+    const browser = new Browser();
+    const { ctx, recoveryCodes } = await setupWithTwoFactor(browser);
+    const other = new Browser();
+    other.signIn(await complete(code()));
+    pass(STEP);
+    const old = uri;
+    const next = (await startTwoFactor(ctx)).uri;
+    expect(next).not.toBe(old);
+    // Nothing has changed yet, whatever becomes of the new phone.
+    await expect(complete(codeFor(next))).rejects.toThrow(InvalidCodeError);
+    await complete(codeFor(old));
+    await expect(confirmTwoFactor(ctx, { code: codeFor(old) })).rejects.toThrow(InvalidCodeError);
+    expect((await other.member()).userId).toBe(ctx.userId);
+
+    const moved = await confirmTwoFactor(ctx, { code: codeFor(next) });
+    pass(STEP);
+    await expect(complete(codeFor(old))).rejects.toThrow(InvalidCodeError);
+    await expect(complete(recoveryCodes[0]!)).rejects.toThrow(InvalidCodeError);
+    await complete(codeFor(next));
+    await complete(moved.recoveryCodes[0]!);
+    // Whoever has the old phone may be signed in on it.
+    expect((await browser.member()).userId).toBe(ctx.userId);
+    await expect(other.member()).rejects.toEqual(redirectTo("/login"));
+    expect((await eventTypes()).filter((type) => type.startsWith("two_factor"))).toEqual(["two_factor_enabled", "two_factor_moved"]);
+  });
+
+  test("its first code does not work a second time for a login", async () => {
+    const { ctx } = await setupWithTwoFactor();
+    uri = (await startTwoFactor(ctx)).uri;
+    await confirmTwoFactor(ctx, { code: code() });
+    await expect(complete(code())).rejects.toThrow(InvalidCodeError);
+  });
+
+  test("a started one is void after a new password, and the old one stays", async () => {
+    const { ctx } = await setupWithTwoFactor();
+    const next = (await startTwoFactor(ctx)).uri;
+    await changePassword(ctx, { password: NEW_PASSWORD });
+    await expect(confirmTwoFactor(ctx, { code: codeFor(next) })).rejects.toThrow(TwoFactorStateError);
+    expect(await login({ email: admin.email, password: NEW_PASSWORD }, from("203.0.113.1"))).toHaveProperty("challenge");
+    expect((await db.select().from(user))[0]).toMatchObject({ totpNextSecret: null, totpStartedAt: null });
   });
 });
 

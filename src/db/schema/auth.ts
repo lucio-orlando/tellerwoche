@@ -11,10 +11,12 @@ export const user = pgTable("user", {
   passwordHash: text("password_hash").notNull(),
   /** The language of the interface. Without one, it follows the browser. */
   locale: text("locale", { enum: LOCALES }),
-  /** Encrypted. Without `totpEnabledAt`, it still waits for its first code. */
+  /** Of the authenticator app in use, encrypted. */
   totpSecret: text("totp_secret"),
-  totpStartedAt: time("totp_started_at"),
   totpEnabledAt: time("totp_enabled_at"),
+  /** Of an app that still waits for its first code. Until then, the one in use stays as it is. */
+  totpNextSecret: text("totp_next_secret"),
+  totpStartedAt: time("totp_started_at"),
   /** When an administrator turned it off. Empty again once the person has seen the notice. */
   totpRemovedAt: time("totp_removed_at"),
   /**

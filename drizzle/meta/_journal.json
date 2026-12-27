@@ -162,6 +162,13 @@
       "when": 1798376008398,
       "tag": "0022_mails",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798376394164,
+      "tag": "0023_new_phone",
+      "breakpoints": true
     }
   ]
 }

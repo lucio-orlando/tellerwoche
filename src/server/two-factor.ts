@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { db, type Transaction } from "@/db/client";
 import { user } from "@/db/schema/auth";
 import { whenConfirmed } from "./confirmation";
@@ -19,7 +19,7 @@ import { matchTotpStep, newTotpSecret, totpUri } from "./totp";
 /** An authenticator app has to be set up within this time. */
 const SETUP_MS = 15 * 60 * 1000;
 
-/** Two-factor login is already on, or was not started within the last 15 minutes. */
+/** Two-factor login is off, or no authenticator app was being connected within the last 15 minutes. */
 export class TwoFactorStateError extends Error {
   constructor() {
     super("Two-factor login is not in the expected state");
@@ -42,23 +42,22 @@ export async function dismissTwoFactorNotice(ctx: MemberCtx): Promise<void> {
   await db.update(user).set({ totpRemovedAt: null }).where(eq(user.id, ctx.userId));
 }
 
-/** Creates a secret for an authenticator app. It takes effect with `confirmTwoFactor`. */
+/** Creates a secret for an authenticator app, the first one or that of a new phone. It takes effect with `confirmTwoFactor`. */
 export async function startTwoFactor(ctx: MemberCtx): Promise<{ uri: string; secret: string }> {
   const secret = newTotpSecret();
   const [updated] = await whenConfirmed(ctx, (tx) =>
     tx
       .update(user)
-      .set({ totpSecret: seal(secret, keysFor("totp-secret")[0]), totpStartedAt: new Date(), totpLastStep: null })
-      .where(and(eq(user.id, ctx.userId), isNull(user.totpEnabledAt)))
+      .set({ totpNextSecret: seal(secret, keysFor("totp-secret")[0]), totpStartedAt: new Date() })
+      .where(eq(user.id, ctx.userId))
       .returning({ email: user.email }),
   );
-  if (!updated) throw new TwoFactorStateError();
-  return { uri: totpUri(secret, updated.email), secret };
+  return { uri: totpUri(secret, updated!.email), secret };
 }
 
 /**
- * Turns two-factor login on with a first code, and returns the recovery codes. They are shown only once. `device` is the
- * cookie with which this browser stays known, see known-devices.ts.
+ * Turns two-factor login on with a first code, or moves it to a new phone. Returns new recovery codes, which are shown
+ * only once. `device` is the cookie with which this browser stays known, see known-devices.ts.
  */
 export async function confirmTwoFactor(
   ctx: MemberCtx,
@@ -69,25 +68,26 @@ export async function confirmTwoFactor(
   const release = await reserveAttempt(setupLimits(ctx.userId), { userId: ctx.userId });
   const { codes, hashes } = newRecoveryCodes();
   const turnOn = async (tx: Transaction, locked: LockedUser) => {
-    const { totpSecret, totpStartedAt, totpEnabledAt } = locked;
-    const pending = !totpEnabledAt && totpStartedAt && Date.now() - totpStartedAt.getTime() <= SETUP_MS;
-    if (!pending) throw new TwoFactorStateError();
-    const secret = openTotpSecret(totpSecret);
+    const { totpNextSecret, totpStartedAt, totpEnabledAt } = locked;
+    const isWaiting = totpNextSecret && totpStartedAt && Date.now() - totpStartedAt.getTime() <= SETUP_MS;
+    if (!isWaiting) throw new TwoFactorStateError();
+    const secret = openTotpSecret(totpNextSecret);
     const step = secret && matchTotpStep(secret, code);
     if (!step) throw new InvalidCodeError();
     const now = new Date();
     await tx
       .update(user)
       .set({
+        ...NO_NEXT_APP,
+        totpSecret: totpNextSecret,
         totpEnabledAt: now,
-        totpStartedAt: null,
         totpRemovedAt: null,
         totpLastStep: step,
         recoveryCodes: hashes,
       })
       .where(eq(user.id, ctx.userId));
     await endSessions(tx, ctx.userId, ctx.sessionId);
-    await recordEvent(tx, "two_factor_enabled", { userId: ctx.userId });
+    await recordEvent(tx, totpEnabledAt ? "two_factor_moved" : "two_factor_enabled", { userId: ctx.userId });
     return rememberDevice(devices, { ...locked, totpEnabledAt: now });
   };
   let device: string;
@@ -112,9 +112,12 @@ export async function disableTwoFactor(ctx: MemberCtx, devices?: string): Promis
   });
 }
 
+/** Forgets an authenticator app that was being connected. */
+export const NO_NEXT_APP = { totpNextSecret: null, totpStartedAt: null };
+
 export const TWO_FACTOR_OFF = {
+  ...NO_NEXT_APP,
   totpSecret: null,
-  totpStartedAt: null,
   totpEnabledAt: null,
   totpLastStep: null,
   recoveryCodes: [],

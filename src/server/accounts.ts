@@ -18,7 +18,7 @@ import { forgetPasswordNotice } from "./password-notice";
 import { forgetGuesses } from "./rate-limit";
 import { recordEvent } from "./security-events";
 import { endSessions } from "./session";
-import { TWO_FACTOR_OFF } from "./two-factor";
+import { NO_NEXT_APP, TWO_FACTOR_OFF } from "./two-factor";
 
 export class SetupClosedError extends Error {
   constructor() {
@@ -155,8 +155,8 @@ export async function changePassword(ctx: MemberCtx, input: { password: string }
 }
 
 /**
- * Also voids what may come from someone who knew the old password: logins that wait for a code, and a
- * two-factor setup that was not confirmed yet. Their wrong codes and the notice about them are forgotten. The callers
+ * Also voids what may come from someone who knew the old password: logins that wait for a code, and an
+ * authenticator app that was not confirmed yet. Their wrong codes and the notice about them are forgotten. The callers
  * void open links. Returns the new hash.
  */
 async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: LockedUser, password: string): Promise<string> {
@@ -168,7 +168,7 @@ async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: Locked
       passwordHash,
       resetLinkBy: null,
       resetLinkAt: null,
-      ...(!totpEnabledAt && TWO_FACTOR_OFF),
+      ...(totpEnabledAt ? NO_NEXT_APP : TWO_FACTOR_OFF),
     })
     .where(eq(user.id, id));
   await tx.delete(loginChallenge).where(eq(loginChallenge.userId, id));

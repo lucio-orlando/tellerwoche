@@ -841,6 +841,7 @@ export const en: Messages = {
     device_ended: "One device signed out",
     other_devices_ended: "All other devices signed out",
     two_factor_enabled: "Two-factor sign-in turned on",
+    two_factor_moved: "Two-factor sign-in moved to a new phone",
     two_factor_disabled: "Two-factor sign-in turned off",
     two_factor_disabled_on_server: "Two-factor sign-in turned off",
     recovery_codes_renewed: "New recovery codes created",
@@ -899,6 +900,10 @@ export const en: Messages = {
       two_factor_enabled: {
         subject: "Two-factor sign-in turned on",
         text: "From now on, signing in also takes a code from the authenticator app that was just connected. If that isn’t yours, ask someone with admin rights right away to turn two-factor sign-in off and to give you a link for a new password.",
+      },
+      two_factor_moved: {
+        subject: "Two-factor sign-in on a new phone",
+        text: "The codes now come from the authenticator app that was just connected. The previous app and the old recovery codes no longer work. If that isn’t yours, ask someone with admin rights right away to turn two-factor sign-in off and to give you a link for a new password.",
       },
       two_factor_disabled: {
         subject: "Two-factor sign-in turned off",

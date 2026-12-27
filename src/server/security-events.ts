@@ -26,6 +26,7 @@ const MAILS: Partial<Record<SecurityEventType, { kind: MailKind; to: "person" | 
   password_reset: { kind: "password_reset", to: "person" },
   reset_link_created: { kind: "reset_link_created", to: "person" },
   two_factor_enabled: { kind: "two_factor_enabled", to: "person" },
+  two_factor_moved: { kind: "two_factor_moved", to: "person" },
   two_factor_disabled: { kind: "two_factor_disabled", to: "person" },
   two_factor_disabled_on_server: { kind: "two_factor_disabled", to: "person" },
   recovery_codes_renewed: { kind: "recovery_codes_renewed", to: "person" },
