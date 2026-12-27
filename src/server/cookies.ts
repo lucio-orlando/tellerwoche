@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { env } from "@/env";
+import { isOnServer } from "@/env";
 import type { Locale } from "@/i18n/locale";
 import type { Theme } from "@/theme";
 import { keysFor } from "./keys";
@@ -8,21 +8,20 @@ import { ACCESS_TOKEN_SEC, CHALLENGE_SEC, type Tokens } from "./session";
 
 // Over https, the __Host- prefix keeps other subdomains from planting these cookies. Browsers only
 // accept it with Secure, which in turn would not work on http://localhost.
-const secure = () => env.APP_URL.startsWith("https:");
 
 const DAY_SEC = 24 * 60 * 60;
 const YEAR_SEC = 365 * DAY_SEC;
 
 type CookieName = "access_token" | "refresh_token" | "login_challenge" | "locale" | "theme" | "two_factor_later" | "known_device";
 
-export const cookieName = (name: CookieName) => `${secure() ? "__Host-" : ""}${name}`;
+export const cookieName = (name: CookieName) => `${isOnServer() ? "__Host-" : ""}${name}`;
 
 function cookie(name: CookieName, value: string, maxAge: number) {
   return {
     name: cookieName(name),
     value,
     httpOnly: true,
-    secure: secure(),
+    secure: isOnServer(),
     sameSite: "lax" as const,
     path: "/",
     maxAge,

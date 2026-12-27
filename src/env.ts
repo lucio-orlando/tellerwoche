@@ -24,6 +24,9 @@ const aiLimit = (max: number) =>
     .max(max, { error: `must be at most ${max}` })
     .default(max);
 
+/** Always the same length. The message must not repeat the value, as it could be the private key. */
+const backupKey = z.string().regex(/^age1[02-9ac-hj-np-z]{58}$/, "is not a public key, which starts with age1 and has 62 characters");
+
 /** All that is needed to migrate the database and to load the foods. compose.yaml gives that service nothing else. */
 const databaseSettings = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
@@ -47,6 +50,8 @@ const settings = databaseSettings.extend({
   AI_MODEL: z.enum(AI_MODELS, { error: `must be one of ${AI_MODELS.join(", ")}` }).default(AI_MODELS[0]),
   AI_MONTHLY_LIMIT_USD: aiLimit(AI_LIMITS.usdPerMonth),
   AI_DAILY_REQUESTS: aiLimit(AI_LIMITS.requestsPerPersonAndDay).pipe(z.int({ error: "must be a whole number" })),
+  // Only to say whether there is one. The app makes no backups and cannot see them.
+  BACKUP_PUBLIC_KEY: backupKey.optional(),
 });
 
 /** With a lower limit, every request would be refused as if the month were used up, even in the next one. */
@@ -94,3 +99,6 @@ export const env = Object.defineProperties(
     Object.keys(schema.shape).map((key) => [key, { enumerable: true, get: () => read(key as keyof Env) }]),
   ),
 );
+
+/** Whether others can reach the app, and not only whoever sits at this computer. Http is only allowed there. */
+export const isOnServer = (): boolean => env.APP_URL.startsWith("https:");

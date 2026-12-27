@@ -165,6 +165,19 @@ describe("parseEnv", () => {
     );
   });
 
+  test("the key for backups is optional, and has to be a public one", () => {
+    const publicKey = `age1${"q".repeat(58)}`;
+    expect(parseEnv({ ...valid, BACKUP_PUBLIC_KEY: publicKey }).BACKUP_PUBLIC_KEY).toBe(publicKey);
+    expect(parseEnv({ ...valid, BACKUP_PUBLIC_KEY: "" }).BACKUP_PUBLIC_KEY).toBeUndefined();
+    expect(() => parseEnv({ ...valid, BACKUP_PUBLIC_KEY: publicKey.slice(1) })).toThrow(/BACKUP_PUBLIC_KEY/);
+  });
+
+  test("a private key in place of the public one is not repeated", () => {
+    expect(() => parseEnv({ ...valid, BACKUP_PUBLIC_KEY: `AGE-SECRET-KEY-1${"Q".repeat(58)}` })).toThrow(
+      expect.objectContaining({ message: expect.stringMatching(/^Invalid settings\. BACKUP_PUBLIC_KEY: (?!.*QQ)/) }),
+    );
+  });
+
   test("does not repeat secret values in the error", () => {
     expect(() => parseEnv({ ...valid, AUTH_SECRET: "hunter2" })).toThrow(
       expect.objectContaining({ message: expect.not.stringContaining("hunter2") }),
