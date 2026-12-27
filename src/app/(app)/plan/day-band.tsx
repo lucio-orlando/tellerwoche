@@ -114,7 +114,7 @@ function ClosedLine({ id, main, meals, week, isPast }: ClosedLineProps) {
       </p>
       {isEaten && <Check className="ml-auto size-5 shrink-0 week:hidden" aria-hidden="true" />}
       {showsPlate && (
-        <span className="absolute top-1/2 -right-5.5 size-26 -translate-y-1/2 week:hidden @max-[18rem]:hidden">
+        <span className="pointer-events-none absolute top-1/2 -right-5.5 size-26 -translate-y-1/2 week:hidden @max-[18rem]:hidden">
           <DishPlate imageId={imageOf(main)} title={main.title} isSmall className="size-full" />
         </span>
       )}

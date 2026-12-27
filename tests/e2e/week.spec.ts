@@ -253,6 +253,10 @@ test.describe("the bands of the days", () => {
     await cook("magronen", [kitchen.anna]);
     await page.goto(weekUrl);
     await expect(toggleOf(page, monday)).toHaveAttribute("aria-expanded", "false");
+    // On the plate as well, where the thumb is.
+    const { x, y, width, height } = (await dayOf(page, monday).boundingBox())!;
+    await page.touchscreen.tap(x + width - 12, y + height / 2);
+    await expect(toggleOf(page, monday)).toHaveAttribute("aria-expanded", "true");
   });
 
   test("a closed day still says what there is, and its keyboard focus stays when it opens", async ({ page }) => {
