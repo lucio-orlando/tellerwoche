@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { AfterWord } from "@/ui/after-word";
 import { Button, buttonClass } from "@/ui/button";
+import { FilledText } from "@/ui/filled-text";
 import { Stepper } from "@/ui/stepper";
 import { withoutBreaks } from "../vorrat/pantry-data";
 import { useStock } from "../vorrat/stock-provider";
@@ -80,7 +81,10 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
           )}
           {details?.food && (
             <p className="text-sm text-muted">
-              <FoodName text={t.scan.countsAs} food={details.food} />
+              {/* The name of a food is German in every language. */}
+              <FilledText text={t.scan.countsAs} name="food">
+                <span lang="de">{details.food}</span>
+              </FilledText>
             </p>
           )}
           {isOpenStill && <p className="text-pretty">{troubleOf(entry, i18n)}</p>}
@@ -112,18 +116,6 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
       )}
       {isOpenStill && <Solve entry={entry} status={status} name={title} onAssign={onAssign} />}
     </li>
-  );
-}
-
-/** The name of a food is German in every language. */
-function FoodName({ text, food }: { text: string; food: string }) {
-  const [before, after] = text.split("{food}");
-  return (
-    <>
-      {before}
-      <span lang="de">{food}</span>
-      {after}
-    </>
   );
 }
 
