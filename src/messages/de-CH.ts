@@ -400,6 +400,9 @@ export const deCH = {
     you: "Für dich",
     household: "Haushalt",
     security: "Sicherheit",
+    who: "Angemeldet als {name}",
+    /** Stands at the end of a list of names, and is always more than one. */
+    morePeople: "{count} weitere",
     signedInAs: "Angemeldet mit {email}",
     /** For administrators. */
     backup: {

@@ -378,7 +378,9 @@ export const en: Messages = {
     you: "For you",
     household: "Household",
     security: "Security",
-    signedInAs: "Signed in as {email}",
+    who: "Signed in as {name}",
+    morePeople: "{count} more",
+    signedInAs: "Signed in with {email}",
     backup: {
       title: "Backup",
       today: "Last one today, {time}",

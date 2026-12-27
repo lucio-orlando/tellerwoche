@@ -378,6 +378,8 @@ export const es: Messages = {
     you: "Para ti",
     household: "Hogar",
     security: "Seguridad",
+    who: "Sesión iniciada como {name}",
+    morePeople: "{count} más",
     signedInAs: "Sesión iniciada con {email}",
     backup: {
       title: "Copia de seguridad",
