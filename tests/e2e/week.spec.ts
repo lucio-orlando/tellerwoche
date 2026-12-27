@@ -443,6 +443,8 @@ test.describe("the bands of the days", () => {
       for (const date of [other, ...week.toReversed()]) {
         if ((await toggleOf(page, date).getAttribute("aria-expanded")) === "true") continue;
         await test.step(`${date}, ${pause} ms between the taps`, async () => {
+          // Early in the week, no day is short yet, and the last one can begin behind the navigation.
+          await dayOf(page, date).evaluate((day) => day.scrollIntoView({ block: "center", behavior: "instant" }));
           const { x, y, height } = (await dayOf(page, date).boundingBox())!;
           await page.touchscreen.tap(x + 60, y + height / 2);
           await page.waitForTimeout(pause);
