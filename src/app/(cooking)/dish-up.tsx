@@ -14,7 +14,6 @@ import { TextField } from "@/ui/text-field";
 import { portions } from "../(app)/plan/texts";
 import { Hint } from "./hint";
 import type { MealToCook } from "./load-dish";
-import { MAX_PARTS } from "./progress-bar";
 import type { Marking } from "./use-marking";
 import { readWeights, type Weights } from "./weights";
 
@@ -141,12 +140,15 @@ function MealPlates({ meal, grams }: { meal: MealToCook; grams: number | null })
   );
 }
 
+/** With more of them, one would be too narrow to be seen beside the others, which are one part then. */
+const MAX_EQUAL_PARTS = 12;
+
 /** One of the servings, as large as all the others. */
 function ServingPlate({ servings, grams }: { servings: number; grams: number | null }) {
   const i18n = useI18n();
   const { t, locale } = i18n;
   const all = plural(t.recipes.servings, servings, locale);
-  const others = servings > MAX_PARTS ? [servings - 1] : Array.from({ length: servings - 1 }, () => 1);
+  const others = servings > MAX_EQUAL_PARTS ? [servings - 1] : Array.from({ length: servings - 1 }, () => 1);
   return (
     <Plates parts={[1, ...others].map((share, i) => ({ name: "", amount: "", share, isRest: i > 0 }))}>
       <PlateRow

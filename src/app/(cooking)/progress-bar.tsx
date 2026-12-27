@@ -1,7 +1,7 @@
 import type { Place } from "./place";
 
-/** With more of them, the parts of a bar would be too small to be told apart. */
-export const MAX_PARTS = 12;
+/** With more of them, the parts would be too small to be told apart. */
+const MAX_PARTS = 12;
 
 const EMPTY = "bg-ink/20 forced-colors:border";
 /** Forced colours take surfaces away, and an edge would not tell what is behind and what is not. */
