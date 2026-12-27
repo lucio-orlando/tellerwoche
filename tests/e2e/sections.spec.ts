@@ -62,7 +62,9 @@ test("the keyboard alone reorders and renames, and the stock follows at once", a
   expect((await getSections(kitchen.ctx))[0]).toEqual({ section: "milch_eier", label: "Kühlregal" });
 
   await page.getByRole("link", { name: t.stock.title, exact: true }).click();
-  await expect(page.locator("main section h2").first()).toHaveText("Kühlregal");
+  // What runs out comes first, then the sections in their new order.
+  await expect(page.locator("main section h2").nth(0)).toHaveText(t.stock.low);
+  await expect(page.locator("main section h2").nth(1)).toHaveText("Kühlregal");
   await page.getByRole("searchbox").fill("Omas Granola");
   await button(page, t.ownFood.title).click();
   await expect(page.getByLabel(t.ownFood.section).locator("option").first()).toHaveText("Kühlregal");
