@@ -2,19 +2,18 @@
 
 import { useI18n } from "@/i18n/client";
 import { SheetBody, SheetHeader } from "@/ui/sheet";
-import type { Dish } from "./load-dish";
+import type { Dish, MealToCook } from "./load-dish";
 import type { Place } from "./place";
 
 type StepListProps = {
   dish: Dish;
   place: Place;
-  /** That of the meal, if it is one. */
-  day?: { date: string; today: string };
+  meal?: MealToCook;
   onJump: (place: Place) => void;
 };
 
 /** Every place of the recipe, to jump to. */
-export function StepList({ dish, place, day, onJump }: StepListProps) {
+export function StepList({ dish, place, meal, onJump }: StepListProps) {
   const { t } = useI18n();
   const places: { place: Place; text: string }[] = [
     { place: 0, text: t.recipe.ingredients },
@@ -23,7 +22,7 @@ export function StepList({ dish, place, day, onJump }: StepListProps) {
   ];
   return (
     <>
-      <SheetHeader title={t.cooking.steps} day={day} />
+      <SheetHeader title={t.cooking.steps} above={meal && <span className="hyphens-auto">{meal.when}</span>} day={meal} />
       <SheetBody>
         <ol className="-mx-2 grid gap-1">
           {places.map(({ place: target, text }) => {

@@ -703,6 +703,36 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
+test("the day is always written where its colour is", async ({ page }) => {
+  const id = await planDinner(kitchen.ctx, { date: addDays(mondayOf(today), 10), recipeId: dal, eaters: [kitchen.anna] });
+  const day = page.getByRole("banner").getByText("Donnerstag", { exact: true });
+  const steps = page.getByRole("button", { name: t.cooking.steps });
+  const middle = async (what: Locator) => {
+    const { y, height } = (await what.boundingBox())!;
+    return y + height / 2;
+  };
+  const isInSheet = async () => {
+    const when = sheet(page).getByText(/^Donnerstag, .*Abendessen$/);
+    await expect(when).toBeVisible();
+    // With large text, a word that is too long for its line breaks at a syllable.
+    await expect(when).toHaveCSS("hyphens", "auto");
+  };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/plan/${id}/kochen?schritt=2`);
+  await expect(day).toBeVisible();
+  // At the other end of the row.
+  expect(Math.abs((await middle(day)) - (await middle(steps)))).toBeLessThanOrEqual(2);
+  await steps.click();
+  await isInSheet();
+  await sheet(page).getByRole("button", { name: t.actions.close }).click();
+  await page.getByRole("navigation").getByRole("button", { name: t.recipe.ingredients }).click();
+  await isInSheet();
+  // Without a meal there is no day.
+  await page.goto(`/rezepte/${dal}/kochen?schritt=2`);
+  await expect(steps).toBeVisible();
+  await expect(page.getByRole("banner").getByText(/tag$|^Mittwoch$/)).toHaveCount(0);
+});
+
 test("there is one part for every step, and a single bar for many of them", async ({ page }) => {
   const parts = page.locator("[data-progress] > *");
   const widths = async () => (await parts.evaluateAll((all) => all.map((part) => part.getBoundingClientRect().width))).map(Math.round);

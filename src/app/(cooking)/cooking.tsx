@@ -87,10 +87,9 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
     ticked,
     onTick: (id) => setTicked((before) => toggled(before, id)),
   };
-  const day = meal && { date: meal.date, today: meal.today };
   return (
     <LeavingProvider to={leaveTo}>
-      <div {...(day && dayProps(day.date, day.today))} className={day ? "day-page" : NO_DAY}>
+      <div {...(meal && dayProps(meal.date, meal.today))} className={meal ? "day-page" : NO_DAY}>
         <div
           {...swiping}
           className="flex min-h-dvh touch-pan-y touch-pinch-zoom flex-col bg-ground landscape:grid landscape:grid-cols-[auto_minmax(0,1fr)_auto] landscape:grid-rows-[auto_1fr]"
@@ -99,6 +98,7 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
             title={dish.title}
             steps={steps}
             place={place}
+            date={step ? meal?.date : undefined}
             onSteps={() => setSheet("steps")}
             onIngredients={step ? () => setSheet("ingredients") : undefined}
           />
@@ -164,7 +164,7 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
           <StepList
             dish={dish}
             place={place}
-            day={day}
+            meal={meal}
             onJump={(next) => {
               goTo(next);
               setSheet(null);
@@ -173,8 +173,8 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
         )}
         {sheet === "ingredients" && (
           <>
-            <SheetHeader title={t.recipe.ingredients} day={day}>
-              <div className={day ? "-mt-3" : "-mt-3 text-muted"}>
+            <SheetHeader title={t.recipe.ingredients} above={meal && <span className="hyphens-auto">{meal.when}</span>} day={meal}>
+              <div className={meal ? "-mt-3" : "-mt-3 text-muted"}>
                 <ServingsText dish={dish} servings={servings} />
               </div>
             </SheetHeader>
