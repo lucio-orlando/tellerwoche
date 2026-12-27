@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { mondayOf } from "@/domain/dates";
 import type { WeekData } from "./week-data";
 
@@ -29,4 +29,16 @@ export function useOpenDay({ monday, today, viewerId }: Pick<WeekData, "monday" 
       for (const listener of listeners) listener();
     },
   };
+}
+
+/**
+ * Which day is really open, as not every day can be. What was just planned on an empty day arrives a moment after that
+ * day was opened. Until then, the one before stays open, so that the week moves only once.
+ */
+export function useShownDay(openDay: string | null, today: string, canOpen: (date: string) => boolean): string | null {
+  const [shown, setShown] = useState<{ date: string | null; today: string }>({ date: null, today });
+  const before = shown.today === today ? shown.date : null;
+  const date = openDay && ([openDay, before].find((date) => date && canOpen(date)) ?? null);
+  if (date !== shown.date || today !== shown.today) setShown({ date, today });
+  return date;
 }

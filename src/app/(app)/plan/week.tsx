@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { isPlannable } from "@/domain/meal";
 import { DayBand } from "./day-band";
-import { useOpenDay } from "./open-day";
+import { useOpenDay, useShownDay } from "./open-day";
 import { usePlanner } from "./planner";
 import { TakeOverButton } from "./take-over-button";
 import type { WeekData } from "./week-data";
@@ -32,7 +32,7 @@ function Days({ week }: { week: WeekData }) {
   const last = useRef<string | null>(undefined);
   /** Something was planned, or can be added to what is over. An empty day to come has its own button. */
   const canOpen = ({ date, meals }: WeekData["days"][number]) => meals.length > 0 || (date < today && isPlannable(date, today));
-  const opened = days.find((day) => day.date === openDay && canOpen(day))?.date ?? null;
+  const opened = useShownDay(openDay, today, (date) => days.some((day) => day.date === date && canOpen(day)));
   const isOver = days.at(-1)!.date < today;
 
   useLayoutEffect(() => {

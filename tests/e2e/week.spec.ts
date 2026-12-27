@@ -334,6 +334,29 @@ test.describe("the bands of the days", () => {
     await expect(page.getByRole("button", { name: fill(t.week.add, { day: "Dienstag" }) })).toBeFocused();
   });
 
+  test("what is planned on an empty day opens it in one go, while another day is open", async ({ page }) => {
+    const tuesday = addDays(monday, 1);
+    await cook("curry", [kitchen.anna]);
+    await open(page);
+    await openDay(page, monday);
+    await dayOf(page, tuesday).tap();
+    await sheet(page).getByRole("button", { name: /Älplermagronen/ }).click();
+    // Which day is open, after every change of the page.
+    await page.evaluate(() => {
+      const opened: string[] = [];
+      const look = () => {
+        const now = [...document.querySelectorAll("[data-week] section:has([aria-expanded=true])")].map((day) => (day as HTMLElement).dataset.day).join();
+        if (opened.at(-1) !== now) opened.push(now);
+      };
+      look();
+      new MutationObserver(look).observe(document.querySelector("[data-week]")!, { subtree: true, childList: true, attributes: true });
+      Object.assign(window, { opened });
+    });
+    await sheet(page).getByRole("button", { name: t.plan.submit }).click();
+    await expect(dish(page, tuesday)).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { opened: string[] }).opened)).toEqual(["0", "1"]);
+  });
+
   test("an empty day that is over only has its name, and can still be filled in", async ({ page }) => {
     const lastMonday = addDays(thisMonday, -7);
     await open(page, `/?woche=${lastMonday}`);
