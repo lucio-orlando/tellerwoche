@@ -8,7 +8,7 @@ import type { FormState } from "@/forms/form-state";
 import { LateNote } from "@/forms/late-note";
 import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
-import { fill, formatList, plural } from "@/i18n/format";
+import { fill, listParts, plural } from "@/i18n/format";
 import type { ListMeal, ListView } from "@/server/shopping";
 import { buttonClass } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
@@ -26,11 +26,13 @@ import { dayText, occasionsText, occasionText } from "./texts";
 /** What a chosen day needs its things for. */
 export function ForDay({ day, meals }: { day: string; meals: ListMeal[] }) {
   const { t, locale } = useI18n();
-  const dishes = new Set(meals.filter(({ date }) => date === day).map(({ title }) => title));
+  const dishes = new Map(meals.filter(({ date }) => date === day).map(({ title, titleLang }) => [title, titleLang]));
   return (
     <p className="font-semibold hyphens-auto">
       <FilledText text={t.shopping.forDishes} name="dishes">
-        {formatList([...dishes], locale)}
+        {listParts([...dishes.keys()], locale).map(({ type, value }, i) => (
+          type === "element" ? <span key={i} lang={dishes.get(value)}>{value}</span> : value
+        ))}
       </FilledText>
     </p>
   );

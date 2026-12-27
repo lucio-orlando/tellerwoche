@@ -67,7 +67,7 @@ export function TroubleNote() {
                 <p className="flex min-w-0 grow basis-60 items-start gap-2.5">
                   <CircleAlert className="mt-0.5 size-5 shrink-0 @max-[15rem]:hidden" aria-hidden="true" />
                   <span className="min-w-0">
-                    <strong className="block">
+                    <strong lang={refusal.textLang} className="block">
                       {refusal.text}
                     </strong>
                     {why(refusal)}

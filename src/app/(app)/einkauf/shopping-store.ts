@@ -26,7 +26,7 @@ export class ServerProblem extends Error {
  * A change that is not on the list, and what it was about. `booked` is the item that somebody else has ticked
  * before, or if it was a correction, has corrected before.
  */
-export type Refusal = { text: string; reason: RejectReason | ErrorCode; booked: ListItem | null; isCorrection: boolean };
+export type Refusal = Pick<ListItem, "text" | "textLang"> & { reason: RejectReason | ErrorCode; booked: ListItem | null; isCorrection: boolean };
 export type Trouble = "slow" | "unreachable" | "signedOut" | "otherPerson";
 export type ShoppingState = {
   /** With all changes, also those on their way. Null if there is no list, and undefined while no screen shows it. */
@@ -42,7 +42,7 @@ export type ShoppingState = {
 /** Exactly what the person has entered, or if nobody has entered anything, what the row shows. */
 export type Amount = { grams: number | null; isAssumed?: true };
 
-type Unsaved = Waiting & { text: string };
+type Unsaved = Waiting & Pick<ListItem, "text" | "textLang">;
 
 const SLOW_MS = 4000;
 const LONGEST_PAUSE_MS = 10_000;
@@ -157,11 +157,11 @@ export function createShoppingStore(server: ListServer) {
     return work.finally(() => clearTimeout(timer));
   }
 
-  function refuse({ op, text }: Unsaved, reason: Refusal["reason"], list: ListView | null = null) {
+  function refuse({ op, text, textLang }: Unsaved, reason: Refusal["reason"], list: ListView | null = null) {
     const isMeant = ({ id }: ListItem) => op.kind === "set_state" && op.itemIds.includes(id);
     const booked = reason === "already_settled" ? list?.items.find(isMeant) : undefined;
     const isCorrection = op.kind === "set_state" && op.corrects !== undefined;
-    refusals = [...refusals, { text, reason, booked: booked ?? null, isCorrection }];
+    refusals = [...refusals, { text, textLang, reason, booked: booked ?? null, isCorrection }];
   }
 
   function finish(list: ListView | null | undefined) {
@@ -208,12 +208,12 @@ export function createShoppingStore(server: ListServer) {
 
   const base = () => ({ opId: crypto.randomUUID(), at: new Date().toISOString() });
   /** What was bought or found. Another amount for what is settled in this way already corrects the one that the row shows. */
-  function settle({ itemIds, text, foodId, ...row }: Row, state: "bought" | "have", amount: Amount) {
+  function settle({ itemIds, text, textLang, foodId, ...row }: Row, state: "bought" | "have", amount: Amount) {
     const corrects = row.state === state && row.grams !== null && !amount.isAssumed && { corrects: row.grams };
-    change({ op: { ...base(), kind: "set_state", itemIds, state, ...amount, ...corrects }, text, foodId });
+    change({ op: { ...base(), kind: "set_state", itemIds, state, ...amount, ...corrects }, text, textLang, foodId });
   }
-  function takeBack({ itemIds, text, foodId }: Row) {
-    change({ op: { ...base(), kind: "set_state", itemIds, state: "needed", grams: null }, text, foodId });
+  function takeBack({ itemIds, text, textLang, foodId }: Row) {
+    change({ op: { ...base(), kind: "set_state", itemIds, state: "needed", grams: null }, text, textLang, foodId });
   }
 
   return {

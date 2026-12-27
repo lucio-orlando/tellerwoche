@@ -29,6 +29,9 @@ export function formatDays(from: Date, to: Date, locale: Locale, month: "long" |
 /** Such as "Anna, Beat und Mia". */
 export const formatList = (names: string[], locale: Locale): string => new Intl.ListFormat(INTL_TAGS[locale]).format(names);
 
+/** The same in parts, for names that have a look or a language of their own. */
+export const listParts = (names: string[], locale: Locale) => new Intl.ListFormat(INTL_TAGS[locale]).formatToParts(names);
+
 export function formatNumber(value: number, locale: Locale, options?: Intl.NumberFormatOptions): string {
   // Node and browsers group Swiss numbers with different apostrophes, which React would report.
   return new Intl.NumberFormat(INTL_TAGS[locale], options).format(value).replaceAll("'", "’");
