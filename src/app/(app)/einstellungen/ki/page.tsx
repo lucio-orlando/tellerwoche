@@ -31,6 +31,7 @@ export default async function AiPage() {
               <span className="block text-xl font-bold text-ink tabular-nums">{formatUsd(usedMicroUsd, locale)}</span>
               {fill(t.ai.ofLimit, { limit: formatUsd(limitMicroUsd, locale) })}
             </p>
+            {/* A limit of 0 is used up from the start. */}
             <Meter share={limitMicroUsd > 0 ? usedMicroUsd / limitMicroUsd : 1} />
           </div>
           <div className="grid gap-2 text-muted">
