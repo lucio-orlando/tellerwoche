@@ -1164,6 +1164,36 @@ export const deCH = {
     nothingAtHomeFound: "Zu «{search}» gibt es kein Rezept mit dem, was da ist.",
     toStock: "Zum Vorrat",
   },
+  /** Recipes in the order of what is in them. No grades and nothing about health: it says what is in a dish, and from where on that is much. */
+  ranking: {
+    label: "Rezepte ordnen",
+    all: "Alle",
+    by: { protein: "Protein", fibre: "Ballaststoffe", produce: "Gemüse", saturatedFat: "Wenig gesättigte Fette", kcal: "Wenig Kalorien" },
+    /** At the mark that the bars have to reach, or must not go beyond. */
+    limits: { protein: "Proteinreich ab {limit}", fibre: "Viele Ballaststoffe ab {limit}", produce: "Viel ab {limit}", saturatedFat: "Wenig bis {limit}" },
+    /** Below the list, about the value of each recipe. */
+    meaning: {
+      protein: "So viel der Energie stammt aus Protein.",
+      fibre: "So viele Ballaststoffe kommen auf 100 kcal.",
+      produce: "So viel Gemüse und Früchte sind in einer Portion. Säfte, Getrocknetes und Kartoffeln zählen nicht dazu.",
+      saturatedFat: "So viel der Energie stammt aus gesättigten Fetten. Zuoberst steht, was am wenigsten davon hat.",
+      kcal: "So viel Energie hat eine Portion. Zuoberst steht, was am wenigsten davon hat.",
+    },
+    percent: "{amount} %",
+    place: "Platz {place}",
+    placeOf: "Platz {place} von {count}",
+    leftOut: "Ohne Platz",
+    unknown: { one: "Von {count} Zutat fehlt die Angabe", other: "Von {count} Zutaten fehlt die Angabe" },
+    noEnergy: "Hat fast keine Kalorien",
+    nothingTitle: "Noch kein Rezept hat einen Platz",
+    nothingText: "Dafür fehlen Angaben. Unten steht bei jedem Rezept, welche.",
+    /** On the page of a recipe. */
+    inside: "Das steckt drin",
+    strengths: { protein: "Proteinreich", fibre: "Viele Ballaststoffe", produce: "Viel Gemüse und Früchte", saturatedFat: "Wenig gesättigte Fette" },
+    names: { protein: "Protein", fibre: "Ballaststoffe", produce: "Gemüse und Früchte", saturatedFat: "Gesättigte Fette" },
+    /** Below the name, about the value. */
+    basis: { protein: "der Energie, viel ab {limit}", fibre: "pro 100 kcal, viel ab {limit}", produce: "pro Portion, viel ab {limit}", saturatedFat: "der Energie, wenig bis {limit}" },
+  },
   /** Why a recipe is a good idea. `gaps` stand below, so nothing looks complete that is not. */
   suggestions: {
     title: "Passt gut",

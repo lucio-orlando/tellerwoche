@@ -46,6 +46,7 @@ import * as purchases from "@/server/purchases";
 import * as quickCheck from "@/server/quick-check";
 import { nextDays } from "@/server/recipe-days";
 import { recall, rememberFood } from "@/server/recipe-memory";
+import * as ranking from "@/server/ranking";
 import * as recipes from "@/server/recipes";
 import * as sections from "@/server/sections";
 import { listSecurityEvents } from "@/server/security-events";
@@ -388,6 +389,10 @@ const SUGGESTIONS: Call[] = [
     suggestions.recipesByStock, "a title of theirs", (f) => f(own.anna, foreign.word),
     { recipes: [], leftOut: { withoutServings: 0, withoutStock: 0, unclear: 0 } },
   ),
+  call(
+    ranking.placesOf, "their recipe", (f) => f(own.anna, foreign.recipe),
+    { protein: null, fibre: null, produce: null, saturatedFat: null, kcal: null },
+  ),
   call(recipes.findRecipes, "a title of theirs", (f) => f(own.anna, foreign.word), []),
 ];
 
@@ -414,6 +419,8 @@ const READINGS: Reading[] = [
   reading(suggestions.suggestFor, (f, me) => f(me, lunch)),
   reading(suggestions.recipesByStock, (f, me) => f(me)),
   reading(recipes.findRecipes, (f, me) => f(me)),
+  reading(ranking.rankRecipes, (f, me) => f(me, "protein")),
+  reading(ranking.placesOf, (f, me, home) => f(me, home.recipe), aboutNobody),
   reading(choices.hasRecipes, (f, me) => f(me), aboutNobody),
   reading(choices.leftoversToPlan, (f, me) => f(me, addDays(today, 2))),
   reading(choices.findMeal, (f, me, home) => f(me, home.dish)),
