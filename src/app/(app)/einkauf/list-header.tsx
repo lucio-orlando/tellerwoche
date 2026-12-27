@@ -14,22 +14,23 @@ type ListHeaderProps = {
   list: ListView;
   rows: Row[];
   today: string;
-  /** Whether it stays in sight on a phone while the list scrolls, for which it has to be low. */
+  /** Whether it stays in sight while the list scrolls, for which it has to be low. */
   sticks: boolean;
   /** The buttons for the days. */
   children: ReactNode;
 };
 
 /**
- * What is still missing, and the buttons for the days below it, in sight all the time unless large text or a low screen
- * leaves no room. On a phone, the title above them scrolls away. On wide screens, all of it stays, and number and title
- * share a line. So that both work with the same parts, some boxes are only there in one of the two.
+ * What is still missing, and the buttons for the days below it, in sight all the time unless there are many of them, or
+ * large text or a low screen leaves no room. On a phone, the title above them scrolls away. On wide screens, all of it
+ * stays, and number and title share a line. So that both work with the same parts, some boxes are only there in one of
+ * the two.
  */
 export function ListHeader({ list, rows, today, sticks, children }: ListHeaderProps) {
   const i18n = useI18n();
   const { t } = i18n;
   return (
-    <header className={`pointer-events-auto max-wide:contents ${WIDE_BLOCK} ${WIDE_STICKS}`}>
+    <header className={`pointer-events-auto max-wide:contents ${WIDE_BLOCK} ${sticks ? WIDE_STICKS : ""}`}>
       {/* Above the strip that hides the list below the clock of the phone. */}
       <div className="relative z-11 flex items-start gap-2">
         <h1 className="min-w-0 grow text-xl @max-[20rem]:text-beside-settings-xl">{t.shopping.title}</h1>

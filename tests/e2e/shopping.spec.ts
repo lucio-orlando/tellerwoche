@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { addDays, todayInZurich } from "@/domain/dates";
 import { fill, plural } from "@/i18n/format";
 import { messages } from "@/messages";
@@ -10,7 +10,7 @@ import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { correct, itemNamed, itemsOf, monday, planShopping, startList, sunday, tick, tickAll, write } from "./shopping";
 import { alert, API, bookedOf, dayButton, dayButtons, details, gets, group, line, openList as openListOf, place, posts, saved as savedOf, sheet } from "./shopping-page";
-import { foodNamed } from "./swiss-week";
+import { cookbook, foodNamed, planWeek } from "./swiss-week";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH", actionTimeout: 10_000 });
@@ -28,6 +28,14 @@ test.beforeEach(async ({ page }) => {
 
 const openList = (page: Page, notes?: string[]) => openListOf(page, kitchen.ctx, notes);
 const saved = (text: string, state: string) => savedOf(kitchen.ctx, text, state);
+
+/** So many days are never all in one row. */
+async function openTwoWeeks(page: Page) {
+  await planWeek(kitchen, await cookbook(kitchen.ctx), addDays(monday, 7));
+  await startList(kitchen.ctx, addDays(monday, 10));
+  await page.goto("/einkauf");
+  await expect(dayButtons(page)).toHaveCount(10);
+}
 
 test("from the plan to a full bag", async ({ page }) => {
   await page.getByRole("link", { name: t.navigation.shopping }).click();
@@ -338,29 +346,61 @@ test.describe("on a wide screen", () => {
     await expect(button).toBeInViewport({ ratio: 1 });
     await page.mouse.wheel(0, 300);
     await expect(button).toBeInViewport({ ratio: 1 });
+    // A low window needs the room for the questions.
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await expect(button).not.toBeInViewport();
   });
 });
 
 test.describe("what stays in sight", () => {
-  for (const [name, width, height] of [["a phone", 390, 844], ["a wide screen", 1280, 800]] as const) {
-    test(`does not hide the line that the keyboard is on, on ${name}`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await openList(page);
-      const hidden = () =>
-        page.evaluate(() => {
-          const { left, top, width, height } = document.activeElement!.getBoundingClientRect();
-          return [top + 4, top + height - 4].some((y) => !document.activeElement!.contains(document.elementFromPoint(left + width / 2, y)));
-        });
-      const rows = page.locator("main [data-line]");
-      await rows.first().getByRole("checkbox").focus();
-      for (const key of ["Tab", "Shift+Tab"]) {
-        for (let step = 1; step < 2 * (await rows.count()); step++) {
-          await page.keyboard.press(key);
-          expect(await hidden(), `${key} ${step}`).toBe(false);
-        }
+  const isHidden = (page: Page) =>
+    page.evaluate(() => {
+      const focused = document.activeElement!;
+      const { left, top, width, height } = focused.getBoundingClientRect();
+      return [top + 4, top + height - 4].some((y) => !focused.contains(document.elementFromPoint(left + width / 2, y)));
+    });
+  /** Goes on with the keyboard from the first to the last one and back again. */
+  const goThrough = async (page: Page, first: Locator, last: Locator) => {
+    await first.focus();
+    for (const [key, end] of [["Tab", last], ["Shift+Tab", first]] as const) {
+      for (let step = 1; !(await end.evaluate((one) => one === document.activeElement)); step++) {
+        expect(step, "The focus never comes to the end").toBeLessThan(150);
+        await page.keyboard.press(key);
+        expect(await isHidden(page), `${key} ${step}: ${await page.evaluate(() => document.activeElement!.outerHTML.slice(0, 90))}`).toBe(false);
       }
+    }
+  };
+  const phone = { width: 390, height: 844 };
+  const wide = { width: 1280, height: 800 };
+  const addNotch = async (page: Page) =>
+    (await page.context().newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 59, bottom: 34 } });
+
+  for (const [name, viewport, hasNotch] of [["a phone", phone, false], ["a phone with a notch", phone, true], ["a wide screen", wide, false]] as const) {
+    test(`does not hide the line that the keyboard is on, on ${name}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      if (hasNotch) await addNotch(page);
+      await openList(page);
+      const rows = page.locator("main [data-line]");
+      await goThrough(page, rows.first().getByRole("checkbox"), rows.last().getByRole("button"));
+    });
+
+    test(`does not hide an answer of the new list that the keyboard is on, on ${name}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      if (hasNotch) await addNotch(page);
+      await page.goto("/einkauf/check");
+      const answers = page.locator("main").getByRole("listitem").getByRole("button");
+      await goThrough(page, answers.first(), page.getByRole("button", { name: t.newList.submit }));
     });
   }
+
+  test("leaves room for the list if there are more days than fit in a row", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await openTwoWeeks(page);
+    const rows = page.locator("main [data-line]");
+    await goThrough(page, rows.first().getByRole("checkbox"), rows.last().getByRole("button"));
+    await page.evaluate(() => scrollTo(0, 900));
+    await expect(dayButtons(page).first()).not.toBeInViewport();
+  });
 
   test("lies on nothing where a phone held sideways has no room for it", async ({ page }) => {
     await page.setViewportSize({ width: 700, height: 390 });

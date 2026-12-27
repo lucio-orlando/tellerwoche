@@ -10,6 +10,7 @@ import { useSections } from "../sections";
 import { useStock } from "../vorrat/stock-provider";
 import { AddItem } from "./add-item";
 import { DayFilter } from "./day-filter";
+import { linesInSight } from "./in-sight";
 import { ItemSheet } from "./item-sheet";
 import { LineGroup } from "./line-group";
 import { ListBar, ListSide } from "./list-actions";
@@ -52,7 +53,7 @@ function useStockAnswers() {
   }, [store, getNews, subscribe]);
 }
 
-/** So many buttons fit in one row. More of them would take too much of a phone to stay in sight. */
+/** So many buttons fit in one row. More of them would take too much of the screen to stay in sight. */
 const DAYS_IN_A_ROW = 7;
 
 function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial"> & { list: ListView }) {
@@ -111,7 +112,7 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
           <ListHeader list={list} rows={rows} today={today} sticks={days.length <= DAYS_IN_A_ROW}>
             {days.length > 0 && <DayFilter days={days} tags={tags} chosen={day} onChoose={chooseDay} />}
           </ListHeader>
-          <div ref={start} className={`grid grid-cols-[minmax(0,1fr)] gap-5.5 pt-3 wide:pt-3.5 ${calm}`}>
+          <div ref={start} className={`grid grid-cols-[minmax(0,1fr)] gap-5.5 pt-3 wide:pt-3.5 ${linesInSight} ${calm}`}>
             {day !== null && <ForDay day={day} meals={placed.meals} />}
             {hasEnded && <Ended list={list} />}
             {isAllDone && <AllDone list={list} rows={rows} />}
@@ -134,12 +135,12 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
         <div className="max-wide:contents wide:row-span-2">
           <ListSide scan={scan} onAdd={add} />
           {settled.length > 0 && (
-            <div className={`mt-10 wide:mt-3 ${calm}`}>
+            <div className={`mt-10 wide:mt-3 ${linesInSight} ${calm}`}>
               <LineGroup title={<BasketTitle />} ids={settled} {...lines} isSettled />
             </div>
           )}
         </div>
-        <div className="mt-10 wide:w-[calc(50%-1.5rem)] wide:min-w-60">
+        <div className={`mt-10 wide:w-[calc(50%-1.5rem)] wide:min-w-60 ${linesInSight}`}>
           <ListOptions list={list} mealDays={mealDays} hasEarlier={hasEarlier} />
         </div>
       </div>

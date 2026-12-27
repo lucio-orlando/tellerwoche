@@ -12,8 +12,7 @@ const LOOKS = {
   line: {
     form: "min-h-14 gap-3.5 px-4 -outline-offset-4 wide:px-5",
     mark: <span aria-hidden="true" className="size-7 shrink-0 rounded-[0.5625rem] border-2 border-dashed border-outline" />,
-    // Between what stays in sight at the top and at the bottom.
-    input: "min-h-14 scroll-mt-36 scroll-mb-44 text-row",
+    input: "min-h-14 text-row",
     submit: "",
   },
   /** Beside the list. It looks like the search. */

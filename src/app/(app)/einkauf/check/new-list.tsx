@@ -77,7 +77,8 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
   return (
     <div className="@container wide:max-w-2xl">
       <PageHeader title={texts.title} text={texts.until} back={{ href: "/einkauf", label: t.shopping.title }} />
-      <div className="-mt-2 grid grid-cols-[minmax(0,1fr)] gap-8">
+      {/* What gets the focus comes out from behind the button. */}
+      <div className="-mt-2 grid grid-cols-[minmax(0,1fr)] gap-8 max-wide:**:scroll-mb-[calc(9.5rem+env(safe-area-inset-bottom)+var(--notes,0px))] wide:**:scroll-mb-[calc(5.5rem+var(--notes,0px))]">
         <section aria-label={texts.until} className="grid gap-3">
           <DayField date={chosen} today={today} isPossible={(day) => isPossibleEnd(day, today)} planned={mealDays} isRange onChange={choose} />
           <p aria-live="polite">
@@ -101,7 +102,7 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
         )}
       </div>
       {/* The questions can be many, so the button stays in sight on wide screens as well. */}
-      <div className="contents wide:sticky wide:bottom-[var(--notes,0px)] wide:block wide:bg-ground">
+      <div className="contents wide:bottom-[var(--notes,0px)] wide:block wide:bg-ground wide:screen-high:sticky">
         <ActionBar>
           {state.error && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}
           <PendingButton pending={isBusy} onClick={create}>
