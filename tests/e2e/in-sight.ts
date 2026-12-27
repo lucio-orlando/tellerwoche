@@ -56,5 +56,5 @@ export async function loseMilk(page: Page) {
   await milk.getByRole("button", { name: t.stock.states.out, exact: true }).press("Enter");
   await expect(page.getByRole("banner").getByRole("alert").filter({ hasText: "Milch" })).toBeVisible();
   // The page makes room for it one frame later, and nobody presses the next key that fast.
-  await expect.poll(() => page.evaluate(() => document.documentElement.style.scrollPaddingBottom)).not.toBe("");
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--notes"))).not.toBe("");
 }
