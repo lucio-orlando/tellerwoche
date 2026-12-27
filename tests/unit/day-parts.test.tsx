@@ -73,3 +73,12 @@ test("the parts of a dish are as wide as their shares, and only what is left is 
   expect(bar.split("<li").slice(1).map((part) => part.includes("bg-quiet"))).toEqual([false, false, true]);
   expect(bar).not.toContain("style=");
 });
+
+test("a part of nothing is left out, and there is no bar without any part", () => {
+  const nothing = { name: "Rest", amount: "0", share: 0, isRest: true };
+  const bar = render(<ShareBar parts={[{ name: "Anna", amount: "1", share: 1 }, nothing]} />);
+  expect(bar.split("<li")).toHaveLength(2);
+  expect(bar).not.toContain("Rest");
+  expect(render(<ShareBar parts={[nothing]} />)).toBe("");
+  expect(render(<ShareBar parts={[]} />)).toBe("");
+});

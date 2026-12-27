@@ -2,7 +2,7 @@ type Part = {
   name: string;
   /** Such as "1.5". */
   amount: string;
-  /** How large it is, compared with the others. */
+  /** How large it is, compared with the others. One of 0 is left out. */
   share: number;
   /** What nobody gets. It is grey. */
   isRest?: boolean;
@@ -26,10 +26,12 @@ const WIDTH = 10_000;
  * rather than cut off, so it has to stand elsewhere on the page as well.
  */
 export function ShareBar({ parts }: { parts: Part[] }) {
-  const whole = parts.reduce((sum, { share }) => sum + share, 0);
+  const shown = parts.filter(({ share }) => share > 0);
+  if (shown.length === 0) return null;
+  const whole = shown.reduce((sum, { share }) => sum + share, 0);
   return (
     <ul className="flex h-15.5 gap-[3px] overflow-hidden rounded-field leading-[1.3] contain-inline-size">
-      {parts.map(({ name, amount, share, isRest }, i) => (
+      {shown.map(({ name, amount, share, isRest }, i) => (
         <li
           key={i}
           className={`min-w-0 overflow-hidden forced-colors:border forced-colors:first:rounded-l-field forced-colors:last:rounded-r-field ${isRest ? "bg-quiet text-ink" : STEPS[i % STEPS.length]}`}
