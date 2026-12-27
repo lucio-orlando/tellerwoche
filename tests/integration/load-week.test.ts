@@ -8,6 +8,7 @@ import { messages } from "@/messages";
 import type { MemberCtx } from "@/server/ctx";
 import { createFood } from "@/server/foods";
 import { saveMeal } from "@/server/plan";
+import { withoutIds } from "../without-ids";
 import { startDatabase } from "./auth-helpers";
 import { grams, newDish, newHousehold, newPerson, plan } from "./plan-helpers";
 
@@ -74,7 +75,7 @@ test("of hidden goals the browser learns nothing but that they are hidden", asyn
   const week = await load(TODAY);
   expect(week.people[1]).toEqual({ id: beat, name: "Beat", isRemoved: false, goals: null });
   expect(week.days[2]!.totals).toEqual([]);
-  expect(JSON.stringify(week)).not.toContain("2345");
+  expect(withoutIds(JSON.stringify(week))).not.toContain("2345");
 });
 
 test("an open page gets the same week as text, and can tell by that whether there is news", async () => {

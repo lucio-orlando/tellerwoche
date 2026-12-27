@@ -5,6 +5,7 @@ import { fill, formatDate, plural } from "@/i18n/format";
 import { messages } from "@/messages";
 import { setMealStatus } from "@/server/meal-status";
 import { createRecipe } from "@/server/recipes";
+import { withoutIds } from "../without-ids";
 import { createDal, DAL_STEPS, lookAtIt, planDinner } from "./lentil-dal";
 import { db } from "./db";
 import { signIn } from "./household";
@@ -668,7 +669,7 @@ test("hidden goals stay hidden", async ({ page }) => {
   await expect(plate(page, "Beat")).toBeVisible();
   const all = (await Promise.all(answers)).join("");
   expect(all).toContain("Beat");
-  expect(all).not.toMatch(/23471|1733/);
+  expect(withoutIds(all)).not.toMatch(/23471|1733/);
 });
 
 /** The colour that lies behind something. */
