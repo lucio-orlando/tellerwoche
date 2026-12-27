@@ -18,6 +18,7 @@ import { ListRow } from "@/ui/list";
 import { ListHeading } from "@/ui/list-heading";
 import { PageHeader } from "@/ui/page-header";
 import { ProductCredit } from "@/ui/product-credit";
+import { textLinkClass } from "@/ui/text-link";
 import { BackupRow, BackupWarning } from "./backup";
 import { goalsText } from "./goals-text";
 import { SignOut } from "./sign-out";
@@ -116,7 +117,7 @@ function FoodSource({ title, text, products }: { title: string; text: string; pr
       <h2 className="mb-1 text-base text-ink">{title}</h2>
       <p className="text-pretty">{text}</p>
       <p lang="de-CH" className="mt-1">
-        <a href={FOOD_SOURCE.url} rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-ink underline">
+        <a href={FOOD_SOURCE.url} rel="noreferrer" className={textLinkClass}>
           {FOOD_SOURCE.title} {FOOD_SOURCE.version}
         </a>
         <span className="block">{FOOD_SOURCE.publisher}</span>

@@ -16,6 +16,7 @@ import { FilledText } from "@/ui/filled-text";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import { Plate } from "@/ui/plate";
+import { textLinkClass } from "@/ui/text-link";
 import { changeRangeAction } from "./actions";
 import type { Row } from "./rows";
 import { useShoppingStore } from "./shopping-provider";
@@ -118,7 +119,7 @@ function Meals({ title, meals }: { title: string; meals: ListMeal[] }) {
   );
 }
 
-const QUIET = "min-h-11 justify-self-start rounded-field text-left text-base font-semibold text-ink underline underline-offset-4";
+const QUIET = `${textLinkClass} justify-self-start text-base`;
 
 /**
  * One tap takes in what is planned for the week after the last day. If the list cannot go on for so long, the quiet
@@ -141,7 +142,7 @@ function Extend({ list: { uncovered, latestEnd }, isQuiet }: { list: ListView; i
   const error = state.error && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>;
   if (endDate > latestEnd) {
     const link = isQuiet && (
-      <Link href={`/einkauf/check?bis=${endDate}`} className={`inline-flex items-center ${QUIET}`}>
+      <Link href={`/einkauf/check?bis=${endDate}`} className={QUIET}>
         {fill(t.shopping.newListUntil, { day })}
       </Link>
     );

@@ -5,6 +5,7 @@ import { fill, formatDate } from "@/i18n/format";
 import type { PantryChange, PantryDetails, Undo } from "@/server/pantry";
 import { Button } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
+import { textLinkClass } from "@/ui/text-link";
 import { LoadingLine } from "./loading-line";
 import { amountText } from "./pantry-data";
 
@@ -75,7 +76,7 @@ function Changes({ food, onUndo, onLeave }: Pick<LastChangesProps, "onUndo" | "o
                   type="button"
                   aria-label={fill(t.stock.undoOf, { change: `${what}, ${when}` })}
                   onClick={() => onUndo(change.id!)}
-                  className="min-h-11 rounded-field font-semibold text-ink underline underline-offset-4"
+                  className={textLinkClass}
                 >
                   {t.stock.undo}
                 </button>
@@ -89,7 +90,7 @@ function Changes({ food, onUndo, onLeave }: Pick<LastChangesProps, "onUndo" | "o
                     event.preventDefault();
                     onLeave(mealHref);
                   }}
-                  className="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4"
+                  className={textLinkClass}
                 >
                   {t.stock.toMeal}
                 </Link>

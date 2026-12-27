@@ -8,6 +8,7 @@ import { fill, formatDate } from "@/i18n/format";
 import { DayField } from "@/ui/day-field";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
+import { textLinkClass } from "@/ui/text-link";
 import { kilos } from "./texts";
 import { useTypedWeight } from "./use-typed-weight";
 import type { Change, SendChange } from "./use-weight-change";
@@ -48,7 +49,7 @@ export function WeightForm({ weighings, today, send, onDone }: WeightFormProps) 
             <button
               type="button"
               onClick={() => setIsDayOpen(true)}
-              className="inline-flex min-h-11 items-center rounded-field font-semibold text-ink underline underline-offset-4"
+              className={textLinkClass}
             >
               {t.weight.otherDay}
             </button>

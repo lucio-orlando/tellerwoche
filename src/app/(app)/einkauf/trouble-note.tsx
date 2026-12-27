@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import { NOTE, NOTE_REGION } from "@/ui/notes";
+import { noteLinkClass } from "@/ui/text-link";
 import { useScans } from "../scannen/scan-provider";
 import { waitingAmong } from "../scannen/scan-store";
 import { useStock } from "../vorrat/stock-provider";
@@ -34,7 +35,7 @@ export function TroubleNote() {
   const waiting = unsaved + (isOffline ? countWaiting(stock) + waitingAmong(scans.entries).length : 0);
   const texts = t.shopping.trouble;
   const Icon = trouble && ICONS[trouble];
-  const button = "ml-auto min-h-11 shrink-0 rounded-full font-semibold underline underline-offset-4 outline-ground";
+  const button = `${noteLinkClass} ml-auto shrink-0`;
   // Together, so that a new reason of the server needs a text before anything is built.
   const reasons: Record<Refusal["reason"], string> = { ...t.errors, ...t.shopping.refusals };
   const why = ({ reason, booked, isCorrection }: Refusal) => {
@@ -113,7 +114,7 @@ export function TroubleNote() {
             )}
             {(trouble === "signedOut" || (trouble === "otherPerson" && unsaved > 0)) && (
               // What is not saved would be gone with this page.
-              <a href="/login" {...(unsaved > 0 && { target: "_blank", rel: "noopener" })} className={`${button} flex items-center`}>
+              <a href="/login" {...(unsaved > 0 && { target: "_blank", rel: "noopener" })} className={button}>
                 {unsaved > 0 ? t.login.newTab : t.actions.toLogin}
               </a>
             )}

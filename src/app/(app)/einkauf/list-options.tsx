@@ -16,6 +16,7 @@ import { FormMessage } from "@/ui/form-message";
 import { List, ListRow } from "@/ui/list";
 import { PendingButton } from "@/ui/pending-button";
 import { Sheet, SheetBody, SheetFooter, SheetHeader, useSheetLock } from "@/ui/sheet";
+import { textLinkClass } from "@/ui/text-link";
 import { changeRangeAction } from "./actions";
 import { useShoppingStore } from "./shopping-provider";
 import { dayText } from "./texts";
@@ -36,7 +37,7 @@ export function ListOptions({ list, mealDays, hasEarlier }: ListOptionsProps) {
           title={t.shopping.lastDay}
           text={dayText(list.endDate, i18n)}
           action={
-            <button type="button" onClick={() => setIsOpen(true)} aria-label={t.shopping.changeLastDay} className="min-h-11 shrink-0 rounded-field font-semibold text-ink underline underline-offset-4">
+            <button type="button" onClick={() => setIsOpen(true)} aria-label={t.shopping.changeLastDay} className={`${textLinkClass} shrink-0`}>
               {t.review.change}
             </button>
           }

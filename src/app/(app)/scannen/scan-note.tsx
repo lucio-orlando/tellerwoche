@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import { plural } from "@/i18n/format";
 import { NOTE, NOTE_REGION } from "@/ui/notes";
+import { noteLinkClass } from "@/ui/text-link";
 import { useShoppingStore } from "../einkauf/shopping-provider";
 import { useScans } from "./scan-provider";
 import { openAmong, waitingAmong } from "./scan-store";
@@ -32,7 +33,7 @@ export function ScanNote() {
           <p className="min-w-0 grow basis-48 py-1">
             {questions > 0 && plural(t.scan.note, questions, locale)} {waiting > 0 && plural(t.scan.noteWaiting, waiting, locale)}
           </p>
-          <Link href="/scannen" className="inline-flex min-h-11 items-center rounded-full font-semibold underline underline-offset-4 outline-ground">
+          <Link href="/scannen" className={noteLinkClass}>
             {t.scan.toScans}
           </Link>
         </div>

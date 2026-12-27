@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useEffectEvent } from "react";
 import { createPortal } from "react-dom";
 import { NOTE, useDonePlaces } from "./notes";
+import { noteLinkClass } from "./text-link";
 
 const NOTE_MS = 5000;
 /** With something to press in it, or more to read. */
@@ -37,7 +38,7 @@ function Note({ text, link, onEnd }: NoteProps) {
     <div className={`${NOTE} flex max-w-full flex-wrap items-center gap-x-4 px-5 py-1 font-medium ring-3 ring-ground @max-[15rem]:px-4 @max-[15rem]:text-sm`}>
       <p className="py-2">{text}</p>
       {link && (
-        <Link href={link.href} onClick={onEnd} className="flex min-h-11 items-center underline underline-offset-4 outline-ground">
+        <Link href={link.href} onClick={onEnd} className={noteLinkClass}>
           {link.label}
         </Link>
       )}

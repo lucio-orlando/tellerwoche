@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import { Meter } from "@/ui/meter";
+import { textLinkClass } from "@/ui/text-link";
 import { doubtsOfDay, doubtsText, energyText, nameOf, nutrientText, otherNutrientsText } from "./texts";
 import type { Person, PersonTotal, WeekData } from "./week-data";
 
@@ -58,7 +59,7 @@ export function DayTotals({ totals, week, date }: DayTotalsProps) {
       )}
       {more.length > 0 && (
         <details className="group">
-          <summary className="-my-1 flex min-h-11 cursor-pointer items-center gap-1 rounded-tag font-semibold underline underline-offset-4">
+          <summary className={`-my-1 cursor-pointer gap-1 ${textLinkClass}`}>
             {plural(t.week.morePeople, more.length, locale)}
             <ChevronDown className="size-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>

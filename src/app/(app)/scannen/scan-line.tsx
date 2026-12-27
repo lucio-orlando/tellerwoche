@@ -9,6 +9,7 @@ import { AfterWord, BeforeIcons } from "@/ui/after-word";
 import { Button, buttonClass } from "@/ui/button";
 import { FilledText } from "@/ui/filled-text";
 import { Stepper } from "@/ui/stepper";
+import { textLinkClass } from "@/ui/text-link";
 import { withoutBreaks } from "../vorrat/pantry-data";
 import { useStock } from "../vorrat/stock-provider";
 import { useScans } from "./scan-provider";
@@ -127,8 +128,6 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
 
 const Actions = ({ children }: { children: ReactNode }) => <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">{children}</div>;
 
-const QUIET = "inline-flex min-h-11 items-center rounded-field px-1 text-left font-semibold text-ink underline underline-offset-4";
-
 type OneLineProps = { entry: ScanEntry; name: string };
 
 /** One package more or less. The last one is only taken back on purpose. */
@@ -152,7 +151,7 @@ function TakeBack({ entry, name }: OneLineProps) {
   const { t } = useI18n();
   const { store } = useScans();
   return (
-    <button type="button" aria-label={fill(t.scan.act, { action: t.scan.takeBack, name })} onClick={() => store.takeBack(entry.id)} className={QUIET}>
+    <button type="button" aria-label={fill(t.scan.act, { action: t.scan.takeBack, name })} onClick={() => store.takeBack(entry.id)} className={textLinkClass}>
       {t.scan.takeBack}
     </button>
   );
@@ -172,7 +171,7 @@ function Solve({ entry, status, name, onAssign }: SolveProps) {
   // Then nothing is left out, and the packages stay as they are.
   const isOnlyRead = status === "label" || (failure?.during === "takingBack" && entry.booked !== null);
   const quiet = (text: string, onClick: () => void) => (
-    <button type="button" aria-label={act(text)} onClick={onClick} className={QUIET}>
+    <button type="button" aria-label={act(text)} onClick={onClick} className={textLinkClass}>
       {text}
     </button>
   );
@@ -195,7 +194,7 @@ function Solve({ entry, status, name, onAssign }: SolveProps) {
         </Button>
       )}
       {(error === "signedOut" || error === "otherPerson") && (
-        <a href="/login" target="_blank" rel="noopener" className={QUIET}>
+        <a href="/login" target="_blank" rel="noopener" className={textLinkClass}>
           {t.login.newTab}
         </a>
       )}

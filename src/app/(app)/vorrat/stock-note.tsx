@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { useLookAgain } from "@/client/use-look-again";
 import { useI18n } from "@/i18n/client";
 import { NOTE, NOTE_REGION } from "@/ui/notes";
+import { noteLinkClass } from "@/ui/text-link";
 import { useShoppingStore } from "../einkauf/shopping-provider";
 import { failureText } from "./pantry-data";
 import { useStock } from "./stock-provider";
@@ -26,7 +27,6 @@ export function StockNote() {
     // Somebody else is signed in now, and needs a page of their own.
     if (failures.some(({ error }) => error === "otherPerson")) lookAgain();
   };
-  const button = "inline-flex min-h-11 items-center rounded-full text-left font-semibold underline underline-offset-4 outline-ground";
   return (
     <div role="alert" className={NOTE_REGION}>
       {failures.length > 0 && (
@@ -44,16 +44,16 @@ export function StockNote() {
           ))}
           <div className="flex flex-wrap items-center gap-x-5">
             {failures.some(({ error }) => needsLogin(error)) && (
-              <a href="/login" target="_blank" rel="noopener" className={button}>
+              <a href="/login" target="_blank" rel="noopener" className={noteLinkClass}>
                 {t.login.newTab}
               </a>
             )}
             {failures.some(canPass) && (
-              <button type="button" onClick={retry} className={button}>
+              <button type="button" onClick={retry} className={noteLinkClass}>
                 {t.plan.tryAgain}
               </button>
             )}
-            <button type="button" onClick={close} className={`${button} ml-auto`}>
+            <button type="button" onClick={close} className={`${noteLinkClass} ml-auto`}>
               {t.actions.dismiss}
             </button>
           </div>

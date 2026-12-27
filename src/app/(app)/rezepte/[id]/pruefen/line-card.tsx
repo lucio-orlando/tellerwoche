@@ -12,6 +12,7 @@ import { fill } from "@/i18n/format";
 import type { IngredientView } from "@/server/recipes";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { PendingButton } from "@/ui/pending-button";
+import { textLinkClass } from "@/ui/text-link";
 import { answerIngredientAction, removeIngredientAction, saveIngredientAction } from "./actions";
 import type { FoodOption } from "../../food-option";
 import { lineText } from "../../line-text";
@@ -153,7 +154,7 @@ export function LineCard(props: LineCardProps) {
 
 function TextButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="min-h-11 font-medium text-ink underline underline-offset-4">
+    <button type="button" onClick={onClick} className={textLinkClass}>
       {label}
     </button>
   );

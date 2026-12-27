@@ -11,6 +11,7 @@ import { boxClass } from "@/ui/field";
 import { ShareBar } from "@/ui/share-bar";
 import { Stepper } from "@/ui/stepper";
 import { TextField } from "@/ui/text-field";
+import { textLinkClass } from "@/ui/text-link";
 import { type Figures, type FoodPlan, goalsOf, type LeftoverPlan, type NotePlan, type Plan, possibleGrams, type RecipePlan } from "./draft";
 import { type EaterRow, EaterRows } from "./eater-rows";
 import {
@@ -319,7 +320,7 @@ export function TextButton({ onClick, isExpanded, children }: TextButtonProps) {
       type="button"
       onClick={onClick}
       aria-expanded={isExpanded}
-      className="group inline-flex min-h-11 items-center gap-1 rounded-tag text-left font-semibold text-ink underline underline-offset-4 in-data-day:text-on-day"
+      className={`group gap-1 ${textLinkClass}`}
     >
       {children}
       {isExpanded !== undefined && <ChevronDown className="size-5 shrink-0 group-aria-expanded:rotate-180" aria-hidden="true" />}

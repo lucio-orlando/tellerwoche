@@ -11,6 +11,7 @@ import { Button } from "@/ui/button";
 import { ListHeading } from "@/ui/list-heading";
 import { List } from "@/ui/list";
 import { ProductCredit } from "@/ui/product-credit";
+import { textLinkClass } from "@/ui/text-link";
 import { useStock } from "../vorrat/stock-provider";
 import { LinkSheet } from "./link-sheet";
 import { DoneBar, ScanHeader } from "./scan-header";
@@ -94,7 +95,7 @@ export function ScanScreen() {
               </section>
             )}
             <div>
-              <Link href="/einstellungen/produkte" className="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4">
+              <Link href="/einstellungen/produkte" className={textLinkClass}>
                 {t.products.title}
               </Link>
               <ProductCredit text={t.productSource.text} />

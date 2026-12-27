@@ -12,6 +12,7 @@ import type { IngredientView } from "@/server/recipes";
 import { PendingButton } from "@/ui/pending-button";
 import { SelectField } from "@/ui/select-field";
 import { TextField } from "@/ui/text-field";
+import { textLinkClass } from "@/ui/text-link";
 import type { FoodOption } from "../../food-option";
 import { gramsText } from "../../line-text";
 import { FoodField } from "./food-field";
@@ -118,7 +119,7 @@ export function LineForm({ line, food, onFood, canRename, isQuiet, state, isPend
             <button
               type="button"
               onClick={() => setGrams(formatNumber(known, locale, { useGrouping: false, maximumFractionDigits: 1 }))}
-              className="min-h-11 font-medium text-ink underline underline-offset-4"
+              className={textLinkClass}
             >
               {t.review.changeWeight}
             </button>

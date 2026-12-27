@@ -13,7 +13,7 @@ export function ProductCredit({ text }: { text: string }) {
       {text.split(/(\{source\}|\{licence\})/).map((part, index) => {
         const link = LINKS[part];
         return link ? (
-          // In a new tab, as leaving would lose what is still open here.
+          // In a new tab, as leaving would lose what is still open here. Within a sentence, `textLinkClass` would tear its lines apart.
           <a key={index} href={link.url} target="_blank" rel="noreferrer" className="inline-block py-1 font-medium text-ink underline">
             {link.text}
           </a>

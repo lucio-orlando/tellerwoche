@@ -14,6 +14,7 @@ import { PendingButton } from "@/ui/pending-button";
 import { ProductCredit } from "@/ui/product-credit";
 import { Sheet, SheetBody, SheetFooter, SheetHeader, useAskBeforeClosing, useSheetLock } from "@/ui/sheet";
 import { TextField } from "@/ui/text-field";
+import { textLinkClass } from "@/ui/text-link";
 import { FoodPicker, type PickedFood } from "../vorrat/food-picker";
 import { writeWeight } from "../vorrat/pantry-data";
 import { type OwnFood, OwnFoodFields, problemsOfFood, typedValues } from "./own-food-fields";
@@ -222,7 +223,7 @@ function Answer({ answer }: { answer: LinkResult | null }) {
     <>
       <FormMessage tone="error">{text}</FormMessage>
       {isSignedOut && (
-        <a href="/login" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-semibold text-ink underline">
+        <a href="/login" target="_blank" rel="noopener" className={textLinkClass}>
           {t.login.newTab}
         </a>
       )}

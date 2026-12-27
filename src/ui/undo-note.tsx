@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import type { Ref } from "react";
 import { useI18n } from "@/i18n/client";
 import { NOTE } from "./notes";
+import { noteLinkClass } from "./text-link";
 
 type UndoNoteProps = {
   /** What has changed. */
@@ -20,7 +21,7 @@ type UndoNoteProps = {
 };
 
 /** With large text, both have to fit beside each other on a small phone. */
-const buttonClass = "min-h-11 rounded-full outline-ground @max-[15rem]:min-h-[max(44px,2.25rem)]";
+const LOWER = "@max-[15rem]:min-h-[max(44px,2.25rem)]";
 
 /** Says what has changed and offers to take it back, until somebody closes it. It belongs into a `DoneNote`. */
 export function UndoNote({ text, label, isBusy, problem, button, onUndo, onClose }: UndoNoteProps) {
@@ -35,13 +36,13 @@ export function UndoNote({ text, label, isBusy, problem, button, onUndo, onClose
           type="button"
           aria-disabled={isBusy || undefined}
           onClick={onUndo}
-          className={`${buttonClass} underline underline-offset-4 aria-disabled:opacity-60`}
+          className={`${noteLinkClass} ${LOWER} aria-disabled:opacity-60`}
         >
           {label}
         </button>
         {problem && <p className="order-last basis-full pb-2 text-sm">{problem}</p>}
       </div>
-      <button type="button" aria-label={t.actions.close} onClick={onClose} className={`${buttonClass} grid min-w-11 shrink-0 place-items-center @max-[15rem]:min-w-[max(44px,2.25rem)]`}>
+      <button type="button" aria-label={t.actions.close} onClick={onClose} className={`grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full outline-ground ${LOWER} @max-[15rem]:min-w-[max(44px,2.25rem)]`}>
         <X className="size-5" aria-hidden="true" />
       </button>
     </div>

@@ -8,6 +8,7 @@ import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { Segments } from "@/ui/segments";
+import { textLinkClass } from "@/ui/text-link";
 import type { When } from "./draft";
 import { occasionsText, statusText } from "./texts";
 import type { Meal } from "./week-data";
@@ -74,10 +75,8 @@ type LeaveLinkProps = {
   children: ReactNode;
 };
 
-const TEXT_LINK = "inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4";
-
 /** Leads out of the sheet, and asks before that drops what is not saved yet. */
-export function LeaveLink({ href, label, isUnsaved, confirm, className = TEXT_LINK, children }: LeaveLinkProps) {
+export function LeaveLink({ href, label, isUnsaved, confirm, className = textLinkClass, children }: LeaveLinkProps) {
   const { t } = useI18n();
   const router = useRouter();
   const [isAsking, setIsAsking] = useState(false);
