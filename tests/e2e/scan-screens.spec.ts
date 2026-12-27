@@ -1,5 +1,5 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
-import { messages } from "@/messages";
+import { type Messages, messages } from "@/messages";
 import type { ScanAnswer } from "@/server/products";
 import { db } from "./db";
 import { everywhere } from "./everywhere";
@@ -21,6 +21,9 @@ test.beforeEach(async () => {
   await tick(kitchen.ctx, "Broccoli", "bought", 5000);
   await db`truncate rate_limit`;
 });
+
+/** A package without a name of its own is called like what is in it. */
+const broccoliIn = (t: Messages) => (t === messages.es ? "Brócoli" : "Broccoli");
 
 type WithoutCode<T> = T extends unknown ? Omit<T, "code"> : never;
 
@@ -64,7 +67,7 @@ test("every state looks right", async ({ browser }) => {
 
     for (const place of [0, 4, 6]) await scan.type(codeOf(place));
     await scan.type(codeOf(13));
-    await expect(scan.line("Broccoli")).toContainText("450 g");
+    await expect(scan.line(broccoliIn(t))).toContainText("450 g");
     await check("scan-booked");
     await scan.button(texts.change, "Knospe Rüebli").click();
     await scan.button(texts.more, "Knospe Rüebli").click();
@@ -77,11 +80,11 @@ test("every state looks right", async ({ browser }) => {
       await new Promise<void>((resolve) => (answer = resolve));
       await route.fallback();
     }, { times: 1 });
-    await scan.button(texts.takeBack, "Broccoli").click();
-    await expect(scan.line("Broccoli")).toContainText(texts.takingBack);
+    await scan.button(texts.takeBack, broccoliIn(t)).click();
+    await expect(scan.line(broccoliIn(t))).toContainText(texts.takingBack);
     await check("scan-taking-back");
     answer();
-    await isTakenBack(scan.line("Broccoli"), t);
+    await isTakenBack(scan.line(broccoliIn(t)), t);
     await check("scan-taken-back");
 
     for (const [name, code, text] of [
@@ -161,9 +164,9 @@ test("the products and the ways to the scanner look right", async ({ browser }) 
     await page.getByText(t.shopping.done.scan).scrollIntoViewIfNeeded();
     await check("list-done");
     await page.goto("/einstellungen/produkte");
-    await expect(page.getByRole("button", { name: /^Broccoli/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: broccoliIn(t) })).toBeVisible();
     await check("products");
-    await page.getByRole("button", { name: /^Broccoli/ }).click();
+    await page.getByRole("button", { name: broccoliIn(t) }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await check("products-sheet");
     await page.goto("/einstellungen");
@@ -223,9 +226,9 @@ for (const view of VIEWS) {
     await expect(scan.sheet.getByLabel(t.goals.fields.fat, { exact: true })).toBeFocused();
     await look("sheet-own-food", "[role=dialog]");
     await page.goto("/einstellungen/produkte", { waitUntil: "commit" });
-    await expect(page.getByRole("button", { name: /^Broccoli/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: broccoliIn(t) })).toBeVisible();
     await look("products", "main");
-    await page.getByRole("button", { name: /^Broccoli/ }).click();
+    await page.getByRole("button", { name: broccoliIn(t) }).click();
     await look("products-sheet", "[role=dialog]");
     await page.goto("/vorrat");
     await expect(page.getByRole("link", { name: texts.title })).toBeVisible();
