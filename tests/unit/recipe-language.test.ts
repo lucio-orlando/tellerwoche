@@ -12,6 +12,16 @@ describe("the language of a recipe", () => {
     expect(languageOfTexts([...texts].reverse())).toBe(language);
   });
 
+  test.each([
+    ["de-CH", ["Birchermüesli", "200 g Haferflocken", "3 dl Milch", "Alles mischen."]],
+    ["de-CH", ["Rösti", "1 kg Kartoffeln", "2 EL Butter", "Kartoffeln raffeln und salzen.", "In der Butter goldbraun braten."]],
+    ["en", ["Pancakes", "200 g flour", "2 eggs", "300 ml milk", "Fry in a hot pan."]],
+    ["es", ["Tortilla", "4 huevos", "1 cebolla", "Sal"]],
+    ["es", ["Garbanzos fritos", "1 cebolla", "Escurre bien los garbanzos.", "Pica la cebolla en trozos.", "Mezcla todo con el aceite."]],
+  ] as const)("is %s for a short one as well: %s", (language, texts) => {
+    expect(languageOfTexts([...texts])).toBe(language);
+  });
+
   test("is that of most of it, whatever a dish is called", () => {
     expect(languageOfTexts(["Pasta con pollo y arroz", ...GERMAN.slice(1)])).toBe("de-CH");
     expect(languageOfTexts(["Chili con carne", ...ENGLISH.slice(1)])).toBe("en");
@@ -22,11 +32,14 @@ describe("the language of a recipe", () => {
     { texts: [] },
     { texts: ["Pizza"] },
     { texts: ["Tiramisu", "250 g Mascarpone", "4 dl Espresso"] },
-    { texts: ["Birchermüesli", "200 g Haferflocken", "3 dl Milch", "Alles mischen."] },
-    // French and Italian, which the app does not have, and which share many words with Spanish.
+    { texts: ["Porridge", "50 g oats", "Cook gently."] },
+    // Languages that the app does not have, and that share many words with those it has.
     { texts: ["Gâteau aux carottes", "Battre les œufs avec le sucre.", "Ajouter les carottes et les amandes, verser dans le moule."] },
     { texts: ["Crêpes", "250 g de farine", "Mettre la farine dans une terrine.", "Mélanger avec le lait et laisser reposer la pâte.", "Que la poêle soit chaude."] },
     { texts: ["Carbonara", "Cuocere la pasta al dente.", "Mescolare le uova con il pecorino e una presa di pepe.", "Aggiungere la pasta con la pancetta."] },
+    { texts: ["Arroz de legumes", "1 cebola", "Refogue a cebola com o alho no azeite por 5 minutos.", "Junte o arroz e a água para cozer."] },
+    { texts: ["Pannenkoeken", "250 g bloem", "3 eieren", "Meng de bloem met de melk en de eieren.", "Bak de pannenkoeken in een hete pan."] },
+    { texts: ["Uiensoep", "4 uien", "Snijd de uien in ringen en bak ze in de boter.", "Voeg de bouillon toe en laat 20 minuten koken."] },
     // As much of one as of the other.
     { texts: ["Die Eier mit dem Zucker schaumig rühren und kühl stellen.", "Beat the eggs with the sugar until fluffy and chill."] },
   ])("is unknown if nobody could tell: $texts", ({ texts }) => {
