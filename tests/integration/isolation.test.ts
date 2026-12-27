@@ -706,7 +706,7 @@ const FOR_MEMBERS = [
   "pantry checkAmount", "pantry checkState", "pantry getPantry", "pantry getPantryFood", "pantry searchPantry", "pantry undoChange",
   "people listEveryone", "people listPeople", "plan deleteMeal", "plan getWeek", "products changeProduct", "products getProducts",
   "products handleScan", "products linkProduct", "purchases scansNow", "purchases takeBackScan", "quick-check answerQuickCheck",
-  "quick-check getQuickCheck", "recipe-days nextDays", "recipes archiveRecipe", "recipes getRecipe", "recipes listRecipes", "recipes removeIngredient",
+  "quick-check getQuickCheck", "ranking placesOf", "ranking rankRecipes", "recipe-days nextDays", "recipes archiveRecipe", "recipes getRecipe", "recipes listRecipes", "recipes removeIngredient",
   "recipes restoreRecipe", "recipes saveIngredient", "recipes saveRecipe", "sections getSections", "shopping changeRange",
   "shopping createList", "shopping getActiveList", "shopping getClosedLists", "shopping getList", "shopping getMealDays",
   "shopping-ops applyItemOp", "stock setTracking", "suggestions recipesByStock", "suggestions suggestFor",
