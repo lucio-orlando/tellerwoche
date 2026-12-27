@@ -5,6 +5,7 @@
  * its light and its dark one. Every text and what is behind it have a contrast of at least 4.5:1, and the edge of
  * every control 3:1, see tests/unit/day-colours.test.ts.
  */
+[data-dark],
 :root {
   color-scheme: light dark;
   --ground: light-dark(#ffffff, #131215);
@@ -16,6 +17,11 @@
   --danger: light-dark(#b3261e, #ffa99d);
   --on-danger: light-dark(#ffffff, #131215);
   --plate: #ffffff;
+}
+
+/* An area that is dark in both modes, such as the camera. All colours in it are the dark ones. */
+[data-dark] {
+  color-scheme: dark;
 }
 
 /* Chosen in the settings. Without the attribute, the app follows the device. */
