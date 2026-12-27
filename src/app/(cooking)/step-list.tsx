@@ -22,7 +22,7 @@ export function StepList({ dish, place, meal, onJump }: StepListProps) {
   ];
   return (
     <>
-      <SheetHeader title={t.cooking.steps} above={meal && <span className="hyphens-auto">{meal.when}</span>} day={meal} />
+      <SheetHeader title={t.cooking.steps} above={meal?.when} day={meal} />
       <SheetBody>
         <ol className="-mx-2 grid gap-1">
           {places.map(({ place: target, text }) => {

@@ -173,7 +173,7 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
         )}
         {sheet === "ingredients" && (
           <>
-            <SheetHeader title={t.recipe.ingredients} above={meal && <span className="hyphens-auto">{meal.when}</span>} day={meal}>
+            <SheetHeader title={t.recipe.ingredients} above={meal?.when} day={meal}>
               <div className={meal ? "-mt-3" : "-mt-3 text-muted"}>
                 <ServingsText dish={dish} servings={servings} />
               </div>
