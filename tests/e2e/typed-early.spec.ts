@@ -55,18 +55,63 @@ test.beforeEach(async ({ page }) => {
   await expect(page).toHaveURL("/");
 });
 
+/** Opens a page without its scripts. They come when somebody calls the answer. */
+async function openWithoutScripts(page: Page, path: string) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.unrouteAll();
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(path, { waitUntil: "commit" });
+  return release;
+}
+
 for (const { path, field, typed, counts } of FIELDS) {
   test(`what is typed on ${path} before the scripts are there counts as well`, async ({ page }) => {
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route("**/_next/static/chunks/*.js", async (route) => {
-      await held;
-      await route.continue();
-    });
-    await page.goto(path, { waitUntil: "commit" });
+    const release = await openWithoutScripts(page, path);
     // The shopping list has one for phones and one for wide screens.
     await page.getByLabel(field, { exact: true }).filter({ visible: true }).fill(typed);
     release();
     await counts(page);
   });
 }
+
+test("a tap in the moment when the scripts take over finds what was typed before", async ({ page }) => {
+  // React leaves some of its work for a later turn. On a slow phone, there is time for a tap in between.
+  const TURN = 150;
+  await page.addInitScript((turn) => {
+    const { postMessage } = MessagePort.prototype;
+    MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown) {
+      setTimeout(() => postMessage.call(this, message), turn);
+    };
+  }, TURN);
+  const answers: string[] = [];
+  // Less than a turn apart, so that none is left out.
+  for (const pause of [0, 100, 200, 300, 400, 500]) {
+    const release = await openWithoutScripts(page, "/einstellungen/gewicht");
+    const field = page.getByLabel(t.weight.field, { exact: true });
+    await field.fill("71.5");
+    const answer = field.evaluate(async (input: HTMLInputElement, pause) => {
+      const sleep = (time: number) => new Promise((resolve) => setTimeout(resolve, time));
+      const button = input.form!.querySelector<HTMLButtonElement>("[type=submit]")!;
+      const words = button.textContent;
+      // As long as nobody answers, the browser would load the page again.
+      input.form!.addEventListener("submit", (event) => event.preventDefault());
+      // This is how React marks what it is taking over.
+      while (!Object.keys(input).some((key) => key.startsWith("__reactProps"))) await sleep(1);
+      await sleep(pause);
+      button.click();
+      for (let waited = 0; waited < 600; waited += 10) {
+        if (button.textContent !== words) return "saves";
+        await sleep(10);
+      }
+      return input.getAttribute("aria-invalid") === "true" ? "calls it wrong" : "none";
+    }, pause);
+    release();
+    answers.push(await answer);
+  }
+  expect(answers).not.toContain("calls it wrong");
+  expect(answers).toContain("saves");
+});
