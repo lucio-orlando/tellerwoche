@@ -1080,6 +1080,7 @@ export const es: Messages = {
     about: "unos {weight}",
     perGuest: "{weight} por invitado",
     leftOver: "Sobra",
+    rest: "Resto",
     notDivided: "Indica en la receta para cuántas raciones es. Entonces la app calcula cuánto va en cada plato.",
     isCooked: "Marcada como cocinada",
     skipped: "Esta comida está marcada como cancelada.",

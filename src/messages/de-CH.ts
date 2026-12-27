@@ -1134,6 +1134,8 @@ export const deCH = {
     about: "etwa {weight}",
     perGuest: "{weight} pro Gast",
     leftOver: "Bleibt übrig",
+    /** The same in a part of a bar, where there is little room. */
+    rest: "Rest",
     notDivided: "Trag im Rezept ein, für wie viele Portionen es ist. Dann rechnet die App aus, wie viel auf einen Teller kommt.",
     isCooked: "Als gekocht markiert",
     skipped: "Diese Mahlzeit ist als ausgefallen markiert.",

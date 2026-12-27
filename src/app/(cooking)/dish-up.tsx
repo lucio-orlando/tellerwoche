@@ -1,17 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import type { ComponentProps, ReactNode } from "react";
 import { divideWeight } from "@/domain/cooking";
-import { servingsOf } from "@/domain/dividing";
+import { roundPortion, servingsOf } from "@/domain/dividing";
 import { amountText } from "@/i18n/amount";
 import { type I18n, useI18n } from "@/i18n/client";
-import { fill, plural } from "@/i18n/format";
+import { fill, formatNumber, plural } from "@/i18n/format";
 import { buttonClass } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
+import { ShareBar } from "@/ui/share-bar";
 import { TextField } from "@/ui/text-field";
 import { portions } from "../(app)/plan/texts";
+import { Hint } from "./hint";
 import type { MealToCook } from "./load-dish";
-import { Rim } from "./rim";
+import { MAX_PARTS } from "./progress-bar";
 import type { Marking } from "./use-marking";
 import { readWeights, type Weights } from "./weights";
 
@@ -58,7 +61,7 @@ export function DishUp({ meal, servings, recipeId, weights, onWeights, marking }
       </div>
       <div className="grid gap-6">
         {marking && <Messages marking={marking} />}
-        <ul className="divide-y divide-line">{meal ? <MealPlates meal={meal} grams={grams} /> : <ServingPlate servings={servings} grams={grams} />}</ul>
+        {meal ? <MealPlates meal={meal} grams={grams} /> : <ServingPlate servings={servings} grams={grams} />}
       </div>
     </div>
   );
@@ -70,7 +73,7 @@ function Messages({ marking: { success, error, doubt, doubtId, messages } }: { m
     <div ref={messages} className="grid gap-3 empty:hidden *:scroll-mt-4 *:scroll-mb-28">
       {success && <FormMessage tone="success">{success}</FormMessage>}
       {error && <FormMessage tone="error">{error}</FormMessage>}
-      {doubt && <p id={doubtId} className="rounded-field bg-quiet px-3.5 py-2.5">{doubt}</p>}
+      {doubt && <Hint id={doubtId}>{doubt}</Hint>}
     </div>
   );
 }
@@ -107,39 +110,65 @@ function MealPlates({ meal, grams }: { meal: MealToCook; grams: number | null })
     ...(guests > 0 ? [{ id: "guests", name: plural(t.week.guests, guests, locale), share: guestShare }] : []),
     { id: "leftover", name: t.cooking.leftOver, share: leftoverShare },
   ];
-  const shares = plates.map(({ share }) => share);
-  const weights = grams === null ? null : divideWeight(grams, shares);
-  return plates.map(({ id, name, share }, i) => {
-    const weight = weights?.[i];
+  const weights = grams === null ? null : divideWeight(grams, plates.map(({ share }) => share));
+  const rows = plates
+    .map((plate, i) => ({ ...plate, isRest: plate.id === "leftover", weight: weights?.[i], servings: servingsOf(plate.share, servings) }))
     // Of what is left over, some points can come from rounding alone.
-    if (id === "leftover" && (weight === undefined ? servingsOf(share, servings) <= 0.05 : weight === 0)) return null;
-    const amount = portions(t.recipes.servings, servingsOf(share, servings), i18n);
-    const perGuest = id === "guests" && guests > 1 && weight !== undefined && fill(t.cooking.perGuest, { weight: evenly(weight, guests, i18n) });
-    return (
-      <PlateRow
-        key={id}
-        rim={{ parts: shares, isFilled: (part) => part === i }}
-        name={name}
-        amount={weight === undefined ? amount : weightText(weight, i18n)}
-        details={weight === undefined ? undefined : [amount, perGuest].filter(Boolean).join(" · ")}
-        isWeighed={weight !== undefined}
-      />
-    );
-  });
+    .filter(({ isRest, weight, servings }) => !isRest || (weight === undefined ? servings > 0.05 : weight > 0));
+  return (
+    <Plates
+      parts={rows.map(({ name, share, servings, isRest }) => ({
+        name: isRest ? t.cooking.rest : name,
+        amount: formatNumber(roundPortion(servings), locale, { maximumFractionDigits: 2 }),
+        share,
+        isRest,
+      }))}
+    >
+      {rows.map(({ id, name, weight, servings }) => {
+        const amount = portions(t.recipes.servings, servings, i18n);
+        const perGuest = id === "guests" && guests > 1 && weight !== undefined && fill(t.cooking.perGuest, { weight: evenly(weight, guests, i18n) });
+        return (
+          <PlateRow
+            key={id}
+            name={name}
+            amount={weight === undefined ? amount : weightText(weight, i18n)}
+            details={weight === undefined ? undefined : [amount, perGuest].filter(Boolean).join(" · ")}
+            isWeighed={weight !== undefined}
+          />
+        );
+      })}
+    </Plates>
+  );
 }
 
+/** One of the servings, as large as all the others. */
 function ServingPlate({ servings, grams }: { servings: number; grams: number | null }) {
   const i18n = useI18n();
   const { t, locale } = i18n;
   const all = plural(t.recipes.servings, servings, locale);
+  const others = servings > MAX_PARTS ? [servings - 1] : Array.from({ length: servings - 1 }, () => 1);
   return (
-    <PlateRow
-      rim={{ parts: [1, servings - 1], isFilled: (part) => part === 0 }}
-      name={t.nutrition.perServing}
-      amount={grams === null ? all : evenly(grams, servings, i18n)}
-      details={grams === null ? undefined : all}
-      isWeighed={grams !== null}
-    />
+    <Plates parts={[1, ...others].map((share, i) => ({ name: "", amount: "", share, isRest: i > 0 }))}>
+      <PlateRow
+        name={t.nutrition.perServing}
+        amount={grams === null ? all : evenly(grams, servings, i18n)}
+        details={grams === null ? undefined : all}
+        isWeighed={grams !== null}
+      />
+    </Plates>
+  );
+}
+
+/** How the dish is divided at a glance, and below it everybody with their part of it. */
+function Plates({ parts, children }: { parts: ComponentProps<typeof ShareBar>["parts"]; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      {/* Everything in it stands in the rows as well. */}
+      <div aria-hidden="true">
+        <ShareBar parts={parts} />
+      </div>
+      <ul className="divide-y divide-line">{children}</ul>
+    </div>
   );
 }
 
@@ -149,28 +178,18 @@ function evenly(grams: number, count: number, i18n: I18n): string {
   return grams % count === 0 ? weight : fill(i18n.t.cooking.about, { weight });
 }
 
-type PlateRowProps = {
-  /** Which part of the dish it is. */
-  rim: { parts: number[]; isFilled: (part: number) => boolean };
-  name: string;
-  amount: string;
-  details?: string;
-  isWeighed: boolean;
-};
+type PlateRowProps = { name: string; amount: string; details?: string; isWeighed: boolean };
 
-function PlateRow({ rim, name, amount, details, isWeighed }: PlateRowProps) {
+function PlateRow({ name, amount, details, isWeighed }: PlateRowProps) {
   return (
-    <li className="flex items-center gap-4 py-3.5">
-      <Rim {...rim} className="size-14 shrink-0 p-0.5 @max-[16rem]:hidden" />
-      <div className="flex min-w-0 grow flex-wrap items-center justify-between gap-x-4">
-        <span className="min-w-0">
-          <span className="block text-row font-semibold">{name}</span>
-          {details && <span className="block text-muted">{details}</span>}
-        </span>
-        <span className={isWeighed ? "text-[clamp(2rem,8cqi,3.5rem)] leading-tight font-bold tabular-nums" : "text-row font-semibold tabular-nums"}>
-          {amount}
-        </span>
-      </div>
+    <li className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 py-2.5">
+      <span className="min-w-0">
+        <span className="block text-row font-semibold">{name}</span>
+        {details && <span className="block text-muted">{details}</span>}
+      </span>
+      <span className={isWeighed ? "text-[clamp(2rem,8cqi,3.5rem)] leading-tight font-bold tabular-nums" : "text-row font-semibold tabular-nums"}>
+        {amount}
+      </span>
     </li>
   );
 }

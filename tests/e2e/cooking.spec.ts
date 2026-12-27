@@ -748,3 +748,14 @@ test("what has the focus never lies behind the buttons at the bottom", async ({ 
   await inSight(page.getByLabel(t.cooking.weight));
   await inSight(page.getByLabel(t.cooking.pot));
 });
+
+test("a hint is text beside an icon, and not a box", async ({ page }) => {
+  const later = await planDinner(kitchen.ctx, { date: addDays(today, 3), recipeId: dal, eaters: [kitchen.anna] });
+  const hints = { [`/plan/${meal}/kochen?schritt=3`]: plural(t.cooking.amountsInText, 4, "de-CH"), [`/plan/${later}/kochen?schritt=anrichten`]: fill(t.cooking.otherDay, { day: dayText(addDays(today, 3)) }) };
+  for (const [path, text] of Object.entries(hints)) {
+    await page.goto(path);
+    const hint = page.getByRole("main").locator("p", { hasText: text });
+    await expect(hint).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(hint.locator("svg")).toBeVisible();
+  }
+});

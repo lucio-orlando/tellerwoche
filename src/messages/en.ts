@@ -1070,6 +1070,7 @@ export const en: Messages = {
     about: "about {weight}",
     perGuest: "{weight} per guest",
     leftOver: "Left over",
+    rest: "Rest",
     notDivided: "Enter how many servings the recipe makes. Then the app works out how much goes on a plate.",
     isCooked: "Marked as cooked",
     skipped: "This meal is marked as skipped.",
