@@ -30,7 +30,7 @@ type RowProps = {
 };
 
 export function ListRow({ title, text, icon: Icon, isWarning, href, onOpen, id, action }: RowProps) {
-  const row = "flex min-h-16 items-center gap-4 @max-[14rem]:gap-2 px-4 py-3 wide:px-5";
+  const row = "flex min-h-16 items-center gap-4 @max-[14rem]:gap-1 px-4 py-3 wide:px-5";
   const way = `${row} -outline-offset-4 hover:bg-quiet`;
   const further = <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />;
   const content = (
