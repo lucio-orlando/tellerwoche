@@ -194,6 +194,31 @@ test("on a phone, the camera begins at the very top and is dark, and the way bac
   await expect(page).toHaveURL("/vorrat");
 });
 
+for (const [place, path] of [["shopping", "/einkauf"], ["stock", "/vorrat"]] as const) {
+  test(`whoever comes from the page “${place}” gets back there, by the arrow and by the button`, async ({ page }) => {
+    await planShopping(kitchen);
+    await startList(kitchen.ctx);
+    const name = t.navigation[place];
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const way of [name, texts.done]) {
+        await page.goto("/rezepte");
+        await page.getByRole("navigation").getByRole("link", { name, exact: true }).click();
+        await page.locator('main a[href^="/scannen"]').filter({ visible: true }).click();
+        await expect(page.getByRole("heading", { level: 1, name: texts.title })).toBeVisible();
+        // A phone loads the page again after it was away for long.
+        if (width === 390) await page.reload();
+        await page.getByRole("main").getByRole("link", { name: way, exact: true }).click();
+        await expect(page).toHaveURL(path);
+        await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+        // The next step back does not lead to the scanner once more.
+        await page.goBack();
+        await expect(page).toHaveURL("/rezepte");
+      }
+    }
+  });
+}
+
 test("one button at a time is filled: the camera, and once that has been started, the way on", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const scan = scanPage(page, t);

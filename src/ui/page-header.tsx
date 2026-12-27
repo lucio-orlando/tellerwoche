@@ -1,13 +1,13 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { SettingsLink } from "./settings-link";
 
 type PageHeaderProps = {
   title: string;
   text?: string;
-  /** The page above this one. */
-  back?: { href: string; label: string };
+  /** The page above this one, or where somebody came from. */
+  back?: { label: string } & Pick<ComponentProps<typeof Link>, "href" | "onNavigate">;
   action?: ReactNode;
   /** One of the four places of the navigation, from which the settings can be reached. */
   isPlace?: boolean;
@@ -25,7 +25,7 @@ export function PageHeader({ title, text, back, action, isPlace }: PageHeaderPro
           {/* As wide as its longest word at least. What can be done goes below it if there is no room for both. */}
           <div className="max-w-full grow basis-36">
             {back && (
-              <Link href={back.href} className="-mt-2 mb-1 inline-flex min-h-11 items-center gap-1 font-semibold text-muted hover:text-ink">
+              <Link href={back.href} onNavigate={back.onNavigate} className="-mt-2 mb-1 inline-flex min-h-11 items-center gap-1 font-semibold text-muted hover:text-ink">
                 <ChevronLeft className="-ml-1 size-5" aria-hidden="true" />
                 {back.label}
               </Link>

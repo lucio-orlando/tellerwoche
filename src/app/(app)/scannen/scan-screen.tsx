@@ -19,13 +19,16 @@ import { ScanLine, lineId } from "./scan-line";
 import { useScans } from "./scan-provider";
 import { canPass, failureOf, openAmong, type ScanEntry } from "./scan-store";
 import { useAnnouncements } from "./use-announcements";
+import { useWayOn } from "./use-way-on";
+import type { Place } from "./way";
 
 /** So long after a line has come in, a finger was still meant for the one that stood there before. */
 const MOVING_MS = 500;
 
 /** Packages into the stock, one after the other. Only what the app does not know needs a word. */
-export function ScanScreen() {
+export function ScanScreen({ from }: { from?: Place }) {
   const { t } = useI18n();
+  const wayOn = useWayOn(from);
   const { entries, store } = useScans();
   const announcements = useAnnouncements();
   const [assigning, setAssigning] = useState<string | null>(null);
@@ -59,7 +62,7 @@ export function ScanScreen() {
     // Below a notice at the top of the page, the camera cannot begin at its edge.
     <div onFocus={keepFocus} className="@container max-wide:first:-mt-edge">
       <div className={PAGE}>
-        <ScanHeader isQuiet={isOff} />
+        <ScanHeader wayOn={wayOn} isQuiet={isOff} />
         <div className="grid grow grid-cols-[minmax(0,1fr)] content-start items-start gap-6 wide:grid-cols-2 wide:gap-12">
           <Scanner onCode={add} onShopLabel={store.addLabel} isPaused={assigned !== null} onOff={setIsOff}>
             {latest && (
@@ -102,7 +105,7 @@ export function ScanScreen() {
             </div>
           </div>
         </div>
-        <DoneBar isQuiet={isOff} />
+        <DoneBar wayOn={wayOn} isQuiet={isOff} />
       </div>
       <LinkSheet entry={assigned} onClose={() => setAssigning(null)} />
       <div role="status" aria-atomic="false" className="sr-only">

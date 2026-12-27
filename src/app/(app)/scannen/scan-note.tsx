@@ -10,6 +10,7 @@ import { noteLinkClass } from "@/ui/text-link";
 import { useShoppingStore } from "../einkauf/shopping-provider";
 import { useScans } from "./scan-provider";
 import { openAmong, waitingAmong } from "./scan-store";
+import { wayToScanner } from "./way";
 
 /** One of the `Notes`: says on every other page that scans are not in the stock yet. */
 export function ScanNote() {
@@ -33,7 +34,7 @@ export function ScanNote() {
           <p className="min-w-0 grow basis-48 py-1">
             {questions > 0 && plural(t.scan.note, questions, locale)} {waiting > 0 && plural(t.scan.noteWaiting, waiting, locale)}
           </p>
-          <Link href="/scannen" className={noteLinkClass}>
+          <Link href={wayToScanner(path)} className={noteLinkClass}>
             {t.scan.toScans}
           </Link>
         </div>

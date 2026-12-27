@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useI18n } from "@/i18n/client";
 import { ActionBar } from "@/ui/action-bar";
 import { buttonClass } from "@/ui/button";
+import { wayToScanner } from "../scannen/way";
 
 type ScanLinkProps = {
   /** Something else on the page comes first. */
@@ -13,7 +14,7 @@ type ScanLinkProps = {
 export function ScanLink({ isQuiet }: ScanLinkProps) {
   const { t } = useI18n();
   return (
-    <Link href="/scannen" className={buttonClass(isQuiet ? "secondary" : "primary")}>
+    <Link href={wayToScanner("/vorrat")} className={buttonClass(isQuiet ? "secondary" : "primary")}>
       <ScanBarcode className="size-5.5" aria-hidden="true" />
       {t.scan.title}
     </Link>

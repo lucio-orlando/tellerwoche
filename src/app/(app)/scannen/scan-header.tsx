@@ -5,28 +5,29 @@ import { ActionBar } from "@/ui/action-bar";
 import { buttonClass } from "@/ui/button";
 import { iconButtonClass } from "@/ui/icon-button";
 import { PageHeader } from "@/ui/page-header";
-
-const BACK = "/vorrat";
+import type { WayOn } from "./use-way-on";
 
 type DoneProps = {
+  wayOn: WayOn;
   /** Something else on the page comes first. */
   isQuiet: boolean;
 };
 
 /** The way back and the name of the page. On a phone they lie on the camera, which begins at the very top. */
-export function ScanHeader({ isQuiet }: DoneProps) {
+export function ScanHeader({ wayOn, isQuiet }: DoneProps) {
   const { t } = useI18n();
+  const { href, label, onNavigate } = wayOn;
   return (
     <>
       <div className="max-wide:hidden">
-        <PageHeader title={t.scan.title} back={{ href: BACK, label: t.stock.title }} action={<Done isQuiet={isQuiet} />} />
+        <PageHeader title={t.scan.title} back={wayOn} action={<Done wayOn={wayOn} isQuiet={isQuiet} />} />
       </div>
       {/* Beyond the padding of the page, like the camera. The light of the camera lies below its right end, and has to get the taps. */}
       <header
         data-dark
         className="absolute inset-x-0 top-0 z-1 -mx-edge pointer-events-none flex flex-wrap items-center gap-2 pt-safe-3 pr-safe-3 pl-safe-3 text-ink *:[a]:pointer-events-auto wide:hidden"
       >
-        <Link href={BACK} aria-label={t.stock.title} className={iconButtonClass("filled")}>
+        <Link href={href} onNavigate={onNavigate} aria-label={label} className={iconButtonClass("filled")}>
           <ChevronLeft className="size-5.5" aria-hidden="true" />
         </Link>
         {/* In the middle between the way back and the light. With large text on a small phone, it goes below them. */}
@@ -51,10 +52,10 @@ export function DoneBar(props: DoneProps) {
 }
 
 /** Every scan is saved already, so this only leads on. */
-function Done({ isQuiet }: DoneProps) {
+function Done({ wayOn: { href, onNavigate }, isQuiet }: DoneProps) {
   const { t } = useI18n();
   return (
-    <Link href={BACK} className={buttonClass(isQuiet ? "secondary" : "primary")}>
+    <Link href={href} onNavigate={onNavigate} className={buttonClass(isQuiet ? "secondary" : "primary")}>
       {t.scan.done}
     </Link>
   );

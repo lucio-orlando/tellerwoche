@@ -17,6 +17,7 @@ import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import { Plate } from "@/ui/plate";
 import { textLinkClass } from "@/ui/text-link";
+import { wayToScanner } from "../scannen/way";
 import { changeRangeAction } from "./actions";
 import type { Row } from "./rows";
 import { useShoppingStore } from "./shopping-provider";
@@ -55,7 +56,7 @@ export function AllDone({ list, rows }: { list: ListView; rows: Row[] }) {
       <p className="text-muted">{counts.join(", ")}.</p>
       <p className="text-muted">{fill(texts.text, { day: dayText(list.endDate, i18n) })}</p>
       <p className="mt-3 text-balance">{texts.scan}</p>
-      <Link href="/scannen" className={`${buttonClass()} mt-2`}>
+      <Link href={wayToScanner("/einkauf")} className={`${buttonClass()} mt-2`}>
         <ScanBarcode className="size-5" aria-hidden="true" />
         {t.scan.title}
       </Link>

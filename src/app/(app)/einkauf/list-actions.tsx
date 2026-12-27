@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useI18n } from "@/i18n/client";
 import { ActionBar } from "@/ui/action-bar";
 import { Button, buttonClass } from "@/ui/button";
+import { wayToScanner } from "../scannen/way";
 import { AddItem } from "./add-item";
 
 /** "main" unless something else on the page is, and "none" where the page leads there itself. */
@@ -64,7 +65,7 @@ export function ListSide({ scan, onAdd }: { scan: Scan; onAdd: (text: string) =>
 function ScanLink({ scan, text }: { scan: Scan; text: string }) {
   if (scan === "none") return null;
   return (
-    <Link href="/scannen" className={buttonClass(scan === "main" ? "primary" : "secondary")}>
+    <Link href={wayToScanner("/einkauf")} className={buttonClass(scan === "main" ? "primary" : "secondary")}>
       <ScanBarcode className="size-5.5" aria-hidden="true" />
       {text}
     </Link>
