@@ -10,6 +10,12 @@ export function formatDate(date: Date, locale: Locale, options: Intl.DateTimeFor
   return new Intl.DateTimeFormat(INTL_TAGS[locale], { ...options, timeZone: TIME_ZONE }).format(date);
 }
 
+/** The day of the week as it stands on its own, such as "Mo". Languages with small letters for it get a capital one. */
+export function formatShortDay(date: Date, locale: Locale): string {
+  const day = formatDate(date, locale, { weekday: "short" }).replace(".", "");
+  return day.charAt(0).toUpperCase() + day.slice(1);
+}
+
 /** Such as "21.–27. Dezember" or "28. Dez. – 3. Jan.". Without the years, which `formatRange` adds on its own at the end of one. */
 export function formatDays(from: Date, to: Date, locale: Locale, month: "long" | "short"): string {
   const format = new Intl.DateTimeFormat(INTL_TAGS[locale], { day: "numeric", month, timeZone: TIME_ZONE });

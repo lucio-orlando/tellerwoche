@@ -71,7 +71,7 @@ function LastDay({ list, mealDays, onDone }: { list: ListView; mealDays: string[
       <SheetHeader title={t.shopping.changeLastDay} />
       <SheetBody>
         <p className="mb-4">{fill(t.shopping.untilAtMost, { day: dayText(list.latestEnd, i18n) })}</p>
-        <DayField date={endDate} today={today} isPossible={isPossible} planned={mealDays} onChange={setEndDate} />
+        <DayField date={endDate} today={today} isPossible={isPossible} planned={mealDays} isRange onChange={setEndDate} />
       </SheetBody>
       <SheetFooter>
         {state.error && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}

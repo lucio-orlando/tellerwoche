@@ -4,8 +4,9 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { addDays, dateOf, daysOf, mondayOf } from "@/domain/dates";
 import { useI18n } from "@/i18n/client";
-import { formatDate, formatDays } from "@/i18n/format";
+import { formatDate, formatDays, formatShortDay } from "@/i18n/format";
 import { ChoiceTile } from "./choice-tile";
+import { IconButton } from "./icon-button";
 
 type DayFieldProps = {
   date: string;
@@ -13,6 +14,8 @@ type DayFieldProps = {
   isPossible: (date: string) => boolean;
   /** The days that are marked as planned. */
   planned?: string[];
+  /** The chosen day is the last one of many that begin today, so all of them have their colours. */
+  isRange?: boolean;
   onChange: (date: string) => void;
 };
 
@@ -20,48 +23,53 @@ type DayFieldProps = {
  * A day of the week in view. The arrows lead to other weeks, so that nothing has to be dragged. It has to
  * stand in a container, whose width it goes by. Browsers may write dates differently from the server.
  */
-export function DayField({ date: chosen, today, isPossible, planned = [], onChange }: DayFieldProps) {
+export function DayField({ date: chosen, today, isPossible, planned = [], isRange = false, onChange }: DayFieldProps) {
   const { t, locale } = useI18n();
   const [monday, setMonday] = useState(mondayOf(chosen));
   const move = (days: number) => setMonday(addDays(monday, days));
   const sunday = addDays(monday, 6);
-  const arrow = "grid size-11 shrink-0 place-items-center rounded-field text-ink hover:bg-quiet";
   return (
     <fieldset>
       <legend className="sr-only">{t.plan.day}</legend>
-      <div className="mb-1 flex items-center justify-between">
-        <button type="button" onClick={() => move(-7)} aria-label={t.plan.earlierDays} className={arrow}>
-          <ChevronLeft className="size-5" aria-hidden="true" />
-        </button>
-        <p aria-live="polite" suppressHydrationWarning className="text-center font-medium">
+      {/* With large text on a small phone, the days of the week in view stand below the arrows. */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <IconButton look="quiet" label={t.plan.earlierDays} icon={ChevronLeft} onClick={() => move(-7)} />
+        <p aria-live="polite" suppressHydrationWarning className="min-w-0 flex-1 text-center font-semibold @max-[13rem]:order-last @max-[13rem]:basis-full">
           {formatDays(dateOf(monday), dateOf(sunday), locale, "long")}
         </p>
-        <button type="button" onClick={() => move(7)} aria-label={t.plan.laterDays} className={arrow}>
-          <ChevronRight className="size-5" aria-hidden="true" />
-        </button>
+        <IconButton look="quiet" label={t.plan.laterDays} icon={ChevronRight} onClick={() => move(7)} />
       </div>
-      <div className="grid grid-cols-4 gap-1.5 @min-[20rem]:grid-cols-7">
+      {/* The ring of the chosen day lies above its neighbours, but above nothing else. */}
+      <div className="isolate grid grid-cols-4 gap-1.5 @min-[20rem]:grid-cols-7">
         {daysOf(monday, sunday).map((date) => {
-          const written = (options: Intl.DateTimeFormatOptions) => formatDate(dateOf(date), locale, options);
+          const isFilled = date === chosen || (isRange && date >= today && date <= chosen);
+          const isPlanned = planned.includes(date);
           return (
             <ChoiceTile
               key={date}
               name="date"
+              day={{ date, today }}
               isChecked={date === chosen}
               isDisabled={!isPossible(date)}
-              isPlanned={planned.includes(date)}
+              isFilled={isFilled}
               onChoose={() => onChange(date)}
             >
               <span suppressHydrationWarning className="sr-only">
-                {written({ weekday: "long", day: "numeric", month: "long" })}
-                {planned.includes(date) && `, ${t.plan.planned}`}
+                {formatDate(dateOf(date), locale, { weekday: "long", day: "numeric", month: "long" })}
+                {isPlanned && `, ${t.plan.planned}`}
               </span>
-              <span aria-hidden="true" suppressHydrationWarning className="text-sm first-letter:uppercase">
-                {written({ weekday: "short" }).replace(".", "")}
+              <span aria-hidden="true" suppressHydrationWarning className="text-sm font-bold">
+                {formatShortDay(dateOf(date), locale)}
               </span>
-              <span aria-hidden="true" className={`rounded-full px-0.5 font-semibold whitespace-nowrap @min-[22rem]:px-1.5 ${date === today ? "bg-ink text-ground" : ""}`}>
-                {written({ day: "numeric" })}
+              {/* Where the days begin today, that one needs no mark. */}
+              <span
+                aria-hidden="true"
+                className={`rounded-full px-1.5 font-medium whitespace-nowrap ${date !== today || isRange ? "" : isFilled ? "bg-on-day text-day" : "bg-ink text-ground"}`}
+              >
+                {formatDate(dateOf(date), locale, { day: "numeric" })}
               </span>
+              {/* All border, as systems with colours of their own take backgrounds away. */}
+              <span aria-hidden="true" className={`mt-1 rounded-full border-3 border-current ${isPlanned ? "" : "invisible"}`} />
             </ChoiceTile>
           );
         })}
@@ -69,4 +77,3 @@ export function DayField({ date: chosen, today, isPossible, planned = [], onChan
     </fieldset>
   );
 }
-
