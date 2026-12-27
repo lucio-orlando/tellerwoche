@@ -336,6 +336,23 @@ test("the keyboard brings the last control of a sheet into view, also when it co
   await expect(sheet(page).getByRole("button", { name: t.actions.close })).toBeFocused();
 });
 
+test("on a wide screen, a tap beside the sheet closes only the menu that is open in it", async ({ page }) => {
+  await cook();
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.goto(weekUrl);
+  await dish(page).click();
+  await openMenu(page, t);
+  expect((await sheet(page).boundingBox())!.x).toBeGreaterThan(40);
+  await page.touchscreen.tap(20, 450);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(sheet(page)).toBeVisible();
+  // For some milliseconds, Radix does not notice another tap. No finger is that fast, but this test can be.
+  await expect(async () => {
+    await page.touchscreen.tap(20, 450);
+    await expect(sheet(page)).toHaveCount(0, { timeout: 1000 });
+  }).toPass();
+});
+
 test("a tap beside the menu closes it and presses nothing else", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
@@ -343,10 +360,20 @@ test("a tap beside the menu closes it and presses nothing else", async ({ page }
   await dish(page).click();
   await openMenu(page, t);
   const { x, y } = (await page.locator("[role=dialog] a").filter({ hasText: t.cooking.title }).boundingBox())!;
+  // What the click at the end of the tap hits. The page that a link leads to would only come later.
+  const hit = await page.evaluateHandle(() => ({
+    control: new Promise<string>((resolve) =>
+      addEventListener("click", ({ target }) => resolve((target as Element).closest("a, button")?.textContent ?? "nothing"), { capture: true, once: true }),
+    ),
+  }));
   await page.touchscreen.tap(x + 20, y + 20);
+  expect(await hit.evaluate(({ control }) => control)).toBe("nothing");
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(sheet(page)).toBeVisible();
   await expect(page).toHaveURL(weekUrl);
+  // The next one counts again.
+  await page.touchscreen.tap(x + 20, y + 20);
+  await expect(page).toHaveURL(/kochen/);
 });
 
 test("only what is still planned can be cooked", async ({ page }) => {
