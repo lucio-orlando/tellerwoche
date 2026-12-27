@@ -43,7 +43,7 @@ const press = (page: Page, name: string | RegExp) => sheet(page).getByRole("butt
 const state = (page: Page, food: string, name: string) => row(page, food).getByRole("button", { name, exact: true });
 const stockOf = async (name: string) => (await getStock(kitchen.ctx, [await foodNamed(name)])).values().next().value!;
 const check = async (name: string, grams: number) => recordChange(kitchen.ctx, { reason: "check", foodId: await foodNamed(name), grams });
-const undo = (page: Page, change: string) => sheet(page).getByRole("button", { name: new RegExp(`^${change.replace(/[+]/g, "\\$&")}.* zurücknehmen$`) });
+const undo = (page: Page, change: string) => sheet(page).getByRole("button", { name: fill(t.stock.undoOf, { change }) });
 
 /** Sends what the page says about the stock or does in the sheet through `handle`. */
 const onChange = (page: Page, handle: (route: Route) => Promise<void> | void, times?: number) =>
@@ -444,7 +444,7 @@ test("the last changes can be taken back, and say why not", async ({ page }) => 
   await expect(sheet(page)).toContainText("Für «Älplermagronen mit Apfelmus»");
   await expect(sheet(page)).toContainText(t.stock.noUndo.cooked);
   await undo(page, "Gekauft: +500 g").click();
-  await expect(sheet(page).getByRole("status")).toHaveText("Zurückgenommen. Jetzt gilt: ca. 680 g.");
+  await expect(sheet(page).getByRole("status")).toHaveText(fill(t.stock.undone, { stock: "ca. 680 g" }));
   await expect(sheet(page).getByRole("status")).toBeFocused();
   await expect(undo(page, "Gekauft: +500 g")).toHaveCount(0);
   await expect(amount(page)).toHaveValue("680");

@@ -48,12 +48,12 @@ describe("a booked package", () => {
   });
 
   test("that was taken back says whether the list is open again", () => {
-    expect(spoken(bookedOf("none", { packages: [] }))).toBe("Basmati, zurückgenommen");
-    expect(spoken(bookedOf("none", { packages: [], wasOnList: true, isOnList: true }))).toBe("Basmati, zurückgenommen, auf der Liste wieder offen");
+    expect(spoken(bookedOf("none", { packages: [] }))).toBe("Basmati, rückgängig gemacht");
+    expect(spoken(bookedOf("none", { packages: [], wasOnList: true, isOnList: true }))).toBe("Basmati, rückgängig gemacht, auf der Liste wieder offen");
     // Somebody has ticked it by hand since.
-    expect(spoken(bookedOf("none", { packages: [], wasOnList: true }))).toBe("Basmati, zurückgenommen");
+    expect(spoken(bookedOf("none", { packages: [], wasOnList: true }))).toBe("Basmati, rückgängig gemacht");
     // It has come onto the list only after the scan.
-    expect(spoken(bookedOf("none", { packages: [], isOnList: true }))).toBe("Basmati, zurückgenommen");
+    expect(spoken(bookedOf("none", { packages: [], isOnList: true }))).toBe("Basmati, rückgängig gemacht");
   });
 });
 
@@ -92,7 +92,7 @@ test("a failure says what is not sure, and of which package", () => {
 
 test("a package that is being taken back does not look as if it were still there", () => {
   const entry = bookedOf("ticked", { packages: [{ ...packageOf("ticked"), doing: "takingBack" }] });
-  expect(detailsOf(entry, stock, i18n)).toEqual({ amount: null, food: null, effect: "wird zurückgenommen …" });
-  expect(spoken(entry)).toBe("Basmati, wird zurückgenommen …");
+  expect(detailsOf(entry, stock, i18n)).toEqual({ amount: null, food: null, effect: "wird rückgängig gemacht …" });
+  expect(spoken(entry)).toBe("Basmati, wird rückgängig gemacht …");
   expect(detailsOf(bookedOf("ticked", { packages: [] }), stock, i18n)).toMatchObject({ amount: null, food: null });
 });

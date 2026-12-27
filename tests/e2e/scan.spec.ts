@@ -446,7 +446,7 @@ test("a package that is on its way back says so", async ({ page }) => {
   }, { times: 1 });
   await scan.button(texts.takeBack, RICE_NAME).click();
   const line = scan.line(RICE_NAME);
-  await expect(line).toContainText("wird zurückgenommen …");
+  await expect(line).toContainText(`${texts.takingBack} …`);
   await expect(line.getByRole("button")).toHaveCount(0);
   await expect(line).not.toContainText("500 g");
   answer();

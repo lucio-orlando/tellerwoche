@@ -44,6 +44,16 @@ test("German uses ss instead of the sharp s", () => {
   expect(JSON.stringify(messages["de-CH"])).not.toMatch(/[ßẞ]/);
 });
 
+test.each([
+  ["de-CH", /zurück(zu)?nehm|zurückgenommen|nimmst du \S+ zurück/i],
+  ["en", /\b(take|taken|took|taking) (it |this |that )?back\b/i],
+  ["es", /revertir|anular/i],
+] as const)("%s has one word for undoing, on every button and in every sentence", (locale, others) => {
+  const { scan, stock, weight, takeOver } = messages[locale];
+  expect(new Set([scan.takeBack, stock.undo, weight.undo, takeOver.undo]).size).toBe(1);
+  expect([...textsOf(messages[locale])].filter(([, text]) => others.test(text))).toEqual([]);
+});
+
 test.each(LOCALES)("%s sends people to the group of the list that is on the screen", (locale) => {
   const { refusals, settled } = messages[locale].shopping;
   expect(refusals.list_closed).toMatch(new RegExp(`[«“]${settled}[»”]`));
