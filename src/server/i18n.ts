@@ -15,7 +15,8 @@ export const getI18n = cache(async (): Promise<I18n> => {
   const cookie = (await cookies()).get(cookieName("locale"))?.value;
   const acceptLanguage = (await headers()).get("accept-language");
   const locale = chooseLocale({ stored: await storedLocale(), cookie, acceptLanguage });
-  return { locale, t: messages[locale] };
+  const { mail: _onlyInMails, ...t } = messages[locale];
+  return { locale, t };
 });
 
 /** Never fails, as the page that reports a broken database needs a language too. */

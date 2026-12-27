@@ -1447,5 +1447,7 @@ export const deCH = {
 };
 
 export type Messages = typeof deCH;
+/** What pages show. Each one brings all of it along to the browser, so the texts of mails stay on the server. */
+export type PageMessages = Omit<Messages, "mail">;
 export type SuccessCode = keyof Messages["success"];
 export type ErrorCode = keyof Messages["errors"];

@@ -3,6 +3,6 @@ import { deCH, type Messages } from "./de-CH";
 import { en } from "./en";
 import { es } from "./es";
 
-export type { ErrorCode, Messages, SuccessCode } from "./de-CH";
+export type { ErrorCode, Messages, PageMessages, SuccessCode } from "./de-CH";
 
 export const messages: Record<Locale, Messages> = { "de-CH": deCH, en, es };
