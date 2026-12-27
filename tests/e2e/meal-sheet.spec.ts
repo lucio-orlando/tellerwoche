@@ -991,6 +991,48 @@ test("after an answer that never came, what was changed stays, also without a co
   await isKept(t.errors.signedOut);
 });
 
+test("after a save whose answer was lost, what is there now can be saved as well, until it is certain", async ({ page }) => {
+  await cook();
+  await page.goto(weekUrl);
+  await openDay(page, tuesday);
+  await dish(page).click();
+  const save = sheet(page).getByRole("button", { name: t.actions.save });
+  // The server gets it, but nobody hears of that.
+  const loseAnswer = () => page.route("**/*", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  const guests = async () => (await db`select guests from planned_meal`)[0]!.guests;
+  await press(sheet(page), t.plan.moreGuests);
+  await loseAnswer();
+  await save.click();
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unconfirmed);
+  await page.unroute("**/*");
+  expect(await guests()).toBe(1);
+  // It looks as before, but the server has a guest.
+  await press(sheet(page), t.plan.fewerGuests);
+  await expect(save).toBeVisible();
+  await save.click();
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.mealConflict);
+  await save.click();
+  await isClosed(page);
+  expect(await guests()).toBe(0);
+
+  await dish(page).click();
+  await expect(save).toHaveCount(0);
+  await press(sheet(page), t.plan.moreGuests);
+  await loseAnswer();
+  await save.click();
+  await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.unconfirmed);
+  await page.unroute("**/*");
+  await press(sheet(page), t.plan.fewerGuests);
+  await save.click();
+  await press(sheet(page), t.plan.loadStored);
+  await expect(group(page, t.plan.guests)).toContainText("1");
+  await expect(save).toHaveCount(0);
+});
+
 test("after an answer that never came, the sheet can be closed", async ({ page }) => {
   await cook();
   await comeFromRecipes(page);

@@ -95,6 +95,8 @@ export function EditStep({
     void conflict.current?.querySelector("svg")?.scrollIntoView({ block: "nearest" });
   }, [state, conflict]);
   const isBusy = doing !== null;
+  // What is stored can be something else than what the sheet was opened with, also if nothing looks changed here.
+  const [isUncertain, setIsUncertain] = useState(false);
   const finish = (act: Act, status: MealStatus, { stored, stock }: MealState) => {
     if (act === "remove" || (act === "mark" && !stored)) return onDone({ message: fill(t.plan.done.removed, { title: meal!.title }), date: null });
     if (act === "save") {
@@ -119,6 +121,8 @@ export function EditStep({
     // After a conflict, the next save replaces what is there now. A meal that is gone is planned again.
     if (answer.stored === null) setBased(null);
     else if (kind === "save" && answer.stored) setBased({ id: answer.stored.id, version: answer.stored.version });
+    if (!answer.error) setIsUncertain(false);
+    else if (answer.stored !== undefined || (kind === "save" && answer.error === "unconfirmed")) setIsUncertain(true);
     if (!answer.error) finish(kind, fields.status as MealStatus, answer);
   };
   useSheetLock(isBusy);
@@ -151,9 +155,8 @@ export function EditStep({
       void act("mark", { id: stored.id, version: String(stored.version), status, removeLeftovers: removeLeftovers ? "yes" : "" }),
   });
   const canCook = meal?.type === "recipe" && meal.status === "planned" && meal.date >= today;
-  const canPlanRest = meal?.type === "recipe" && meal.status !== "skipped" && !isUnsaved && hasRest(meal);
-  // Also if somebody else has changed or deleted the meal, as saving then brings back what is here.
-  const canSave = isUnsaved || !based || (state.error !== undefined && state.stored !== undefined);
+  const canSave = isUnsaved || isUncertain;
+  const canPlanRest = meal?.type === "recipe" && meal.status !== "skipped" && !canSave && hasRest(meal);
 
   return (
     <form onSubmit={submit} className="contents" noValidate>
