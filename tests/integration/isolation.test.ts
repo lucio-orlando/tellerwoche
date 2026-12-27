@@ -581,6 +581,7 @@ const EXCEPTIONS = {
   ],
   "leaves it to its callers to check the IDs, see the last test": ["recipes createRecipe"],
   "reads what this device has chosen, and nothing of a household": ["theme getTheme"],
+  "knows only the texts of the app": ["i18n forBrowser"],
   "knows only the shared foods": ["cooked-foods findCookedForms", "cooked-foods isCookedFood"],
   "says who is asking, see isolation-network.test.ts": ["ctx currentLogin", "ctx currentMember", "ctx entrance", "ctx loginOfPage", "ctx memberOfPage", "ctx requireLogin", "ctx requireMember", "i18n getI18n"],
   "for whoever knows the password, the code or the token, see auth.test.ts and session.test.ts": [
