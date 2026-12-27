@@ -683,6 +683,8 @@ test.describe("on a bad connection", () => {
     await reconnect(page);
     await note(page).getByRole("button", { name: t.plan.tryAgain }).click();
     await expect(note(page)).toHaveCount(0);
+    // Nobody has pressed anything in the list, so they are at once where they belong.
+    await page.locator("summary").filter({ hasText: "Aufgebraucht" }).click();
     await expect(state(page, "Milch", "Leer")).toHaveAttribute("aria-pressed", "true");
     await expect.poll(async () => [(await stockOf("Milch")).state, (await stockOf("Banane")).state, (await stockOf("Apfel")).state]).toEqual(["out", "out", "low"]);
     // The page that the browser has kept does not know of it.
