@@ -148,11 +148,18 @@ test("the start page and its error look right", async ({ browser }) => {
     await expect(page.getByRole("link", { name: t.navigation.week, exact: true })).toHaveAttribute("aria-current", "page");
     await check("home");
 
+    const settings = page.getByRole("link", { name: t.navigation.settings, exact: true });
+    await page.goto("/rezepte");
+    await expect(page.getByRole("heading", { level: 1, name: t.recipes.title })).toBeVisible();
+    const usual = await settings.boundingBox();
     await db`alter table planned_meal rename to planned_meal_gone`;
     try {
-      await page.reload();
+      await page.goto("/");
       await expect(page.getByRole("heading", { name: t.error.title })).toBeVisible();
       await expect(page.getByRole("link", { name: t.navigation.week, exact: true })).toBeVisible();
+      // The settings are where they always are.
+      await expect(settings).toHaveCount(1);
+      expect(await settings.boundingBox()).toEqual(usual);
       await check("error");
     } finally {
       await db`alter table planned_meal_gone rename to planned_meal`;
@@ -163,6 +170,7 @@ test("the start page and its error look right", async ({ browser }) => {
       await page.reload();
       await expect(page.getByRole("heading", { name: t.error.title })).toBeVisible();
       await expect(page.getByRole("navigation")).toHaveCount(0);
+      await expect(settings).toHaveCount(0);
       await check("error-everywhere");
     } finally {
       await db`alter table person_gone rename to person`;
