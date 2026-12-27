@@ -511,7 +511,7 @@ export const deCH = {
     privacy:
       "In der App siehst nur du dein Gewicht, auch Admins nicht. Ganz geheim ist es nicht: Wer den Server betreibt, kann die Datenbank und die Backups lesen, und dort bleibt auch Gelöschtes noch eine Weile. Wer dein Login zurücksetzt, könnte sich als du anmelden.",
     removeAll: "Alle Einträge löschen",
-    removeAllTitle: "Alle deine Gewichtseinträge löschen?",
+    removeAllTitle: "Alle deine Gewichts\u00ADeinträge löschen?",
     removeAllText: "Das lässt sich nicht rückgängig machen.",
   },
   welcome: {
