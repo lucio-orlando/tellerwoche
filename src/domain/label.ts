@@ -1,4 +1,5 @@
 import type { Macros } from "./nutrition";
+import type { Extras } from "./strengths";
 
 // What a package says about itself, entered by strangers. Whatever is not clear counts as unknown.
 
@@ -78,6 +79,19 @@ export function plausibleValues(values: Partial<Macros>, alcoholPercent = 0): Pa
   if (isTooHeavy({ protein, fat, carbs })) return kcal === undefined ? {} : { kcal };
   if (kcal === undefined) return possible;
   return isOddEnergy({ kcal, protein, fat, carbs }, alcoholPercent) ? {} : possible;
+}
+
+/**
+ * The same for fibre and saturated fat, next to `values` that are plausible. Where those are not known, nobody can tell
+ * whether the rest is about the same food.
+ */
+export function plausibleExtras({ fibre, saturatedFat }: Partial<Extras>, { fat, carbs }: Partial<Macros>): Extras {
+  const isKnown = (value: number | null | undefined, max: number | undefined): value is number =>
+    typeof value === "number" && max !== undefined && value >= 0 && value <= max;
+  return {
+    fibre: carbs !== undefined && isKnown(fibre, 100) ? fibre : null,
+    saturatedFat: isKnown(saturatedFat, fat) ? saturatedFat : null,
+  };
 }
 
 /** What to ask once before a household saves these values: four zeros are usually values that nobody has entered. */

@@ -2,8 +2,9 @@ import { Agent, type buildConnector, request } from "undici";
 import { z } from "zod";
 import { APP_NAME } from "@/app-name";
 import { parseBarcode } from "@/domain/barcode";
-import { packageGrams, plausibleValues } from "@/domain/label";
+import { packageGrams, plausibleExtras, plausibleValues } from "@/domain/label";
 import type { Macros } from "@/domain/nutrition";
+import type { Extras } from "@/domain/strengths";
 import packageInfo from "../../package.json";
 import { describeError } from "./errors";
 import { cut } from "./import/html";
@@ -30,7 +31,7 @@ const FAILURE_REMEMBERED_MS = 10_000;
 const KJ_PER_KCAL = 4.184;
 
 /** What nobody has entered, or what cannot be true, is null or left out. */
-export type ProductFacts = { name: string | null; packageGrams: number | null; per100g: Partial<Macros> };
+export type ProductFacts = { name: string | null; packageGrams: number | null; per100g: Partial<Macros>; extras: Extras };
 
 /** Without an answer, nobody knows yet whether there is such a product, and asking again later may help. */
 export type Lookup = { product: ProductFacts; answered: true } | { product: null; answered: true } | NotAnswered;
@@ -55,6 +56,8 @@ const nutriments = z.object({
   proteins_100g: amount,
   fat_100g: amount,
   carbohydrates_100g: amount,
+  fiber_100g: amount,
+  "saturated-fat_100g": amount,
   /** In percent by volume. */
   alcohol_100g: amount,
 });
@@ -200,10 +203,13 @@ function factsOf({ product_name_de, product_name, quantity, nutriments }: z.infe
     fat: nutriments.fat_100g,
     carbs: nutriments.carbohydrates_100g,
   };
+  const per100g = rounded(plausibleValues(values, nutriments.alcohol_100g));
+  const { fibre, saturatedFat } = plausibleExtras({ fibre: nutriments.fiber_100g, saturatedFat: nutriments["saturated-fat_100g"] }, per100g);
   return {
     name: plainName(product_name_de) || plainName(product_name) || null,
     packageGrams: packageGrams(quantity),
-    per100g: rounded(plausibleValues(values, nutriments.alcohol_100g)),
+    per100g,
+    extras: { fibre: fibre && tenth(fibre), saturatedFat: saturatedFat && tenth(saturatedFat) },
   };
 }
 
@@ -220,8 +226,9 @@ function plainName(name: string): string {
   return cut(line, MAX_NAME_LENGTH).trim();
 }
 
-/** Labels are no more exact than a tenth. */
+/** Labels are no more exact than that. */
+const tenth = (value: number) => Math.round(value * 10) / 10;
 const rounded = (values: Partial<Macros>): Partial<Macros> =>
-  Object.fromEntries(Object.entries(values).map(([name, value]) => [name, Math.round(value * 10) / 10]));
+  Object.fromEntries(Object.entries(values).map(([name, value]) => [name, tenth(value)]));
 
 const logProblem = (reason: string) => console.error(`Open Food Facts: ${reason}`);

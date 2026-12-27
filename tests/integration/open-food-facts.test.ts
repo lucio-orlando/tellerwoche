@@ -50,7 +50,8 @@ const productOf = async (product: object) => {
   return (await lookUp()).product;
 };
 
-const NOTHING = { name: null, packageGrams: null, per100g: {} };
+const NO_EXTRAS = { fibre: null, saturatedFat: null };
+const NOTHING = { name: null, packageGrams: null, per100g: {}, extras: NO_EXTRAS };
 const UNKNOWN = { product: null, answered: true };
 const NOT_ANSWERED = { product: null, answered: false, reason: "service", retryAfterSec: 10 };
 const limited = (retryAfterSec: number) => ({ product: null, answered: false, reason: "limit", retryAfterSec });
@@ -69,6 +70,8 @@ describe("a product", () => {
         fat_100g: 7,
         carbohydrates_100g: 58.7,
         sugars_100g: 0.7,
+        fiber_100g: 10.04,
+        "saturated-fat_100g": 1.3,
       },
     };
     answer = found(product);
@@ -77,6 +80,7 @@ describe("a product", () => {
         name: "Haferflocken",
         packageGrams: 500,
         per100g: { kcal: 372, protein: 13.5, fat: 7, carbs: 58.7 },
+        extras: { fibre: 10, saturatedFat: 1.3 },
       },
       answered: true,
     });
@@ -113,6 +117,16 @@ describe("a product", () => {
     expect(await valuesOf({ fat_100g: -2, proteins_100g: 135, carbohydrates_100g: 0 })).toEqual({ carbs: 0 });
     expect(await valuesOf({ fat_100g: 3.5999999999999996 })).toEqual({ fat: 3.6 });
     expect(await valuesOf("none")).toEqual({});
+  });
+
+  test("has fibre and saturated fat only where they fit the rest", async () => {
+    const known = { "energy-kcal_100g": 372, proteins_100g: 13.5, fat_100g: 7, carbohydrates_100g: 58.7 };
+    const extrasOf = async (nutriments: object) => (await productOf({ nutriments }))?.extras;
+    expect(await extrasOf({ ...known, fiber_100g: "8.4", "saturated-fat_100g": "" })).toEqual({ fibre: 8.4, saturatedFat: null });
+    expect(await extrasOf({ ...known, fiber_100g: 135, "saturated-fat_100g": 7.5 })).toEqual(NO_EXTRAS);
+    // Kilojoules in place of kilocalories: nothing of that is taken over.
+    expect(await extrasOf({ ...known, "energy-kcal_100g": 830, fat_100g: 1, fiber_100g: 8, "saturated-fat_100g": 1 })).toEqual(NO_EXTRAS);
+    expect(await extrasOf({ fiber_100g: 8, "saturated-fat_100g": 1 })).toEqual(NO_EXTRAS);
   });
 
   test("gets its energy from kilojoules if nobody entered kilocalories", async () => {

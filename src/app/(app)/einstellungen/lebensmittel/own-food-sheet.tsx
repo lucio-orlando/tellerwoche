@@ -39,7 +39,7 @@ function OwnFoodForm({ food, onClose, onDone }: OwnFoodSheetProps & { food: OwnF
   const texts = t.scan.sheet;
   const sections = useSections();
   const timed = useTimedAction();
-  const [draft, setDraft] = useState<OwnFood>(() => ({ name: food.name, section: food.section, per100g: typedValues(food.per100g, locale) }));
+  const [draft, setDraft] = useState<OwnFood>(() => ({ name: food.name, section: food.section, per100g: typedValues(food.per100g, food.extras, locale) }));
   const [isTouched, setIsTouched] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
   const [error, setError] = useState<FormState["error"]>();
@@ -77,7 +77,7 @@ function OwnFoodForm({ food, onClose, onDone }: OwnFoodSheetProps & { food: OwnF
     if (wrong.length === 0) {
       const { name, section, per100g } = draft;
       const typed = sureOf(per100g);
-      const isAnswered = typed === asked || typed === sureOf(typedValues(food.per100g, locale));
+      const isAnswered = typed === asked || typed === sureOf(typedValues(food.per100g, food.extras, locale));
       const sure = isAnswered ? typed : "";
       const sent = { id: food.id, version: String(food.version), name, section, ...per100g, sure };
       await send("saving", timed(changeOwnFoodAction, sent), fill(t.ownFoods.saved, { name: name.trim() }));

@@ -1330,6 +1330,8 @@ export const deCH = {
     text: "Die Werte pro 100 g stehen auf der Packung.",
     name: "Name",
     section: "Abteilung im Laden",
+    extras: { fibre: "Ballaststoffe in g", saturatedFat: "Gesättigte Fette in g" },
+    extrasHint: "Diese zwei sind freiwillig und zählen für die Rangliste der Rezepte. Kennst du sie nicht, lass sie leer.",
     submit: "Hinzufügen",
   },
   /** Beside the form for a meal that is cooked already, see `correctMeal`. */
@@ -1418,6 +1420,7 @@ export const deCH = {
     invalidWeight: "Eine Zahl über 0, zum Beispiel 25.",
     unusualWeight: "Dann wiegt {unit} {weight}, und das in allen Rezepten. Stimmt das, übernimm es nochmals.",
     invalidNutrients: "Eine Zahl, höchstens 900 kcal und 100 g. Kennst du sie nicht, schau sie nach. Oder schliess dieses Fenster und wähle ein ähnliches Lebensmittel.",
+    invalidExtras: "Eine Zahl von 0 bis 100, und nicht mehr gesättigte Fette als Fett. Kennst du sie nicht, lass das Feld leer.",
     zeroNutrients: "Hat dieses Lebensmittel wirklich keine Nährwerte? Wenn ja, füge es nochmals hinzu.",
     oddEnergy: "Energie und Nährwerte passen nicht zusammen. Sind es vielleicht Kilojoule? Stimmen sie so, füge das Lebensmittel nochmals hinzu.",
     heavyNutrients: "Protein, Fett und Kohlenhydrate wiegen zusammen mehr als 100 g. Prüfe sie nochmals.",

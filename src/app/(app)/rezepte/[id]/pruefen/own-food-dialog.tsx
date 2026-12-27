@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { NUTRIENTS } from "@/domain/nutrition";
+import { EXTRAS } from "@/domain/strengths";
 import { FormBody } from "@/forms/action-form";
 import { isQuestion, sureOf } from "@/forms/food-values";
 import { useFormAction } from "@/forms/use-form-action";
@@ -67,6 +68,18 @@ function OwnFoodForm({ name = "", onCreated }: { name?: string; onCreated: (food
                   autoComplete="off"
                   maxLength={10}
                   {...field(nutrient)}
+                />
+              ))}
+              <p className="col-span-2 text-sm text-muted">{t.ownFood.extrasHint}</p>
+              {EXTRAS.map((extra) => (
+                <TextField
+                  key={extra}
+                  label={t.ownFood.extras[extra]}
+                  required={false}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  maxLength={10}
+                  {...field(extra)}
                 />
               ))}
             </div>

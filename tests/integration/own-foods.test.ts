@@ -23,6 +23,7 @@ import { clock } from "./stock-helpers";
 const TODAY = "2026-12-30";
 const day = (offset: number) => addDays(TODAY, offset);
 const TOFU = { kcal: 120, protein: 12, fat: 7, carbs: 2 };
+const UNKNOWN = { fibre: null, saturatedFat: null };
 
 let database: Awaited<ReturnType<typeof startDatabase>>;
 let home: MemberCtx;
@@ -56,12 +57,20 @@ test("only what the household has typed in is there, by name", async () => {
   await createFood(neighbours, { name: "Zaubertrank", section: "getraenke", per100g: TOFU });
   await updateFoodPrefs(home, shared, { displayName: "Basmati", regular: true });
   expect(await getOwnFoods(home)).toEqual([
-    { id: expect.any(String), version: 1, name: "älplerchäs", section: "milch_eier", per100g: TOFU, isUsed: false },
-    { id: tofu, version: 1, name: "Räuchertofu", section: "fleisch_fisch", per100g: TOFU, isUsed: false },
+    { id: expect.any(String), version: 1, name: "älplerchäs", section: "milch_eier", per100g: TOFU, extras: UNKNOWN, isUsed: false },
+    { id: tofu, version: 1, name: "Räuchertofu", section: "fleisch_fisch", per100g: TOFU, extras: UNKNOWN, isUsed: false },
   ]);
 });
 
 describe("a correction", () => {
+  test("adds fibre and saturated fat, and takes them away again", async () => {
+    await change({ extras: { fibre: 1.2, saturatedFat: 1 } });
+    expect(await own()).toMatchObject({ version: 2, extras: { fibre: 1.2, saturatedFat: 1 } });
+    await expect(change({ extras: { fibre: 1.2, saturatedFat: 7.5 } })).rejects.toThrow(ZodError);
+    await change({ extras: UNKNOWN });
+    expect(await own()).toMatchObject({ version: 3, extras: UNKNOWN });
+  });
+
   test("counts in recipes and planned meals, and leaves what is eaten as it was", async () => {
     const recipe = await newDish(home, [grams(100, tofu)], { servings: 1 });
     await eat(day(1));

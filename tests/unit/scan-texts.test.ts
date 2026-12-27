@@ -61,7 +61,7 @@ test("every question has a sentence of its own", () => {
   const product = { id: "p", name: "Basmati" };
   const reached = (reason: "limit" | "service", retryAfterSec: number): Missing => ({ result: "not_reached", code: CODE, reason, retryAfterSec });
   const entries = [
-    open({ result: "needs_food", code: CODE, name: "Bio Hafer", grams: null, per100g: {}, suggestion: null }),
+    open({ result: "needs_food", code: CODE, name: "Bio Hafer", grams: null, per100g: {}, extras: { fibre: null, saturatedFat: null }, suggestion: null }),
     open({ result: "needs_weight", code: CODE, product, food: { id: "f", name: "Reis" } }),
     open({ result: "unknown", code: CODE }),
     open(reached("service", 10), { at: 1, isByItself: false }),

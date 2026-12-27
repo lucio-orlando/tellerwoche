@@ -1255,6 +1255,8 @@ export const en: Messages = {
     text: "The values per 100 g are on the packet.",
     name: "Name",
     section: "Section in the shop",
+    extras: { fibre: "Fibre in g", saturatedFat: "Saturated fat in g" },
+    extrasHint: "These two are optional and count for the ranking of recipes. If you don’t know them, leave them empty.",
     submit: "Add",
   },
   correction: {
@@ -1338,6 +1340,7 @@ export const en: Messages = {
     invalidWeight: "A number above 0, for example 25.",
     unusualWeight: "Then {unit} weighs {weight}, in every recipe. If that is right, tap the button again.",
     invalidNutrients: "A number, at most 900 kcal and 100 g. If you don’t know it, look it up. Or close this window and choose a similar food.",
+    invalidExtras: "A number from 0 to 100, and no more saturated fat than fat. If you don’t know it, leave the field empty.",
     zeroNutrients: "Does this food really have no nutritional value? If so, add it again.",
     oddEnergy: "The energy doesn’t fit the other values. Could it be kilojoules? If they are right, add the food again.",
     heavyNutrients: "Protein, fat and carbohydrates weigh more than 100 g together. Check them again.",

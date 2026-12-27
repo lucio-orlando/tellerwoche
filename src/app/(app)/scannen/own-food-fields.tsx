@@ -1,5 +1,7 @@
+import type { ChangeEvent } from "react";
 import type { Section } from "@/domain/food";
 import { type Macros, NUTRIENTS } from "@/domain/nutrition";
+import { type Extras, EXTRAS } from "@/domain/strengths";
 import { decimalNumber } from "@/forms/typed-number";
 import { useI18n } from "@/i18n/client";
 import type { Locale } from "@/i18n/locale";
@@ -8,19 +10,24 @@ import { SelectField } from "@/ui/select-field";
 import { TextField } from "@/ui/text-field";
 import { useSections } from "../sections";
 
+type Value = keyof Macros | keyof Extras;
 /** As it is typed. */
-export type OwnFood = { name: string; section: Section; per100g: Record<keyof Macros, string> };
+export type OwnFood = { name: string; section: Section; per100g: Record<Value, string> };
 
 /** Known values as somebody would type them. An unknown one stays empty. */
-export const typedValues = (per100g: Partial<Macros>, locale: Locale): OwnFood["per100g"] => {
-  const write = (value: number | undefined) => (value === undefined ? "" : formatNumber(value, locale, { useGrouping: false }));
-  return { kcal: write(per100g.kcal), protein: write(per100g.protein), fat: write(per100g.fat), carbs: write(per100g.carbs) };
+export const typedValues = (per100g: Partial<Macros>, extras: Extras, locale: Locale): OwnFood["per100g"] => {
+  const write = (value: number | null | undefined) => (value === undefined || value === null ? "" : formatNumber(value, locale, { useGrouping: false }));
+  return {
+    kcal: write(per100g.kcal), protein: write(per100g.protein), fat: write(per100g.fat), carbs: write(per100g.carbs),
+    fibre: write(extras.fibre), saturatedFat: write(extras.saturatedFat),
+  };
 };
 
-/** The fields that are empty or hold no number. The server has the last word. */
-export function problemsOfFood({ name, per100g }: OwnFood): ("name" | keyof Macros)[] {
+/** The fields that hold no number, or are empty and must not be. The server has the last word. */
+export function problemsOfFood({ name, per100g }: OwnFood): ("name" | Value)[] {
   const missing = NUTRIENTS.filter((nutrient) => !Number.isFinite(decimalNumber(per100g[nutrient]) ?? Number.NaN));
-  return [...(name.trim() ? [] : ["name" as const]), ...missing];
+  const unclear = EXTRAS.filter((extra) => Number.isNaN(decimalNumber(per100g[extra])));
+  return [...(name.trim() ? [] : ["name" as const]), ...missing, ...unclear];
 }
 
 type OwnFoodFieldsProps = {
@@ -36,6 +43,13 @@ export function OwnFoodFields({ food, problems, hint, onChange }: OwnFoodFieldsP
   const { t } = useI18n();
   const texts = t.scan.sheet;
   const sections = useSections();
+  const inputOf = (value: Value) => ({
+    inputMode: "decimal" as const,
+    autoComplete: "off",
+    maxLength: 10,
+    value: food.per100g[value],
+    onChange: (event: ChangeEvent<HTMLInputElement>) => onChange({ ...food, per100g: { ...food.per100g, [value]: event.target.value } }),
+  });
   return (
     <>
       <TextField
@@ -60,11 +74,17 @@ export function OwnFoodFields({ food, problems, hint, onChange }: OwnFoodFieldsP
             key={nutrient}
             label={t.goals.fields[nutrient]}
             error={problems.includes(nutrient) ? fill(texts.nutrientWrong, { max: nutrient === "kcal" ? 900 : 100 }) : undefined}
-            inputMode="decimal"
-            autoComplete="off"
-            maxLength={10}
-            value={food.per100g[nutrient]}
-            onChange={(event) => onChange({ ...food, per100g: { ...food.per100g, [nutrient]: event.target.value } })}
+            {...inputOf(nutrient)}
+          />
+        ))}
+        <p className="col-span-2 text-sm text-muted">{t.ownFood.extrasHint}</p>
+        {EXTRAS.map((extra) => (
+          <TextField
+            key={extra}
+            label={t.ownFood.extras[extra]}
+            error={problems.includes(extra) ? t.errors.invalidExtras : undefined}
+            required={false}
+            {...inputOf(extra)}
           />
         ))}
       </fieldset>

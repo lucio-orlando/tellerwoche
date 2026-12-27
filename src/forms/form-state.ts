@@ -43,6 +43,7 @@ const INPUT_ERRORS: Record<string, ErrorCode> = {
   email: "invalidEmail",
   password: "invalidPassword",
   per100g: "invalidNutrients",
+  extras: "invalidExtras",
   servings: "invalidServings",
   steps: "tooManySteps",
   ingredientLines: "tooManyIngredients",
@@ -55,7 +56,7 @@ const INPUT_ERRORS: Record<string, ErrorCode> = {
 };
 /** Of these, the error itself knows the fields. */
 const WITH_FIELDS = new Set<ErrorCode>([
-  "invalidGoals", "invalidNutrients", "invalidServings", "tooManySteps", "tooManyIngredients", "invalidAmount", "invalidWeight",
+  "invalidGoals", "invalidNutrients", "invalidExtras", "invalidServings", "tooManySteps", "tooManyIngredients", "invalidAmount", "invalidWeight",
   "invalidEndDate", "invalidText",
 ]);
 
@@ -109,9 +110,11 @@ export async function answer<S extends FormState>(
 function failureOf(error: unknown): Pick<FormState, "error" | "fields"> {
   const code = errorCodeOf(error);
   if (!WITH_FIELDS.has(code) || !(error instanceof ZodError)) return { error: code };
-  // The values of a food are one level deeper, and each has a field of its own.
-  return { error: code, fields: error.issues.map(({ path }) => String(path[0] === "per100g" ? path[1] : path[0])) };
+  return { error: code, fields: error.issues.map(({ path }) => String(fieldOf(path))) };
 }
+
+/** The values of a food are one level deeper, and each has a field of its own. Undefined if all of them together are wrong. */
+export const fieldOf = (path: PropertyKey[]): PropertyKey | undefined => (path[0] === "per100g" || path[0] === "extras" ? path[1] : path[0]);
 
 /** What went wrong, for people. Unexpected errors are logged without their parameters, which can be secret. */
 export function errorCodeOf(error: unknown): ErrorCode {

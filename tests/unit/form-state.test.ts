@@ -69,6 +69,15 @@ test("wrong nutrition values of a food are marked one by one", async () => {
   expect(state).toMatchObject({ error: "invalidNutrients", fields: ["kcal", "fat"] });
 });
 
+test("so are fibre and saturated fat", async () => {
+  const food = z.object({ extras: z.object({ fibre: z.number() }) });
+  const state = await answer(async () => {
+    food.parse({ extras: { fibre: Number.NaN } });
+    return {};
+  });
+  expect(state).toMatchObject({ error: "invalidExtras", fields: ["fibre"] });
+});
+
 test.each([
   ["servings", "invalidServings"],
   ["steps", "tooManySteps"],

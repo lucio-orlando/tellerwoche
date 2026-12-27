@@ -1265,6 +1265,8 @@ export const es: Messages = {
     text: "Los valores por 100 g están en el envase.",
     name: "Nombre",
     section: "Sección de la tienda",
+    extras: { fibre: "Fibra en g", saturatedFat: "Grasas saturadas en g" },
+    extrasHint: "Estos dos son opcionales y cuentan para la clasificación de recetas. Si no los sabes, déjalos vacíos.",
     submit: "Añadir",
   },
   correction: {
@@ -1348,6 +1350,7 @@ export const es: Messages = {
     invalidWeight: "Un número mayor que 0, por ejemplo 25.",
     unusualWeight: "Entonces {unit} pesa {weight}, en todas las recetas. Si es correcto, vuelve a tocar el botón.",
     invalidNutrients: "Un número, como máximo 900 kcal y 100 g. Si no lo sabes, búscalo. O cierra esta ventana y elige un alimento parecido.",
+    invalidExtras: "Un número de 0 a 100, y no más grasas saturadas que grasas. Si no lo sabes, deja el campo vacío.",
     zeroNutrients: "¿De verdad este alimento no tiene valor nutricional? Si es así, añádelo otra vez.",
     oddEnergy: "La energía no encaja con los demás valores. ¿Serán kilojulios? Si son correctos, añade el alimento otra vez.",
     heavyNutrients: "Las proteínas, las grasas y los hidratos suman más de 100 g. Revísalos.",

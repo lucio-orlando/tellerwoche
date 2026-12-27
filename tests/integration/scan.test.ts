@@ -29,7 +29,8 @@ vi.mock("@/server/open-food-facts", () => ({ lookupOpenFoodFacts: vi.fn() }));
 
 const TODAY = "2026-12-30";
 const day = (days: number) => addDays(TODAY, days);
-const OATS = { name: "Haferflocken fein", packageGrams: 500, per100g: { kcal: 372, protein: 13.5, fat: 7, carbs: 58.7 } };
+const OATS = { name: "Haferflocken fein", packageGrams: 500, per100g: { kcal: 372, protein: 13.5, fat: 7, carbs: 58.7 }, extras: { fibre: 10, saturatedFat: 1.3 } };
+const NO_EXTRAS = { fibre: null, saturatedFat: null };
 
 let database: Awaited<ReturnType<typeof startDatabase>>;
 let home: MemberCtx;
@@ -159,7 +160,7 @@ describe("a new product", () => {
     answers({ product: OATS, answered: true });
     const barcode = newCode();
     expect(await scan(barcode)).toEqual({
-      result: "needs_food", code: barcode, name: OATS.name, grams: 500, per100g: OATS.per100g,
+      result: "needs_food", code: barcode, name: OATS.name, grams: 500, per100g: OATS.per100g, extras: OATS.extras,
       suggestion: { id: oats, name: "Haferflocken", confidence: expect.stringMatching("exact|fuzzy") },
     });
     expect(lookup).toHaveBeenCalledExactlyOnceWith(barcode, { household: home.householdId, mayAsk: expect.any(Function) });
@@ -168,9 +169,9 @@ describe("a new product", () => {
   });
 
   test("may lack everything", async () => {
-    answers({ product: { name: null, packageGrams: null, per100g: {} }, answered: true });
+    answers({ product: { name: null, packageGrams: null, per100g: {}, extras: NO_EXTRAS }, answered: true });
     const barcode = newCode();
-    expect(await scan(barcode)).toEqual({ result: "needs_food", code: barcode, name: null, grams: null, per100g: {}, suggestion: null });
+    expect(await scan(barcode)).toEqual({ result: "needs_food", code: barcode, name: null, grams: null, per100g: {}, extras: NO_EXTRAS, suggestion: null });
   });
 
   test("that nobody knows is told apart from a service that cannot be reached", async () => {
@@ -273,7 +274,7 @@ describe("linking a product", () => {
   });
 
   test("creates an own food with the values of the package", async () => {
-    const oats = { name: "Haferflocken", section: "vorrat", per100g: OATS.per100g } as const;
+    const oats = { name: "Haferflocken", section: "vorrat", per100g: OATS.per100g, extras: OATS.extras } as const;
     const booked = await link(home, { food: oats });
     if (booked.result !== "booked") throw new Error("Not booked");
     const created = (await getFoods(home, [booked.food.id])).get(booked.food.id);

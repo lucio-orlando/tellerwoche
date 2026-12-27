@@ -9,6 +9,7 @@ import { mealShare, plannedMeal } from "@/db/schema/plan";
 import { recipe } from "@/db/schema/recipes";
 import { rateLimit, securityEvent } from "@/db/schema/security";
 import { weight } from "@/db/schema/weight";
+import { NO_EXTRAS } from "@/domain/strengths";
 import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { readLine } from "@/domain/ingredient-line";
 import * as tokens from "@/server/access-tokens";
@@ -272,8 +273,8 @@ const STOCK: Call[] = [
     }),
     expect.objectContaining({ result: "booked", product: { id: anything, name: "Reis Quitte" } }),
   ),
-  call(ownFoods.changeOwnFood, "their food", (f) => f(own.anna, { id: foreign.lentils, version: 1, ...FOOD })),
-  call(ownFoods.changeOwnFood, "a shared food", (f) => f(own.anna, { id: rice, version: 1, ...FOOD })),
+  call(ownFoods.changeOwnFood, "their food", (f) => f(own.anna, { id: foreign.lentils, version: 1, ...FOOD, extras: NO_EXTRAS })),
+  call(ownFoods.changeOwnFood, "a shared food", (f) => f(own.anna, { id: rice, version: 1, ...FOOD, extras: NO_EXTRAS })),
   call(ownFoods.removeOwnFood, "their food", (f) => f(own.anna, foreign.salt)),
   call(ownFoods.removeOwnFood, "a shared food", (f) => f(own.anna, rice)),
   call(products.changeProduct, "their product", (f) => f(own.anna, { id: foreign.product.id, version: 1, name: "X", grams: 1, foodId: rice })),

@@ -233,6 +233,8 @@ describe("searching", () => {
       ...shared,
       sourceName: "Apfel, roh",
       per100g: { kcal: 52, protein: 0.3, fat: 0.3, carbs: 11.6 },
+      extras: { fibre: expect.any(Number), saturatedFat: expect.any(Number) },
+      isProduce: true,
       ownedByHousehold: false,
     });
     await updateFoodPrefs(home, id, { displayName: "Pausenapfel", section: "snacks", regular: true });
@@ -247,9 +249,39 @@ describe("searching", () => {
     const id = await createFood(home, { name: " Eiweissriegel Vanille ", section: "snacks", per100g: BAR });
     expect((await searchFoods(home, "eiweissr"))[0]).toEqual({
       id, name: "Eiweissriegel Vanille", sourceName: null, section: "snacks", tracking: "simple", regular: false, per100g: BAR, ownedByHousehold: true,
+      extras: { fibre: null, saturatedFat: null }, isProduce: false,
     });
     expect((await searchFoods(neighbours, "eiweissriegel vanille")).some((view) => view.id === id)).toBe(false);
   });
+});
+
+describe("fibre and saturated fat of an own food", () => {
+  const BREAD = { name: "Brot", section: "brot", per100g: BAR } as const;
+  const viewOf = async (id: string) => (await getFoods(home, [id])).get(id)!;
+
+  test("are kept if somebody knows them, and one of them alone as well", async () => {
+    const both = await createFood(home, { ...BREAD, extras: { fibre: 6.5, saturatedFat: 0 } });
+    expect((await viewOf(both)).extras).toEqual({ fibre: 6.5, saturatedFat: 0 });
+    const one = await createFood(home, { ...BREAD, extras: { fibre: 6.5, saturatedFat: null } });
+    expect((await viewOf(one)).extras).toEqual({ fibre: 6.5, saturatedFat: null });
+  });
+
+  test("are refused if they cannot be true", async () => {
+    for (const wrong of [{ fibre: 101 }, { fibre: -1 }, { fibre: Number.NaN }, { saturatedFat: BAR.fat + 0.1 }]) {
+      const [name] = Object.keys(wrong);
+      const refused = createFood(home, { ...BREAD, extras: { fibre: null, saturatedFat: null, ...wrong } });
+      await expect(refused).rejects.toMatchObject({ issues: [{ path: ["extras", name] }] });
+    }
+  });
+});
+
+test("an own food is one of the vegetables and fruit by the section it is in", async () => {
+  const id = await createFood(home, { name: "Kürbis vom Hof", section: "gemuese_fruechte", per100g: BAR });
+  expect((await getFoods(home, [id])).get(id)!.isProduce).toBe(true);
+  // A shared one stays what it is, wherever somebody puts it on the list.
+  const rice = await idOf("Reis");
+  await updateFoodPrefs(home, rice, { section: "gemuese_fruechte" });
+  expect((await getFoods(home, [rice])).get(rice)!.isProduce).toBe(false);
 });
 
 describe("an own food that is sent again after a lost answer", () => {
@@ -432,6 +464,7 @@ describe("seeding", () => {
         one.name === "Zwiebel"
           ? {
               ...one, name: "Speisezwiebel", section: "vorrat", per100g: { ...one.per100g, kcal: 41 },
+              extras: { fibre: 9, saturatedFat: null }, isProduce: false,
               portions: [{ unit: "stueck", grams: 110 }], terms: { speisezwiebel: "same" },
             }
           : one,
@@ -440,6 +473,7 @@ describe("seeding", () => {
       await seedFoods({ ...data, foods: next } as FoodData);
       expect((await searchFoods(home, "Bölle"))[0]).toMatchObject({
         id: onion, name: "Bölle", section: "sonstiges", tracking: "simple", regular: true, per100g: { kcal: 41 },
+        extras: { fibre: 9, saturatedFat: null }, isProduce: false,
       });
       expect((await searchFoods(neighbours, "Speisezwiebel"))[0]).toMatchObject({ id: onion, name: "Speisezwiebel", section: "vorrat" });
       expect(await getPortions(home, onion)).toHaveLength(2);

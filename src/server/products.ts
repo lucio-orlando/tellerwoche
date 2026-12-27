@@ -5,6 +5,7 @@ import { product, productScan } from "@/db/schema/products";
 import { parseBarcode } from "@/domain/barcode";
 import { MAX_PACKAGE_GRAMS, questionAbout } from "@/domain/label";
 import type { Macros } from "@/domain/nutrition";
+import type { Extras } from "@/domain/strengths";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
 import { createFood, getFoods, lockFoods, type Match, matchFood, type NewFood, readNewFood, visibleFood } from "./foods";
@@ -69,6 +70,7 @@ export type NeedsFood = {
   name: string | null;
   grams: number | null;
   per100g: Partial<Macros>;
+  extras: Extras;
   suggestion: (Named & { confidence: NonNullable<Match>["confidence"] }) | null;
 };
 
@@ -110,8 +112,8 @@ export async function handleScan(ctx: MemberCtx, input: { opId: string; barcode:
   if (linked) return linked;
   if (!found.answered) return { result: "not_reached", code, reason: found.reason, retryAfterSec: found.retryAfterSec };
   if (!found.product) return { result: "unknown", code };
-  const { name, packageGrams, per100g } = found.product;
-  return { result: "needs_food", code, name, grams: packageGrams, per100g, suggestion: name ? await suggest(ctx, name) : null };
+  const { name, packageGrams, per100g, extras } = found.product;
+  return { result: "needs_food", code, name, grams: packageGrams, per100g, extras, suggestion: name ? await suggest(ctx, name) : null };
 }
 
 /**

@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { MAX_PACKAGE_GRAMS } from "@/domain/label";
 import type { Section } from "@/domain/food";
 import { type Macros, NUTRIENTS } from "@/domain/nutrition";
+import { NO_EXTRAS } from "@/domain/strengths";
 import { decimalNumber, readGrams } from "@/forms/typed-number";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
@@ -43,10 +44,10 @@ export function LinkSheet({ entry, onClose }: LinkSheetProps) {
 /** What a package says about itself, as far as somebody has entered it at Open Food Facts. */
 function factsOf(missing: Missing) {
   if (missing.result === "needs_food") return missing;
-  return { name: null, grams: null, per100g: {} as Partial<Macros>, suggestion: null };
+  return { name: null, grams: null, per100g: {} as Partial<Macros>, extras: NO_EXTRAS, suggestion: null };
 }
 
-type Problem = "food" | "grams" | "name" | keyof Macros;
+type Problem = "food" | "grams" | keyof OwnFood["per100g"] | "name";
 
 function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Missing; onClose: () => void }) {
   const { t, locale } = useI18n();
@@ -87,7 +88,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
     setAnswer(null);
     setAreValuesSure(false);
     if (!nextIsOwn || own) return;
-    setOwn({ name: facts.name ?? name, section: "sonstiges", per100g: typedValues(facts.per100g, locale) });
+    setOwn({ name: facts.name ?? name, section: "sonstiges", per100g: typedValues(facts.per100g, facts.extras, locale) });
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -231,10 +232,11 @@ function Answer({ answer }: { answer: LinkResult | null }) {
   );
 }
 
-/** An empty value is unknown and never 0, and the server refuses it. */
+/** An empty value is unknown and never 0. The server refuses it, but for the `extras`. */
 function readOwn({ name, section, per100g }: OwnFood, areValuesSure: boolean): Link["food"] {
   const values = Object.fromEntries(NUTRIENTS.map((nutrient) => [nutrient, decimalNumber(per100g[nutrient])]));
-  return { name: name.trim(), section: section as Section, per100g: values as Macros, areValuesSure };
+  const extras = { fibre: decimalNumber(per100g.fibre), saturatedFat: decimalNumber(per100g.saturatedFat) };
+  return { name: name.trim(), section: section as Section, per100g: values as Macros, extras, areValuesSure };
 }
 
 /** What else can be told without the server, which has the last word. */

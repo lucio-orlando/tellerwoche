@@ -53,7 +53,7 @@ const booked = (scanId: string, list: ListEffect = "none", more: { food?: string
   product: { id: "product", name: "Basmati" }, food: { id: more.food ?? "rice", name: "Reis" },
   stock: { id: "rice", grams: 500 } as PantryDetails,
 });
-const needsFood = (code: string) => ({ result: "needs_food" as const, code, name: "Haferflocken fein", grams: 500, per100g: {}, suggestion: null });
+const needsFood = (code: string) => ({ result: "needs_food" as const, code, name: "Haferflocken fein", grams: 500, per100g: {}, extras: { fibre: null, saturatedFat: null }, suggestion: null });
 const notReached = (reason: "limit" | "service", retryAfterSec: number) => ({ result: "not_reached" as const, code: OATS, reason, retryAfterSec });
 const LINK = { barcode: OATS, name: null, grams: 500, food: { id: "oats" } };
 

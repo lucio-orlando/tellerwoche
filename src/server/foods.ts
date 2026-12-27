@@ -12,6 +12,7 @@ import {
 } from "@/domain/food-words";
 import { isTooHeavy } from "@/domain/label";
 import type { Macros } from "@/domain/nutrition";
+import { type Extras, NO_EXTRAS } from "@/domain/strengths";
 import { MILLILITRES, type Portion, type Unit, UNITS } from "@/domain/units";
 import type { Weighable } from "@/domain/written-weight";
 import { canContentOf } from "./can-content";
@@ -35,6 +36,9 @@ export type FoodView = {
   tracking: Tracking;
   regular: boolean;
   per100g: Macros;
+  extras: Extras;
+  /** Counts as vegetables and fruit. */
+  isProduce: boolean;
   ownedByHousehold: boolean;
 };
 
@@ -55,7 +59,10 @@ const grams = z.number().min(0).max(100);
 const macrosInput = z
   .object({ kcal: z.number().min(0).max(900), protein: grams, fat: grams, carbs: grams })
   .refine((values) => !isTooHeavy(values));
-export const foodInput = z.object({ name: foodNameInput, section: z.enum(SECTIONS), per100g: macrosInput });
+const extrasInput = z.object({ fibre: grams.nullable(), saturatedFat: grams.nullable() }).default(NO_EXTRAS);
+export const foodInput = z
+  .object({ name: foodNameInput, section: z.enum(SECTIONS), per100g: macrosInput, extras: extrasInput })
+  .refine(({ per100g, extras }) => (extras.saturatedFat ?? 0) <= per100g.fat, { path: ["extras", "saturatedFat"] });
 const prefsInput = z.object({
   displayName: foodNameInput.optional(),
   section: z.enum(SECTIONS).optional(),
@@ -201,7 +208,7 @@ export async function forgetFoodNames(ctx: MemberCtx, names: string[], executor:
     .where(and(eq(foodName.householdId, ctx.householdId), inArray(foodName.wording, names.map(wordingOf))));
 }
 
-export type NewFood = { name: string; section: Section; per100g: Macros };
+export type NewFood = { name: string; section: Section; per100g: Macros; /** Without them, they are not known. */ extras?: Extras };
 
 /** Refuses values that are missing or impossible with a `ZodError`. */
 export const readNewFood = (input: unknown): NewFood => foodInput.parse(input);
@@ -212,11 +219,11 @@ export const readNewFood = (input: unknown): NewFood => foodInput.parse(input);
  */
 export async function createFood(ctx: MemberCtx, input: NewFood & { newId?: string }, tx?: Transaction): Promise<string> {
   if (!tx) return db.transaction((own) => createFood(ctx, input, own));
-  const { name, section, per100g } = readNewFood(input);
+  const { name, section, per100g, extras } = readNewFood(input);
   const newId = idInput.optional().parse(input.newId);
   const [added] = await tx
     .insert(food)
-    .values({ id: newId, householdId: ctx.householdId, name, section, tracking: defaultTracking(section), ...per100g })
+    .values({ id: newId, householdId: ctx.householdId, name, section, tracking: defaultTracking(section), ...per100g, ...extras })
     .onConflictDoNothing({ target: food.id })
     .returning({ id: food.id });
   if (added) {
@@ -380,6 +387,8 @@ const FOOD_VIEW = {
   tracking: sql<Tracking>`coalesce(${foodPref.tracking}, ${food.tracking})`,
   regular: sql<boolean>`coalesce(${foodPref.regular}, false)`,
   per100g: { kcal: food.kcal, protein: food.protein, fat: food.fat, carbs: food.carbs },
+  extras: { fibre: food.fibre, saturatedFat: food.saturatedFat },
+  isProduce: sql<boolean>`${food.isProduce} or (${food.householdId} is not null and coalesce(${foodPref.section}, ${food.section}) = 'gemuese_fruechte')`,
   ownedByHousehold: sql<boolean>`${food.householdId} is not null`,
 };
 

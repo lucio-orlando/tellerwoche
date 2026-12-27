@@ -7,7 +7,6 @@ import { product, productScan } from "@/db/schema/products";
 import { recipeIngredient } from "@/db/schema/recipes";
 import { shoppingItem } from "@/db/schema/shopping";
 import { stockChange } from "@/db/schema/stock";
-import type { Section } from "@/domain/food";
 import { changeContents } from "./change-contents";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError } from "./errors";
@@ -24,14 +23,14 @@ export class FoodInUseError extends Error {
   }
 }
 
-export type OwnFoodView = NewFood & {
+export type OwnFoodView = Required<NewFood> & {
   id: string;
   version: number;
   /** Then it cannot be removed. */
   isUsed: boolean;
 };
 
-const changeInput = foodInput.extend({ id: idInput, version: z.int().min(1) });
+const changeInput = foodInput.safeExtend({ id: idInput, version: z.int().min(1) });
 
 const isOwn = (ctx: MemberCtx, id: string) => and(eq(food.id, id), eq(food.householdId, ctx.householdId));
 
@@ -47,7 +46,7 @@ export async function getOwnFoods(ctx: MemberCtx): Promise<OwnFoodView[]> {
     .flatMap((row) => {
       // Somebody can have removed it in between.
       const view = views.get(row.id);
-      return view ? [{ ...row, name: view.name, section: view.section, per100g: view.per100g }] : [];
+      return view ? [{ ...row, name: view.name, section: view.section, per100g: view.per100g, extras: view.extras }] : [];
     })
     .sort((a, b) => a.name.localeCompare(b.name, "de") || a.id.localeCompare(b.id));
 }
@@ -58,9 +57,9 @@ export async function getOwnFoods(ctx: MemberCtx): Promise<OwnFoodView[]> {
  */
 export async function changeOwnFood(
   ctx: MemberCtx,
-  input: { id: string; version: number; name: string; section: Section; per100g: NewFood["per100g"] },
+  input: Required<NewFood> & { id: string; version: number },
 ): Promise<void> {
-  const { id, version, name, section, per100g } = changeInput.parse(input);
+  const { id, version, name, section, per100g, extras } = changeInput.parse(input);
   await assertOwn(db, ctx, id);
   await changeContents(ctx, async (tx) => {
     await assertOwn(tx, ctx, id);
@@ -68,7 +67,7 @@ export async function changeOwnFood(
     const shown = (await getFoods(ctx, [id], tx)).get(id)!.name;
     const changed = await tx
       .update(food)
-      .set({ name, section, ...per100g, version: version + 1 })
+      .set({ name, section, ...per100g, ...extras, version: version + 1 })
       .where(and(isOwn(ctx, id), eq(food.version, version)))
       .returning({ id: food.id });
     if (changed.length === 0) throw new ConflictError();
