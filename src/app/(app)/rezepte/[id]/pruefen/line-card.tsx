@@ -10,7 +10,6 @@ import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { IngredientView } from "@/server/recipes";
-import { Card } from "@/ui/card";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { PendingButton } from "@/ui/pending-button";
 import { answerIngredientAction, removeIngredientAction, saveIngredientAction } from "./actions";
@@ -70,7 +69,7 @@ export function LineCard(props: LineCardProps) {
   // An error of a field stands at that field, see LineForm.
   const isAtField = state.error === "foodMissing" || state.fields !== undefined;
   return (
-    <Card>
+    <div>
       <div ref={body} className="grid gap-5">
         <div>
           <div className="mb-1 flex justify-between gap-4 text-sm text-muted">
@@ -89,7 +88,7 @@ export function LineCard(props: LineCardProps) {
         )}
         {isSuggestion ? (
           <>
-            <div className="flex gap-3 rounded-field border-2 border-dashed border-outline px-3.5 py-3">
+            <div className="flex gap-3">
               <CircleDashed className="mt-0.5 size-5 shrink-0 text-muted" aria-hidden="true" />
               <p>
                 <span className="block text-sm text-muted">{t.review.suggestion}</span>
@@ -117,7 +116,7 @@ export function LineCard(props: LineCardProps) {
               onSubmit={(fields) => send("save", fields)}
               onOwnFood={setNewFood}
             />
-            <div className={`${BUTTONS_CLASS} border-t-2 border-line pt-5`}>
+            <div className={`${BUTTONS_CLASS} border-t border-line pt-5`}>
               <PendingButton variant="secondary" pending={isPending} onClick={() => send("answer", { ...answerFields, status: "to_taste" })}>
                 {t.review.noAmount}
               </PendingButton>
@@ -145,7 +144,7 @@ export function LineCard(props: LineCardProps) {
         onConfirm={() => send("remove")}
       />
       <OwnFoodDialog name={newFood} onClose={() => setNewFood(undefined)} onCreated={setFood} />
-    </Card>
+    </div>
   );
 }
 

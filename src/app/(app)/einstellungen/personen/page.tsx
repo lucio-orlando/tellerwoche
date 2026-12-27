@@ -41,7 +41,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   return (
     <PageOf person={ctx.personId}>
       <SettingsHeader title={t.people.title} text={t.people.text} />
-      <div className="grid gap-6">
+      <div className="grid gap-10">
         {done && <DoneMessage success={done} />}
         <List>
           {people.map((person) => (

@@ -5,7 +5,6 @@ import { dateOf } from "@/domain/dates";
 import { FIRST_DAY, type Weighing } from "@/domain/weight";
 import { useI18n } from "@/i18n/client";
 import { fill, formatDate } from "@/i18n/format";
-import { Card } from "@/ui/card";
 import { DayField } from "@/ui/day-field";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
@@ -37,39 +36,37 @@ export function WeightForm({ weighings, today, send, onDone }: WeightFormProps) 
   const stored = weighings.find((one) => one.day === day);
   const date = formatDate(dateOf(day), locale, { weekday: "long", day: "numeric", month: "long" });
   return (
-    <Card>
-      <form ref={body} onSubmit={submit} noValidate className="@container grid gap-4">
-        {failure && <FormMessage tone="error">{t.errors[failure]}</FormMessage>}
-        <div>
-          {/* The link is higher than its words, which would look like empty space above them. */}
-          <div className={`flex flex-wrap items-center justify-between gap-x-4 ${isDayOpen ? "" : "-mt-2"}`}>
-            <p suppressHydrationWarning className="font-medium first-letter:uppercase">
-              {day === today ? fill(t.weight.today, { date }) : date}
-            </p>
-            {!isDayOpen && (
-              <button
-                type="button"
-                onClick={() => setIsDayOpen(true)}
-                className="inline-flex min-h-11 items-center rounded-field font-semibold text-ink underline underline-offset-4"
-              >
-                {t.weight.otherDay}
-              </button>
-            )}
-          </div>
-          {isDayOpen && (
-            <DayField date={day} today={today} isPossible={(date) => date >= FIRST_DAY && date <= today} onChange={(date) => !isBusy && setChosen(date)} />
+    <form ref={body} onSubmit={submit} noValidate className="@container grid gap-4">
+      {failure && <FormMessage tone="error">{t.errors[failure]}</FormMessage>}
+      <div>
+        {/* The link is higher than its words, which would look like empty space above them. */}
+        <div className={`flex flex-wrap items-center justify-between gap-x-4 ${isDayOpen ? "" : "-mt-2"}`}>
+          <p suppressHydrationWarning className="font-medium first-letter:uppercase">
+            {day === today ? fill(t.weight.today, { date }) : date}
+          </p>
+          {!isDayOpen && (
+            <button
+              type="button"
+              onClick={() => setIsDayOpen(true)}
+              className="inline-flex min-h-11 items-center rounded-field font-semibold text-ink underline underline-offset-4"
+            >
+              {t.weight.otherDay}
+            </button>
           )}
         </div>
-        <WeightField
-          typed={typed}
-          hint={stored ? fill(t.weight.replaces, { weight: kilos(stored.weight, locale) }) : t.weight.example}
-          isWrong={isWrong}
-          onType={type}
-        />
-        <PendingButton type="submit" pending={isBusy}>
-          {isBusy ? t.plan.pending : t.actions.save}
-        </PendingButton>
-      </form>
-    </Card>
+        {isDayOpen && (
+          <DayField date={day} today={today} isPossible={(date) => date >= FIRST_DAY && date <= today} onChange={(date) => !isBusy && setChosen(date)} />
+        )}
+      </div>
+      <WeightField
+        typed={typed}
+        hint={stored ? fill(t.weight.replaces, { weight: kilos(stored.weight, locale) }) : t.weight.example}
+        isWrong={isWrong}
+        onType={type}
+      />
+      <PendingButton type="submit" pending={isBusy}>
+        {isBusy ? t.plan.pending : t.actions.save}
+      </PendingButton>
+    </form>
   );
 }

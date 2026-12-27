@@ -4,7 +4,6 @@ import { fill } from "@/i18n/format";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { listPeople, needsWelcome } from "@/server/people";
-import { Card } from "@/ui/card";
 import { PageHeader } from "@/ui/page-header";
 import { WelcomeForm } from "./welcome-form";
 
@@ -19,11 +18,9 @@ export default async function WelcomePage() {
   return (
     <div className="max-w-xl">
       <PageHeader title={fill(t.welcome.greeting, { name: me.name })} text={t.welcome.text} />
-      <Card>
-        <PageOf person={ctx.personId}>
-          <WelcomeForm />
-        </PageOf>
-      </Card>
+      <PageOf person={ctx.personId}>
+        <WelcomeForm />
+      </PageOf>
     </div>
   );
 }

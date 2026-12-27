@@ -177,7 +177,7 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
             ))}
           <div aria-busy={isBusy} className={`grid gap-6 ${WAITING}`}>
             {food && (
-              <div className="grid gap-5 border-t-2 border-line pt-5">
+              <div className="grid gap-5 border-t border-line pt-5">
                 <Switch
                   label={t.stock.regular}
                   hint={t.stock.regularHint}

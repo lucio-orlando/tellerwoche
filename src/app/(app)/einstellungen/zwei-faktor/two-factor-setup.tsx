@@ -7,7 +7,6 @@ import { useAction } from "@/forms/use-action";
 import { useFormAction } from "@/forms/use-form-action";
 import { useI18n } from "@/i18n/client";
 import { buttonClass } from "@/ui/button";
-import { Card } from "@/ui/card";
 import { CopyButton } from "@/ui/copy-button";
 import { QrCode } from "@/ui/qr-code";
 import { Section } from "@/ui/section";
@@ -24,7 +23,7 @@ export function TwoFactorSetup({ onCodes }: OnCodes) {
   const [state, start, pending, isLate] = useAction(startTwoFactorAction, {}, { isOnce: true });
   if (state.uri && state.secret) return <ConnectApp uri={state.uri} secret={state.secret} onCodes={onCodes} />;
   return (
-    <Card>
+    <div>
       <p className="mb-5">{t.twoFactor.text}</p>
       <AnswerButton
         state={state}
@@ -34,7 +33,7 @@ export function TwoFactorSetup({ onCodes }: OnCodes) {
         label={t.twoFactor.start}
         variant="primary"
       />
-    </Card>
+    </div>
   );
 }
 

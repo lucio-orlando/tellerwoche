@@ -15,7 +15,7 @@ export function TwoFactorSettings({ recoveryCodesLeft, onCodes }: TwoFactorSetti
   const { t, locale } = useI18n();
   const [state, renew, pending, isLate] = useAction(handingOver(renewCodesAction, onCodes), {}, { isOnce: true });
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-10">
       <Section title={t.twoFactor.codes} text={plural(t.twoFactor.codesLeft, recoveryCodesLeft, locale)}>
         <AnswerButton
           state={state}

@@ -2,6 +2,7 @@
 
 import { type ReactNode, useId } from "react";
 import type { ListMeal } from "@/server/shopping";
+import { List } from "@/ui/list";
 import { ListHeading } from "@/ui/list-heading";
 import { ListLine } from "./list-line";
 import type { Row } from "./rows";
@@ -28,7 +29,7 @@ export function LineGroup({ title, ids, meals, rowOf, isLeaving, onToggle, onOpe
   return (
     <section aria-labelledby={id} data-leaving={isEmptying || undefined} data-settled={isSettled || undefined} className="transition-opacity duration-200 data-leaving:opacity-0">
       <ListHeading id={id}>{title}</ListHeading>
-      <ul className="divide-y-2 divide-line overflow-hidden rounded-field border-2 border-line">
+      <List>
         {ids.map((rowId) => {
           const { row, asPlaced, isGone } = rowOf(rowId);
           return (
@@ -46,7 +47,7 @@ export function LineGroup({ title, ids, meals, rowOf, isLeaving, onToggle, onOpe
           );
         })}
         {children && <li>{children}</li>}
-      </ul>
+      </List>
     </section>
   );
 }

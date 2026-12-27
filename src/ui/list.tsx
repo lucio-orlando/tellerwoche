@@ -2,11 +2,15 @@ import { ChevronRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-/** Rows in one card, divided by lines. */
+/**
+ * Rows with a thin line between them, and nothing around. They reach a little beyond the text of the page, so that the
+ * surface of one under a finger does too: a row has the padding `px-4 wide:px-5`, which brings its words back into line.
+ */
+export const listClass =
+  "-mx-4 wide:-mx-5 *:relative *:not-first:before:absolute *:not-first:before:inset-x-4 *:not-first:before:top-0 *:not-first:before:border-t *:not-first:before:border-line wide:*:not-first:before:inset-x-5";
+
 export function List({ children }: { children: ReactNode }) {
-  return (
-    <ul className="divide-y-2 divide-line overflow-hidden rounded-field border-2 border-line bg-ground">{children}</ul>
-  );
+  return <ul className={listClass}>{children}</ul>;
 }
 
 type RowProps = {
@@ -25,9 +29,9 @@ export function ListRow({ title, text, icon: Icon, isWarning, href, action }: Ro
   const row = "flex min-h-16 items-center gap-4 @max-[12rem]:gap-2 px-4 py-3 wide:px-5";
   const content = (
     <>
-      {Icon && <Icon className={`size-5 shrink-0 @max-[12rem]:hidden ${isWarning ? "text-danger" : "text-ink"}`} aria-hidden="true" />}
+      {Icon && <Icon className={`size-6 shrink-0 @max-[12rem]:hidden ${isWarning ? "text-danger" : "text-ink"}`} aria-hidden="true" />}
       <span className="min-w-0 grow hyphens-auto">
-        <span className="block font-semibold">{title}</span>
+        <span className="block text-row font-semibold">{title}</span>
         {text && <span className={`block text-sm ${isWarning ? "text-danger" : "text-muted"}`}>{text}</span>}
       </span>
     </>

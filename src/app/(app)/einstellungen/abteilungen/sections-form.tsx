@@ -13,6 +13,7 @@ import { fill } from "@/i18n/format";
 import type { ShopSection } from "@/server/sections";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
+import { listClass } from "@/ui/list";
 import { PendingButton } from "@/ui/pending-button";
 import { TextField } from "@/ui/text-field";
 import { saveSectionsAction } from "./actions";
@@ -60,7 +61,7 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
     <div ref={body} className="grid max-w-2xl gap-4">
       <fieldset>
         <legend className="mb-3 text-pretty text-muted">{t.shopSections.choose}</legend>
-        <ol ref={list} className="divide-y-2 divide-line overflow-hidden rounded-field border-2 border-line bg-ground">
+        <ol ref={list} className={listClass}>
           {sections.map((one, index) => (
             <li key={one.section} className="scroll-mt-4 scroll-mb-64 wide:scroll-mb-40">
               <label className="flex min-h-12 cursor-pointer items-center gap-4 px-4 py-2 -outline-offset-4 outline-ink hover:bg-quiet has-checked:bg-quiet has-focus-visible:outline-3 wide:px-5">
@@ -71,7 +72,7 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
                   onChange={() => setChosen(one.section)}
                   className="size-5 shrink-0 accent-ink outline-none"
                 />
-                <span className="min-w-0 grow font-semibold hyphens-auto">{nameOf(one)}</span>
+                <span className="min-w-0 grow text-row font-semibold hyphens-auto">{nameOf(one)}</span>
                 <span className="text-muted tabular-nums">{index + 1}</span>
               </label>
             </li>
@@ -81,8 +82,8 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
       {/* In reach of the thumb, above the navigation and the notes. Where less than 34 rem are left, it would hide the list:
           then the distance is so far below zero that it stays at its place behind it. The distance is that of the end of the
           page, so that the bar only ever grows upwards, and no button moves under the finger. Nothing of the list shows below it. */}
-      <div className="sticky bottom-[min(4.5rem+2px+env(safe-area-inset-bottom)+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)] -mb-4 bg-linear-to-t from-ground from-30% to-transparent to-30% pb-4 wide:bottom-[min(1.5rem+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)]">
-        <div className="grid gap-3 rounded-field border-2 border-line bg-ground p-3 wide:p-4">
+      <div className="sticky -mx-4 wide:-mx-5 bottom-[min(4.5rem+2px+env(safe-area-inset-bottom)+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)] -mb-4 bg-ground pb-4 after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-ground wide:bottom-[min(1.5rem+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)]">
+        <div className="grid gap-3 px-4 py-3 wide:px-5">
           {/* At its place behind the list, the bar grows downwards, so there this keeps its height. */}
           <p role="status" className="min-h-5 text-center text-sm text-muted [@media(min-height:34rem)]:min-h-0 [@media(min-height:34rem)]:empty:absolute">
             {isUnsaved ? t.shopSections.unsaved : answer.success && t.success[answer.success]}
@@ -122,7 +123,7 @@ function Tool({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string;
       type="button"
       aria-disabled={onPress ? undefined : true}
       onClick={onPress}
-      className="grid min-h-14 justify-items-center gap-0.5 rounded-field border-2 border-outline px-1 py-1.5 text-sm font-semibold text-ink select-none hover:bg-quiet aria-disabled:pointer-events-none aria-disabled:opacity-60"
+      className="grid min-h-14 justify-items-center gap-0.5 rounded-full bg-quiet px-1 py-1.5 text-sm font-semibold text-ink select-none hover:bg-line forced-colors:border-2 aria-disabled:pointer-events-none aria-disabled:opacity-60"
     >
       <Icon className="size-5" aria-hidden="true" />
       {label}

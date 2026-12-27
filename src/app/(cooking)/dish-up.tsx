@@ -58,7 +58,7 @@ export function DishUp({ meal, servings, recipeId, weights, onWeights, marking }
       </div>
       <div className="grid gap-6">
         {marking && <Messages marking={marking} />}
-        <ul className="divide-y-2 divide-line">{meal ? <MealPlates meal={meal} grams={grams} /> : <ServingPlate servings={servings} grams={grams} />}</ul>
+        <ul className="divide-y divide-line">{meal ? <MealPlates meal={meal} grams={grams} /> : <ServingPlate servings={servings} grams={grams} />}</ul>
       </div>
     </div>
   );

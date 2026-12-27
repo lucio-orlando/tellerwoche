@@ -43,7 +43,7 @@ export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, o
           role="checkbox"
           aria-checked={isTicked}
           onClick={onToggle}
-          className="flex min-h-16 min-w-0 grow basis-40 items-center gap-3.5 py-2.5 pr-1 pl-3.5 text-left -outline-offset-4 active:bg-quiet"
+          className="flex min-h-16 min-w-0 grow basis-40 items-center gap-3.5 py-2.5 pr-1 pl-4 text-left -outline-offset-4 active:bg-quiet wide:pl-5"
         >
           <TickMark state={row.state} />
           <span className="min-w-0 grow">
@@ -64,15 +64,15 @@ export function ListLine({ row, asPlaced, meals, isGone, isLeaving, isSettled, o
           type="button"
           onClick={onOpen}
           aria-label={amount ? fill(t.shopping.details, { amount, name: row.text }) : fill(t.shopping.more, { name: row.text })}
-          className="group ml-auto flex min-h-12 min-w-14 shrink-0 items-center justify-end py-2 pr-2.5 pl-1 -outline-offset-4"
+          className="group ml-auto flex min-h-12 min-w-14 shrink-0 items-center justify-end py-2 pr-4 pl-1 -outline-offset-4 wide:pr-5"
         >
           {planned && <span className="max-w-30 px-3 text-center leading-5 text-muted tabular-nums @max-[20rem]:w-min @max-[20rem]:wrap-normal">{planned}</span>}
           {booked && (
-            <span className={`grid min-h-11 max-w-30 place-items-center rounded-field px-3 text-center leading-5 font-semibold tabular-nums ${isTicked ? "text-muted" : "bg-quiet group-active:bg-line"}`}>
+            <span className={`grid min-h-11 max-w-30 place-items-center rounded-full px-3 text-center leading-5 font-semibold tabular-nums ${isTicked ? "text-muted" : "bg-quiet group-active:bg-line"}`}>
               {booked}
             </span>
           )}
-          {!amount && <Ellipsis className="mr-2 size-6 text-muted" aria-hidden="true" />}
+          {!amount && <Ellipsis className="size-6 text-muted" aria-hidden="true" />}
         </button>
       </div>
     </li>

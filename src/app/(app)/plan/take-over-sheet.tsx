@@ -13,6 +13,7 @@ import type { EarlierWeek, OfferedMeal, TakeOverInput } from "@/server/take-over
 import { Button } from "@/ui/button";
 import { checkboxClass } from "@/ui/checkbox";
 import { FormMessage } from "@/ui/form-message";
+import { List } from "@/ui/list";
 import { LoadingState } from "@/ui/loading-state";
 import { PendingButton } from "@/ui/pending-button";
 import { Sheet, SheetBody, SheetFooter, SheetHeader, useSheetLock } from "@/ui/sheet";
@@ -153,9 +154,9 @@ function Arrow({ label, icon: Icon, onPress }: { label: string; icon: LucideIcon
       aria-label={label}
       aria-disabled={!onPress || undefined}
       onClick={onPress}
-      className="grid size-11 shrink-0 place-items-center rounded-field text-ink hover:bg-quiet aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent"
+      className="grid size-11 shrink-0 place-items-center rounded-full bg-quiet text-ink hover:bg-line aria-disabled:pointer-events-none aria-disabled:opacity-40 forced-colors:border-2"
     >
-      <Icon className="size-5" aria-hidden="true" />
+      <Icon className="size-5.5" aria-hidden="true" />
     </button>
   );
 }
@@ -170,7 +171,7 @@ function Meals({ meals, monday, today, ...choice }: ChoiceProps & { meals: Offer
   const days = [...new Set(coming.map(({ date }) => date))];
   const past = pastText(monday, today, i18n);
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-6">
       {past && <p className="rounded-field bg-quiet px-3.5 py-2.5">{past}</p>}
       {days.length === 0 && <p className="text-muted">{t.takeOver.nothing}</p>}
       {days.map((day) => (
@@ -195,9 +196,9 @@ function DayChoice({ name, meals, chosen, isLocked, onTick }: ChoiceProps & { na
   const id = useId();
   const state = dayState(meals, chosen);
   return (
-    <section aria-labelledby={id} className="overflow-hidden rounded-field border-2 border-line">
-      <h3 className="bg-quiet font-semibold">
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 has-disabled:cursor-default">
+    <section aria-labelledby={id}>
+      <h3 className="text-row font-bold">
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 py-2 has-disabled:cursor-default">
           <input
             type="checkbox"
             ref={(box) => {
@@ -213,11 +214,11 @@ function DayChoice({ name, meals, chosen, isLocked, onTick }: ChoiceProps & { na
           </span>
         </label>
       </h3>
-      <ul className="divide-y-2 divide-line">
+      <List>
         {meals.map((meal) => (
           <MealChoice key={meal.id} meal={meal} chosen={chosen} isLocked={isLocked} onTick={onTick} />
         ))}
-      </ul>
+      </List>
     </section>
   );
 }
@@ -229,7 +230,7 @@ function MealChoice({ meal, chosen, isLocked, onTick }: ChoiceProps & { meal: Of
   const isOut = meal.obstacle !== null || isWaiting(meal, chosen);
   return (
     <li>
-      <label className="flex min-h-14 cursor-pointer items-center gap-3 px-3 py-2 has-disabled:cursor-default">
+      <label className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2 has-disabled:cursor-default wide:px-5">
         <input
           type="checkbox"
           checked={isChosen}

@@ -16,34 +16,32 @@ import { detailsOf, titleOf, troubleOf } from "./scan-texts";
 export const SEARCH_IN_STOCK = "/vorrat#suche";
 export const lineId = (entryId: string) => `scan-${entryId}`;
 
-const LOOKS: Record<ScanStatus, { Icon: LucideIcon; sign: string; card: string }> = {
-  waiting: { Icon: Hourglass, sign: "text-muted", card: "border-line bg-ground" },
-  booked: { Icon: Check, sign: "text-ink", card: "border-line bg-ground" },
-  takingBack: { Icon: Undo2, sign: "text-muted", card: "border-line bg-ground" },
-  takenBack: { Icon: Undo2, sign: "text-muted", card: "border-line bg-ground" },
-  open: { Icon: CircleHelp, sign: "text-ink", card: "border-ink bg-quiet" },
-  label: { Icon: Tag, sign: "text-ink", card: "border-ink bg-quiet" },
-  failed: { Icon: CircleAlert, sign: "text-danger", card: "border-danger bg-ground" },
+const LOOKS: Record<ScanStatus, { Icon: LucideIcon; sign: string }> = {
+  waiting: { Icon: Hourglass, sign: "text-muted" },
+  booked: { Icon: Check, sign: "text-ink" },
+  takingBack: { Icon: Undo2, sign: "text-muted" },
+  takenBack: { Icon: Undo2, sign: "text-muted" },
+  open: { Icon: CircleHelp, sign: "text-ink" },
+  label: { Icon: Tag, sign: "text-ink" },
+  failed: { Icon: CircleAlert, sign: "text-danger" },
 };
 
 type ScanLineProps = {
   entry: ScanEntry;
   /** The latest one, which somebody reads with a package in the other hand, so it is large and has everything in sight. */
   isLatest?: boolean;
-  /** In a list with others instead of on a card of its own. */
-  isRow?: boolean;
   /** Somebody wants to say what it is. */
   onAssign: () => void;
 };
 
 /** One scan with everything that can be done about it. */
-export function ScanLine({ entry, isLatest, isRow, onAssign }: ScanLineProps) {
+export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const { answers } = useStock();
   const [isOpen, setIsOpen] = useState(false);
   const status = statusOf(entry);
-  const { Icon, sign, card } = LOOKS[status];
+  const { Icon, sign } = LOOKS[status];
   const title = titleOf(entry, t);
   const details = entry.booked && detailsOf(entry, answers.get(entry.booked.food.id), i18n);
   const isOpenStill = openAmong([entry]).length > 0;
@@ -55,7 +53,7 @@ export function ScanLine({ entry, isLatest, isRow, onAssign }: ScanLineProps) {
       id={lineId(entry.id)}
       data-scan={entry.id}
       tabIndex={-1}
-      className={`@container px-4 py-3 ${isRow ? "-outline-offset-4" : `rounded-field border-2 ${card}`} ${isLatest ? "animate-rise" : ""}`}
+      className={`@container px-4 py-3 -outline-offset-4 wide:px-5 ${isLatest ? "animate-rise" : ""}`}
     >
       {/* With large text, the sign and the arrow share a row, and the name below has the full width for itself. */}
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
@@ -84,7 +82,7 @@ export function ScanLine({ entry, isLatest, isRow, onAssign }: ScanLineProps) {
             aria-expanded={isOpen}
             aria-label={fill(t.scan.act, { action: t.scan.change, name: title })}
             onClick={() => setIsOpen(!isOpen)}
-            className="group -my-1 -mr-2 ml-auto grid size-12 shrink-0 place-items-center rounded-field text-ink hover:bg-quiet"
+            className="group -my-1 -mr-2 ml-auto grid size-12 shrink-0 place-items-center rounded-full text-ink hover:bg-quiet"
           >
             <ChevronDown className="size-6 transition-transform group-aria-expanded:rotate-180" aria-hidden="true" />
           </button>

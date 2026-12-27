@@ -22,7 +22,7 @@ type LastChangesProps = {
 export function LastChanges({ food, isFailed, onRetry, ...toDo }: LastChangesProps) {
   const { t } = useI18n();
   return (
-    <section className="grid gap-2 border-t-2 border-line pt-5">
+    <section className="grid gap-2 border-t border-line pt-5">
       <h3 className="font-semibold">{t.stock.changes}</h3>
       {food && <Changes food={food} {...toDo} />}
       {!food && !isFailed && <LoadingLine />}

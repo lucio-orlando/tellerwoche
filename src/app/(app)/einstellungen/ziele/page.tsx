@@ -15,7 +15,7 @@ export default async function GoalsPage() {
   return (
     <>
       <SettingsHeader title={t.goals.title} />
-      <div className="grid gap-6">
+      <div className="grid gap-10">
         <GoalsSections
           personId={ctx.personId}
           goals={goals}

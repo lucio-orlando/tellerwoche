@@ -37,7 +37,7 @@ export function IngredientList({ dish, pot, isWide }: { dish: Dish; pot: Pot; is
   return (
     <ul className={isWide ? "gap-x-10 @min-[44rem]:columns-2" : undefined}>
       {dish.lines.map((line) => (
-        <li key={line.id} className="break-inside-avoid border-b-2 border-line">
+        <li key={line.id} className="break-inside-avoid border-b border-line">
           <label className="group flex min-h-14 cursor-pointer items-start gap-3.5 py-3">
             <input
               type="checkbox"

@@ -73,7 +73,7 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
         {!isSimple && <ChevronRight className="-ml-1 size-5 shrink-0 text-muted" aria-hidden="true" />}
       </button>
       {isSimple && (
-        <div className="px-2 py-1.5">
+        <div className="ml-auto py-1.5 pr-4 pl-2 wide:pr-5">
           <StateButtons food={food.name} state={said ?? food.state} isDoubtful={!said && (food.isDoubtful || isUnsure)} onPress={press} />
         </div>
       )}

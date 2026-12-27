@@ -1,6 +1,5 @@
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
-import { Card } from "@/ui/card";
 import { PageHeader } from "@/ui/page-header";
 import { openRecipe } from "../open-recipe";
 import { EditForm } from "./edit-form";
@@ -13,9 +12,7 @@ export default async function EditRecipePage({ params }: { params: Promise<{ id:
   return (
     <div className="max-w-xl">
       <PageHeader title={t.recipeForm.edit} back={{ href: `/rezepte/${id}`, label: title }} />
-      <Card>
-        <EditForm recipe={{ id, version, title, servings, steps }} />
-      </Card>
+      <EditForm recipe={{ id, version, title, servings, steps }} />
     </div>
   );
 }

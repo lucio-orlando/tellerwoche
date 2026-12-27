@@ -8,7 +8,6 @@ import { getI18n } from "@/server/i18n";
 import { idInput } from "@/server/ids";
 import { type Login, listLogins } from "@/server/logins";
 import { getManagedGoals, listPeople, type PersonView } from "@/server/people";
-import { Card } from "@/ui/card";
 import { PageHeader } from "@/ui/page-header";
 import { Section } from "@/ui/section";
 import { GoalsSections } from "../../goals-sections";
@@ -35,10 +34,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   return (
     <PageOf person={ctx.personId}>
       <PageHeader title={person.name} back={{ href: "/einstellungen/personen", label: t.people.title }} />
-      <div className="grid gap-6">
-        <Card>
-          <NameForm personId={id} name={person.name} />
-        </Card>
+      <div className="grid gap-10">
+        <NameForm personId={id} name={person.name} />
         {managed && (
           <GoalsSections
             personId={id}

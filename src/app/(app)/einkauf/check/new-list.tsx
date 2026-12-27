@@ -8,8 +8,10 @@ import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import type { Question as QuestionData } from "@/server/quick-check";
+import { ActionBar } from "@/ui/action-bar";
 import { DayField } from "@/ui/day-field";
 import { FormMessage } from "@/ui/form-message";
+import { List } from "@/ui/list";
 import { PageHeader } from "@/ui/page-header";
 import { PendingButton } from "@/ui/pending-button";
 import { Switch } from "@/ui/switch";
@@ -75,12 +77,12 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
   return (
     <div className="@container mx-auto max-w-2xl">
       <PageHeader title={texts.title} back={{ href: "/einkauf", label: t.shopping.title }} />
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
         <section aria-labelledby="until" className="grid gap-3">
           <h2 id="until" className="text-lg">
             {texts.until}
           </h2>
-          <DayField date={chosen} today={today} isPossible={(day) => isPossibleEnd(day, today)} planned={mealDays} onChange={choose} />
+          <DayField date={chosen} today={today} isPossible={(day) => isPossibleEnd(day, today)} planned={mealDays} isRange onChange={choose} />
           <p aria-live="polite">
             <strong className="block font-semibold">{fill(texts.chosen, { day: dayText(chosen, i18n) })}</strong>
             <span className="text-muted">{planned > 0 ? plural(texts.plannedDays, planned, locale) : texts.nothingPlanned}</span>
@@ -93,22 +95,21 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
               {texts.questions}
             </h2>
             <p className="mb-3 text-muted">{texts.questionsText}</p>
-            <ul className="divide-y-2 divide-line overflow-hidden rounded-field border-2 border-line bg-ground">
+            <List>
               {shown.map((question) => (
                 <Question key={question.foodId} question={question} given={answers[question.foodId]} onAnswer={(given) => answer(question.foodId, given)} />
               ))}
-            </ul>
+            </List>
           </section>
         )}
       </div>
-      {/* Right above the navigation of a phone. */}
-      <div className="bottom-[calc(4rem+env(safe-area-inset-bottom)+var(--notes,0px))] -mx-4 mt-6 grid gap-3 bg-ground px-4 py-3 @min-[20rem]:screen-high:sticky wide:bottom-(--notes,0px) wide:mx-0 wide:px-0">
+      <ActionBar>
         {state.error && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}
         <PendingButton pending={isBusy} onClick={create}>
           {isBusy ? texts.pending : texts.submit}
         </PendingButton>
         <LateNote isLate={isListLate || areAnswersLate} about="press" />
-      </div>
+      </ActionBar>
     </div>
   );
 }

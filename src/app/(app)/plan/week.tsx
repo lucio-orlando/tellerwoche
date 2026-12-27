@@ -6,7 +6,6 @@ import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { isPlannable, type Slot } from "@/domain/meal";
 import { useI18n } from "@/i18n/client";
 import { Button, buttonClass } from "@/ui/button";
-import { Card } from "@/ui/card";
 import { DayPanel } from "./day-panel";
 import { usePlanner } from "./planner";
 import { TakeOverButton } from "./take-over-button";
@@ -110,15 +109,13 @@ function FirstStep({ week: { days, today, hasRecipes, canTakeOver } }: { week: W
 /** Without the plate of other empty screens: here, the one above already shows seven empty days. */
 function Invitation({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
   return (
-    <Card>
-      <div className="grid justify-items-center gap-2 py-3 text-center">
-        <h2 className="text-lg">{title}</h2>
-        <p className="max-w-sm text-balance text-muted">{text}</p>
-        {/* With very large text, one long word would make the whole week wider than the screen, so it breaks, and has no icon. */}
-        {children && (
-          <div className="mt-3 flex flex-wrap justify-center gap-3 *:hyphens-auto *:wrap-anywhere @max-[14rem]:[&_svg]:hidden">{children}</div>
-        )}
-      </div>
-    </Card>
+    <div className="grid justify-items-center gap-2 py-3 text-center">
+      <h2 className="text-lg">{title}</h2>
+      <p className="max-w-sm text-balance text-muted">{text}</p>
+      {/* With very large text, one long word would make the whole week wider than the screen, so it breaks, and has no icon. */}
+      {children && (
+        <div className="mt-3 flex flex-wrap justify-center gap-3 *:hyphens-auto *:wrap-anywhere @max-[14rem]:[&_svg]:hidden">{children}</div>
+      )}
+    </div>
   );
 }

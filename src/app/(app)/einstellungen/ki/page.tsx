@@ -19,7 +19,7 @@ export default async function AiPage() {
   return (
     <>
       <SettingsHeader title={t.ai.title} text={t.ai.text} />
-      <div className="grid gap-6">
+      <div className="grid gap-10">
         <Section
           title={isOn ? t.ai.on : t.ai.off}
           text={isOn ? plural(t.ai.onText, requestsPerDay, locale) : t.ai.offText}

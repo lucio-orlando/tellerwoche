@@ -11,7 +11,6 @@ import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import type { ListMeal, ListView } from "@/server/shopping";
 import { buttonClass } from "@/ui/button";
-import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
@@ -60,18 +59,16 @@ export function Ended({ list }: { list: ListView }) {
   const i18n = useI18n();
   const { t } = i18n;
   return (
-    <Card>
-      <div className="grid gap-3">
-        <h2 className="text-lg">{fill(t.shopping.ended.title, { day: dayText(list.endDate, i18n) })}</h2>
-        {list.uncovered.length > 0 ? <Meals title={t.shopping.ended.uncovered} meals={list.uncovered} /> : <p className="text-muted">{t.shopping.ended.text}</p>}
-        <div className="mt-1 grid gap-3">
-          <Link href="/einkauf/check" className={buttonClass()}>
-            {t.shopping.newList}
-          </Link>
-          {list.uncovered.length > 0 && <Extend list={list} />}
-        </div>
+    <div className="grid gap-3">
+      <h2 className="text-lg">{fill(t.shopping.ended.title, { day: dayText(list.endDate, i18n) })}</h2>
+      {list.uncovered.length > 0 ? <Meals title={t.shopping.ended.uncovered} meals={list.uncovered} /> : <p className="text-muted">{t.shopping.ended.text}</p>}
+      <div className="mt-1 grid gap-3">
+        <Link href="/einkauf/check" className={buttonClass()}>
+          {t.shopping.newList}
+        </Link>
+        {list.uncovered.length > 0 && <Extend list={list} />}
       </div>
-    </Card>
+    </div>
   );
 }
 

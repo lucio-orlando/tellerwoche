@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import { Button } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
+import { List } from "@/ui/list";
 import { SearchField } from "@/ui/search-field";
 import { LoadingLine } from "./loading-line";
 import { useFoodSearch } from "./use-pantry";
@@ -51,21 +52,21 @@ export function FoodPicker({ chosen, suggested, onChoose }: FoodPickerProps) {
       </p>
       {search && !isDone && !results && <LoadingLine />}
       {results?.foods && results.foods.length > 0 && (
-        <ul className="divide-y-2 divide-line overflow-hidden rounded-field border-2 border-outline">
+        <List>
           {results.foods.map((food) => (
             <li key={food.id}>
               <button
                 type="button"
                 lang="de"
                 onClick={() => choose(food)}
-                className="min-h-12 w-full px-3 py-2 text-left font-medium -outline-offset-4 hover:bg-quiet"
+                className="min-h-14 w-full px-4 py-2 text-left font-semibold -outline-offset-4 hover:bg-quiet wide:px-5"
               >
                 {food.name}
                 {food.fullName && <span className="block text-sm font-normal text-muted">{food.fullName}</span>}
               </button>
             </li>
           ))}
-        </ul>
+        </List>
       )}
       {isDone && results.foods?.length === 0 && (
         <p role="status" className="text-muted">
@@ -92,7 +93,7 @@ function Choice({ food, note, isChosen, onChoose }: ChoiceProps) {
       type="button"
       aria-pressed={isChosen}
       onClick={onChoose}
-      className="group flex min-h-14 w-full items-center gap-3 rounded-field border-2 border-outline px-3 py-2 text-left hover:bg-quiet aria-pressed:border-ink aria-pressed:bg-quiet"
+      className="group flex min-h-14 w-full items-center gap-3 rounded-field border-[1.5px] border-outline bg-quiet px-4 py-2 text-left hover:bg-line aria-pressed:border-ink aria-pressed:ring-[1.5px] aria-pressed:ring-ink"
     >
       <span className="grid size-6 shrink-0 place-items-center rounded-full border-2 border-outline text-ground group-aria-pressed:border-ink group-aria-pressed:bg-ink">
         {isChosen && <Check className="size-4" strokeWidth={3} aria-hidden="true" />}

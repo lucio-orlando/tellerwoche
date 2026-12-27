@@ -7,7 +7,6 @@ import type { FormAction } from "@/forms/form-state";
 import { useFormAction } from "@/forms/use-form-action";
 import { useNewId } from "@/forms/use-new-id";
 import { useI18n } from "@/i18n/client";
-import { Card } from "@/ui/card";
 import { Section } from "@/ui/section";
 import { TextArea } from "@/ui/text-area";
 import { TextField } from "@/ui/text-field";
@@ -28,28 +27,26 @@ export function ImportForms() {
   const source = linkState.error === "pageUnsafe" ? "" : (linkState.values?.link ?? "");
   return (
     <>
-      <Card>
-        <form action={importLink}>
-          <FormBody state={linkState} pending={isOpening} isLate={isLinkLate} submit={t.newRecipe.import}>
-            {(field) => (
-              <>
-                <TextField
-                  label={t.newRecipe.link}
-                  hint={t.newRecipe.linkHint}
-                  // Not "url", which would refuse an address without https before we can complete it.
-                  inputMode="url"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  maxLength={2048}
-                  {...field("link")}
-                />
-                <Progress isRunning={isOpening || isLinkLate} text={t.newRecipe.working} />
-              </>
-            )}
-          </FormBody>
-        </form>
-      </Card>
+      <form action={importLink}>
+        <FormBody state={linkState} pending={isOpening} isLate={isLinkLate} submit={t.newRecipe.import}>
+          {(field) => (
+            <>
+              <TextField
+                label={t.newRecipe.link}
+                hint={t.newRecipe.linkHint}
+                // Not "url", which would refuse an address without https before we can complete it.
+                inputMode="url"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={2048}
+                {...field("link")}
+              />
+              <Progress isRunning={isOpening || isLinkLate} text={t.newRecipe.working} />
+            </>
+          )}
+        </FormBody>
+      </form>
       <Section title={t.newRecipe.paste} text={t.newRecipe.pasteText} icon={ClipboardPaste}>
         <form action={importText}>
           <FormBody state={textState} pending={isReading} isLate={isTextLate} submit={t.newRecipe.read}>

@@ -53,8 +53,8 @@ export function Review({ recipe, foods, notice, nutrition }: ReviewProps) {
   const others = (lines: IngredientView[]) => lines.filter((line) => line !== current);
 
   return (
-    <div className="grid items-start gap-6 wide:grid-cols-2">
-      <div className="grid gap-6">
+    <div className="grid items-start gap-10 wide:grid-cols-2">
+      <div className="grid gap-10">
         {recipe.servings === null && <ServingsForm recipe={recipe} />}
         {notice}
         {current ? (
@@ -93,7 +93,7 @@ export function Review({ recipe, foods, notice, nutrition }: ReviewProps) {
         )}
         <Section title={recipe.perServing ? t.nutrition.perServing : t.nutrition.wholeRecipe}>{nutrition}</Section>
       </div>
-      <div className="grid gap-6">
+      <div className="grid gap-10">
         <LineList title={t.review.openList} lines={others(open)} onChoose={choose} />
         <LineList title={t.review.done} lines={others(ingredients.filter((line) => !isOpen(line)))} onChoose={choose} />
         <AddLine recipeId={recipe.id} onAdded={choose} />

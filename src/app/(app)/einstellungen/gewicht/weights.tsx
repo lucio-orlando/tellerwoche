@@ -46,7 +46,7 @@ export function Weights({ personId, weighings, today }: WeightsProps) {
     focusOnEntry(day);
   };
   return (
-    <div id={WEIGHTS_ID} tabIndex={-1} className="grid gap-6 outline-none">
+    <div id={WEIGHTS_ID} tabIndex={-1} className="grid gap-10 outline-none">
       <WeightForm weighings={weighings} today={today} send={send} onDone={finish} />
       <Course weighings={weighings} today={today} />
       <Entries weighings={weighings} today={today} send={send} onDone={finish} focusAfter={undoButton} />

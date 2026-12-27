@@ -6,6 +6,7 @@ import { requireMember } from "@/server/ctx";
 import { NotFoundError } from "@/server/errors";
 import { getI18n } from "@/server/i18n";
 import { getList } from "@/server/shopping";
+import { List } from "@/ui/list";
 import { ListHeading } from "@/ui/list-heading";
 import { PageHeader } from "@/ui/page-header";
 import { rowsOf } from "../../rows";
@@ -36,9 +37,9 @@ export default async function EarlierListPage({ params }: Params) {
             lines.length > 0 && (
               <section key={state} aria-labelledby={state}>
                 <ListHeading id={state}>{title}</ListHeading>
-                <ul className="divide-y-2 divide-line overflow-hidden rounded-field border-2 border-line bg-ground">
+                <List>
                   {lines.map((row) => (
-                    <li key={row.id} className="flex min-h-14 items-center justify-between gap-4 px-4 py-2.5">
+                    <li key={row.id} className="flex min-h-14 items-center justify-between gap-4 px-4 py-2.5 wide:px-5">
                       <span className="min-w-0">
                         <span lang={row.origin === "plan" ? "de" : undefined} className="block font-semibold">
                           {row.text}
@@ -48,7 +49,7 @@ export default async function EarlierListPage({ params }: Params) {
                       {row.grams !== null && <span className="shrink-0 font-semibold">{amountText(row.grams, row.portions, i18n)}</span>}
                     </li>
                   ))}
-                </ul>
+                </List>
               </section>
             ),
         )}

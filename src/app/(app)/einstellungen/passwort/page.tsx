@@ -1,7 +1,6 @@
 import { PageOf } from "@/forms/page-of";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
-import { Card } from "@/ui/card";
 import { SettingsHeader } from "../settings-header";
 import { PasswordForm } from "./password-form";
 
@@ -15,9 +14,7 @@ export default async function PasswordPage() {
   return (
     <PageOf person={personId}>
       <SettingsHeader title={t.password.title} text={text} />
-      <Card>
-        <PasswordForm />
-      </Card>
+      <PasswordForm />
     </PageOf>
   );
 }

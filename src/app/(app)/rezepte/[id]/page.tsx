@@ -55,7 +55,7 @@ export default async function RecipePage({ params, searchParams }: Params) {
                 {t.recipe.plan}
               </Link>
             )}
-            <Link href={`/rezepte/${recipe.id}/bearbeiten`} className={`${buttonClass("secondary")} max-wide:px-3`}>
+            <Link href={`/rezepte/${recipe.id}/bearbeiten`} className={`${buttonClass("secondary")} max-wide:px-0`}>
               <Pencil className="size-5" aria-hidden="true" />
               <span className="sr-only wide:not-sr-only">{t.actions.edit}</span>
             </Link>
@@ -67,14 +67,14 @@ export default async function RecipePage({ params, searchParams }: Params) {
           <DoneMessage success={done} />
         </div>
       )}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 wide:grid-cols-[2fr_3fr]">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-10 wide:grid-cols-[2fr_3fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
           {recipe.imageId && (
-            <img src={`/bilder/${recipe.imageId}`} alt="" className="aspect-4/3 w-full rounded-field border-2 border-line object-cover" />
+            <img src={`/bilder/${recipe.imageId}`} alt="" className="aspect-4/3 w-full rounded-field object-cover" />
           )}
           <NutritionSection recipe={recipe} i18n={i18n} />
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
           <Ingredients recipe={recipe} i18n={i18n} />
           <Section title={t.recipe.steps}>
             {recipe.steps.length > 0 ? <Steps steps={recipe.steps} /> : <p className="text-muted">{t.recipe.noSteps}</p>}

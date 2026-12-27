@@ -59,9 +59,9 @@ export function ScanScreen() {
             <h2 id="latest-scan" className="sr-only">
               {t.scan.latest}
             </h2>
-            <ul>
+            <List>
               <ScanLine key={latest.id} entry={latest} isLatest onAssign={() => setAssigning(latest.id)} />
-            </ul>
+            </List>
           </section>
         )}
       </Scanner>
@@ -77,17 +77,13 @@ export function ScanScreen() {
                 </Button>
               </div>
             )}
-            <ul className="grid gap-3">{open.map(line)}</ul>
+            <List>{open.map(line)}</List>
           </section>
         )}
         {done.length > 0 && (
           <section aria-labelledby="scans">
             <ListHeading id="scans">{t.scan.list}</ListHeading>
-            <List>
-              {done.map((entry) => (
-                <ScanLine key={entry.id} entry={entry} isRow onAssign={() => setAssigning(entry.id)} />
-              ))}
-            </List>
+            <List>{done.map(line)}</List>
           </section>
         )}
         <div>

@@ -84,7 +84,7 @@ function RecipeRow({ recipe, i18n }: { recipe: RecipeSummary | RecipeAtHome; i18
   const whole = (value: number) => formatNumber(value, locale, { maximumFractionDigits: 0 });
   return (
     <li className="@container">
-      <Link href={`/rezepte/${id}`} className="flex items-center gap-4 p-3 -outline-offset-4 hover:bg-quiet wide:p-4">
+      <Link href={`/rezepte/${id}`} className="flex items-center gap-4 px-4 py-3 -outline-offset-4 hover:bg-quiet wide:px-5">
         <RecipePicture imageId={imageId} className="size-18 shrink-0 rounded-field @max-[16rem]:hidden" isSmall />
         <span className="grid min-w-0 grow gap-0.5">
           <span lang="de" className="font-semibold hyphens-auto">{title}</span>

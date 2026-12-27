@@ -1,6 +1,5 @@
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
-import { Card } from "@/ui/card";
 import { PageHeader } from "@/ui/page-header";
 import { WriteForm } from "./write-form";
 
@@ -12,9 +11,7 @@ export default async function WriteRecipePage() {
   return (
     <div className="max-w-xl">
       <PageHeader title={t.newRecipe.write} back={{ href: "/rezepte/neu", label: t.newRecipe.title }} />
-      <Card>
-        <WriteForm />
-      </Card>
+      <WriteForm />
     </div>
   );
 }
