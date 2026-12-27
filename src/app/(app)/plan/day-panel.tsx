@@ -24,7 +24,7 @@ export function DayPanel({ day, week }: DayPanelProps) {
   // Then two buttons say "Kochen", and it has to be clear which dish each of them is for.
   const isOtherToCook = meals.some((meal) => meal !== main && isToCook(meal, week));
   return (
-    <div className={`flex min-w-0 grow flex-col pt-1.5 pr-safe-5 pb-3.5 pl-safe-5 week:pt-0 week:pb-5 ${isToday ? "week:px-7" : "week:px-4"}`}>
+    <div className={`flex min-w-0 grow flex-col pt-1.5 pr-safe-5 pb-3 pl-safe-5 week:pt-0 week:pb-5 ${isToday ? "week:px-7" : "week:px-4"}`}>
       {main ? (
         <ul className={`flow-root ${hasPlate(main) ? BESIDE_PLATE : ""}`}>
           <MealRow meal={main} week={week} isMain>

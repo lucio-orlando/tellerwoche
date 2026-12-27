@@ -46,7 +46,7 @@ export function DayBand({ day, week, onToggle, isOpen, isRoomy, ref }: DayBandPr
       className={`@container relative flex shrink-0 flex-col overflow-clip bg-day text-on-day transition-[flex-grow] duration-200 max-wide:scroll-mb-[calc(4rem+env(safe-area-inset-bottom))] forced-colors:border-t week:forced-colors:border-l ${isRoomy ? "grow" : ""} ${isToday ? "week:flex-2 min-[72rem]:flex-[2.4] min-[80rem]:flex-[2.8]" : "week:flex-1"}`}
     >
       <div
-        className={`relative flex pr-safe-5 pl-safe-5 week:min-h-0 week:grow-0 week:pt-5.5 week:pb-4.5 ${isOpen ? "min-h-11 items-center pt-1.5" : `grow items-center gap-1 py-1.5 @max-[16rem]:flex-wrap ${isPast ? "min-h-11" : "min-h-14"}`} ${isToday ? "week:px-7" : "week:px-4"}`}
+        className={`relative flex pr-safe-5 pl-safe-5 week:min-h-0 week:grow-0 week:pt-5.5 week:pb-4.5 ${isOpen ? "min-h-11 items-center pt-2.5 pb-1" : `grow items-center gap-1 py-1.5 @max-[16rem]:flex-wrap ${isPast ? "min-h-11" : "min-h-14"}`} ${isToday ? "week:px-7" : "week:px-4"}`}
       >
         <h2 id={id} className={`text-base tracking-normal week:w-full week:shrink week:text-row ${isOpen ? "" : "shrink-0"}`}>
           {onToggle && (
@@ -67,7 +67,7 @@ export function DayBand({ day, week, onToggle, isOpen, isRoomy, ref }: DayBandPr
       </div>
       {/* Closed, it is there for nobody. The columns always show it. The room above its title, for the dots of an umlaut, lies behind the name. */}
       <div
-        className={`grid transition-[grid-template-rows,margin] duration-200 week:visible week:mt-0 week:grow week:grid-rows-[1fr] ${isOpen ? "-mt-1.5 grow grid-rows-[1fr]" : "invisible grid-rows-[0fr]"}`}
+        className={`grid transition-[grid-template-rows,margin] duration-200 week:visible week:mt-0 week:grow week:grid-rows-[1fr] ${isOpen ? "-mt-2 grow grid-rows-[1fr]" : "invisible grid-rows-[0fr]"}`}
       >
         <div className="flex min-h-0 flex-col overflow-clip week:overflow-visible">
           <DayPanel day={day} week={week} />

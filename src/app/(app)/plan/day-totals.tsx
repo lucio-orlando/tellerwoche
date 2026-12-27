@@ -44,7 +44,7 @@ export function DayTotals({ totals, week, date }: DayTotalsProps) {
   const heading = isPast ? t.week.totalsPast : t.week.totals;
   const doubts = doubtsOfDay(rows, i18n);
   return (
-    <div className="mt-auto grid gap-2 pt-3 text-sm leading-tight font-medium week:mt-3">
+    <div className="mt-auto grid gap-2 pt-2 text-sm leading-tight font-medium week:mt-3 week:pt-3">
       {table(
         shown,
         <>

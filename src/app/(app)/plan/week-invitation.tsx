@@ -32,7 +32,7 @@ export function WeekInvitation({ week: { monday, days, today, hasRecipes } }: { 
 
 function Invitation({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
   return (
-    <div className="grid gap-1.5 pt-1 pr-safe-5 pb-5 pl-safe-5 wide:pl-safe-7 week:pt-6">
+    <div className="grid gap-1.5 pt-3 pr-safe-5 pb-5 pl-safe-5 wide:pt-1 wide:pl-safe-7 week:pt-6">
       <h2 className="text-lg">{title}</h2>
       <p className="max-w-lg text-muted">{text}</p>
       {/* With very large text, one long word would make the whole week wider than the screen, so it breaks, and has no icon. */}
