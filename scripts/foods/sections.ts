@@ -56,6 +56,9 @@ export const isFruit = (category: string) => category.startsWith("Früchte/");
 
 const JUICES = /säfte(?:;|$)/;
 const DRIED = /getrocknet|gedörrt/;
-/** Vegetables and fruit of which people should eat a lot. Potatoes are in a category of their own, dried ones and juices are left out. */
+/**
+ * Vegetables and fruit of which people should eat a lot. Potatoes are in a category of their own, dried ones and juices are
+ * left out. The source has avocados with the nuts, where nobody looks for them.
+ */
 export const isProduce = (category: string, name: string) =>
-  /^(?:Gemüse|Früchte)\//.test(category) && !JUICES.test(category) && !DRIED.test(`${category} ${name}`);
+  (/^(?:Gemüse|Früchte)\//.test(category) || name.startsWith("Avocado")) && !JUICES.test(category) && !DRIED.test(`${category} ${name}`);

@@ -107,6 +107,8 @@ test.each([
   ["Gemüse/Gemüse gekocht (inkl. Konserven)", "Aubergine, gedämpft", true],
   ["Gemüse/Gemüse tiefgekühlt", "Erbse, grün, tiefgekühlt", true],
   ["Gemüse/Pilze", "Champignon, roh", true],
+  ["Nüsse, Samen und Ölfrüchte", "Avocado, roh", true],
+  ["Nüsse, Samen und Ölfrüchte", "Olive, schwarz, mariniert", false],
   ["Gemüse/Gemüse getrocknet", "Tomate, getrocknet", false],
   ["Gemüse/Kräuter", "Rosmarin, getrocknet", false],
   ["Früchte/Früchte getrocknet", "Banane, gedörrt", false],
@@ -347,7 +349,7 @@ describe("the data that the app ships", () => {
     expect(without("saturatedFat")).toBeLessThan(5);
     const produce = data.foods.filter(({ isProduce }) => isProduce).map(({ name }) => name);
     expect(produce.length).toBeGreaterThan(180);
-    expect(produce).toEqual(expect.arrayContaining(["Zwiebel", "Spinat", "Apfel"]));
+    expect(produce).toEqual(expect.arrayContaining(["Zwiebel", "Spinat", "Apfel", "Avocado"]));
   });
 
   test("gives each word to one food at most", () => {
