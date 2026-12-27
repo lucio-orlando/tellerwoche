@@ -1,9 +1,10 @@
+import type { Locale } from "@/i18n/locale";
 import { getAi, type RecipeAi } from "./ai/provider";
 import type { MemberCtx } from "./ctx";
 import { assertAdmin, describeError } from "./errors";
 import { createQueue } from "./import/queue";
 import { AiOffError, type AiProblem, aiProblemOf } from "./import/resolve-lines";
-import { getMissingTranslations, translateRecipe } from "./recipe-translations";
+import { getMissingTranslations, getRecipeLanguages, translateRecipe } from "./recipe-translations";
 
 // Translates recipes while the app runs, as nobody should wait for that. Nothing here is stored: whatever a restart
 // interrupts is missing, and an administrator can catch up on it.
@@ -29,6 +30,8 @@ export type CatchUp = {
 type State = {
   /** By recipe. */
   timers: Map<string, NodeJS.Timeout>;
+  /** The last translation of each recipe that is waiting or running. */
+  latest: Map<string, Promise<void>>;
   /** By household. */
   catchUps: Map<string, CatchUp & { endedAt: number | null }>;
   inTurn: ReturnType<typeof createQueue>;
@@ -37,8 +40,21 @@ type State = {
 /** Pages and actions can each have their own copy of this module, but there is only one server. */
 const shared = globalThis as { __translations?: State };
 const state = (shared.__translations ??= {
-  timers: new Map(), catchUps: new Map(), inTurn: createQueue({ atOnce: AT_ONCE, waiting: 1000 }),
+  timers: new Map(), latest: new Map(), catchUps: new Map(), inTurn: createQueue({ atOnce: AT_ONCE, waiting: 1000 }),
 });
+
+/**
+ * One after the other for each recipe, so that the second one finds what the first has paid for. It can be asked for
+ * twice: by the button right after an import, or by an import whose answer was lost and that is sent again.
+ */
+function translateInTurn(...[ctx, recipeId, ...how]: Parameters<typeof translateRecipe>): Promise<void> {
+  const before = state.latest.get(recipeId)?.catch(() => {}) ?? Promise.resolve();
+  const own = before
+    .then(() => state.inTurn(() => translateRecipe(ctx, recipeId, ...how)))
+    .finally(() => state.latest.get(recipeId) === own && state.latest.delete(recipeId));
+  state.latest.set(recipeId, own);
+  return own;
+}
 
 /**
  * Has a recipe translated that is new or that somebody has changed, if anything of it is missing. It counts for this
@@ -53,13 +69,16 @@ export function translateSoon(
   clearTimeout(state.timers.get(recipeId));
   const start = () => {
     state.timers.delete(recipeId);
-    state.inTurn(() => translateRecipe(ctx, recipeId, ai)).catch(problemOf);
+    translateInTurn(ctx, recipeId, ai).catch(problemOf);
   };
   // Nothing waits for it when the app ends.
   state.timers.set(recipeId, setTimeout(start, isNew ? 0 : AFTER_CHANGE_MS).unref());
 }
 
-/** Translates everything that is missing, without anybody having to wait. If it runs already, it just goes on. */
+/**
+ * Translates everything that is missing, without anybody having to wait. If it runs already, it just goes on. A language
+ * that is chosen meanwhile is not part of it, as nobody has seen what that costs.
+ */
 export async function startCatchUp(ctx: MemberCtx, ai: RecipeAi | null = getAi(ctx, { isCatchUp: true })): Promise<void> {
   assertAdmin(ctx);
   if (!ai) throw new AiOffError();
@@ -67,25 +86,27 @@ export async function startCatchUp(ctx: MemberCtx, ai: RecipeAi | null = getAi(c
   // Before anything takes time, so that a second tap finds it.
   const catchUp: CatchUp & { endedAt: number | null } = { total: 0, done: 0, isRunning: true, problem: null, endedAt: null };
   state.catchUps.set(ctx.householdId, catchUp);
+  let languages: Locale[];
   let recipeIds: string[];
   try {
+    languages = await getRecipeLanguages(ctx);
     ({ recipeIds } = await getMissingTranslations(ctx));
   } catch (error) {
     state.catchUps.delete(ctx.householdId);
     throw error;
   }
   catchUp.total = recipeIds.length;
-  void catchUpWith(ctx, ai, recipeIds, catchUp).finally(() => Object.assign(catchUp, { isRunning: false, endedAt: Date.now() }));
+  const translate = (id: string) => translateInTurn(ctx, id, ai, languages);
+  void catchUpWith(translate, recipeIds, catchUp).finally(() => Object.assign(catchUp, { isRunning: false, endedAt: Date.now() }));
 }
 
-async function catchUpWith(ctx: MemberCtx, ai: RecipeAi, recipeIds: string[], catchUp: CatchUp): Promise<void> {
+async function catchUpWith(translate: (id: string) => Promise<void>, recipeIds: string[], catchUp: CatchUp): Promise<void> {
   const waiting = [...recipeIds];
   let failures = 0;
   const work = async () => {
     for (let id = waiting.shift(); id !== undefined; id = waiting.shift()) {
-      const recipeId = id;
       try {
-        await state.inTurn(() => translateRecipe(ctx, recipeId, ai));
+        await translate(id);
         failures = 0;
       } catch (error) {
         catchUp.problem = problemOf(error);

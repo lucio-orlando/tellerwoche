@@ -60,13 +60,14 @@ export async function getMissingTranslations(ctx: MemberCtx): Promise<MissingTra
 
 /**
  * Asks the AI for everything that this recipe lacks, and for nothing if it lacks nothing. Every answer is stored at
- * once, so what was paid for stays even if the next one fails.
+ * once, so what was paid for stays even if the next one fails. Of the languages of the household, only those in `within`
+ * count, if somebody has agreed to the cost of just these.
  */
-export async function translateRecipe(ctx: MemberCtx, recipeId: string, ai: RecipeAi): Promise<void> {
+export async function translateRecipe(ctx: MemberCtx, recipeId: string, ai: RecipeAi, within: readonly Locale[] = LOCALES): Promise<void> {
   const id = idInput.parse(recipeId);
-  const languages = await getRecipeLanguages(ctx);
+  const languages = (await getRecipeLanguages(ctx)).filter((language) => within.includes(language));
   const texts = languages.length > 0 ? await readTexts(db, ctx, id) : undefined;
-  if (!texts) return;
+  if (!texts || texts.isArchived) return;
   const known = (await readKnown(db, ctx, id)).get(id) ?? {};
   for (const wanted of wantedFor(texts, languages, known)) {
     for (const part of inRequests(wanted.texts, wanted.languages.length)) {
@@ -107,9 +108,9 @@ async function store(ctx: MemberCtx, recipeId: string, added: [Locale, Dictionar
 }
 
 /** Undefined if the household has no such recipe. */
-async function readTexts(reader: Reader, ctx: MemberCtx, id: string): Promise<RecipeTexts | undefined> {
+async function readTexts(reader: Reader, ctx: MemberCtx, id: string): Promise<(RecipeTexts & { isArchived: boolean }) | undefined> {
   const [found] = await reader
-    .select({ title: recipe.title, steps: recipe.steps })
+    .select({ title: recipe.title, steps: recipe.steps, isArchived: sql<boolean>`${recipe.archivedAt} is not null` })
     .from(recipe)
     .where(and(eq(recipe.id, id), eq(recipe.householdId, ctx.householdId)));
   return found && { ...found, lines: (await readLines(reader, ctx, id)).get(id) ?? [] };

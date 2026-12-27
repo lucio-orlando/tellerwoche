@@ -34,7 +34,8 @@ const SPANISH: Record<string, string> = {
   [LINES[0]!]: "500 g de puerro, en aros",
   [LINES[1]!]: "2 cucharadas de polvo mágico",
   [STEPS[0]!]: "Rehogar 200 g de puerro en la sartén.",
-  [STEPS[1]!]: "Añadir el beicon y las cebollas.",
+  // It has a word of the second line, which the original does not.
+  [STEPS[1]!]: "Añadir el beicon y las cebollas: un momento mágico.",
 };
 const translate = (text: string, language: Locale) =>
   language === "es" && Object.hasOwn(SPANISH, text) ? SPANISH[text] : `${text} (${language})`;
@@ -116,7 +117,7 @@ describe("a translated recipe", () => {
     expect(await textsOf(reading("es"), id)).toEqual({
       title: "Puerros con beicon",
       lines: ["500 g de puerro, en aros", "2 cucharadas de polvo mágico"],
-      steps: ["Rehogar 200 g de puerro en la sartén.", "Añadir el beicon y las cebollas."],
+      steps: ["Rehogar 200 g de puerro en la sartén.", "Añadir el beicon y las cebollas: un momento mágico."],
     });
     const original = { title: TITLE, lines: LINES, steps: STEPS };
     expect(await textsOf(reading("de-CH"), id)).toEqual(original);
@@ -124,6 +125,24 @@ describe("a translated recipe", () => {
     expect(await textsOf(reading("en"), id)).toEqual(original);
     expect((await getRecipe(reading("en"), id)).shown).toMatchObject({ title: { text: TITLE, lang: "de" }, isTranslated: false });
     expect((await getRecipe(reading("es"), id)).shown).toMatchObject({ title: { text: "Puerros con beicon" }, isTranslated: true });
+  });
+
+  test("one whose language nobody can tell is translated for everybody, and also shown like that", async () => {
+    const id = await newRecipe(home, { title: "Birchermüesli", steps: ["Alles mischen."] });
+    await choose("de-CH", "es");
+    await translateRecipe(home, id, ai());
+    expect(asked.map(({ languages }) => languages)).toEqual([["de-CH", "es"]]);
+    expect((await textsOf(reading("es"), id)).steps).toEqual(["Alles mischen. (es)"]);
+    expect((await getRecipe(reading("en"), id)).shown).toMatchObject({ steps: [{ text: "Alles mischen." }], isTranslated: false });
+    expect((await getMissingTranslations(admin)).recipeIds).toEqual([]);
+  });
+
+  test("nobody pays for one that has been put away", async () => {
+    const id = await newRecipe();
+    await choose("es");
+    await archiveRecipe(home, id);
+    await translateRecipe(home, id, ai());
+    expect(asked).toEqual([]);
   });
 
   test("the original stays, for its forms and for whoever wants to see it", async () => {
@@ -279,6 +298,11 @@ describe("in the rest of the app", () => {
 });
 
 describe("catching up", () => {
+  /** An AI that takes its time. */
+  const askedUntil = (answered: Promise<void>) => (wanted: ToTranslate) => {
+    asked.push(wanted);
+    return answered;
+  };
   const ended = () => vi.waitFor(() => expect(getCatchUp(admin)?.isRunning).toBe(false), { timeout: 20_000 });
 
   test("counts only what is missing and on offer, and estimates what it costs", async () => {
@@ -313,6 +337,35 @@ describe("catching up", () => {
     expect((await getMissingTranslations(admin)).recipeIds).toEqual([]);
     vi.setSystemTime(new Date(`${TODAY}T12:30:00Z`));
     expect(getCatchUp(admin)).toBeNull();
+  });
+
+  test("leaves out a language that is chosen meanwhile, as nobody has seen its cost", async () => {
+    for (let i = 0; i < 4; i++) await newRecipe();
+    await choose("es");
+    const release = Promise.withResolvers<void>();
+    await startCatchUp(admin, ai({ onTranslate: askedUntil(release.promise) }));
+    await vi.waitFor(() => expect(asked).toHaveLength(3));
+    await choose("en");
+    release.resolve();
+    await ended();
+    expect(asked.map(({ languages }) => languages)).toEqual(Array.from({ length: 4 }, () => ["es"]));
+    expect((await getMissingTranslations(admin)).recipeIds).toHaveLength(4);
+  });
+
+  test("waits for a recipe that is just being translated, and does not pay for it again", async () => {
+    const id = await newRecipe();
+    await choose("es");
+    const release = Promise.withResolvers<void>();
+    translateSoon(home, id, { isNew: true, ai: ai({ onTranslate: askedUntil(release.promise) }) });
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    // An import whose answer was lost, and is sent again.
+    translateSoon(home, id, { isNew: true, ai: ai() });
+    await startCatchUp(admin, ai());
+    expect(getCatchUp(admin)).toMatchObject({ total: 1, done: 0 });
+    release.resolve();
+    await ended();
+    expect(asked).toHaveLength(1);
+    expect((await textsOf(reading("es"), id)).title).toBe(SPANISH[TITLE]);
   });
 
   test("is for administrators, and needs the AI", async () => {
