@@ -119,7 +119,7 @@ for (const locale of LOCALES) {
       }
     });
 
-    test(`the short names of the days stay whole on ${SMALL.name}`, async ({ page }) => {
+    test(`the short names of the days stay whole, and within their tiles, on ${SMALL.name}`, async ({ page }) => {
       const { ctx } = await createKitchen();
       await cookbook(ctx);
       await lookThrough(page, SMALL);
@@ -134,7 +134,11 @@ for (const locale of LOCALES) {
       await sheet.getByRole("button", { name: t.plan.changeWhen }).click();
       const names = sheet.getByRole("group", { name: t.plan.day }).locator("label > [aria-hidden]:nth-of-type(2)");
       await expect(names).toHaveCount(7);
-      for (const name of await names.all()) expect(await brokenWords(await name.evaluateHandle((element) => element))).toEqual([]);
+      for (const name of await names.all()) {
+        expect(await brokenWords(await name.evaluateHandle((element) => element))).toEqual([]);
+        const [word, tile] = [(await name.boundingBox())!, (await name.locator("..").boundingBox())!];
+        expect(word.width, (await name.textContent())!).toBeLessThanOrEqual(tile.width);
+      }
       await isInside(page, "[role=dialog]");
     });
 
