@@ -4,13 +4,15 @@ import { updateFoodPrefs } from "@/server/foods";
 import { admin, member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
-import { addNotch, goThrough, isHidden, PLACES_TO_LOOK } from "./in-sight";
+import { addNotch, goThrough, isHidden, loseMilk, PLACES_TO_LOOK, PLACES_WITH_A_NOTE } from "./in-sight";
+import { fillPantry } from "./pantry";
 import { createKitchen } from "./recipes";
 import {
   addPackages, addProduct, codeOf, isTakenBack, NEW_OATS, NEW_SPREAD, NOT_REACHED, PACKAGES, scanPage, scansOf, SHOP_LABEL, UNKNOWN,
 } from "./scan-page";
 import { itemNamed, planShopping, startList, tick, tickAll } from "./shopping";
 import { foodNamed } from "./swiss-week";
+import { lookThrough } from "./views";
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -208,6 +210,20 @@ for (const { name, viewport, hasNotch } of PLACES_TO_LOOK) {
     for (const place of [0, 2, 4, 6, 8, 9, 10]) await scan.type(codeOf(place));
     await expect.poll(async () => (await db`select count(*)::int from product_scan`)[0]!.count).toBe(7);
     await goThrough(page, page.getByRole("button", { name: t.scanner.start }), page.getByRole("link", { name: "ODbL" }));
+  });
+}
+
+for (const place of PLACES_WITH_A_NOTE) {
+  test(`what the keyboard is on comes above a note, on ${place.name}`, async ({ page }) => {
+    await lookThrough(page, place);
+    await fillPantry(kitchen.ctx);
+    await page.goto("/vorrat");
+    await loseMilk(page);
+    await page.getByRole("main").getByRole("link", { name: texts.title, exact: true }).click();
+    const scan = scanPage(page, t);
+    for (const number of [0, 2, 4, 6]) await scan.type(codeOf(number));
+    await expect.poll(async () => (await db`select count(*)::int from product_scan`)[0]!.count).toBe(4);
+    await goThrough(page, page.getByRole("button", { name: t.scanner.start }), page.getByRole("link", { name: "ODbL" }), place.enough);
   });
 }
 

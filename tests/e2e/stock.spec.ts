@@ -10,7 +10,7 @@ import { PERSON_HEADER } from "@/person-header";
 import { APP_URL, member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
-import { addNotch, goThrough, PLACES_TO_LOOK } from "./in-sight";
+import { addNotch, goThrough, loseMilk, PLACES_TO_LOOK, PLACES_WITH_A_NOTE } from "./in-sight";
 import { fillPantry, markRegulars } from "./pantry";
 import { createKitchen } from "./recipes";
 import { cookbook, foodNamed } from "./swiss-week";
@@ -396,6 +396,16 @@ test.describe("what stays in sight", () => {
       await fillPantry(kitchen.ctx);
       await arrive(page);
       await goThrough(page, page.locator("main li button").first(), page.locator("main summary").last());
+    });
+  }
+
+  for (const place of PLACES_WITH_A_NOTE) {
+    test(`brings the row that the keyboard is on above a note, on ${place.name}`, async ({ page }) => {
+      await lookThrough(page, place);
+      await fillPantry(kitchen.ctx);
+      await arrive(page);
+      await loseMilk(page);
+      await goThrough(page, page.locator("main li button").first(), page.locator("main summary").last(), place.enough);
     });
   }
 
