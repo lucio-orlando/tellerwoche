@@ -192,7 +192,7 @@ export function EditStep({
               </Button>
             </div>
           )}
-          {meal && isPastMeal && <StatusField {...marking(meal)} isPending={doing === "mark"} />}
+          {meal && isPastMeal && <StatusField {...marking(meal)} isPending={isBusy} />}
           {meal && (
             <div ref={actions} className="flex flex-wrap items-center gap-2 @max-[17rem]:gap-1.5 [&>a]:@max-[17rem]:px-3">
               {canCook && (
@@ -217,7 +217,7 @@ export function EditStep({
                 <MealMenu
                   {...marking(meal)}
                   isPast={isPastMeal}
-                  isPending={doing === "remove" || (doing === "mark" && !isPastMeal)}
+                  isPending={isBusy}
                   onChangeWhen={() => !isWhenOpen && toggleWhen()}
                   onChooseAgain={meal.type === "leftover" ? undefined : () => !isBusy && onChooseAgain()}
                   onRemove={({ withLeftovers }) =>

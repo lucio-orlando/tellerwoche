@@ -8,7 +8,7 @@ type SegmentsProps<T extends string> = {
   value: T | null;
   /** Also called for the answer that counts already. */
   onChange: (value: T) => void;
-  /** What was chosen is on its way, and until then nothing else can be. No button loses the focus over it. */
+  /** Something is on its way, and until then nothing can be chosen. No button loses the focus over it. */
   isPending?: boolean;
   /** Beside a name in a row. On a small phone, it leaves the name more room. */
   size?: "small";

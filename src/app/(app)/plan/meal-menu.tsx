@@ -13,7 +13,7 @@ import { dayName } from "./week-data";
 type MealMenuProps = Marking & {
   /** Then it is marked in sight, see `StatusField`. */
   isPast: boolean;
-  /** Something that was chosen here waits for its answer. */
+  /** Something is on its way, also if it was not chosen here. */
   isPending: boolean;
   onChangeWhen: () => void;
   /** Undefined for a leftover, which cannot become something else. */

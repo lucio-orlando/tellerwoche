@@ -433,6 +433,31 @@ test("whatever marks or deletes a meal shows that it waits for the answer, and d
   }
 });
 
+test("the menu of a meal waits for whatever is on its way", async ({ page }) => {
+  await cook();
+  await cook({ date: lastMonday });
+  const dots = sheet(page).getByRole("button", { name: t.plan.menu });
+  const waits = async (start: () => Promise<void>) => {
+    const release = await holdAnswers(page);
+    await start();
+    await expect(dots).toBeDisabled();
+    await dots.press("Enter");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    release();
+    await isClosed(page);
+    await page.unroute("**/*");
+  };
+  await page.goto(weekUrl);
+  await openDay(page, tuesday);
+  await dish(page).click();
+  await press(sheet(page), t.plan.moreGuests);
+  await waits(() => press(sheet(page), t.actions.save));
+  await page.goto(`/?woche=${lastMonday}`);
+  await openDay(page, lastMonday);
+  await dish(page, "Montag").click();
+  await waits(() => press(sheet(page), t.week.skipped));
+});
+
 test("a failure is shown in the sheet that it belongs to", async ({ page }) => {
   const id = await cook();
   await page.goto(weekUrl);

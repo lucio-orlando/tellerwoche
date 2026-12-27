@@ -18,7 +18,7 @@ export type MenuItem = {
 type MenuProps = {
   label: string;
   items: MenuItem[];
-  /** What was chosen is on its way, and until then it does not open. The dots keep the focus. */
+  /** Something is on its way, and until then it does not open. The dots keep the focus. */
   isPending?: boolean;
 };
 
