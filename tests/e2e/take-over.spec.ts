@@ -249,10 +249,11 @@ test("the offer to undo it stays while meals are looked at and changed", async (
   await openSheet(page);
   await submit(page).click();
   await expect(undo(page)).toBeVisible();
-  // Only a look.
+  // Only a look. Until the meals have come, there is nothing to open.
+  await expect(day(page, "Montag")).toContainText("Kürbissuppe");
   await openDay(page, monday);
   await day(page, "Montag").getByRole("button", { name: /Kürbissuppe/ }).click();
-  await expect(sheet(page).getByRole("button", { name: t.actions.save })).toBeVisible();
+  await expect(sheet(page).getByRole("button", { name: t.plan.menu })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet(page)).toHaveCount(0);
   await expect(undo(page)).toBeVisible();

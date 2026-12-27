@@ -3,6 +3,7 @@ import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import { messages } from "@/messages";
 import { db } from "./db";
 import { signIn } from "./household";
+import { openMenu } from "./meal-page";
 import { createKitchen } from "./recipes";
 import { cookbook, planWeek } from "./swiss-week";
 import { weighed } from "./weights";
@@ -32,15 +33,16 @@ const hasUser = async (person: string) => (await db`select 1 from person where i
 
 const weights = async () => (await db`select 1 from weight where person_id = ${kitchen.anna}`).length;
 
-/** A dish without leftovers, in the week after this one. */
-async function planned(page: Page) {
-  const monday = addDays(mondayOf(todayInZurich()), 7);
+/** A dish without leftovers, in the week after this one, or in another one. */
+async function planned(page: Page, weeks = 1) {
+  const monday = addDays(mondayOf(todayInZurich()), 7 * weeks);
   const recipes = await cookbook(kitchen.ctx);
   await planWeek(kitchen, recipes, monday);
   await page.goto(`/?woche=${monday}`);
   await openDay(page, monday);
   const statusOf = async () => (await db`select status from planned_meal where recipe_id = ${recipes.suppe}`)[0]?.status;
-  expect(await statusOf()).toBe("planned");
+  // What is planned for the past has been cooked as soon as somebody opens the week.
+  expect(await statusOf()).toBe(weeks < 0 ? "cooked" : "planned");
   return { meal: page.getByRole("button", { name: /Kürbissuppe/ }), statusOf };
 }
 
@@ -102,15 +104,61 @@ test("the question about all weights", async ({ page }) => {
   await expectCalm(page, button(page, t.weight.removeAll), button(question(page), t.weight.removeAll), async () => (await weights()) === 2);
 });
 
-test("the question about a meal, above its sheet", async ({ page }) => {
-  const { meal, statusOf } = await planned(page);
+test("the question about changes that are not saved, above the sheet of a meal", async ({ page }) => {
+  const { meal } = await planned(page);
   await meal.click();
-  await expectCalm(page, button(sheet(page), t.plan.remove), button(question(page), t.plan.remove), async () => (await statusOf()) === "planned");
+  await button(sheet(page), t.plan.moreGuests).click();
+  const recipe = sheet(page).getByRole("link", { name: t.plan.viewRecipe });
+  await expectCalm(page, recipe, button(question(page), t.plan.leave), async () => !page.url().includes("/rezepte/"));
 });
 
-test("the sheet of a meal, where one tap marks it as cooked", async ({ page }) => {
+test("the question that the menu of a meal opens", async ({ page }) => {
   const { meal, statusOf } = await planned(page);
-  await expectCalm(page, meal, button(sheet(page), t.week.cooked), async () => (await statusOf()) === "planned");
+  await meal.click();
+  const remove = page.getByRole("menuitem", { name: t.plan.remove });
+  const answer = button(question(page), t.plan.remove);
+  const middleOf = async (element: Locator) => {
+    await element.click({ trial: true });
+    const { x, y, width, height } = (await element.boundingBox())!;
+    return { x: x + width / 2, y: y + height / 2 };
+  };
+  const reopen = async () => {
+    await openMenu(page, t);
+    return middleOf(remove);
+  };
+  // The question comes from below, so on a phone of the right height, its answer lies where the menu was.
+  const height = await (async () => {
+    for (let height = page.viewportSize()!.height, tries = 0; tries < 6; tries++) {
+      await page.setViewportSize({ width: 390, height: Math.round(height) });
+      const { y } = await reopen();
+      await remove.click();
+      const away = y - (await middleOf(answer)).y;
+      await page.keyboard.press("Escape");
+      await expect(answer).toHaveCount(0);
+      if (Math.abs(away) < 15) return height;
+      height += away;
+    }
+    throw new Error("They never lie above each other");
+  })();
+  expect(height).toBeGreaterThan(400);
+  for (const pause of PAUSES) {
+    await test.step(`${pause} ms between the taps`, async () => {
+      const { x, y } = await reopen();
+      await page.touchscreen.tap(x, y);
+      await page.waitForTimeout(pause);
+      await page.touchscreen.tap(x, y);
+      await page.waitForTimeout(700);
+      await expect(answer).toBeVisible();
+      expect(await statusOf()).toBe("planned");
+      await page.keyboard.press("Escape");
+      await expect(answer).toHaveCount(0);
+    });
+  }
+});
+
+test("the sheet of a past meal, where one tap marks it", async ({ page }) => {
+  const { meal, statusOf } = await planned(page, -1);
+  await expectCalm(page, meal, button(sheet(page), t.week.skipped), async () => (await statusOf()) === "cooked");
 });
 
 test("the sheet of a weight on a tablet, where one tap deletes it", async ({ page }) => {
@@ -127,7 +175,7 @@ test("a sheet scrolls and can be closed at once", async ({ page }) => {
   await expect(sheet(page)).toBeVisible();
   // As if no time went by at all.
   await page.evaluate(() => document.getAnimations().forEach((animation) => ((animation.currentTime = 0), animation.pause())));
-  const hit = await button(sheet(page), t.week.cooked).evaluate((element) => {
+  const hit = await button(sheet(page), t.plan.menu).evaluate((element) => {
     const { left, top, width, height } = element.getBoundingClientRect();
     return getComputedStyle(document.elementFromPoint(left + width / 2, top + height / 2)!).overflowY;
   });

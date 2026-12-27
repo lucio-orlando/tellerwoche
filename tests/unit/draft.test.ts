@@ -5,7 +5,7 @@ import {
 import { cook, invite, newTable, toggleEater } from "@/app/(app)/plan/table";
 import type { Meal, MealOf } from "@/app/(app)/plan/week-data";
 
-const recipe = { id: "dal", title: "Dal", servings: 4, kcalPerServing: 500, missing: 0, uncertain: 0 };
+const recipe = { id: "dal", title: "Dal", imageId: null, servings: 4, kcalPerServing: 500, missing: 0, uncertain: 0 };
 const isHere = (id: string) => id !== "mia";
 
 test.each([
@@ -33,7 +33,7 @@ test("whoever is not there any more leaves the plan", () => {
   const rest = presentPlan(
     {
       type: "leftover",
-      source: { mealId: "dish", title: "Dal", date: "2026-12-28", kcalPerServing: 500, servingsToCook: 4, missing: 0, uncertain: 0 },
+      source: { mealId: "dish", title: "Dal", imageId: null, date: "2026-12-28", kcalPerServing: 500, servingsToCook: 4, missing: 0, uncertain: 0 },
       split: { shares: { anna: 2500, mia: 2500 }, guestShare: 0, leftoverShare: 5000 },
       reserved: 5000,
     },

@@ -5,6 +5,7 @@ import { messages } from "@/messages";
 import { saveMeal } from "@/server/plan";
 import { db } from "./db";
 import { signIn } from "./household";
+import { chooseInMenu } from "./meal-page";
 import { fillPantry } from "./pantry";
 import { createKitchen } from "./recipes";
 import { cookbook, foodNamed, type RecipeName } from "./swiss-week";
@@ -93,7 +94,7 @@ test("who eats and which meal is changed counts", async ({ page }) => {
   await expect(heading(page)).toHaveCount(0);
   await sheet(page).getByRole("button", { name: t.actions.close }).click();
   await page.getByRole("region", { name: "Montag" }).getByRole("button", { name: /Kürbissuppe/ }).click();
-  await sheet(page).getByRole("button", { name: t.plan.chooseAgain }).click();
+  await chooseInMenu(page, t, t.plan.chooseAgain);
   await expect(suggested(page)).toHaveText([/Älplermagronen/]);
 });
 

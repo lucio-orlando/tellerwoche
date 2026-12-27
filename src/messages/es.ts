@@ -113,6 +113,8 @@ export const es: Messages = {
     moreFromOthers: "Más para {name}, menos para los demás",
     fromOthers: "Más para una persona significa ahora menos para las demás.",
     less: "Menos para {name}",
+    /** In the bar that shows how a dish is divided, where there is little room. */
+    rest: "Sobra",
     remains: { one: "Sobrará {amount} ración", other: "Sobrarán {amount} raciones" },
     remainsNothing: "No sobrará nada",
     remainsPlanned: {
@@ -149,6 +151,7 @@ export const es: Messages = {
       other: "Entonces tampoco hay sobras. Desaparecerán del plan: {when}.",
     },
     skip: "Marcar como cancelada",
+    mark: { planned: "Marcar como planificada", cooked: "Marcar como cocinada", eaten: "Marcar como consumida" },
     leaveTitle: "¿Descartar el plan?",
     leaveText: "Lo que has cambiado aquí aún no está guardado.",
     leave: "Descartar y ver la receta",
@@ -157,7 +160,9 @@ export const es: Messages = {
     storedNow: "Guardado ahora: {what}",
     kcalPerServing: "{amount} kcal por ración",
     viewRecipe: "Ver receta",
+    recipe: "Receta",
     chooseAgain: "Elegir otra cosa",
+    menu: "Más sobre esta comida",
     choicesFailed: "No se pudieron cargar las recetas.",
     tryAgain: "Intentar de nuevo",
     settled: {

@@ -6,6 +6,7 @@ import { saveMeal } from "@/server/plan";
 import { member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
+import { chooseInMenu } from "./meal-page";
 import { createKitchen } from "./recipes";
 import { cookbook } from "./swiss-week";
 import { openDay } from "./week-page";
@@ -99,11 +100,11 @@ test("plan a dish for two, share it by hand, plan the leftover and delete both",
 
   await openDay(page, tuesday);
   await onTuesday.getByRole("button", { name: /Älplermagronen/ }).click();
-  await press(editor(page), t.plan.remove);
+  await chooseInMenu(page, t, t.plan.remove);
   const question = page.getByRole("alertdialog");
   await expect(question).toContainText("Mittwoch, Abendessen");
   await press(question, t.actions.cancel);
-  await press(editor(page), t.plan.remove);
+  await chooseInMenu(page, t, t.plan.remove);
   await press(question, t.plan.removeAll);
   await expect(editor(page)).toHaveCount(0);
   await openDay(page, wednesday);
@@ -147,7 +148,8 @@ test("a meal moves to another day and slot with the keyboard alone", async ({ pa
   await page.goto(weekUrl);
   await openDay(page, tuesday);
   await day(page, "Dienstag").getByRole("button", { name: /Älplermagronen/ }).press("Enter");
-  await editor(page).getByRole("button", { name: t.plan.changeWhen }).press("Enter");
+  await editor(page).getByRole("button", { name: t.plan.menu }).press("Enter");
+  await page.getByRole("menuitem", { name: t.plan.changeWhen }).press("Enter");
   await editor(page).getByRole("radio", { name: /Dienstag/ }).press("ArrowRight");
   await expect(editor(page).getByRole("radio", { name: /Mittwoch/ })).toBeChecked();
   await editor(page).getByRole("radio", { name: t.slots.abendessen }).press("ArrowLeft");

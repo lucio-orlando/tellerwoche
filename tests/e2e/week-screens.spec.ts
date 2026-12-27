@@ -8,6 +8,7 @@ import { setMealStatus } from "@/server/meal-status";
 import { db } from "./db";
 import { everywhere, type Visit } from "./everywhere";
 import { signIn } from "./household";
+import { chooseInMenu, openMenu } from "./meal-page";
 import { createKitchen } from "./recipes";
 import { cookbook, planWeek } from "./swiss-week";
 import { dayOf, openDay } from "./week-page";
@@ -91,12 +92,15 @@ test("the week and everything that plans a meal look right", async ({ browser })
     await close(visit);
 
     await openMeal(visit, 1, /Pouletcurry/);
-    await sheet(page).getByRole("button", { name: t.plan.remove }).click();
+    await openMenu(page, t);
+    await check("plan-menu");
+    await page.keyboard.press("Escape");
+    await chooseInMenu(page, t, t.plan.remove);
     await expect(page.getByRole("alertdialog")).toBeVisible();
     await check("plan-remove");
     await page.getByRole("alertdialog").getByRole("button", { name: t.actions.cancel }).click();
     // It has a leftover on the next day.
-    await sheet(page).getByRole("button", { name: t.week.skipped }).click();
+    await chooseInMenu(page, t, t.plan.skip);
     await expect(page.getByRole("alertdialog")).toBeVisible();
     await check("plan-skip");
     await page.getByRole("alertdialog").getByRole("button", { name: t.actions.cancel }).click();

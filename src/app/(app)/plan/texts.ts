@@ -8,12 +8,14 @@ import { dayName, type Meal, type Person, type PersonTotal } from "./week-data";
 
 // How the week puts numbers and people into words, wherever they appear.
 
-/** With {amount}, such as "0.75 Portionen". Fractions are for recipes, as here numbers are compared. */
-export function portions(forms: { one: string; other: string }, servings: number, { locale }: I18n): string {
-  const rounded = roundPortion(servings);
-  const amount = formatNumber(rounded, locale, { maximumFractionDigits: 2 });
-  return fill(rounded === 1 ? forms.one : forms.other, { amount, count: amount });
+/** With {amount}, such as "0.75 Portionen". */
+export function portions(forms: { one: string; other: string }, servings: number, i18n: I18n): string {
+  const amount = servingsText(servings, i18n);
+  return fill(roundPortion(servings) === 1 ? forms.one : forms.other, { amount, count: amount });
 }
+
+/** Such as "0.75". Fractions are for recipes, as here numbers are compared. */
+export const servingsText = (servings: number, { locale }: I18n) => formatNumber(roundPortion(servings), locale, { maximumFractionDigits: 2 });
 
 export const whole = (value: number, { locale }: Pick<I18n, "locale">) => formatNumber(value, locale, { maximumFractionDigits: 0 });
 

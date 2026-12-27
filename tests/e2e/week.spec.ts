@@ -8,6 +8,7 @@ import { saveMeal } from "@/server/plan";
 import { member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
+import { chooseInMenu, openMenu } from "./meal-page";
 import { createKitchen } from "./recipes";
 import { cookbook, foodNamed, type RecipeName } from "./swiss-week";
 import { dayOf, openDay, toggleOf } from "./week-page";
@@ -81,9 +82,10 @@ test("a recipe without servings says what is missing and where to enter it", asy
   await expect(sheet(page).getByRole("checkbox", { name: "Anna" })).toBeDisabled();
   await expect(sheet(page).getByRole("group", { name: t.plan.cook })).toHaveCount(0);
   // Moving and deleting stay possible.
-  await sheet(page).getByRole("button", { name: t.plan.changeWhen }).click();
+  await chooseInMenu(page, t, t.plan.changeWhen);
   await expect(sheet(page).getByRole("radio", { name: /Dienstag/ })).toBeEnabled();
-  await expect(sheet(page).getByRole("button", { name: t.plan.remove })).toBeVisible();
+  await openMenu(page, t);
+  await expect(page.getByRole("menuitem", { name: t.plan.remove })).toBeEnabled();
 });
 
 test("a day that is over tells what was eaten, and not what is planned", async ({ page }) => {
@@ -120,7 +122,7 @@ test("another recipe takes the planned leftovers along, and says so before", asy
   await open(page);
   await openDay(page, monday);
   await day(page, "Montag").getByRole("button", { name: /Älplermagronen/ }).click();
-  await sheet(page).getByRole("button", { name: t.plan.chooseAgain }).click();
+  await chooseInMenu(page, t, t.plan.chooseAgain);
   // It can only become another dish.
   await expect(sheet(page).getByRole("button", { name: t.plan.note, exact: true })).toHaveCount(0);
   await sheet(page).getByRole("button", { name: /Kürbissuppe/ }).click();
@@ -177,7 +179,7 @@ test("the focus stays on the day when its meal is gone", async ({ page }) => {
   await open(page);
   await openDay(page, monday);
   await meal(page, /Älplermagronen/).click();
-  await sheet(page).getByRole("button", { name: t.plan.remove }).click();
+  await chooseInMenu(page, t, t.plan.remove);
   await page.getByRole("alertdialog").getByRole("button", { name: t.plan.remove }).click();
   await expect(meal(page, /Älplermagronen/)).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Älplermagronen" })).toBeVisible();

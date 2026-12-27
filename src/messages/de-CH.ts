@@ -121,6 +121,8 @@ export const deCH = {
     moreFromOthers: "Mehr für {name}, weniger für die anderen",
     fromOthers: "Mehr für jemanden heisst jetzt weniger für die anderen.",
     less: "Weniger für {name}",
+    /** In the bar that shows how a dish is divided, where there is little room. */
+    rest: "Rest",
     remains: { one: "{amount} Portion bleibt übrig", other: "{amount} Portionen bleiben übrig" },
     remainsNothing: "Nichts bleibt übrig",
     remainsPlanned: { one: "{amount} Portion ist schon als Rest geplant", other: "{amount} Portionen sind schon als Rest geplant" },
@@ -154,6 +156,7 @@ export const deCH = {
       other: "Dann gibt es auch keine Reste davon. Sie verschwinden aus dem Plan: {when}.",
     },
     skip: "Als ausgefallen markieren",
+    mark: { planned: "Als geplant markieren", cooked: "Als gekocht markieren", eaten: "Als gegessen markieren" },
     leaveTitle: "Plan verwerfen?",
     leaveText: "Was du hier geändert hast, ist noch nicht gespeichert.",
     leave: "Verwerfen und Rezept ansehen",
@@ -162,7 +165,9 @@ export const deCH = {
     storedNow: "Jetzt gespeichert: {what}",
     kcalPerServing: "{amount} kcal pro Portion",
     viewRecipe: "Rezept ansehen",
+    recipe: "Rezept",
     chooseAgain: "Anderes wählen",
+    menu: "Mehr zu dieser Mahlzeit",
     choicesFailed: "Die Rezepte liessen sich nicht laden.",
     tryAgain: "Nochmals versuchen",
     settled: {

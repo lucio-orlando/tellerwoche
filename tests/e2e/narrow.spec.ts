@@ -4,6 +4,7 @@ import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
 import { db } from "./db";
 import { signIn } from "./household";
+import { openMenu } from "./meal-page";
 import { createKitchen } from "./recipes";
 import { cookbook, planWeek } from "./swiss-week";
 import { isInside, lookThrough, VIEWS } from "./views";
@@ -43,10 +44,14 @@ for (const view of VIEWS) {
     await page.keyboard.press("Escape");
     await openDay(page, addDays(monday, 5));
     await page.getByRole("button", { name: /Älplermagronen/ }).click();
-    await expect(sheet.getByRole("button", { name: t.actions.save })).toBeVisible();
+    await expect(sheet.getByRole("link", { name: t.cooking.title })).toBeVisible();
     await isInside(page, "[role=dialog]");
+    await openMenu(page, t);
+    await isInside(page, "[role=menu]");
+    await page.keyboard.press("Escape");
     // Every control can be scrolled to and pressed.
     await sheet.getByRole("button", { name: t.plan.cookMore }).click();
+    await isInside(page, "[role=dialog]");
     await sheet.getByRole("button", { name: t.actions.save }).click();
     await expect(sheet).toHaveCount(0);
   });
