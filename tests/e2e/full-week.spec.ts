@@ -207,7 +207,7 @@ const linesOf = (page: Page, which: "open" | "ticked") =>
   page.getByRole("main").getByRole("checkbox", { checked: which === "ticked" }).evaluateAll((lines, extra) =>
     lines.map((one) => {
       // Below the food, it can say that this comes on top of what is ticked.
-      const food = one.querySelector("[lang]")!.textContent + (one.textContent!.includes(extra) ? ` ${extra}` : "");
+      const food = one.querySelector(".hyphens-auto")!.textContent + (one.textContent!.includes(extra) ? ` ${extra}` : "");
       return [food, one.nextElementSibling!.textContent!.replaceAll("\u00a0", " ")].filter(Boolean).join(": ");
     }), t.shopping.extra,
   );
