@@ -1,5 +1,6 @@
 import { FOOD_SOURCE } from "@/domain/food-source";
 import { type Macros, NUTRIENTS } from "@/domain/nutrition";
+import { type Extras, EXTRAS, NO_EXTRAS } from "@/domain/strengths";
 
 export type Cell = string | number | boolean | Date | null;
 
@@ -12,6 +13,7 @@ export type SourceFood = {
   /** Grams per millilitre, for liquids and a few others. */
   density: number | null;
   per100g: Macros;
+  extras: Extras;
 };
 export type Skipped = { id: number; name: string; reason: string };
 
@@ -26,13 +28,15 @@ const COLUMNS = {
   protein: "Protein (g)",
   fat: "Fett, total (g)",
   carbs: "Kohlenhydrate, verfügbar (g)",
+  fibre: "Nahrungsfasern (g)",
+  saturatedFat: "Fettsäuren, gesättigt (g)",
 } as const;
 type Column = keyof typeof COLUMNS;
 type Values = Record<Column, Cell>;
 
 const HEADER_ROW = 2;
 
-/** Reads the sheet of generic foods. Foods that lack a value are skipped, never filled with a guess. */
+/** Reads the sheet of generic foods. Foods that lack one of the `Macros` are skipped, never filled with a guess. */
 export function readSource(rows: Cell[][]): { foods: SourceFood[]; skipped: Skipped[] } {
   const title = String(rows[0]?.[0]);
   if (!title.startsWith(FOOD_SOURCE.title) || !title.includes(`V ${FOOD_SOURCE.version} `)) {
@@ -71,8 +75,13 @@ function foodOf(id: number, name: string, values: Values): SourceFood | string {
     if (amount === null) return `no value for ${COLUMNS[nutrient]}`;
     per100g[nutrient] = rounded(amount * factor);
   }
+  const extras = { ...NO_EXTRAS };
+  for (const extra of EXTRAS) {
+    const amount = amountOf(values[extra]);
+    extras[extra] = amount === null ? null : rounded(amount * factor);
+  }
   const synonyms = text(values.synonyms).split(";").map((synonym) => synonym.trim()).filter(Boolean);
-  return { id, name, synonyms, category: text(values.category), density: density && rounded(density), per100g };
+  return { id, name, synonyms, category: text(values.category), density: density && rounded(density), per100g, extras };
 }
 
 function per100gFactor(base: string, density: number | null): number | null {

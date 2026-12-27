@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Section, Tracking } from "@/domain/food";
 import type { Macros } from "@/domain/nutrition";
+import type { Extras } from "@/domain/strengths";
 import type { Portion } from "@/domain/units";
 import { db } from "./client";
 import type { TERM_USES } from "./schema/foods";
@@ -15,9 +16,11 @@ export type SeedFood = {
   section: Section;
   tracking: Tracking;
   per100g: Macros;
+  extras: Extras;
   portions: Portion[];
   terms: Record<string, (typeof TERM_USES)[number]>;
-  /** Only there if it is true. */
+  /** These two are only there if they are true. */
+  isProduce?: boolean;
   isTapWater?: boolean;
 };
 
@@ -27,8 +30,9 @@ export type SeedFood = {
  * but lose their terms and are therefore no longer offered.
  */
 export async function seedFoods({ foods }: FoodData): Promise<void> {
-  const rows = foods.map(({ id, name, sourceName, section, tracking, per100g, isTapWater = false }) => ({
-    source_id: id, name, source_name: sourceName, section, tracking, ...per100g, is_tap_water: isTapWater,
+  const rows = foods.map(({ id, name, sourceName, section, tracking, per100g, extras, isProduce = false, isTapWater = false }) => ({
+    source_id: id, name, source_name: sourceName, section, tracking, ...per100g,
+    fibre: extras.fibre, saturated_fat: extras.saturatedFat, is_produce: isProduce, is_tap_water: isTapWater,
   }));
   const terms = foods.flatMap(({ id, terms }) => Object.entries(terms).map(([term, use]) => ({ source_id: id, term, use })));
   const portions = foods.flatMap(({ id, portions }) => portions.map((portion) => ({ source_id: id, ...portion })));
@@ -36,17 +40,20 @@ export async function seedFoods({ foods }: FoodData): Promise<void> {
     // Two servers may start at the same time.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('seed-foods'))`);
     await tx.execute(sql`
-      insert into food as old (source_id, name, source_name, section, tracking, kcal, protein, fat, carbs, is_tap_water)
-      select source_id, name, source_name, section, tracking, kcal, protein, fat, carbs, is_tap_water
+      insert into food as old (source_id, name, source_name, section, tracking, kcal, protein, fat, carbs, fibre,
+        saturated_fat, is_produce, is_tap_water)
+      select source_id, name, source_name, section, tracking, kcal, protein, fat, carbs, fibre, saturated_fat, is_produce, is_tap_water
       from jsonb_populate_recordset(null::food, ${JSON.stringify(rows)}::jsonb)
       on conflict (source_id) do update set
         name = excluded.name, source_name = excluded.source_name, section = excluded.section,
         tracking = excluded.tracking, kcal = excluded.kcal, protein = excluded.protein, fat = excluded.fat,
-        carbs = excluded.carbs, is_tap_water = excluded.is_tap_water
-      where (old.name, old.source_name, old.section, old.tracking, old.kcal, old.protein, old.fat, old.carbs,
-          old.is_tap_water)
+        carbs = excluded.carbs, fibre = excluded.fibre, saturated_fat = excluded.saturated_fat,
+        is_produce = excluded.is_produce, is_tap_water = excluded.is_tap_water
+      where (old.name, old.source_name, old.section, old.tracking, old.kcal, old.protein, old.fat, old.carbs, old.fibre,
+          old.saturated_fat, old.is_produce, old.is_tap_water)
         is distinct from (excluded.name, excluded.source_name, excluded.section, excluded.tracking, excluded.kcal,
-          excluded.protein, excluded.fat, excluded.carbs, excluded.is_tap_water)`);
+          excluded.protein, excluded.fat, excluded.carbs, excluded.fibre, excluded.saturated_fat, excluded.is_produce,
+          excluded.is_tap_water)`);
     await tx.execute(sql`
       with wanted as materialized (
         select food.id as food_id, term, use

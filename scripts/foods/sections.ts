@@ -53,3 +53,9 @@ export function sectionOf(category: string, name: string): Section {
 }
 
 export const isFruit = (category: string) => category.startsWith("Früchte/");
+
+const JUICES = /säfte(?:;|$)/;
+const DRIED = /getrocknet|gedörrt/;
+/** Vegetables and fruit of which people should eat a lot. Potatoes are in a category of their own, dried ones and juices are left out. */
+export const isProduce = (category: string, name: string) =>
+  /^(?:Gemüse|Früchte)\//.test(category) && !JUICES.test(category) && !DRIED.test(`${category} ${name}`);

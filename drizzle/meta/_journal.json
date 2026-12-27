@@ -169,6 +169,13 @@
       "when": 1798376394164,
       "tag": "0023_new_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798404123133,
+      "tag": "0024_fibre_and_produce",
+      "breakpoints": true
     }
   ]
 }

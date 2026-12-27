@@ -4,7 +4,7 @@ import { FOOD_SOURCE } from "@/domain/food-source";
 import { type Portion, UNITS } from "@/domain/units";
 import { addOwnFoods, NO_OWN_FOODS, type OwnFoods } from "./own-foods";
 import { type Cell, readSource, type Skipped, type SourceFood } from "./read-source";
-import { isFruit, sectionOf } from "./sections";
+import { isFruit, isProduce, sectionOf } from "./sections";
 import { type Decision, type Decisions, displayNames, groupBy, termsOf } from "./words";
 
 /** What a common piece weighs, without peel and stone. See data/portions.json. */
@@ -55,8 +55,10 @@ export function convertFoods(
       section,
       tracking: isFruit(food.category) ? ("simple" as const) : defaultTracking(section),
       per100g: food.per100g,
+      extras: food.extras,
       portions: portionsOf(food, piecesOf.get(food.id) ?? []),
       terms: terms.get(food.id)!,
+      ...(isProduce(food.category, food.name) && { isProduce: true }),
       ...(decisions[food.id]?.isTapWater && { isTapWater: true }),
     };
   });

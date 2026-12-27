@@ -14,17 +14,18 @@ const TITLE = "Schweizer Nährwertdatenbank – Generische Lebensmittel V 7.1 (0
 const HEADER = [
   "ID", "Name", "Synonyme", "Kategorie", "Dichte", "Bezugseinheit", "Energie, Kilokalorien (kcal)",
   "Herleitung des Wertes", "Fett, total (g)", "Herleitung des Wertes", "Kohlenhydrate, verfügbar (g)", "Protein (g)",
+  "Nahrungsfasern (g)", "Fettsäuren, gesättigt (g)",
 ];
-type Row = { id?: number; name?: string; synonyms?: string; category?: string; density?: Cell; base?: string; values?: Cell[] };
+type Row = { id?: number; name?: string; synonyms?: string; category?: string; density?: Cell; base?: string; values?: Cell[]; extras?: Cell[] };
 
-/** A sheet like the source's. The values are kcal, fat, carbs and protein. */
+/** A sheet like the source's. The values are kcal, fat, carbs and protein, and the extras fibre and saturated fat. */
 const sheet = (...foods: Row[]): Cell[][] => [
   [TITLE],
   [],
   HEADER,
   ...foods.map(({ id = 1, name = "Apfel, roh", synonyms = null, category = "Früchte/Früchte frisch", density = null,
-    base = "pro 100g essbarer Anteil", values = [52, 0.3, 11.6, 0.3] }) =>
-    [id, name, synonyms, category, density, base, values[0]!, "Analyse", values[1]!, "Analyse", values[2]!, values[3]!]),
+    base = "pro 100g essbarer Anteil", values = [52, 0.3, 11.6, 0.3], extras = [2.1, 0.1] }) =>
+    [id, name, synonyms, category, density, base, values[0]!, "Analyse", values[1]!, "Analyse", values[2]!, values[3]!, ...extras]),
 ];
 const convert = (...foods: Row[]) => convertFoods(sheet(...foods), {}, []);
 const only = (food: Row) => convert(food).data.foods[0]!;
@@ -86,6 +87,34 @@ describe("values", () => {
     expect(convert(drink).skipped).toMatchObject([{ reason: "given per 100 ml without a density" }]);
     expect(() => convert({ base: "pro Stück" })).toThrow('Unknown reference amount "pro Stück"');
   });
+});
+
+describe("fibre and saturated fat", () => {
+  test("are read like the other values", () => {
+    expect(only({}).extras).toEqual({ fibre: 2.1, saturatedFat: 0.1 });
+    expect(only({ extras: ["Sp.", "<0.1"] }).extras).toEqual({ fibre: 0, saturatedFat: 0 });
+    expect(only({ base: "pro 100ml", density: 0.8, extras: [4, 2] }).extras).toEqual({ fibre: 5, saturatedFat: 2.5 });
+  });
+
+  test("may be unknown, which is not 0, and the food stays", () => {
+    expect(only({ extras: ["k.A.", null] }).extras).toEqual({ fibre: null, saturatedFat: null });
+  });
+});
+
+test.each([
+  ["Früchte/Früchte frisch", "Apfel, roh", true],
+  ["Früchte/Früchte gekocht (inkl. Konserven)", "Apfelmus", true],
+  ["Gemüse/Gemüse gekocht (inkl. Konserven)", "Aubergine, gedämpft", true],
+  ["Gemüse/Gemüse tiefgekühlt", "Erbse, grün, tiefgekühlt", true],
+  ["Gemüse/Pilze", "Champignon, roh", true],
+  ["Gemüse/Gemüse getrocknet", "Tomate, getrocknet", false],
+  ["Gemüse/Kräuter", "Rosmarin, getrocknet", false],
+  ["Früchte/Früchte getrocknet", "Banane, gedörrt", false],
+  ["Früchte/Fruchtsäfte;Alkoholfreie Getränke/Frucht- und Gemüsesäfte", "Apfelsaft", false],
+  ["Alkoholfreie Getränke/Frucht- und Gemüsesäfte;Gemüse/Gemüsesäfte", "Karottensaft", false],
+  ["Getreideprodukte, Hülsenfrüchte und Kartoffeln/Kartoffeln und andere stärkereiche Knollen", "Kartoffel, roh", false],
+])("in the category %s, %s counts as vegetables and fruit: %s", (category, name, isProduce) => {
+  expect(only({ category, name }).isProduce ?? false).toBe(isProduce);
 });
 
 test("a weight of our own replaces the density of the source", () => {
@@ -250,7 +279,7 @@ describe("foods of our own", () => {
     const [, spice] = add({ spices: [dill] });
     expect(spice).toMatchObject({
       id: -1, name: "Dill", sourceName: null, section: "gewuerze_oel", tracking: "simple",
-      per100g: { kcal: 0, protein: 0, fat: 0, carbs: 0 },
+      per100g: { kcal: 0, protein: 0, fat: 0, carbs: 0 }, extras: { fibre: 0, saturatedFat: 0 },
       terms: { dill: "same", dillspitzen: "same", "dill getrocknet": "same", "dill gemahlen": "same" },
     });
   });
@@ -259,7 +288,7 @@ describe("foods of our own", () => {
     const variety = { id: -2, like: 1, source: "Dattel, getrocknet", name: "Medjool-Dattel" };
     const [date, medjool] = add({ varieties: [variety] }, [{ food: -2, source: "Medjool-Dattel", unit: "stueck", grams: 20 }]);
     expect(medjool).toMatchObject({
-      name: "Medjool-Dattel", section: "vorrat", tracking: "simple", per100g: date!.per100g, portions: [{ unit: "stueck", grams: 20 }],
+      name: "Medjool-Dattel", section: "vorrat", tracking: "simple", per100g: date!.per100g, extras: date!.extras, portions: [{ unit: "stueck", grams: 20 }],
     });
     expect(() => add({ varieties: [{ ...variety, source: "Feige" }] })).toThrow('Not in the source: 1 "Feige"');
   });
@@ -299,14 +328,26 @@ describe("the data that the app ships", () => {
     expect(data.foods.filter(({ id }) => id > 0)).toHaveLength(1216);
     expect(new Set(data.foods.map(({ name }) => name)).size).toBe(data.foods.length);
     expect(new Set(data.foods.map(({ id }) => id)).size).toBe(data.foods.length);
-    for (const { per100g, portions, name } of data.foods) {
+    for (const { per100g, extras, portions, name } of data.foods) {
       const { kcal, protein, fat, carbs } = per100g;
+      expect(extras.fibre ?? 0, name).toBeGreaterThanOrEqual(0);
+      expect(extras.fibre ?? 0, name).toBeLessThanOrEqual(100);
+      expect(extras.saturatedFat ?? 0, name).toBeLessThanOrEqual(fat + 0.2);
       expect(kcal, name).toBeLessThanOrEqual(900);
       expect(Math.min(kcal, protein, fat, carbs), name).toBeGreaterThanOrEqual(0);
       expect(protein + fat + carbs, name).toBeLessThanOrEqual(102);
       expect(new Set(portions.map(({ unit }) => unit)).size, name).toBe(portions.length);
       for (const { grams } of portions) expect(grams, name).toBeGreaterThan(0);
     }
+  });
+
+  test("knows fibre and saturated fat of almost everything, and what are vegetables and fruit", () => {
+    const without = (name: "fibre" | "saturatedFat") => data.foods.filter(({ extras }) => extras[name] === null).length;
+    expect(without("fibre")).toBeLessThan(5);
+    expect(without("saturatedFat")).toBeLessThan(5);
+    const produce = data.foods.filter(({ isProduce }) => isProduce).map(({ name }) => name);
+    expect(produce.length).toBeGreaterThan(180);
+    expect(produce).toEqual(expect.arrayContaining(["Zwiebel", "Spinat", "Apfel"]));
   });
 
   test("gives each word to one food at most", () => {

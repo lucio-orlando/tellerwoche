@@ -25,6 +25,7 @@ export function addOwnFoods(foods: SourceFood[], decisions: Decisions, own: OwnF
 
   const spices = own.spices.map(({ id, name }): SourceFood => ({
     id, name, synonyms: [], category: SPICE_CATEGORY, density: null, per100g: { kcal: 0, protein: 0, fat: 0, carbs: 0 },
+    extras: { fibre: 0, saturatedFat: 0 },
   }));
   const varieties = own.varieties.map(({ id, like, name }): SourceFood => ({
     ...foods.find((food) => food.id === like)!, id, name, synonyms: [],
