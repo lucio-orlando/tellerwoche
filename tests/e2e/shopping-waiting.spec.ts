@@ -7,7 +7,7 @@ import { member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
-import { itemNamed, monday, planShopping, startList, sunday, tick } from "./shopping";
+import { itemNamed, monday, NEW_LIST, planShopping, startList, sunday, tick } from "./shopping";
 import { alert, API, bookedOf, details, gets, line, openList, place, posts, saved, sheet } from "./shopping-page";
 import { foodNamed } from "./swiss-week";
 
@@ -479,7 +479,7 @@ test("what is counted in pieces is bought in whole ones", async ({ page }) => {
 });
 
 test("before a new list, a request without an answer is told, and does not stand in the way", async ({ page }) => {
-  await page.goto("/einkauf/check");
+  await page.goto(NEW_LIST);
   let isHanging = true;
   await page.route("**/einkauf/check**", posts(async (route) => {
     // Those that hang get neither an answer nor an error.
@@ -532,7 +532,7 @@ test("another last day whose answer does not come says so, on the list and in th
 });
 
 test("an amount that was cleared is asked for before the list is made", async ({ page }) => {
-  await page.goto("/einkauf/check");
+  await page.goto(NEW_LIST);
   const answer = (name: string) => page.getByRole("group", { name: "Kartoffel", exact: true }).getByRole("button", { name, exact: true });
   await answer(t.newList.enough).click();
   await answer(t.newList.some).click();

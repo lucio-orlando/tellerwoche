@@ -9,7 +9,7 @@ import { db } from "./db";
 import { signIn } from "./household";
 import { addNotch, goThrough } from "./in-sight";
 import { createKitchen } from "./recipes";
-import { correct, itemNamed, itemsOf, monday, planShopping, startList, sunday, tick, tickAll, write } from "./shopping";
+import { correct, itemNamed, itemsOf, monday, NEW_LIST, planShopping, startList, sunday, tick, tickAll, write } from "./shopping";
 import { alert, API, bookedOf, dayButton, dayButtons, details, gets, group, line, openList as openListOf, place, posts, saved as savedOf, sheet } from "./shopping-page";
 import { cookbook, foodNamed, planWeek } from "./swiss-week";
 import { lookThrough } from "./views";
@@ -52,6 +52,8 @@ async function openTwoWeeks(page: Page) {
 test("from the plan to a full bag", async ({ page }) => {
   await page.getByRole("link", { name: t.navigation.shopping }).click();
   await page.getByRole("link", { name: texts.first.action }).click();
+  await expect(page.getByRole("heading", { name: t.newList.title })).toBeVisible();
+  await page.goto(NEW_LIST);
   // One more tap is enough, without any answer.
   await page.getByRole("button", { name: t.newList.submit }).click();
   await expect(page).toHaveURL("/einkauf");
@@ -73,7 +75,7 @@ test("from the plan to a full bag", async ({ page }) => {
 });
 
 test("a food without an amount says how much the plan needs, in the quick check as well", async ({ page }) => {
-  await page.goto(`/einkauf/check?bis=${sunday}`);
+  await page.goto(NEW_LIST);
   const question = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Rahm (Durchschnitt)" }) });
   await expect(question).toContainText(/Gebraucht: \d+\sg/);
   await openList(page);
@@ -481,7 +483,7 @@ test.describe("on a wide screen", () => {
   });
 
   test("the button of a new list is in reach before all questions are read", async ({ page }) => {
-    await page.goto("/einkauf/check");
+    await page.goto(NEW_LIST);
     const button = page.getByRole("button", { name: t.newList.submit });
     await expect(page.getByRole("heading", { name: t.newList.questions })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(500);
@@ -510,7 +512,7 @@ test.describe("what stays in sight", () => {
     test(`does not hide an answer of the new list that the keyboard is on, on ${name}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       if (hasNotch) await addNotch(page);
-      await page.goto("/einkauf/check");
+      await page.goto(NEW_LIST);
       const answers = page.locator("main").getByRole("listitem").getByRole("button");
       await goThrough(page, answers.first(), page.getByRole("button", { name: t.newList.submit }));
     });
@@ -867,7 +869,7 @@ test.describe("before a new list", () => {
     page.getByRole("group", { name: food, exact: true }).getByRole("button", { name: answer, exact: true }).click();
 
   test("what is still there is asked, and does not go on it", async ({ page }) => {
-    await page.goto("/einkauf/check");
+    await page.goto(NEW_LIST);
     await say(page, "Lauch", t.newList.enough);
     await say(page, "Kartoffel", t.newList.some);
     await page.getByLabel(t.newList.howMuch).fill("100");
@@ -882,14 +884,14 @@ test.describe("before a new list", () => {
   });
 
   test("what is needed and what was there last can be compared", async ({ page }) => {
-    await page.goto("/einkauf/check");
+    await page.goto(NEW_LIST);
     const question = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Kartoffel", exact: true }) });
     await expect(question).toContainText(/Gebraucht: \d+\sStück \(\d+\sg\)/);
     await expect(question).toContainText(/Zuletzt ca\. \d+\sStück \(600\sg\)/);
   });
 
   test("an amount can be typed as in the stock", async ({ page }) => {
-    await page.goto("/einkauf/check");
+    await page.goto(NEW_LIST);
     await say(page, "Kartoffel", t.newList.some);
     for (const [typed, grams] of [["1.500", 1500], ["500 g", 500], ["1,5 kg", 1500]] as const) {
       await page.getByLabel(t.newList.howMuch).fill(typed);
@@ -900,7 +902,7 @@ test.describe("before a new list", () => {
   });
 
   test("an earlier last day asks less, and an answer stays", async ({ page }) => {
-    await page.goto("/einkauf/check");
+    await page.goto(NEW_LIST);
     await say(page, "Kürbis", t.newList.none);
     await expect(page.getByRole("group", { name: "Karotte" })).toBeAttached();
     await page.locator("label").filter({ has: page.getByRole("radio", { name: /Dienstag/ }) }).click();
@@ -912,7 +914,7 @@ test.describe("before a new list", () => {
   });
 
   test("an answer that could not be saved says so, and does not stand in the way", async ({ page }) => {
-    await page.goto("/einkauf/check");
+    await page.goto(NEW_LIST);
     await page.context().setOffline(true);
     await say(page, "Lauch", t.newList.enough);
     await expect(alert(page)).toHaveText(t.errors.unconfirmed);

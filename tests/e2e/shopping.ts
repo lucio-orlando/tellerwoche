@@ -11,6 +11,8 @@ import { cookbook, foodNamed, planWeek } from "./swiss-week";
 
 export const monday = addDays(mondayOf(todayInZurich()), 7);
 export const sunday = addDays(monday, 6);
+/** Where a new list begins. By itself, it only goes up to the Sunday of this week until Thursday, and nothing is planned there. */
+export const NEW_LIST = `/einkauf/check?bis=${sunday}`;
 
 /**
  * A planned week from next Monday on. At home are some rice, a little cheese, and potatoes and cream that

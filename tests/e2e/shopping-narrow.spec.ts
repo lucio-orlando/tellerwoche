@@ -4,7 +4,7 @@ import { messages } from "@/messages";
 import { signIn } from "./household";
 import { isInside, lookThrough, VIEWS } from "./views";
 import { createKitchen } from "./recipes";
-import { planShopping, startList, sunday, tick } from "./shopping";
+import { NEW_LIST, planShopping, startList, sunday, tick } from "./shopping";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH", actionTimeout: 10_000 });
@@ -48,7 +48,7 @@ for (const view of [...VIEWS, LARGE_AND_NARROW]) {
     };
 
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/einkauf/check");
+    await page.goto(NEW_LIST);
     await expect(page.getByRole("group", { name: "Lauch" })).toBeAttached();
     await picture("new-list");
     await isInside(page, "body");

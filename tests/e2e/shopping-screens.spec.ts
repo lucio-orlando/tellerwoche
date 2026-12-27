@@ -6,7 +6,7 @@ import { everywhere, type Visit } from "./everywhere";
 import { foodIn } from "./foods";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
-import { correct, monday, planShopping, startList, sunday, tick, tickAll } from "./shopping";
+import { correct, monday, NEW_LIST, planShopping, startList, sunday, tick, tickAll } from "./shopping";
 import { API, gets, posts } from "./shopping-page";
 
 test.describe.configure({ timeout: 400_000 });
@@ -122,8 +122,7 @@ test("so do the states without anything to buy, and the way to a new list", asyn
     await check("list-none-yet");
     await page.getByRole("link", { name: t.shopping.first.action }).click();
     await expect(page.getByRole("heading", { name: t.newList.title })).toBeVisible();
-    // Until Thursday, a new list would only go up to this Sunday, for which nothing is planned here.
-    await open(visit, `/einkauf/check?bis=${sunday}`);
+    await open(visit, NEW_LIST);
     await check("new-list");
     const say = (food: string, answer: string) => page.getByRole("group", { name: food, exact: true }).getByRole("button", { name: answer, exact: true }).click();
     await say(foodIn(t, "Apfel"), t.newList.enough);
