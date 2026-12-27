@@ -743,7 +743,15 @@ test("there is one part for every step, and a single bar for many of them", asyn
     await expect(parts).toHaveCount(shown);
     const [first, ...others] = await widths();
     for (const width of others) expect(Math.abs(width - first!)).toBeLessThanOrEqual(1);
-    if (shown > 1) continue;
+    // What is still to come is thinner, so that nobody needs the colour to tell.
+    const bars = shown > 1 ? parts : parts.locator("rect");
+    const heights = await bars.evaluateAll((all) => all.map((bar) => bar.getBoundingClientRect().height));
+    if (shown > 1) {
+      expect(heights.slice(0, 2)).toEqual([10, 10]);
+      expect(new Set(heights.slice(2))).toEqual(new Set([5]));
+      continue;
+    }
+    expect(heights).toEqual([5, 10]);
     // Two of twenty.
     const { width } = (await parts.boundingBox())!;
     const done = (await parts.locator("rect").last().boundingBox())!;
