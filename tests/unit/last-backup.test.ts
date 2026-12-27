@@ -41,7 +41,7 @@ test.skipIf(process.getuid?.() === 0)("nobody can tell if the folder or the file
   await chmod(closed, 0o700);
 });
 
-test.each<LastBackup>([{ state: "made", at: new Date("2026-12-26T02:00:05Z") }, { state: "none" }, { state: "unknown" }])(
+test.each<LastBackup>([{ state: "made", at: new Date("2026-12-26T02:00:05Z") }, { state: "none" }])(
   "the app learns from the backup service that the state is $state",
   async (last) => {
     const shared = await mkdtemp(join(folder, "shared-"));
@@ -52,6 +52,16 @@ test.each<LastBackup>([{ state: "made", at: new Date("2026-12-26T02:00:05Z") }, 
     expect(await readdir(shared)).toEqual(["last-backup"]);
   },
 );
+
+test("a backup service that cannot look any more leaves what was known, so that it gets old", async () => {
+  const shared = await mkdtemp(join(folder, "shared-"));
+  await shareLastBackup({ state: "unknown" }, shared);
+  expect(await readSharedLastBackup(shared)).toEqual({ state: "unknown" });
+  const last: LastBackup = { state: "made", at: new Date("2026-12-01T02:00:05Z") };
+  await shareLastBackup(last, shared);
+  await shareLastBackup({ state: "unknown" }, shared);
+  expect(await readSharedLastBackup(shared)).toEqual(last);
+});
 
 test("nobody can tell before the backup service has said anything, or if it is not readable", async () => {
   const shared = await mkdtemp(join(folder, "shared-"));

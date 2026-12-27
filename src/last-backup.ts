@@ -16,10 +16,14 @@ export async function readLastBackup(folder = process.env.BACKUP_DIR || "/backup
 const NOTE = "last-backup";
 const sharedFolder = () => process.env.BACKUP_STATUS_DIR || "/backup-status";
 
-/** Tells the app, which does not see the backups. compose.yaml shares a folder of its own for this note. */
+/**
+ * Tells the app, which does not see the backups. compose.yaml shares a folder of its own for this note. If nobody can
+ * tell any more, what was known before stays: it gets old by itself, and then the app warns.
+ */
 export async function shareLastBackup(last: LastBackup, folder = sharedFolder()): Promise<void> {
+  if (last.state === "unknown") return;
   const unfinished = join(folder, `.${NOTE}`);
-  await writeFile(unfinished, last.state === "made" ? last.at.toISOString() : last.state);
+  await writeFile(unfinished, last.state === "made" ? last.at.toISOString() : "none");
   await rename(unfinished, join(folder, NOTE));
 }
 
