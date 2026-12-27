@@ -65,7 +65,7 @@ function LineText({ line, factor }: { line: DishLine; factor: number }) {
   const written = amount ? partsOf(line, amount, i18n) : times === null ? splitAmount(line.text) : { amount: null, food: line.text };
   return (
     <span className="flex min-w-0 grow flex-wrap gap-x-3 group-has-checked:text-muted group-has-checked:line-through @max-[15rem]:hyphens-auto">
-      <strong className="min-w-[4.125rem] text-row leading-7 font-bold tabular-nums">{written.amount}</strong>{" "}
+      <strong lang={amount ? undefined : "de"} className="min-w-[4.125rem] text-row leading-7 font-bold tabular-nums">{written.amount}</strong>{" "}
       <span className="min-w-0 grow basis-28">
         <span lang="de" className="block text-row leading-7">{written.food}</span>
         {times !== null && (
