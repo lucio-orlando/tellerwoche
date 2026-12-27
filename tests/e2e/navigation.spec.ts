@@ -90,6 +90,24 @@ test("on a wide screen, the bar at the top stays in sight and covers nothing tha
   }
 });
 
+for (const { name, viewport } of SCREENS) {
+  test(`on ${name}, the page stays where it is while the keyboard goes through the navigation`, async ({ page }) => {
+    const t = messages.en;
+    await page.setViewportSize({ ...viewport, height: 500 });
+    await createHousehold();
+    await signIn({ page, t });
+    await expect(page).toHaveURL("/");
+    await page.goto("/einstellungen");
+    await page.evaluate(() => scrollTo(0, 300));
+    await tabs(page, t).first().focus();
+    for (const place of PLACES.slice(1)) {
+      await page.keyboard.press("Tab");
+      await expect(tabs(page, t).filter({ hasText: t.navigation[place[1]] })).toBeFocused();
+    }
+    expect(await page.evaluate(() => scrollY)).toBe(300);
+  });
+}
+
 const LARGE_AND_NARROW = { name: "a very small phone with text at 200 %", width: 320, height: 568, text: 200 };
 
 test("every word of the navigation stands whole on one line, in every language and on every phone", async ({ browser }) => {

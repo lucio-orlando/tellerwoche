@@ -44,7 +44,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
                   <TroubleNote />
                   <ScanNote />
                 </Notes>
-                <div className="wide:flex wide:h-19 wide:items-center">
+                {/* Always in sight, so the page does not have to move for what gets the focus in it. */}
+                <div className="**:scroll-my-[100dvh] wide:flex wide:h-19 wide:items-center">
                   <div className="hidden pr-8.5 wide:flex">
                     <Logo />
                   </div>
