@@ -1,22 +1,28 @@
 import { notFound } from "next/navigation";
-import { MICRO_USD } from "@/domain/ai-cost";
-import { fill, formatDate, formatNumber, plural } from "@/i18n/format";
-import type { Locale } from "@/i18n/locale";
+import { fill, formatDate, plural } from "@/i18n/format";
 import { getAiUsage } from "@/server/ai/usage";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
+import { getMissingTranslations, getRecipeLanguages } from "@/server/recipe-translations";
+import { getCatchUp } from "@/server/translation-queue";
 import { Meter } from "@/ui/meter";
 import { Section } from "@/ui/section";
 import { SettingsHeader } from "../settings-header";
+import { formatUsd } from "./format-usd";
+import { Translations } from "./translations";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.ai.title });
 
-/** Shows administrators whether AI is on and what it costs. The server's settings change both. */
+/** Shows administrators whether AI is on and what it costs, which only the server's settings change, and what it translates. */
 export default async function AiPage() {
   const ctx = await requireMember();
   if (ctx.role !== "admin") notFound();
-  const { t, locale } = await getI18n();
+  const i18n = await getI18n();
+  const { t, locale } = i18n;
   const { isOn, usedMicroUsd, limitMicroUsd, until, requestsPerDay } = await getAiUsage(ctx);
+  // Before the missing ones are counted, so that none is said to be missing which is just being finished.
+  const catchUp = getCatchUp(ctx);
+  const [languages, missing] = await Promise.all([getRecipeLanguages(ctx), getMissingTranslations(ctx)]);
   return (
     <>
       <SettingsHeader title={t.ai.title} text={t.ai.text} />
@@ -25,6 +31,16 @@ export default async function AiPage() {
           title={isOn ? t.ai.on : t.ai.off}
           text={isOn ? plural(t.ai.onText, requestsPerDay, locale) : t.ai.offText}
         />
+        {isOn && (
+          <Translations
+            languages={languages}
+            missing={missing}
+            catchUp={catchUp}
+            leftMicroUsd={limitMicroUsd - usedMicroUsd}
+            until={formatDate(until, locale)}
+            i18n={i18n}
+          />
+        )}
         <Section title={t.ai.cost}>
           <div className="grid gap-3">
             <p className="text-muted">
@@ -43,11 +59,3 @@ export default async function AiPage() {
     </>
   );
 }
-
-/** Rounded up to cents, so that a small amount never looks like nothing. */
-const formatUsd = (microUsd: number, locale: Locale) =>
-  formatNumber(Math.ceil(microUsd / (MICRO_USD / 100)) / 100, locale, {
-    style: "currency",
-    currency: "USD",
-    currencyDisplay: "code",
-  });
