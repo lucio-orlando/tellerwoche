@@ -70,7 +70,7 @@ const decoded = (text: string) =>
 export const secretsIn = (log: string): string[] =>
   log.split("\n").flatMap((line) => {
     // Where in the built code an error comes from could be any number.
-    const text = line.replace(/:\d+:\d+\)?$/, "");
+    const text = line.replace(/:\d+:\d+\)?( \{)?$/, "");
     const texts = [text, decoded(text)];
     const found = Object.keys(FORMS).filter((what) => texts.some((one) => FORMS[what]!.test(one)));
     // Errors of JSON.parse quote the first ten characters. With fewer, "correct " would be found in any sentence.

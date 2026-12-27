@@ -44,6 +44,11 @@ async function arrive(page: Page, login = admin) {
   await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
 }
 
+test("a code for signing in is found in the log, and a place in the built code is not taken for one", () => {
+  expect(secretsIn("Refused 130476")).toHaveLength(1);
+  for (const end of [")", ") {", ""]) expect(secretsIn(`    at async handle (/app/server.js:1:130476${end}`)).toEqual([]);
+});
+
 test("a login that fails leaves no email, password or token in the log", async ({ page }) => {
   const log = await whileRefusing("session", async () => {
     await signIn({ page, t });
