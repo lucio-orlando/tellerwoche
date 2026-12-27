@@ -106,7 +106,7 @@ open_backup() {
     trap 'rm -rf -- "$readable"' EXIT
     archive=$readable/archive
     age --decrypt --identity <(echo "$private_key") --output "$archive" "$1" ||
-      fail "The private key does not fit, or the backup is damaged."
+      fail "The backup could not be opened. The private key does not fit, the backup is damaged, or the disk is full. The reason is above."
   fi
   "$scripts/check-archive.sh" "$archive" || fail "This backup cannot be used."
 }
@@ -150,6 +150,8 @@ if mountpoint --quiet "$images"; then fail "The images are on a mount of their o
 if [[ $mode == ask ]]; then
   echo "This replaces everything in the app with $(basename "$file")."
   echo "Whatever was entered since then is lost, everyone has to sign in again, and open links stop working."
+  # What was pasted after the key, such as its line break, is no answer.
+  if [[ -t 0 ]]; then while read -r -t 0.1 _; do :; done; fi
   read -r -p 'Type "yes" to go on: ' answer || true
   [[ ${answer:-} == yes ]] || fail "Stopped."
 fi
@@ -178,6 +180,9 @@ newest=$(node --print 'Math.max(...JSON.parse(fs.readFileSync("drizzle/meta/_jou
 ((migration <= newest)) || fail "This backup is from a newer version of the app. Update the app first."
 # The backup may contain sessions and links that have been ended since.
 in_restored 'truncate session, login_challenge, access_token' || fail "Old sessions could not be ended."
+# Mails that waited then are old news. Backups from before version 0022 of the database have none.
+[[ $(in_restored "select to_regclass('mail') is null") == t ]] || in_restored 'truncate mail' ||
+  fail "Old mails could not be removed."
 
 # Both or none. If the connection breaks off, only `settle` can tell which.
 server <<'SQL' || true

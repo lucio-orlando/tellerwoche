@@ -80,8 +80,8 @@ else
 fi
 { date --utc --date="@$started" +%Y-%m-%dT%H:%M:%SZ >"$unfinished/last-success" && sync "$unfinished/last-success"; } ||
   fail "nothing more can be written to the backup folder."
-mv "$unfinished/archive" "$backup"
-mv "$unfinished/last-success" "$BACKUP_DIR/last-success"
+{ mv "$unfinished/archive" "$backup" && mv "$unfinished/last-success" "$BACKUP_DIR/last-success"; } ||
+  fail "the finished backup could not be put into place."
 
 # By name and not by file time, which copying changes. The newest ones stay however old they are:
 # after a long break, or with a wrong clock, a single new backup must not replace all others.

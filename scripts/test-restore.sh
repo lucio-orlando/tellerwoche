@@ -38,6 +38,18 @@ in_backups() { docker compose run --rm --no-deps -T backup "$@"; }
 restore() { docker compose run --rm -T "$@" <<<"$PRIVATE_KEY" 2>&1; }
 # The same with another data folder. `docker compose run --volume` cannot replace a named volume.
 restore_into() { docker compose --file compose.yaml --file "$work/$1.yaml" run --rm -T restore --yes "$2" <<<"$PRIVATE_KEY" 2>&1; }
+# The same at a terminal, where the line break that was copied along with the key arrives together with it.
+restore_at_terminal() {
+  : >"$work/terminal"
+  waits_for() {
+    for _ in $(seq 600); do
+      [[ $(<"$work/terminal") != *"$1"* ]] || return 0
+      sleep 0.2
+    done
+  }
+  { waits_for "Paste the private key" && printf '%s\n\n' "$PRIVATE_KEY" && waits_for 'Type "yes"' && echo yes; } |
+    docker compose run --rm -T --entrypoint script restore --quiet --return --command "scripts/restore.sh $1" /dev/null >"$work/terminal" 2>&1
+}
 backups() { find "$BACKUP_DIR" -name 'backup-*.tar.gz' -o -name 'backup-*.tar.gz.age' | wc -l | tr -d ' '; }
 newest_backup() { find "$BACKUP_DIR" -name 'backup-*.tar.gz*' -exec basename {} \; | sort | tail -1; }
 page() { docker compose exec -T app node -e 'fetch(`http://127.0.0.1:3000${process.argv[1]}`).then((r) => r.text()).then(console.log)' "$1"; }
@@ -105,7 +117,7 @@ mkdir -m 555 "$work/closed"
 docker compose build --quiet
 
 # The command from the README. Its output is all there is of the private key.
-new_key() { docker compose run --rm --no-deps -T backup age-keygen 2>/dev/null; }
+new_key() { docker run --rm --log-driver none --network none "$COMPOSE_PROJECT_NAME-app" age-keygen 2>/dev/null; }
 key_file=$(new_key)
 PRIVATE_KEY=$(tail -1 <<<"$key_file")
 BACKUP_PUBLIC_KEY=$(sed -n 's/^# public key: //p' <<<"$key_file")
@@ -132,7 +144,8 @@ sql "insert into household (id, name) values ('00000000-0000-4000-8000-000000000
   insert into login_challenge (token_hash, user_id, expires_at)
     values ('x', '00000000-0000-4000-8000-000000000002', now() + interval '1 day');
   insert into access_token (household_id, kind, token_hash, expires_at)
-    values ('00000000-0000-4000-8000-000000000001', 'invite', 'x', now() + interval '7 days');"
+    values ('00000000-0000-4000-8000-000000000001', 'invite', 'x', now() + interval '7 days');
+  insert into mail (user_id, kind, created_at, due_at) values ('00000000-0000-4000-8000-000000000002', 'login', now(), now());"
 docker compose run --rm --no-deps -T app sh -c 'mkdir -p "/data/images/a folder" && echo image > "/data/images/a folder/ä.txt"'
 
 step "The database user of the app is no superuser, and there is no other way in"
@@ -353,6 +366,14 @@ refuses "still running" restore restore --yes "$latest"
 until in_backups flock --nonblock /data true 2>/dev/null; do sleep 1; done
 refuses "newer version" restore -v "$work/drizzle:/app/drizzle:ro" restore --yes "$latest"
 
+step "A backup from before there were mails"
+docker compose exec -T db psql -U meal -d postgres -q -c 'create database crafted template meal'
+docker compose exec -T db psql -U meal -d crafted -q -c 'drop table mail'
+docker compose run --rm --no-deps -T -e PGDATABASE=crafted backup scripts/backup.sh
+docker compose exec -T db psql -U meal -d postgres -q -c 'drop database crafted'
+in_backups sh -c 'mv "$(ls /backups/backup-*.tar.gz.age | tail -1)" /backups/before-mails.tar.gz.age'
+output=$(restore restore --yes before-mails.tar.gz.age) || fail "a backup without mails cannot be restored: $output"
+
 step "Killed at any point, and nothing is mixed"
 # Each stand-in kills restore.sh, its parent, at one point.
 stand_in psql <<'SH'
@@ -448,9 +469,10 @@ rm -r "$work/stand-ins"
 
 step "Everything is lost, and comes back from the backup before the migration"
 docker compose down --volumes
-restore restore --yes "$before_migration"
-[[ $(sql 'select (select count(*) from session) + (select count(*) from login_challenge) + (select count(*) from access_token)') == 0 ]] ||
-  fail "a session or link came back"
+restore_at_terminal "$before_migration" || fail "at a terminal: $(<"$work/terminal")"
+[[ $(<"$work/terminal") != *AGE-SECRET-KEY-1[A-Z0-9]* ]] || fail "the private key is shown at a terminal"
+[[ $(sql 'select (select count(*) from session) + (select count(*) from login_challenge) + (select count(*) from access_token) + (select count(*) from mail)') == 0 ]] ||
+  fail "a session, a link or a mail came back"
 [[ $(migrations) == $((total - 1)) ]] || fail "the backup is not the one before the migration"
 docker compose up --detach --wait
 [[ $(migrations) == "$total" ]] || fail "the restored database was not migrated"
