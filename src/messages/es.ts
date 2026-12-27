@@ -407,7 +407,7 @@ export const es: Messages = {
       title: "Avisos por correo",
       on: "Activados",
       off: "Desactivados. En el README se explica cómo activarlos.",
-      failing: "No se pudo enviar el último. En el registro del servidor se indica por qué.",
+      failing: "No se pudo enviar un correo. En el registro del servidor se indica por qué.",
     },
   },
   ai: {

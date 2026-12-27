@@ -437,7 +437,7 @@ export const deCH = {
       title: "Warnungen per Mail",
       on: "Eingeschaltet",
       off: "Ausgeschaltet. Im README steht, wie du sie einschaltest.",
-      failing: "Die letzte konnte nicht verschickt werden. Im Protokoll auf dem Server steht, warum.",
+      failing: "Eine Mail konnte nicht verschickt werden. Im Protokoll auf dem Server steht, warum.",
     },
   },
   /** For administrators. */

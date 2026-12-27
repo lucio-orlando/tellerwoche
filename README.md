@@ -351,7 +351,7 @@ To see how well it works and what it costs, run `npm ci` and `npm run ai:try` in
 
 ## Alerts by email (optional)
 
-With a mail server in the settings, the app writes to people when something happens to their login, so that they do not have to look for it. Without one, they find it under Settings → Activity, except for one thing: that somebody has entered the right password but no valid code. After ten wrong codes, the app itself says so.
+With a mail server in the settings, the app writes to people when something happens to their login, so that they do not have to look for it. Without one, they find it under Settings → Activity, except for one thing: that somebody has entered the right password and then no code at all.
 
 | Who | About what |
 |---|---|
@@ -374,7 +374,7 @@ After changing `.env`, run `docker compose up -d`, and then try it:
 docker compose exec app node test-mail.mjs anna@example.ch
 ```
 
-If the mail server does not answer, the app tries again for two days. Administrators see under Settings whether alerts are on and whether the last one got through; `docker compose logs app` has the reason if it did not. The same thing causes at most ten mails a day for each person, and some things fewer.
+If the mail server does not answer, the app tries again for two days. Administrators see under Settings whether alerts are on and whether one could not be sent, until the next one gets through. `docker compose logs app` has the reason. The same thing causes at most ten mails a day for each person, and some things fewer.
 
 ## Updating
 

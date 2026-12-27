@@ -407,7 +407,7 @@ export const en: Messages = {
       title: "Alerts by email",
       on: "On",
       off: "Off. The README explains how to turn them on.",
-      failing: "The last one couldn’t be sent. The log on the server says why.",
+      failing: "An email couldn’t be sent. The log on the server says why.",
     },
   },
   ai: {
