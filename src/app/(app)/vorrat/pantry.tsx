@@ -14,12 +14,13 @@ import { rowId } from "./food-row";
 import { FoodSheet, type Opened } from "./food-sheet";
 import { Found } from "./found";
 import { rowsInSight } from "./in-sight";
-import { type Place, stateOfStock, stockText, withAnswers } from "./pantry-data";
+import { stockText, withAnswers } from "./pantry-data";
 import { PantryHeader } from "./pantry-header";
 import { ScanBar, ScanTop } from "./scan-link";
-import { type Folds, Shelves } from "./shelves";
+import { Shelves } from "./shelves";
 import { useStock } from "./stock-provider";
 import { useLatestStock } from "./use-pantry";
+import { useShelves } from "./use-shelves";
 
 type PantryProps = {
   /** Everything that anything is known about. */
@@ -34,9 +35,7 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
   const { t } = i18n;
   const { answers } = useStock();
   const foods = useMemo(() => withAnswers(read, readAt, answers), [read, readAt, answers]);
-  // Kept here, so that a search in between closes nothing. With nothing else to see, the unclear foods are open.
-  const [open, setOpen] = useState<Folds>(() => ({ unclear: foods.every((food) => ["unclear", "gone"].includes(stateOfStock(food))), gone: false }));
-  const [kept, setKept] = useState<ReadonlyMap<string, Place>>(new Map());
+  const { shelves, keep } = useShelves(foods);
   const field = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState("");
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -62,11 +61,6 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
     keepFocusOn(search ? () => field.current : () => findRow(saved.id));
     setTyped("");
   };
-  /** Before it changes, so that no row jumps under the finger. One that is only being added has no place yet. */
-  const keep = ({ id }: PantryFood) => {
-    const food = foods.find((food) => food.id === id);
-    if (food) setKept((before) => (before.has(id) ? before : new Map(before).set(id, stateOfStock(food))));
-  };
   // Then the first food comes first.
   const isEmpty = foods.length === 0 && !search;
   return (
@@ -90,14 +84,7 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
                   <Button onClick={() => field.current?.focus()}>{t.stock.emptyAction}</Button>
                 </EmptyState>
               ) : (
-                <Shelves
-                  foods={foods}
-                  kept={kept}
-                  open={open}
-                  onFold={(fold) => setOpen((before) => ({ ...before, ...fold }))}
-                  onOpen={openFood}
-                  onPress={keep}
-                />
+                <Shelves {...shelves} onOpen={openFood} onPress={keep} />
               )}
             </>
           )}

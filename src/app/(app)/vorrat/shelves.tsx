@@ -1,8 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
-import type { Section } from "@/domain/food";
+import { type ReactNode, useId } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { PantryFood } from "@/server/pantry";
@@ -10,16 +9,12 @@ import { List } from "@/ui/list";
 import { ListHeading } from "@/ui/list-heading";
 import { useSections } from "../sections";
 import { FoodRow } from "./food-row";
-import { arrange, type Group, type Place } from "./pantry-data";
-import { endOfFirst } from "./shelf-columns";
+import type { Arrangement, Group } from "./pantry-data";
+import type { Folds } from "./use-shelves";
 
-/** Which of the lists below the others are open. */
-export type Folds = { unclear: boolean; gone: boolean };
-
-type ShelvesProps = {
-  foods: PantryFood[];
-  /** Where those stay that somebody has changed since the page was opened. */
-  kept: ReadonlyMap<string, Place>;
+type ShelvesProps = Arrangement & {
+  /** Whether a section stands in the first of the two columns of a wide screen. */
+  isInFirst: (group: Group) => boolean;
   open: Folds;
   onFold: (fold: Partial<Folds>) => void;
   onOpen: (food: PantryFood) => void;
@@ -28,12 +23,9 @@ type ShelvesProps = {
 };
 
 /** What runs out, and then everything by section, in the order of the shop. What is gone, or what nobody can tell, can be folded away. */
-export function Shelves({ foods, kept, open, onFold, onOpen, onPress }: ShelvesProps) {
+export function Shelves({ low, groups, unclear, gone, isInFirst, open, onFold, onOpen, onPress }: ShelvesProps) {
   const { t } = useI18n();
   const sections = useSections();
-  const order = sections.map(({ section }) => section);
-  const { low, groups, unclear, gone } = arrange(foods, order, kept);
-  const isInFirst = useColumns(low.length, groups, order);
   const row = (food: PantryFood) => <FoodRow key={food.id} food={food} onOpen={() => onOpen(food)} onPress={() => onPress(food)} />;
   const shelfOf = ({ section, foods }: Group) => (
     <Shelf key={section} title={sections.find((one) => one.section === section)!.name}>
@@ -76,16 +68,6 @@ export function Shelves({ foods, kept, open, onFold, onOpen, onPress }: ShelvesP
 
 const COLUMNS = "grid grid-cols-[minmax(0,1fr)] items-start gap-x-[clamp(2rem,5vw,4rem)] gap-y-6 wide:grid-cols-2";
 const COLUMN = "grid grid-cols-[minmax(0,1fr)] gap-6 empty:hidden";
-
-/**
- * Which sections stand in the first of the two columns of a wide screen. That is settled once: if they were balanced
- * again with every change, a whole section could jump to the other side.
- */
-function useColumns(low: number, groups: Group[], order: Section[]): (group: Group) => boolean {
-  const [end, setEnd] = useState(() => endOfFirst(low, groups));
-  if (end === null && groups.length > 0) setEnd(endOfFirst(low, groups));
-  return ({ section }) => end !== null && order.indexOf(section) <= order.indexOf(end);
-}
 
 export function Shelf({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();

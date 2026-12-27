@@ -532,7 +532,7 @@ test.describe("what stays in sight", () => {
   }
 });
 
-test("on a wide screen, no department changes its column when a food is used up", async ({ page }) => {
+test("on a wide screen, no department changes its column when a food is used up, also after a search", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await fillPantry(kitchen.ctx, { Apfel: { is: "have" }, Karotte: { is: 300 }, Milch: { is: "have" }, Reis: { is: 500 }, Mehl: { is: 500 }, Zucker: { is: 500 } });
   await arrive(page);
@@ -548,6 +548,10 @@ test("on a wide screen, no department changes its column when a food is used up"
     await expect(sheet(page)).toHaveCount(0);
     expect(await columns()).toEqual(before);
   }
+  await search(page).fill("Zucker");
+  await expect(page.getByRole("region", { name: t.stock.found })).toBeVisible();
+  await page.getByRole("button", { name: t.actions.clearSearch }).click();
+  expect(await columns()).toEqual(before);
 });
 
 test("with large text, the hint in the search field is shorter and not cut off", async ({ page }) => {

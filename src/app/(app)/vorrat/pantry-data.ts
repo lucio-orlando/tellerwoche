@@ -38,7 +38,7 @@ export function stateOfStock(food: PantryFood): Place {
 }
 
 export type Group = { section: Section; foods: PantryFood[] };
-type Arrangement = { low: PantryFood[]; groups: Group[]; unclear: PantryFood[]; gone: PantryFood[] };
+export type Arrangement = { low: PantryFood[]; groups: Group[]; unclear: PantryFood[]; gone: PantryFood[] };
 
 /**
  * What runs out, what is there by section, and the rest, all in the order of the shop. `kept` names the place of foods
