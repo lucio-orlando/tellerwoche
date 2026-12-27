@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { parseBarcode } from "@/domain/barcode";
 import { useI18n } from "@/i18n/client";
 import { CameraPicture } from "./camera-picture";
@@ -18,6 +18,8 @@ type ScannerProps = {
   onShopLabel(): void;
   /** While something else lies over the camera, nobody means to scan. What is in view then does not count later. */
   isPaused?: boolean;
+  /** Whether the button that starts the camera is there, which is the first thing to do then. */
+  onOff?(isOff: boolean): void;
   /** Stands between the camera and the field for numbers. */
   children?: ReactNode;
 };
@@ -31,8 +33,11 @@ const VIBRATION_MS = 60;
 /**
  * Reads one package after the other with the camera, and takes typed numbers. What a code means is up to
  * the page around it, which also tells screen readers.
+ *
+ * On a phone, the camera reaches from edge to edge, beyond the padding of the page, and what is below lies over its lower
+ * edge. It has to be at the very top, where `CAMERA_ROOM` leaves a row for the way back and the name of the page.
  */
-export function Scanner({ onCode, onShopLabel, isPaused, children }: ScannerProps) {
+export function Scanner({ onCode, onShopLabel, isPaused, onOff, children }: ScannerProps) {
   const { t } = useI18n();
   const viewfinder = useRef<HTMLDivElement>(null);
   const lastId = useRef(0);
@@ -44,6 +49,10 @@ export function Scanner({ onCode, onShopLabel, isPaused, children }: ScannerProp
     navigator.vibrate?.(VIBRATION_MS);
     count(code, false);
   });
+
+  const isOff = state.name === "off";
+  const tellOff = useEffectEvent((isOff: boolean) => onOff?.(isOff));
+  useEffect(() => tellOff(isOff), [isOff]);
 
   function count(number: string, isTyped: boolean) {
     const barcode = parseBarcode(number);
@@ -71,13 +80,14 @@ export function Scanner({ onCode, onShopLabel, isPaused, children }: ScannerProp
   }
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+    <div>
       <div
         ref={viewfinder}
         role="group"
         aria-label={t.scanner.camera}
         tabIndex={-1}
-        className="relative isolate grid min-h-[min(17rem,42dvh)] overflow-hidden rounded-field bg-ground"
+        data-dark
+        className={`relative isolate grid ${HEIGHT} overflow-hidden bg-ground text-ink -outline-offset-4 ${EDGE_TO_EDGE} wide:rounded-[1.75rem]`}
       >
         {/* Always on the page and never hidden, as iPhones stop a video that nobody could see. */}
         <video ref={video} muted playsInline aria-hidden="true" className="absolute inset-0 -z-10 size-full object-cover" />
@@ -89,8 +99,17 @@ export function Scanner({ onCode, onShopLabel, isPaused, children }: ScannerProp
           )}
         </div>
       </div>
-      {children}
-      <NumberEntry onEnter={(number) => count(number, true)} added={counted.findLast(({ isTyped }) => isTyped)?.text} />
+      <div
+        className={`grid grid-cols-[minmax(0,1fr)] gap-5 bg-ground pt-6 max-wide:relative max-wide:-mt-7 max-wide:rounded-t-[1.75rem] max-wide:pr-safe-4 max-wide:pl-safe-4 ${EDGE_TO_EDGE}`}
+      >
+        {children}
+        <NumberEntry onEnter={(number) => count(number, true)} added={counted.findLast(({ isTyped }) => isTyped)?.text} />
+      </div>
     </div>
   );
 }
+
+/** Below it, there is room for the latest package. */
+const HEIGHT = "min-h-[clamp(min(14rem,40dvh),100dvh-26rem,27rem)]";
+/** The padding of `main` at the sides, taken back. */
+const EDGE_TO_EDGE = "max-wide:-mr-[max(1rem,env(safe-area-inset-right))] max-wide:-ml-[max(1rem,env(safe-area-inset-left))]";

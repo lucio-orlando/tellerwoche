@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/client";
 import { Button } from "@/ui/button";
 import { Plate } from "@/ui/plate";
+import { CAMERA_ROOM } from "./camera-room";
 import type { Problem } from "./problem";
 import type { ScannerState } from "./use-scanner";
 
@@ -41,7 +42,7 @@ type NoticeProps = { icon: ReactNode; title: string; text: string; children?: Re
 
 function Notice({ icon, title, text, children }: NoticeProps) {
   return (
-    <div className="grid content-center justify-items-center gap-2 bg-ground p-5 text-center">
+    <div className={`grid content-center justify-items-center gap-2 bg-ground text-center ${CAMERA_ROOM}`}>
       <div aria-hidden="true" className="mb-1 text-ink">
         {icon}
       </div>

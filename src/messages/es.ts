@@ -657,6 +657,7 @@ export const es: Messages = {
   },
   scan: {
     title: "Escanear",
+    done: "Listo",
     latest: "Último escaneo",
     list: "Escaneado",
     empty: "Lo que escaneas va a la despensa y aparece aquí.",

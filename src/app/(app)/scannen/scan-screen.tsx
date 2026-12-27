@@ -12,6 +12,7 @@ import { List } from "@/ui/list";
 import { ProductCredit } from "@/ui/product-credit";
 import { useStock } from "../vorrat/stock-provider";
 import { LinkSheet } from "./link-sheet";
+import { DoneBar, ScanHeader } from "./scan-header";
 import { ScanLine, lineId } from "./scan-line";
 import { useScans } from "./scan-provider";
 import { canPass, failureOf, openAmong, type ScanEntry } from "./scan-store";
@@ -29,6 +30,7 @@ export function ScanScreen() {
   // The package can be booked while its sheet is open, which then closes by itself.
   const assigned = entries.find(({ id, missing }) => id === assigning && missing) ?? null;
   const keepFocus = useKeptFocus(entries, assigned !== null);
+  const [isOff, setIsOff] = useState(true);
   const cameInAt = useRef(-MOVING_MS);
   useEffect(() => store.tidy(), [store]);
   const { boughtAt } = useStock();
@@ -52,46 +54,53 @@ export function ScanScreen() {
   const lost = entries.filter((entry) => canPass(failureOf(entry)?.error));
   const line = (entry: ScanEntry) => <ScanLine key={entry.id} entry={entry} onAssign={() => setAssigning(entry.id)} />;
   return (
-    <div onFocus={keepFocus} className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 wide:grid-cols-2 wide:gap-8">
-      <Scanner onCode={add} onShopLabel={store.addLabel} isPaused={assigned !== null}>
-        {latest && (
-          <section aria-labelledby="latest-scan" onClickCapture={ignoreMistaps}>
-            <h2 id="latest-scan" className="sr-only">
-              {t.scan.latest}
-            </h2>
-            <List>
-              <ScanLine key={latest.id} entry={latest} isLatest onAssign={() => setAssigning(latest.id)} />
-            </List>
-          </section>
-        )}
-      </Scanner>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6" onClickCapture={ignoreMistaps}>
-        {!latest && <p className="text-muted">{t.scan.empty}</p>}
-        {open.length > 0 && (
-          <section aria-labelledby="open-scans">
-            <ListHeading id="open-scans">{fill(t.scan.open, { count: openAmong(entries).length })}</ListHeading>
-            {lost.length > 1 && (
-              <div className="mb-3 grid">
-                <Button variant="secondary" onClick={() => lost.forEach(({ id }) => store.retry(id))}>
-                  {t.scan.retryAll}
-                </Button>
-              </div>
+    // Below a notice at the top of the page, the camera cannot begin at its edge.
+    <div onFocus={keepFocus} className="@container max-wide:first:-mt-[max(1.5rem,env(safe-area-inset-top))]">
+      <div className={PAGE}>
+        <ScanHeader isQuiet={isOff} />
+        <div className="grid grow grid-cols-[minmax(0,1fr)] content-start items-start gap-6 wide:grid-cols-2 wide:gap-12">
+          <Scanner onCode={add} onShopLabel={store.addLabel} isPaused={assigned !== null} onOff={setIsOff}>
+            {latest && (
+              <section aria-labelledby="latest-scan" onClickCapture={ignoreMistaps}>
+                <h2 id="latest-scan" className="sr-only">
+                  {t.scan.latest}
+                </h2>
+                <List>
+                  <ScanLine key={latest.id} entry={latest} isLatest onAssign={() => setAssigning(latest.id)} />
+                </List>
+              </section>
             )}
-            <List>{open.map(line)}</List>
-          </section>
-        )}
-        {done.length > 0 && (
-          <section aria-labelledby="scans">
-            <ListHeading id="scans">{t.scan.list}</ListHeading>
-            <List>{done.map(line)}</List>
-          </section>
-        )}
-        <div>
-          <Link href="/einstellungen/produkte" className="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4">
-            {t.products.title}
-          </Link>
-          <ProductCredit text={t.productSource.text} />
+          </Scanner>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6" onClickCapture={ignoreMistaps}>
+            {!latest && <p className="text-muted">{t.scan.empty}</p>}
+            {open.length > 0 && (
+              <section aria-labelledby="open-scans">
+                <ListHeading id="open-scans">{fill(t.scan.open, { count: openAmong(entries).length })}</ListHeading>
+                {lost.length > 1 && (
+                  <div className="mb-3 grid">
+                    <Button variant="secondary" onClick={() => lost.forEach(({ id }) => store.retry(id))}>
+                      {t.scan.retryAll}
+                    </Button>
+                  </div>
+                )}
+                <List>{open.map(line)}</List>
+              </section>
+            )}
+            {done.length > 0 && (
+              <section aria-labelledby="scans">
+                <ListHeading id="scans">{t.scan.list}</ListHeading>
+                <List>{done.map(line)}</List>
+              </section>
+            )}
+            <div>
+              <Link href="/einstellungen/produkte" className="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4">
+                {t.products.title}
+              </Link>
+              <ProductCredit text={t.productSource.text} />
+            </div>
+          </div>
         </div>
+        <DoneBar isQuiet={isOff} />
       </div>
       <LinkSheet entry={assigned} onClose={() => setAssigning(null)} />
       <div role="status" aria-atomic="false" className="sr-only">
@@ -102,6 +111,15 @@ export function ScanScreen() {
     </div>
   );
 }
+
+/**
+ * On a phone, the header lies on the camera. Where the bar stays in sight, the page is at least as high as the screen
+ * and has nothing below the bar, so it is always at the same place, and never hides what has the focus.
+ */
+const PAGE =
+  "max-wide:relative max-wide:**:scroll-mb-[calc(9.5rem+env(safe-area-inset-bottom)+var(--notes,0px))] wide:**:scroll-mb-[calc(1rem+var(--notes,0px))] " +
+  "max-wide:@min-[18rem]:screen-high:-mb-6 max-wide:@min-[18rem]:screen-high:flex max-wide:@min-[18rem]:screen-high:flex-col " +
+  "max-wide:@min-[18rem]:screen-high:min-h-[calc(100dvh-4rem-env(safe-area-inset-bottom)-var(--notes,0px))]";
 
 /** Lines move and their buttons go. Whoever uses a keyboard then stays at the same line. */
 function useKeptFocus(entries: readonly ScanEntry[], isSheetOpen: boolean) {

@@ -695,6 +695,7 @@ export const deCH = {
   /** Packages into the stock, one after the other. */
   scan: {
     title: "Scannen",
+    done: "Fertig",
     latest: "Zuletzt gescannt",
     list: "Gescannt",
     empty: "Was du scannst, kommt in den Vorrat und erscheint hier.",
