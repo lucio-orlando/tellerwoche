@@ -15,8 +15,13 @@ import type { WeekData } from "./week-data";
 export function WeekHeader({ week: { monday, today, title, range, shortRange, days }, ref }: { week: WeekData; ref: Ref<HTMLElement> }) {
   const { t } = useI18n();
   const isCurrent = days.some(({ date }) => date === today);
-  // "18.–24. Januar" always has room on a phone, two months or a long one do not, above all beside the way back.
+  // "18.–24. Januar" has room on a phone, on the smallest only without the way back. Two months or a long one do not.
   const isLong = range.length > (isCurrent ? 18 : 15);
+  const [whole, short] = isLong
+    ? ["@max-[28rem]:hidden week:max-[80rem]:hidden", "@min-[28rem]:hidden week:min-[80rem]:hidden"]
+    : isCurrent
+      ? ["@max-[20rem]:hidden", "@min-[20rem]:hidden week:hidden"]
+      : ["@max-[24rem]:hidden", "@min-[24rem]:hidden week:hidden"];
   return (
     <header
       ref={ref}
@@ -25,15 +30,15 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
       <nav aria-label={t.week.change} className="flex min-w-0 grow flex-wrap items-center @min-[20rem]:flex-nowrap week:flex-nowrap">
         <div className="flex min-w-0 items-center">
           <Step to={`/?woche=${addDays(monday, -7)}`} label={t.week.back} icon={ChevronLeft} />
-          <h1 className="min-w-0 text-row leading-tight font-bold @max-[20rem]:text-base">
-            <span className={isCurrent ? "sr-only" : "block text-sm font-medium tracking-normal"}>{title}</span>{" "}
-            <span className={isLong ? "@max-[28rem]:hidden week:max-[80rem]:hidden" : "@max-[20rem]:hidden"}>{range}</span>
-            <span className={isLong ? "@min-[28rem]:hidden week:min-[80rem]:hidden" : "@min-[20rem]:hidden week:hidden"}>{shortRange}</span>
+          <h1 className="min-w-0 text-row leading-tight font-bold @max-[24rem]:text-base">
+            <span className={isCurrent ? "sr-only" : "block text-sm font-medium tracking-normal @min-[20rem]:whitespace-nowrap"}>{title}</span>{" "}
+            <span className={whole}>{range}</span>
+            <span className={short}>{shortRange}</span>
           </h1>
           <Step to={`/?woche=${addDays(monday, 7)}`} label={t.week.forward} icon={ChevronRight} />
         </div>
         {!isCurrent && (
-          <Link href="/" className="grid min-h-11 shrink-0 place-items-center rounded-full px-2 text-base font-semibold hover:bg-quiet">
+          <Link href="/" className="grid min-h-11 shrink-0 place-items-center rounded-full px-2 text-base font-semibold hover:bg-quiet @max-[24rem]:px-1.5">
             {t.week.today}
           </Link>
         )}
