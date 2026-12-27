@@ -52,7 +52,7 @@ test.each([["Älplermagronen", "Ä"], ["ñoquis", "Ñ"], [" 3-Käse-Auflauf", "3
   },
 );
 
-test.each([[0, "0%"], [0.25, "25%"], [1, "100%"], [1.7, "100%"]])("a share of %s fills %s of a meter", (share, width) => {
+test.each([[0, "0%"], [0.25, "25%"], [1, "100%"], [1.7, "100%"], [-0.1, "0%"], [NaN, "0%"], [Infinity, "100%"]])("a share of %s fills %s of a meter", (share, width) => {
   const meter = render(<Meter share={share} />);
   expect([...meter.matchAll(/ width="([^"]*)"/g)].map(([, found]) => found)).toEqual(["100%", width]);
   expect(meter).not.toContain("style=");
