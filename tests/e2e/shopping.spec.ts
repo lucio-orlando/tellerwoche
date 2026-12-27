@@ -249,8 +249,8 @@ test.describe("the days", () => {
     await db`update shopping_list set start_date = ${todayInZurich()}`;
     await page.reload();
     const [thursday, wednesday] = [3, 2].map((days) => Number(addDays(monday, days).slice(-2)));
-    await expect(dayButton(page, "Donnerstag")).toHaveText(new RegExp(`^Do ${thursday}Donnerstag, ${thursday}\\. `));
-    await expect(line(page, "Lauch")).toHaveText(new RegExp(`^Lauch\\s*Mi ${wednesday}Mittwoch, ${wednesday}\\. `));
+    await expect(dayButton(page, "Donnerstag")).toHaveText(new RegExp(`^Do ${thursday}Donnerstag, ${thursday}\\.\\s`));
+    await expect(line(page, "Lauch")).toHaveText(new RegExp(`^Lauch\\s*Mi ${wednesday}Mittwoch, ${wednesday}\\.\\s`));
   });
 
   test("give way to the whole list once somebody else has ticked the last item of the chosen one", async ({ page }) => {
