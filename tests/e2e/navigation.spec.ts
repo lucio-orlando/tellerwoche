@@ -14,6 +14,7 @@ const SCREENS = [
   { name: "a narrow wide screen", viewport: { width: 900, height: 700 }, isWide: true },
   { name: "a wide screen", viewport: { width: 1280, height: 800 }, isWide: true },
 ];
+const LARGE_AND_NARROW = { name: "a very small phone with text at 200 %", width: 320, height: 568, text: 200 };
 /** What stands around a control that has the focus. */
 const RING = 5;
 const tabs = (page: Page, t: Messages) => page.getByRole("navigation", { name: t.navigation.label }).getByRole("link");
@@ -121,6 +122,33 @@ test("on a phone on its side, nothing that has the focus lies behind the navigat
   }
 });
 
+test("pages without the navigation keep no room for it, and show whatever has the focus", async ({ page }) => {
+  await lookThrough(page, LARGE_AND_NARROW);
+  const goThrough = async (path: string) => {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    // Half a rem for the ring.
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom), path).toBe("16px");
+    for (let step = 1; ; step++) {
+      await page.keyboard.press("Tab");
+      const focused = await page.evaluate(() => {
+        const { top, bottom, height } = document.activeElement!.getBoundingClientRect();
+        const isInSight = height > innerHeight ? top < innerHeight && bottom > 0 : top >= 0 && bottom <= innerHeight;
+        return { isInPage: document.activeElement !== document.body, what: document.activeElement!.outerHTML.slice(0, 90), isInSight };
+      });
+      if (!focused.isInPage) return expect(step, path).toBeGreaterThan(3);
+      expect(focused.isInSight, `${path}, ${step}: ${focused.what}`).toBe(true);
+    }
+  };
+  await goThrough("/setup");
+  const { ctx } = await createKitchen();
+  const recipe = await importRecipe(ctx, LEEK_PIE);
+  await goThrough("/login");
+  await signIn({ page, t: messages.en });
+  await expect(page).toHaveURL("/");
+  await goThrough(`/rezepte/${recipe}/kochen`);
+});
+
 for (const { name, viewport } of SCREENS) {
   test(`on ${name}, the page stays where it is while the keyboard goes through the navigation`, async ({ page }) => {
     const t = messages.en;
@@ -139,8 +167,6 @@ for (const { name, viewport } of SCREENS) {
     expect(await page.evaluate(() => scrollY)).toBe(300);
   });
 }
-
-const LARGE_AND_NARROW = { name: "a very small phone with text at 200 %", width: 320, height: 568, text: 200 };
 
 test("every word of the navigation stands whole on one line, in every language and on every phone", async ({ browser }) => {
   test.setTimeout(90_000);

@@ -38,7 +38,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               </div>
               {/* Along the bottom of a phone, 4 rem high, and at the top of wide screens, 4.75 rem high. What stays in sight
                   above or below it counts on that, see also `scroll-padding` in globals.css. */}
-              <header className="sticky bottom-0 z-10 order-last bg-ground pr-safe-0 pb-safe-0 pl-safe-0 wide:top-0 wide:bottom-auto wide:order-first wide:pt-safe-0 wide:pr-safe-7 wide:pb-0 wide:pl-safe-7">
+              <header data-navigation="" className="sticky bottom-0 z-10 order-last bg-ground pr-safe-0 pb-safe-0 pl-safe-0 wide:top-0 wide:bottom-auto wide:order-first wide:pt-safe-0 wide:pr-safe-7 wide:pb-0 wide:pl-safe-7">
                 <Notes>
                   <StockNote />
                   <TroubleNote />

@@ -182,7 +182,12 @@
      * What gets the focus is not hidden behind the navigation, at the bottom of a phone and at the top of a wide screen, or
      * behind the notes, and neither is its ring. What else stays in sight on a page is up to that, see `aboveActionBar`.
      */
-    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom) + var(--notes, 0px) + var(--form-bar, 0px));
+    scroll-padding-bottom: calc(0.5rem + env(safe-area-inset-bottom) + var(--navigation, 0px) + var(--notes, 0px) + var(--form-bar, 0px));
+
+    /* Not while cooking, and not before the login. */
+    &:has([data-navigation]) {
+      --navigation: 4rem;
+    }
 
     @variant wide {
       --edge-top: 1.625rem;
