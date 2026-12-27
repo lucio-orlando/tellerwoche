@@ -10,20 +10,20 @@ const LOOKS = {
     "bg-[light-dark(var(--ink),var(--ground))] text-[light-dark(var(--ground),var(--ink))] hover:ring-2 hover:ring-current forced-colors:border-2",
 };
 
+type Look = keyof typeof LOOKS;
+
+/** For links that look like an `IconButton`. Its icon has the size `size-5.5`. */
+export const iconButtonClass = (look: Look) => `grid size-11 shrink-0 place-items-center rounded-full ${LOOKS[look]}`;
+
 type IconButtonProps = Omit<ComponentProps<"button">, "className" | "children"> & {
   label: string;
   icon: LucideIcon;
-  look?: keyof typeof LOOKS;
+  look?: Look;
 };
 
 export function IconButton({ label, icon: Icon, look = "plain", ...button }: IconButtonProps) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      className={`grid size-11 shrink-0 place-items-center rounded-full ${LOOKS[look]}`}
-      {...button}
-    >
+    <button type="button" aria-label={label} className={iconButtonClass(look)} {...button}>
       <Icon className="size-5.5" aria-hidden="true" />
     </button>
   );
