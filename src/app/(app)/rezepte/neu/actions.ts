@@ -4,10 +4,11 @@ import { redirect } from "next/navigation";
 import { answer, type FormState, text } from "@/forms/form-state";
 import { wholeNumber } from "@/forms/typed-number";
 import type { ErrorCode } from "@/messages";
-import { currentMember } from "@/server/ctx";
+import { currentMember, type MemberCtx } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { type FailReason, importFromText, importFromUrl, type ImportResult, writeRecipe } from "@/server/import/import-recipe";
 import type { AiProblem } from "@/server/import/resolve-lines";
+import { translateSoon } from "@/server/translation-queue";
 import { aiFacts } from "../ai-facts";
 
 const LINK_ERRORS: Record<Exclude<FailReason, "ai_unavailable">, ErrorCode> = {
@@ -31,7 +32,7 @@ export async function importLinkAction(_previous: FormState, form: FormData): Pr
   const ctx = await currentMember();
   const values = { link: text(form, "link").trim() };
   if (!ctx) return { error: "signedOut", values };
-  return showRecipe(await attempt(() => importFromUrl(ctx, values.link, { newId: text(form, "newId") })), values, (failed, ai) =>
+  return showRecipe(ctx, await attempt(() => importFromUrl(ctx, values.link, { newId: text(form, "newId") })), values, (failed, ai) =>
     failed === "ai_unavailable" ? PAGE_NEEDS_AI[ai ?? "failed"] : LINK_ERRORS[failed],
   );
 }
@@ -42,7 +43,7 @@ export async function importTextAction(_previous: FormState, form: FormData): Pr
   const values = { text: text(form, "text") };
   if (!ctx) return { error: "signedOut", values };
   const more = { link: text(form, "link"), untitled: t.newRecipe.untitled, newId: text(form, "newId") };
-  return showRecipe(await attempt(() => importFromText(ctx, values.text, more)), values, (failed) =>
+  return showRecipe(ctx, await attempt(() => importFromText(ctx, values.text, more)), values, (failed) =>
     failed === "no_recipe" ? "textNoRecipe" : LINK_ERRORS[failed as "busy"],
   );
 }
@@ -63,7 +64,7 @@ export async function writeRecipeAction(_previous: FormState, form: FormData): P
     ingredientLines: values.ingredientLines.split("\n"),
     steps: values.steps.split("\n"),
   };
-  return showRecipe(await attempt(() => writeRecipe(ctx, recipe)), values, (failed) => LINK_ERRORS[failed as "busy"]);
+  return showRecipe(ctx, await attempt(() => writeRecipe(ctx, recipe)), values, (failed) => LINK_ERRORS[failed as "busy"]);
 }
 
 type Attempt = { result: ImportResult } | { problem: FormState };
@@ -79,6 +80,7 @@ async function attempt(work: () => Promise<ImportResult>): Promise<Attempt> {
 
 /** Opens the review of a new recipe, or says why there is none. */
 async function showRecipe(
+  ctx: MemberCtx,
   attempt: Attempt,
   values: Record<string, string>,
   errorOf: (failed: FailReason, ai?: AiProblem) => ErrorCode,
@@ -86,6 +88,7 @@ async function showRecipe(
   if ("problem" in attempt) return { ...attempt.problem, values };
   const { result } = attempt;
   if ("failed" in result) return { error: errorOf(result.failed, result.ai), facts: await aiFacts(), values };
+  translateSoon(ctx, result.recipeId, { isNew: true });
   const query = new URLSearchParams({ ...(result.ai && { ai: result.ai }), ...(result.isCut && { cut: "1" }) });
   redirect(`/rezepte/${result.recipeId}/pruefen${query.size > 0 ? `?${query}` : ""}`);
 }

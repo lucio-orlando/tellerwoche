@@ -7,6 +7,7 @@ import { answer, type FormState, text } from "@/forms/form-state";
 import { wholeNumber } from "@/forms/typed-number";
 import { currentMember, requireMember } from "@/server/ctx";
 import { archiveRecipe, restoreRecipe, saveRecipe } from "@/server/recipes";
+import { translateSoon } from "@/server/translation-queue";
 
 export async function saveRecipeAction(_previous: FormState, form: FormData): Promise<FormState> {
   const ctx = await currentMember();
@@ -19,8 +20,9 @@ export async function saveRecipeAction(_previous: FormState, form: FormData): Pr
     await saveRecipe(ctx, { ...recipe, id, version: Number(text(form, "version")) });
     return {};
   }, values);
-  if (!state.error) redirect(`/rezepte/${id}?done=recipeSaved`);
-  return afterConflict(state);
+  if (state.error) return afterConflict(state);
+  translateSoon(ctx, id);
+  redirect(`/rezepte/${id}?done=recipeSaved`);
 }
 
 export async function archiveAction(_previous: FormState, form: FormData): Promise<FormState> {

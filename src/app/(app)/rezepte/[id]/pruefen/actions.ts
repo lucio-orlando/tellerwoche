@@ -18,6 +18,7 @@ import { aiProblemOf } from "@/server/import/resolve-lines";
 import {
   getRecipe, type IngredientInput, type IngredientStatus, type IngredientView, removeIngredient, saveIngredient, saveRecipe,
 } from "@/server/recipes";
+import { translateSoon } from "@/server/translation-queue";
 import { aiFacts } from "../../ai-facts";
 import { type FoodOption, toOption } from "../../food-option";
 import { gramsText } from "../../line-text";
@@ -109,6 +110,7 @@ async function changeLine(ctx: MemberCtx, form: FormData, change: (line: Ingredi
       if (error instanceof UnusualWeightError) return askAboutWeight(error);
       throw error;
     }
+    translateSoon(ctx, recipeId);
     refresh();
     return {};
   });
@@ -134,6 +136,7 @@ export async function addIngredientAction(_previous: AddedState, form: FormData)
   return answer<AddedState>(async () => {
     const open = { quantity: null, unit: null, foodId: null, status: "unresolved" } as const;
     const id = await saveIngredient(ctx, text(form, "recipeId"), { ...values, ...open, newId: text(form, "newId") });
+    translateSoon(ctx, text(form, "recipeId"));
     refresh();
     return { id };
   }, values);
