@@ -1263,7 +1263,7 @@ export const en: Messages = {
     accept: "That’s right",
     change: "Change",
     food: "Food",
-    foodHint: "Type a few letters and choose from the list. Foods have German names, but common English words find them too.",
+    foodHint: "Type a few letters and choose from the list.",
     foodKcal: "{amount} kcal per 100 g",
     noFood: "Nothing matches. Try another word, or add a food of your own.",
     searchFailed: "The search isn’t working right now. Type again.",

@@ -131,7 +131,7 @@ export function ChooseStep({ head, when, people, viewerId, mealId, table, offers
                     <Offer
                       key={recipe.id}
                       title={recipe.title}
-                    titleLang={recipe.titleLang}
+                      titleLang={recipe.titleLang}
                       imageId={recipe.imageId}
                       text={recipeText(recipe, i18n)}
                       {...(recipe.servings ? { onChoose: () => onChoose(planRecipe(recipe, people)) } : { href: `/rezepte/${recipe.id}/pruefen` })}

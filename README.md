@@ -681,7 +681,8 @@ The foods come from the [Swiss Food Composition Database](https://naehrwertdaten
    - another word for a food that is there: `data/food-words.json`,
    - a spice, or a variety with the values of another food: `data/own-foods.json`, with the next free number below 0,
    - what one piece weighs: `data/portions.json`,
-   - words for it in English and Spanish: `data/translations.json`.
+   - words for it in English and Spanish: `data/translations.json`,
+   - its English and Spanish name: `data/food-names.json`. Every food needs one.
 2. Run `npm run foods:build -- data/source/swiss-foods-7.1.xlsx`. It writes `data/foods.json`, which is never changed by hand.
 3. Run `npx vitest run tests/unit/build-foods.test.ts`. It fails if a word could mean two foods, or if the file was not built again.
 4. Run `npm run db:prepare` to load the foods into your database.

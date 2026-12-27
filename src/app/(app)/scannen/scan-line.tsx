@@ -50,8 +50,8 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
   const details = entry.booked && detailsOf(entry, answers.get(entry.booked.food.id), i18n);
   const isOpenStill = openAmong([entry]).length > 0;
   const isFoldable = status === "booked" && !isLatest;
-  // Foods have German names in every language. In which one strangers or the household have named a product, nobody
-  // knows, and the hyphens of another one would be wrong.
+  // A food has a name in the language of the reader. In which one strangers or the household have named a product,
+  // nobody knows, and the hyphens of another one would be wrong.
   const isNameOfFood = entry.booked !== null && entry.booked.product.name === entry.booked.food.name;
   // Long names of strangers would fill the screen, and with large text the words would not fit.
   const size = isLatest && title.length <= 24 ? "text-lg @min-[15rem]:text-step" : "text-row";
