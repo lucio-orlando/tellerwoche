@@ -43,7 +43,7 @@ export function DayBand({ day, week, onToggle, isOpen, isRoomy, ref }: DayBandPr
       ref={ref}
       aria-labelledby={id}
       {...dayProps(date, week.today)}
-      className={`@container relative flex shrink-0 flex-col overflow-clip bg-day text-on-day transition-[flex-grow] duration-200 max-wide:scroll-mb-[calc(4rem+env(safe-area-inset-bottom))] forced-colors:border-t week:forced-colors:border-l ${isRoomy ? "grow" : ""} ${isToday ? "week:flex-2 min-[72rem]:flex-[2.4] min-[80rem]:flex-[2.8]" : "week:flex-1"}`}
+      className={`@container relative flex shrink-0 flex-col overflow-clip bg-day text-on-day transition-[flex-grow] duration-200 forced-colors:border-t week:forced-colors:border-l ${isRoomy ? "grow" : ""} ${isToday ? "week:flex-2 min-[72rem]:flex-[2.4] min-[80rem]:flex-[2.8]" : "week:flex-1"}`}
     >
       <div
         className={`relative flex pr-safe-5 pl-safe-5 week:min-h-0 week:grow-0 week:pt-5.5 week:pb-4.5 ${isOpen ? "min-h-11 items-center pt-2.5 pb-1" : `grow items-center gap-1 py-1.5 @max-[16rem]:flex-wrap ${isPast ? "min-h-11" : "min-h-14"}`} ${isToday ? "week:px-7" : "week:px-4"}`}
@@ -55,7 +55,7 @@ export function DayBand({ day, week, onToggle, isOpen, isRoomy, ref }: DayBandPr
               aria-expanded={isOpen}
               aria-describedby={isOpen || !main ? undefined : `${id}-line`}
               onClick={onToggle}
-              className="text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-5 focus-visible:after:outline-on-day week:hidden"
+              className="scroll-mb-(--around) text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-5 focus-visible:after:outline-on-day week:hidden"
             >
               {name}
             </button>
@@ -127,7 +127,7 @@ function FreeLine({ day, isToday }: { day: Day; isToday: boolean }) {
   const { t } = useI18n();
   const { label, button } = useAddMeal(day);
   return (
-    <button {...button} className="flex grow items-center justify-between gap-2 text-left font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-5 focus-visible:after:outline-on-day week:hidden">
+    <button {...button} className="flex grow items-center justify-between gap-2 scroll-mb-(--around) text-left font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-5 focus-visible:after:outline-on-day week:hidden">
       <span className="sr-only">{label}</span>
       <span aria-hidden="true" className="text-[1.1875rem] leading-[1.15]">
         {t.week.plan}

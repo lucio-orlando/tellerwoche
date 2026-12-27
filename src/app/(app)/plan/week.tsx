@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { isPlannable } from "@/domain/meal";
+import { belowHeader } from "@/ui/below-header";
 import { DayBand } from "./day-band";
 import { useOpenDay, useShownDay } from "./open-day";
 import { usePlanner } from "./planner";
@@ -91,12 +92,13 @@ const EDGE_TO_EDGE = [
 ].join(" ");
 
 /**
- * Whatever gets the focus comes out from behind the header above and the navigation below, with the ring that goes
- * around its whole band. On wide screens, `scroll-padding-top` adds the bar at the top.
+ * Whatever gets the focus comes out from behind the header, where that stays in sight. The ring of a day goes around its
+ * whole band, which is higher than its button, the more so on a high screen. `--around` is the room for that.
  */
 const IN_SIGHT = [
-  "max-week:[&_:is(a,button,summary)]:scroll-mt-[calc(6.25rem+env(safe-area-inset-top))]",
-  "max-wide:[&_:is(a,button,summary)]:scroll-mb-[calc(6rem+env(safe-area-inset-bottom)+var(--notes,0px))] wide:[&_:is(a,button,summary)]:scroll-mb-[calc(2rem+var(--notes,0px))]",
+  belowHeader,
+  "[--around:max(2.25rem,5dvh)] max-week:[--header:var(--around)]",
+  "max-week:@min-[20rem]:screen-high:[--header:calc(3.25rem+max(1rem,env(safe-area-inset-top))+var(--around))]",
 ].join(" ");
 
 /** Brings the open band into view if it is not. */
