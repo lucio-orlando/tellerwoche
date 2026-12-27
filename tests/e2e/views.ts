@@ -38,6 +38,8 @@ export async function lookThrough(page: Page, { width, height, text }: (typeof V
  * zooms out of a page that is too wide, and then that is as wide as the page.
  */
 export async function isInside(page: Page, scope: string) {
+  // A dialog may still be about to open.
+  await expect(page.locator(scope).first()).toBeAttached();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   expect(await cutOff(page, scope)).toEqual([]);
 }
