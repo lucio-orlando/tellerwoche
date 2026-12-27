@@ -1,6 +1,7 @@
 import { ShieldAlert } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import { useId } from "react";
 import type { FormAction } from "@/forms/form-state";
 import { PageOf } from "@/forms/page-of";
 import { fill, formatDate } from "@/i18n/format";
@@ -11,7 +12,6 @@ import { getI18n } from "@/server/i18n";
 import { getPasswordNotice } from "@/server/password-notice";
 import { getTwoFactor } from "@/server/two-factor";
 import { buttonClass } from "@/ui/button";
-import { Section } from "@/ui/section";
 import { DismissButton } from "./dismiss-button";
 import { dismissPasswordNoticeAction, dismissResetNoticeAction } from "./einstellungen/passwort/actions";
 import { dismissTwoFactorNoticeAction, postponeTwoFactorAction } from "./einstellungen/zwei-faktor/actions";
@@ -93,17 +93,27 @@ type NoticeProps = {
   dismissLabel: string;
 };
 
+/** The page below has the main button, so both here are quiet. */
 function Notice({ title, text, next, dismiss, dismissLabel }: NoticeProps) {
+  const id = useId();
   return (
-    <div className="mb-6 max-w-xl">
-      <Section title={title} text={text} icon={ShieldAlert}>
-        <div className="grid gap-3">
-          <Link href={next.href} className={buttonClass()}>
+    <section aria-labelledby={id} className="mb-6 flex flex-wrap gap-x-3 gap-y-2 border-b border-line pb-6">
+      <ShieldAlert className="mt-0.5 size-6 max-w-[7.5vw] shrink-0" aria-hidden="true" />
+      {/* With large text on a small phone, the words go below the icon and get its room. */}
+      <div className="flex min-w-0 grow basis-44 flex-wrap items-center justify-between gap-x-10 gap-y-4">
+        <div className="max-w-xl grow basis-72">
+          <h2 id={id} className="text-row max-[22rem]:[hyphenate-limit-chars:8_3_3]">
+            {title}
+          </h2>
+          <p className="mt-0.5 text-pretty text-muted">{text}</p>
+        </div>
+        <div className="flex max-w-full flex-wrap gap-2 *:max-w-full max-wide:grow max-wide:*:flex-auto">
+          <Link href={next.href} className={buttonClass("secondary")}>
             {next.label}
           </Link>
           <DismissButton action={dismiss} label={dismissLabel} />
         </div>
-      </Section>
-    </div>
+      </div>
+    </section>
   );
 }
