@@ -56,7 +56,7 @@ const isLargest = async (page: Page, name: string) => {
   expect(first!.size).toBeGreaterThan(1.1 * second!.size);
 };
 
-/** On its side, the screen has the buttons at its edges, and they never lie on what somebody reads. */
+/** On its side, a phone has the buttons at its edges, and they never lie on what somebody reads. */
 const areBeside = async (page: Page) => {
   const { x, width } = (await page.getByRole("main").boundingBox())!;
   const faces = await page.getByRole("navigation").locator(":is(button, a):visible > span").evaluateAll((all) =>
@@ -176,7 +176,7 @@ for (const view of VIEWS) {
       await expect(page).toHaveURL("/");
       const check = async (state: string, scope = "body") => {
         await isInside(page, scope);
-        if (scope === "body" && view.width > view.height) await areBeside(page);
+        if (scope === "body" && name.includes("phone-on-its-side")) await areBeside(page);
         if (!process.env.SCREENS) return;
         // After a jump to the end, there may be nothing to see yet.
         await page.waitForTimeout(200);

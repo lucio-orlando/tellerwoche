@@ -30,14 +30,29 @@ export function ServingsText({ dish, servings }: { dish: Dish; servings: number 
   );
 }
 
-/** Everything that goes into the dish, to tick off. `isWide` puts it into columns where there is room. */
-export function IngredientList({ dish, pot, isWide }: { dish: Dish; pot: Pot; isWide?: boolean }) {
+/** `size` is that of the letters, and `amount` the room for the longest usual one, so that the foods stand below each other. */
+const LOOKS = {
+  /** A list beside something else. */
+  row: { list: "", size: "text-row leading-7", amount: "min-w-[4.125rem]" },
+  /** The page of all ingredients, in columns where there is room. */
+  page: {
+    list: "gap-x-10 @min-[44rem]:columns-2 desk:gap-x-14",
+    size: "text-row leading-7 desk:text-[clamp(1.25rem,1.6vw,1.875rem)] desk:leading-[1.4]",
+    amount: "min-w-[4.125rem] desk:min-w-[3.6em]",
+  },
+  /** What is needed right now. */
+  now: { list: "font-bold", size: "text-row leading-7 desk:text-[clamp(1.375rem,1.75vw,2.125rem)] desk:leading-[1.25]", amount: "min-w-[4.125rem] desk:min-w-0 desk:empty:hidden" },
+};
+type Look = keyof typeof LOOKS;
+
+/** Everything that goes into the dish, to tick off, or only the given `lines` of it. */
+export function IngredientList({ dish, pot, lines = dish.lines, look = "row" }: { dish: Dish; pot: Pot; lines?: DishLine[]; look?: Look }) {
   const { t } = useI18n();
   if (dish.lines.length === 0) return <p className="text-muted">{t.recipe.noIngredients}</p>;
   const factor = pot.servings && dish.servings ? pot.servings / dish.servings : 1;
   return (
-    <ul className={isWide ? "gap-x-10 @min-[44rem]:columns-2" : undefined}>
-      {dish.lines.map((line) => (
+    <ul className={LOOKS[look].list}>
+      {lines.map((line) => (
         <li key={line.id} className="break-inside-avoid border-b border-line">
           <label className="group flex min-h-14 cursor-pointer items-start gap-[min(0.875rem,3.5vw)] py-3">
             <input
@@ -46,7 +61,7 @@ export function IngredientList({ dish, pot, isWide }: { dish: Dish; pot: Pot; is
               onChange={() => pot.onTick(line.id)}
               className={`mt-0.5 ${checkboxClass}`}
             />
-            <LineText line={line} factor={factor} />
+            <LineText line={line} factor={factor} look={look} />
           </label>
         </li>
       ))}
@@ -54,24 +69,52 @@ export function IngredientList({ dish, pot, isWide }: { dish: Dish; pot: Pot; is
   );
 }
 
+/** The ingredients that a step names first, and all others below them, as the app may have missed one. */
+export function StepIngredients({ dish, pot, step }: { dish: Dish; pot: Pot; step: Dish["steps"][number] }) {
+  const { t } = useI18n();
+  const needed = dish.lines.filter(({ id }) => step.needs.includes(id));
+  const others = dish.lines.filter(({ id }) => !step.needs.includes(id));
+  const groups = [
+    { title: t.cooking.forStep, lines: needed, look: "now" as const },
+    { title: needed.length > 0 ? t.cooking.otherIngredients : t.recipe.ingredients, lines: others, look: "row" as const },
+  ].filter(({ lines }) => lines.length > 0);
+  if (groups.length === 0) return <IngredientList dish={dish} pot={pot} />;
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
+      {groups.map(({ title, lines, look }, i) => (
+        <div key={title} role="group" aria-label={title} className="@container">
+          <p className={i === 0 ? "text-row leading-tight font-extrabold tracking-[-0.02em] desk:text-lg" : "font-semibold"}>{title}</p>
+          {i === groups.length - 1 && (
+            <div className="text-muted">
+              <ServingsText dish={dish} servings={pot.servings} />
+            </div>
+          )}
+          <IngredientList dish={dish} pot={pot} lines={lines} look={look} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The amount for these servings beside the food, or the wording of the recipe if there is no better one. The amounts
  * stand below each other. Where little room is left beside a long one, such as with large text, the food goes below it.
  */
-function LineText({ line, factor }: { line: DishLine; factor: number }) {
+function LineText({ line, factor, look }: { line: DishLine; factor: number; look: Look }) {
   const i18n = useI18n();
   const { t, locale } = i18n;
   const { amount, times } = amountFor(line, factor);
+  const { size, amount: room } = LOOKS[look];
   const written = amount ? partsOf(line, amount, i18n) : times === null ? splitAmount(line.text) : { amount: null, food: line.text };
   return (
     <span className="flex min-w-0 grow flex-wrap gap-x-3 group-has-checked:text-muted group-has-checked:line-through @max-[15rem]:hyphens-auto">
-      <strong lang={amount ? undefined : "de"} className="min-w-[4.125rem] text-row leading-7 font-bold tabular-nums">{written.amount}</strong>{" "}
+      <strong lang={amount ? undefined : "de"} className={`font-bold tabular-nums ${size} ${room}`}>{written.amount}</strong>{" "}
       <span className="min-w-0 grow basis-28">
-        <span lang="de" className="block text-row leading-7">{written.food}</span>
+        <span lang="de" className={`block ${size}`}>{written.food}</span>
         {times !== null && (
-          <span className="block font-semibold">{fill(t.cooking.times, { times: formatNumber(times, locale, { maximumFractionDigits: 2 }) })}</span>
+          <span className="block text-base font-semibold">{fill(t.cooking.times, { times: formatNumber(times, locale, { maximumFractionDigits: 2 }) })}</span>
         )}
-        {amount && (line.saysMore || !line.isAsWritten) && <span className="block text-sm text-muted">{fill(t.cooking.inRecipe, { line: line.text })}</span>}
+        {amount && (line.saysMore || !line.isAsWritten) && <span className="block text-sm font-normal text-muted">{fill(t.cooking.inRecipe, { line: line.text })}</span>}
       </span>
     </span>
   );

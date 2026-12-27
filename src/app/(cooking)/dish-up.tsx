@@ -49,8 +49,8 @@ export function DishUp({ meal, servings, recipeId, weights, onWeights, marking }
     );
   }
   return (
-    <div className="grid items-start gap-x-12 gap-y-7 @min-[44rem]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <div className="grid gap-5">
+    <div className="grid items-start gap-x-12 gap-y-7 @min-[44rem]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] desk:contents">
+      <div className="grid gap-5 desk:self-start">
         <WeightField label={t.cooking.weight} hint={t.cooking.weightHint} {...field("total")} />
         <WeightField label={t.cooking.pot} hint={t.cooking.potHint} {...field("pot")} />
         {/* Always there, so that screen readers notice what appears in it. */}
@@ -58,7 +58,7 @@ export function DishUp({ meal, servings, recipeId, weights, onWeights, marking }
           {grams !== null && weights.pot.trim() !== "" && fill(t.cooking.withoutPot, { weight: weightText(grams, i18n) })}
         </p>
       </div>
-      <div className="grid gap-6">
+      <div className="grid gap-6 desk:col-start-2 desk:row-span-3 desk:row-start-1 desk:self-start">
         {marking && <Messages marking={marking} />}
         {meal ? <MealPlates meal={meal} grams={grams} /> : <ServingPlate servings={servings} grams={grams} />}
       </div>
@@ -69,7 +69,7 @@ export function DishUp({ meal, servings, recipeId, weights, onWeights, marking }
 /** What became of marking the meal, or why somebody should think twice. */
 function Messages({ marking: { success, error, doubt, doubtId, messages } }: { marking: Marking }) {
   return (
-    <div ref={messages} className="grid gap-3 empty:hidden *:scroll-mt-4 portrait:*:scroll-mb-36">
+    <div ref={messages} className="grid gap-3 empty:hidden *:scroll-mt-4 not-side:*:scroll-mb-36">
       {success && <FormMessage tone="success">{success}</FormMessage>}
       {error && <FormMessage tone="error">{error}</FormMessage>}
       {doubt && <Hint id={doubtId}>{doubt}</Hint>}

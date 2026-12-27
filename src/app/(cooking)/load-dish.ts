@@ -3,6 +3,7 @@ import { dateOf, isStillToday, mondayOf, todayInZurich } from "@/domain/dates";
 import { isSameAmount, readLine } from "@/domain/ingredient-line";
 import type { MealStatus } from "@/domain/meal";
 import { mentionsAmounts } from "@/domain/step-amounts";
+import { linesOfStep } from "@/domain/step-lines";
 import { type PieceNames, pieceNames, saysMore } from "@/domain/wording";
 import type { I18n } from "@/i18n/client";
 import { formatDate } from "@/i18n/format";
@@ -24,14 +25,20 @@ export type DishLine = WrittenLine & {
   /** Whether the wording tells more than amount and food do. */
   saysMore: boolean;
 };
+export type DishStep = {
+  text: string;
+  /** Whether the text names amounts, which nobody converts. */
+  hasAmounts: boolean;
+  /** The IDs of the ingredients that it names, as far as the app can tell. */
+  needs: string[];
+};
 export type Dish = {
   recipeId: string;
   title: string;
   /** All amounts are for this many. Null if the recipe does not say. */
   servings: number | null;
   lines: DishLine[];
-  /** `hasAmounts` if the text names amounts, which nobody converts. */
-  steps: { text: string; hasAmounts: boolean }[];
+  steps: DishStep[];
 };
 export type MealToCook = {
   id: string;
@@ -59,10 +66,10 @@ export async function loadDish(ctx: MemberCtx, recipeId: string): Promise<Dish |
   if (!id.success) return null;
   try {
     const { title, servings, ingredients, steps } = await getRecipe(ctx, id.data);
+    const lines = ingredients.map(lineOf);
     return {
-      recipeId: id.data, title, servings,
-      lines: ingredients.map(lineOf),
-      steps: steps.map((text) => ({ text, hasAmounts: mentionsAmounts(text) })),
+      recipeId: id.data, title, servings, lines,
+      steps: steps.map((text) => ({ text, hasAmounts: mentionsAmounts(text), needs: [...linesOfStep(text, lines)] })),
     };
   } catch (error) {
     if (error instanceof NotFoundError) return null;

@@ -320,6 +320,15 @@
 /* A phone on its side is too low for anything that stays in sight. */
 @custom-variant screen-high (@media (min-height: 30rem));
 
+/* Enough height for what is not needed right now, such as the step before while cooking. */
+@custom-variant screen-tall (@media (min-height: 42rem));
+
+/* While cooking, room for what is around a step: a computer, or a tablet on its side. */
+@custom-variant desk (@media ((orientation: landscape) and (min-width: 56.25rem) and (min-height: 30rem)));
+
+/* While cooking, a screen on its side with less room than that, such as a phone. The outer parentheses are for `not-side`. */
+@custom-variant side (@media ((orientation: landscape) and (not ((min-width: 56.25rem) and (min-height: 30rem)))));
+
 /* Room for a header and a footer that stay in sight. It counts in letters, so it depends on their size too. */
 @custom-variant sheet-high {
   @container sheet (min-height: 28rem) {

@@ -1236,6 +1236,16 @@ export const deCH = {
     steps: "Zu einem Schritt springen",
     step: "Schritt {number} von {count}",
     allSteps: { one: "{count} Schritt", other: "{count} Schritte" },
+    /** Above the step before and the one after this one, which stand around it. */
+    before: "Davor",
+    after: "Danach",
+    /** Above the ingredients that a step names, and above all others. */
+    forStep: "Für diesen Schritt",
+    otherIngredients: "Weitere Zutaten",
+    /** Above all steps, beside the ingredients. */
+    preview: "So geht es",
+    /** Beside the buttons, and before the signs of two keys. */
+    orKeys: "oder Pfeiltasten",
     forServings: { one: "Für {count} Portion", other: "Für {count} Portionen" },
     inRecipe: "Im Rezept: {line}",
     times: "Nimm {times}-mal so viel, wie hier steht.",

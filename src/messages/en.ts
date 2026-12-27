@@ -1162,6 +1162,16 @@ export const en: Messages = {
     steps: "Jump to a step",
     step: "Step {number} of {count}",
     allSteps: { one: "{count} step", other: "{count} steps" },
+    /** Above the step before and the one after this one, which stand around it. */
+    before: "Before that",
+    after: "Up next",
+    /** Above the ingredients that a step names, and above all others. */
+    forStep: "For this step",
+    otherIngredients: "Other ingredients",
+    /** Above all steps, beside the ingredients. */
+    preview: "What to do",
+    /** Beside the buttons, and before the signs of two keys. */
+    orKeys: "or arrow keys",
     forServings: { one: "For {count} serving", other: "For {count} servings" },
     inRecipe: "In the recipe: {line}",
     times: "Use {times} times the amount written here.",

@@ -29,7 +29,7 @@ export function CookingHeader({ title, steps, place, date, onSteps, onIngredient
   const { t, locale } = i18n;
   const isAtStep = place !== 0 && place !== "end";
   return (
-    <header className="@container px-[min(1.25rem,6.25vw)] pt-[max(16px,env(safe-area-inset-top))] landscape:col-start-2 landscape:row-start-1 not-screen-high:landscape:pt-2 wide:px-8">
+    <header className="@container px-[min(1.25rem,6.25vw)] pt-[max(16px,env(safe-area-inset-top))] side:col-start-2 side:row-start-1 not-screen-high:landscape:pt-2 desk:px-(--desk-edge) desk:pt-(--desk-edge)">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-3.5 @max-[12rem]:justify-between @max-[12rem]:gap-y-[8px] not-screen-high:gap-y-1">
         <div className="flex min-w-0 grow basis-full items-center gap-3 @max-[12rem]:contents not-screen-high:@min-[32rem]:basis-0">
           <LeaveLink
@@ -38,15 +38,15 @@ export function CookingHeader({ title, steps, place, date, onSteps, onIngredient
           >
             <X className="size-6" aria-hidden="true" />
           </LeaveLink>
-          <h1 lang="de" className="min-w-0 grow text-base leading-[1.15] font-bold tracking-normal @max-[12rem]:order-1 @max-[12rem]:basis-full wide:screen-high:text-row">
+          <h1 lang="de" className="min-w-0 grow text-base leading-[1.15] font-bold tracking-normal @max-[12rem]:order-1 @max-[12rem]:basis-full desk:text-[1.375rem]">
             {title}
           </h1>
           {onIngredients && (
-            // Upright, the button is at the bottom. On a wide screen, the ingredients stand beside the step.
+            // Upright, the button is at the bottom. On a desk, the ingredients stand beside the step.
             <button
               type="button"
               onClick={onIngredients}
-              className="hidden min-h-12 shrink-0 items-center gap-2 rounded-full bg-quiet px-4 font-semibold hover:bg-line landscape:flex wide:screen-high:landscape:hidden forced-colors:border-2"
+              className="hidden min-h-12 shrink-0 items-center gap-2 rounded-full bg-quiet px-4 font-semibold hover:bg-line side:flex forced-colors:border-2"
             >
               <Carrot className="size-5" aria-hidden="true" />
               <span className="@max-[24rem]:sr-only">{t.recipe.ingredients}</span>

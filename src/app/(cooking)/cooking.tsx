@@ -12,11 +12,12 @@ import { Stepper } from "@/ui/stepper";
 import { lookAgainAction } from "./actions";
 import { CookingHeader } from "./cooking-header";
 import { DishUp } from "./dish-up";
-import { IngredientList, type Pot, ServingsText } from "./ingredients";
+import { IngredientList, type Pot, ServingsText, StepIngredients } from "./ingredients";
 import { LeavingProvider } from "./leave-link";
 import type { Dish, MealToCook } from "./load-dish";
 import { addressOf, MAX_SERVINGS, type Place, placeIn, turned } from "./place";
-import { Step } from "./step";
+import { Preview } from "./preview";
+import { Neighbour, Step } from "./step";
 import { StepList } from "./step-list";
 import { type Next, TurnButtons } from "./turn-buttons";
 import { useAddress } from "./use-address";
@@ -33,10 +34,15 @@ type CookingProps = {
   leaveTo: string;
 };
 
-/**
- * A recipe one step at a time, in letters that can be read from the other side of the kitchen. On its side, the
- * left and right edge of the screen turn the page, so that an elbow is enough.
- */
+/** On a phone on its side, the left and right edge of the screen turn the page, so that an elbow is enough. */
+const SIDE_GRID = "side:grid side:grid-cols-[auto_minmax(0,1fr)_auto] side:grid-rows-[auto_1fr]";
+/** On a desk, what the step needs has a column of its own, from the top of the screen to its bottom. */
+const DESK_WITH_ASIDE = "desk:grid desk:grid-cols-[minmax(0,1fr)_clamp(20rem,27vw,32rem)] desk:grid-rows-[auto_1fr_auto]";
+
+/** The weights below the title, and the plates beside both, so that as many of them as possible are in sight. */
+const DESK_PLATES = "desk:my-auto desk:grid desk:grow-0 desk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] desk:grid-rows-[auto_auto_1fr] desk:gap-x-16";
+
+/** A recipe one step at a time, in letters that can be read from the other side of the kitchen. */
 export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: CookingProps) {
   const { t } = useI18n();
   const steps = dish.steps.length;
@@ -64,6 +70,8 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
   const heading = useStartOfPage(place);
   const isAtEnd = place === "end";
   const step = isAtEnd || place === 0 ? undefined : place;
+  // Nothing is left to be prepared at the end, and without steps, nothing comes after the ingredients.
+  const hasAside = !isAtEnd && steps > 0;
   const goTo = (next: Place) => {
     setChosen(next);
     marking.forget();
@@ -92,7 +100,7 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
       <div {...(meal && dayProps(meal.date, meal.today))} className={meal ? "day-page" : NO_DAY}>
         <div
           {...swiping}
-          className="flex min-h-dvh touch-pan-y touch-pinch-zoom flex-col bg-ground landscape:grid landscape:grid-cols-[auto_minmax(0,1fr)_auto] landscape:grid-rows-[auto_1fr]"
+          className={`flex min-h-dvh touch-pan-y touch-pinch-zoom flex-col bg-ground [--desk-edge:clamp(1.25rem,min(3.2vw,5vh),4rem)] ${SIDE_GRID} ${hasAside ? DESK_WITH_ASIDE : ""}`}
         >
           <CookingHeader
             title={dish.title}
@@ -103,26 +111,27 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
             onIngredients={step ? () => setSheet("ingredients") : undefined}
           />
           {/* What gets the focus stays clear of the buttons at the bottom. */}
-          <main className="@container min-w-0 grow px-[min(1.25rem,6.25vw)] pt-1 pb-6 landscape:col-start-2 landscape:row-start-2 wide:px-8 portrait:[&_:is(input,a,button)]:scroll-mb-36">
-            <div className={step ? "grid items-start gap-10 wide:screen-high:landscape:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
-              {/* Read out when it changes, as the focus stays on the button. */}
-              <div aria-live="polite" className="@container">
-                <h2 ref={heading} tabIndex={-1} className={step ? "sr-only" : "mt-2 mb-3 text-[min(2.75rem,17.5cqi)] leading-[1.02] outline-none"}>
-                  {step ? fill(t.cooking.step, { number: step, count: steps }) : isAtEnd ? t.cooking.dishUp : t.recipe.ingredients}
-                </h2>
-                {step && <Step key={step} step={dish.steps[step - 1]!} isScaled={servings !== dish.servings} recipeServings={dish.servings} />}
-              </div>
-              {step && (
-                <aside aria-label={t.recipe.ingredients} className="hidden wide:screen-high:landscape:block">
-                  <div className="text-muted">
-                    <ServingsText dish={dish} servings={servings} />
-                  </div>
-                  <IngredientList dish={dish} pot={pot} />
-                </aside>
-              )}
+          <main className={`@container flex min-w-0 grow flex-col px-[min(1.25rem,6.25vw)] pt-1 pb-6 side:col-start-2 side:row-start-2 desk:justify-center desk:gap-[clamp(1rem,3vh,2.75rem)] desk:px-(--desk-edge) desk:py-3 not-side:[&_:is(input,a,button)]:scroll-mb-36 ${isAtEnd ? DESK_PLATES : ""}`}>
+            {step && step > 1 && (
+              <Neighbour label={t.cooking.before} text={dish.steps[step - 2]!.text} isStep className="hidden desk:screen-tall:block" />
+            )}
+            {/* Read out when it changes, as the focus stays on the button. */}
+            <div aria-live="polite" className="@container">
+              <h2 ref={heading} tabIndex={-1} className={step ? "sr-only" : "mt-2 mb-3 text-[min(2.75rem,17.5cqi)] leading-[1.02] outline-none desk:my-0 desk:text-[clamp(2.75rem,min(5vw,7.5vh),6rem)]"}>
+                {step ? fill(t.cooking.step, { number: step, count: steps }) : isAtEnd ? t.cooking.dishUp : t.recipe.ingredients}
+              </h2>
+              {step && <Step key={step} step={dish.steps[step - 1]!} isScaled={servings !== dish.servings} recipeServings={dish.servings} />}
             </div>
+            {step && (
+              <Neighbour
+                label={t.cooking.after}
+                text={dish.steps[step]?.text ?? t.cooking.dishUp}
+                isStep={step < steps}
+                className="mt-9 side:hidden desk:mt-0"
+              />
+            )}
             {place === 0 && (
-              <div className="grid max-w-5xl gap-3">
+              <div className="grid gap-3 not-desk:max-w-5xl desk:gap-5">
                 <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                   <div>
                     {meal && <When meal={meal} />}
@@ -141,17 +150,25 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
                   )}
                 </div>
                 <div className="@container">
-                  <IngredientList dish={dish} pot={pot} isWide />
+                  <IngredientList dish={dish} pot={pot} look="page" />
                 </div>
               </div>
             )}
             {isAtEnd && (
-              <div className="grid max-w-5xl gap-5">
+              <div className="grid max-w-5xl gap-5 desk:contents">
                 {meal && <When meal={meal} />}
                 <DishUp meal={meal} servings={servings} recipeId={dish.recipeId} weights={weights} onWeights={setWeights} marking={meal && marking} />
               </div>
             )}
           </main>
+          {hasAside && (
+            <aside
+              aria-label={step ? t.recipe.ingredients : t.cooking.preview}
+              className="sticky top-0 hidden h-dvh overflow-y-auto overscroll-contain bg-quiet px-[clamp(1.5rem,2.2vw,2.75rem)] py-(--desk-edge) forced-colors:border-l-2 desk:col-start-2 desk:row-span-3 desk:row-start-1 desk:block"
+            >
+              {step ? <StepIngredients dish={dish} pot={pot} step={dish.steps[step - 1]!} /> : <Preview steps={dish.steps} />}
+            </aside>
+          )}
           <TurnButtons
             onBack={place !== 0 ? () => turn(-1) : undefined}
             next={nextButton()}
@@ -173,14 +190,8 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
         )}
         {sheet === "ingredients" && (
           <>
-            <SheetHeader title={t.recipe.ingredients} above={meal?.when} day={meal}>
-              <div className={meal ? "-mt-3" : "-mt-3 text-muted"}>
-                <ServingsText dish={dish} servings={servings} />
-              </div>
-            </SheetHeader>
-            <SheetBody>
-              <IngredientList dish={dish} pot={pot} />
-            </SheetBody>
+            <SheetHeader title={t.recipe.ingredients} above={meal?.when} day={meal} />
+            <SheetBody>{step && <StepIngredients dish={dish} pot={pot} step={dish.steps[step - 1]!} />}</SheetBody>
           </>
         )}
       </Sheet>

@@ -1172,6 +1172,16 @@ export const es: Messages = {
     steps: "Ir a un paso",
     step: "Paso {number} de {count}",
     allSteps: { one: "{count} paso", other: "{count} pasos" },
+    /** Above the step before and the one after this one, which stand around it. */
+    before: "Antes",
+    after: "Después",
+    /** Above the ingredients that a step names, and above all others. */
+    forStep: "Para este paso",
+    otherIngredients: "Los demás ingredientes",
+    /** Above all steps, beside the ingredients. */
+    preview: "Así se hace",
+    /** Beside the buttons, and before the signs of two keys. */
+    orKeys: "o las flechas",
     forServings: { one: "Para {count} ración", other: "Para {count} raciones" },
     inRecipe: "En la receta: {line}",
     times: "Usa {times} veces la cantidad que pone aquí.",
