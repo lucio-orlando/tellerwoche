@@ -15,17 +15,25 @@ export type MenuItem = {
   onChoose: () => void;
 };
 
+type MenuProps = {
+  label: string;
+  items: MenuItem[];
+  /** What was chosen is on its way, and until then it does not open. The dots keep the focus. */
+  isPending?: boolean;
+};
+
 /**
  * Three dots, and behind them what is done seldom. In a sheet, the menu is a part of it, as a screen reader takes nothing
  * beside the sheet for its own, and Escape and the back button close only the menu. What is chosen happens once the dots
  * have the focus again, so that a question that it opens can give it back.
  */
-export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
+export function Menu({ label, items, isPending }: MenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [sheet, setSheet] = useState<HTMLElement | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const chosen = useRef<MenuItem>(null);
   const change = (opens: boolean) => {
+    if (isPending) return;
     setSheet(button.current?.closest<HTMLElement>("[role=dialog]") ?? null);
     setIsOpen(opens);
   };
@@ -34,6 +42,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
     <DropdownMenu.Root open={isOpen} onOpenChange={change}>
       <DropdownMenu.Trigger
         ref={button}
+        aria-disabled={isPending || undefined}
         // A finger that only scrolls begins with a press as well, so that alone does not open it.
         onPointerDown={(event) => event.preventDefault()}
         onClick={() => change(true)}
