@@ -42,14 +42,17 @@ export function Shelves({ foods, kept, open, onFold, onOpen, onPress }: ShelvesP
   );
   return (
     <div className="grid gap-6">
-      {low.length + groups.length === 0 && <p className="text-muted">{t.stock.nothingLeft}</p>}
-      <div className={`${COLUMNS} empty:hidden`}>
-        <div className={COLUMN}>
-          {low.length > 0 && <Shelf title={t.stock.low}>{low.map(row)}</Shelf>}
-          {groups.filter(isInFirst).map(shelfOf)}
+      {low.length + groups.length === 0 ? (
+        <p className="text-muted">{t.stock.nothingLeft}</p>
+      ) : (
+        <div className={COLUMNS}>
+          <div className={COLUMN}>
+            {low.length > 0 && <Shelf title={t.stock.low}>{low.map(row)}</Shelf>}
+            {groups.filter(isInFirst).map(shelfOf)}
+          </div>
+          <div className={COLUMN}>{groups.filter((group) => !isInFirst(group)).map(shelfOf)}</div>
         </div>
-        <div className={COLUMN}>{groups.filter((group) => !isInFirst(group)).map(shelfOf)}</div>
-      </div>
+      )}
       <div className={COLUMNS}>
         {unclear.length > 0 && (
           <Fold
