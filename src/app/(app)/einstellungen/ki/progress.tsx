@@ -14,16 +14,16 @@ const LOOK_AGAIN_MS = 2_000;
 export function Progress({ done, total }: { done: number; total: number }) {
   const { t } = useI18n();
   const router = useRouter();
-  const body = useRef<HTMLDivElement>(null);
+  const text = useRef<HTMLParagraphElement>(null);
   // The button that had the focus is gone now.
   useEffect(() => {
-    if (document.activeElement === document.body) body.current?.focus({ preventScroll: true });
+    if (document.activeElement === document.body) text.current?.focus({ preventScroll: true });
   }, []);
   // Without a connection or a session, an error or the login would take the place of the page.
   useWhileVisible(() => void isSignedIn().then((isIn) => isIn && router.refresh(), () => {}), LOOK_AGAIN_MS);
   return (
-    <div ref={body} tabIndex={-1} className="grid gap-3 outline-none">
-      <p className="text-muted">{fill(t.ai.translate.running, { done: String(done), total: String(total) })}</p>
+    <div className="grid gap-3">
+      <p ref={text} tabIndex={-1} className="text-muted outline-none">{fill(t.ai.translate.running, { done: String(done), total: String(total) })}</p>
       <Meter share={total > 0 ? done / total : 0} />
     </div>
   );
