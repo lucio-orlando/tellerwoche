@@ -62,7 +62,7 @@ export function Ended({ list }: { list: ListView }) {
     <div className="grid gap-3">
       <h2 className="text-lg">{fill(t.shopping.ended.title, { day: dayText(list.endDate, i18n) })}</h2>
       {list.uncovered.length > 0 ? <Meals title={t.shopping.ended.uncovered} meals={list.uncovered} /> : <p className="text-muted">{t.shopping.ended.text}</p>}
-      <div className="mt-1 grid gap-3">
+      <div className="mt-1 grid gap-3 wide:grid-cols-[repeat(2,auto)] wide:justify-start">
         <Link href="/einkauf/check" className={buttonClass()}>
           {t.shopping.newList}
         </Link>

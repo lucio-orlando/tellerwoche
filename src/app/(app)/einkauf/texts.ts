@@ -15,6 +15,9 @@ export function dayText(day: string, { locale }: I18n): string {
   return `${weekday(day, locale)}, ${date.replaceAll(" ", NO_BREAK)}`;
 }
 
+/** Such as "Sonntag", where nobody could mean another one. */
+export const weekdayText = (day: string, { locale }: I18n): string => weekday(day, locale);
+
 const weekday = (day: string, locale: I18n["locale"]) => formatDate(dateOf(day), locale, { weekday: "long" });
 
 export function amountText(grams: number, portions: readonly Portion[], i18n: I18n): string {

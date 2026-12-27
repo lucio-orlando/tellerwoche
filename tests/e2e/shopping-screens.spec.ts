@@ -57,7 +57,9 @@ test("the list looks right from the first item to the last", async ({ browser })
     await line(page, "Lauch").click();
     await expect(line(page, "Lauch")).toBeChecked();
     await check("list-ticked");
-    await page.getByRole("button", { name: t.shopping.add }).click();
+    // On wide screens, the field is in sight all the time.
+    const toField = page.getByRole("button", { name: t.shopping.note, exact: true });
+    await ((await toField.isVisible()) ? toField : page.getByRole("textbox", { name: t.shopping.add })).click();
     await page.keyboard.type("Pflaster");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Zahnpasta");

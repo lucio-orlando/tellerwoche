@@ -177,13 +177,16 @@ export const deCH = {
   shopping: {
     title: "Einkauf",
     until: "Bis {day}",
+    openUntil: { one: "{count} offen bis {day}", other: "{count} offen bis {day}" },
+    settledUntil: "Alles erledigt bis {day}",
     /** After the first days on a line, for screen readers. */
     moreDays: { one: "und {count} weiterer Tag", other: "und {count} weitere Tage" },
-    left: { one: "Noch {count}", other: "Noch {count}" },
-    allSettled: "Alles erledigt",
     own: "Selbst notiert",
-    settled: "Erledigt",
+    settled: "Schon im Korb",
     add: "Etwas dazuschreiben",
+    /** The button that leads there. */
+    note: "Eintrag",
+    scan: "Packungen scannen",
     addSubmit: "Hinzufügen",
     /** What a line is needed for. */
     occasion: "{title}, {day}",
@@ -280,7 +283,7 @@ export const deCH = {
     refusals: {
       gone: "Das steht nicht mehr auf der Liste.",
       not_needed: "Nicht eingetragen: Es gibt eine neue Liste. Ist dort noch etwas davon offen, hake es dort ab.",
-      list_closed: "Das ist noch abgehakt, auf der neuen Liste. Tipp es dort unter «Erledigt» an, dann ist es wieder offen.",
+      list_closed: "Das ist noch abgehakt, auf der neuen Liste. Tipp es dort unter «Schon im Korb» an, dann ist es wieder offen.",
       grams: "Diese Menge geht nicht. Schau nochmals auf die Liste.",
       from_plan: "Das kommt aus dem Plan und lässt sich nicht löschen.",
       already_settled: "Das ist schon mit einer anderen Menge abgehakt.",

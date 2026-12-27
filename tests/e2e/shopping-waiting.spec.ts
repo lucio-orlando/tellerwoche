@@ -416,15 +416,15 @@ test.describe("while the lines move, what lies above them takes its own taps:", 
     await expect(ticked(page)).toHaveCount(1);
   });
 
-  test("the plus", async ({ page }) => {
+  test("the button for something else", async ({ page }) => {
     await openList(page, kitchen.ctx);
     await line(page, "Kürbis").click();
     await page.evaluate(() => {
-      const plus = document.querySelector("main header button")!.getBoundingClientRect();
-      const behind = [...document.querySelectorAll("[data-line]")][1]!.getBoundingClientRect();
-      scrollBy(0, behind.top + behind.height / 2 - plus.top - plus.height / 2);
+      const button = [...document.querySelectorAll("main button")].at(-1)!.getBoundingClientRect();
+      const behind = [...document.querySelectorAll("[data-line]")].at(-3)!.getBoundingClientRect();
+      scrollBy(0, behind.top + behind.height / 2 - button.top - button.height / 2);
     });
-    await tapWhileMoving(page, page.locator("main header").getByRole("button", { name: texts.add }));
+    await tapWhileMoving(page, page.getByRole("button", { name: texts.note }));
     await expect(page.locator("main input:focus")).toBeVisible();
     await expect(ticked(page)).toHaveCount(1);
     await expect(sheet(page)).toHaveCount(0);

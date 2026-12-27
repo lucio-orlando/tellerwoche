@@ -1,13 +1,35 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { type FormEvent, type Ref, useImperativeHandle, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { filledPillClass } from "@/ui/pill";
 
 const MAX_LENGTH = 200;
 
-/** The next empty line. It keeps the focus and the keyboard, so that one thing after the other can be written down. */
-export function AddItem({ onAdd, ref }: { onAdd: (text: string) => void; ref: Ref<HTMLInputElement | null> }) {
+const LOOKS = {
+  /** The next empty line, at the end of what somebody has written down. */
+  line: {
+    form: "min-h-14 gap-3.5 px-4 -outline-offset-4 wide:px-5",
+    mark: <span aria-hidden="true" className="size-7 shrink-0 rounded-[0.5625rem] border-2 border-dashed border-outline" />,
+    // Between what stays in sight at the top and at the bottom.
+    input: "min-h-14 scroll-mt-36 scroll-mb-44 text-row",
+    submit: "",
+  },
+  /** Beside the list. It looks like the search. */
+  field: {
+    form: "min-h-13 rounded-full border-[1.5px] border-outline bg-quiet outline-offset-1",
+    mark: <Plus aria-hidden="true" className="ml-4 size-5.5 shrink-0 text-muted" />,
+    input: "min-h-11 px-2.5",
+    submit: "mr-0.5",
+  },
+};
+
+type AddItemProps = { look: keyof typeof LOOKS; onAdd: (text: string) => void; ref?: Ref<HTMLInputElement | null> };
+
+/** It keeps the focus and the keyboard, so that one thing after the other can be written down. */
+export function AddItem({ look, onAdd, ref }: AddItemProps) {
+  const { form, mark, input, submit: button } = LOOKS[look];
   const { t } = useI18n();
   const [text, setText] = useState("");
   const field = useRef<HTMLInputElement>(null);
@@ -23,8 +45,8 @@ export function AddItem({ onAdd, ref }: { onAdd: (text: string) => void; ref: Re
     requestAnimationFrame(() => field.current?.scrollIntoView({ block: "nearest" }));
   };
   return (
-    <form onSubmit={submit} className="flex min-h-16 items-center gap-2 px-4 outline-ink -outline-offset-4 has-[input:focus]:outline-3 wide:px-5">
-      <span aria-hidden="true" className="size-8 shrink-0 rounded-full border-2 border-dashed border-outline" />
+    <form onSubmit={submit} className={`flex items-center outline-ink has-[input:focus]:outline-3 ${form}`}>
+      {mark}
       <input
         ref={field}
         value={text}
@@ -34,10 +56,10 @@ export function AddItem({ onAdd, ref }: { onAdd: (text: string) => void; ref: Re
         maxLength={MAX_LENGTH}
         autoComplete="off"
         enterKeyHint="enter"
-        className="min-h-14 min-w-0 grow scroll-mt-32 scroll-mb-28 bg-transparent pl-1.5 text-row outline-none placeholder:text-muted"
+        className={`min-w-0 grow bg-transparent outline-none placeholder:text-muted ${input}`}
       />
       {text.trim() !== "" && (
-        <button type="submit" className={`${filledPillClass} shrink-0 px-4`}>
+        <button type="submit" className={`${filledPillClass} shrink-0 px-4 ${button}`}>
           {t.shopping.addSubmit}
         </button>
       )}

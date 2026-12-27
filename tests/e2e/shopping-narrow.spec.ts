@@ -61,7 +61,8 @@ for (const view of [...VIEWS, LARGE_AND_NARROW]) {
     await expect(page.getByRole("checkbox", { name: /^Lauch/ })).toBeAttached();
     await picture("list");
     await isInside(page, "body");
-    const header = await page.locator("main header").evaluate((element) => ({
+    // Below the title, which scrolls away.
+    const header = await page.locator("main header > *").last().evaluate((element) => ({
       isSticky: getComputedStyle(element).position === "sticky", height: element.getBoundingClientRect().height,
     }));
     if (header.isSticky) expect(header.height).toBeLessThan(view.height / 5);

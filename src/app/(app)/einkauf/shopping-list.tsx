@@ -1,5 +1,6 @@
 "use client";
 
+import { ShoppingBasket } from "lucide-react";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { todayInZurich } from "@/domain/dates";
 import { useI18n } from "@/i18n/client";
@@ -9,6 +10,7 @@ import { useStock } from "../vorrat/stock-provider";
 import { AddItem } from "./add-item";
 import { ItemSheet } from "./item-sheet";
 import { LineGroup } from "./line-group";
+import { ListBar, ListSide } from "./list-actions";
 import { coveredDays, daysOfRow, needsDate } from "./list-days";
 import { ListHeader } from "./list-header";
 import { ListOptions } from "./list-options";
@@ -60,38 +62,66 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
   const tags = { today, withDate: needsDate(coveredDays(list, placed.meals, today)) };
   const daysOf = (row: Row) => daysOfRow(row, placed.meals);
   const lines = { rowOf, daysOf, isLeaving, tags, onToggle: store.toggle, onOpen: ({ id }: Row) => store.open(id) };
+  const sections = layout.open.flatMap(({ key, ids }) => (key === "own" ? [] : [{ key, ids }]));
+  const own = layout.open.find(({ key }) => key === "own")?.ids ?? [];
+  const { settled } = layout;
   const earlyTaps = useEarlyTaps(isMoving, ({ id, isOnTick }) => {
     const row = rows.find((one) => one.id === id);
     if (row && isOnTick) store.toggle(row);
     else if (row) store.open(id);
   });
-  const isEverythingSettled = layout.open.length === 0;
-  const own = layout.open.find(({ key }) => key === "own");
 
+  const isAllDone = !hasEnded && layout.open.length === 0 && layout.settled.length > 0;
+  const scan = isAllDone ? "none" : hasEnded ? "quiet" : "main";
   return (
-    <div {...earlyTaps} className="@container isolate max-w-5xl">
-      <ListHeader list={list} rows={rows} onAdd={() => field.current?.focus()} />
-      <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 wide:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] ${isMoving ? "pointer-events-none" : ""}`}>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-          {hasEnded && <Ended list={list} />}
-          {!hasEnded && isEverythingSettled && (layout.settled.length > 0 ? <AllDone list={list} rows={rows} /> : <NothingMissing list={list} />)}
-          {layout.open.map(({ key, ids }) => key !== "own" && <LineGroup key={key} title={sectionNames.get(key) ?? t.sections[key]} ids={ids} {...lines} />)}
-          <LineGroup title={t.shopping.own} ids={own?.ids ?? []} {...lines}>
-            <li>
-              <AddItem ref={field} onAdd={store.add} />
-            </li>
-          </LineGroup>
-          {!hasEnded && <Uncovered list={list} />}
-        </div>
-        <div className="flex flex-col gap-6">
-          {layout.settled.length > 0 && <LineGroup title={t.shopping.settled} ids={layout.settled} {...lines} isSettled />}
-          {/* Beside the list, the end of a long column would be out of sight. */}
-          <div className="wide:-order-1">
-            <ListOptions list={list} mealDays={mealDays} hasEarlier={hasEarlier} />
+    <div {...earlyTaps} className="@container isolate">
+      {/* On a phone, the boxes for the columns are not there, so that the header stays in sight down to the end. */}
+      <div
+        className={`max-wide:contents wide:grid wide:grid-cols-[minmax(0,1fr)_clamp(15.5rem,26vw,21.875rem)] wide:grid-rows-[auto_1fr] wide:gap-x-[clamp(2.5rem,4.7vw,4rem)] ${isMoving ? "pointer-events-none" : ""}`}
+      >
+        <div className="max-wide:contents">
+          <ListHeader list={list} rows={rows} withDate={tags.withDate} />
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5.5 pt-3 wide:pt-3.5">
+            {hasEnded && <Ended list={list} />}
+            {isAllDone && <AllDone list={list} rows={rows} />}
+            {!hasEnded && layout.open.length === 0 && !isAllDone && <NothingMissing list={list} />}
+            <div className="*:mb-5.5 *:break-inside-avoid *:last:mb-0 wide:columns-[15rem_2] wide:gap-x-[clamp(1.75rem,3.5vw,3rem)]">
+              {sections.map(({ key, ids }) => <LineGroup key={key} title={sectionNames.get(key) ?? t.sections[key]} ids={ids} {...lines} />)}
+              <div className={own.length === 0 ? "wide:hidden" : ""}>
+                <LineGroup title={t.shopping.own} ids={own} {...lines}>
+                  <li className="wide:hidden">
+                    <AddItem look="line" ref={field} onAdd={store.add} />
+                  </li>
+                </LineGroup>
+              </div>
+            </div>
+            {!hasEnded && <Uncovered list={list} />}
           </div>
         </div>
+        <div className="max-wide:contents wide:row-span-2">
+          <ListSide scan={scan} onAdd={store.add} />
+          {settled.length > 0 && (
+            <div className="mt-10 wide:mt-3">
+              <LineGroup title={<BasketTitle />} ids={settled} {...lines} isSettled />
+            </div>
+          )}
+        </div>
+        <div className="mt-10 wide:w-[calc(50%-1.5rem)] wide:min-w-60">
+          <ListOptions list={list} mealDays={mealDays} hasEarlier={hasEarlier} />
+        </div>
       </div>
+      <ListBar scan={scan} onNote={() => field.current!.focus()} />
       <ItemSheet row={rows.find(({ itemIds }) => opened !== null && itemIds.includes(opened)) ?? null} meals={list.meals} today={today} onClose={() => store.open(null)} />
     </div>
+  );
+}
+
+function BasketTitle() {
+  const { t } = useI18n();
+  return (
+    <span className="flex items-center gap-2">
+      <ShoppingBasket className="size-5" aria-hidden="true" />
+      {t.shopping.settled}
+    </span>
   );
 }

@@ -154,7 +154,7 @@ test("nothing moves while somebody taps, and it does as soon as the hand rests",
 
 test("own things are written down one after the other", async ({ page }) => {
   await openList(page);
-  await page.getByRole("button", { name: texts.add }).click();
+  await page.getByRole("button", { name: texts.note }).click();
   const field = page.getByRole("textbox", { name: texts.add });
   await expect(field).toBeFocused();
   for (const thing of ["Kerzen", "Pflaster", "Zahnpasta"]) {
@@ -187,6 +187,27 @@ test.describe("the days", () => {
     await expect(line(page, "Zwiebel")).toHaveAccessibleName(new RegExp(`^Zwiebel Montag.* Dienstag.* ${plural(texts.moreDays, 2, "de-CH")}$`));
     await expect(line(page, "Zwiebel")).toContainText("+2");
     await expect(line(page, "Kerzen")).toHaveAccessibleName("Kerzen");
+  });
+});
+
+test.describe("on a wide screen", () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+
+  test("adding, scanning and the basket stand beside the list, in reach also far down", async ({ page }) => {
+    await openList(page, ["Kerzen"]);
+    await tick(kitchen.ctx, "Kürbis");
+    await page.reload();
+    const field = page.getByRole("textbox", { name: texts.add });
+    const list = (await group(page, t.sections.gemuese_fruechte).boundingBox())!;
+    for (const beside of [field, page.getByRole("link", { name: texts.scan }), group(page, texts.settled)]) {
+      expect((await beside.boundingBox())!.x).toBeGreaterThan(list.x + list.width);
+    }
+    await page.mouse.wheel(0, 4000);
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await field.fill("Pflaster");
+    await page.keyboard.press("Enter");
+    await expect(line(page, "Pflaster")).toBeAttached();
+    await expect(field).toBeFocused();
   });
 });
 
