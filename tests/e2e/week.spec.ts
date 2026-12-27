@@ -362,6 +362,8 @@ test.describe("the bands of the days", () => {
     await open(page, `/?woche=${lastMonday}`);
     const add = page.getByRole("button", { name: fill(t.week.add, { day: "Montag" }) });
     await expect(toggleOf(page, lastMonday)).toHaveAttribute("aria-expanded", "false");
+    // There is nothing that could describe it.
+    await expect(toggleOf(page, lastMonday)).not.toHaveAttribute("aria-describedby");
     await expect(add).toHaveCount(0);
     await dayOf(page, lastMonday).tap();
     await add.click();

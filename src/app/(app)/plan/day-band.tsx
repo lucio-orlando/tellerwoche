@@ -53,7 +53,7 @@ export function DayBand({ day, week, onToggle, isOpen, isRoomy, ref }: DayBandPr
             <button
               type="button"
               aria-expanded={isOpen}
-              aria-describedby={isOpen ? undefined : `${id}-line`}
+              aria-describedby={isOpen || !main ? undefined : `${id}-line`}
               onClick={onToggle}
               className="text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-5 focus-visible:after:outline-on-day week:hidden"
             >
