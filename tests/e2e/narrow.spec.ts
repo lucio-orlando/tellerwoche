@@ -8,7 +8,7 @@ import { openMenu } from "./meal-page";
 import { createKitchen } from "./recipes";
 import { cookbook, planWeek } from "./swiss-week";
 import { isInside, lookThrough, VIEWS } from "./views";
-import { openDay } from "./week-page";
+import { dayOf, openDay } from "./week-page";
 
 test.describe.configure({ timeout: 90_000 });
 test.use({ locale: "de-CH" });
@@ -78,6 +78,8 @@ for (const view of VIEWS) {
     const undo = page.getByRole("button", { name: t.takeOver.undo });
     await expect(undo).toBeInViewport({ ratio: 1 });
     await expect(sheet).toHaveCount(0);
+    // Until the meals have come, there is nothing to open.
+    await expect(dayOf(page, addDays(monday, 7))).toContainText("Kürbissuppe");
     await openDay(page, addDays(monday, 7));
     await expect(page.locator("[data-week]").getByRole("button", { name: /Kürbissuppe/ })).toBeVisible();
     await isInside(page, "body");
