@@ -18,7 +18,7 @@ type MealRowProps = {
   week: WeekData;
   /** The one in large letters, and on a phone with its plate, which the day around it leaves room for. */
   isMain?: boolean;
-  /** Goes right below it. */
+  /** Goes right below it, and beside another meal than the main dish on a phone. */
   children?: ReactNode;
 };
 
@@ -29,21 +29,21 @@ export function MealRow({ meal, week, isMain, children }: MealRowProps) {
   const { open } = usePlanner();
   const eaters = eatersText(meal, week.people, i18n);
   const facts = factsOf(meal, meal.date < week.today, i18n);
-  const isToday = meal.date === week.today;
+  const mainTitle = `${MAIN_TITLE} ${meal.date === week.today ? TODAYS_TITLE : `week:font-bold ${COLUMN_TITLE}`}`;
   return (
-    <li className={`min-w-0 week:mb-4 week:pr-0 ${isMain ? "" : "max-week:mt-1 max-week:pr-(--beside-plate)"}`}>
+    <li className={`week:mb-4 ${isMain ? "" : `max-week:mt-1 max-week:pr-(--beside-plate) ${children ? BESIDE_EACH_OTHER : ""}`}`}>
       <button
         type="button"
         onClick={() => open({ meal })}
-        className={`block w-full rounded-tag text-left hover:[&_[lang]]:underline ${isMain ? "" : "min-h-11 py-0.5 week:min-h-0"}`}
+        className={`block w-full rounded-tag text-left hover:[&_[lang]]:underline ${isMain ? "" : "py-0.5 max-week:min-h-11"}`}
       >
-        <span className={`text-sm font-medium week:block ${isMain ? "sr-only week:not-sr-only" : "block"}`}>
+        <span className={`text-sm font-medium ${isMain ? "sr-only week:not-sr-only week:block" : "block"}`}>
           {t.slots[meal.slot]}
           {!isMain && <span className="week:hidden">{[eaters, ...facts].map((fact) => fact && <Fact key={fact} before=", " fact={fact} />)}</span>}
         </span>
         <span
           lang="de"
-          className={`block hyphens-auto ${meal.status === "skipped" ? "line-through" : ""} ${isMain ? `${MAIN_TITLE} ${isToday ? TODAYS_TITLE : ""}` : "font-bold max-week:leading-tight max-week:@min-[16rem]:[hyphenate-limit-chars:14_5_5]"} ${isMain && isToday ? "" : "week:text-row week:leading-[1.1] week:font-bold week:tracking-[-0.01em]"}`}
+          className={`block hyphens-auto ${meal.status === "skipped" ? "line-through" : ""} ${isMain ? mainTitle : `${OTHER_TITLE} ${COLUMN_TITLE}`}`}
         >
           {meal.title}
         </span>
@@ -70,14 +70,17 @@ export function MealRow({ meal, week, isMain, children }: MealRowProps) {
   );
 }
 
-/** For another meal than the main dish. */
+/**
+ * For every other meal than the main dish, as one filled button is enough for a day. On a phone it is small and stands
+ * at the side, as a line of its own would push the last day out of view.
+ */
 export function CookLink({ meal }: { meal: Meal }) {
   const { t } = useI18n();
   return (
     <Link
       href={cookingOf(meal)}
       aria-label={fill(t.cooking.of, { title: meal.title })}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-tag font-bold underline-offset-4 hover:underline"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-tag font-bold underline-offset-4 hover:underline max-week:@min-[16rem]:min-w-11 max-week:@min-[16rem]:shrink-0 max-week:@min-[16rem]:flex-col max-week:@min-[16rem]:justify-center max-week:@min-[16rem]:gap-0 max-week:@min-[16rem]:text-tag"
     >
       <CookingPot className="size-5.5 shrink-0" aria-hidden="true" />
       {t.cooking.title}
@@ -91,6 +94,12 @@ const Fact = ({ before, fact }: { before: string; fact: string }) => <>{before}<
 /** As large as the longest usual word fits on the narrowest phone. */
 const MAIN_TITLE = "text-[min(var(--text-dish),11.5cqi)] leading-[0.98] font-extrabold tracking-[-0.022em] text-balance";
 const TODAYS_TITLE = "week:mt-1.5 week:text-[min(var(--text-xl),10.5cqi)]";
+const OTHER_TITLE = "font-bold max-week:leading-tight max-week:text-balance max-week:@min-[16rem]:[hyphenate-limit-chars:14_5_5]";
+/** Except for the main dish of today. */
+const COLUMN_TITLE = "week:text-row week:leading-[1.1] week:tracking-[-0.01em]";
+
+/** A meal and the way to cook it. */
+const BESIDE_EACH_OTHER = "max-week:@min-[16rem]:flex max-week:@min-[16rem]:items-center max-week:@min-[16rem]:gap-1 *:min-w-0";
 
 /** The way to its steps, for a main dish. */
 export function CookButton({ meal }: { meal: Meal }) {

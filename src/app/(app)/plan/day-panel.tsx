@@ -14,15 +14,15 @@ type DayPanelProps = { day: Day; week: WeekData };
 
 /**
  * All that a day has below its name. On a phone, what can be done stands beside the plate of the main dish, and in a
- * column below all meals.
+ * column below all meals, unless another of them is to be cooked as well.
  */
 export function DayPanel({ day, week }: DayPanelProps) {
   const { date, meals, totals } = day;
   const main = mainDishOf(meals);
   const isToday = date === week.today;
-  // The main dish, or if that needs no cooking the first that does. The others are cooked from their sheet.
-  const toCook = [...(main ? [main] : []), ...meals].find((meal) => isToCook(meal, week));
   const canAdd = isPlannable(date, week.today);
+  // Then two buttons say "Kochen", and it has to be clear which dish each of them is for.
+  const isOtherToCook = meals.some((meal) => meal !== main && isToCook(meal, week));
   return (
     <div className={`flex min-w-0 grow flex-col pt-1.5 pr-safe-5 pb-3.5 pl-safe-5 week:pt-0 week:pb-5 ${isToday ? "week:px-7" : "week:px-4"}`}>
       {main ? (
@@ -30,20 +30,22 @@ export function DayPanel({ day, week }: DayPanelProps) {
           <MealRow meal={main} week={week} isMain>
             {/* So that the list holds the plate, however few meals there are, but for its rim, which the totals clear. */}
             <span aria-hidden="true" className="float-right h-[calc(var(--plate-size)-2.75rem)] w-0 week:hidden" />
-            <div className="mt-3 mb-1.5 flex flex-wrap gap-2 pr-(--beside-plate) week:hidden">
-              {toCook === main && <CookButton meal={main} />}
+            <div className={`mt-3 mb-1.5 flex flex-wrap gap-2 pr-(--beside-plate) ${isOtherToCook ? "week:pr-0" : "week:hidden"}`}>
+              {isToCook(main, week) && <CookButton meal={main} />}
               {canAdd && <AddButton day={day} />}
             </div>
           </MealRow>
-          {meals.map((meal) => meal !== main && <MealRow key={meal.id} meal={meal} week={week}>{meal === toCook && <CookLink meal={meal} />}</MealRow>)}
+          {meals.map((meal) => meal !== main && <MealRow key={meal.id} meal={meal} week={week}>{isToCook(meal, week) && <CookLink meal={meal} />}</MealRow>)}
         </ul>
       ) : (
         canAdd && <div className="py-1 week:hidden"><AddButton day={day} /></div>
       )}
-      <div className="hidden flex-wrap items-center gap-2 week:flex">
-        {main && toCook === main && <CookButton meal={main} />}
-        {canAdd && <AddButton day={day} isSmall={!isToday} />}
-      </div>
+      {!isOtherToCook && (
+        <div className="hidden flex-wrap items-center gap-2 week:flex">
+          {main && isToCook(main, week) && <CookButton meal={main} />}
+          {canAdd && <AddButton day={day} isSmall={!isToday} />}
+        </div>
+      )}
       {totals.length > 0 && <DayTotals totals={totals} week={week} date={date} />}
       {main && hasPlate(main) && <ColumnPlate meal={main} isToday={isToday} />}
     </div>

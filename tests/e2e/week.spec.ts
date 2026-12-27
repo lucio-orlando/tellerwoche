@@ -259,6 +259,24 @@ test.describe("the bands of the days", () => {
     await expect(toggleOf(page, monday)).toHaveAttribute("aria-expanded", "true");
   });
 
+  test("every dish of today can be cooked with one tap, and only the main dish has the filled button", async ({ page }) => {
+    await cook("curry", [kitchen.anna], { date: today, slot: "mittagessen" });
+    await cook("magronen", [kitchen.anna], { date: today });
+    await open(page, "/");
+    const links = dayOf(page, today).getByRole("link", { name: /kochen/ });
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(links).toHaveCount(2);
+      const looks = await links.evaluateAll((all) => all.map((link) => [link.getAttribute("aria-label"), getComputedStyle(link).backgroundColor !== "rgba(0, 0, 0, 0)"]));
+      expect(Object.fromEntries(looks)).toEqual({
+        [fill(t.cooking.of, { title: "Älplermagronen mit Apfelmus" })]: true, [fill(t.cooking.of, { title: "Pouletcurry mit Kokosmilch" })]: false,
+      });
+    }
+    await links.filter({ visible: true }).and(page.getByRole("link", { name: /Pouletcurry/ })).click();
+    await expect(page).toHaveURL(/\/plan\/[\w-]+\/kochen/);
+    await expect(page.getByRole("heading", { name: /Pouletcurry/ }).first()).toBeVisible();
+  });
+
   test("a closed day still says what there is, and its keyboard focus stays when it opens", async ({ page }) => {
     await cook("curry", [kitchen.anna, kitchen.beat]);
     await cook("muesli", [kitchen.mia], { slot: "fruehstueck" });
