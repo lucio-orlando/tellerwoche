@@ -159,6 +159,7 @@ const meal = (page: Page, on: string, title: string) => day(page, on).getByRole(
 /** In whichever week is there. */
 const open = async (page: Page, name: string) => {
   const weekday = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"].indexOf(name);
+  if (weekday < 0) throw new Error(`No day of this week is called ${name}`);
   await openDay(page, addDays("2027-03-01", weekday));
 };
 const person = (page: Page, name: string) => sheet(page).getByRole("checkbox", { name });
