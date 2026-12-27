@@ -9,6 +9,7 @@ import { type Client, UNKNOWN_CLIENT } from "./client";
 import { sha256 } from "./hash";
 import { idInput } from "./ids";
 import { keysFor } from "./keys";
+import { lockUser } from "./locks";
 import { recordEvent } from "./security-events";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -83,8 +84,12 @@ export async function refreshSession(token: string, client: Client = UNKNOWN_CLI
     return { access: await signAccessToken(known.userId, sessionId) };
   }
   // The token is genuine, or `parseRefreshToken` would have refused it. So it is an older one.
-  await db.delete(session).where(eq(session.id, sessionId));
-  await recordEvent(db, "refresh_reused", { userId: known.userId, ...client });
+  await db.transaction(async (tx) => {
+    await lockUser(tx, known.userId);
+    // Of several requests at once, only one still finds it, and only that one tells of it.
+    const ended = await tx.delete(session).where(eq(session.id, sessionId)).returning({ id: session.id });
+    if (ended.length > 0) await recordEvent(tx, "refresh_reused", { userId: known.userId, ...client });
+  });
   return null;
 }
 
