@@ -12,8 +12,8 @@ type OpenGroupsProps = {
   open: Layout["open"];
   /** Which of the lines are in view. */
   inView: (ids: string[]) => string[];
-  /** Own items belong to no day, so they are not there while only one is in view. */
-  hasOwn: boolean;
+  /** Own items belong to no day. While only one is in view, they are hidden, but keep what somebody is typing. */
+  isOwnHidden: boolean;
   lines: LinesProps;
   field: Ref<HTMLInputElement | null>;
   onAdd: (text: string) => void;
@@ -22,18 +22,18 @@ type OpenGroupsProps = {
 };
 
 /** What is still missing: one department below the other on a phone, and in two columns on wide screens. */
-export function OpenGroups({ open, inView, hasOwn, lines, field, onAdd, children }: OpenGroupsProps) {
+export function OpenGroups({ open, inView, isOwnHidden, lines, field, onAdd, children }: OpenGroupsProps) {
   const { t } = useI18n();
   const sections = useSections();
   const names = new Map(sections.map(({ section, name }) => [section, name]));
   const { isOwnOnLeft, inColumns } = useColumns(open, sections.map(({ section }) => section));
   const own = open.find(({ key }) => key === "own")?.ids ?? [];
   const departments = open.filter(({ key }) => key !== "own").map(({ key, ids }) => ({ key, ids: inView(ids) })).filter(({ ids }) => ids.length > 0);
-  const { first, second } = inColumns(hasOwn ? [...departments, { key: "own", ids: own }] : departments);
+  const { first, second } = inColumns([...departments, { key: "own", ids: own }]);
 
   const groupOf = ({ key, ids }: Layout["open"][number]) =>
     key === "own" ? (
-      <div key={key} className={ids.length === 0 ? "wide:hidden" : ""}>
+      <div key={key} hidden={isOwnHidden} className={ids.length === 0 ? "wide:hidden" : ""}>
         <LineGroup title={t.shopping.own} ids={ids} {...lines}>
           <li className="wide:hidden">
             <AddItem look="line" ref={field} onAdd={onAdd} />
@@ -54,4 +54,5 @@ export function OpenGroups({ open, inView, hasOwn, lines, field, onAdd, children
   );
 }
 
-const COLUMN = "grid grid-cols-[minmax(0,1fr)] content-start gap-5.5 empty:hidden";
+/** Without anything to see in it, it leaves no gap. */
+const COLUMN = "grid grid-cols-[minmax(0,1fr)] content-start gap-5.5 not-has-[>:not([hidden])]:hidden";

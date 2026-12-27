@@ -95,7 +95,8 @@ function whereFocusGoes(next: Layout): (() => HTMLElement | null) | null {
   const peers = new Set(isSettled ? next.settled : next.open.flatMap(({ ids }) => ids));
   const own = focused.dataset.line!;
   if (peers.has(own)) return null;
-  const ids = [...document.querySelectorAll<HTMLElement>("[data-line]")].map(({ dataset }) => dataset.line!);
+  // Own items are hidden while only one day is in view.
+  const ids = [...document.querySelectorAll<HTMLElement>("[data-line]:not([hidden] *)")].map(({ dataset }) => dataset.line!);
   const at = ids.indexOf(own);
   const heir = [...ids.slice(at + 1), ...ids.slice(0, at).reverse()].find((id) => peers.has(id)) ?? (isSettled ? undefined : first);
   return () => (heir ? tickOf(heir) : (allDone() ?? tickOf(own)));

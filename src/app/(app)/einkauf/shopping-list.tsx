@@ -114,7 +114,7 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
             {hasEnded && <Ended list={list} />}
             {isAllDone && <AllDone list={list} rows={rows} />}
             {!hasEnded && layout.open.length === 0 && !isAllDone && <NothingMissing list={list} />}
-            <OpenGroups open={layout.open} inView={inView} hasOwn={day === null} lines={lines} field={field} onAdd={add}>
+            <OpenGroups open={layout.open} inView={inView} isOwnHidden={day !== null} lines={lines} field={field} onAdd={add}>
               {!hasEnded && day === null && <Uncovered list={list} />}
             </OpenGroups>
           </div>

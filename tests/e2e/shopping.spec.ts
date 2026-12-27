@@ -325,6 +325,40 @@ test.describe("the days", () => {
     await page.keyboard.press("Enter");
     await expect(line(page, "Kerzen")).toBeVisible();
   });
+
+  test("keep half a word that somebody has typed, out of reach until all are back", async ({ page }) => {
+    await openList(page, ["Kerzen"]);
+    const field = page.getByRole("textbox", { name: texts.add });
+    await field.click();
+    await page.keyboard.type("Zahnpas");
+    await dayButton(page, "Donnerstag").click();
+    await isOnlyThursday(page);
+    await expect(field).toHaveCount(0);
+    await expect(group(page, texts.own)).toHaveCount(0);
+    await dayButton(page, "Donnerstag").click();
+    await expect(field).toHaveValue("Zahnpas");
+
+    await dayButton(page, "Donnerstag").click();
+    await expect(field).toHaveCount(0);
+    await page.getByRole("button", { name: texts.note, exact: true }).click();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("Zahnpas");
+  });
+
+  test("keep the keyboard among their own lines, and no gap for what is hidden", async ({ page }) => {
+    await openList(page, ["Kerzen"]);
+    await dayButton(page, "Donnerstag").click();
+    await isOnlyThursday(page);
+    // The last one of the day, and below it only what belongs to none.
+    await line(page, "Olivenöl").focus();
+    await page.keyboard.press("Space");
+    await expect(group(page, texts.settled)).toBeVisible({ timeout: 12_000 });
+    await expect(line(page, "Lachs")).toBeFocused();
+    const above = (await group(page, t.sections.fleisch_fisch).boundingBox())!;
+    const basket = (await group(page, texts.settled).boundingBox())!;
+    // 2.5rem, as everywhere above the basket.
+    expect(Math.round(basket.y - above.y - above.height)).toBe(40);
+  });
 });
 
 test("half a word stays in the field when the first department appears", async ({ page }) => {
