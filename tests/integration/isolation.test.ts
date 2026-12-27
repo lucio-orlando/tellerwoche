@@ -574,6 +574,7 @@ const EXCEPTIONS = {
   "part of a change, for rows that its caller has found as own ones": [
     "access-tokens lockLinks", "access-tokens voidLinks", "dishes leftoversOf", "dishes planLeftover", "dishes takeBack",
     "list-calculation recalculate", "locks lockList", "locks lockPerson", "locks lockUser", "locks lockUsers",
+    "mail/queue administrators", "mail/queue queueMail",
     "meal-shares leaveRemoved", "meal-shares raiseVersions", "meal-shares sharesInServings",
     "meal-shares splitAutomatic", "meal-shares updateShares", "password-notice forgetPasswordNotice", "password-notice notePasswordKnown",
     "plan deleteLeftovers", "purchases bookPackage", "security-events recordEvent",
@@ -591,6 +592,8 @@ const EXCEPTIONS = {
     "rate-limit reserveAttempt", "rate-limit reserveSignIn", "rate-limit tryAttempt",
   ],
   "only for the command on the server": ["access-tokens createAdminResetLink"],
+  "runs by itself, and answers nobody, see mails.test.ts": ["mail/loop runMails", "mail/missing-backup alertAboutMissingBackup", "mail/outbox sendDueMails"],
+  "says whether mails get through, and nothing about any of them": ["mail/state mailState"],
 };
 
 // ---- Within the household

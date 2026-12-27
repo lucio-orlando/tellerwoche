@@ -1,6 +1,7 @@
 import type { ChildProcess } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { API_KEY } from "../claude-api";
+import { MAIL_PASSWORD } from "../mailbox";
 import { admin, AUTH_SECRET, AUTH_SECRET_PREVIOUS, member, NEW_PASSWORD, SETUP_TOKEN } from "./app";
 
 /** Everything that the servers of these tests have written so far. global-setup.ts says where it is, and looks into it at the end. */
@@ -21,10 +22,12 @@ export const HIDDEN_WEIGHT_FORM = /(?<![\w.-])317([.,]9|900)(?![\w-])/;
 
 /**
  * The settings that nobody may see, with what they are in these tests. The database is new in every run, and its
- * address goes without the parameters, as a page writes the "&" between them in another way.
+ * address goes without the parameters, as a page writes the "&" between them in another way. Of that of the mail
+ * server, only the password counts.
  */
 export const secretSettings = () => ({
   DATABASE_URL: process.env.DATABASE_URL!.split("?")[0]!, AUTH_SECRET, AUTH_SECRET_PREVIOUS, SETUP_TOKEN, ANTHROPIC_API_KEY: API_KEY,
+  SMTP_URL: MAIL_PASSWORD,
 });
 
 /** What the tests type in or start the server with. */

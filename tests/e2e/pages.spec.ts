@@ -40,7 +40,8 @@ function askedBy(file: string): string[] {
 const FILES = readdirSync("src/app", { recursive: true, encoding: "utf8" })
   .filter((file) => /(^|\/)page\.tsx$/.test(file));
 const PAGES = FILES.map((file) => ({
-  isPublic: file.startsWith("(public)/"),
+  // The page for connecting a phone looks like those for visitors, but is only for whoever has signed in.
+  isPublic: file.startsWith("(public)/") && !file.includes("/zweiter-schritt/"),
   path: `/${file}`.replaceAll(/\/\([^)]+\)/g, "").replace(/\/page\.tsx$/, "") || "/",
   asks: askedBy(file),
 }));

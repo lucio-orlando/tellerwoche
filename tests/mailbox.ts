@@ -3,6 +3,9 @@ import type { AddressInfo } from "node:net";
 
 export type Received = { from: string; to: string; headers: Record<string, string>; subject: string; text: string };
 
+/** What the app has to say to it. With a character that has to be written in another way in an address. */
+export const MAIL_PASSWORD = "secret#word";
+
 /** A mail server on this computer that keeps what it gets, so that no test ever sends a mail to anybody. */
 export async function openMailbox() {
   const mails: Received[] = [];
@@ -12,7 +15,7 @@ export async function openMailbox() {
   const { port } = server.address() as AddressInfo;
   return {
     port,
-    url: `smtp://sender:secret%23word@127.0.0.1:${port}`,
+    url: `smtp://sender:${encodeURIComponent(MAIL_PASSWORD)}@127.0.0.1:${port}`,
     mails,
     /** What it says to every further mail, such as "550 No". Empty means that it takes them again. */
     refuse: (answer: string) => void (state.refusal = answer),
@@ -33,7 +36,7 @@ function talk(socket: Socket, mails: Received[], state: { refusal: string }) {
     if (verb === "EHLO") return say("250-localhost\r\n250 AUTH PLAIN");
     if (verb === "AUTH") {
       const [, user, password] = Buffer.from(line.split(" ")[2] ?? "", "base64").toString().split("\0");
-      return say(user === "sender" && password === "secret#word" ? "235 Welcome" : "535 Wrong password");
+      return say(user === "sender" && password === MAIL_PASSWORD ? "235 Welcome" : "535 Wrong password");
     }
     if (verb === "MAIL") from = addressIn(line);
     if (verb === "RCPT") {

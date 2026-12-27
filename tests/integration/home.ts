@@ -180,7 +180,8 @@ export async function openHomes() {
     await rm(dataDir, { recursive: true });
   };
   try {
-    database = await startDatabase({ DATA_DIR: dataDir });
+    // With a mail server, so that a change also leaves its mails. Nothing here ever sends them.
+    database = await startDatabase({ DATA_DIR: dataDir, SMTP_URL: "smtp://127.0.0.1:9", MAIL_FROM: "essen@example.ch" });
     return { ...(await furnish()), close };
   } catch (error) {
     // Whatever goes wrong here as well, the first error is the one to see.

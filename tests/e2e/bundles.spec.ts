@@ -29,7 +29,7 @@ test("no setting of the server is in what browsers download, neither its name no
 });
 
 /** Whoever sees these learns nothing that helps them. */
-const HARMLESS = ["APP_URL", "TRUSTED_PROXIES", "AI_MODEL", "AI_MONTHLY_LIMIT_USD", "AI_DAILY_REQUESTS", "DATA_DIR"];
+const HARMLESS = ["APP_URL", "TRUSTED_PROXIES", "AI_MODEL", "AI_MONTHLY_LIMIT_USD", "AI_DAILY_REQUESTS", "DATA_DIR", "MAIL_FROM", "BACKUP_PUBLIC_KEY"];
 
 test("of every setting, somebody has said whether it is secret", () => {
   expect(
