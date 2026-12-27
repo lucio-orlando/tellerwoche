@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import type { I18n } from "@/i18n/client";
+import { iconButtonClass } from "@/ui/icon-button";
 import { SettingsLink } from "@/ui/settings-link";
 import { AddLink } from "./add-link";
 import { RecipeSearch } from "./recipe-search";
@@ -27,7 +28,7 @@ export function RecipesHeader({ search, isAtHome, isAddingQuiet, i18n: { t } }: 
           <Link
             href="/rezepte/neu"
             aria-label={t.recipes.add}
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-quiet text-ink hover:bg-line @max-[20rem]:size-[44px] wide:hidden forced-colors:border-2"
+            className={`${iconButtonClass("quiet")} @max-[20rem]:size-[44px] wide:hidden`}
           >
             <Plus className="size-5.5" aria-hidden="true" />
           </Link>
