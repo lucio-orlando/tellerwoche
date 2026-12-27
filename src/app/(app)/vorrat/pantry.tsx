@@ -62,8 +62,11 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
     keepFocusOn(search ? () => field.current : () => findRow(saved.id));
     setTyped("");
   };
-  /** Before it changes, so that no row jumps under the finger. */
-  const keep = (food: PantryFood) => setKept((before) => (before.has(food.id) ? before : new Map(before).set(food.id, stateOfStock(food))));
+  /** Before it changes, so that no row jumps under the finger. One that is only being added has no place yet. */
+  const keep = ({ id }: PantryFood) => {
+    const food = foods.find((food) => food.id === id);
+    if (food) setKept((before) => (before.has(id) ? before : new Map(before).set(id, stateOfStock(food))));
+  };
   // Then the first food comes first.
   const isEmpty = foods.length === 0 && !search;
   return (
@@ -75,7 +78,7 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
         <div className={`grow pt-1.5 wide:pt-3 ${rowsInSight}`}>
           {search ? (
             <>
-              <Found search={search} foods={foods} onOpen={openFood} onOwnFood={() => setOwnFood(search)} />
+              <Found search={search} foods={foods} onOpen={openFood} onPress={keep} onOwnFood={() => setOwnFood(search)} />
               {/* What was searched for comes first. */}
               <ScanTop isQuiet={false} />
             </>
@@ -101,7 +104,7 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
         </div>
         <ScanBar isQuiet={isEmpty} />
       </div>
-      <FoodSheet opened={opened} onClose={() => setOpened(null)} onSaved={finish} onPress={search ? undefined : keep} />
+      <FoodSheet opened={opened} onClose={() => setOpened(null)} onSaved={finish} onPress={keep} />
       <OwnFoodDialog name={ownFood} onClose={() => setOwnFood(undefined)} onCreated={({ id, name }) => setOpened({ id, name })} />
       <DoneNote text={note} onEnd={() => setNote(undefined)} />
     </div>

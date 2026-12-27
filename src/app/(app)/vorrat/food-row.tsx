@@ -19,7 +19,7 @@ type FoodRowProps = {
   isNew?: boolean;
   onOpen: () => void;
   /** Before a press on "there", "low" or "out" counts. */
-  onPress?: () => void;
+  onPress: () => void;
 };
 
 /** A food and how much of it is there. Its name opens the sheet, and what is not an amount takes one tap. */
@@ -29,7 +29,7 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
   const { taps, unsure, tap } = useStock();
   const said = taps.get(food.id)?.said.state;
   const press = (state: StockState) => {
-    onPress?.();
+    onPress();
     tap(food, state);
   };
   const isSimple = food.tracking === "simple";

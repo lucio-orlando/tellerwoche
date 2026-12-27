@@ -134,6 +134,80 @@ test("what runs out comes first, and what is changed stays where it is until the
   await expect(low.getByText("Banane", { exact: true })).toHaveCount(0);
 });
 
+test.describe("a food that runs out stays in its place until the page is opened again", () => {
+  const low = (page: Page) => page.getByRole("region", { name: t.stock.low });
+  const places = async (page: Page) => {
+    const names = ["Banane", "Milch", "Apfel", "Butter"];
+    return Object.fromEntries(await Promise.all(names.map(async (name) => [name, (await row(page, name).boundingBox())!.y])));
+  };
+  test.beforeEach(async ({ page }) => {
+    const is = { is: "have" } as const;
+    await fillPantry(kitchen.ctx, { Banane: { is: "low" }, Milch: is, Apfel: is, Butter: is });
+    await recordChange(kitchen.ctx, { reason: "check", foodId: await foodNamed("Milch"), state: "low" });
+    await arrive(page);
+    await expect(low(page).getByRole("listitem")).toHaveCount(2);
+  });
+
+  test("if its last change is taken back", async ({ page }) => {
+    const before = await places(page);
+    await open(page, "Milch");
+    await undo(page, "Geprüft: Knapp").click();
+    await expect(sheet(page).getByRole("button", { name: "Da", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(state(page, "Milch", "Da")).toHaveAttribute("aria-pressed", "true");
+    await expect(row(page, "Milch").getByRole("button").first()).toBeFocused();
+    expect(await places(page)).toEqual(before);
+    await page.reload();
+    await expect(page.getByRole("region", { name: t.sections.milch_eier }).getByText("Milch", { exact: true })).toBeVisible();
+  });
+
+  test("if it is counted in another way", async ({ page }) => {
+    const before = await places(page);
+    await open(page, "Milch");
+    await press(page, t.stock.trackings.amount);
+    await expect(amount(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(row(page, "Milch").getByRole("button").first()).toBeFocused();
+    await expect(low(page).getByText("Milch", { exact: true })).toBeVisible();
+    expect((await places(page)).Banane).toBe(before.Banane);
+  });
+
+  test("if it is changed in a search, whose answer comes after it", async ({ page }) => {
+    const before = await places(page);
+    let answer = () => {};
+    await onChange(page, async (route) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      await route.fallback();
+    });
+    await search(page).fill("Milch");
+    await state(page, "Milch", "Da").click();
+    await page.getByRole("button", { name: t.actions.clearSearch }).click();
+    await expect(search(page)).toBeFocused();
+    expect(await places(page)).toEqual(before);
+    const isAnswered = answered(page, "PUT");
+    answer();
+    await isAnswered;
+    await expect.poll(async () => (await stockOf("Milch")).state).toBe("have");
+    await expect(row(page, "Milch").locator("[data-doubtful]")).toHaveCount(0);
+    expect(await places(page)).toEqual(before);
+    await expect(search(page)).toBeFocused();
+  });
+
+  test("if it is changed in the sheet during a search", async ({ page }) => {
+    const before = await places(page);
+    await search(page).fill("Milch");
+    await open(page, "Milch");
+    await press(page, "Leer");
+    await expect.poll(async () => (await stockOf("Milch")).state).toBe("out");
+    await page.keyboard.press("Escape");
+    await expect(row(page, "Milch").getByRole("button").first()).toBeFocused();
+    await page.getByRole("button", { name: t.actions.clearSearch }).click();
+    expect(await places(page)).toEqual(before);
+  });
+});
+
 test("confirming one food after the other moves nothing under the finger", async ({ page }) => {
   await fillPantry(kitchen.ctx, { Butter: { is: "have", daysAgo: 25 }, Feta: { is: "have", daysAgo: 25 }, Greyerzer: { is: "have", daysAgo: 25 }, Zucker: { is: 900 } });
   await arrive(page);

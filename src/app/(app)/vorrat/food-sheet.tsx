@@ -31,8 +31,8 @@ type FoodSheetProps = {
   onClose: () => void;
   /** Somebody has said how much is there. Everything else leaves the sheet open. */
   onSaved: (food: PantryFood) => void;
-  /** Before a press on "there", "low" or "out" counts. */
-  onPress?: (food: PantryFood) => void;
+  /** Before something else changes the stock: a press on "there", "low" or "out", an undo, or another way to count. */
+  onPress: (food: PantryFood) => void;
 };
 
 /** Everything about the stock of one food. */
@@ -124,6 +124,7 @@ function FoodStep({ opened, onClose, onSaved, onPress }: Omit<FoodSheetProps, "o
     setDoing(kind);
     setAnswer(null);
     setPressed(says);
+    if (kind !== "regular") onPress(food!);
     const state: FoodState | "leaving" = await timed(ACTIONS[kind], { food: opened.id, person: stock.personId, ...fields });
     if (state === "leaving") return;
     // Whether something is regular says nothing about the stock, and an error leaves open what was open.
@@ -138,7 +139,7 @@ function FoodStep({ opened, onClose, onSaved, onPress }: Omit<FoodSheetProps, "o
 
   const tap = (state: StockState) => {
     setAnswer(null);
-    onPress?.(food!);
+    onPress(food!);
     stock.tap(food!, state);
   };
 

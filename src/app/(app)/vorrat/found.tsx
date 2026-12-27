@@ -12,10 +12,17 @@ import { findKnown } from "./pantry-data";
 import { Shelf } from "./shelves";
 import { useFoodSearch } from "./use-pantry";
 
-type FoundProps = { search: string; foods: PantryFood[]; onOpen: (food: PantryFood) => void; onOwnFood: () => void };
+type FoundProps = {
+  search: string;
+  foods: PantryFood[];
+  onOpen: (food: PantryFood) => void;
+  /** Before a press on "there", "low" or "out" counts. */
+  onPress: (food: PantryFood) => void;
+  onOwnFood: () => void;
+};
 
 /** What is known comes at once, and everything that could be added as soon as the server has answered. */
-export function Found({ search, foods, onOpen, onOwnFood }: FoundProps) {
+export function Found({ search, foods, onOpen, onPress, onOwnFood }: FoundProps) {
   const i18n = useI18n();
   const { t, locale } = i18n;
   const { results, retry } = useFoodSearch(search);
@@ -37,7 +44,7 @@ export function Found({ search, foods, onOpen, onOwnFood }: FoundProps) {
       {inPantry.length > 0 && (
         <Shelf title={t.stock.found}>
           {inPantry.map((food) => (
-            <FoodRow key={food.id} food={food} onOpen={() => onOpen(food)} />
+            <FoodRow key={food.id} food={food} onOpen={() => onOpen(food)} onPress={() => onPress(food)} />
           ))}
         </Shelf>
       )}
@@ -45,7 +52,13 @@ export function Found({ search, foods, onOpen, onOwnFood }: FoundProps) {
       {others.length > 0 && (
         <Shelf title={t.stock.addable}>
           {others.map((food) => (
-            <FoodRow key={food.id} food={now.get(food.id) ?? food} isNew={!now.has(food.id)} onOpen={() => onOpen(food)} />
+            <FoodRow
+              key={food.id}
+              food={now.get(food.id) ?? food}
+              isNew={!now.has(food.id)}
+              onOpen={() => onOpen(food)}
+              onPress={() => onPress(food)}
+            />
           ))}
         </Shelf>
       )}
