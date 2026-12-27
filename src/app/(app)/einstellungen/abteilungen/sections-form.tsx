@@ -59,8 +59,8 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
   const canMove = (by: 1 | -1) => current !== undefined && sections[place + by] !== undefined;
   return (
     <div ref={body} data-page-form="" className="grid grow grid-rows-[1fr_auto] gap-4">
-      {/* What has the focus or moves comes out from behind the bar, where that stays in sight. */}
-      <fieldset className="[@media(min-height:34rem)]:**:scroll-mb-54">
+      {/* What has the focus or moves comes out from behind the bar, where that stays in sight: the same sum as in its place below. */}
+      <fieldset className="**:scroll-mb-[clamp(0rem,(100dvh-34rem-var(--notes,0px))*99,13.5rem)]">
         <legend className="mb-3 text-pretty text-muted">{t.shopSections.choose}</legend>
         <ol ref={list} className={listClass}>
           {sections.map((one, index) => (

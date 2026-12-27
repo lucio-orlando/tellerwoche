@@ -110,6 +110,22 @@ for (const [name, viewport] of [["a phone", { width: 390, height: 700 }], ["a wi
   });
 }
 
+test("a section stays in sight above notes that take half of a small phone", async ({ page }) => {
+  await arrive(page);
+  await page.setViewportSize({ width: 390, height: 600 });
+  const notes = page.locator("header:has(nav) > div").first();
+  await notes.evaluate((element) => void (element.style.height = "300px"));
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--notes"))).toBe("300px");
+  await page.getByRole("radio", { name: usual[0] }).check();
+  for (const section of usual.slice(1)) {
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("radio", { name: section })).toBeFocused();
+    const { y, height } = (await page.locator("main li").filter({ has: page.locator(":checked") }).boundingBox())!;
+    expect(y, section).toBeGreaterThanOrEqual(0);
+    expect(y + height, section).toBeLessThanOrEqual((await notes.boundingBox())!.y);
+  }
+});
+
 test("a name of one's own stays in every language, and an empty one follows the language", async ({ page, browser }) => {
   await arrive(page);
   await page.getByRole("radio", { name: t.sections.brot }).check();
