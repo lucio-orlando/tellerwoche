@@ -63,6 +63,19 @@ test("what is put away for a login says nothing about it, and counts for nobody 
   expect((await loadFor("http://localhost:3000", { AUTH_SECRET: next, AUTH_SECRET_PREVIOUS: old })).isPutAway(value, anna)).toBe(true);
 });
 
+test("the look of the app is kept for a year on the device, out of reach of scripts", async () => {
+  const { themeCookie } = await loadFor("https://essen.example.ch");
+  expect(themeCookie("dark")).toEqual({
+    name: "__Host-theme",
+    value: "dark",
+    maxAge: 365 * 24 * 60 * 60,
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+  });
+});
+
 test("removed cookies also carry a past date, because Next.js can lose Max-Age=0", async () => {
   const { expiredCookie } = await loadFor("https://essen.example.ch");
   expect(expiredCookie("refresh_token")).toMatchObject({

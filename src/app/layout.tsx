@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { APP_NAME } from "@/app-name";
 import { I18nProvider } from "@/i18n/client";
 import { getI18n } from "@/server/i18n";
+import { getTheme } from "@/server/theme";
 import { GROUND } from "@/theme-colors";
 import "./globals.css";
 
@@ -20,21 +21,25 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  // Lets the design reach behind the notch. Everything in reach of a thumb keeps the safe distance.
-  viewportFit: "cover",
-  themeColor: [
+export async function generateViewport(): Promise<Viewport> {
+  const theme = await getTheme();
+  const following = [
     { media: "(prefers-color-scheme: light)", color: GROUND.light },
     { media: "(prefers-color-scheme: dark)", color: GROUND.dark },
-  ],
-};
+  ];
+  return {
+    width: "device-width",
+    initialScale: 1,
+    // Lets the design reach behind the notch. Everything in reach of a thumb keeps the safe distance.
+    viewportFit: "cover",
+    themeColor: theme === "auto" ? following : GROUND[theme],
+  };
+}
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const i18n = await getI18n();
+  const [i18n, theme] = await Promise.all([getI18n(), getTheme()]);
   return (
-    <html lang={i18n.locale} className={gabarito.variable}>
+    <html lang={i18n.locale} data-theme={theme === "auto" ? undefined : theme} className={gabarito.variable}>
       <body>
         <I18nProvider {...i18n}>{children}</I18nProvider>
       </body>
