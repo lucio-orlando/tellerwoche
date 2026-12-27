@@ -80,10 +80,10 @@ function Chart({ chart, period, today }: { chart: WeightChart | null; period: Pe
         <svg role="img" aria-label={text} suppressHydrationWarning className="h-48 w-full overflow-visible">
           {ticks.map((grams, i) => {
             const y = `${(i * 100) / (ticks.length - 1)}%`;
-            return <line key={grams} x1="0" x2="100%" y1={y} y2={y} strokeWidth="2" className="stroke-line" />;
+            return <line key={grams} x1="0" x2="100%" y1={y} y2={y} strokeWidth="1" className="stroke-line" />;
           })}
           {dots.map(({ x, y }) => (
-            <circle key={x} cx={`${x}%`} cy={`${y}%`} r={isYear ? 2.25 : 3} className="fill-outline" />
+            <circle key={x} cx={`${x}%`} cy={`${y}%`} r={isYear ? 2.25 : 3} className="fill-muted" />
           ))}
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="overflow-visible">
             {lines.map((line) => (
@@ -121,7 +121,7 @@ function Key({ hasLine }: { hasLine: boolean }) {
   return (
     <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
       <span className="flex items-center gap-2">
-        <svg viewBox="0 0 6 6" className="size-1.5 shrink-0 fill-outline" aria-hidden="true">
+        <svg viewBox="0 0 6 6" className="size-1.5 shrink-0 fill-muted" aria-hidden="true">
           <circle cx="3" cy="3" r="3" />
         </svg>
         {t.weight.measured}

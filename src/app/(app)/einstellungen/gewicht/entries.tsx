@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { dateOf } from "@/domain/dates";
 import type { Weighing } from "@/domain/weight";
@@ -82,15 +83,18 @@ export function Entries({ weighings, today, send, onDone, focusAfter }: EntriesP
                     id={idOf(entry.day)}
                     type="button"
                     onClick={() => setOpened(entry)}
-                    className="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-4 px-4 py-2 text-left -outline-offset-4 hover:bg-quiet wide:px-5"
+                    className="flex min-h-14 w-full items-center gap-4 px-4 py-2 text-left -outline-offset-4 hover:bg-quiet wide:px-5"
                   >
-                    <span suppressHydrationWarning className="first-letter:uppercase">
-                      {day}
+                    <span className="flex min-w-0 grow flex-wrap items-baseline justify-between gap-x-4">
+                      <span suppressHydrationWarning className="first-letter:uppercase">
+                        {day}
+                      </span>
+                      <span className="text-row font-semibold tabular-nums">
+                        {fill(t.weight.entry, { weight })}
+                        <span className="sr-only">{t.weight.change}</span>
+                      </span>
                     </span>
-                    <span className="font-semibold tabular-nums">
-                      {fill(t.weight.entry, { weight })}
-                      <span className="sr-only">{t.weight.change}</span>
-                    </span>
+                    <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
                   </button>
                 </li>
               );

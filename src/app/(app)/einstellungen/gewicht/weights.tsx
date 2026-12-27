@@ -96,6 +96,7 @@ function DeleteAll({ personId, hasAny, onDone }: { personId: string; hasAny: boo
       pending={isBusy}
       onPress={() => void deleteAll()}
       label={t.weight.removeAll}
+      variant="dangerQuiet"
       ask={{ title: t.weight.removeAllTitle, text: t.weight.removeAllText, tone: "danger" }}
       once={!hasAny}
     />
