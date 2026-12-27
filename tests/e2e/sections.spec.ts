@@ -82,6 +82,34 @@ for (const [name, height] of [["a phone", 844], ["a low screen", 500]] as const)
   });
 }
 
+for (const [name, viewport] of [["a phone", { width: 390, height: 700 }], ["a wide screen", { width: 1280, height: 640 }]] as const) {
+  test(`on ${name}, neither the section with the focus nor one that moves lies behind the bar`, async ({ page }) => {
+    await arrive(page);
+    await page.setViewportSize(viewport);
+    const isAboveBar = async (what: string) => {
+      const section = (await page.locator("main li").filter({ has: page.locator(":checked") }).boundingBox())!;
+      const bar = (await page.locator("main div").filter({ has: button(page, t.actions.save) }).last().boundingBox())!;
+      expect(section.y + section.height, what).toBeLessThanOrEqual(bar.y);
+    };
+    await page.getByRole("radio", { name: usual[0] }).check();
+    for (const section of usual.slice(1)) {
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("radio", { name: section })).toBeFocused();
+      await isAboveBar(section);
+    }
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.getByRole("radio", { name: usual[0] }).check();
+    await button(page, t.shopSections.down).focus();
+    for (let place = 2; place <= usual.length; place++) {
+      await page.keyboard.press("Enter");
+      await expect(page.getByText(`${usual[0]}, jetzt an Stelle ${place} von ${usual.length}`)).toBeAttached();
+      // Once it has moved, the page follows.
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      await isAboveBar(`at place ${place}`);
+    }
+  });
+}
+
 test("a name of one's own stays in every language, and an empty one follows the language", async ({ page, browser }) => {
   await arrive(page);
   await page.getByRole("radio", { name: t.sections.brot }).check();

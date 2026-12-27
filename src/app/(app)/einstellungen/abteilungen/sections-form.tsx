@@ -59,11 +59,12 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
   const canMove = (by: 1 | -1) => current !== undefined && sections[place + by] !== undefined;
   return (
     <div ref={body} data-page-form="" className="grid grow grid-rows-[1fr_auto] gap-4">
-      <fieldset>
+      {/* What has the focus or moves comes out from behind the bar, where that stays in sight. */}
+      <fieldset className="[@media(min-height:34rem)]:**:scroll-mb-54">
         <legend className="mb-3 text-pretty text-muted">{t.shopSections.choose}</legend>
         <ol ref={list} className={listClass}>
           {sections.map((one, index) => (
-            <li key={one.section} className="scroll-mt-4 scroll-mb-64 has-checked:before:hidden wide:scroll-mb-40">
+            <li key={one.section} className="scroll-mt-4 has-checked:before:hidden">
               {/* In ink, like everything that is chosen. Forced colours take the surface away, and the thick ring stays. */}
               <label className="group flex min-h-12 cursor-pointer items-center gap-4 px-4 py-2 -outline-offset-4 outline-ink not-has-checked:hover:bg-quiet has-checked:bg-ink has-checked:text-ground has-focus-visible:outline-3 has-checked:outline-ground wide:px-5 wide:has-checked:rounded-day">
                 <input
