@@ -5,8 +5,6 @@ import { SettingsLink } from "./settings-link";
 
 type PageHeaderProps = {
   title: string;
-  /** Of the title, if it is not in the language of the app, such as a recipe. */
-  lang?: string;
   text?: string;
   /** The page above this one. */
   back?: { href: string; label: string };
@@ -19,7 +17,7 @@ type PageHeaderProps = {
 const PLACE_TITLE = "text-xl @max-[20rem]:text-beside-settings-xl";
 const TITLE = "text-xl wrap-break-word [hyphenate-limit-chars:12_5_5] @max-[16rem]:text-lg @max-[14rem]:[hyphenate-limit-chars:8_3_3]";
 
-export function PageHeader({ title, lang, text, back, action, isPlace }: PageHeaderProps) {
+export function PageHeader({ title, text, back, action, isPlace }: PageHeaderProps) {
   return (
     <header className="@container mb-6">
       <div className="flex items-start gap-2">
@@ -32,9 +30,7 @@ export function PageHeader({ title, lang, text, back, action, isPlace }: PageHea
                 {back.label}
               </Link>
             )}
-            <h1 lang={lang} className={isPlace ? PLACE_TITLE : TITLE}>
-              {title}
-            </h1>
+            <h1 className={isPlace ? PLACE_TITLE : TITLE}>{title}</h1>
             {text && <p className="mt-1 text-muted first-letter:uppercase">{text}</p>}
           </div>
           {action && <div className="max-w-full">{action}</div>}
