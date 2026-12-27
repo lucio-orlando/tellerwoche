@@ -12,8 +12,9 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 /** Longer than a day, as those that were sent count towards the limits of a day. */
 const KEEP_MS = 2 * DAY_MS;
 
-/** After each attempt that failed. The last one goes for all further ones. */
-const WAITS_MS = [1, 5, 30, 120, 360, 720].map((minutes) => minutes * MINUTE_MS);
+/** Between two attempts. In between, each wait is as long as the mail is old, so they get rarer by themselves. */
+const SHORTEST_WAIT_MS = MINUTE_MS;
+const LONGEST_WAIT_MS = 12 * 60 * MINUTE_MS;
 
 /** Somebody who can cause mails again and again must not be able to bury the one that counts, or fill a mailbox. */
 const PER_DAY = 10;
@@ -56,8 +57,8 @@ async function send(entry: Mail): Promise<void> {
     await db.delete(mail).where(eq(mail.id, id));
     return;
   }
-  // Before it is sent. If the database takes nothing more, the same mail would otherwise go out again and again.
-  const wait = WAITS_MS[Math.min(failures, WAITS_MS.length - 1)]!;
+  // Before it is sent. If the note about it fails afterwards, the same mail would otherwise go out again and again.
+  const wait = Math.min(Math.max(Date.now() - createdAt.getTime(), SHORTEST_WAIT_MS), LONGEST_WAIT_MS);
   await db.update(mail).set({ dueAt: new Date(Date.now() + wait) }).where(eq(mail.id, id));
   try {
     const written = writeMail({ kind, at: createdAt, device }, chooseLocale({ stored: to.locale }));

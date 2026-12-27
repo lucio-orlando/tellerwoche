@@ -33,12 +33,13 @@ export async function queueMail(
 }
 
 /**
- * After a new password. What was said about the old one must not use up the mails of the day, as it is much worse if
- * somebody knows the new one as well. The caller has locked the user.
+ * After a new password. What was said about the old one, or still waits, must not use up the mails of the day, as it is
+ * much worse if somebody knows the new one as well. One that was given up stays, see outbox.ts. The caller has locked
+ * the user.
  */
 export async function forgetPasswordMails(tx: Transaction, userId: string): Promise<void> {
   const about: MailKind[] = ["login_unfinished", "password_known"];
-  await tx.delete(mail).where(and(eq(mail.userId, userId), inArray(mail.kind, about), isNotNull(mail.sentAt)));
+  await tx.delete(mail).where(and(eq(mail.userId, userId), inArray(mail.kind, about), isNotNull(mail.dueAt)));
 }
 
 /** The logins with admin rights, in one household or in all of them. */

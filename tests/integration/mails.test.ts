@@ -169,9 +169,11 @@ describe("the right password without the second step", () => {
     for (let n = 0; n < 4; n++) await challenge();
     pass(6 * MINUTE);
     expect(await sent()).toHaveLength(3);
+    // The mail about this one still waits when the password changes, and is then about one that is worth nothing.
+    await challenge();
     await confirmed();
     await changePassword(beat, { password: NEW_PASSWORD });
-    await sent();
+    expect(await sent()).toEqual([`beat: ${texts.password_changed.subject}`]);
     expect(await enter("beat@example.ch", new Browser(), NEW_PASSWORD)).toHaveProperty("challenge");
     pass(6 * MINUTE);
     expect(await sent()).toEqual([`beat: ${texts.login_unfinished.subject}`]);
@@ -320,20 +322,20 @@ describe("a mail server that does not take a mail", () => {
     written.mockRestore();
   });
 
-  test("is not asked again and again to take the same one if the database has no room for a note", async () => {
+  test("is asked less and less often to take the same one if the database has no room for a note", async () => {
     const { anna, beat } = await household();
     await createResetLink(anna, beat.userId);
     await db.execute(sql`alter table mail add constraint full_disk check (sent_at is null) not valid`);
     try {
       await expect(sendDueMails()).rejects.toThrow();
-      for (let n = 0; n < 5; n++) {
-        pass(10_000);
-        await sendDueMails();
+      for (let n = 0; n < 24 * 6; n++) {
+        pass(10 * MINUTE);
+        await sendDueMails().catch(() => {});
       }
     } finally {
       await db.execute(sql`alter table mail drop constraint full_disk`);
     }
-    expect(mailbox.empty()).toHaveLength(1);
+    expect(mailbox.empty().length).toBeLessThan(12);
   });
 
   test("gets nothing at all if it cannot encrypt, unless it is on the same computer", async () => {
@@ -389,11 +391,11 @@ describe("a missing backup", () => {
     while (subjects.length === 0) {
       subjects.push(...(await sent()));
       pass(HOUR);
-      if (Date.now() - start > 40 * HOUR) mailbox.refuse("");
+      if (Date.now() - start > 36 * HOUR) mailbox.refuse("");
     }
-    // By now, the alert is about to be older than what is kept.
-    expect(Date.now() - start).toBeGreaterThan(44 * HOUR);
-    pass(6 * HOUR);
+    // It was written more than two days ago then, but sent only a few hours ago.
+    expect(Date.now() - start).toBeGreaterThan(39 * HOUR);
+    pass(10 * HOUR);
     await alertAboutMissingBackup();
     expect(await sent()).toEqual([]);
     written.mockRestore();
