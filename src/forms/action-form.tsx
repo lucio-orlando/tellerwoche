@@ -49,7 +49,10 @@ type FormBodyProps = {
   children: Fields;
 };
 
-/** For the form around a `FormBody` with `isPage`. The layout of the app looks for the attribute. */
+/**
+ * For the form around a `FormBody` with `isPage`. If it is the last child of its parent, the layout of the app stretches the
+ * whole page for it. It cannot see further, so that parent has to be the last thing on the page as well.
+ */
 export const PAGE_FORM = { "data-page-form": "", className: "flex grow flex-col" };
 
 /** Moves the focus to the message of every new answer, or to the field it is about. */
