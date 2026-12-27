@@ -4,7 +4,8 @@ import { z } from "zod";
 import { db, type Reader, type Transaction } from "@/db/client";
 import { INGREDIENT_STATUSES, recipe, recipeIngredient } from "@/db/schema/recipes";
 import { isSameAmount, MAX_AMOUNT, readLine } from "@/domain/ingredient-line";
-import { type Line, scale, sumLines, type Total } from "@/domain/nutrition";
+import { scale, sumLines, type Total } from "@/domain/nutrition";
+import { type MeasuredLine, type Measures, measuresOf } from "@/domain/strengths";
 import { tidyLines } from "@/domain/tidy-lines";
 import { GRAMS, isUnusualWeight, type Portion, type Quantity, toGrams, type Unit, UNITS } from "@/domain/units";
 import { weighWritten } from "@/domain/written-weight";
@@ -59,6 +60,8 @@ export type RecipeView = {
   /** Of the whole recipe. */
   total: Total;
   perServing: Total | null;
+  /** What is in a serving, for the ranking of all recipes. */
+  measures: Measures;
   /** How many lines are only suggested. Their nutrition is part of the total. */
   uncertain: number;
 };
@@ -378,7 +381,8 @@ async function loadRecipes(ctx: MemberCtx, where: SQL | undefined, reader: Reade
   const rowsOf = Map.groupBy(rows, ({ recipeId }) => recipeId);
   return recipes.map(({ householdId: _own, archivedAt, createdAt: _date, ...fields }) => {
     const lines = (rowsOf.get(fields.id) ?? []).map((row) => ({ row, food: foods.get(row.foodId ?? "") }));
-    const total = sumLines(lines.map(({ row, food }) => nutritionOf(row, food)));
+    const nutrition = lines.map(({ row, food }) => nutritionOf(row, food));
+    const total = sumLines(nutrition);
     const ingredients = lines.map(({ row, food }) => viewOf(row, food));
     return {
       ...fields,
@@ -386,6 +390,7 @@ async function loadRecipes(ctx: MemberCtx, where: SQL | undefined, reader: Reade
       ingredients,
       total,
       perServing: fields.servings ? scale(total, 1 / fields.servings) : null,
+      measures: measuresOf(nutrition, fields.servings),
       uncertain: ingredients.filter(({ uncertain }) => uncertain).length,
     };
   });
@@ -411,10 +416,10 @@ function isWithoutLiquid(row: LineRow, food: WeighedFood): boolean {
 }
 
 /** An unresolved line counts like one whose food is not known: it is missing. */
-function nutritionOf(row: LineRow, food: WeighedFood | undefined): Line {
+function nutritionOf(row: LineRow, food: WeighedFood | undefined): MeasuredLine {
   const grams = food ? toGrams(quantityOf(row), row.unit, food.portions) : null;
-  if (row.status === "unresolved") return { status: "ok", grams: null, per100g: null };
-  return { status: row.status, grams, per100g: food?.per100g ?? null };
+  if (row.status === "unresolved") return { status: "ok", grams: null, per100g: null, extras: null, isProduce: false };
+  return { status: row.status, grams, per100g: food?.per100g ?? null, extras: food?.extras ?? null, isProduce: food?.isProduce ?? false };
 }
 
 const ownRecipe = (ctx: MemberCtx, id: string) => and(eq(recipe.id, id), eq(recipe.householdId, ctx.householdId));

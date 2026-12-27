@@ -99,6 +99,36 @@ describe("nutrition", () => {
   });
 });
 
+describe("what is in a serving", () => {
+  const lines = () => [
+    line("400 g Mehl", { quantity: one(400), unit: "g", foodId: flour, status: "ok" }),
+    line("500 g Zwiebeln", { quantity: one(500), unit: "g", foodId: onion, status: "ok" }),
+    line("Oregano", { foodId: oregano, status: "ok" }),
+    line("Salz", { status: "to_taste" }),
+    line("Backpapier", { status: "ignored" }),
+  ];
+
+  test("is measured from the foods of its lines", async () => {
+    const { measures, perServing } = await getRecipe(home, await create(lines()));
+    const { protein, kcal } = perServing!.macros;
+    expect(measures.protein).toEqual({ value: Math.round((400 * protein) / kcal), grams: expect.closeTo(protein) });
+    expect(measures.kcal).toEqual({ value: Math.round(kcal), grams: null });
+    expect(measures.produce).toEqual({ value: 125, grams: 125 });
+    expect(measures.fibre).toMatchObject({ value: expect.any(Number) });
+    expect(measures.saturatedFat).toMatchObject({ value: expect.any(Number) });
+  });
+
+  test("is not known with an open line, and only partly with an own food without fibre", async () => {
+    const open = await getRecipe(home, await create([...lines(), line("etwas Unbekanntes")]));
+    for (const measure of Object.values(open.measures)) expect(measure).toEqual({ gap: "values", lines: 1 });
+    const cream = await createFood(home, { name: "Rahm vom Hof", section: "milch_eier", per100g: { kcal: 340, protein: 2, fat: 35, carbs: 3 } });
+    const known = await getRecipe(home, await create([...lines(), line("1 dl Rahm", { quantity: one(100), unit: "g", foodId: cream, status: "ok" })]));
+    expect(known.measures).toMatchObject({
+      protein: { value: expect.any(Number) }, produce: { value: 125 }, fibre: { gap: "values", lines: 1 }, saturatedFat: { gap: "values", lines: 1 },
+    });
+  });
+});
+
 describe("answering a line", () => {
   test("a corrected food is certain, and remembered for the next recipe", async () => {
     const id = await create([line("300 g Hack", { quantity: one(300), unit: "g", foodWord: "Hack", foodId: onion, status: "ok", uncertain: true })]);
