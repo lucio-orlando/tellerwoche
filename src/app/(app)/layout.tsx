@@ -54,10 +54,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
                   </div>
                 </div>
               </header>
+              {/* On a phone, a form at the end of its page reaches down to the navigation, see `isPage` of `FormBody`. */}
               <main
                 id="content"
                 tabIndex={-1}
-                className="w-full max-w-[85rem] grow has-data-week:max-w-none pt-safe-6 pr-safe-4 pb-[calc(1.5rem+var(--notes,0px))] pl-safe-4 outline-none wide:pt-6.5 wide:pr-safe-7 wide:pb-[calc(2.5rem+var(--notes,0px))] wide:pl-safe-7"
+                className="w-full max-w-[85rem] grow flex-col has-data-week:max-w-none max-wide:has-[[data-page-form]:last-child]:flex max-wide:has-[[data-page-form]:last-child]:pb-[var(--notes,0px)] pt-safe-6 pr-safe-4 pb-[calc(1.5rem+var(--notes,0px))] pl-safe-4 outline-none wide:pt-6.5 wide:pr-safe-7 wide:pb-[calc(2.5rem+var(--notes,0px))] wide:pl-safe-7"
               >
                 <ConfirmationProvider>
                   <LoginNotices ctx={ctx} />

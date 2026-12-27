@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { ErrorCode } from "@/messages";
+import { ActionBar } from "@/ui/action-bar";
 import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import type { FormAction, FormState } from "./form-state";
@@ -38,8 +39,16 @@ type FormBodyProps = {
   pending: boolean;
   isLate?: boolean;
   submit: string;
+  /**
+   * For a form that a page is there for. On a phone, its button stands in the bar above the navigation. If nothing comes
+   * after the form, it fills the screen, so that the button stands there with a few fields as well.
+   */
+  isPage?: boolean;
   children: Fields;
 };
+
+/** For the form around a `FormBody` with `isPage`. The layout of the app looks for the attribute. */
+export const PAGE_FORM = { "data-page-form": "", className: "flex grow flex-col" };
 
 /** Moves the focus to the message of every new answer, or to the field it is about. */
 export function useFocusOnAnswer<E extends HTMLElement>(state: FormState) {
@@ -52,7 +61,7 @@ export function useFocusOnAnswer<E extends HTMLElement>(state: FormState) {
   return parent;
 }
 
-export function FormBody({ state, initial, pending, isLate = false, submit, children }: FormBodyProps) {
+export function FormBody({ state, initial, pending, isLate = false, submit, isPage, children }: FormBodyProps) {
   const { t } = useI18n();
   const { error, success, values } = state;
   const message = error && fill(t.errors[error], state.facts ?? {});
@@ -67,16 +76,34 @@ export function FormBody({ state, initial, pending, isLate = false, submit, chil
     // Without a value, the key must be missing, or it would replace the default of the field.
     return { name, ...(value !== undefined && { defaultValue: value }), ...(isHere && { error: message }) };
   });
-  return (
-    <div ref={body} className="grid gap-5">
+  const content = (
+    <>
       {error && !isShownAtField && <FormMessage tone="error">{message}</FormMessage>}
       {error === "signedOut" && <LoginBeside />}
       {success && <FormMessage tone="success">{t.success[success]}</FormMessage>}
       {fields}
+    </>
+  );
+  const end = (
+    <>
       <PendingButton type="submit" pending={pending}>
         {submit}
       </PendingButton>
       <LateNote isLate={isLate} about="form" />
+    </>
+  );
+  if (!isPage) {
+    return (
+      <div ref={body} className="grid gap-5">
+        {content}
+        {end}
+      </div>
+    );
+  }
+  return (
+    <div ref={body} className="@container flex grow flex-col">
+      <div className="grid grow content-start gap-5">{content}</div>
+      <ActionBar>{end}</ActionBar>
     </div>
   );
 }
@@ -85,6 +112,8 @@ type ActionFormProps = {
   action: FormAction;
   initial?: Record<string, string>;
   submit: string;
+  /** See `FormBody`. */
+  isPage?: boolean;
   children: Fields;
 };
 
@@ -92,11 +121,11 @@ type ActionFormProps = {
  * A form for one server action. It shows the answer and refills the fields. In the app, it also asks
  * for the password if the action needs that, and then goes on.
  */
-export function ActionForm({ action, initial, submit, children }: ActionFormProps) {
+export function ActionForm({ action, initial, submit, isPage, children }: ActionFormProps) {
   const [state, dispatch, pending, isLate] = useFormAction(action, {});
   return (
-    <form action={dispatch}>
-      <FormBody state={state} initial={initial} pending={pending} isLate={isLate} submit={submit}>
+    <form action={dispatch} {...(isPage && PAGE_FORM)}>
+      <FormBody state={state} initial={initial} pending={pending} isLate={isLate} submit={submit} isPage={isPage}>
         {children}
       </FormBody>
     </form>
