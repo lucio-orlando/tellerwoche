@@ -75,7 +75,7 @@ ${languages.map((language) => `- ${LANGUAGES[language]}`).join("\n")}
 
 People cook with your translation, so amounts matter most:
 - Keep every number exactly as it is written, with the same digits, fractions and ranges. A number that is a word stays a word. Never convert, round, add or leave out an amount, a temperature or a time.
-- Keep the measures: g, kg, ml, cl, dl, l and °C stay the same. EL is tbsp and cucharada, TL is tsp and cucharadita. Never replace one by another.
+- Keep the measures: g, kg, ml, cl, dl, l, oz, lb, °C and °F stay the same. EL is tbsp and cucharada, TL is tsp and cucharadita. Never replace one by another.
 - Write an ingredient line the way recipes in that language do, with the amount first.
 Answer with one entry per text and repeat its index exactly. Translate each text for itself: never merge, explain or shorten. A name that people use in every language, such as "Paella" or "Älplermagronen", stays. A text that is already in the language stays as it is.`;
 

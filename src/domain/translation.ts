@@ -17,8 +17,6 @@ export const textsOf = ({ title, lines, steps }: RecipeTexts): string[] => [...n
 /** Never `texts[text]`: a text can be "constructor". */
 const isIn = (texts: Dictionary, text: string) => Object.hasOwn(texts, text);
 
-export const missingTexts = (recipe: RecipeTexts, texts: Dictionary): string[] => textsOf(recipe).filter((text) => !isIn(texts, text));
-
 /** Those of the household in which nobody has written the recipe. If that is not clear, all of them. */
 export function languagesFor(recipe: RecipeTexts, languages: Locale[]): Locale[] {
   if (languages.length === 0) return [];
@@ -26,15 +24,32 @@ export function languagesFor(recipe: RecipeTexts, languages: Locale[]): Locale[]
   return languages.filter((language) => language !== own);
 }
 
-/** A text with its language for the browser, which cuts words by it and reads them aloud. */
-export type Shown = { text: string; lang: Lang };
+/** Texts that are missing in exactly these languages, so that one request can ask for all of them. */
+export type Wanted = { texts: string[]; languages: Locale[] };
+
+/** What is missing of a recipe in the `languages` of the household. Empty if there is nothing to do. */
+export function wantedFor(recipe: RecipeTexts, languages: Locale[], known: Partial<Record<Locale, Dictionary>>): Wanted[] {
+  const all = textsOf(recipe);
+  const missing = languagesFor(recipe, languages).map((language) => ({
+    language, texts: all.filter((text) => !isIn(known[language] ?? {}, text)),
+  }));
+  return [...Map.groupBy(missing, ({ texts }) => JSON.stringify(texts)).values()]
+    .map((group) => ({ texts: group[0]!.texts, languages: group.map(({ language }) => language) }))
+    .filter(({ texts }) => texts.length > 0);
+}
+
+/** A text for somebody. `lang` is there if it is in another language than the page around it. */
+export type Shown = { text: string; lang?: Lang };
+/** The same for the name of a dish beside other things. */
+export type Titled = { title: string; titleLang?: Lang };
+export const titled = ({ text, lang }: Shown): Titled => ({ title: text, ...(lang && { titleLang: lang }) });
 
 /** What to show of a recipe to somebody who reads `language`. `texts` are those in it, if there are any. */
 export function shownIn(recipe: RecipeTexts, language: Locale, texts: Dictionary | null): (text: string) => Shown {
   const own = languageOfTexts(textsOf(recipe)) ?? language;
   return (text) => {
     const translated = own !== language && texts && isIn(texts, text) ? texts[text]! : text;
-    return { text: translated, lang: langOf(translated === text ? own : language) };
+    return own !== language && translated === text ? { text, lang: langOf(own) } : { text: translated };
   };
 }
 

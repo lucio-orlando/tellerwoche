@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, index, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { LOCALES } from "../../i18n/locale";
 import { user } from "./auth";
 import { time } from "./columns";
 
@@ -8,6 +9,8 @@ const createdAt = () => time("created_at").notNull().defaultNow();
 export const household = pgTable("household", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
+  /** Into which languages AI translates the recipes. Each costs money, so nobody has any until an administrator chooses. */
+  recipeLanguages: text("recipe_languages", { enum: LOCALES }).array().notNull().default([]),
   createdAt: createdAt(),
 });
 

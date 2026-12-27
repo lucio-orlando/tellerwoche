@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isFaithful, languagesFor, missingTexts, shownIn, textsOf } from "@/domain/translation";
+import { isFaithful, languagesFor, shownIn, textsOf, wantedFor } from "@/domain/translation";
 
 describe("a faithful translation", () => {
   test.each([
@@ -47,11 +47,22 @@ describe("the texts of a recipe", () => {
     expect(textsOf(recipe)).toEqual(["Rüeblikuchen", "5 Eier", "250 g Zucker", "Die Eier mit dem Zucker rühren.", "In die Form füllen und backen."]);
   });
 
-  test("lack in a language what has changed since", () => {
-    const texts = { Rüeblikuchen: "Carrot cake", "5 Eier": "5 eggs", "In die Form füllen und backen.": "Pour into the tin and bake.", Alt: "Old" };
-    expect(missingTexts(recipe, texts)).toEqual(["250 g Zucker", "Die Eier mit dem Zucker rühren."]);
-    // Names that every object has are texts like all others.
-    expect(missingTexts({ title: "constructor", steps: [], lines: ["__proto__"] }, {})).toEqual(["constructor", "__proto__"]);
+  const ALL = textsOf(recipe);
+  const inEnglish = { Rüeblikuchen: "Carrot cake", "5 Eier": "5 eggs", "In die Form füllen und backen.": "Pour into the tin and bake.", Alt: "Old" };
+  const LACKING = ["250 g Zucker", "Die Eier mit dem Zucker rühren."];
+
+  test("are wanted in all languages together, and later only what has changed", () => {
+    expect(wantedFor(recipe, ["en", "es"], {})).toEqual([{ texts: ALL, languages: ["en", "es"] }]);
+    expect(wantedFor(recipe, ["en", "es"], { en: inEnglish, es: inEnglish })).toEqual([{ texts: LACKING, languages: ["en", "es"] }]);
+    // A language that was added later.
+    expect(wantedFor(recipe, ["en", "es"], { en: inEnglish })).toEqual([{ texts: LACKING, languages: ["en"] }, { texts: ALL, languages: ["es"] }]);
+    const complete = Object.fromEntries(ALL.map((text) => [text, text]));
+    expect(wantedFor(recipe, ["de-CH", "en"], { en: complete })).toEqual([]);
+  });
+
+  test("can be names that every object has", () => {
+    const odd = { title: "constructor", steps: [], lines: ["toString"] };
+    expect(wantedFor(odd, ["en"], { en: {} })).toEqual([{ texts: ["constructor", "toString"], languages: ["en"] }]);
   });
 
   test("are translated into the languages of the household but their own", () => {
@@ -66,18 +77,19 @@ describe("what somebody sees", () => {
 
   test("is the translation, or the original with its own language", () => {
     const show = shownIn(recipe, "en", texts);
-    expect(show("Rüeblikuchen")).toEqual({ text: "Carrot cake", lang: "en" });
+    // Without a language, it is that of the page.
+    expect(show("Rüeblikuchen")).toEqual({ text: "Carrot cake" });
     expect(show("5 Eier")).toEqual({ text: "5 Eier", lang: "de" });
     expect(show("250 g Zucker")).toEqual({ text: "250 g Zucker", lang: "de" });
     expect(show("toString")).toEqual({ text: "toString", lang: "de" });
   });
 
   test("is always the original for whoever reads that language", () => {
-    expect(shownIn(recipe, "de-CH", { Rüeblikuchen: "Karottentorte" })("Rüeblikuchen")).toEqual({ text: "Rüeblikuchen", lang: "de" });
+    expect(shownIn(recipe, "de-CH", { Rüeblikuchen: "Karottentorte" })("Rüeblikuchen")).toEqual({ text: "Rüeblikuchen" });
   });
 
   test("counts as the language of the reader if nobody knows it", () => {
     const pizza = { title: "Pizza", steps: [], lines: [] };
-    expect(shownIn(pizza, "es", null)("Pizza")).toEqual({ text: "Pizza", lang: "es" });
+    expect(shownIn(pizza, "es", null)("Pizza")).toEqual({ text: "Pizza" });
   });
 });

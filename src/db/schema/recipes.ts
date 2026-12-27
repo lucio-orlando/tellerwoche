@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, doublePrecision, index, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, uuid } from "drizzle-orm/pg-core";
+import type { Dictionary } from "../../domain/translation";
 import { UNITS } from "../../domain/units";
+import { LOCALES } from "../../i18n/locale";
 import { time } from "./columns";
 import { food } from "./foods";
 import { image } from "./images";
@@ -30,6 +32,23 @@ export const recipe = pgTable(
     index().on(table.imageId),
     check("recipe_servings", sql`${table.servings} > 0`),
   ],
+);
+
+/**
+ * What AI made of the texts of a recipe in another language, by the text itself. One that nobody has changed
+ * therefore keeps its translation, and a changed one has none until it is translated again.
+ */
+export const recipeTranslation = pgTable(
+  "recipe_translation",
+  {
+    householdId: householdId(),
+    recipeId: uuid("recipe_id")
+      .notNull()
+      .references(() => recipe.id, { onDelete: "cascade" }),
+    language: text("language", { enum: LOCALES }).notNull(),
+    texts: jsonb("texts").$type<Dictionary>().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.recipeId, table.language] }), index().on(table.householdId)],
 );
 
 export const INGREDIENT_STATUSES = ["ok", "to_taste", "ignored", "unresolved"] as const;
