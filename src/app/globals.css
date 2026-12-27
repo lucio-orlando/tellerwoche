@@ -177,10 +177,15 @@
       scroll-padding-top: calc(5.25rem + env(safe-area-inset-top));
     }
 
-    /* On a phone, a text area scrolls for the line that somebody writes in, which knows nothing of the margin of its field. */
+    /*
+     * On a phone, a text area scrolls for the line that somebody writes in, which knows nothing of the margin of its field.
+     * On a low screen, the button of the form does not stay in sight, see action-bar.tsx.
+     */
     &:has([data-page-form] textarea:focus) {
       @variant max-wide {
-        scroll-padding-bottom: calc(9.5rem + env(safe-area-inset-bottom) + var(--notes, 0px));
+        @variant screen-high {
+          scroll-padding-bottom: calc(9.5rem + env(safe-area-inset-bottom) + var(--notes, 0px));
+        }
       }
     }
   }

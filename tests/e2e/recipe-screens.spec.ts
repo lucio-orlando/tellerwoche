@@ -2,14 +2,17 @@ import { join } from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
+import { addDays, todayInZurich } from "@/domain/dates";
 import { plural } from "@/i18n/format";
 import type { Locale } from "@/i18n/locale";
 import { messages } from "@/messages";
+import { saveMeal } from "@/server/plan";
 import { saveRecipe } from "@/server/recipes";
 import { picture } from "../pictures";
 import { db } from "./db";
 import { everywhere, type Visit } from "./everywhere";
 import { signIn } from "./household";
+import { fillPantry } from "./pantry";
 import { createKitchen, importRecipe, LEEK_PIE } from "./recipes";
 
 test.describe.configure({ timeout: 300_000 });
@@ -18,6 +21,10 @@ let kitchen: Awaited<ReturnType<typeof createKitchen>>;
 test.beforeEach(async () => {
   kitchen = await createKitchen();
 });
+
+const today = todayInZurich();
+const cook = (recipeId: string, date: string) =>
+  saveMeal(kitchen.ctx, { type: "recipe", date, slot: "abendessen", recipeId, eaters: [kitchen.anna], guests: 0, servingsToCook: 2 });
 
 const localeOf = async ({ page }: Visit) => (await page.locator("html").getAttribute("lang")) as Locale;
 
@@ -60,12 +67,43 @@ test("the list and the ways to a new recipe look right", async ({ browser }) => 
   });
 });
 
-/** The words of the buttons in the page with the colour of the letters as their surface. Round ones and answers that are chosen are something else. */
+test("recipes with the colour of the day for which they are planned look right", async ({ browser }) => {
+  await fillPantry(kitchen.ctx, { Lauch: { is: 5000 } });
+  const isToday = await importRecipe(kitchen.ctx, LEEK_PIE);
+  const isLater = await importRecipe(kitchen.ctx, { ...LEEK_PIE, title: "Lauchkuchen" });
+  await importRecipe(kitchen.ctx, { ...LEEK_PIE, title: "Lauchsuppe" });
+  await addPicture(isToday);
+  await cook(isToday, today);
+  // So far ahead that the tag has the date as well.
+  await cook(isLater, addDays(today, 9));
+  await everywhere(browser, async (visit) => {
+    const { page, t, check } = visit;
+    await signedIn(visit);
+    const areas = page.locator("main [data-day]");
+    for (const [path, name] of [["/rezepte", "recipes-planned"], ["/rezepte?da=1", "recipes-planned-at-home"]] as const) {
+      await page.goto(path);
+      await expect(page.getByRole("link", { name: "Lauchsuppe" })).toBeVisible();
+      await expect(areas).toHaveCount(2);
+      await check(name);
+    }
+    await page.goto(`/rezepte/${isToday}`);
+    await expect(areas).toContainText(t.recipe.plannedToday.abendessen);
+    await check("recipe-today");
+    await page.goto(`/rezepte/${isLater}`);
+    await expect(areas).toContainText("Lauchkuchen");
+    await check("recipe-later");
+  });
+});
+
+/**
+ * The words of the buttons in the page with the colour of the letters around them as their surface, which on the area of a
+ * day are those of that day. Round ones and answers that are chosen are something else.
+ */
 const mainButtons = (page: Page) =>
   page.locator("main :is(a, button):not([aria-current], [aria-pressed])").evaluateAll((all) =>
     all
       .filter((one) => one.checkVisibility() && one.getBoundingClientRect().height >= 50)
-      .filter((one) => getComputedStyle(one).backgroundColor === getComputedStyle(document.body).color)
+      .filter((one) => getComputedStyle(one).backgroundColor === getComputedStyle(one.closest("[data-day]") ?? document.body).color)
       .map((one) => one.textContent),
   );
 
@@ -93,10 +131,18 @@ test("no screen has more than one main button", async ({ page }) => {
   await isMain(`/rezepte/${id}`, t.recipe.plan);
   await isMain(`/rezepte/${id}/pruefen`, t.review.accept);
   await isMain(`/rezepte/${settled}/pruefen`, t.recipe.plan);
+  const phone = page.viewportSize()!;
   await page.setViewportSize({ width: 1280, height: 800 });
   await isMain("/rezepte", t.recipes.addShort);
   await isMain("/rezepte?da=1", t.recipes.toStock);
   await isMain(`/rezepte/${id}`, t.recipe.plan);
+  await cook(id, today);
+  await cook(settled, addDays(today, 2));
+  for (const size of [phone, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(size);
+    await isMain(`/rezepte/${id}`, t.cooking.title);
+    await isMain(`/rezepte/${settled}`, t.recipe.plan);
+  }
 });
 
 test("on a phone, the line that somebody writes in never lies behind the button that saves a recipe", async ({ page }) => {
@@ -132,6 +178,12 @@ test("on a phone, the line that somebody writes in never lies behind the button 
     await page.keyboard.press("Tab");
     await expect(save).toBeFocused();
   }
+  // On a low screen the button scrolls along, so there is nothing to keep room for.
+  const roomBelow = () => page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingBottom);
+  await page.locator("textarea").first().focus();
+  expect(await roomBelow()).toBe("152px");
+  await page.setViewportSize({ width: 740, height: 360 });
+  expect(await roomBelow()).toBe("auto");
 });
 
 async function addPicture(recipeId: string) {
