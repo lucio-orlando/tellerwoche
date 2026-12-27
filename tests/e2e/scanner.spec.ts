@@ -197,8 +197,8 @@ test("the scanner reads with a decoder from this app", async ({ page, context })
   });
   expect(createHash("sha256").update(await response.body()).digest("hex")).toBe(ZXING_WASM_SHA256);
   expect(requests.filter((url) => new URL(url).origin !== APP_URL)).toEqual([]);
-  // Among them would be anything that the content policy refuses.
-  expect(problems).toEqual([]);
+  // Among them would be anything that the content policy refuses. Chrome on Linux has no Bluetooth, and says so where a header forbids it.
+  expect(problems.filter((text) => !text.includes("Unrecognized feature: 'bluetooth'"))).toEqual([]);
 });
 
 test("the scanner says so if the policy forbids the decoder, and numbers can still be typed", async ({ page, context }) => {
