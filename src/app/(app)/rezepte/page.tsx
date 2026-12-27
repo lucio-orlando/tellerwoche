@@ -78,7 +78,7 @@ export default async function RecipesPage({ searchParams }: Props) {
             <p className="max-w-prose text-sm text-muted">{t.ranking.meaning[category]}</p>
           </>
         ) : category && recipes.length > 0 ? (
-          <EmptyState title={t.ranking.nothingTitle} text={t.ranking.nothingText} />
+          <EmptyState title={ranking!.places.length > 0 ? t.ranking.noneOfThese : t.ranking.nothingTitle} text={t.ranking.nothingText} />
         ) : recipes.length > 0 ? (
           byStock ? <RecipeRows recipes={byStock.recipes} plan={plan} i18n={i18n} /> : <RecipePlates recipes={recipes} plan={plan} i18n={i18n} />
         ) : needsStock ? (

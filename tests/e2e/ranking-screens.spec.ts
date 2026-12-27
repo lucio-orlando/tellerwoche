@@ -39,7 +39,7 @@ test("the ranking looks right", async ({ browser }) => {
     await expect(page.getByText(t.ranking.meaning.protein)).toBeVisible();
     await check("ranking-at-home");
     await page.goto(listOf({ category: "protein", search: "käseschnitten" }));
-    await expect(page.getByRole("heading", { name: t.ranking.nothingTitle })).toBeVisible();
+    await expect(page.getByRole("heading", { name: t.ranking.noneOfThese })).toBeVisible();
     await check("ranking-nothing");
   });
 });

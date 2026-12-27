@@ -1122,6 +1122,7 @@ export const es: Messages = {
     unknown: { one: "Falta el dato de {count} ingrediente", other: "Falta el dato de {count} ingredientes" },
     noEnergy: "Casi no tiene calorías",
     nothingTitle: "Ninguna receta tiene puesto todavía",
+    noneOfThese: "Ninguna de estas recetas tiene puesto",
     nothingText: "Faltan datos. Abajo se indica cuáles en cada receta.",
     inside: "Qué contiene",
     strengths: { protein: "Rico en proteínas", fibre: "Rico en fibra", produce: "Mucha verdura y fruta", saturatedFat: "Pocas grasas saturadas" },

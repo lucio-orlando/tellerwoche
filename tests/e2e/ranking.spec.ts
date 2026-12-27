@@ -7,6 +7,7 @@ import { messages } from "@/messages";
 import { createFood } from "@/server/foods";
 import { rankRecipes } from "@/server/ranking";
 import { createRecipe, getRecipe } from "@/server/recipes";
+import { db } from "./db";
 import { signIn } from "./household";
 import { fillPantry } from "./pantry";
 import { createKitchen } from "./recipes";
@@ -107,8 +108,12 @@ test("neither the text nor the category gets lost on a slow connection", async (
   await expect(rows(page)).toHaveCount(1);
 });
 
-test("if no recipe has a place, the page says so and why", async ({ page }) => {
+test("if none of the recipes has a place, the page says so and why, and tells whether others have one", async ({ page }) => {
   await open(page, "protein", { search: "käseschnitten" });
+  await expect(main(page).getByRole("heading", { name: t.ranking.noneOfThese })).toBeVisible();
+  await expect(withoutPlace(page)).toHaveCount(1);
+  await db`update recipe set archived_at = now() where id <> ${recipes.schnitten}`;
+  await open(page, "protein");
   await expect(main(page).getByRole("heading", { name: t.ranking.nothingTitle })).toBeVisible();
   await expect(withoutPlace(page)).toHaveCount(1);
 });
@@ -189,7 +194,7 @@ test.describe("the page of a recipe", () => {
   test("says of a single value that it is missing", async ({ page }) => {
     // On its label, many a food says nothing about fibre.
     const extras = { fibre: null, saturatedFat: 1 };
-    const foodId = await createFood(kitchen.ctx, { name: "Hausbrot", section: "sonstiges", per100g: { kcal: 250, protein: 9, fat: 2, carbs: 48 }, extras });
+    const foodId = await createFood(kitchen.ctx, { name: "Hausbrot", section: "brot", per100g: { kcal: 250, protein: 9, fat: 2, carbs: 48 }, extras });
     const recipe = { title: "Brot", servings: 2, servingsText: null, steps: [], sourceUrl: null, imageId: null };
     const line = { originalLine: "300 g Hausbrot", quantity: { min: 300, max: 300 }, unit: "g", foodWord: "Hausbrot", foodId, note: null, status: "ok", uncertain: false } as const;
     await page.goto(`/rezepte/${await createRecipe(kitchen.ctx, recipe, [line])}`);

@@ -1112,6 +1112,7 @@ export const en: Messages = {
     unknown: { one: "{count} ingredient lacks this value", other: "{count} ingredients lack this value" },
     noEnergy: "Has hardly any calories",
     nothingTitle: "No recipe has a place yet",
+    noneOfThese: "None of these recipes has a place",
     nothingText: "Some values are missing. Below, each recipe says which.",
     inside: "What’s in it",
     strengths: { protein: "High protein", fibre: "High fibre", produce: "Lots of vegetables and fruit", saturatedFat: "Low saturated fat" },

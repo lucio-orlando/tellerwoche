@@ -1189,6 +1189,7 @@ export const deCH = {
     unknown: { one: "Von {count} Zutat fehlt die Angabe", other: "Von {count} Zutaten fehlt die Angabe" },
     noEnergy: "Hat fast keine Kalorien",
     nothingTitle: "Noch kein Rezept hat einen Platz",
+    noneOfThese: "Keines dieser Rezepte hat einen Platz",
     nothingText: "Dafür fehlen Angaben. Unten steht bei jedem Rezept, welche.",
     /** On the page of a recipe. */
     inside: "Das steckt drin",
