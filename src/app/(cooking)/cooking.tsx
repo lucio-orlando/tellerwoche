@@ -1,11 +1,12 @@
 "use client";
 
-import { Check, ChevronRight, CookingPot } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { isSignedIn } from "@/client/ask-server";
 import { useComingBack } from "@/client/use-fresh-page";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
+import { dayProps } from "@/ui/day";
 import { Sheet, SheetBody, SheetHeader } from "@/ui/sheet";
 import { Stepper } from "@/ui/stepper";
 import { lookAgainAction } from "./actions";
@@ -77,7 +78,7 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
     if (!isAtEnd) {
       return { icon: ChevronRight, label: place === steps ? t.cooking.dishUp : t.cooking.next, onPress: () => turn(1), isTurning: true };
     }
-    if (!meal || outcome !== "planned") return { icon: CookingPot, label: t.cooking.done };
+    if (!meal || outcome !== "planned") return { label: t.cooking.done };
     const marksCooked = { icon: Check, onPress: () => void mark(), isBusy, seen: String(meal.version) };
     return doubt ? { ...marksCooked, label: t.cooking.markAnyway, describedBy: doubtId } : { ...marksCooked, label: t.week.cooked };
   };
@@ -86,98 +87,109 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
     ticked,
     onTick: (id) => setTicked((before) => toggled(before, id)),
   };
+  const day = meal && { date: meal.date, today: meal.today };
   return (
     <LeavingProvider to={leaveTo}>
-      <div
-        {...swiping}
-        className="flex min-h-dvh touch-pan-y touch-pinch-zoom flex-col landscape:grid landscape:grid-cols-[auto_minmax(0,1fr)_auto] landscape:grid-rows-[auto_1fr]"
-      >
-        <CookingHeader
-          title={dish.title}
-          steps={steps}
-          step={step}
-          done={isAtEnd ? steps : place}
-          onSteps={() => setSheet("steps")}
-          onIngredients={() => setSheet("ingredients")}
-        />
-        <main className="@container min-w-0 grow px-5 pt-5 pb-8 landscape:col-start-2 landscape:row-start-2 wide:px-8 wide:pt-8">
-          <div className={step ? "grid items-start gap-10 wide:screen-high:landscape:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
-            {/* Read out when it changes, as the focus stays on the button. */}
-            <div aria-live="polite" className="@container">
-              <h2 ref={heading} tabIndex={-1} className={step ? "sr-only" : "mb-4 text-xl outline-none @max-[14rem]:text-lg"}>
-                {step ? fill(t.cooking.step, { number: step, count: steps }) : isAtEnd ? t.cooking.dishUp : t.recipe.ingredients}
-              </h2>
-              {step && <Step key={step} step={dish.steps[step - 1]!} isScaled={servings !== dish.servings} recipeServings={dish.servings} />}
+      <div {...(day && dayProps(day.date, day.today))} className={day ? "day-page" : NO_DAY}>
+        <div
+          {...swiping}
+          className="flex min-h-dvh touch-pan-y touch-pinch-zoom flex-col bg-ground landscape:grid landscape:grid-cols-[auto_minmax(0,1fr)_auto] landscape:grid-rows-[auto_1fr]"
+        >
+          <CookingHeader
+            title={dish.title}
+            steps={steps}
+            place={place}
+            onSteps={() => setSheet("steps")}
+            onIngredients={step ? () => setSheet("ingredients") : undefined}
+          />
+          {/* What gets the focus stays clear of the buttons at the bottom. */}
+          <main className="@container min-w-0 grow px-[min(1.25rem,6.25vw)] pt-1 pb-6 landscape:col-start-2 landscape:row-start-2 wide:px-8 portrait:[&_:is(input,a,button)]:scroll-mb-36">
+            <div className={step ? "grid items-start gap-10 wide:screen-high:landscape:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
+              {/* Read out when it changes, as the focus stays on the button. */}
+              <div aria-live="polite" className="@container">
+                <h2 ref={heading} tabIndex={-1} className={step ? "sr-only" : "mt-2 mb-3 text-[min(2.75rem,17.5cqi)] leading-[1.02] outline-none"}>
+                  {step ? fill(t.cooking.step, { number: step, count: steps }) : isAtEnd ? t.cooking.dishUp : t.recipe.ingredients}
+                </h2>
+                {step && <Step key={step} step={dish.steps[step - 1]!} isScaled={servings !== dish.servings} recipeServings={dish.servings} />}
+              </div>
+              {step && (
+                <aside aria-label={t.recipe.ingredients} className="hidden wide:screen-high:landscape:block">
+                  <div className="text-muted">
+                    <ServingsText dish={dish} servings={servings} />
+                  </div>
+                  <IngredientList dish={dish} pot={pot} />
+                </aside>
+              )}
             </div>
-            {step && (
-              <aside aria-label={t.recipe.ingredients} className="hidden wide:screen-high:landscape:block">
-                <ServingsText dish={dish} servings={servings} />
-                <IngredientList dish={dish} pot={pot} />
-              </aside>
+            {place === 0 && (
+              <div className="grid max-w-5xl gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                  <div>
+                    {meal && <When meal={meal} />}
+                    <div className="text-muted">
+                      <ServingsText dish={dish} servings={servings} />
+                    </div>
+                  </div>
+                  {!meal && servings !== null && (
+                    <Stepper
+                      value={String(servings)}
+                      less={t.plan.cookLess}
+                      more={t.plan.cookMore}
+                      onLess={servings > 1 ? () => setOwnServings(servings - 1) : undefined}
+                      onMore={servings < MAX_SERVINGS ? () => setOwnServings(servings + 1) : undefined}
+                    />
+                  )}
+                </div>
+                <div className="@container">
+                  <IngredientList dish={dish} pot={pot} isWide />
+                </div>
+              </div>
             )}
-          </div>
-          {place === 0 && (
-            <div className="grid max-w-5xl gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-                <div>
-                  {meal && <When meal={meal} />}
-                  <ServingsText dish={dish} servings={servings} />
-                </div>
-                {!meal && servings !== null && (
-                  <Stepper
-                    value={String(servings)}
-                    less={t.plan.cookLess}
-                    more={t.plan.cookMore}
-                    onLess={servings > 1 ? () => setOwnServings(servings - 1) : undefined}
-                    onMore={servings < MAX_SERVINGS ? () => setOwnServings(servings + 1) : undefined}
-                  />
-                )}
+            {isAtEnd && (
+              <div className="grid max-w-5xl gap-5">
+                {meal && <When meal={meal} />}
+                <DishUp meal={meal} servings={servings} recipeId={dish.recipeId} weights={weights} onWeights={setWeights} marking={meal && marking} />
               </div>
-              <div className="@container">
-                <IngredientList dish={dish} pot={pot} isWide />
-              </div>
-            </div>
-          )}
-          {isAtEnd && (
-            <div className="grid max-w-5xl gap-5">
-              {meal && <When meal={meal} />}
-              <DishUp meal={meal} servings={servings} recipeId={dish.recipeId} weights={weights} onWeights={setWeights} marking={meal && marking} />
-            </div>
-          )}
-        </main>
-        <TurnButtons
-          onBack={place !== 0 ? () => turn(-1) : undefined}
-          next={nextButton()}
-          onIngredients={step ? () => setSheet("ingredients") : undefined}
-        />
-        <Sheet open={sheet !== null} onClose={() => setSheet(null)}>
-          {sheet === "steps" && (
-            <StepList
-              dish={dish}
-              place={place}
-              onJump={(next) => {
-                goTo(next);
-                setSheet(null);
-              }}
-            />
-          )}
-          {sheet === "ingredients" && (
-            <>
-              <SheetHeader title={t.recipe.ingredients}>
-                <div className="-mt-3">
-                  <ServingsText dish={dish} servings={servings} />
-                </div>
-              </SheetHeader>
-              <SheetBody>
-                <IngredientList dish={dish} pot={pot} />
-              </SheetBody>
-            </>
-          )}
-        </Sheet>
+            )}
+          </main>
+          <TurnButtons
+            onBack={place !== 0 ? () => turn(-1) : undefined}
+            next={nextButton()}
+            onIngredients={step ? () => setSheet("ingredients") : undefined}
+          />
+        </div>
       </div>
+      <Sheet open={sheet !== null} onClose={() => setSheet(null)}>
+        {sheet === "steps" && (
+          <StepList
+            dish={dish}
+            place={place}
+            day={day}
+            onJump={(next) => {
+              goTo(next);
+              setSheet(null);
+            }}
+          />
+        )}
+        {sheet === "ingredients" && (
+          <>
+            <SheetHeader title={t.recipe.ingredients} day={day}>
+              <div className={day ? "-mt-3" : "-mt-3 text-muted"}>
+                <ServingsText dish={dish} servings={servings} />
+              </div>
+            </SheetHeader>
+            <SheetBody>
+              <IngredientList dish={dish} pot={pot} />
+            </SheetBody>
+          </>
+        )}
+      </Sheet>
     </LeavingProvider>
   );
 }
+
+/** Without a day, what is made for one is in ink. */
+const NO_DAY = "[--day:var(--ink)] [--on-day:var(--ground)]";
 
 const When = ({ meal }: { meal: MealToCook }) => <p className="font-semibold first-letter:uppercase">{meal.when}</p>;
 

@@ -38,6 +38,8 @@ export type MealToCook = {
   version: number;
   status: MealStatus;
   date: string;
+  /** When the page was made. In the dark, only the colour of today is bright. */
+  today: string;
   /** Such as "Mittwoch, Abendessen", with the date for a day of another week. */
   when: string;
   /** Such as "Mittwoch, 6. Januar", unless it is planned for today. Until four at night, yesterday counts as well. */
@@ -85,7 +87,7 @@ export async function loadMealToCook(ctx: MemberCtx, mealId: string, i18n: I18n)
   return {
     dish,
     meal: {
-      id, version, status, date, servings, eaters, guests, guestShare, leftoverShare,
+      id, version, status, date, today, servings, eaters, guests, guestShare, leftoverShare,
       when: whenText(meal, i18n, mondayOf(today)),
       otherDay: isStillToday(date) ? null : formatDate(dateOf(date), i18n.locale, { weekday: "long", day: "numeric", month: "long" }),
     },

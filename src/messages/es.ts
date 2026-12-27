@@ -1064,7 +1064,6 @@ export const es: Messages = {
     dishUp: "Servir",
     steps: "Ir a un paso",
     step: "Paso {number} de {count}",
-    ofSteps: "de {count}",
     allSteps: { one: "{count} paso", other: "{count} pasos" },
     forServings: { one: "Para {count} ración", other: "Para {count} raciones" },
     inRecipe: "En la receta: {line}",

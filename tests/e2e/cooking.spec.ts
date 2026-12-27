@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { dayName } from "@/app/(app)/plan/week-data";
 import { addDays, dateOf, mondayOf, todayInZurich } from "@/domain/dates";
 import { fill, formatDate, plural } from "@/i18n/format";
@@ -661,4 +661,90 @@ test("hidden goals stay hidden", async ({ page }) => {
   const all = (await Promise.all(answers)).join("");
   expect(all).toContain("Beat");
   expect(all).not.toMatch(/23471|1733/);
+});
+
+/** The colour that lies behind something. */
+const behind = (at: Locator) =>
+  at.evaluate((element) => {
+    for (let one: Element | null = element; one; one = one.parentElement) {
+      const colour = getComputedStyle(one).backgroundColor;
+      if (colour !== "rgba(0, 0, 0, 0)") return colour;
+    }
+    return null;
+  });
+
+// One day with white letters, and one with dark ones.
+const DAYS = [
+  { name: "Monday", number: 0, colour: "rgb(161, 29, 92)", letters: "rgb(255, 255, 255)" },
+  { name: "Thursday", number: 3, colour: "rgb(255, 202, 44)", letters: "rgb(23, 21, 26)" },
+];
+const GROUNDS = { light: "rgb(255, 255, 255)", dark: "rgb(19, 18, 21)" };
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the screen has the colour of the day that the meal is planned for, in the ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    const word = next(page).getByText(t.cooking.next);
+    for (const { name, number, colour, letters } of DAYS) {
+      const id = await planDinner(kitchen.ctx, { date: addDays(mondayOf(today), 7 + number), recipeId: dal, eaters: [kitchen.anna] });
+      await page.goto(`/plan/${id}/kochen?schritt=1`);
+      await isAt(page, step(1));
+      await expect(page.locator("[data-day]"), name).toHaveAttribute("data-day", String(number));
+      // In the dark, only what stands out has the colour of the day.
+      const isLight = colorScheme === "light";
+      expect(await behind(page.getByRole("main")), name).toBe(isLight ? colour : GROUNDS.dark);
+      expect(await behind(word), name).toBe(isLight ? letters : colour);
+      await expect(word, name).toHaveCSS("color", isLight ? colour : letters);
+    }
+    // Without a meal there is no day.
+    await page.goto(`/rezepte/${dal}/kochen?schritt=1`);
+    await isAt(page, step(1));
+    await expect(page.locator("[data-day]")).toHaveCount(0);
+    expect(await behind(page.getByRole("main"))).toBe(GROUNDS[colorScheme]);
+  });
+}
+
+test("there is one part for every step, and a single bar for many of them", async ({ page }) => {
+  const parts = page.locator("[data-progress] > *");
+  const widths = async () => (await parts.evaluateAll((all) => all.map((part) => part.getBoundingClientRect().width))).map(Math.round);
+  for (const [steps, shown] of [[3, 3], [12, 12], [20, 1]] as const) {
+    const id = await createDal(kitchen.ctx, { title: `Dal in ${steps} Schritten`, steps: Array.from({ length: steps }, (_, i) => `Rühren, zum ${i + 1}. Mal.`) });
+    await page.goto(`/rezepte/${id}/kochen?schritt=2`);
+    await expect(page.getByRole("button", { name: fill(t.cooking.step, { number: 2, count: steps }) })).toBeVisible();
+    await expect(parts).toHaveCount(shown);
+    const [first, ...others] = await widths();
+    for (const width of others) expect(Math.abs(width - first!)).toBeLessThanOrEqual(1);
+    if (shown > 1) continue;
+    // Two of twenty.
+    const { width } = (await parts.boundingBox())!;
+    const done = (await parts.locator("rect").last().boundingBox())!;
+    expect(done.width / width).toBeCloseTo(0.1, 2);
+  }
+});
+
+test("the name of a dish is never cut off", async ({ page }) => {
+  const title = "Grossmutters Älplermagronen mit karamellisierten Zwiebeln, gebratenem Speck, Apfelschnitzen und einem Rest Greyerzer";
+  const id = await createDal(kitchen.ctx, { title });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`/rezepte/${id}/kochen?schritt=1`);
+  const name = page.getByRole("heading", { level: 1 });
+  await expect(name).toHaveText(title);
+  expect(await name.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
+});
+
+test("what has the focus never lies behind the buttons at the bottom", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const top = async () => (await page.getByRole("navigation").boundingBox())!.y;
+  const inSight = async (what: Locator) => {
+    await expect(what).toBeVisible();
+    await what.focus();
+    await expect(what).toBeFocused();
+    const { y, height } = (await what.boundingBox())!;
+    expect(y + height).toBeLessThan(await top());
+  };
+  await page.goto(`/plan/${meal}/kochen`);
+  const lines = page.getByRole("main").getByRole("checkbox");
+  await expect(lines).toHaveCount(7);
+  for (let i = 0; i < 7; i++) await inSight(lines.nth(i));
+  await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
+  await inSight(page.getByLabel(t.cooking.weight));
+  await inSight(page.getByLabel(t.cooking.pot));
 });

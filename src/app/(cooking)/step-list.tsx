@@ -5,10 +5,16 @@ import { SheetBody, SheetHeader } from "@/ui/sheet";
 import type { Dish } from "./load-dish";
 import type { Place } from "./place";
 
-type StepListProps = { dish: Dish; place: Place; onJump: (place: Place) => void };
+type StepListProps = {
+  dish: Dish;
+  place: Place;
+  /** That of the meal, if it is one. */
+  day?: { date: string; today: string };
+  onJump: (place: Place) => void;
+};
 
 /** Every place of the recipe, to jump to. */
-export function StepList({ dish, place, onJump }: StepListProps) {
+export function StepList({ dish, place, day, onJump }: StepListProps) {
   const { t } = useI18n();
   const places: { place: Place; text: string }[] = [
     { place: 0, text: t.recipe.ingredients },
@@ -17,7 +23,7 @@ export function StepList({ dish, place, onJump }: StepListProps) {
   ];
   return (
     <>
-      <SheetHeader title={t.cooking.steps} />
+      <SheetHeader title={t.cooking.steps} day={day} />
       <SheetBody>
         <ol className="-mx-2 grid gap-1">
           {places.map(({ place: target, text }) => {
@@ -28,12 +34,12 @@ export function StepList({ dish, place, onJump }: StepListProps) {
                   type="button"
                   aria-current={target === place ? "step" : undefined}
                   onClick={() => onJump(target)}
-                  className="flex min-h-13 w-full items-baseline gap-3 rounded-field px-3 py-3 text-left -outline-offset-4 hover:bg-quiet aria-[current]:bg-quiet"
+                  className="flex min-h-13 w-full items-baseline gap-[min(0.75rem,3vw)] rounded-field px-[min(0.75rem,3vw)] py-3 text-left -outline-offset-4 hover:bg-quiet aria-[current]:bg-quiet"
                 >
                   <span className="w-7 shrink-0 text-row font-bold text-ink tabular-nums" aria-hidden="true">
                     {isStep && target}
                   </span>
-                  <span lang={isStep ? "de" : undefined} className={isStep ? "line-clamp-2 min-w-0" : "min-w-0 font-semibold"}>
+                  <span lang={isStep ? "de" : undefined} className={isStep ? "line-clamp-2 min-w-0" : "min-w-0 font-semibold hyphens-auto"}>
                     {text}
                   </span>
                 </button>

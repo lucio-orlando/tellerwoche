@@ -1118,7 +1118,6 @@ export const deCH = {
     dishUp: "Anrichten",
     steps: "Zu einem Schritt springen",
     step: "Schritt {number} von {count}",
-    ofSteps: "von {count}",
     allSteps: { one: "{count} Schritt", other: "{count} Schritte" },
     forServings: { one: "Für {count} Portion", other: "Für {count} Portionen" },
     inRecipe: "Im Rezept: {line}",
