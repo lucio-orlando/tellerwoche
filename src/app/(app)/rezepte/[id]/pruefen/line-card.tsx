@@ -151,7 +151,7 @@ export function LineCard(props: LineCardProps) {
 
 function TextButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="min-h-11 font-medium text-ink underline-offset-4 hover:underline">
+    <button type="button" onClick={onClick} className="min-h-11 font-medium text-ink underline underline-offset-4">
       {label}
     </button>
   );

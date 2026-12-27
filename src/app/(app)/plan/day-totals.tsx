@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import type { Person, PersonTotal, WeekData } from "./week-data";
@@ -42,9 +43,10 @@ export function DayTotals({ totals, week, isPast }: { totals: PersonTotal[]; wee
       </h3>
       {list(shown)}
       {more.length > 0 && (
-        <details>
-          <summary className="-my-1 flex min-h-11 cursor-pointer items-center font-medium text-ink">
+        <details className="group">
+          <summary className="-my-1 flex min-h-11 cursor-pointer items-center gap-1 font-medium text-ink underline underline-offset-4">
             {plural(t.week.morePeople, more.length, locale)}
+            <ChevronDown className="size-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>
           <div className="pt-1">{list(more)}</div>
         </details>
