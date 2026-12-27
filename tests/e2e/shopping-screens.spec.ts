@@ -86,8 +86,8 @@ test("the list looks right from the first item to the last", async ({ browser })
     await line(page, "Pflaster").click();
     await expect(page.getByText(t.shopping.trouble.unreachable)).toBeVisible();
     await check("list-offline");
+    // With the connection back, it tries again by itself.
     await page.context().setOffline(false);
-    await page.getByRole("button", { name: t.shopping.trouble.retry }).click();
     await expect(page.getByText(t.shopping.trouble.unreachable)).toHaveCount(0);
 
     await tickAll(ctx);
