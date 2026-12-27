@@ -17,6 +17,7 @@ export default async function PantryPage() {
     <>
       <PageHeader
         title={t.stock.title}
+        isPlace
         action={
           <Link href="/scannen" className={buttonClass()}>
             <ScanBarcode className="size-5" aria-hidden="true" />

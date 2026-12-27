@@ -36,7 +36,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   if (recipes.length === 0 && !search && !leftOut) {
     return (
       <>
-        <PageHeader title={t.recipes.title} />
+        <PageHeader title={t.recipes.title} isPlace />
         <EmptyState title={t.recipes.emptyTitle} text={t.recipes.emptyText}>
           <AddLink text={t.recipes.add} />
         </EmptyState>
@@ -45,7 +45,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
   }
   return (
     <>
-      <PageHeader title={t.recipes.title} action={<AddLink text={t.recipes.addShort} label={t.recipes.add} />} />
+      <PageHeader title={t.recipes.title} isPlace action={<AddLink text={t.recipes.addShort} label={t.recipes.add} />} />
       <div className="grid gap-6">
         <RecipeSearch search={search} isAtHome={isAtHome} />
         {recipes.length > 0 ? (

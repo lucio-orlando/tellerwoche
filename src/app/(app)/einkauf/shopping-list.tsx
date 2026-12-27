@@ -64,7 +64,7 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
   const own = layout.open.find(({ key }) => key === "own");
 
   return (
-    <div {...earlyTaps} className="@container isolate mx-auto max-w-5xl">
+    <div {...earlyTaps} className="@container isolate max-w-5xl">
       <ListHeader list={list} rows={rows} onAdd={() => field.current?.focus()} />
       <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 wide:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] ${isMoving ? "pointer-events-none" : ""}`}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5">

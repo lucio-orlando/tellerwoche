@@ -1,8 +1,94 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { LOCALES } from "@/i18n/locale";
-import { messages } from "@/messages";
+import { type Messages, messages } from "@/messages";
+import { db } from "./db";
 import { createHousehold, signIn } from "./household";
+import { createKitchen, importRecipe, LEEK_PIE } from "./recipes";
+import { planShopping, startList } from "./shopping";
 import { isInside, lookThrough, VIEWS } from "./views";
+
+const PLACES = [["/", "week"], ["/einkauf", "shopping"], ["/rezepte", "recipes"], ["/vorrat", "stock"]] as const;
+const SCREENS = [
+  { name: "a phone", viewport: { width: 390, height: 844 }, isWide: false },
+  { name: "a narrow wide screen", viewport: { width: 900, height: 700 }, isWide: true },
+  { name: "a wide screen", viewport: { width: 1280, height: 800 }, isWide: true },
+];
+const tabs = (page: Page, t: Messages) => page.getByRole("navigation", { name: t.navigation.label }).getByRole("link");
+const settings = (page: Page, t: Messages) => page.getByRole("link", { name: t.navigation.settings, exact: true });
+
+for (const { name, viewport, isWide } of SCREENS) {
+  test(`on ${name}, each of the four places leads to the other three and to the settings`, async ({ page }) => {
+    const t = messages.en;
+    await page.setViewportSize(viewport);
+    await createHousehold();
+    await db`update person set name = 'élodie' where name = 'Anna'`;
+    await signIn({ page, t });
+    await expect(page).toHaveURL("/");
+    const lookAt = async (path: string, place: (typeof PLACES)[number][1]) => {
+      await page.goto(path);
+      await expect(tabs(page, t)).toHaveCount(4);
+      await expect(tabs(page, t).and(page.locator("[aria-current=page]"))).toHaveText(t.navigation[place]);
+      await expect(settings(page, t)).toHaveCount(1);
+      await expect(settings(page, t)).toHaveText("É");
+      await expect(settings(page, t)).not.toHaveAttribute("aria-current");
+      const { x, y, width, height } = (await settings(page, t).boundingBox())!;
+      expect([width, height]).toEqual([44, 44]);
+      // At the top right.
+      expect(y).toBeLessThan(80);
+      expect(viewport.width - x - width).toBeLessThanOrEqual(28);
+    };
+    // First without anything, as each place then has another header, and then with a recipe and a list.
+    for (const [path, place] of PLACES) await lookAt(path, place);
+    const kitchen = await createKitchen();
+    await db`update person set name = 'élodie' where name = 'Anna'`;
+    await importRecipe(kitchen.ctx, LEEK_PIE);
+    await planShopping(kitchen);
+    await startList(kitchen.ctx);
+    await page.context().clearCookies();
+    await signIn({ page, t });
+    await expect(page).toHaveURL("/");
+    for (const [path, place] of PLACES) await lookAt(path, place);
+
+    await settings(page, t).click();
+    await expect(page.getByRole("heading", { level: 1, name: t.settings.title })).toBeVisible();
+    await expect(tabs(page, t).and(page.locator("[aria-current]"))).toHaveCount(0);
+    // A phone shows it only where it leads somewhere else.
+    await expect(settings(page, t)).toHaveCount(isWide ? 1 : 0);
+    if (isWide) await expect(settings(page, t)).toHaveAttribute("aria-current", "page");
+  });
+}
+
+test("the round button follows a new name at once", async ({ page }) => {
+  const t = messages.en;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await createHousehold();
+  await signIn({ page, t });
+  await expect(settings(page, t)).toHaveText("A");
+  await page.goto("/einstellungen/profil");
+  await page.getByLabel(t.fields.name, { exact: true }).fill("👩‍🍳 Mia");
+  await page.getByRole("button", { name: t.actions.save }).first().click();
+  await expect(page.getByRole("banner").getByRole("link", { name: t.navigation.settings, exact: true })).toHaveText("👩‍🍳");
+});
+
+test("on a wide screen, the bar at the top stays in sight and covers nothing that has the focus", async ({ page }) => {
+  const t = messages.en;
+  await page.setViewportSize({ width: 1000, height: 500 });
+  await createHousehold();
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  await page.goto("/einstellungen");
+  await page.getByRole("button", { name: t.actions.signOut }).focus();
+  const bar = (await page.getByRole("banner").boundingBox())!;
+  expect([bar.y, bar.height]).toEqual([0, 76]);
+  await expect(tabs(page, t).first()).toBeInViewport({ ratio: 1 });
+  const theme = page.getByRole("button", { name: t.settings.theme.light });
+  while (!(await theme.evaluate((button) => button === document.activeElement))) {
+    await page.keyboard.press("Shift+Tab");
+    const top = await page.evaluate(() => document.activeElement!.closest("main") && document.activeElement!.getBoundingClientRect().top);
+    if (top === null) throw new Error("The focus has left the page");
+    expect(top).toBeGreaterThanOrEqual(76);
+  }
+});
 
 const LARGE_AND_NARROW = { name: "a very small phone with text at 200 %", width: 320, height: 568, text: 200 };
 
@@ -27,15 +113,18 @@ test("every word of the navigation stands whole on one line, in every language a
           const range = document.createRange();
           range.selectNodeContents(label);
           const { left, right } = range.getBoundingClientRect();
-          return { text: label.textContent, lines: range.getClientRects().length, left, right };
+          return { text: label.textContent, lines: range.getClientRects().length, left, right, size: parseFloat(getComputedStyle(label).fontSize) };
         }),
       );
-      const { label: _label, ...names } = t.navigation;
+      const { label: _label, settings: _settings, ...names } = t.navigation;
       expect(labels.map(({ text }) => text), name).toEqual(Object.values(names));
       expect(labels.filter(({ lines }) => lines !== 1), `${locale}, ${name}`).toEqual([]);
       // Two words must not look like one.
       const gaps = labels.slice(1).map(({ left }, index) => left - labels[index]!.right);
       expect(Math.min(...gaps), `${locale}, ${name}: ${gaps}`).toBeGreaterThan(3);
+      if (text === 100 && width >= 260) {
+        expect(Math.min(...labels.map(({ size }) => size)), `${locale}, ${name}`).toBeGreaterThanOrEqual(width >= 320 ? 14.5 : 14);
+      }
       await isInside(view, "nav");
       if (process.env.SCREENS) {
         await view.screenshot({ path: `${process.env.SCREENS}/navigation-${locale}-${width}-${text}.png`, clip: { x: 0, y: height - 140, width, height: 140 } });

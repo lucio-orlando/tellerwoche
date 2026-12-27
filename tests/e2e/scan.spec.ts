@@ -345,8 +345,8 @@ test("whoever leaves while something is sent loses nothing", async ({ page }) =>
   await leaving;
 
   // Another page of the app needs no question, as the scans go on.
-  await page.getByRole("link", { name: t.navigation.settings }).click();
-  await expect(page.getByRole("heading", { level: 1, name: t.settings.title })).toBeVisible();
+  await page.getByRole("link", { name: t.navigation.recipes }).click();
+  await expect(page.getByRole("heading", { level: 1, name: t.recipes.title })).toBeVisible();
   answer();
   await expect.poll(() => scansOf("Teigwaren")).toEqual([500]);
   expect(await scansOf("Reis")).toEqual([500]);
@@ -361,7 +361,7 @@ test("whoever is not signed in any more is still asked before open scans are los
   await expect(scan.line(texts.newProduct)).toBeVisible();
   // As if the session had ended by itself.
   await page.context().clearCookies();
-  await page.getByRole("link", { name: t.navigation.settings }).click();
+  await page.getByRole("link", { name: t.navigation.recipes }).click();
   await expect(page).toHaveURL(/\/login/);
   const question = page.waitForEvent("dialog", { timeout: 10_000 });
   void page.close({ runBeforeUnload: true });
@@ -439,7 +439,7 @@ test("a scan that failed under somebody else is sent once the right person is ba
   await expect(scan.line(RICE)).toContainText(texts.failures.otherPerson);
   // Whoever that was has signed out again.
   await context.clearCookies();
-  await page.getByRole("link", { name: t.navigation.settings }).click();
+  await page.getByRole("link", { name: t.navigation.recipes }).click();
   await expect(page).toHaveURL(/\/login/);
   expect(await scansOf("Reis")).toEqual([]);
   await page.getByLabel(t.fields.email).fill(admin.email);
@@ -511,7 +511,7 @@ test("stock and list lead to the scanner, above all when everything is ticked", 
   await page.goto("/einkauf");
   await page.getByRole("main").getByText(t.shopping.done.scan).locator("..").getByRole("link", { name: texts.title }).click();
   await expect(heading).toBeVisible();
-  await expect(page.getByRole("navigation").getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByRole("navigation").getByRole("listitem")).toHaveCount(4);
 });
 
 test("a product can be corrected, and a change by somebody else is not lost silently", async ({ page }) => {

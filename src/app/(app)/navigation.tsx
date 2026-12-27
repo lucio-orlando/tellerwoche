@@ -1,43 +1,37 @@
 "use client";
 
-import { CalendarDays, CookingPot, type LucideIcon, Refrigerator, Settings, ShoppingBasket } from "lucide-react";
+import { BookOpen, CalendarDays, type LucideIcon, Refrigerator, ShoppingBasket } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/client";
 import type { Messages } from "@/messages";
 
-type Destination = { href: string; /** Another page that belongs to it. */ also?: string; name: Exclude<keyof Messages["navigation"], "label">; icon: LucideIcon };
+type Place = { href: string; /** Another page that belongs to it. */ also?: string; name: Exclude<keyof Messages["navigation"], "label" | "settings">; icon: LucideIcon };
 
-/** The main destinations in order. Each one is added together with its page. */
-const DESTINATIONS: Destination[] = [
+const PLACES: Place[] = [
   { href: "/", name: "week", icon: CalendarDays },
   { href: "/einkauf", name: "shopping", icon: ShoppingBasket },
-  { href: "/rezepte", name: "recipes", icon: CookingPot },
+  { href: "/rezepte", name: "recipes", icon: BookOpen },
   { href: "/vorrat", name: "stock", icon: Refrigerator, also: "/scannen" },
-  { href: "/einstellungen", name: "settings", icon: Settings },
 ];
 
-/** Along the bottom of a phone, within reach of the thumb. On wide screens it stands at the side. */
+/** The four places, along the bottom of a phone within reach of the thumb. On wide screens they stand in the bar at the top. */
 export function Navigation() {
   const { t } = useI18n();
   const path = usePathname();
   return (
-    <nav aria-label={t.navigation.label} className="@container">
-      <ul className="flex px-[1cqi] wide:grid wide:gap-1 wide:px-0">
-        {DESTINATIONS.map(({ href, also, name, icon: Icon }) => (
-          <li key={href} className="flex-auto">
+    <nav aria-label={t.navigation.label} className="@container wide:@container-normal">
+      <ul className="grid grid-cols-4 px-[1cqi] wide:flex wide:gap-2 wide:px-0">
+        {PLACES.map(({ href, also, name, icon: Icon }) => (
+          <li key={href}>
             <Link
               href={href}
               aria-current={path === href || path === also || path.startsWith(`${href}/`) ? "page" : undefined}
-              className="group grid min-h-16 grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-0.5 py-1 font-medium text-muted hover:text-ink aria-[current]:text-ink wide:flex wide:min-h-12 wide:items-center wide:justify-start wide:gap-3 wide:rounded-field wide:px-3 wide:aria-[current]:bg-quiet"
+              className="group grid min-h-16 grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-0.75 rounded-field font-semibold text-muted -outline-offset-3 hover:text-ink aria-[current]:text-ink wide:flex wide:min-h-11 wide:items-center wide:rounded-full wide:px-3.5 wide:outline-offset-2 wide:aria-[current]:bg-quiet forced-colors:aria-[current]:underline"
             >
-              <span className="grid w-full max-w-13 place-items-center rounded-full py-1 group-aria-[current]:bg-quiet wide:w-auto wide:p-0">
-                <Icon className="size-5" aria-hidden="true" />
-              </span>
-              {/* As large as the longest five words fit beside each other. */}
-              <span className="px-[0.5cqi] text-[min(var(--text-nav),4.6cqi)] whitespace-nowrap wide:p-0 wide:text-base">
-                {t.navigation[name]}
-              </span>
+              <Icon className="size-6 group-aria-[current]:stroke-[2.6] wide:hidden" aria-hidden="true" />
+              {/* As large as the longest four words fit beside each other. */}
+              <span className="text-[min(var(--text-nav),5.4cqi)] leading-tight whitespace-nowrap wide:text-base">{t.navigation[name]}</span>
             </Link>
           </li>
         ))}

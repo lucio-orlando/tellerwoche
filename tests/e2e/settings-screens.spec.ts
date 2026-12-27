@@ -28,7 +28,9 @@ test("settings, name and goals look right", async ({ browser }) => {
     await arrive(page, t);
     await page.getByRole("link", { name: t.navigation.settings }).click();
     await heading(page, t.settings.title);
-    await expect(page.getByRole("link", { name: t.navigation.settings })).toHaveAttribute("aria-current", "page");
+    // On a phone, the way there is in the headers of the four places, and nowhere else.
+    if (page.viewportSize()!.width < 900) await expect(page.getByRole("link", { name: t.navigation.settings })).toHaveCount(0);
+    else await expect(page.getByRole("link", { name: t.navigation.settings })).toHaveAttribute("aria-current", "page");
     await check("settings");
     const source = page.getByRole("link", { name: FOOD_SOURCE.title });
     await expect(source).toHaveAttribute("href", FOOD_SOURCE.url);

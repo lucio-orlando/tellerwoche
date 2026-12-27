@@ -322,8 +322,8 @@ test("the camera stops with the page, also if it was still asking", async ({ pag
   await start(page);
   await reading(page);
   expect(await cameras(page)).toEqual(["live"]);
-  await page.getByRole("link", { name: t.navigation.settings }).click();
-  await expect(page.getByRole("heading", { name: t.settings.title })).toBeVisible();
+  await page.getByRole("link", { name: t.navigation.recipes }).click();
+  await expect(page.getByRole("heading", { level: 1, name: t.recipes.title })).toBeVisible();
   expect(await cameras(page)).toEqual(["ended"]);
 
   await page.goto("/scannen");
@@ -337,8 +337,8 @@ test("the camera stops with the page, also if it was still asking", async ({ pag
   await forgetPermission(page);
   await start(page);
   await expect(page.getByRole("heading", { name: t.scanner.asking.title })).toBeVisible();
-  await page.getByRole("link", { name: t.navigation.settings }).click();
-  await expect(page.getByRole("heading", { name: t.settings.title })).toBeVisible();
+  await page.getByRole("link", { name: t.navigation.recipes }).click();
+  await expect(page.getByRole("heading", { level: 1, name: t.recipes.title })).toBeVisible();
   await page.evaluate(() => (window as unknown as Watched).allow!());
   await expect.poll(() => cameras(page)).toEqual(["ended"]);
 });

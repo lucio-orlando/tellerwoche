@@ -41,7 +41,7 @@ function Days({ week }: { week: WeekData }) {
       <WeekHeader ref={header} week={week} onToday={() => showDay(todayPanel.current, header.current, "smooth")} />
       <div className="grid gap-4">
         {isEmpty && <FirstStep week={week} />}
-        <div className={`grid gap-4 week:grid-cols-7 week:gap-x-1.5 week:gap-y-0 ${isEmpty ? "" : "week:min-h-[calc(100dvh-14rem)]"} ${ROWS[parts.length]}`}>
+        <div className={`grid gap-4 week:grid-cols-7 week:gap-x-1.5 week:gap-y-0 ${isEmpty ? "" : "week:min-h-[calc(100dvh-18rem)]"} ${ROWS[parts.length]}`}>
           {days.map((day) => (
             <DayPanel key={day.date} ref={day.date === today ? todayPanel : undefined} day={day} parts={parts} week={week} />
           ))}

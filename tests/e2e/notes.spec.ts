@@ -58,7 +58,8 @@ for (const view of PHONES) {
     await scan.type(UNKNOWN);
     await expect(scan.line(t.scan.newProduct)).toBeVisible();
     const go = async (name: "shopping" | "stock" | "settings") => {
-      await page.getByRole("navigation").getByRole("link", { name: t.navigation[name], exact: true }).click();
+      const from = name === "settings" ? page : page.getByRole("navigation");
+      await from.getByRole("link", { name: t.navigation[name], exact: true }).click();
       await expect(page.getByRole("heading", { level: 1, name: t[name].title })).toBeVisible();
     };
     await go("shopping");

@@ -75,7 +75,7 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
   };
 
   return (
-    <div className="@container mx-auto max-w-2xl">
+    <div className="@container max-w-2xl">
       <PageHeader title={texts.title} back={{ href: "/einkauf", label: t.shopping.title }} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
         <section aria-labelledby="until" className="grid gap-3">

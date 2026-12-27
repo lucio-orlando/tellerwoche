@@ -362,6 +362,7 @@ test("signing out counts open scans with the rest, tries them again and then dro
   await page.route(SCAN, (route) => route.abort());
   await scan.type(codeOf(0));
   await expect(page.getByRole("main").getByRole("listitem").filter({ hasText: t.scan.failures.lost })).toBeVisible();
+  await go(page, "stock");
   await page.getByRole("link", { name: t.navigation.settings, exact: true }).click();
   await signOut.click();
   await expect(question(3)).toBeVisible();

@@ -11,7 +11,7 @@ export function NoList({ hasPlan }: { hasPlan: boolean }) {
   const { title, first } = useI18n().t.shopping;
   return (
     <>
-      <PageHeader title={title} />
+      <PageHeader title={title} isPlace />
       <EmptyState title={first.title} text={hasPlan ? first.text : first.noPlanText}>
         <div className="flex flex-wrap justify-center gap-3">
           {!hasPlan && (

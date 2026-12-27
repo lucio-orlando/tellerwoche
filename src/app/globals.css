@@ -171,6 +171,13 @@
 }
 
 @layer base {
+  html {
+    /* What gets the focus is not hidden behind the bar at the top of a wide screen. */
+    @variant wide {
+      scroll-padding-top: calc(4.75rem + env(safe-area-inset-top));
+    }
+  }
+
   body {
     background: var(--ground);
     color: var(--ink);
