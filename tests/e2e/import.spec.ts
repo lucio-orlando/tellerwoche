@@ -6,6 +6,7 @@ import { messages } from "@/messages";
 import { createFood } from "@/server/foods";
 import { getRecipe, saveIngredient, saveRecipe } from "@/server/recipes";
 import { picture } from "../pictures";
+import { besideApp } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen, importRecipe, LEEK_PIE } from "./recipes";
@@ -325,7 +326,7 @@ test("nobody reaches the recipes and foods of another household", async ({ page,
 });
 
 test.describe("links", () => {
-  const APP = "http://localhost:3101";
+  const APP = besideApp(1);
   test.use({ baseURL: APP });
   let web: Server;
   let respond: RequestListener;

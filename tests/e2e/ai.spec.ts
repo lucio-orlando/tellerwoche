@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { messages } from "@/messages";
 import { API_KEY } from "../claude-api";
-import { member } from "./app";
+import { besideApp, member } from "./app";
 import { db } from "./db";
 import { everywhere } from "./everywhere";
 import { createHousehold, signIn } from "./household";
@@ -12,7 +12,7 @@ import { BUILT_APP, startServer } from "./server";
 test.describe.configure({ mode: "serial", timeout: 120_000 });
 
 /** A second app with the same database and a key, which is no real one. Nothing in these tests asks the AI. */
-const WITH_KEY = "http://localhost:3101";
+const WITH_KEY = besideApp(1);
 let stopServer = () => {};
 
 test.beforeAll(async () => {

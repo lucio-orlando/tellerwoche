@@ -569,7 +569,7 @@ The times are from a laptop with 14 cores that was also busy with other things, 
 - Run the simulated year before and after you change a rule for the stock or the list, and compare the figures it prints. `YEAR_WEEKS=4` makes it short, and with `YEAR_SEED=2` other things happen by chance.
 - For a single file, add a part of its name: `npm run test:int -- weights`.
 - On a slow or busy computer, use fewer processes: `npm run test:int -- --maxWorkers=2`.
-- For two working copies at the same time, give the second one other ports and another project: `COMPOSE_PROJECT_NAME=tellerwoche-test-2 TEST_DB_PORT=54330 E2E_PORT=3200 npm run test:e2e`. The browser tests also use the port after `E2E_PORT`.
+- For two working copies at the same time, give the second one other ports and another project: `COMPOSE_PROJECT_NAME=tellerwoche-test-2 TEST_DB_PORT=54330 E2E_PORT=3200 npm run test:e2e`. The browser tests also use the three ports after `E2E_PORT`.
 - No test needs a key or the internet. Recipe pages, Open Food Facts and the AI are played by the tests.
 
 ### Where things are

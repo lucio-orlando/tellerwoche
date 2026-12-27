@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { type Messages, messages } from "@/messages";
-import { admin } from "./app";
+import { admin, besideApp } from "./app";
 import { totpCode } from "./authenticator";
 import { db } from "./db";
 import { everywhere } from "./everywhere";
@@ -13,8 +13,8 @@ import { isInside, lookThrough, VIEWS } from "./views";
 test.describe.configure({ mode: "serial", timeout: 240_000 });
 
 /** As others reach it. Only then does the app ask for the second step. */
-const ON_SERVER = "https://localhost:3102";
-const BEHIND = "http://localhost:3103";
+const ON_SERVER = besideApp(2, "https");
+const BEHIND = besideApp(3);
 const SETUP = "/zweiter-schritt";
 const t = messages.en;
 const stops: (() => Promise<unknown>)[] = [];

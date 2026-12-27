@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { messages } from "@/messages";
 import { openMailbox } from "../mailbox";
-import { admin, member } from "./app";
+import { admin, besideApp, member } from "./app";
 import { db } from "./db";
 import { createHousehold, signIn } from "./household";
 import { startServer } from "./server";
@@ -12,7 +12,7 @@ test.use({ locale: "en-GB" });
 const t = messages.en;
 const texts = t.settings.mail;
 /** A second app with the same database, and with a mail server that is part of this test. */
-const WITH_MAIL = "http://localhost:3101";
+const WITH_MAIL = besideApp(1);
 let mailbox: Awaited<ReturnType<typeof openMailbox>>;
 let stopServer = async (): Promise<unknown> => undefined;
 
