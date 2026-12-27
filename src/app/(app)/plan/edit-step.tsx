@@ -176,11 +176,6 @@ export function EditStep({
         {!meal && <div className="-my-2">{whenButton}</div>}
       </SheetHeader>
       <SheetBody>
-        {/* A screen reader leaves out what is within something busy. Saving says it on its button. */}
-        <p role="status" className="sr-only">
-          {doing === "mark" && t.plan.pending}
-          {doing === "remove" && t.plan.deleting}
-        </p>
         <div aria-busy={isBusy} className="-mt-1 grid gap-3.5 aria-busy:pointer-events-none">
           {/* Not in the footer, where it would leave no room for the meal on a small phone. */}
           {state.error && state.stored && !isBusy && (
@@ -274,6 +269,11 @@ export function EditStep({
             </div>
           )}
         </div>
+        {/* A screen reader leaves out what is within something busy. Saving says it on its button. */}
+        <p role="status" className="sr-only">
+          {doing === "mark" && t.plan.pending}
+          {doing === "remove" && t.plan.deleting}
+        </p>
       </SheetBody>
       <SheetFooter isEmpty={!canSave && !canPlanRest}>
         {state.error && !state.stored && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}
