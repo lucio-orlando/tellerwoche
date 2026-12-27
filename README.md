@@ -313,12 +313,12 @@ Before each request, the app reserves the most it can cost, and corrects this to
 
 ### Translating recipes
 
-Under Settings → AI for recipes, an administrator chooses the languages your household needs. With German and Spanish, a German recipe is translated only into Spanish, and an English one into both. Nothing is translated until a language is chosen.
+Under Settings → AI for recipes, an administrator chooses the languages your household needs. With German and Spanish, a German recipe is translated only into Spanish, and an English one into both. The app tells the language by the small words of a recipe, which costs nothing. If that is not clear, as in a very short recipe or a French one, it is translated into all chosen languages. Nothing is translated until a language is chosen.
 
 - **New and changed recipes** are translated by themselves. After a change, only the texts that are new are sent, about a minute later. These requests count for the person who made the change.
 - **All other recipes** wait for a button on the same page, such as "Translate 42 recipes". It shows about what this will cost, and translates only what is missing. These requests do not count for the day of a person, but for the monthly limit like all others.
 - **The cost** with Haiku is about 0.1 to 0.2 US cents for a usual recipe and language. Two languages at once cost less than twice as much.
-- **The original is always kept.** People change the original, never the translation, and a recipe and its cooking mode both have a button to see it. The app compares the numbers and measures of each text with the original. If they differ, it shows the original instead.
+- **The original is always kept.** People change the original, never the translation, and a recipe and its cooking mode both have a button to see it. The app compares the numbers of each text and their measures, also degrees and minutes, with the original. If they differ, it shows the original of that text instead.
 - A language that is switched off keeps what has been translated already.
 
 Foods have their names in all three languages without any AI. Names that somebody types in stay as they are.
