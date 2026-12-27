@@ -172,9 +172,9 @@
 
 @layer base {
   html {
-    /* What gets the focus is not hidden behind the bar at the top of a wide screen. */
+    /* What gets the focus is not hidden behind the bar at the top of a wide screen, and neither is its ring. */
     @variant wide {
-      scroll-padding-top: calc(4.75rem + env(safe-area-inset-top));
+      scroll-padding-top: calc(5.25rem + env(safe-area-inset-top));
     }
   }
 
