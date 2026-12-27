@@ -40,6 +40,8 @@ async function open(page: Page) {
   await expect(page).toHaveURL("/");
   await page.goto(`/?woche=${monday}`);
   await expect(dayOf(page, monday)).toBeVisible();
+  // Before React has taken over, a jump of the clock would pass without anybody asking.
+  await page.waitForFunction(() => Object.keys(document.querySelector("[data-week]")!).some((key) => key.startsWith("__react")));
   const asked: string[] = [];
   page.on("request", (request) => void (new URL(request.url()).pathname === "/plan/woche" && asked.push(request.url())));
   return asked;
