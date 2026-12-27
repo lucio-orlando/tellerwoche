@@ -1,0 +1,49 @@
+import { isNoun, plainWords, withoutUmlauts, wordingOf } from "./food-words";
+import { readLine } from "./ingredient-line";
+import { isNoFood, kindsOf } from "./line-words";
+import { isSameWord } from "./wording";
+
+// Which ingredients a step of a recipe names. It is a help for whoever cooks and may miss one, so the others have to be in sight as well.
+
+type NamedLine = { id: string; text: string; food: string | null };
+
+const EVERYTHING = /(?<!\p{L})(?:alle|sämtliche|all(?: of)?(?: the)?|tod[ao]s l[ao]s) (?:zutaten|ingredients|ingredientes)(?!\p{L})/iu;
+/** Shorter words are the beginning or the end of many others. */
+const MIN_PART = 4;
+/** What is made of eggs, as "ei" is too short for a part. */
+const OF_EGG = /^ei(?:gelb|weiss|klar|schnee|masse)/;
+
+/** The IDs of the lines whose food the step names. A food with the very same name counts before one that only ends or begins like it. */
+export function linesOfStep(step: string, lines: NamedLine[]): Set<string> {
+  const foods = lines.filter(({ text }) => !isNoFood(text)).map((line) => ({ id: line.id, words: foodWordsOf(line) }));
+  if (EVERYTHING.test(step)) return new Set(foods.map(({ id }) => id));
+  const named = new Set<string>();
+  for (const written of new Set(step.match(/\p{L}+/gu))) {
+    const word = wordingOf(written);
+    const find = (isMeant: (food: string) => boolean) => foods.filter(({ words }) => words.some(isMeant));
+    const same = find((food) => isSameWord(withoutUmlauts(word), withoutUmlauts(food)));
+    // In German, a food has a capital letter: "braten" is no "Rindsbraten".
+    const found = same.length > 0 || !/^\p{Lu}/u.test(written) ? same : find((food) => isPartOf(word, food));
+    for (const { id } of found) named.add(id);
+  }
+  return named;
+}
+
+/** What the recipe and the household call the food, without its qualities and what it is for. */
+function foodWordsOf({ text, food }: NamedLine): string[] {
+  const names = [readLine(text).plainName, food ?? ""];
+  return [...new Set(names.flatMap((name) => {
+    const words = plainWords(name);
+    const kinds = kindsOf(words);
+    return words.filter((word, i) => kinds[i] === "telling" && isNoun(word) && /\p{L}{2}/u.test(word));
+  }))];
+}
+
+/** "Öl" for "Rapsöl", and "Zitronensaft" for "Zitrone". */
+function isPartOf(word: string, food: string): boolean {
+  if (word === "öl") return food.endsWith("öl");
+  if (OF_EGG.test(word)) return food === "ei" || food === "eier";
+  const [plain, plainFood] = [withoutUmlauts(word), withoutUmlauts(food)];
+  if (plain.length >= MIN_PART && plainFood.endsWith(plain)) return true;
+  return plainFood.length >= MIN_PART && plain.startsWith(plainFood);
+}

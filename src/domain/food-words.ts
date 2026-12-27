@@ -128,7 +128,8 @@ function partsOf(name: string): Parts {
 export const saysRaw = (name: string): boolean =>
   plainWords(withRaw(name.slice(0, MAX_LENGTH))).some((word) => IMPLIED.includes(qualityOf(word) ?? ""));
 
-const isNoun = (word: string) => qualityOf(word) === undefined;
+/** Whether a word names a thing and not a quality, such as "rot" or "gehackt". */
+export const isNoun = (word: string) => qualityOf(word) === undefined;
 
 function qualityOf(word: string): string | undefined {
   const plain = withoutUmlauts(word);

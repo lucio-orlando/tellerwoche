@@ -55,6 +55,7 @@ function isSameName(a: string, b: string): boolean {
   return one.every((word) => isIn(word, other)) && other.every((word) => isIn(word, one));
 }
 
-const isSameWord = (a: string, b: string) => isFormOf(a, b) || isFormOf(b, a);
+/** Whether one is the plural of the other. Both are without umlauts. */
+export const isSameWord = (a: string, b: string) => isFormOf(a, b) || isFormOf(b, a);
 /** Not "Eis" of "Ei". */
 const isFormOf = (form: string, word: string) => PLURALS.some((ending) => form === word + ending && (ending !== "s" || word.length > 2));
