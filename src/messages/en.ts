@@ -1097,7 +1097,7 @@ export const en: Messages = {
     by: { protein: "Protein", fibre: "Fibre", produce: "Vegetables", saturatedFat: "Low saturated fat", kcal: "Low calories" },
   },
   ranking: {
-    limits: { protein: "High protein from {limit}", fibre: "High fibre from {limit}", produce: "A lot from {limit}", saturatedFat: "Low up to {limit}" },
+    limits: { protein: "High protein from {limit}", fibre: "High fibre from {limit}", produce: "A lot from {limit}", saturatedFat: "Low: {limit} or less" },
     meaning: {
       protein: "How much of the energy comes from protein.",
       fibre: "How much fibre there is for every 100 kcal.",
@@ -1117,7 +1117,7 @@ export const en: Messages = {
     inside: "What’s in it",
     strengths: { protein: "High protein", fibre: "High fibre", produce: "Lots of vegetables and fruit", saturatedFat: "Low saturated fat" },
     names: { protein: "Protein", fibre: "Fibre", produce: "Vegetables and fruit", saturatedFat: "Saturated fat" },
-    basis: { protein: "of the energy, high from {limit}", fibre: "per 100 kcal, high from {limit}", produce: "per serving, a lot from {limit}", saturatedFat: "of the energy, low up to {limit}" },
+    basis: { protein: "of the energy, high from {limit}", fibre: "per 100 kcal, high from {limit}", produce: "per serving, a lot from {limit}", saturatedFat: "of the energy, low at {limit} or less" },
   },
   suggestions: {
     title: "Good fit",
