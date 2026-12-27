@@ -320,6 +320,16 @@ test.describe("on a wide screen", () => {
     await expect(line(page, "Pflaster")).toBeVisible();
     await expect(field).toBeFocused();
   });
+
+  test("the button of a new list is in reach before all questions are read", async ({ page }) => {
+    await page.goto("/einkauf/check");
+    const button = page.getByRole("button", { name: t.newList.submit });
+    await expect(page.getByRole("heading", { name: t.newList.questions })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(500);
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await page.mouse.wheel(0, 300);
+    await expect(button).toBeInViewport({ ratio: 1 });
+  });
 });
 
 test.describe("what stays in sight", () => {
