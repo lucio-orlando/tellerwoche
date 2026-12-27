@@ -169,6 +169,23 @@ test.describe("the page of a recipe", () => {
     await expect(tab(page, "protein")).toHaveAttribute("aria-current", "true");
   });
 
+  test("has the calories above the ingredients on a phone, and beside the dish on a computer", async ({ page }) => {
+    const topOf = async (found: Locator) => (await found.boundingBox())!.y;
+    const kcal = main(page).getByRole("definition").first();
+    const ingredients = main(page).getByRole("heading", { name: t.recipe.ingredients });
+    const facts = main(page).getByRole("listitem").filter({ hasText: t.ranking.names.protein });
+    const title = main(page).getByRole("heading", { name: t.ranking.inside });
+    await page.goto(`/rezepte/${recipes.dal}`);
+    expect(await topOf(kcal)).toBeLessThan(await topOf(ingredients));
+    expect(await topOf(ingredients)).toBeLessThan(await topOf(title));
+    expect(await topOf(title)).toBeLessThan(await topOf(facts));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(title).toHaveCount(1);
+    expect(await topOf(ingredients)).toBeLessThan(await topOf(title));
+    expect(await topOf(title)).toBeLessThan(await topOf(kcal));
+    expect(await topOf(kcal)).toBeLessThan(await topOf(facts));
+  });
+
   test("says of a single value that it is missing", async ({ page }) => {
     // On its label, many a food says nothing about fibre.
     const extras = { fibre: null, saturatedFat: 1 };
@@ -182,10 +199,10 @@ test.describe("the page of a recipe", () => {
 
   test("does not say four times that an ingredient is unknown, nor anything without servings", async ({ page }) => {
     await page.goto(`/rezepte/${recipes.waehe}`);
-    await expect(inside(page).getByText(plural(t.nutrition.missing, 1, "de-CH"))).toBeVisible();
-    await expect(inside(page).getByRole("listitem")).toHaveCount(0);
+    await expect(main(page).getByText(plural(t.nutrition.missing, 1, "de-CH"))).toBeVisible();
+    await expect(inside(page)).toHaveCount(0);
     await page.goto(`/rezepte/${recipes.schnitten}`);
-    await expect(inside(page).getByText(t.nutrition.needsServings)).toBeVisible();
-    await expect(inside(page).getByRole("listitem")).toHaveCount(0);
+    await expect(main(page).getByText(t.nutrition.needsServings)).toBeVisible();
+    await expect(inside(page)).toHaveCount(0);
   });
 });

@@ -51,7 +51,7 @@ test("what is in a recipe looks right", async ({ browser }) => {
     await expect(page).toHaveURL("/");
     for (const name of ["dal", "waehe", "schnitten"] as const) {
       await page.goto(`/rezepte/${recipes[name]}`);
-      await expect(page.getByRole("heading", { name: t.ranking.inside })).toBeVisible();
+      await expect(page.getByRole("heading", { name: t.recipe.steps })).toBeVisible();
       await check(`inside-${name}`);
     }
   });
