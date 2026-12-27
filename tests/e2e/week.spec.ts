@@ -342,6 +342,27 @@ test.describe("the bands of the days", () => {
     expect(ratio).toBeLessThanOrEqual(2.85);
   });
 
+  test("in the columns nothing opens, so nothing makes the next click wait", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+    await page.getByRole("button", { name: fill(t.week.add, { day: "Dienstag" }) }).click();
+    await sheet(page).getByRole("button", { name: /Älplermagronen/ }).click();
+    await page.evaluate(() => {
+      const day = document.querySelector("[data-week] section")!;
+      const look = () => {
+        const isPaused = (element: Element) => getComputedStyle(element).pointerEvents === "none";
+        // Behind an open sheet, the whole page is.
+        if (isPaused(day) && !isPaused(document.body)) Object.assign(window, { hasWaited: true });
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await sheet(page).getByRole("button", { name: t.plan.submit }).click();
+    await expect(dish(page, addDays(monday, 1))).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => "hasWaited" in window)).toBe(false);
+  });
+
   test("at midnight the new day opens, and the old one closes as past", async ({ page }) => {
     await page.clock.install();
     const [wednesday, thursday] = [addDays(monday, 2), addDays(monday, 3)];

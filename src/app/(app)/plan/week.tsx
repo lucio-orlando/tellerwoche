@@ -39,6 +39,8 @@ function Days({ week }: { week: WeekData }) {
     const isFirst = last.current === undefined;
     if (last.current === opened) return;
     last.current = opened;
+    // The columns have nothing to open.
+    if (matchMedia("(min-width: 64rem)").matches) return;
     // If the browser has brought back an earlier position, that one counts.
     if (isFirst) return window.scrollY === 0 ? show(openBand.current, header.current) : undefined;
     bands.current?.animate({ pointerEvents: ["none", "none"] }, CALM_MS);
@@ -79,9 +81,9 @@ const EDGE_TO_EDGE = [
   "min-h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] wide:min-h-[calc(100dvh-4.75rem-env(safe-area-inset-top))]",
 ].join(" ");
 
-/** Brings the open band into view if it is not. The columns have nothing to open. */
+/** Brings the open band into view if it is not. */
 function show(band: HTMLElement | null, header: HTMLElement | null, behavior: ScrollBehavior = "instant") {
-  if (!band || !header || matchMedia("(min-width: 64rem)").matches) return;
+  if (!band || !header) return;
   // The header is higher where its text needs two lines, and with large text it does not stay in sight.
   const covered = getComputedStyle(header).position === "sticky" ? header.offsetHeight : 0;
   band.style.scrollMarginTop = `${covered}px`;
