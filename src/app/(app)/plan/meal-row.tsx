@@ -98,8 +98,9 @@ const OTHER_TITLE = "font-bold max-week:leading-tight max-week:text-balance max-
 /** Except for the main dish of today. */
 const COLUMN_TITLE = "week:text-row week:leading-[1.1] week:tracking-[-0.01em]";
 
-/** A meal and the way to cook it. */
-const BESIDE_EACH_OTHER = "max-week:@min-[16rem]:flex max-week:@min-[16rem]:items-center max-week:@min-[16rem]:gap-1 *:min-w-0";
+/** A meal and the way to cook it, which stays close to it however wide the band is. */
+const BESIDE_EACH_OTHER =
+  "*:min-w-0 max-week:@min-[16rem]:flex max-week:@min-[16rem]:items-center max-week:@min-[16rem]:gap-1 max-week:@min-[16rem]:*:w-auto max-week:@min-[30rem]:gap-5";
 
 /** The way to its steps, for a main dish. */
 export function CookButton({ meal }: { meal: Meal }) {
