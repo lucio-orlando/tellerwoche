@@ -129,6 +129,7 @@ for (const { name, viewport } of SCREENS) {
     await signIn({ page, t });
     await expect(page).toHaveURL("/");
     await page.goto("/einstellungen");
+    await expect(page.locator("main li").nth(2)).toBeVisible();
     await page.evaluate(() => scrollTo(0, 300));
     await tabs(page, t).first().focus();
     for (const place of PLACES.slice(1)) {
