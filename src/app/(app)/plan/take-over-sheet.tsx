@@ -12,6 +12,7 @@ import type { ErrorCode } from "@/messages";
 import type { EarlierWeek, OfferedMeal, TakeOverInput } from "@/server/take-over";
 import { Button } from "@/ui/button";
 import { checkboxClass } from "@/ui/checkbox";
+import { dayProps } from "@/ui/day";
 import { FormMessage } from "@/ui/form-message";
 import { IconButton } from "@/ui/icon-button";
 import { List } from "@/ui/list";
@@ -136,9 +137,10 @@ function Pager({ monday, today, weeksAgo, weeks, isLocked, onPage }: PagerProps)
   const from = addDays(monday, -7 * weeksAgo);
   const step = (to: number | undefined) => (to === undefined || isLocked ? undefined : () => onPage(to));
   return (
-    <div className="flex items-center justify-between gap-2 @max-[16rem]:gap-0">
+    // With large text on a small phone, the week stands below the arrows.
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <Arrow label={t.takeOver.earlier} icon={ChevronLeft} onPress={step(weeks.find((other) => other > weeksAgo))} />
-      <p aria-live="polite" className="min-w-0 text-center hyphens-auto">
+      <p aria-live="polite" className="min-w-0 flex-1 text-center hyphens-auto @max-[13rem]:order-last @max-[13rem]:basis-full">
         <span className="block font-semibold">{weekName(from, today, i18n)}</span>{" "}
         <span className="block text-sm text-muted">{formatDays(dateOf(from), dateOf(addDays(from, 6)), locale, "long")}</span>
       </p>
@@ -162,11 +164,11 @@ function Meals({ meals, monday, today, ...choice }: ChoiceProps & { meals: Offer
   const days = [...new Set(coming.map(({ date }) => date))];
   const past = pastText(monday, today, i18n);
   return (
-    <div className="grid gap-6">
+    <div className="-mt-1 grid gap-5">
       {past && <p className="text-muted">{past}</p>}
       {days.length === 0 && <p className="text-muted">{t.takeOver.nothing}</p>}
       {days.map((day) => (
-        <DayChoice key={day} name={dayName(day, i18n)} meals={coming.filter(({ date }) => date === day)} {...choice} />
+        <DayChoice key={day} date={day} today={today} meals={coming.filter(({ date }) => date === day)} {...choice} />
       ))}
     </div>
   );
@@ -183,7 +185,8 @@ function pastText(monday: string, today: string, i18n: I18n): string | null {
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A day, which can be ticked as a whole, and its meals. */
-function DayChoice({ name, meals, chosen, isLocked, onTick }: ChoiceProps & { name: string; meals: OfferedMeal[] }) {
+function DayChoice({ date, today, meals, chosen, isLocked, onTick }: ChoiceProps & { date: string; today: string; meals: OfferedMeal[] }) {
+  const i18n = useI18n();
   const id = useId();
   const state = dayState(meals, chosen);
   return (
@@ -200,8 +203,8 @@ function DayChoice({ name, meals, chosen, isLocked, onTick }: ChoiceProps & { na
             onChange={() => onTick(meals, state !== "all")}
             className={checkboxClass}
           />
-          <span id={id} className="inline-block first-letter:uppercase">
-            {name}
+          <span {...dayProps(date, today)} id={id} className="inline-block min-w-0 rounded-tag bg-day px-[min(0.75rem,3vw)] py-1 text-on-day hyphens-auto first-letter:uppercase forced-colors:border">
+            {dayName(date, i18n)}
           </span>
         </label>
       </h3>
@@ -232,7 +235,7 @@ function MealChoice({ meal, chosen, isLocked, onTick }: ChoiceProps & { meal: Of
           className={checkboxClass}
         />
         <span className="min-w-0">
-          <span id={`${id}-title`} lang="de" className={`block font-semibold hyphens-auto ${isChosen ? "" : "text-muted"}`}>
+          <span id={`${id}-title`} lang="de" className={`block text-row leading-[1.2] font-semibold hyphens-auto ${isChosen ? "" : "text-muted"}`}>
             {meal.title}
           </span>
           <span id={`${id}-facts`} className="block text-sm text-muted">
