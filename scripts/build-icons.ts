@@ -3,12 +3,9 @@
 import { readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 
-/** The enamel blue of src/app/globals.css. */
-const BLUE = "#1c3f86";
-
-/** The plate on a blue ground. `plate` is its part of the width, and `corner` that of the rounded corners. */
+/** The plate on a white ground. `plate` is its part of the width, and `corner` that of the rounded corners. */
 async function drawIcon(size: number, { plate, corner = 0 }: { plate: number; corner?: number }) {
-  const ground = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${size * corner}" fill="${BLUE}"/></svg>`;
+  const ground = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${size * corner}" fill="#ffffff"/></svg>`;
   const width = Math.round((size * plate) / 2) * 2;
   return sharp(Buffer.from(ground)).composite([{ input: await drawSvg("scripts/icons/plate.svg", width) }]).png({ compressionLevel: 9 });
 }

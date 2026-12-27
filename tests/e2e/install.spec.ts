@@ -34,7 +34,7 @@ test("a phone that cuts the icon to a circle cuts off nothing of the plate", asy
   const icon = await picture(request, "/icons/maskable-512.png");
   const { data, info } = await icon.removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const ground = [...data.subarray(0, 3)];
-  expect(ground).toEqual([0x1c, 0x3f, 0x86]);
+  expect(ground).toEqual([0xff, 0xff, 0xff]);
   let furthest = 0;
   for (let y = 0; y < info.height; y++) {
     for (let x = 0; x < info.width; x++) {

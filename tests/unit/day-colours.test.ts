@@ -77,6 +77,11 @@ test("today is bright in both modes", () => {
   expect(css.indexOf("[data-today] {")).toBeGreaterThan(css.indexOf('[data-day="6"] {'));
 });
 
+test.each(["src/app/icon.svg", "scripts/icons/plate.svg"])("the ring in %s has the bright colours of the week, Monday first", (file) => {
+  const ring = [...readFileSync(file, "utf8").matchAll(/ stroke="(#[\da-f]{6})"/g)].map(([, one]) => one);
+  expect(ring).toEqual(WEEKDAYS.map((_, day) => rule(`[data-day="${day}"]`).get("bright")));
+});
+
 test("a day has the number of its weekday, Monday first, and today says so", () => {
   expect(dayProps("2026-12-28")).toEqual({ "data-day": 0 });
   expect(dayProps("2027-01-03", "2027-01-03")).toEqual({ "data-day": 6, "data-today": true });

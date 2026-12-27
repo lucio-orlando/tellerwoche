@@ -1,6 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#1c3f86">
-  <!-- The plate of src/ui/plate.tsx in white, for the icons on a blue ground. -->
-  <circle cx="16" cy="16" r="16" fill="#ffffff" stroke="none"/>
-  <circle cx="16" cy="16" r="13.6" stroke-width="3" stroke-dasharray="9.9 2.307" stroke-dashoffset="-1.153" transform="rotate(-90 16 16)"/>
-  <circle cx="16" cy="16" r="9.2" stroke-width="1"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- The logo of src/ui/plate.tsx, for the icons on a white ground. -->
+  <circle cx="16" cy="16" r="11.1" fill="#ffffff"/>
+  <g stroke-width="4.5" stroke-dasharray="10.393 72.859" stroke-dashoffset="-0.75">
+    <circle cx="16" cy="16" r="13.25" stroke="#a11d5c" transform="rotate(-90 16 16)"/>
+    <circle cx="16" cy="16" r="13.25" stroke="#d23a22" transform="rotate(-38.571 16 16)"/>
+    <circle cx="16" cy="16" r="13.25" stroke="#f5842a" transform="rotate(12.857 16 16)"/>
+    <circle cx="16" cy="16" r="13.25" stroke="#ffca2c" transform="rotate(64.286 16 16)"/>
+    <circle cx="16" cy="16" r="13.25" stroke="#97c93d" transform="rotate(115.714 16 16)"/>
+    <circle cx="16" cy="16" r="13.25" stroke="#1c7a50" transform="rotate(167.143 16 16)"/>
+    <circle cx="16" cy="16" r="13.25" stroke="#3c4aa3" transform="rotate(218.571 16 16)"/>
+  </g>
 </svg>

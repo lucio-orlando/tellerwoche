@@ -1,7 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#1c3f86">
-  <style>
-    @media (prefers-color-scheme: dark) { svg { stroke: #a3bff5 } }
-  </style>
-  <!-- The plate of src/ui/plate.tsx for 16 pixels: no inner ring, and gaps that stay open. -->
-  <circle cx="16" cy="16" r="13" stroke-width="5.5" stroke-dasharray="7.7 3.969" stroke-dashoffset="-1.984" transform="rotate(-90 16 16)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- The logo of src/ui/plate.tsx for 16 pixels: a wider rim, and gaps that stay open. -->
+  <circle cx="16" cy="16" r="9.6" fill="#ffffff"/>
+  <g stroke-width="6.5" stroke-dasharray="9.444 70.666" stroke-dashoffset="-1">
+    <circle cx="16" cy="16" r="12.75" stroke="#a11d5c" transform="rotate(-90 16 16)"/>
+    <circle cx="16" cy="16" r="12.75" stroke="#d23a22" transform="rotate(-38.571 16 16)"/>
+    <circle cx="16" cy="16" r="12.75" stroke="#f5842a" transform="rotate(12.857 16 16)"/>
+    <circle cx="16" cy="16" r="12.75" stroke="#ffca2c" transform="rotate(64.286 16 16)"/>
+    <circle cx="16" cy="16" r="12.75" stroke="#97c93d" transform="rotate(115.714 16 16)"/>
+    <circle cx="16" cy="16" r="12.75" stroke="#1c7a50" transform="rotate(167.143 16 16)"/>
+    <circle cx="16" cy="16" r="12.75" stroke="#3c4aa3" transform="rotate(218.571 16 16)"/>
+  </g>
 </svg>
