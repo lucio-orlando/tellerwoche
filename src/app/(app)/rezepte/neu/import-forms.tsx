@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardPaste } from "lucide-react";
+import type { ReactNode } from "react";
 import { MAX_TEXT_LENGTH } from "@/domain/recipe-text";
 import { FormBody } from "@/forms/action-form";
 import type { FormAction } from "@/forms/form-state";
@@ -19,8 +19,11 @@ const importShortText: FormAction = async (previous, form) => {
   return text.length > MAX_TEXT_LENGTH ? { error: "textTooLong", values: { text } } : importTextAction(previous, form);
 };
 
-/** A link first. If a page cannot be read, its text can be pasted below, and the link stays with it. */
-export function ImportForms() {
+/**
+ * A link first. If a page cannot be read, its text can be pasted below, and the link stays with it. `children` are the
+ * other ways without a link.
+ */
+export function ImportForms({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const [linkState, importLink, isOpening, isLinkLate] = useFormAction(useNewId(importLinkAction), {});
   const [textState, importText, isReading, isTextLate] = useFormAction(useNewId(importShortText), {});
@@ -36,6 +39,7 @@ export function ImportForms() {
                 hint={t.newRecipe.linkHint}
                 // Not "url", which would refuse an address without https before we can complete it.
                 inputMode="url"
+                placeholder="https://"
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
@@ -47,18 +51,19 @@ export function ImportForms() {
           )}
         </FormBody>
       </form>
-      <Section title={t.newRecipe.paste} text={t.newRecipe.pasteText} icon={ClipboardPaste}>
+      <Section title={t.newRecipe.withoutLink}>
         <form action={importText}>
-          <FormBody state={textState} pending={isReading} isLate={isTextLate} submit={t.newRecipe.read}>
+          <FormBody state={textState} pending={isReading} isLate={isTextLate} submit={t.newRecipe.read} isQuiet>
             {(field) => (
               <>
                 <input type="hidden" name="link" value={source} />
-                <TextArea label={t.newRecipe.text} autoComplete="off" {...field("text")} />
+                <TextArea label={t.newRecipe.text} hint={t.newRecipe.pasteText} autoComplete="off" {...field("text")} />
                 <Progress isRunning={isReading || isTextLate} text={t.newRecipe.reading} />
               </>
             )}
           </FormBody>
         </form>
+        {children}
       </Section>
     </>
   );

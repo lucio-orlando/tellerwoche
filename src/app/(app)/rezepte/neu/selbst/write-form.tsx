@@ -1,6 +1,6 @@
 "use client";
 
-import { FormBody } from "@/forms/action-form";
+import { FormBody, PAGE_FORM } from "@/forms/action-form";
 import { useFormAction } from "@/forms/use-form-action";
 import { useNewId } from "@/forms/use-new-id";
 import { useI18n } from "@/i18n/client";
@@ -13,8 +13,8 @@ export function WriteForm() {
   const { t } = useI18n();
   const [state, write, isPending, isLate] = useFormAction(useNewId(writeRecipeAction), {});
   return (
-    <form action={write}>
-      <FormBody state={state} pending={isPending} isLate={isLate} submit={t.recipeForm.submit}>
+    <form action={write} {...PAGE_FORM}>
+      <FormBody state={state} pending={isPending} isLate={isLate} submit={t.recipeForm.submit} isPage>
         {(field) => (
           <>
             <TitleField {...field("title")} />

@@ -9,7 +9,7 @@ export default async function WriteRecipePage() {
   await requireMember();
   const { t } = await getI18n();
   return (
-    <div className="max-w-xl">
+    <div className="flex max-w-xl grow flex-col">
       <PageHeader title={t.newRecipe.write} back={{ href: "/rezepte/neu", label: t.newRecipe.title }} />
       <WriteForm />
     </div>

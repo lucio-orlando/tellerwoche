@@ -14,10 +14,11 @@ export default async function NewRecipePage() {
     <div className="max-w-xl">
       <PageHeader title={t.newRecipe.title} back={{ href: "/rezepte", label: t.recipes.title }} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
-        <ImportForms />
-        <List>
-          <ListRow href="/rezepte/neu/selbst" icon={PenLine} title={t.newRecipe.write} text={t.newRecipe.writeText} />
-        </List>
+        <ImportForms>
+          <List>
+            <ListRow href="/rezepte/neu/selbst" icon={PenLine} title={t.newRecipe.write} text={t.newRecipe.writeText} />
+          </List>
+        </ImportForms>
       </div>
     </div>
   );
