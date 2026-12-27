@@ -26,7 +26,7 @@ export function OpenGroups({ open, inView, hasOwn, lines, field, onAdd, children
   const { t } = useI18n();
   const sections = useSections();
   const names = new Map(sections.map(({ section, name }) => [section, name]));
-  const inColumns = useColumns(open, sections.map(({ section }) => section));
+  const { isOwnOnLeft, inColumns } = useColumns(open, sections.map(({ section }) => section));
   const own = open.find(({ key }) => key === "own")?.ids ?? [];
   const departments = open.filter(({ key }) => key !== "own").map(({ key, ids }) => ({ key, ids: inView(ids) })).filter(({ ids }) => ids.length > 0);
   const { first, second } = inColumns(hasOwn ? [...departments, { key: "own", ids: own }] : departments);
@@ -44,13 +44,12 @@ export function OpenGroups({ open, inView, hasOwn, lines, field, onAdd, children
       <LineGroup key={key} title={names.get(key) ?? t.sections[key]} ids={ids} {...lines} />
     );
 
-  const isOwnInFirst = first.some(({ key }) => key === "own");
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5.5 wide:grid-cols-2 wide:grid-rows-[auto_1fr] wide:gap-x-[clamp(1.75rem,3.5vw,3rem)]">
       <div className={COLUMN}>{first.map(groupOf)}</div>
-      <div className={`${COLUMN} wide:col-start-2 wide:row-span-2`}>{second.map(groupOf)}</div>
+      <div className={`${COLUMN} wide:row-span-2 ${isOwnOnLeft ? "wide:col-start-1" : "wide:col-start-2"}`}>{second.map(groupOf)}</div>
       {/* Below the column without the own items, as those would push it away. */}
-      <div className={`empty:hidden ${isOwnInFirst ? "wide:col-start-2 wide:row-start-1" : "wide:col-start-1 wide:row-start-2"}`}>{children}</div>
+      <div className={`empty:hidden ${isOwnOnLeft ? "wide:col-start-2 wide:row-start-1" : "wide:col-start-1 wide:row-start-2"}`}>{children}</div>
     </div>
   );
 }

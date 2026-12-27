@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { inColumns, lastOfFirst } from "@/app/(app)/einkauf/columns";
+import { inColumns, lastOfFirst, splitFor } from "@/app/(app)/einkauf/columns";
 import type { GroupKey } from "@/app/(app)/einkauf/rows";
 import { SECTIONS } from "@/domain/food";
 
@@ -31,8 +31,28 @@ describe("the two columns of a wide screen", () => {
     expect(columnsOf([group(ONE!, 1), group(TWO!, 1), group(THREE!, 5)], ONE!)).toEqual([[ONE], [TWO, THREE]]);
   });
 
-  test("give the own items the left one as long as there is no department", () => {
-    expect(lastOfFirst([group("own", 4)])).toBeNull();
-    expect(columnsOf([group("own", 4)], null)).toEqual([["own"], []]);
+  test("have the own items always in the same one, so that what somebody types there is not lost", () => {
+    expect(columnsOf([group("own", 4)], null)).toEqual([[], ["own"]]);
+    expect(columnsOf([group(ONE!, 1), group("own", 4)], ONE!)).toEqual([[ONE], ["own"]]);
+  });
+});
+
+describe("the split into two columns", () => {
+  const alone = [group("own", 4)];
+  const few = [group(ONE!, 1), group(THREE!, 1), group("own", 4)];
+  const many = [group(ONE!, 9), group(TWO!, 9), group(THREE!, 9), group(FOUR!, 5)];
+
+  test("stays as long as a department is open", () => {
+    const split = splitFor(few, null);
+    expect(split.last).toBe(THREE);
+    expect(splitFor(many, split)).toBe(split);
+  });
+
+  test("has the own items on the left only until the first department comes", () => {
+    const start = splitFor(alone, null);
+    expect(start.isOwnOnLeft).toBe(true);
+    const then = splitFor(few, start);
+    expect(then.isOwnOnLeft).toBe(false);
+    expect(splitFor(alone, then).isOwnOnLeft).toBe(false);
   });
 });

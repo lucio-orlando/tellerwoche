@@ -30,6 +30,16 @@ test.beforeEach(async ({ page }) => {
 const openList = (page: Page, notes?: string[]) => openListOf(page, kitchen.ctx, notes);
 const saved = (text: string, state: string) => savedOf(kitchen.ctx, text, state);
 
+/** Everything planned is settled, so no department is there. */
+async function openOwnOnly(page: Page, note: string) {
+  await startList(kitchen.ctx);
+  await tickAll(kitchen.ctx);
+  await write(kitchen.ctx, note);
+  await page.goto("/einkauf");
+  await expect(line(page, note)).toBeVisible();
+  await expect(group(page, t.sections.gemuese_fruechte)).toHaveCount(0);
+}
+
 /** So many days are never all in one row. */
 async function openTwoWeeks(page: Page) {
   await planWeek(kitchen, await cookbook(kitchen.ctx), addDays(monday, 7));
@@ -317,6 +327,22 @@ test.describe("the days", () => {
   });
 });
 
+test("half a word stays in the field when the first department appears", async ({ page }) => {
+  await openOwnOnly(page, "Kerzen");
+  const field = page.getByRole("textbox", { name: texts.add });
+  await field.click();
+  await page.keyboard.type("Zahnpas");
+  await tick(kitchen.ctx, "Lauch", "needed");
+  await expect(group(page, t.sections.gemuese_fruechte)).toBeVisible({ timeout: 15_000 });
+  expect(await field.inputValue()).toBe("Zahnpas");
+  expect(await field.evaluate((one) => one === document.activeElement)).toBe(true);
+  // The other way round, when it leaves again.
+  await tick(kitchen.ctx, "Lauch");
+  await expect(group(page, t.sections.gemuese_fruechte)).toHaveCount(0, { timeout: 15_000 });
+  expect(await field.inputValue()).toBe("Zahnpas");
+  expect(await field.evaluate((one) => one === document.activeElement)).toBe(true);
+});
+
 test.describe("on a wide screen", () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
 
@@ -363,6 +389,20 @@ test.describe("on a wide screen", () => {
     await expect(vegetables).toHaveCount(0, { timeout: 12_000 });
     for (const id of gone) delete start[id];
     expect(columns(await placesIn(page.locator("main")))).toMatchObject(columns(start));
+  });
+
+  test("own items have the left column until there is a department, and stay on the right after it", async ({ page }) => {
+    await openOwnOnly(page, "Kerzen");
+    const left = (await page.getByRole("heading", { level: 1 }).boundingBox())!.x;
+    const place = async (name: string) => (await group(page, name).boundingBox())!.x;
+    expect(Math.abs((await place(texts.own)) - left)).toBeLessThan(24);
+    await tick(kitchen.ctx, "Lauch", "needed");
+    await expect(group(page, t.sections.gemuese_fruechte)).toBeVisible({ timeout: 15_000 });
+    const right = await place(texts.own);
+    expect(right).toBeGreaterThan((await place(t.sections.gemuese_fruechte)) + 200);
+    await tick(kitchen.ctx, "Lauch");
+    await expect(group(page, t.sections.gemuese_fruechte)).toHaveCount(0, { timeout: 15_000 });
+    expect(await place(texts.own)).toBe(right);
   });
 
   test("the last day and a new list stay at the side, above the basket", async ({ page }) => {
