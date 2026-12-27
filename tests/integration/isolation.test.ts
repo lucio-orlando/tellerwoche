@@ -564,7 +564,7 @@ const CHANGES: Call[] = [
 const EXCEPTIONS = {
   "calculates with what it is given": [
     "cookies challengeCookie", "cookies cookieName", "cookies deviceCookie", "cookies expiredCookie", "cookies isPutAway", "cookies laterCookie",
-    "cookies localeCookie", "cookies sessionCookies", "dishes isSameMeal", "foods ownTerms", "foods readNewFood", "import/images toWebp",
+    "cookies localeCookie", "cookies sessionCookies", "cookies themeCookie", "dishes isSameMeal", "foods ownTerms", "foods readNewFood", "import/images toWebp",
     "import/resolve-lines aiProblemOf", "locks assertListLocked",
     "meal-choices choiceOf", "person-rows columnsOf", "person-rows goalsOf", "person-rows inHousehold",
     "plan eatersOf", "planned-meals figuresOf", "planned-meals linesOf", "planned-meals linesOfRecipe", "planned-meals snapshotOf", "planned-meals viewOf",
@@ -579,6 +579,7 @@ const EXCEPTIONS = {
     "plan deleteLeftovers", "purchases bookPackage", "security-events recordEvent",
   ],
   "leaves it to its callers to check the IDs, see the last test": ["recipes createRecipe"],
+  "reads what this device has chosen, and nothing of a household": ["theme getTheme"],
   "knows only the shared foods": ["cooked-foods findCookedForms", "cooked-foods isCookedFood"],
   "says who is asking, see isolation-network.test.ts": ["ctx currentMember", "ctx memberOfPage", "ctx requireMember", "i18n getI18n"],
   "for whoever knows the password, the code or the token, see auth.test.ts and session.test.ts": [
