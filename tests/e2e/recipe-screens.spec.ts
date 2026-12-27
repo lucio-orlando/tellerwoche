@@ -218,7 +218,8 @@ test("the review looks right from the first question to the end", async ({ brows
     await expect(page.getByRole("heading", { name: "2 EL Zauberpulver", level: 2 })).toBeFocused();
     await page.getByRole("combobox", { name: t.review.food }).fill("mehl");
     await expect(page.getByRole("option").first()).toBeVisible();
-    await expect(page.getByRole("option", { name: t.review.ownFood })).toBeInViewport({ ratio: 1 });
+    // All of it, but for what the browser rounds.
+    await expect(page.getByRole("option", { name: t.review.ownFood })).toBeInViewport({ ratio: 0.99 });
     await check("review-search");
     await page.getByRole("combobox", { name: t.review.food }).fill("xyzxyz");
     await expect(page.getByText(t.review.noFood).first()).toBeVisible();
