@@ -52,7 +52,7 @@ function Days({ week }: { week: WeekData }) {
   return (
     <div data-week className={`@container flex flex-col week:@container-normal ${EDGE_TO_EDGE}`}>
       <WeekHeader ref={header} week={week} />
-      <div className="flex grow flex-col">
+      <div className={`flex grow flex-col ${IN_SIGHT}`}>
         {canTakeOver && (
           <div className={`pt-2 pr-safe-5 pb-3 pl-safe-5 wide:pt-0 wide:pl-safe-7 week:py-3 ${isButtonBelow ? "max-week:hidden" : ""}`}>
             <TakeOverButton />
@@ -88,6 +88,15 @@ const EDGE_TO_EDGE = [
   "-mt-[max(1.5rem,env(safe-area-inset-top))] -mr-[max(1rem,env(safe-area-inset-right))] -mb-6 -ml-[max(1rem,env(safe-area-inset-left))]",
   "wide:-mt-6.5 wide:-mr-[max(1.75rem,env(safe-area-inset-right))] wide:-mb-10 wide:-ml-[max(1.75rem,env(safe-area-inset-left))]",
   "min-h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] wide:min-h-[calc(100dvh-4.75rem-env(safe-area-inset-top))]",
+].join(" ");
+
+/**
+ * Whatever gets the focus comes out from behind the header above and the navigation below, with the ring that goes
+ * around its whole band. On wide screens, `scroll-padding-top` adds the bar at the top.
+ */
+const IN_SIGHT = [
+  "max-week:[&_:is(a,button,summary)]:scroll-mt-[calc(6.25rem+env(safe-area-inset-top))]",
+  "max-wide:[&_:is(a,button,summary)]:scroll-mb-[calc(6rem+env(safe-area-inset-bottom)+var(--notes,0px))] wide:[&_:is(a,button,summary)]:scroll-mb-[calc(2rem+var(--notes,0px))]",
 ].join(" ");
 
 /** Brings the open band into view if it is not. */

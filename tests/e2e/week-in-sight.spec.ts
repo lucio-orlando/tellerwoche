@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import type { Slot } from "@/domain/meal";
 import { messages } from "@/messages";
 import { saveMeal } from "@/server/plan";
@@ -59,3 +59,33 @@ test("a phone shows all seven days at once, with today open", async ({ page }) =
   expect(boxes[0]!.y).toBeGreaterThan(0);
   expect(boxes.at(-1)!.y + boxes.at(-1)!.height).toBeLessThanOrEqual(navigation.y);
 });
+
+/** Why what has the focus cannot be seen as a whole. Null once the focus has left the days. */
+const whatHides = (page: Page) =>
+  page.evaluate(() => {
+    const focused = document.activeElement as HTMLElement;
+    if (!focused.closest("[data-week]") || focused.closest("[data-week] > header")) return null;
+    // The button of a band is as large as the band, and so is its ring.
+    const box = (getComputedStyle(focused, "::after").position === "absolute" ? focused.offsetParent! : focused).getBoundingClientRect();
+    const bars = [...document.querySelectorAll("header")].filter((bar) => /sticky|fixed/.test(getComputedStyle(bar).position)).map((bar) => bar.getBoundingClientRect());
+    const isHidden = box.top < 0 || box.bottom > innerHeight || bars.some(({ top, bottom }) => box.top < bottom - 0.5 && box.bottom > top + 0.5);
+    return { name: focused.textContent, isHidden, place: isHidden ? [box.top, box.bottom, ...bars.flatMap(({ top, bottom }) => [top, bottom])].map(Math.round) : [] };
+  });
+
+for (const [width, height] of [[390, 844], [390, 560], [640, 400], [960, 600]] as const) {
+  test(`whatever has the focus of the keyboard is in sight on ${width} × ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const seen = { Tab: 0, "Shift+Tab": 0 };
+    await page.locator("[data-week] > header a").filter({ visible: true }).last().focus();
+    for (const key of ["Tab", "Shift+Tab"] as const) {
+      await page.keyboard.press(key);
+      for (let place = await whatHides(page); place; place = await whatHides(page)) {
+        expect(place, key).toEqual({ ...place, isHidden: false });
+        seen[key]++;
+        await page.keyboard.press(key);
+      }
+    }
+    // Seven days, two meals of today with the way to cook them, the plus and the button below the days.
+    expect(seen).toEqual({ Tab: 13, "Shift+Tab": 13 });
+  });
+}
