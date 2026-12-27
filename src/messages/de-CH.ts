@@ -1221,8 +1221,8 @@ export const deCH = {
   },
   /** Beside the form for a meal that is cooked already, see `correctMeal`. */
   correction: {
-    recalculated: "Beim Speichern wird neu gerechnet, und zwar mit dem Rezept, wie es jetzt ist.",
-    recalculatedFood: "Beim Speichern wird neu gerechnet, und zwar mit den Nährwerten, wie sie jetzt sind.",
+    recalculated: "Änderst du das Gericht, die Portionen oder wer mitisst, wird beim Speichern mit dem jetzigen Rezept neu gerechnet.",
+    recalculatedFood: "Änderst du das Lebensmittel, die Menge oder wer mitisst, wird beim Speichern mit den jetzigen Nährwerten neu gerechnet.",
     plannedAgain: "Am neuen Tag ist die Mahlzeit wieder nur geplant.",
     givesBack: "Was abgezogen wurde, kommt zurück in den Vorrat.",
     countsAgain: "Wenn du etwas änderst und speicherst, zählt sie wieder.",

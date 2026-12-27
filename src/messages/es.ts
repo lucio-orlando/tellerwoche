@@ -1162,8 +1162,8 @@ export const es: Messages = {
     submit: "Añadir",
   },
   correction: {
-    recalculated: "Al guardar se vuelve a calcular todo, con la receta tal como está ahora.",
-    recalculatedFood: "Al guardar se vuelve a calcular todo, con los valores nutricionales tal como están ahora.",
+    recalculated: "Si cambias el plato, las raciones o quién come, al guardar se vuelve a calcular todo con la receta actual.",
+    recalculatedFood: "Si cambias el alimento, la cantidad o quién come, al guardar se vuelve a calcular todo con los valores nutricionales actuales.",
     plannedAgain: "En el nuevo día, la comida vuelve a estar solo planificada.",
     givesBack: "Lo que se descontó vuelve a la despensa.",
     countsAgain: "Si cambias algo y guardas, vuelve a contar.",

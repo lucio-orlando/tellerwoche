@@ -1152,8 +1152,8 @@ export const en: Messages = {
     submit: "Add",
   },
   correction: {
-    recalculated: "Saving works everything out again, with the recipe as it is now.",
-    recalculatedFood: "Saving works everything out again, with the nutrition values as they are now.",
+    recalculated: "If you change the dish, the servings or who’s eating, saving works everything out again with the current recipe.",
+    recalculatedFood: "If you change the food, the amount or who’s eating, saving works everything out again with the current nutrition values.",
     plannedAgain: "On the new day, the meal is only planned again.",
     givesBack: "What was taken off goes back into your stock.",
     countsAgain: "If you change something and save, it counts again.",

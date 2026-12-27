@@ -310,8 +310,8 @@ function Settled({ meal, plan, isPast, isPlannedAgain }: SettledProps) {
   const text = [meaning, effectOf({ meal, plan, isPlannedAgain }, i18n)].filter(Boolean).join(" ");
   const Icon = isSkipped ? Ban : Check;
   return (
-    <p role="status" className="flex gap-2 empty:absolute">
-      {status && <Icon className="mt-0.5 size-5 shrink-0" strokeWidth={2.5} aria-hidden="true" />}
+    <p role="status" className="flex gap-2 text-sm empty:absolute">
+      {status && <Icon className="size-5 shrink-0" strokeWidth={2.5} aria-hidden="true" />}
       {(status || text) && (
         <span className="min-w-0 text-muted">
           {status && <b className="font-semibold text-ink">{status}.</b>} {text}
@@ -339,6 +339,8 @@ function effectOf({ meal, plan, isPlannedAgain }: Pick<SettledProps, "meal" | "p
   const givesBack = meal.usedStock && correction.givesBack;
   if (isPlannedAgain) return [correction.plannedAgain, givesBack].filter(Boolean).join(" ");
   if (meal.type === "leftover" && meal.source.isPotKnown) return "";
+  // Without its servings, it can only be moved, and that keeps what was reckoned.
+  if (plan.type === "recipe" && plan.recipe.servings === null) return "";
   // Nobody knows what is behind a note.
   if (plan.type === "note") return givesBack || "";
   return plan.type === "food" ? correction.recalculatedFood : correction.recalculated;

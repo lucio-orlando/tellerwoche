@@ -715,15 +715,18 @@ for (const size of [{ width: 360, height: 640 }, { width: 1280, height: 800 }]) 
       return Number(/([\d’]+) kcal/.exec(text!)![1]!.replace("’", ""));
     };
     const eaten = await kcalOfAnna();
-    await expect(sheet(page).getByText(t.correction.recalculated)).toBeInViewport({ ratio: 1 });
+    const effect = sheet(page).getByText(t.correction.recalculated);
+    await expect(effect).toBeInViewport({ ratio: 1 });
     await sheet(page).getByRole("checkbox", { name: "Beat" }).uncheck();
     await expect(group(page, t.plan.cook)).toContainText("3");
     await expect(sheet(page).getByText(fill(t.plan.remains.other, { amount: "2" }))).toBeVisible();
+    await expect(effect).toBeInViewport({ ratio: 1 });
     expect(await kcalOfAnna()).toBeGreaterThan(1.9 * eaten);
     await sheet(page).getByRole("checkbox", { name: "Beat" }).check();
     expect(await kcalOfAnna()).toBe(eaten);
     await sheet(page).getByRole("button", { name: t.plan.cookMore }).scrollIntoViewIfNeeded();
     await press(sheet(page), t.plan.cookMore);
+    await expect(effect).toBeInViewport({ ratio: 1 });
     await expect(sheet(page).getByRole("button", { name: t.actions.save })).toBeInViewport({ ratio: 1 });
     await press(sheet(page), t.plan.cookLess);
     await db`update recipe_ingredient set quantity_min = quantity_min / 2, quantity_max = quantity_max / 2 where recipe_id = ${recipes.magronen}`;
@@ -735,6 +738,35 @@ for (const size of [{ width: 360, height: 640 }, { width: 1280, height: 800 }]) 
     expect(await db`select sum(grams)::float as before from stock_change where meal_id = ${id} and voided_at is null`).toEqual([{ before }]);
   });
 }
+
+test("a cooked meal that only moves keeps its values, and says what would change them", async ({ page }) => {
+  const id = await cook({ servingsToCook: 3 });
+  await setMealStatus(kitchen.ctx, id, "cooked", { version: 1, removeLeftovers: false });
+  const facts = async () => (await db`select snapshot from planned_meal`)[0]!.snapshot;
+  const before = await facts();
+  expect(before).not.toBeNull();
+  await db`update recipe_ingredient set quantity_min = quantity_min * 2, quantity_max = quantity_max * 2 where recipe_id = ${recipes.magronen}`;
+  await page.goto(weekUrl);
+  await openDay(page, tuesday);
+  await dish(page).click();
+  // Not that saving does it, whatever has changed.
+  await expect(sheet(page).getByText(/^Gekocht\. .*Änderst du das Gericht, die Portionen oder wer mitisst, wird .* neu gerechnet\.$/)).toBeVisible();
+  await choose(page, t.plan.changeWhen);
+  await sheet(page).locator("label").filter({ has: page.getByRole("radio", { name: t.slots.mittagessen }) }).click();
+  await press(sheet(page), t.actions.save);
+  await isClosed(page);
+  expect(await db`select slot, status from planned_meal`).toEqual([{ slot: "mittagessen", status: "cooked" }]);
+  expect(await facts()).toEqual(before);
+
+  // Without servings, nothing of it can be changed.
+  await db`update recipe set servings = null where id = ${recipes.magronen}`;
+  await page.reload();
+  await openDay(page, tuesday);
+  await dish(page).click();
+  await expect(sheet(page).getByText(t.plan.servingsGone)).toBeVisible();
+  await expect(sheet(page).getByRole("status").filter({ hasText: `${t.week.cooked}.` })).toBeVisible();
+  await expect(sheet(page).getByText(/neu gerechnet/)).toHaveCount(0);
+});
 
 test("a skipped leftover can be planned again, and by whoever is first", async ({ page }) => {
   const rest = await planRest(await cook({ servingsToCook: 4 }));
