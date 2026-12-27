@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
-import { doubtsOfDay, doubtsText, eatersText, energyText, known, nutrientsText, occasionsText, portions, statusText, whenText } from "@/app/(app)/plan/texts";
+import {
+  doubtsOfDay, doubtsText, eatersText, energyText, known, nutrientText, occasionsText, otherNutrientsText, portions, statusText, whenText,
+} from "@/app/(app)/plan/texts";
 import type { Meal, Person, PersonTotal } from "@/app/(app)/plan/week-data";
 import type { I18n } from "@/i18n/client";
 import { messages } from "@/messages";
@@ -53,15 +55,22 @@ const dayOf = (kcal: number, doubts: Partial<Record<"missing" | "uncertain" | "u
 };
 const goals = { kcal: 2000, protein: 130, fat: 90, carbs: null };
 
-test("a day says once that its numbers are too low, and not before each of them", () => {
-  expect(energyText(dayOf(1135), goals, de)).toBe("1’135 / 2’000");
-  expect(energyText(dayOf(1135, { missing: 1 }), goals, de)).toBe("mind. 1’135 / 2’000");
+test("a number of a day says that it is too low", () => {
+  expect(energyText(dayOf(1135), goals, de)).toBe("1’135 von 2’000");
+  expect(energyText(dayOf(1135, { missing: 1 }), goals, de)).toBe("mind. 1’135 von 2’000");
   expect(energyText(dayOf(1135, { uncounted: 1 }), null, de)).toBe("mind. 1’135");
   expect(energyText(dayOf(0, { uncounted: 1 }), goals, de)).toBeNull();
-  expect(nutrientsText(dayOf(1135), goals, de)).toBe("72 / 130 g Protein · 75 / 90 g Fett");
-  expect(nutrientsText(dayOf(1135, { missing: 1 }), goals, de)).toBe("mind. 72 / 130 g Protein · 75 / 90 g Fett");
-  // Protein is for everybody, the rest for those who have a goal for it.
-  expect(nutrientsText(dayOf(1135, { missing: 1 }), null, de)).toBe("mind. 72 g Protein");
+  expect(nutrientText(dayOf(1135), "protein", goals, de)).toBe("72 von 130");
+  expect(nutrientText(dayOf(1135, { missing: 1 }), "protein", goals, de)).toBe("mind. 72 von 130");
+  expect(nutrientText(dayOf(1135, { missing: 1 }), "protein", null, de)).toBe("mind. 72");
+  expect(nutrientText(dayOf(1135, { missing: 1 }), "carbs", null, de)).toBeNull();
+});
+
+test("fat and carbohydrates are for those who have a goal for them", () => {
+  expect(otherNutrientsText(dayOf(1135), goals, de)).toBe("75 von 90 g Fett");
+  expect(otherNutrientsText(dayOf(1135, { missing: 1 }), { ...goals, carbs: 200 }, de)).toBe("mind. 75 von 90 g Fett");
+  expect(otherNutrientsText(dayOf(1135), { ...goals, carbs: 200 }, de)).toBe("75 von 90 g Fett · 0 von 200 g Kohlenhydrate");
+  expect(otherNutrientsText(dayOf(1135), null, de)).toBe("");
 });
 
 test("why numbers are too low is said once for everybody", () => {

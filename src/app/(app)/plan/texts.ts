@@ -41,7 +41,7 @@ export function doubtsText({ missing, uncertain, uncounted = 0 }: Doubts, { t, l
 }
 
 type Goals = Person["goals"];
-const NUTRIENTS = ["protein", "fat", "carbs"] as const;
+type Nutrient = "protein" | "fat" | "carbs";
 
 const isComplete = ({ total, uncounted }: PersonTotal) => total.missing === 0 && uncounted === 0;
 /** Of some days nothing is known at all. */
@@ -50,19 +50,25 @@ const besideGoal = (value: number, goal: number | null | undefined, i18n: I18n) 
   goal ? fill(i18n.t.week.ofGoal, { amount: whole(value, i18n), goal: whole(goal, i18n) }) : whole(value, i18n);
 const orMore = (amount: string, day: PersonTotal, { t }: I18n) => (isComplete(day) ? amount : fill(t.week.atLeast, { amount }));
 
-/** Such as "mind. 1’135 / 2’000", without the unit. Null if nothing is known. */
+/** Such as "mind. 1’135 von 2’000", without the unit. Null if nothing is known. */
 export function energyText(day: PersonTotal, goals: Goals, i18n: I18n): string | null {
   return isUnknown(day) ? null : orMore(besideGoal(day.total.macros.kcal, goals?.kcal, i18n), day, i18n);
 }
 
-/** Protein always, and the others for those who have a goal for them. "mind." in front counts for all of them. */
-export function nutrientsText(day: PersonTotal, goals: Goals, i18n: I18n): string {
-  const { total: { macros } } = day;
-  const amounts = NUTRIENTS
-    .filter((name) => (name === "protein" || goals?.[name]) && (isComplete(day) || !isNothing(macros[name])))
-    .map((name) => fill(i18n.t.goals.amounts[name], { amount: besideGoal(macros[name], goals?.[name], i18n) }));
-  return amounts.length > 0 ? orMore(amounts.join(" · "), day, i18n) : "";
+/** Such as "38 von 100", without the unit. Null if nothing is known, also where the energy is. */
+export function nutrientText(day: PersonTotal, name: Nutrient, goals: Goals, i18n: I18n): string | null {
+  const value = day.total.macros[name];
+  return !isComplete(day) && isNothing(value) ? null : orMore(besideGoal(value, goals?.[name], i18n), day, i18n);
 }
+
+/** Fat and carbohydrates, for those who have a goal for them, with their units. */
+export const otherNutrientsText = (day: PersonTotal, goals: Goals, i18n: I18n): string =>
+  (["fat", "carbs"] as const)
+    .flatMap((name) => {
+      const amount = goals?.[name] ? nutrientText(day, name, goals, i18n) : null;
+      return amount === null ? [] : fill(i18n.t.goals.amounts[name], { amount });
+    })
+    .join(" · ");
 
 /** The most that is doubtful about anybody, said once for all. Whoever has no number has the reason beside the name. */
 export function doubtsOfDay(days: PersonTotal[], i18n: I18n): string {

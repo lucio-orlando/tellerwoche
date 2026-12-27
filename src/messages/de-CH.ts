@@ -68,7 +68,7 @@ export const deCH = {
     totals: "Geplant",
     totalsPast: "Gegessen",
     atLeast: "mind. {amount}",
-    ofGoal: "{amount} / {goal}",
+    ofGoal: "{amount} von {goal}",
     missing: { one: "Von {count} Zutat fehlen die Nährwerte", other: "Von {count} Zutaten fehlen die Nährwerte" },
     uncounted: { one: "{count} Mahlzeit nicht gezählt", other: "{count} Mahlzeiten nicht gezählt" },
     morePeople: { one: "{count} weitere Person", other: "{count} weitere Personen" },

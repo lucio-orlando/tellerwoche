@@ -63,7 +63,7 @@ export const en: Messages = {
     totals: "Planned",
     totalsPast: "Eaten",
     atLeast: "at least {amount}",
-    ofGoal: "{amount} / {goal}",
+    ofGoal: "{amount} of {goal}",
     missing: { one: "{count} ingredient without nutrition values", other: "{count} ingredients without nutrition values" },
     uncounted: { one: "{count} meal not counted", other: "{count} meals not counted" },
     morePeople: { one: "{count} more person", other: "{count} more people" },

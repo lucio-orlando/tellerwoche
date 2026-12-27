@@ -74,7 +74,7 @@ export function DayPanel({ day: { date, name, long, number, meals, totals }, par
         );
       })}
       <div className="hidden week:block" />
-      {totals.length > 0 ? <DayTotals totals={totals} week={week} isPast={isPast} /> : <div className="hidden week:block" />}
+      {totals.length > 0 ? <DayTotals totals={totals} week={week} date={date} /> : <div className="hidden week:block" />}
     </section>
   );
 }
