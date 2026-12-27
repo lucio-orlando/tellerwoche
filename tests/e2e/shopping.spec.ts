@@ -321,6 +321,38 @@ test.describe("on a wide screen", () => {
   });
 });
 
+test.describe("what stays in sight", () => {
+  for (const [name, width, height] of [["a phone", 390, 844], ["a wide screen", 1280, 800]] as const) {
+    test(`does not hide the line that the keyboard is on, on ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openList(page);
+      const hidden = () =>
+        page.evaluate(() => {
+          const { left, top, width, height } = document.activeElement!.getBoundingClientRect();
+          return [top + 4, top + height - 4].some((y) => !document.activeElement!.contains(document.elementFromPoint(left + width / 2, y)));
+        });
+      const rows = page.locator("main [data-line]");
+      await rows.first().getByRole("checkbox").focus();
+      for (const key of ["Tab", "Shift+Tab"]) {
+        for (let step = 1; step < 2 * (await rows.count()); step++) {
+          await page.keyboard.press(key);
+          expect(await hidden(), `${key} ${step}`).toBe(false);
+        }
+      }
+    });
+  }
+
+  test("lies on nothing where a phone held sideways has no room for it", async ({ page }) => {
+    await page.setViewportSize({ width: 700, height: 390 });
+    const devTools = await page.context().newCDPSession(page);
+    await devTools.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47 } });
+    await openList(page);
+    const button = (await dayButton(page, "Montag").boundingBox())!;
+    const heading = (await page.getByRole("heading", { name: t.sections.gemuese_fruechte }).boundingBox())!;
+    expect(heading.y).toBeGreaterThan(button.y + button.height);
+  });
+});
+
 test("two people shop at once", async ({ page, browser }) => {
   await openList(page);
   const beat = await phoneOf(browser);

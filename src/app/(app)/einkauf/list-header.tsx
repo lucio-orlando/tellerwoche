@@ -35,7 +35,7 @@ export function ListHeader({ list, rows, withDate, isLow, children }: ListHeader
         <SettingsLink />
       </div>
       <div
-        className={`z-10 -mx-4 bg-ground px-4 pt-1.5 pb-2.5 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-ground wide:contents ${isLow ? "relative top-[env(safe-area-inset-top)] @min-[20rem]:screen-high:sticky" : "relative before:hidden"}`}
+        className={`relative z-10 -mx-4 bg-ground px-4 pt-1.5 pb-2.5 before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-ground wide:contents ${isLow ? "@min-[20rem]:screen-high:sticky @min-[20rem]:screen-high:top-[env(safe-area-inset-top)]" : ""}`}
       >
         <p aria-live="polite" aria-atomic="true" className="text-muted">
           <HowMany list={list} rows={rows} day={(withDate || list.hasEnded ? dayText : weekdayText)(list.endDate, i18n)} />

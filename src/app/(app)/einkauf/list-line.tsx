@@ -22,6 +22,9 @@ type ListLineProps = {
   onOpen: () => void;
 };
 
+/** Whoever goes through the lines with the keyboard sees each one between what stays at the top and at the bottom. */
+const IN_SIGHT = "scroll-mt-32 scroll-mb-40 wide:scroll-mb-4";
+
 /** One tap anywhere on the line ticks it, and one on the amount opens everything else. With large text, the amount stands below. */
 export function ListLine({ row, asPlaced, days, tags, isGone, isLeaving, isSettled, onToggle, onOpen }: ListLineProps) {
   const i18n = useI18n();
@@ -43,7 +46,7 @@ export function ListLine({ row, asPlaced, days, tags, isGone, isLeaving, isSettl
           role="checkbox"
           aria-checked={isTicked}
           onClick={onToggle}
-          className="flex min-h-14 min-w-0 grow basis-40 items-center gap-3.5 px-4 py-2 text-left -outline-offset-4 active:bg-quiet wide:px-5"
+          className={`flex min-h-14 min-w-0 grow basis-40 items-center gap-3.5 px-4 py-2 text-left -outline-offset-4 active:bg-quiet wide:px-5 ${IN_SIGHT}`}
         >
           <TickMark state={row.state} />
           <span className="min-w-0 grow">
@@ -69,7 +72,7 @@ export function ListLine({ row, asPlaced, days, tags, isGone, isLeaving, isSettl
           type="button"
           onClick={onOpen}
           aria-label={amount ? fill(t.shopping.details, { amount, name: row.text }) : fill(t.shopping.more, { name: row.text })}
-          className="-ml-3 flex min-h-11 min-w-14 shrink-0 items-center justify-end py-2 pr-4 pl-3 text-muted -outline-offset-4 hover:text-ink active:text-ink wide:pr-5"
+          className={`-ml-3 flex min-h-11 min-w-14 shrink-0 items-center justify-end py-2 pr-4 pl-3 text-muted -outline-offset-4 hover:text-ink active:text-ink wide:pr-5 ${IN_SIGHT}`}
         >
           {amount ? (
             // As narrow as its longest part, so that the weight in brackets goes below the pieces and leaves the name its room.
