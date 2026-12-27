@@ -17,17 +17,21 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () =
     <FocusedStep>
       <LeaveGuard />
       <Section title={t.twoFactor.codes} text={t.twoFactor.codesText}>
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-field bg-quiet px-4 py-3 font-medium tabular-nums">
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(8rem,40%)),1fr))] gap-x-6 text-row font-semibold tabular-nums">
           {codes.map((code) => (
-            <li key={code}>{code}</li>
+            <li key={code} className="border-b border-line py-2.5">
+              {code}
+            </li>
           ))}
         </ul>
-        <div className="grid gap-3">
-          <CopyButton text={text} />
-          <Button variant="secondary" onClick={() => download(text)}>
-            <Download className="size-5 shrink-0" aria-hidden="true" />
-            {t.actions.download}
-          </Button>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+          <div className="flex flex-wrap gap-3 *:max-w-full *:flex-auto">
+            <CopyButton text={text} />
+            <Button variant="secondary" onClick={() => download(text)}>
+              <Download className="size-5 shrink-0" aria-hidden="true" />
+              {t.actions.download}
+            </Button>
+          </div>
           <Button onClick={onDone}>{t.twoFactor.codesDone}</Button>
         </div>
       </Section>

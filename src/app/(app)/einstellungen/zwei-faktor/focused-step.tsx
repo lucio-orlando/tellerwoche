@@ -7,7 +7,7 @@ export function FocusedStep({ children }: { children: ReactNode }) {
   const step = useRef<HTMLDivElement>(null);
   useEffect(() => step.current?.focus(), []);
   return (
-    <div ref={step} tabIndex={-1} className="outline-none">
+    <div ref={step} tabIndex={-1} className="flex grow flex-col outline-none">
       {children}
     </div>
   );
