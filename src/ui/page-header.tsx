@@ -16,7 +16,7 @@ type PageHeaderProps = {
 };
 
 /** The name of a place is one word, and stays whole beside the round button however large the text is. */
-const PLACE_TITLE = "text-xl @max-[20rem]:text-[min(var(--text-xl),calc((100cqi-52px)/4.7))]";
+const PLACE_TITLE = "text-xl @max-[20rem]:text-beside-settings-xl";
 const TITLE = "text-xl wrap-break-word [hyphenate-limit-chars:12_5_5] @max-[16rem]:text-lg @max-[14rem]:[hyphenate-limit-chars:8_3_3]";
 
 export function PageHeader({ title, lang, text, back, action, isPlace }: PageHeaderProps) {

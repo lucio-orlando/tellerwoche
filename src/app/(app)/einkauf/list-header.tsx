@@ -26,7 +26,7 @@ export function ListHeader({ list, rows, onAdd }: ListHeaderProps) {
         {/* Without room beside the title, the number goes below it, and the buttons stay where they are. */}
         <div className="flex min-w-0 grow basis-36 flex-wrap items-center gap-x-3 @max-[20rem]:basis-0">
           <div className="grow basis-28">
-            <h1 className="text-xl whitespace-nowrap @max-[24rem]:text-lg @max-[20rem]:text-[min(var(--text-lg),calc((100cqi-52px)/4.7))]">{t.shopping.title}</h1>
+            <h1 className="text-xl whitespace-nowrap @max-[24rem]:text-lg @max-[20rem]:text-beside-settings-lg">{t.shopping.title}</h1>
             <p className="text-muted @max-[24rem]:text-sm">{fill(t.shopping.until, { day: dayText(list.endDate, i18n) })}</p>
           </div>
           {rows.length > 0 && (

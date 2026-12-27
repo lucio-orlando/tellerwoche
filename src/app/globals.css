@@ -230,6 +230,12 @@
   background-color: rgb(19 18 21 / 0.6);
 }
 
+/* A title that stays whole beside the settings button, at most in the given size. The button takes 44 px and the gap 8 px.
+   The longest title, "Despensa", is 4.1 em wide, and the rest up to 4.7 is for the gap, which grows with the text. */
+@utility text-beside-settings-* {
+  font-size: min(--value(--text-*), calc((100cqi - 52px) / 4.7));
+}
+
 /* A phone on its side is too low for anything that stays in sight. */
 @custom-variant screen-high (@media (min-height: 30rem));
 
