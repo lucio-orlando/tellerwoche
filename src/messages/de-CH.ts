@@ -665,6 +665,12 @@ export const deCH = {
     title: "Aktivität",
     textAdmin: "Was zuletzt rund um die Logins im Haushalt passiert ist.",
     textMember: "Was zuletzt rund um dein Login passiert ist.",
+    /** What stands below an event that asks for more than a glance. */
+    about: {
+      refresh_reused: "Die Verbindung brach ab, oder jemand hat die Anmeldung kopiert. Im Zweifel hilft ein neues Passwort.",
+      device_changed: "Ein angemeldetes Gerät benutzt jetzt einen anderen Browser oder ein anderes System. Ist es keines von deinen, melde es ab und ändere dein Passwort.",
+    },
+    emptyTitle: "Nichts passiert",
     empty: "In den letzten 90 Tagen ist nichts passiert.",
     kept: "Hier findest du alles aus den letzten 90 Tagen. Ältere Einträge werden gelöscht.",
     times: "{count}-mal, zuletzt {date}",
@@ -862,8 +868,8 @@ export const deCH = {
     recovery_code_used: "Wiederherstellungscode verwendet",
     confirmation_failed: "Falsches Passwort oder falscher Code beim Bestätigen",
     limit_reached: "Nach zu vielen Versuchen vorübergehend gesperrt",
-    refresh_reused: "Gerät abgemeldet: Die Verbindung brach ab, oder jemand hat die Anmeldung kopiert. Im Zweifel hilft ein neues Passwort.",
-    device_changed: "Ein angemeldetes Gerät benutzt jetzt einen anderen Browser oder ein anderes System. Ist es keines von deinen, melde es ab und ändere dein Passwort.",
+    refresh_reused: "Gerät automatisch abgemeldet",
+    device_changed: "Gerät mit neuem Browser oder System",
     device_ended: "Ein Gerät abgemeldet",
     other_devices_ended: "Alle anderen Geräte abgemeldet",
     two_factor_enabled: "Zwei-Faktor-Anmeldung eingeschaltet",

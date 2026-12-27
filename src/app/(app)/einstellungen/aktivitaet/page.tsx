@@ -27,11 +27,11 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         text={ctx.role === "admin" ? t.activity.textAdmin : t.activity.textMember}
       />
       {events.length === 0 ? (
-        <EmptyState title={t.activity.title} text={t.activity.empty} />
+        <EmptyState title={t.activity.emptyTitle} text={t.activity.empty} />
       ) : (
         <List>
           {events.map((event) => (
-            <ListRow key={event.id} title={t.events[event.type]} text={factsOf(event, i18n)} />
+            <ListRow key={event.id} title={t.events[event.type]} text={<Facts event={event} i18n={i18n} />} />
           ))}
         </List>
       )}
@@ -49,6 +49,16 @@ function PageLink({ page, label }: { page: number; label: string }) {
     <Link href={`/einstellungen/aktivitaet?seite=${page}`} className={`${buttonClass("secondary")} flex-1`}>
       {label}
     </Link>
+  );
+}
+
+function Facts({ event, i18n }: { event: SecurityEvent; i18n: I18n }) {
+  const about: Partial<Record<SecurityEvent["type"], string>> = i18n.t.activity.about;
+  return (
+    <>
+      {about[event.type] && <span className="mt-0.5 mb-1 block text-pretty text-ink">{about[event.type]}</span>}
+      {factsOf(event, i18n)}
+    </>
   );
 }
 

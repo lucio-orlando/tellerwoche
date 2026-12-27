@@ -131,7 +131,7 @@ test("password, devices and activity look right", async ({ browser }) => {
     await expect(page.getByText(t.devices.unknown)).toBeVisible();
     await check("devices");
     await page.goto("/einstellungen/aktivitaet");
-    await expect(page.getByText(t.events.refresh_reused)).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: t.events.refresh_reused })).toContainText(t.activity.about.refresh_reused);
     await expect(page.getByRole("listitem").filter({ hasText: t.events.reset_link_created })).toContainText([fill(t.activity.by, { name: "Anna" }), t.activity.byServer]);
     const turnedOff = page.getByRole("listitem").filter({ hasText: t.events.two_factor_disabled });
     await expect(turnedOff).toContainText([t.activity.byServer, "Beat"]);
