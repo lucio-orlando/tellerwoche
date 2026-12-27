@@ -17,6 +17,9 @@ export const coveredDays = ({ startDate, endDate }: Pick<ListView, "startDate" |
   ...meals.map(({ date }) => date),
 ];
 
+/** Whether somebody could take the last day for another one. A list can begin after today, but whoever reads a day counts from today. */
+export const endNeedsDate = (endDate: string, today: string): boolean => endDate < today || needsDate(daysOf(today, endDate));
+
 /** Whether a day of the week is there twice, so that its name alone does not say which one is meant. */
 export function needsDate(days: string[]): boolean {
   const all = new Set(days);

@@ -6,14 +6,14 @@ import { fill, formatNumber, pluralForm } from "@/i18n/format";
 import type { ListView } from "@/server/shopping";
 import { SettingsLink } from "@/ui/settings-link";
 import { FilledText } from "./filled-text";
+import { endNeedsDate } from "./list-days";
 import type { Row } from "./rows";
 import { dayText, weekdayText } from "./texts";
 
 type ListHeaderProps = {
   list: ListView;
   rows: Row[];
-  /** Whether the last day needs its date. */
-  withDate: boolean;
+  today: string;
   /** Whether it stays in sight on a phone while the list scrolls, for which it has to be low. */
   sticks: boolean;
   /** The buttons for the days. */
@@ -25,7 +25,7 @@ type ListHeaderProps = {
  * leaves no room. On a phone, the title above them scrolls away. On wide screens, all of it stays, and number and title
  * share a line. So that both work with the same parts, some boxes are only there in one of the two.
  */
-export function ListHeader({ list, rows, withDate, sticks, children }: ListHeaderProps) {
+export function ListHeader({ list, rows, today, sticks, children }: ListHeaderProps) {
   const i18n = useI18n();
   const { t } = i18n;
   return (
@@ -37,7 +37,7 @@ export function ListHeader({ list, rows, withDate, sticks, children }: ListHeade
       </div>
       <div className={`wide:contents ${PHONE_BLOCK} ${sticks ? PHONE_STICKS : ""}`}>
         <p aria-live="polite" aria-atomic="true" className="text-muted">
-          <HowMany list={list} rows={rows} day={(withDate || list.hasEnded ? dayText : weekdayText)(list.endDate, i18n)} />
+          <HowMany list={list} rows={rows} day={(endNeedsDate(list.endDate, today) ? dayText : weekdayText)(list.endDate, i18n)} />
         </p>
         {children && <div className="mt-2.5 wide:mt-4 wide:basis-full">{children}</div>}
       </div>

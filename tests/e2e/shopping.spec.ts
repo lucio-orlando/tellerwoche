@@ -224,6 +224,8 @@ test.describe("the days", () => {
     await page.goto("/einkauf");
     await expect(dayButton(page, "Donnerstag")).toHaveText("DoDonnerstag");
     await expect(line(page, "Lauch")).toHaveText(/^Lauch\s*MiMittwoch/);
+    // This Sunday, or the one after? The list has only one, but today comes before it.
+    await expect(page.locator("main header")).toContainText(new RegExp(`bis Sonntag, ${Number(sunday.slice(-2))}\\.`));
     // From today on, up to the Sunday of the next week.
     await db`update shopping_list set start_date = ${todayInZurich()}`;
     await page.reload();

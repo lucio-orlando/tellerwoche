@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { coveredDays, daysOfRow, needsDate, openDays } from "@/app/(app)/einkauf/list-days";
+import { coveredDays, daysOfRow, endNeedsDate, needsDate, openDays } from "@/app/(app)/einkauf/list-days";
 import { rowsOf } from "@/app/(app)/einkauf/rows";
 import { daysOf } from "@/domain/dates";
 import type { ListMeal } from "@/server/shopping";
@@ -66,4 +66,14 @@ describe("the date beside a day", () => {
     expect(needsDate([THU, SAT, THU])).toBe(false);
     expect(needsDate([])).toBe(false);
   });
+});
+
+test("the last day needs its date if the same day of the week comes before it, counted from today", () => {
+  const SATURDAY = "2027-01-16";
+  expect(endNeedsDate("2027-01-22", SATURDAY)).toBe(false);
+  // The list can begin only on Monday, and tomorrow is a Sunday as well.
+  expect(endNeedsDate("2027-01-24", SATURDAY)).toBe(true);
+  expect(endNeedsDate(SATURDAY, SATURDAY)).toBe(false);
+  // It is over, and nobody would think of a day that has been.
+  expect(endNeedsDate("2027-01-15", SATURDAY)).toBe(true);
 });
