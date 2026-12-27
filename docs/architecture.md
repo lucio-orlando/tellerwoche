@@ -115,8 +115,10 @@ Pictures are converted in a process of their own ([convert-image.ts](../src/serv
 **The AI is limited in three ways:**
 
 - **Money.** [usage.ts](../src/server/ai/usage.ts) counts the highest possible cost before a request is sent, in one SQL statement, and corrects it afterwards. If the result is unknown, the highest cost stays counted. The most is 2 US dollars a month for everybody, and 30 requests per person and day. Settings can only lower that.
-- **Data.** It gets the text of the recipe, and never names, plans, goals or weights.
+- **Data.** It gets the text of recipes, and never names, plans, goals or weights.
 - **Trust.** Its answer has to fit a schema and is compared with the text of the page ([source-check.ts](../src/server/import/source-check.ts)). Lines that do not stand there are marked, and lines it left out are added.
+
+**A translation never replaces a recipe.** The recipe keeps its own texts, and [recipe-translations.ts](../src/server/recipe-translations.ts) stores a dictionary beside it for each language that the household has chosen: every text and what it becomes. So a changed step is simply missing there, and only that one is asked for again. Whatever calculates or decides, such as the stock, the list and the amounts while cooking, reads the original. Before a translation is stored, [translation.ts](../src/domain/translation.ts) compares its numbers and measures with the original, as nobody would notice a wrong amount. The queue is in memory ([translation-queue.ts](../src/server/translation-queue.ts)): after a restart, what was waiting is missing, and an administrator can catch up on it.
 
 ## The look
 

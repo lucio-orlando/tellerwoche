@@ -24,6 +24,7 @@ It runs in Docker on a server at home and is meant to be reached over the intern
 - **Every day has its own colour.** A planned meal has it, and so do its cooking mode and the tags on the shopping list that say which day needs what. A recipe has the colour of the day it is planned for next. The weekday, or the word "today", stands with the colour. On a phone, the week is seven bands, and a tap opens a day. On a wide screen, it is seven columns. The app is light or dark like your device, unless you choose one of them in the settings.
 - **One dish, a portion for each.** Whoever has a calorie goal gets a share that fits it, and everybody can change the shares by hand. The app adds up calories, protein, fat and carbohydrates per person and day. The values come from the Swiss Food Composition Database. Leftovers can be planned as another meal.
 - **Recipes from a link.** The app reads the ingredients and steps of a recipe page and matches each ingredient with a food. What it is not sure about, it asks. Recipes can also be pasted as text or written by hand.
+- **Everybody reads in their own language.** The app and its foods are in German, English and Spanish. With a key for the [AI](#translating-recipes), recipes are translated as well, into the languages that your household chooses. The original stays one tap away.
 - **A ranking instead of a grade.** Which recipes have the most protein, fibre or vegetables, and which the least saturated fat or calories? Each of these is a list of its own, with the value of every recipe. The page of a recipe names what it has much of. There is no overall health score, as one number would hide what it is made of. A recipe with a missing value has no place, and the app says why.
 - **A stock without bookkeeping.** Scan the barcodes of what you bought. Meals take their ingredients off by themselves. Fruit, milk or oil are only "there", "low" or "out", so nobody has to count apples. What is low comes first. If an amount is too old to be trusted, the app asks before it makes the next list.
 - **Cooking mode.** One step per screen in large type, with the amounts for the servings you cook, and the screen stays on. On a computer, the ingredients, the steps and what comes next stand beside it, and the arrow keys turn the page. At the end it says how many grams go on each plate.
@@ -54,7 +55,7 @@ These are decisions, not gaps to be filled later. The [architecture](docs/archit
 | Tailwind CSS, Radix UI | One set of colours and sizes. Radix brings the keyboard and screen reader behaviour of dialogs and menus |
 | Own sign-in with Argon2id and jose | No other service to run or to trust. It has its [price](docs/architecture.md#decisions-and-their-price) |
 | zxing-wasm | Reads barcodes on the phone itself, so the camera picture never leaves it |
-| Claude API, optional | Reads recipe pages that have no structured data. Limited in cost, and off without a key |
+| Claude API, optional | Reads recipe pages that have no structured data, and translates recipes. Limited in cost, and off without a key |
 | Vitest, Playwright, axe | Rules, database, whole weeks in a browser, and accessibility |
 
 The code, the tests and this documentation were written with [Claude Code](https://claude.com/claude-code), from my requirements and a design that I approved.
@@ -297,7 +298,7 @@ The product data comes from Open Food Facts under the [ODbL](https://opendatacom
 
 Without AI, you sort the ingredients of imported recipes by hand; everything else works the same. With an API key from Anthropic, Claude reads recipes from pages without structured data and splits ingredient lines into amount, unit and food. A person checks the result.
 
-**What is sent:** the text of the recipe page, or only its ingredient lines if the page has structured data. The text of a page can include the comments below the recipe. Text that somebody pastes is sent as it is, and of a recipe written by hand, the ingredient lines. The app never adds names of your household, plans, goals or weights.
+**What is sent:** the text of the recipe page, or only its ingredient lines if the page has structured data. The text of a page can include the comments below the recipe. Text that somebody pastes is sent as it is, and of a recipe written by hand, the ingredient lines. If recipes are [translated](#translating-recipes), their titles, ingredients and steps are sent too. The app never adds names of your household, plans, goals or weights.
 
 | Setting in `.env` | Default | |
 |---|---|---|
@@ -309,6 +310,18 @@ Without AI, you sort the ingredients of imported recipes by hand; everything els
 After changing `.env`, run `docker compose up -d`. A restart is not enough, because containers keep the settings they were created with. If a value is not allowed, the app does not start, and `docker compose logs app` says which one and why.
 
 Before each request, the app reserves the most it can cost, and corrects this to the real cost afterwards. If the result stays unknown, the highest cost remains counted. When a limit is reached, imports go on without AI. Administrators see the cost of the month under Settings → AI for recipes.
+
+### Translating recipes
+
+Under Settings → AI for recipes, an administrator chooses the languages your household needs. With German and Spanish, a German recipe is translated only into Spanish, and an English one into both. Nothing is translated until a language is chosen.
+
+- **New and changed recipes** are translated by themselves. After a change, only the texts that are new are sent, about a minute later. These requests count for the person who made the change.
+- **All other recipes** wait for a button on the same page, such as "Translate 42 recipes". It shows about what this will cost, and translates only what is missing. These requests do not count for the day of a person, but for the monthly limit like all others.
+- **The cost** with Haiku is about 0.1 to 0.2 US cents for a usual recipe and language. Two languages at once cost less than twice as much.
+- **The original is always kept.** People change the original, never the translation, and a recipe and its cooking mode both have a button to see it. The app compares the numbers and measures of each text with the original. If they differ, it shows the original instead.
+- A language that is switched off keeps what has been translated already.
+
+Foods have their names in all three languages without any AI. Names that somebody types in stay as they are.
 
 ### Limit and key at Anthropic
 
