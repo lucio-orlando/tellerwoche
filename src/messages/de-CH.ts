@@ -432,6 +432,13 @@ export const deCH = {
       notEncryptedWarning:
         "Die Backups sind nicht verschlüsselt. Wer eines in die Hände bekommt, kann alles lesen. Im README steht, wie du das änderst.",
     },
+    /** For administrators. By the state of src/server/mail/state.ts. */
+    mail: {
+      title: "Warnungen per Mail",
+      on: "Eingeschaltet",
+      off: "Ausgeschaltet. Im README steht, wie du sie einschaltest.",
+      failing: "Die letzte konnte nicht verschickt werden. Im Protokoll auf dem Server steht, warum.",
+    },
   },
   /** For administrators. */
   ai: {
@@ -903,6 +910,77 @@ export const deCH = {
     admin_removed: "Admin-Rechte verloren",
     login_removed: "Login entfernt",
     person_removed: "Person aus dem Haushalt entfernt",
+  },
+  /**
+   * What people get by mail, about their login or, with admin rights, about the household. No names, no meals and no
+   * links, as each mail says at its end.
+   */
+  mail: {
+    when: "Zeitpunkt",
+    device: "Gerät",
+    noLinks: "Diese Mail kommt von eurer Tellerwoche. In solchen Mails steht nie ein Link. Öffne die App so wie immer.",
+    about: {
+      login: {
+        subject: "Neue Anmeldung",
+        text: "Jemand hat sich mit deinem Login in einem Browser angemeldet, den die App noch nicht kennt. Falls du das nicht warst, ändere sofort dein Passwort und melde alle anderen Geräte ab.",
+      },
+      login_unfinished: {
+        subject: "Jemand hat dein Passwort eingegeben, aber keinen Code",
+        text: "Das Passwort stimmte, der Code aus der Authenticator-App fehlte. Hinein kam niemand. Falls du das nicht warst, kennt jemand dein Passwort. Ändere es am besten gleich.",
+      },
+      password_known: {
+        subject: "Jemand scheint dein Passwort zu kennen",
+        text: "Beim Anmelden stimmte das Passwort, aber danach kamen viele falsche Codes. Falls du das nicht warst, ändere dein Passwort am besten gleich.",
+      },
+      recovery_code_used: {
+        subject: "Anmeldung mit einem Wiederherstellungscode",
+        text: "Jemand hat sich mit deinem Passwort und einem deiner Wiederherstellungscodes angemeldet. Falls du das nicht warst, ändere sofort dein Passwort, melde alle anderen Geräte ab und erstelle neue Codes.",
+      },
+      refresh_reused: {
+        subject: "Ein Gerät wurde automatisch abgemeldet",
+        text: "Die Verbindung brach ab, oder jemand hat die Anmeldung kopiert. Im Zweifel hilft ein neues Passwort.",
+      },
+      device_changed: {
+        subject: "Ein Gerät hat einen neuen Browser oder ein neues System",
+        text: "Eines deiner angemeldeten Geräte benutzt jetzt einen anderen Browser oder ein anderes System. Falls es keines von deinen ist, melde es ab und ändere dein Passwort.",
+      },
+      password_changed: {
+        subject: "Dein Passwort wurde geändert",
+        text: "Deine anderen Geräte wurden abgemeldet. Falls du das nicht warst, brauchst du sofort einen Link für ein neues Passwort. Jemand mit Admin-Rechten kann ihn erstellen, oder der Befehl dafür auf dem Server.",
+      },
+      password_reset: {
+        subject: "Dein Passwort wurde über einen Link neu gesetzt",
+        text: "Alle deine Geräte wurden abgemeldet. Falls du das nicht warst, brauchst du sofort einen neuen Link. Jemand mit Admin-Rechten kann ihn erstellen, oder der Befehl dafür auf dem Server.",
+      },
+      reset_link_created: {
+        subject: "Link für ein neues Passwort erstellt",
+        text: "Mit diesem Link lässt sich dein Passwort neu setzen, einmal und innerhalb von 24 Stunden. Falls du nicht darum gebeten hast, frag im Haushalt nach, wer ihn erstellt hat und warum.",
+      },
+      two_factor_enabled: {
+        subject: "Zwei-Faktor-Anmeldung eingeschaltet",
+        text: "Zum Anmelden braucht es ab jetzt auch einen Code aus der Authenticator-App, die gerade verbunden wurde. Falls das nicht deine ist, bitte sofort jemanden mit Admin-Rechten, die Zwei-Faktor-Anmeldung auszuschalten und dir einen Link für ein neues Passwort zu geben.",
+      },
+      two_factor_disabled: {
+        subject: "Zwei-Faktor-Anmeldung ausgeschaltet",
+        text: "Die Codes aus deiner Authenticator-App gelten nicht mehr. Richte sie am besten gleich neu ein. Falls du nicht darum gebeten hast, frag im Haushalt nach und ändere dein Passwort.",
+      },
+      recovery_codes_renewed: {
+        subject: "Neue Wiederherstellungscodes erstellt",
+        text: "Die bisherigen Codes funktionieren nicht mehr. Falls du das nicht warst, ändere sofort dein Passwort, melde alle anderen Geräte ab und erstelle noch einmal neue Codes.",
+      },
+      invitation_used: {
+        subject: "Eine Einladung wurde angenommen",
+        text: "Im Haushalt gibt es ein neues Login. Wem es gehört, siehst du in den Einstellungen unter «Personen». Falls du niemanden erwartet hast, entferne das Login dort.",
+      },
+      admin_added: {
+        subject: "Jemand hat Admin-Rechte erhalten",
+        text: "Diese Person kann jetzt alle Logins im Haushalt verwalten. Wer es ist, siehst du in den Einstellungen unter «Personen». Falls du nichts davon weisst, nimm ihr die Rechte dort wieder weg.",
+      },
+      backup_missing: {
+        subject: "Es fehlt ein Backup",
+        text: "Aus den letzten zwei Tagen gibt es kein Backup. Wenn jetzt etwas kaputtgeht, fehlt alles, was seither dazugekommen ist. Schau auf dem Server nach, woran es liegt.",
+      },
+    },
   },
   units: {
     g: { one: "g", other: "g" },

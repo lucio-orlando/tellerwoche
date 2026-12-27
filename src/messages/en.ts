@@ -403,6 +403,12 @@ export const en: Messages = {
       notEncryptedWarning:
         "The backups aren’t encrypted. Anyone who gets hold of one can read everything. The README explains how to change that.",
     },
+    mail: {
+      title: "Alerts by email",
+      on: "On",
+      off: "Off. The README explains how to turn them on.",
+      failing: "The last one couldn’t be sent. The log on the server says why.",
+    },
   },
   ai: {
     title: "AI for recipes",
@@ -848,6 +854,73 @@ export const en: Messages = {
     admin_removed: "Lost admin rights",
     login_removed: "Account removed",
     person_removed: "Person removed from the household",
+  },
+  mail: {
+    when: "Time",
+    device: "Device",
+    noLinks: "This email comes from your Tellerwoche. Emails like this never contain a link. Open the app the way you always do.",
+    about: {
+      login: {
+        subject: "New sign-in",
+        text: "Someone signed in to your account in a browser the app doesn’t know yet. If this wasn’t you, change your password right away and sign out all other devices.",
+      },
+      login_unfinished: {
+        subject: "Someone entered your password, but no code",
+        text: "The password was right, the code from the authenticator app was missing. Nobody got in. If this wasn’t you, someone knows your password. It’s best to change it right away.",
+      },
+      password_known: {
+        subject: "Someone seems to know your password",
+        text: "When signing in, the password was right, but many wrong codes followed. If this wasn’t you, it’s best to change your password right away.",
+      },
+      recovery_code_used: {
+        subject: "Sign-in with a recovery code",
+        text: "Someone signed in with your password and one of your recovery codes. If this wasn’t you, change your password right away, sign out all other devices and create new codes.",
+      },
+      refresh_reused: {
+        subject: "A device was signed out automatically",
+        text: "The connection dropped, or someone copied the sign-in. If in doubt, set a new password.",
+      },
+      device_changed: {
+        subject: "A device has a new browser or system",
+        text: "One of your signed-in devices now uses a different browser or system. If it isn’t one of yours, sign it out and change your password.",
+      },
+      password_changed: {
+        subject: "Your password was changed",
+        text: "Your other devices were signed out. If this wasn’t you, you need a link for a new password right away. Someone with admin rights can create one, or the command for it on the server.",
+      },
+      password_reset: {
+        subject: "Your password was reset with a link",
+        text: "All your devices were signed out. If this wasn’t you, you need a new link right away. Someone with admin rights can create one, or the command for it on the server.",
+      },
+      reset_link_created: {
+        subject: "Link for a new password created",
+        text: "This link sets a new password for your account, once and within 24 hours. If you didn’t ask for it, find out who in the household created it and why.",
+      },
+      two_factor_enabled: {
+        subject: "Two-factor sign-in turned on",
+        text: "From now on, signing in also takes a code from the authenticator app that was just connected. If that isn’t yours, ask someone with admin rights right away to turn two-factor sign-in off and to give you a link for a new password.",
+      },
+      two_factor_disabled: {
+        subject: "Two-factor sign-in turned off",
+        text: "The codes from your authenticator app no longer work. It’s best to set it up again right away. If you didn’t ask for this, find out why and change your password.",
+      },
+      recovery_codes_renewed: {
+        subject: "New recovery codes created",
+        text: "The previous codes no longer work. If this wasn’t you, change your password right away, sign out all other devices and create new codes once more.",
+      },
+      invitation_used: {
+        subject: "An invitation was accepted",
+        text: "There is a new account in the household. The settings show whose it is, under “People”. If you weren’t expecting anyone, remove the account there.",
+      },
+      admin_added: {
+        subject: "Someone was given admin rights",
+        text: "This person can now manage every account in the household. The settings show who it is, under “People”. If you know nothing about it, take the rights away again there.",
+      },
+      backup_missing: {
+        subject: "A backup is missing",
+        text: "There is no backup from the last two days. If something breaks now, everything added since the last one is lost. Have a look on the server to find out why.",
+      },
+    },
   },
   units: {
     g: { one: "g", other: "g" },

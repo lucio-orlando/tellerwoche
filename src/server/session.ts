@@ -84,7 +84,7 @@ export async function refreshSession(token: string, client: Client = UNKNOWN_CLI
   }
   // The token is genuine, or `parseRefreshToken` would have refused it. So it is an older one.
   await db.delete(session).where(eq(session.id, sessionId));
-  await recordEvent(db, "refresh_reused", { userId: known.userId, address: client.address });
+  await recordEvent(db, "refresh_reused", { userId: known.userId, ...client });
   return null;
 }
 
@@ -111,7 +111,7 @@ async function rotate({ sessionId, verifierHash }: PresentedToken, nextHash: str
       .returning();
     // The name has no version in it, or every update of a browser would be news.
     if (rotated && deviceName(before.userAgent) !== deviceName(client.userAgent)) {
-      await recordEvent(tx, "device_changed", { userId: rotated.userId, address: client.address });
+      await recordEvent(tx, "device_changed", { userId: rotated.userId, ...client });
     }
     return rotated;
   });

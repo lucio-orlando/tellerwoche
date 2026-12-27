@@ -4,6 +4,7 @@ import { loginChallenge } from "@/db/schema/auth";
 import { rateLimit } from "@/db/schema/security";
 import type { MemberCtx } from "./ctx";
 import { lockUser } from "./locks";
+import { queueMail } from "./mail/queue";
 
 // Many wrong codes after the right password mean that somebody else seems to know it. The owner is told until there
 // is a new one, or until they put the notice away. It is a row beside the counts of attempts, as it is of the same
@@ -27,6 +28,7 @@ export async function notePasswordKnown(userId: string, challengeHash: string): 
       .insert(rateLimit)
       .values({ key: keyOf(userId), attempts: [now], expiresAt })
       .onConflictDoUpdate({ target: rateLimit.key, set: { attempts: [now], expiresAt } });
+    await queueMail(tx, "password_known", [userId], { at: now });
   });
 }
 

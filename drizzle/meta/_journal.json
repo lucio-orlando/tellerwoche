@@ -155,6 +155,13 @@
       "when": 1798299280591,
       "tag": "0021_planned_grams",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798376008398,
+      "tag": "0022_mails",
+      "breakpoints": true
     }
   ]
 }

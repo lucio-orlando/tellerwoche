@@ -1,4 +1,4 @@
-import { Carrot, History, KeyRound, MonitorSmartphone, ScanBarcode, ShieldCheck, Sparkles, Store, Target, User, Users, Weight } from "lucide-react";
+import { Carrot, History, KeyRound, Mail, MailWarning, MonitorSmartphone, ScanBarcode, ShieldCheck, Sparkles, Store, Target, User, Users, Weight } from "lucide-react";
 import type { ReactNode } from "react";
 import { z } from "zod";
 import { backupStatus } from "@/domain/backup-schedule";
@@ -11,6 +11,7 @@ import { readSharedLastBackup } from "@/last-backup";
 import { getAiUsage } from "@/server/ai/usage";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
+import { mailState } from "@/server/mail/state";
 import { listPeople } from "@/server/people";
 import { getEmail } from "@/server/profile";
 import { getTheme } from "@/server/theme";
@@ -42,6 +43,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     isEncrypted: !!env.BACKUP_PUBLIC_KEY,
     i18n,
   };
+  const mails = ctx.role === "admin" && (await mailState());
   const { done } = query.parse(await searchParams);
   return (
     <>
@@ -83,6 +85,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <ListRow href="/einstellungen/passwort" icon={KeyRound} title={t.password.title} />
               <ListRow href="/einstellungen/geraete" icon={MonitorSmartphone} title={t.devices.title} />
               <ListRow href="/einstellungen/aktivitaet" icon={History} title={t.activity.title} />
+              {mails && (
+                <ListRow
+                  icon={mails === "failing" ? MailWarning : Mail}
+                  title={t.settings.mail.title}
+                  text={t.settings.mail[mails]}
+                  isWarning={mails === "failing"}
+                />
+              )}
               {backup && <BackupRow {...backup} />}
             </Group>
             <div className="grid gap-3">

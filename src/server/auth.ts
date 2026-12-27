@@ -3,12 +3,14 @@ import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Transaction } from "@/db/client";
 import { loginChallenge, user } from "@/db/schema/auth";
+import { mail } from "@/db/schema/mail";
 import type { Client } from "./client";
 import { codeInput, emailInput, typedPasswordInput } from "./credentials";
 import { describeError, InvalidCodeError } from "./errors";
 import { sha256 } from "./hash";
 import { knownDevice, rememberDevice } from "./known-devices";
 import { lockUser } from "./locks";
+import { queueMail } from "./mail/queue";
 import { hashPassword, needsRehash, verifyPassword } from "./password";
 import { notePasswordKnown } from "./password-notice";
 import { codeLimits, isReached, isWithinLimit, loginLimits, reserveSignIn, suspiciousCodes } from "./rate-limit";
@@ -52,9 +54,10 @@ export async function login(
     .select({ id: user.id, passwordHash: user.passwordHash, totpEnabledAt: user.totpEnabledAt })
     .from(user)
     .where(eq(user.email, email));
-  const who = { userId: found?.id, address: client.address };
+  const device = knownDevice(devices, found);
+  const who = { userId: found?.id, ...client, isKnownDevice: device !== null };
   const limitsOf = (deviceId: string | null) => loginLimits(sha256(email), client, deviceId);
-  const { release } = await reserveSignIn(limitsOf, knownDevice(devices, found), who);
+  const { release } = await reserveSignIn(limitsOf, device, who);
   if (!(await verifyPassword(found?.passwordHash, password)) || !found) {
     await recordFailedLogin(found?.id, client);
     throw new LoginFailedError();
@@ -65,12 +68,13 @@ export async function login(
     const challenge = randomBytes(32).toString("base64url");
     await db.transaction(async (tx) => {
       await lockUnchanged(tx, found);
-      await tx.delete(loginChallenge).where(lt(loginChallenge.expiresAt, new Date()));
-      await tx.insert(loginChallenge).values({
-        tokenHash: sha256(challenge),
-        userId: found.id,
-        expiresAt: new Date(Date.now() + CHALLENGE_SEC * 1000),
-      });
+      const at = new Date();
+      await tx.delete(loginChallenge).where(lt(loginChallenge.expiresAt, at));
+      const expiresAt = new Date(at.getTime() + CHALLENGE_SEC * 1000);
+      // Whoever has the password and not the phone gets no further. The owner has to know that there is somebody.
+      const unfinished = { at, dueAt: expiresAt, userAgent: client.userAgent };
+      const mailId = device ? undefined : await queueMail(tx, "login_unfinished", [found.id], unfinished);
+      await tx.insert(loginChallenge).values({ tokenHash: sha256(challenge), userId: found.id, expiresAt, mailId });
     });
     return { challenge };
   }
@@ -142,10 +146,11 @@ export async function completeLogin(
     .where(eq(user.id, userId));
   // Removed at this very moment.
   if (!found) throw new ChallengeEndedError();
-  const event = { userId, address: client.address };
+  const device = knownDevice(devices, found);
+  const event = { userId, ...client, isKnownDevice: device !== null };
   // Someone with the password could otherwise go on guessing with new challenges.
   const limitsOf = (deviceId: string | null) => codeLimits(userId, deviceId);
-  const { release, countedFor } = await reserveSignIn(limitsOf, knownDevice(devices, found), event);
+  const { release, countedFor } = await reserveSignIn(limitsOf, device, event);
 
   const tokens = await db.transaction(async (tx) => {
     // This also locks the user's row, so a password reset comes either before or after this login.
@@ -153,8 +158,10 @@ export async function completeLogin(
     if (!factor) return null;
     const ended = await tx.delete(loginChallenge).where(eq(loginChallenge.tokenHash, tokenHash)).returning();
     if (ended.length === 0) throw new ChallengeEndedError();
+    if (challenge.mailId) await tx.delete(mail).where(eq(mail.id, challenge.mailId));
     const created = await createSession(tx, userId, client);
-    if (factor === "recovery") await recordEvent(tx, "recovery_code_used", event);
+    // Also news on a known device, as there is one code less.
+    if (factor === "recovery") await recordEvent(tx, "recovery_code_used", { userId, ...client });
     await recordEvent(tx, "login", event);
     return created;
   });

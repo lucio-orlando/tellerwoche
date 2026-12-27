@@ -403,6 +403,12 @@ export const es: Messages = {
       notEncryptedWarning:
         "Las copias de seguridad no están cifradas. Quien consiga una puede leerlo todo. En el README se explica cómo cambiarlo.",
     },
+    mail: {
+      title: "Avisos por correo",
+      on: "Activados",
+      off: "Desactivados. En el README se explica cómo activarlos.",
+      failing: "No se pudo enviar el último. En el registro del servidor se indica por qué.",
+    },
   },
   ai: {
     title: "IA para recetas",
@@ -858,6 +864,73 @@ export const es: Messages = {
     admin_removed: "Permisos de admin retirados",
     login_removed: "Cuenta eliminada",
     person_removed: "Persona eliminada del hogar",
+  },
+  mail: {
+    when: "Momento",
+    device: "Dispositivo",
+    noLinks: "Este correo viene de vuestra Tellerwoche. En correos así nunca hay enlaces. Abre la app como siempre.",
+    about: {
+      login: {
+        subject: "Nuevo inicio de sesión",
+        text: "Alguien ha iniciado sesión con tu cuenta en un navegador que la app aún no conoce. Si no fuiste tú, cambia tu contraseña enseguida y cierra la sesión en todos los demás dispositivos.",
+      },
+      login_unfinished: {
+        subject: "Alguien ha escrito tu contraseña, pero ningún código",
+        text: "La contraseña era correcta, faltaba el código de la app de autenticación. No ha entrado nadie. Si no fuiste tú, alguien sabe tu contraseña. Lo mejor es que la cambies enseguida.",
+      },
+      password_known: {
+        subject: "Parece que alguien sabe tu contraseña",
+        text: "Al iniciar sesión, la contraseña era correcta, pero después hubo muchos códigos incorrectos. Si no fuiste tú, lo mejor es que cambies tu contraseña enseguida.",
+      },
+      recovery_code_used: {
+        subject: "Inicio de sesión con un código de recuperación",
+        text: "Alguien ha iniciado sesión con tu contraseña y uno de tus códigos de recuperación. Si no fuiste tú, cambia tu contraseña enseguida, cierra la sesión en todos los demás dispositivos y crea códigos nuevos.",
+      },
+      refresh_reused: {
+        subject: "Sesión cerrada automáticamente en un dispositivo",
+        text: "Se cortó la conexión o alguien copió la sesión. En caso de duda, pon una contraseña nueva.",
+      },
+      device_changed: {
+        subject: "Un dispositivo tiene otro navegador u otro sistema",
+        text: "Uno de tus dispositivos conectados usa ahora otro navegador u otro sistema. Si no es tuyo, cierra su sesión y cambia tu contraseña.",
+      },
+      password_changed: {
+        subject: "Tu contraseña ha cambiado",
+        text: "Se ha cerrado la sesión en tus otros dispositivos. Si no fuiste tú, necesitas enseguida un enlace para una contraseña nueva. Puede crearlo alguien con permisos de admin o el comando para ello en el servidor.",
+      },
+      password_reset: {
+        subject: "Tu contraseña se ha restablecido con un enlace",
+        text: "Se ha cerrado la sesión en todos tus dispositivos. Si no fuiste tú, necesitas enseguida un enlace nuevo. Puede crearlo alguien con permisos de admin o el comando para ello en el servidor.",
+      },
+      reset_link_created: {
+        subject: "Enlace para una contraseña nueva creado",
+        text: "Con este enlace se puede poner una contraseña nueva en tu cuenta, una vez y durante 24 horas. Si no lo pediste, pregunta en casa quién lo ha creado y por qué.",
+      },
+      two_factor_enabled: {
+        subject: "Verificación en dos pasos activada",
+        text: "Para iniciar sesión hace falta ahora también un código de la app de autenticación que se acaba de conectar. Si no es la tuya, pide enseguida a alguien con permisos de admin que desactive la verificación en dos pasos y te dé un enlace para una contraseña nueva.",
+      },
+      two_factor_disabled: {
+        subject: "Verificación en dos pasos desactivada",
+        text: "Los códigos de tu app de autenticación ya no sirven. Lo mejor es que la configures de nuevo enseguida. Si no lo pediste, pregunta por qué y cambia tu contraseña.",
+      },
+      recovery_codes_renewed: {
+        subject: "Códigos de recuperación nuevos creados",
+        text: "Los códigos anteriores ya no funcionan. Si no fuiste tú, cambia tu contraseña enseguida, cierra la sesión en todos los demás dispositivos y vuelve a crear códigos nuevos.",
+      },
+      invitation_used: {
+        subject: "Se ha aceptado una invitación",
+        text: "Hay una cuenta nueva en el hogar. En los ajustes, en «Personas», ves de quién es. Si no esperabas a nadie, elimina la cuenta allí.",
+      },
+      admin_added: {
+        subject: "Alguien ha recibido permisos de admin",
+        text: "Esa persona puede gestionar ahora todas las cuentas del hogar. En los ajustes, en «Personas», ves quién es. Si no sabes nada de esto, retírale allí los permisos.",
+      },
+      backup_missing: {
+        subject: "Falta una copia de seguridad",
+        text: "No hay ninguna copia de seguridad de los últimos dos días. Si ahora se estropea algo, se pierde todo lo añadido desde la última. Comprueba en el servidor a qué se debe.",
+      },
+    },
   },
   units: {
     g: { one: "g", other: "g" },

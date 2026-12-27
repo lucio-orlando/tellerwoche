@@ -62,6 +62,8 @@ export const loginChallenge = pgTable(
     userId: userId(),
     attempts: integer("attempts").notNull().default(0),
     expiresAt: time("expires_at").notNull(),
+    /** The mail that is sent unless the code comes in time. It may be gone already. */
+    mailId: uuid("mail_id"),
   },
   (table) => [index().on(table.userId)],
 );

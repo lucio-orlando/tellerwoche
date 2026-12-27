@@ -5,7 +5,7 @@ import { quietLog } from "@/server/quiet-log";
 const STOP_MS = 5_000;
 
 /** Next.js calls this once, when the server starts. */
-export function register(): void {
+export async function register(): Promise<void> {
   // As a block, which the build leaves out for the Edge Runtime. With an early return, it warns of `process.once`.
   if (process.env.NODE_ENV === "production" && process.env.NEXT_RUNTIME === "nodejs") {
     quietLog(console);
@@ -17,6 +17,10 @@ export function register(): void {
         "TRUSTED_PROXIES is not set, so the addresses of visitors are unknown and they all share the same attempt " +
           "limits. Behind a reverse proxy, set it to the addresses of that proxy, see .env.example.",
       );
+    }
+    if (env.SMTP_URL) {
+      const { runMails } = await import("@/server/mail/loop");
+      void runMails();
     }
   }
 }

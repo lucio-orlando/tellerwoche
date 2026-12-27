@@ -104,7 +104,7 @@ export async function resetPassword(input: z.input<typeof resetInput>, client: C
     if (claimed.issuedBy !== locked.id) await noteReset(tx, locked.id, claimed);
     await voidLinks(tx, links.filter(({ id }) => id !== claimed.id));
     await endSessions(tx, locked.id);
-    await recordEvent(tx, "password_reset", { userId: locked.id, address: client.address });
+    await recordEvent(tx, "password_reset", { userId: locked.id, ...client });
   });
 }
 

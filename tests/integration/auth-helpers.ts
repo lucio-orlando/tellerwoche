@@ -28,6 +28,9 @@ export async function startDatabase(settings: Record<string, string> = {}) {
     AI_MODEL: "",
     AI_MONTHLY_LIMIT_USD: "",
     AI_DAILY_REQUESTS: "",
+    SMTP_URL: "",
+    MAIL_FROM: "",
+    BACKUP_PUBLIC_KEY: "",
     ...settings,
   };
   for (const [name, value] of Object.entries(all)) vi.stubEnv(name, value);
@@ -43,7 +46,7 @@ export async function startDatabase(settings: Record<string, string> = {}) {
 /** Empties everything that refers to a household as well, which includes the shared foods. */
 export async function emptyDatabase() {
   await db.execute(sql`
-    truncate household, person, access_token, "user", session, login_challenge, rate_limit, security_event, ai_usage cascade`);
+    truncate household, person, access_token, "user", session, login_challenge, rate_limit, security_event, ai_usage, mail cascade`);
 }
 
 export async function countRows(table: string) {
