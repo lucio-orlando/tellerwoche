@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Check, ChevronRight, CookingPot } from "lucide-react";
+import { Check, ChevronRight, CookingPot } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { isSignedIn } from "@/client/ask-server";
 import { useComingBack } from "@/client/use-fresh-page";
@@ -77,8 +77,7 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
     if (!isAtEnd) {
       return { icon: ChevronRight, label: place === steps ? t.cooking.dishUp : t.cooking.next, onPress: () => turn(1), isTurning: true };
     }
-    if (!meal) return { icon: CookingPot, label: t.review.back };
-    if (outcome !== "planned") return { icon: CalendarDays, label: t.cooking.toWeek };
+    if (!meal || outcome !== "planned") return { icon: CookingPot, label: t.cooking.done };
     const marksCooked = { icon: Check, onPress: () => void mark(), isBusy, seen: String(meal.version) };
     return doubt ? { ...marksCooked, label: t.cooking.markAnyway, describedBy: doubtId } : { ...marksCooked, label: t.week.cooked };
   };

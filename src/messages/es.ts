@@ -1058,7 +1058,7 @@ export const es: Messages = {
     title: "Cocinar",
     of: "Cocinar {title}",
     leave: "Dejar de cocinar",
-    toWeek: "Volver a la semana",
+    done: "Listo",
     back: "Atrás",
     next: "Siguiente",
     dishUp: "Servir",

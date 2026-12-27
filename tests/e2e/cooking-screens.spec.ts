@@ -79,7 +79,7 @@ test("cooking looks right", async ({ browser }) => {
     await check("cook-end-grams");
     await lookAtIt(page);
     await turn(page, t.week.cooked);
-    await expect(page.getByRole("link", { name: t.cooking.toWeek })).toBeVisible();
+    await expect(page.getByRole("link", { name: t.cooking.done })).toBeVisible();
     await check("cook-end-cooked");
     // Meanwhile, somebody has put another one off, and then left it out.
     await page.goto(`/plan/${skipped}/kochen?schritt=anrichten`);

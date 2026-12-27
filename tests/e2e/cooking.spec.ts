@@ -100,7 +100,7 @@ test("from the week through every step to a cooked meal", async ({ page }) => {
   await expect(plate(page, "Anna")).toContainText("250 g");
   await expect(page.getByRole("button", { name: t.week.cooked })).toHaveCount(0);
   await lookAtIt(page);
-  await page.getByRole("link", { name: t.cooking.toWeek }).click();
+  await page.getByRole("link", { name: t.cooking.done }).click();
   await expect(page).toHaveURL("/");
   await expect(page.getByText(t.week.cooked).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /kochen$/ })).toHaveCount(0);
@@ -125,8 +125,7 @@ test("whoever taps in a hurry does not mark the meal as cooked, nor leave right 
   await lookAtIt(page);
   expect(await statusOf(meal)).toBe("planned");
   await tap();
-  const toWeek = page.getByRole("link", { name: t.cooking.toWeek });
-  await expect(toWeek).toBeVisible();
+  await expect(page.getByRole("link", { name: t.cooking.done })).toBeVisible();
   await tap();
   await expect(page.getByRole("status").getByText(t.cooking.isCooked)).toBeFocused();
   await page.waitForTimeout(300);
@@ -202,7 +201,7 @@ test("from a recipe that is planned for later, for as many servings as somebody 
   await expect(plate(page, t.nutrition.perServing)).toContainText("etwa 167 g");
   await expect(page.getByRole("button", { name: t.week.cooked })).toHaveCount(0);
   await lookAtIt(page);
-  await page.getByRole("navigation").getByRole("link", { name: t.review.back }).click();
+  await page.getByRole("navigation").getByRole("link", { name: t.cooking.done }).click();
   await expect(page).toHaveURL(`/rezepte/${dal}`);
   // Cooking is over, so the back button does not lead to the same page once more.
   await page.goBack();
@@ -358,7 +357,7 @@ test("a meal that is gone can still be dished up", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(t.cooking.gone);
   await expect(plate(page, "Anna")).toContainText("200 g");
   await lookAtIt(page);
-  await page.getByRole("link", { name: t.cooking.toWeek }).click();
+  await page.getByRole("link", { name: t.cooking.done }).click();
   await expect(page).toHaveURL("/");
 });
 
@@ -385,7 +384,7 @@ test("a meal that is gone does not stand in the week any more", async ({ page })
   await jump(page, t.cooking.dishUp);
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(t.cooking.gone);
   await lookAtIt(page);
-  await page.getByRole("link", { name: t.cooking.toWeek }).click();
+  await page.getByRole("link", { name: t.cooking.done }).click();
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("button", { name: /Rote-Linsen-Dal/ })).toHaveCount(0);
 });

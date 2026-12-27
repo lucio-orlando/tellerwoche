@@ -1112,7 +1112,7 @@ export const deCH = {
     title: "Kochen",
     of: "{title} kochen",
     leave: "Kochen beenden",
-    toWeek: "Zur Woche",
+    done: "Fertig",
     back: "Zurück",
     next: "Weiter",
     dishUp: "Anrichten",

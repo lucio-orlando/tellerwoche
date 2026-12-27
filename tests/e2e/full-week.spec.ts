@@ -518,7 +518,7 @@ test("a household lives through a whole week", async ({ browser, week }) => {
     await press(beat, t.week.cooked);
     await expect(beat.getByRole("status").getByText(t.cooking.isCooked)).toBeVisible();
     await lookAtIt(beat);
-    await beat.getByRole("link", { name: t.cooking.toWeek }).click();
+    await beat.getByRole("link", { name: t.cooking.done }).click();
     await open(beat, "Montag");
     await expect(meal(beat, "Montag", STIR_FRY)).toContainText(t.week.cooked);
     await expectStock(anna, { Reis: "820 g", Pouletbrust: "50 g", Karotte: "20 g", Teigwaren: "500 g", Pelati: "800 g" });
