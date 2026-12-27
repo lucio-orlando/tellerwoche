@@ -13,7 +13,7 @@ const SALT: MeasuredLine = {
 /** One food with these values in 100 g, for one person. */
 const only = (values: Partial<{ kcal: number; protein: number; fibre: number | null; saturatedFat: number | null; grams: number }>) => {
   const { kcal = 100, protein = 0, fibre = 0, saturatedFat = 0, grams = 100 } = values;
-  return measuresOf([{ status: "ok", grams, per100g: { kcal, protein, fat: 0, carbs: 0 }, extras: { fibre, saturatedFat }, isProduce: true }], 1);
+  return measuresOf([{ status: "ok", grams, per100g: { kcal, protein, fat: saturatedFat ?? 0, carbs: 0 }, extras: { fibre, saturatedFat }, isProduce: true }], 1);
 };
 const strong = (measures: ReturnType<typeof measuresOf>) => CATEGORIES.filter((category) => isStrength(category, measures[category]));
 
@@ -56,6 +56,26 @@ describe("measuresOf", () => {
     expect(measuresOf([unweighed, SPINACH], 2).produce).toMatchObject({ value: 200 });
     expect(measuresOf([unknown, SPINACH], 2).produce).toEqual({ gap: "values", lines: 1 });
     expect(measuresOf([{ ...SPINACH, grams: null }], 2).produce).toEqual({ gap: "values", lines: 1 });
+  });
+
+  test("knows that without any fat, none of it is saturated", () => {
+    const own = { ...SPINACH, per100g: { kcal: 40, protein: 10, fat: 0, carbs: 0 }, extras: { fibre: null, saturatedFat: null } };
+    expect(measuresOf([own], 1).saturatedFat).toEqual({ value: 0, grams: 0 });
+    expect(measuresOf([own], 1).fibre).toEqual({ gap: "values", lines: 1 });
+  });
+
+  test("counts the fibre of a food that has nothing else", () => {
+    const husks = { ...SALT, grams: 10, extras: { fibre: 80, saturatedFat: null } };
+    expect(measuresOf([SPINACH, husks], 1).fibre).toMatchObject({ grams: 16 });
+    expect(measuresOf([SPINACH, { ...husks, grams: null }], 1).fibre).toEqual({ gap: "values", lines: 1 });
+  });
+
+  test("does not guess whether an own food is a vegetable", () => {
+    const own = { ...LENTILS, isProduce: null };
+    expect(measuresOf([own, SPINACH], 2).produce).toEqual({ gap: "values", lines: 1 });
+    expect(measuresOf([own, SPINACH], 2).protein).toMatchObject({ grams: 30 });
+    // Whatever it is, water and salt are none.
+    expect(measuresOf([{ ...SALT, isProduce: null }, SPINACH], 2).produce).toMatchObject({ value: 200 });
   });
 
   test("says what else is missing", () => {

@@ -13,8 +13,8 @@ export const NO_EXTRAS: Extras = { fibre: null, saturatedFat: null };
 export const CATEGORIES = ["protein", "fibre", "produce", "saturatedFat", "kcal"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-/** `isProduce`: vegetables and fruit, but neither juice nor anything dried, and no potatoes. */
-export type MeasuredLine = Line & { extras: Extras | null; isProduce: boolean };
+/** `isProduce`: vegetables and fruit, but neither juice nor anything dried, and no potatoes. Null if nobody has said so of an own food. */
+export type MeasuredLine = Line & { extras: Extras | null; isProduce: boolean | null };
 
 /**
  * `value` is what counts, as it is shown: percent of the energy for protein and saturated fat, grams per 100 kcal for fibre,
@@ -78,22 +78,23 @@ export function measuresOf(lines: MeasuredLine[], servings: number | null): Meas
     protein: perEnergy(sum((line) => amountOf(line, line.per100g?.protein)), share(ENERGY.protein)),
     fibre: perEnergy(sum((line) => amountOf(line, line.extras?.fibre)), (grams, energy) => Math.round((1000 * grams) / energy) / 10),
     produce: typeof produce === "number" ? { value: Math.round(produce), grams: produce } : produce,
-    saturatedFat: perEnergy(sum((line) => amountOf(line, line.extras?.saturatedFat)), share(ENERGY.saturatedFat)),
+    // Without any fat, none of it is saturated.
+    saturatedFat: perEnergy(sum((line) => amountOf(line, line.per100g?.fat === 0 ? 0 : line.extras?.saturatedFat)), share(ENERGY.saturatedFat)),
     kcal: typeof kcal !== "number" ? kcal : kcal > 0 ? { value: Math.round(kcal), grams: null } : { gap: "energy" },
   };
 }
 
 /** Of salt and the like, nobody has to know the weight. */
 function amountOf({ grams, per100g }: MeasuredLine, inHundred: number | null | undefined): number | null {
-  if (per100g !== null && hasNoValues(per100g)) return 0;
+  if (per100g !== null && hasNoValues(per100g) && !inHundred) return 0;
   if (grams === null || !isAmount(grams) || inHundred === null || inHundred === undefined) return null;
   return (grams * inHundred) / 100;
 }
 
 /** A food that is none of them has none of them, also without a weight. */
 function produceIn({ grams, per100g, isProduce }: MeasuredLine): number | null {
-  if (per100g !== null && !isProduce) return 0;
-  return per100g === null || grams === null || !isAmount(grams) ? null : grams;
+  if (per100g !== null && (isProduce === false || hasNoValues(per100g))) return 0;
+  return per100g === null || isProduce === null || grams === null || !isAmount(grams) ? null : grams;
 }
 
 export type Ranked<T> = { item: T; value: number; grams: number | null; place: number };
