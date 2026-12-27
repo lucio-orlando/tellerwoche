@@ -215,3 +215,15 @@ test("on a phone, nothing that has the focus lies behind the button that saves",
   }
   await page.context().close();
 });
+
+test("a page that is not there says so within the app, without a second page around it", async ({ browser }) => {
+  for (const width of [390, 1280]) {
+    const page = await arrive(browser, { width, height: 700 });
+    await page.goto("/einstellungen/personen/nobody");
+    await expect(page.getByRole("heading", { name: t.notFound.title })).toBeVisible();
+    await expect(page.locator("main")).toHaveCount(1);
+    await expect(page.getByRole("link", { name: t.settings.title })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight), `${width}`).toBeLessThanOrEqual(700);
+    await page.context().close();
+  }
+});
