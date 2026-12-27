@@ -58,22 +58,23 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
   };
   const canMove = (by: 1 | -1) => current !== undefined && sections[place + by] !== undefined;
   return (
-    <div ref={body} className="grid max-w-2xl gap-4">
+    <div ref={body} data-page-form="" className="grid grow grid-rows-[1fr_auto] gap-4">
       <fieldset>
         <legend className="mb-3 text-pretty text-muted">{t.shopSections.choose}</legend>
         <ol ref={list} className={listClass}>
           {sections.map((one, index) => (
-            <li key={one.section} className="scroll-mt-4 scroll-mb-64 wide:scroll-mb-40">
-              <label className="flex min-h-12 cursor-pointer items-center gap-4 px-4 py-2 -outline-offset-4 outline-ink hover:bg-quiet has-checked:bg-quiet has-focus-visible:outline-3 wide:px-5">
+            <li key={one.section} className="scroll-mt-4 scroll-mb-64 has-checked:before:hidden wide:scroll-mb-40">
+              {/* In ink, like everything that is chosen. Forced colours take the surface away, and the thick ring stays. */}
+              <label className="group flex min-h-12 cursor-pointer items-center gap-4 px-4 py-2 -outline-offset-4 outline-ink not-has-checked:hover:bg-quiet has-checked:bg-ink has-checked:text-ground has-focus-visible:outline-3 has-checked:outline-ground wide:px-5 wide:has-checked:rounded-day">
                 <input
                   type="radio"
                   name="section"
                   checked={one.section === chosen}
                   onChange={() => setChosen(one.section)}
-                  className="size-5 shrink-0 accent-ink outline-none"
+                  className="size-5 shrink-0 appearance-none rounded-full border-2 border-outline outline-none checked:border-6 checked:border-ground"
                 />
                 <span className="min-w-0 grow text-row font-semibold hyphens-auto">{nameOf(one)}</span>
-                <span className="text-muted tabular-nums">{index + 1}</span>
+                <span className="text-muted tabular-nums group-has-checked:text-ground">{index + 1}</span>
               </label>
             </li>
           ))}
@@ -82,14 +83,14 @@ export function SectionsForm({ stored }: { stored: ShopSection[] }) {
       {/* In reach of the thumb, above the navigation and the notes. Where less than 34 rem are left, it would hide the list:
           then the distance is so far below zero that it stays at its place behind it. The distance is that of the end of the
           page, so that the bar only ever grows upwards, and no button moves under the finger. Nothing of the list shows below it. */}
-      <div className="sticky -mx-4 wide:-mx-5 bottom-[min(4.5rem+env(safe-area-inset-bottom)+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)] -mb-4 bg-ground pb-4 after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-ground wide:bottom-[min(1.5rem+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)]">
+      <div className="sticky -mx-4 bottom-[min(4rem+env(safe-area-inset-bottom)+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)] bg-ground after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-ground wide:-mx-5 wide:-mb-4 wide:pb-4 wide:bottom-[min(1.5rem+var(--notes,0px),(100dvh-34rem-var(--notes,0px))*99)]">
         <div className="grid gap-3 px-4 py-3 wide:px-5">
           {/* At its place behind the list, the bar grows downwards, so there this keeps its height. */}
           <p role="status" className="min-h-5 text-center text-sm text-muted [@media(min-height:34rem)]:min-h-0 [@media(min-height:34rem)]:empty:absolute">
             {isUnsaved ? t.shopSections.unsaved : answer.success && t.success[answer.success]}
           </p>
           {answer.error && <AnswerMessage state={answer} />}
-          <div role="group" aria-label={current && nameOf(current)} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-2">
+          <div role="group" aria-label={current && nameOf(current)} className="flex flex-wrap gap-2 *:max-w-full *:grow *:basis-22">
             <Tool icon={ArrowUp} label={t.shopSections.up} onPress={canMove(-1) ? () => move(-1) : undefined} />
             <Tool icon={ArrowDown} label={t.shopSections.down} onPress={canMove(1) ? () => move(1) : undefined} />
             <Tool icon={PencilLine} label={t.shopSections.rename} onPress={current && (() => setIsRenaming(true))} />
