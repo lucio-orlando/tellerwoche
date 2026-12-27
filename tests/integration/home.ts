@@ -19,10 +19,12 @@ import { confirmFoodName, createFood, savePortion, updateFoodPrefs } from "@/ser
 import { saveImage } from "@/server/import/images";
 import { hashPassword } from "@/server/password";
 import { saveMeal } from "@/server/plan";
+import { setRecipeLanguage, translateRecipe } from "@/server/recipe-translations";
 import { createRecipe } from "@/server/recipes";
 import { saveSections } from "@/server/sections";
 import { recordChange } from "@/server/stock";
 import { setWeight } from "@/server/weights";
+import { fakeAi } from "../fake-ai";
 import { picture } from "../pictures";
 import { from, PASSWORD, signIn, startDatabase, tokenOf } from "./auth-helpers";
 import { Browser } from "./browser";
@@ -97,6 +99,8 @@ export async function newHome(word: string, { rice, riceGrams, goals, weights }:
       line(COMMON.line, { foodId: lentils, status: "to_taste" }),
     ],
   );
+  await setRecipeLanguage(ctx, { language: "es", isOn: true });
+  await translateRecipe(ctx, recipe, fakeAi());
   // Everything for it is there, so it can be suggested.
   await createRecipe(ctx, { title: `Suppe ${word}`, servings: 1, steps: [], servingsText: null, sourceUrl: null, imageId: null }, [grams(50, lentils)]);
   await db.update(recipeIngredient).set({ editedAt: new Date() }).where(and(eq(recipeIngredient.recipeId, recipe), eq(recipeIngredient.originalLine, COMMON.line)));

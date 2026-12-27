@@ -1,4 +1,5 @@
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { fakeAi } from "../fake-ai";
 import { picture } from "../pictures";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { db, type Transaction } from "@/db/client";
@@ -47,6 +48,7 @@ import * as quickCheck from "@/server/quick-check";
 import { nextDays } from "@/server/recipe-days";
 import { recall, rememberFood } from "@/server/recipe-memory";
 import * as ranking from "@/server/ranking";
+import * as translations from "@/server/recipe-translations";
 import * as recipes from "@/server/recipes";
 import * as sections from "@/server/sections";
 import { listSecurityEvents } from "@/server/security-events";
@@ -56,6 +58,7 @@ import * as stock from "@/server/stock";
 import * as suggestions from "@/server/suggestions";
 import * as takingOver from "@/server/take-over";
 import { loadThumbnail } from "@/server/thumbnails";
+import * as translating from "@/server/translation-queue";
 import * as twoFactor from "@/server/two-factor";
 import * as weights from "@/server/weights";
 import { codeFor, NEW_PASSWORD, PASSWORD, SETUP_TOKEN, tokenOf } from "./auth-helpers";
@@ -188,6 +191,7 @@ const RECIPES: Call[] = [
   call(recipes.removeIngredient, "their line", (f) => f(own.anna, foreign.recipe, { id: foreign.ingredient.id, version: 1 })),
   call(recipes.removeIngredient, "their line, own recipe", (f) => f(own.anna, own.recipe, { id: foreign.ingredient.id, version: 1 })),
   call(recipes.findUntouchedLines, "their recipe", (f) => f(own.anna, foreign.recipe)),
+  call(translations.translateRecipe, "their recipe", (f) => f(own.anna, foreign.recipe, fakeAi()), nothing),
   call(imports.writeRecipe, "the ID of their recipe", (f) => f(own.anna, { ...recipeText, ingredientLines: [], newId: foreign.recipe })),
   call(imports.importFromText, "the ID of their recipe", (f) => f(own.anna, "Suppe\nZutaten\n200 g Linsen", { newId: foreign.recipe })),
   call(imports.importFromUrl, "the ID of their recipe", (f) => f(own.anna, "https://kueche.example/", { newId: foreign.recipe })),
@@ -430,6 +434,9 @@ const READINGS: Reading[] = [
   reading(recipes.listRecipes, (f, me) => f(me)),
   reading(nextDays, (f, me, home) => f(me, [home.recipe], today)),
   reading(recipes.findUntouchedLines, (f, me, home) => f(me, home.recipe)),
+  reading(translations.getRecipeLanguages, (f, me) => f(me), aboutNobody),
+  reading(translations.getMissingTranslations, (f, me) => f(me)),
+  reading(translating.getCatchUp, (f, me) => f(me), aboutNobody),
   reading(foods.searchFoods, (f, me) => f(me, "linsen")),
   reading(foods.matchFood, (f, me, home) => f(me, `Linsen ${home.word}`)),
   reading(foods.findConfirmedNames, (f, me, home) => f(me, [`Hülsenfrucht ${home.word}`])),
@@ -520,6 +527,15 @@ const CHANGES: Call[] = [
   call(imports.writeRecipe, "", (f) => f(own.anna, { ...recipeText, ingredientLines: ["200 g Linsen"] }), anything),
   call(imports.importFromText, "", (f) => f(own.anna, "Suppe\nZutaten\n200 g Linsen\n1 Prise Salz"), anything),
   call(imports.importFromUrl, "", (f) => f(own.anna, "http://127.0.0.1/"), { failed: "unsafe_url" }),
+  call(translations.setRecipeLanguage, "", (f) => f(own.anna, { language: "en", isOn: true }), nothing),
+  call(
+    translating.startCatchUp, "",
+    async (f) => {
+      await f(own.anna, fakeAi());
+      await vi.waitFor(() => expect(translating.getCatchUp(own.anna)?.isRunning).toBe(false), { timeout: 10_000 });
+    },
+    nothing,
+  ),
   call(reserve, "", (f) => f(own.anna, 1), anything),
   call(getAi, "", (f) => f(own.anna), null),
   call(saveLocale, "", (f) => f(own.anna, "es"), nothing),
@@ -572,12 +588,12 @@ const CHANGES: Call[] = [
 const EXCEPTIONS = {
   "calculates with what it is given": [
     "cookies challengeCookie", "cookies cookieName", "cookies deviceCookie", "cookies expiredCookie", "cookies isPutAway", "cookies laterCookie",
-    "cookies localeCookie", "cookies sessionCookies", "cookies themeCookie", "dishes isSameMeal", "foods ownTerms", "foods readNewFood", "import/images toWebp",
+    "cookies localeCookie", "cookies sessionCookies", "cookies themeCookie", "dishes isSameMeal", "foods nameFor", "foods ownTerms", "foods readNewFood", "import/images toWebp",
     "import/resolve-lines aiProblemOf", "locks assertListLocked",
     "meal-choices choiceOf", "person-rows columnsOf", "person-rows goalsOf", "person-rows inHousehold",
     "plan eatersOf", "planned-meals figuresOf", "planned-meals linesOf", "planned-meals linesOfRecipe", "planned-meals snapshotOf", "planned-meals viewOf",
     "rate-limit codeLimits", "rate-limit confirmationLimits", "rate-limit loginLimits", "rate-limit setupLimits", "rate-limit suspiciousCodes",
-    "recipes summaryOf", "second-factor openTotpSecret", "shopping endFrom",
+    "recipe-translations translationFor", "recipes inOriginal", "recipes summaryOf", "second-factor openTotpSecret", "shopping endFrom",
   ],
   "part of a change, for rows that its caller has found as own ones": [
     "access-tokens lockLinks", "access-tokens voidLinks", "dishes leftoversOf", "dishes planLeftover", "dishes takeBack",
@@ -588,7 +604,8 @@ const EXCEPTIONS = {
     "plan deleteLeftovers", "purchases bookPackage", "security-events recordEvent",
   ],
   "leaves it to its callers to check the IDs, see the last test": ["recipes createRecipe"],
-  "reads what this device has chosen, and nothing of a household": ["theme getTheme"],
+  "leaves everything to `translateRecipe`, but later": ["translation-queue translateSoon"],
+  "reads what this device has chosen, and nothing of a household": ["language languageOfRequest", "theme getTheme"],
   "knows only the texts of the app": ["i18n forBrowser"],
   "knows only the shared foods": ["cooked-foods findCookedForms", "cooked-foods isCookedFood"],
   "says who is asking, see isolation-network.test.ts": ["ctx currentLogin", "ctx currentMember", "ctx entrance", "ctx loginOfPage", "ctx memberOfPage", "ctx requireLogin", "ctx requireMember", "i18n getI18n"],
@@ -628,6 +645,10 @@ const FOR_ADMINISTRATORS: Call[] = [
   call(people.setGoalVisibility, "of Mia", (f) => f(own.beat, own.mia, true), ForbiddenError),
   call(sections.saveSections, "", (f) => f(own.beat, own.sections, own.sections), ForbiddenError),
   call(getAiUsage, "", (f) => f(own.beat), ForbiddenError),
+  call(translations.setRecipeLanguage, "", (f) => f(own.beat, { language: "de-CH", isOn: true }), ForbiddenError),
+  call(translations.getMissingTranslations, "", (f) => f(own.beat), ForbiddenError),
+  call(translating.startCatchUp, "", (f) => f(own.beat, fakeAi()), ForbiddenError),
+  call(translating.getCatchUp, "", async (f) => f(own.beat), ForbiddenError),
 ];
 
 type Personal = {
@@ -706,7 +727,7 @@ const FOR_MEMBERS = [
   "pantry checkAmount", "pantry checkState", "pantry getPantry", "pantry getPantryFood", "pantry searchPantry", "pantry undoChange",
   "people listEveryone", "people listPeople", "plan deleteMeal", "plan getWeek", "products changeProduct", "products getProducts",
   "products handleScan", "products linkProduct", "purchases scansNow", "purchases takeBackScan", "quick-check answerQuickCheck",
-  "quick-check getQuickCheck", "ranking placesOf", "ranking rankRecipes", "recipe-days nextDays", "recipes archiveRecipe", "recipes getRecipe", "recipes listRecipes", "recipes removeIngredient",
+  "quick-check getQuickCheck", "ranking placesOf", "ranking rankRecipes", "recipe-days nextDays", "recipe-translations getRecipeLanguages", "recipes archiveRecipe", "recipes getRecipe", "recipes listRecipes", "recipes removeIngredient",
   "recipes restoreRecipe", "recipes saveIngredient", "recipes saveRecipe", "sections getSections", "shopping changeRange",
   "shopping createList", "shopping getActiveList", "shopping getClosedLists", "shopping getList", "shopping getMealDays",
   "shopping-ops applyItemOp", "stock setTracking", "suggestions recipesByStock", "suggestions suggestFor",
@@ -952,7 +973,7 @@ test("their recipe and people that got into own meals by mistake are not taken o
 
 test("an earlier week says what there was, and not who ate how much of it", async () => {
   const week = await takingOver.getEarlierWeek(own.beat, { monday: addDays(mondayOf(tomorrow), 7), weeksAgo: 1 });
-  const known = ["beside", "date", "dishId", "id", "obstacle", "slot", "title", "version", "wasSkipped"];
+  const known = ["beside", "date", "dishId", "id", "obstacle", "slot", "title", "titleLang", "version", "wasSkipped"];
   expect(week!.meals.length).toBeGreaterThan(2);
   for (const meal of week!.meals) expect(Object.keys(meal).sort()).toEqual(known);
 });
