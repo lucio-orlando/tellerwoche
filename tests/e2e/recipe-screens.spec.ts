@@ -227,7 +227,7 @@ test("the review looks right from the first question to the end", async ({ brows
     await page.getByRole("option", { name: t.review.ownFood }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel(t.ownFood.name).fill("Zauberpulver");
-    for (const name of ["kcal", "protein", "fat", "carbs"] as const) await dialog.getByLabel(t.goals.fields[name]).fill("0");
+    for (const name of ["kcal", "protein", "fat", "carbs"] as const) await dialog.getByLabel(t.goals.fields[name], { exact: true }).fill("0");
     await dialog.getByRole("button", { name: t.ownFood.submit }).click();
     await expect(dialog.getByText(t.errors.zeroNutrients)).toBeVisible();
     await check("review-own-food");

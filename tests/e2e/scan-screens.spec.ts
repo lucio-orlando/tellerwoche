@@ -1,5 +1,6 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { messages } from "@/messages";
+import type { ScanAnswer } from "@/server/products";
 import { db } from "./db";
 import { everywhere } from "./everywhere";
 import { signIn } from "./household";
@@ -21,14 +22,16 @@ test.beforeEach(async () => {
   await db`truncate rate_limit`;
 });
 
+type WithoutCode<T> = T extends unknown ? Omit<T, "code"> : never;
+
 /** Known packages go to the server, and for every other state there is a code that brings it. */
 async function answerFor(page: Page) {
   const rice = { id: await foodNamed("Reis"), name: "Reis" };
-  const notReached = (reason: string, retryAfterSec: number) => ({ result: "not_reached", reason, retryAfterSec });
-  const answers: Record<string, object> = {
+  const notReached = (reason: "limit" | "service", retryAfterSec: number) => ({ result: "not_reached" as const, reason, retryAfterSec });
+  const answers: Record<string, WithoutCode<ScanAnswer>> = {
     [NEW!]: {
       result: "needs_food", name: "Bio Thai Hom Mali Jasminreis aus kontrolliertem Anbau", grams: 1000,
-      per100g: { kcal: 350, protein: 7.2, carbs: 78 }, suggestion: { ...rice, confidence: "fuzzy" },
+      per100g: { kcal: 350, protein: 7.2, carbs: 78 }, extras: { fibre: 1.4, saturatedFat: null }, suggestion: { ...rice, confidence: "fuzzy" },
     },
     [UNKNOWN!]: { result: "unknown" },
     [NO_SERVICE!]: notReached("service", 1),
@@ -113,9 +116,9 @@ test("every state looks right", async ({ browser }) => {
     await scan.sheet.getByRole("button", { name: texts.sheet.ownFood }).click();
     await check("sheet-own-food");
     await scan.sheet.getByRole("button", { name: t.actions.save }).click();
-    await expect(scan.sheet.getByLabel(t.goals.fields.fat)).toBeFocused();
+    await expect(scan.sheet.getByLabel(t.goals.fields.fat, { exact: true })).toBeFocused();
     await check("sheet-own-food-missing");
-    for (const nutrient of ["kcal", "protein", "fat", "carbs"] as const) await scan.sheet.getByLabel(t.goals.fields[nutrient]).fill("0");
+    for (const nutrient of ["kcal", "protein", "fat", "carbs"] as const) await scan.sheet.getByLabel(t.goals.fields[nutrient], { exact: true }).fill("0");
     await scan.sheet.getByRole("button", { name: t.actions.save }).click();
     await expect(scan.sheet.getByRole("alert")).toHaveText(texts.sheet.zeroNutrients);
     await check("sheet-zeros");
@@ -217,7 +220,7 @@ for (const view of VIEWS) {
     await look("sheet", "[role=dialog]");
     await scan.sheet.getByRole("button", { name: texts.sheet.ownFood }).click();
     await scan.sheet.getByRole("button", { name: t.actions.save }).click();
-    await expect(scan.sheet.getByLabel(t.goals.fields.fat)).toBeFocused();
+    await expect(scan.sheet.getByLabel(t.goals.fields.fat, { exact: true })).toBeFocused();
     await look("sheet-own-food", "[role=dialog]");
     await page.goto("/einstellungen/produkte", { waitUntil: "commit" });
     await expect(page.getByRole("button", { name: /^Broccoli/ })).toBeVisible();
