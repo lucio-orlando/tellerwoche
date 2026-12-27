@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { type ComponentProps, createContext, type ReactNode, use, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+import { type ComponentProps, createContext, type ReactNode, use, useEffect } from "react";
+import { useWayBack } from "@/client/use-way-back";
 import { lookAgainAction } from "./actions";
 
 type Leaving = { to: string; goBack: () => boolean };
@@ -10,26 +11,14 @@ const LeavingContext = createContext<Leaving>({ to: "/", goBack: () => false });
 
 /** `to` is where the links in it lead, if there is no way back to where somebody came from. */
 export function LeavingProvider({ to, children }: { to: string; children: ReactNode }) {
-  const router = useRouter();
-  const isFromInside = useFromInside();
-  const isLeaving = useRef(false);
+  const goBack = useWayBack();
   useFreshPageBehind();
-  const goBack = () => {
-    if (!isFromInside()) return false;
-    // A second tap would go back once more.
-    if (!isLeaving.current) router.back();
-    isLeaving.current = true;
-    return true;
-  };
   return <LeavingContext value={{ to, goBack }}>{children}</LeavingContext>;
 }
 
 type LeaveLinkProps = Pick<ComponentProps<typeof Link>, "className" | "children" | "onMouseDown" | "onClick"> & { label?: string };
 
-/**
- * Ends the cooking. It goes back rather than on, so that the next press of the back button does not lead to the
- * same page once more.
- */
+/** Ends the cooking. It leads back rather than on, see `useWayBack`. */
 export function LeaveLink({ label, ...link }: LeaveLinkProps) {
   const { to, goBack } = use(LeavingContext);
   return (
@@ -50,26 +39,4 @@ function useFreshPageBehind() {
     },
     [pathname],
   );
-}
-
-const never = () => () => {};
-
-/**
- * Whether the entry before this one in the history is a page of the app. The entry itself keeps the answer, for
- * when the page is loaded again.
- */
-function useFromInside(): () => boolean {
-  // Only a page that the browser has loaded itself starts with what the server drew.
-  const isLoaded = useSyncExternalStore(never, () => false, () => true);
-  const [isOpenedInside] = useState(!isLoaded);
-  const isFromInside = useRef(false);
-  useEffect(() => {
-    isFromInside.current = history.state?.isFromInside ?? isOpenedInside;
-  }, [isOpenedInside]);
-  // Every time, as the router drops the note when an action has loaded the page again.
-  useEffect(() => {
-    if (history.state?.isFromInside === isFromInside.current) return;
-    history.replaceState({ ...history.state, isFromInside: isFromInside.current }, "");
-  });
-  return () => isFromInside.current;
 }

@@ -10,7 +10,7 @@ export function useAddress(query: string, isSheetOpen: boolean) {
   const update = useEffectEvent(() => {
     // On the way to another page, the address is already that one.
     if (isSheetOpen || location.pathname !== pathname || location.search === query) return;
-    // What ./leave-link.tsx has noted stays.
+    // What `useWayBack` has noted stays.
     history.replaceState({ isFromInside: history.state?.isFromInside }, "", `${pathname}${query}`);
   });
   useEffect(() => update(), [query, isSheetOpen]);
