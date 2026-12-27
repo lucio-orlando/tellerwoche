@@ -163,7 +163,7 @@ function FoodStep({ opened, onClose, onSaved, onPress }: Omit<FoodSheetProps, "o
 
   return (
     <form onSubmit={submit} className="contents" noValidate>
-      <SheetHeader title={opened.name} lang="de">
+      <SheetHeader title={opened.name}>
         {food && (
           <p className="-mt-4 text-muted">{isUnsure ? t.stock.unconfirmed : (doubtText(food, i18n) ?? checkedText(food, i18n))}</p>
         )}

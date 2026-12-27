@@ -6,6 +6,7 @@ import { addDays, todayInZurich } from "@/domain/dates";
 import type { Slot } from "@/domain/meal";
 import { isOver } from "@/domain/planned";
 import { leftoverAvailable } from "@/domain/portions";
+import type { Titled } from "@/domain/translation";
 import type { MemberCtx } from "./ctx";
 import { idInput } from "./ids";
 import { dayWithin, type MealInput } from "./meal-input";
@@ -17,9 +18,8 @@ import { getRecipes, listRecipes, type RecipeSummary, summaryOf } from "./recipe
 // What the week offers to somebody who plans a meal. Nothing here changes anything.
 
 /** A recipe to plan, with what one serving has. Without servings it cannot be planned yet. */
-export type RecipeChoice = {
+export type RecipeChoice = Titled & {
   id: string;
-  title: string;
   imageId: string | null;
   servings: number | null;
   kcalPerServing: number | null;
@@ -40,8 +40,8 @@ export async function suggestRecipes(ctx: MemberCtx, search = ""): Promise<Recip
     .map(choiceOf);
 }
 
-export const choiceOf = ({ id, title, imageId, servings, perServing, uncertain }: Omit<RecipeSummary, "hasIngredients">): RecipeChoice => ({
-  id, title, imageId, servings, uncertain, kcalPerServing: perServing?.macros.kcal ?? null, missing: perServing?.missing ?? 0,
+export const choiceOf = ({ id, title, titleLang, imageId, servings, perServing, uncertain }: RecipeSummary): RecipeChoice => ({
+  id, title, titleLang, imageId, servings, uncertain, kcalPerServing: perServing?.macros.kcal ?? null, missing: perServing?.missing ?? 0,
 });
 
 /** To be added counts as much as to be planned once. Days to come count like today. */
@@ -98,11 +98,10 @@ export async function recipeToPlan(ctx: MemberCtx, id: string): Promise<RecipeTo
 }
 
 /** What is left over of a dish and not planned yet. Shares are basis points of the whole dish. */
-export type LeftoverChoice = {
+export type LeftoverChoice = Titled & {
   /** The dish. */
   mealId: string;
   date: string;
-  title: string;
   imageId: string | null;
   kcalPerServing: number | null;
   servingsToCook: number;
@@ -127,9 +126,9 @@ export async function leftoversToPlan(ctx: MemberCtx, date: string): Promise<Lef
       if (dish.type !== "recipe") return [];
       const available = leftoverAvailable(dish.leftoverShare, [dish.leftoverTaken]);
       if (available === 0) return [];
-      const { id: mealId, date, title, imageId, leftoverServing, servingsToCook, uncertain } = dish;
+      const { id: mealId, date, title, titleLang, imageId, leftoverServing, servingsToCook, uncertain } = dish;
       const shares = Object.fromEntries(dish.eaters.map(({ personId, share }) => [personId, share!]));
-      return [{ mealId, date, title, imageId, ...leftoverServing, servingsToCook, uncertain, shares, available }];
+      return [{ mealId, date, title, titleLang, imageId, ...leftoverServing, servingsToCook, uncertain, shares, available }];
     })
     .reverse();
 }

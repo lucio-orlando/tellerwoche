@@ -30,7 +30,7 @@ export function ForDay({ day, meals }: { day: string; meals: ListMeal[] }) {
   return (
     <p className="font-semibold hyphens-auto">
       <FilledText text={t.shopping.forDishes} name="dishes">
-        <span lang="de">{formatList([...dishes], locale)}</span>
+        {formatList([...dishes], locale)}
       </FilledText>
     </p>
   );

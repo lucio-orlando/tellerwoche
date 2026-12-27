@@ -110,7 +110,7 @@ export function FoodField({ label, initialQuery, food, onChange, onOwnFood, erro
             <Entry key={option.id} id={`${id}-${place}`} isActive={place === active} onChoose={() => choosePlace(place)}>
               <span className="block font-medium">{option.name}</span>
               {option.fullName && (
-                <span lang="de" className="block text-sm text-muted">
+                <span className="block text-sm text-muted">
                   {option.fullName}
                 </span>
               )}

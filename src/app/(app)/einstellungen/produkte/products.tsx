@@ -64,7 +64,7 @@ function ProductRow({ product, onOpen }: { product: ProductView; onOpen: () => v
   const i18n = useI18n();
   const text = (
     <>
-      <span lang="de">{product.food.name}</span>, {weightText(product, i18n)}
+      {product.food.name}, {weightText(product, i18n)}
     </>
   );
   return <ListRow title={product.name} text={text} onOpen={onOpen} />;

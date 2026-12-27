@@ -71,7 +71,7 @@ function Details({ row: current, meals, today, onClose }: ItemSheetProps & { row
 
   return (
     <form onSubmit={submit} noValidate className="contents">
-      <SheetHeader title={row.text} lang={row.origin === "plan" ? "de" : undefined}>
+      <SheetHeader title={row.text} lang={row.textLang}>
         {!isOpen && <p className="-mt-4 text-muted">{settledText(row, i18n)}</p>}
       </SheetHeader>
       <SheetBody>
@@ -84,10 +84,10 @@ function Details({ row: current, meals, today, onClose }: ItemSheetProps & { row
                 {shown === null && isOpen && <span className="font-normal">{plannedText(row, i18n)}</span>}
               </h3>
               <ul className="mt-1.5 grid gap-1.5">
-                {meals.map(({ id, title, date }) => (
+                {meals.map(({ id, title, titleLang, date }) => (
                   <li key={id} className="flex items-baseline gap-2.5">
                     <DayTag date={date} today={today} withDate />{" "}
-                    <span lang="de" className="min-w-0 hyphens-auto">
+                    <span lang={titleLang} className="min-w-0 hyphens-auto">
                       {title}
                     </span>
                   </li>

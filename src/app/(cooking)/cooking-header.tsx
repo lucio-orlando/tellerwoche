@@ -1,6 +1,7 @@
 "use client";
 
-import { Carrot, ChevronDown, X } from "lucide-react";
+import { Carrot, ChevronDown, Languages, X } from "lucide-react";
+import type { Titled } from "@/domain/translation";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import { dayName } from "../(app)/plan/week-data";
@@ -8,8 +9,9 @@ import { LeaveLink } from "./leave-link";
 import type { Place } from "./place";
 import { ProgressBar } from "./progress-bar";
 
-type CookingHeaderProps = {
-  title: string;
+type CookingHeaderProps = Titled & {
+  /** Undefined if the recipe is not translated. */
+  original?: { isShown: boolean; onToggle: () => void };
   steps: number;
   place: Place;
   /** That of the meal, where nothing else on the page says which day has this colour. */
@@ -24,7 +26,7 @@ type CookingHeaderProps = {
  * line, as the step needs the height. With large text on a small phone, every part has a line of its own, and the day fits
  * beside the way out. What is between them does not grow with the text, so that some of the step is seen as well.
  */
-export function CookingHeader({ title, steps, place, date, onSteps, onIngredients }: CookingHeaderProps) {
+export function CookingHeader({ title, titleLang, original, steps, place, date, onSteps, onIngredients }: CookingHeaderProps) {
   const i18n = useI18n();
   const { t, locale } = i18n;
   const isAtStep = place !== 0 && place !== "end";
@@ -38,9 +40,21 @@ export function CookingHeader({ title, steps, place, date, onSteps, onIngredient
           >
             <X className="size-6" aria-hidden="true" />
           </LeaveLink>
-          <h1 lang="de" className="min-w-0 grow text-base leading-[1.15] font-bold tracking-normal @max-[12rem]:order-1 @max-[12rem]:basis-full desk:text-[1.375rem]">
+          <h1 lang={titleLang} className="min-w-0 grow text-base leading-[1.15] font-bold tracking-normal @max-[12rem]:order-1 @max-[12rem]:basis-full desk:text-[1.375rem]">
             {title}
           </h1>
+          {original && (
+            <button
+              type="button"
+              aria-pressed={original.isShown}
+              aria-label={t.recipe.showOriginal}
+              title={t.recipe.showOriginal}
+              onClick={original.onToggle}
+              className="grid size-[min(3rem,20vw)] shrink-0 place-items-center rounded-full bg-quiet hover:bg-line aria-pressed:bg-ink aria-pressed:text-ground forced-colors:border-2"
+            >
+              <Languages className="size-5.5" aria-hidden="true" />
+            </button>
+          )}
           {onIngredients && (
             // Upright, the button is at the bottom. On a desk, the ingredients stand beside the step.
             <button

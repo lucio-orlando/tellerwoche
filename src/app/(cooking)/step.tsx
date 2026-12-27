@@ -1,5 +1,6 @@
 "use client";
 
+import type { Shown } from "@/domain/translation";
 import { useI18n } from "@/i18n/client";
 import { plural } from "@/i18n/format";
 import { Hint } from "./hint";
@@ -18,13 +19,13 @@ const SIZES = [
 
 type StepProps = { step: Dish["steps"][number]; isScaled: boolean; recipeServings: number | null };
 
-export function Step({ step: { text, hasAmounts }, isScaled, recipeServings }: StepProps) {
+export function Step({ step: { text, lang, hasAmounts }, isScaled, recipeServings }: StepProps) {
   const { t, locale } = useI18n();
   const { className } = SIZES.find(({ upTo }) => text.length <= upTo)!;
   return (
     <div className="grid animate-fade grid-cols-[minmax(0,1fr)] gap-3">
       {hasAmounts && isScaled && recipeServings !== null && <Hint>{plural(t.cooking.amountsInText, recipeServings, locale)}</Hint>}
-      <p lang="de" className={`font-bold tracking-[-0.012em] hyphens-auto @min-[14rem]:[hyphenate-limit-chars:10_4_4] ${className}`}>
+      <p lang={lang} className={`font-bold tracking-[-0.012em] hyphens-auto @min-[14rem]:[hyphenate-limit-chars:10_4_4] ${className}`}>
         {text}
       </p>
     </div>
@@ -33,18 +34,17 @@ export function Step({ step: { text, hasAmounts }, isScaled, recipeServings }: S
 
 type NeighbourProps = {
   label: string;
-  text: string;
-  /** The steps are as the recipe has them, and the end is not one of them. */
-  isStep: boolean;
+  /** The end is no step of the recipe. */
+  step: Shown;
   className: string;
 };
 
 /** The step before or after this one, in small, so that nobody has to turn the page to get ready for it. */
-export function Neighbour({ label, text, isStep, className }: NeighbourProps) {
+export function Neighbour({ label, step: { text, lang }, className }: NeighbourProps) {
   return (
     <p className={`text-[clamp(1.0625rem,2.8cqi,1.75rem)] leading-[1.35] text-muted desk:max-w-[56ch] desk:text-[clamp(1.0625rem,min(2.3cqi,2.8dvh),1.75rem)] ${className}`}>
       <span className="block text-base font-bold">{label}</span>
-      <span lang={isStep ? "de" : undefined} className="line-clamp-3 desk:line-clamp-2">{text}</span>
+      <span lang={lang} className="line-clamp-3 desk:line-clamp-2">{text}</span>
     </p>
   );
 }

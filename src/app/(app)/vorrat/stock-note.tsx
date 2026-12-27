@@ -35,7 +35,7 @@ export function StockNote() {
             <p key={text} className="flex items-start gap-2.5">
               <CircleAlert className="mt-0.5 size-5 shrink-0 @max-[15rem]:hidden" aria-hidden="true" />
               <span className="min-w-0 text-pretty">
-                <strong lang="de" className="font-semibold">
+                <strong className="font-semibold">
                   {group.map(({ food }) => food.name).join(", ")}
                 </strong>
                 : {text}

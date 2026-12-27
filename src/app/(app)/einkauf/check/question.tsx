@@ -59,7 +59,7 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)] gap-2 px-4 pt-3 pb-4 wide:px-5">
       <div className="flex flex-wrap items-baseline gap-x-2.5">
-        <h3 lang="de" className="text-row font-semibold">
+        <h3 className="text-row font-semibold">
           {name}
         </h3>
         {facts.map((fact) => (

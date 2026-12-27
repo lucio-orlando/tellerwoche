@@ -18,12 +18,12 @@ export function RecipePlates({ recipes, plan, i18n }: { recipes: RecipeSummary[]
 }
 
 function RecipePlate({ recipe, plan: { today, days }, i18n }: { recipe: RecipeSummary; plan: Plan; i18n: I18n }) {
-  const { id, title, imageId } = recipe;
+  const { id, title, titleLang, imageId } = recipe;
   const day = days.get(id);
   return (
     <li>
       <Link href={`/rezepte/${id}`} className="group grid justify-items-center gap-0.5 rounded-field text-center">
-        <span lang="de" className="font-semibold text-balance hyphens-auto group-hover:underline wide:text-row">{title}</span>
+        <span lang={titleLang} className="font-semibold text-balance hyphens-auto group-hover:underline wide:text-row">{title}</span>
         <Values recipe={recipe} i18n={i18n} />
         {/* First to the eye. Whoever listens hears the name first. */}
         <span className="relative order-first mb-1.5 w-full max-w-33 wide:mb-2 wide:max-w-54">

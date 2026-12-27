@@ -4,7 +4,7 @@ import { db, type Reader, type Transaction } from "@/db/client";
 import { food, foodPref } from "@/db/schema/foods";
 import { person } from "@/db/schema/people";
 import { plannedMeal } from "@/db/schema/plan";
-import { recipe } from "@/db/schema/recipes";
+import { recipe, recipeTranslation } from "@/db/schema/recipes";
 import { shoppingItem, shoppingList } from "@/db/schema/shopping";
 import { addDays, todayInZurich } from "@/domain/dates";
 import type { Section } from "@/domain/food";
@@ -14,8 +14,9 @@ import { isOver } from "@/domain/planned";
 import { amountToBuy } from "@/domain/shop-amount";
 import type { Item } from "@/domain/shopping-merge";
 import type { Stock } from "@/domain/stock";
+import { type Shown, shownIn, type Titled, titled } from "@/domain/translation";
 import type { Portion } from "@/domain/units";
-import type { Locale } from "@/i18n/locale";
+import type { Lang, Locale } from "@/i18n/locale";
 import type { MemberCtx } from "./ctx";
 import { describeError, NotFoundError } from "./errors";
 import { getFoods, nameFor } from "./foods";
@@ -23,6 +24,7 @@ import { idInput } from "./ids";
 import { changeList, findActiveList, type ListRow } from "./list-change";
 import { lockList } from "./locks";
 import { settlePastMeals } from "./meal-settling";
+import { translationFor } from "./recipe-translations";
 import { getSections } from "./sections";
 import { stocksForList } from "./stock";
 
@@ -38,6 +40,8 @@ export type ListItem = Omit<Item, "stockChangeId"> & {
    * lines with the same text, which no food could add up, and which were ticked together if they are settled.
    */
   row: string;
+  /** Of `text`, if it is in another language than the page. */
+  textLang?: Lang;
   /** What the units of the food weigh. Empty for an item without a food. */
   portions: Portion[];
   /**
@@ -55,7 +59,7 @@ export type ListItem = Omit<Item, "stockChangeId"> & {
 };
 
 /** A meal that needs an item, by its recipe or food. */
-export type ListMeal = { id: string; date: string; slot: Slot; title: string };
+export type ListMeal = Titled & { id: string; date: string; slot: Slot };
 
 export type ListView = {
   id: string;
@@ -181,6 +185,7 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, list: ListRow, rows: Item
   const mealsByFood = new Map(open.map(({ foodId, mealIds }) => [foodId!, meals.filter(({ id }) => mealIds.includes(id))]));
   const stocks = list.closedAt ? new Map<string, Stock>() : await stocksForList(reader, ctx, [...foods.values()], { madeAt: list.createdAt, meals: mealsByFood }, now);
   const order = (await getSections(ctx, reader)).map(({ section }) => section);
+  const shown = await linesFor(reader, ctx, rows.map(({ item }) => item));
   const settledFoods = new Set(rows.flatMap(({ item }) => (item.state === "needed" ? [] : item.foodId)));
   return rows
     .map(({ item, by }): ListItem => {
@@ -189,8 +194,7 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, list: ListRow, rows: Item
       const portions = food?.portions ?? [];
       return {
         id, foodId, section, state, origin, mealIds, portions,
-        // Whatever else stands there is what somebody has typed or a recipe says.
-        text: food && text === food.storedName ? food.name : text,
+        ...shownText(food && text === food.storedName ? { text: food.name } : shown(item)),
         grams: state === "needed" && grams !== null ? amountToBuy(grams, portions) : grams,
         plannedGrams: plannedGrams && amountToBuy(plannedGrams, portions),
         row: foodId === null && origin === "plan" ? JSON.stringify([text, section, state, by, settledAt]) : id,
@@ -201,6 +205,26 @@ async function itemsOf(reader: Reader, ctx: MemberCtx, list: ListRow, rows: Item
       };
     })
     .sort(inShopOrder(order, ctx.language));
+}
+
+type StoredItem = ItemRow["item"];
+const shownText = ({ text, lang }: Shown) => ({ text, ...(lang && { textLang: lang }) });
+
+/** For what is no food yet, the line of its recipe as the reader sees it. Anything else is what somebody has typed. */
+async function linesFor(reader: Reader, ctx: MemberCtx, items: StoredItem[]): Promise<(item: StoredItem) => Shown> {
+  const isLine = ({ foodId, origin }: StoredItem) => foodId === null && origin === "plan";
+  const mealIds = [...new Set(items.filter(isLine).flatMap(({ mealIds }) => mealIds))];
+  const recipes = mealIds.length === 0 ? [] : await reader
+    .select({ mealId: plannedMeal.id, title: recipe.title, steps: recipe.steps, texts: recipeTranslation.texts })
+    .from(plannedMeal)
+    .innerJoin(recipe, eq(recipe.id, plannedMeal.recipeId))
+    .leftJoin(recipeTranslation, translationFor(ctx))
+    .where(and(eq(plannedMeal.householdId, ctx.householdId), inArray(plannedMeal.id, mealIds)));
+  const showOf = new Map(recipes.map(({ mealId, texts, ...written }) => [mealId, shownIn({ ...written, lines: [] }, ctx.language, texts)]));
+  return (item) => {
+    const shown = isLine(item) ? item.mealIds.flatMap((id) => showOf.get(id)?.(item.text) ?? []) : [];
+    return shown.find(({ lang }) => !lang) ?? shown[0] ?? { text: item.text };
+  };
 }
 
 function atHomeOf(stock: Stock | undefined): ListItem["atHome"] {
@@ -236,14 +260,22 @@ async function readMeals(reader: Reader, ctx: MemberCtx, isWanted: SQL | undefin
       id: plannedMeal.id,
       date: plannedMeal.date,
       slot: plannedMeal.slot,
-      title: sql<string>`coalesce(${recipe.title}, ${nameFor(ctx)})`,
+      foodName: nameFor(ctx),
+      title: recipe.title,
+      steps: recipe.steps,
+      texts: recipeTranslation.texts,
     })
     .from(plannedMeal)
     .leftJoin(recipe, eq(recipe.id, plannedMeal.recipeId))
+    .leftJoin(recipeTranslation, translationFor(ctx))
     .leftJoin(food, eq(food.id, plannedMeal.foodId))
     .leftJoin(foodPref, and(eq(foodPref.foodId, food.id), eq(foodPref.householdId, ctx.householdId)))
     .where(and(eq(plannedMeal.householdId, ctx.householdId), isWanted));
-  return meals.sort(
+  const views = meals.map(({ id, date, slot, foodName, title, steps, texts }): ListMeal => {
+    const name = title === null ? { text: foodName } : shownIn({ title, steps: steps!, lines: [] }, ctx.language, texts)(title);
+    return { id, date, slot, ...titled(name) };
+  });
+  return views.sort(
     (a, b) => a.date.localeCompare(b.date) || SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || (a.id < b.id ? -1 : 1),
   );
 }

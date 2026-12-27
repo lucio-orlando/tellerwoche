@@ -122,7 +122,7 @@ async function lastChanges(tx: Transaction, ctx: MemberCtx, foodId: string, ledg
     const meal = meals.get(mealId ?? "");
     return {
       id, at: at.toISOString(), mode, grams, state, reason,
-      meal: meal ? { date: meal.date, slot: meal.slot, title: meal.title } : null,
+      meal: meal ? { date: meal.date, slot: meal.slot, title: meal.title, titleLang: meal.titleLang } : null,
       undo: undos.get(row)!,
     };
   });

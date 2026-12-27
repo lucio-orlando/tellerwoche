@@ -426,10 +426,22 @@ export const en: Messages = {
     costText:
       "This amount is for the whole household and starts again on {date}. Once it is used up, you import recipes without AI until then.",
     estimate: "If a request is cut off, the highest amount it could have cost is counted.",
+    translate: {
+      title: "Translate recipes",
+      text: "Choose the languages your household needs. AI then translates new and changed recipes by itself, and everyone sees them in their own language. The original is always kept.",
+      missing: { one: "{count} recipe isn’t translated yet.", other: "{count} recipes aren’t translated yet." },
+      cost: "This costs about {cost}.",
+      tooMuch: "This month’s budget isn’t enough for that. You can translate the rest later.",
+      start: { one: "Translate {count} recipe", other: "Translate {count} recipes" },
+      running: "{done} of {total} done. You can leave this page, it goes on without you.",
+      complete: "All recipes are translated.",
+      month: "The AI budget for this month is used up. You can translate the rest on {date} at the latest.",
+      failed: "AI didn’t respond for some recipes. Try again later.",
+    },
   },
   foodSource: {
     title: "Nutrition data",
-    text: "The food data comes from Switzerland, so names are in German. We shortened some of them. Spices, dried herbs and raising agents that are missing from this data count as 0 kcal.",
+    text: "The food data comes from Switzerland. We translated the names and shortened some of them. Spices, dried herbs and raising agents that are missing from this data count as 0 kcal.",
   },
   profile: {
     title: "Name and language",
@@ -1171,6 +1183,12 @@ export const en: Messages = {
     noSteps: "This recipe has no method.",
     noIngredients: "This recipe has no ingredients yet.",
     source: "Original recipe on {site}",
+    translated: "Translated by AI.",
+    isOriginal: "This is the original.",
+    showOriginal: "Show original",
+    showTranslation: "Show translation",
+    /** Where somebody changes the recipe. */
+    editsOriginal: "Here you change the original, not the translation.",
     review: { one: "Check {count} ingredient", other: "Check {count} ingredients" },
     editIngredients: "Edit ingredients",
     archive: "Archive",

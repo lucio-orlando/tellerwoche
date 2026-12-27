@@ -426,10 +426,22 @@ export const es: Messages = {
     costText:
       "El importe es para todo el hogar y vuelve a empezar el {date}. Si se agota, hasta entonces importas las recetas sin IA.",
     estimate: "Si una consulta se interrumpe, cuenta con lo máximo que puede haber costado.",
+    translate: {
+      title: "Traducir recetas",
+      text: "Elige los idiomas que necesitáis en casa. La IA traduce entonces por sí sola las recetas nuevas y las que cambiéis, y cada persona las ve en su idioma. El original se conserva siempre.",
+      missing: { one: "{count} receta está sin traducir.", other: "{count} recetas están sin traducir." },
+      cost: "Cuesta aproximadamente {cost}.",
+      tooMuch: "El presupuesto de este mes no alcanza para todo. Podrás traducir el resto más adelante.",
+      start: { one: "Traducir {count} receta", other: "Traducir {count} recetas" },
+      running: "{done} de {total} listas. Puedes salir de esta página, la traducción continúa.",
+      complete: "Todas las recetas están traducidas.",
+      month: "El presupuesto de la IA para este mes está agotado. Podrás traducir el resto el {date} como muy tarde.",
+      failed: "La IA no ha respondido con algunas recetas. Inténtalo más tarde.",
+    },
   },
   foodSource: {
     title: "Valores nutricionales",
-    text: "Los datos de los alimentos vienen de Suiza, por eso los nombres están en alemán. Hemos acortado algunos. Las especias, las hierbas secas y las levaduras químicas que faltan en estos datos cuentan como 0 kcal.",
+    text: "Los datos de los alimentos vienen de Suiza. Hemos traducido los nombres y acortado algunos. Las especias, las hierbas secas y las levaduras químicas que faltan en estos datos cuentan como 0 kcal.",
   },
   profile: {
     title: "Nombre e idioma",
@@ -1181,6 +1193,12 @@ export const es: Messages = {
     noSteps: "Esta receta no tiene preparación.",
     noIngredients: "Esta receta aún no tiene ingredientes.",
     source: "Receta original en {site}",
+    translated: "Traducida por la IA.",
+    isOriginal: "Este es el original.",
+    showOriginal: "Ver el original",
+    showTranslation: "Ver la traducción",
+    /** Where somebody changes the recipe. */
+    editsOriginal: "Aquí cambias el original, no la traducción.",
     review: { one: "Revisar {count} ingrediente", other: "Revisar {count} ingredientes" },
     editIngredients: "Editar ingredientes",
     archive: "Archivar",

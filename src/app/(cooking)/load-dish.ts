@@ -4,41 +4,44 @@ import { isSameAmount, readLine } from "@/domain/ingredient-line";
 import type { MealStatus } from "@/domain/meal";
 import { mentionsAmounts } from "@/domain/step-amounts";
 import { linesOfStep } from "@/domain/step-lines";
+import { type Shown, type Titled, titled } from "@/domain/translation";
 import { type PieceNames, pieceNames, saysMore } from "@/domain/wording";
 import type { I18n } from "@/i18n/client";
 import { fill, formatDate } from "@/i18n/format";
+import type { Lang } from "@/i18n/locale";
 import type { MemberCtx } from "@/server/ctx";
 import { NotFoundError } from "@/server/errors";
 import { idInput } from "@/server/ids";
 import { findMeal } from "@/server/meal-choices";
 import { listEveryone } from "@/server/people";
-import { getRecipe, type IngredientView } from "@/server/recipes";
+import { getRecipe, type IngredientView, inOriginal, type RecipeView } from "@/server/recipes";
 import { nameOf, whenText } from "../(app)/plan/texts";
 
 // What the browser gets for cooking: no values and no goals, only what everybody sees in the week.
 
-export type DishLine = WrittenLine & {
+export type DishLine = WrittenLine & Shown & {
   id: string;
-  text: string;
   food: string | null;
+  /** Of `food`, if it is in another language than the page. */
+  foodLang?: Lang;
   pieces: PieceNames;
   /** Whether the wording tells more than amount and food do. */
   saysMore: boolean;
 };
-export type DishStep = {
-  text: string;
+export type DishStep = Shown & {
   /** Whether the text names amounts, which nobody converts. */
   hasAmounts: boolean;
   /** The IDs of the ingredients that it names, as far as the app can tell. */
   needs: string[];
 };
-export type Dish = {
+export type Dish = Titled & {
   recipeId: string;
-  title: string;
   /** All amounts are for this many. Null if the recipe does not say. */
   servings: number | null;
   lines: DishLine[];
   steps: DishStep[];
+  /** The same as the recipe has it, if this is a translation. */
+  original?: Dish;
 };
 export type MealToCook = {
   id: string;
@@ -68,16 +71,31 @@ export async function loadDish(ctx: MemberCtx, recipeId: string): Promise<Dish |
   const id = idInput.safeParse(recipeId);
   if (!id.success) return null;
   try {
-    const { title, servings, ingredients, steps } = await getRecipe(ctx, id.data);
-    const lines = ingredients.map(lineOf);
-    return {
-      recipeId: id.data, title, servings, lines,
-      steps: steps.map((text) => ({ text, hasAmounts: mentionsAmounts(text), needs: [...linesOfStep(text, lines)] })),
-    };
+    const recipe = await getRecipe(ctx, id.data);
+    const dish = dishOf(recipe);
+    return recipe.shown.isTranslated ? { ...dish, original: dishOf(inOriginal(recipe, ctx.language)) } : dish;
   } catch (error) {
     if (error instanceof NotFoundError) return null;
     throw error;
   }
+}
+
+/** The app only reads the original: what a line or a step says must not depend on its translation. */
+function dishOf({ id, shown, servings, ingredients, steps }: RecipeView): Dish {
+  const lines = ingredients.map(lineOf);
+  // A food that nobody has confirmed is only called what the line calls it, so its other name means nothing.
+  const written = ingredients.map(({ id, originalLine: text, foodName, storedFoodName }, i) => ({
+    id, text, food: lines[i]!.food === foodName ? storedFoodName : null,
+  }));
+  return {
+    recipeId: id, ...titled(shown.title), servings, lines,
+    steps: steps.map((text, i) => {
+      const step = shown.steps[i]!;
+      // Two languages find more than one does.
+      const needs = new Set([...linesOfStep(text, written), ...linesOfStep(step.text, lines)]);
+      return { ...step, hasAmounts: mentionsAmounts(text), needs: [...needs] };
+    }),
+  };
 }
 
 /** Null if the household has no such meal, or one that nobody cooks, such as a note or a leftover. */
@@ -104,20 +122,22 @@ export async function loadMealToCook(ctx: MemberCtx, mealId: string, i18n: I18n)
   };
 }
 
-function lineOf({ id, originalLine: text, foodName, quantity, unit, grams, status, uncertain }: IngredientView): DishLine {
-  const read = readLine(text);
+function lineOf({ id, originalLine, shownLine, foodName, quantity, unit, grams, status, uncertain }: IngredientView): DishLine {
+  const read = readLine(originalLine);
+  const { text, lang } = shownLine;
   const written = { quantity: read.quantity, unit: read.unit };
   const isConfirmed = status === "ok" && !uncertain && quantity !== null;
   const hasAmount = read.hasAmount && !read.isNoFood;
   const base = (food: string | null) => ({
-    id, text, hasAmount, food, pieces: pieceNames(text, isConfirmed ? foodName : null), saysMore: food === null || saysMore(text, food),
+    id, ...shownLine, hasAmount, food, pieces: pieceNames(text, isConfirmed ? foodName : null), saysMore: food === null || saysMore(text, food),
   });
   if (isConfirmed) return { ...base(foodName), amount: { quantity, unit, grams }, isAsWritten: isSameAmount(written, { quantity, unit }) };
   // Often only the food is not certain. Then the amount counts all the same, with the food as the recipe calls it.
   // Further on in the line, it can be one of something else: "Saft von 1 Zitrone".
-  const isClear = hasAmount && startsWithAmount(text) && read.isClear && (!quantity || isSameAmount(written, { quantity, unit }));
+  const isClear = hasAmount && startsWithAmount(originalLine) && read.isClear && (!quantity || isSameAmount(written, { quantity, unit }));
   if (!isClear || !read.quantity) return { ...base(foodName), amount: null, isAsWritten: false };
-  return { ...base(read.name || foodName), amount: { quantity: read.quantity, unit: read.unit, grams: null }, isAsWritten: true };
+  const { name } = text === originalLine ? read : readLine(text);
+  return { ...base(name || foodName), ...(name && lang && { foodLang: lang }), amount: { quantity: read.quantity, unit: read.unit, grams: null }, isAsWritten: true };
 }
 
 const ABOUT = /^(?:ca|circa|etwa|about|approx|aprox)(?:\. ?| )/i;

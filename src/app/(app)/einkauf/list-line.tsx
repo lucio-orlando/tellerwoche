@@ -48,7 +48,7 @@ export function ListLine({ row, asPlaced, days, tags, isGone, isLeaving, isSettl
           <TickMark state={row.state} />
           <span className="min-w-0 grow">
             <span className={`block leading-6.5 ${isSettled ? "font-medium" : "text-row font-semibold @max-[15rem]:text-base"}`}>
-              <span lang={row.origin === "plan" ? "de" : undefined} className={`hyphens-auto ${isTicked ? "text-muted line-through decoration-2" : ""}`}>
+              <span lang={row.textLang} className={`hyphens-auto ${isTicked ? "text-muted line-through decoration-2" : ""}`}>
                 {row.text}
               </span>
               {/* Nobody needs it any more, and text on a day is never see-through. */}

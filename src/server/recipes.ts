@@ -2,13 +2,15 @@ import { isDeepStrictEqual } from "node:util";
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Reader, type Transaction } from "@/db/client";
-import { INGREDIENT_STATUSES, recipe, recipeIngredient } from "@/db/schema/recipes";
+import { INGREDIENT_STATUSES, recipe, recipeIngredient, recipeTranslation } from "@/db/schema/recipes";
 import { isSameAmount, MAX_AMOUNT, readLine } from "@/domain/ingredient-line";
 import { scale, sumLines, type Total } from "@/domain/nutrition";
 import { type MeasuredLine, type Measures, measuresOf } from "@/domain/strengths";
 import { tidyLines } from "@/domain/tidy-lines";
+import { type Dictionary, type Shown, shownIn, type Titled, titled } from "@/domain/translation";
 import { GRAMS, isUnusualWeight, type Portion, type Quantity, toGrams, type Unit, UNITS } from "@/domain/units";
 import { weighWritten } from "@/domain/written-weight";
+import type { Locale } from "@/i18n/locale";
 import { changeContents } from "./change-contents";
 import type { MemberCtx } from "./ctx";
 import { ConflictError, NotFoundError, UnusualWeightError } from "./errors";
@@ -17,6 +19,7 @@ import { idInput } from "./ids";
 import { INGREDIENTS, MAX_TITLE, STEPS } from "./import/json-ld";
 import { oneLine, searchText, versioned } from "./input";
 import { rememberFood } from "./recipe-memory";
+import { translationFor } from "./recipe-translations";
 
 export type IngredientStatus = (typeof INGREDIENT_STATUSES)[number];
 
@@ -25,11 +28,16 @@ export type IngredientView = {
   id: string;
   /** Counts the changes of this line. Send it back with a change. */
   version: number;
+  /** The app reads this one, and people change it. */
   originalLine: string;
+  /** What to show of it, which can be a translation. */
+  shownLine: Shown;
   quantity: Quantity;
   unit: Unit | null;
   foodId: string | null;
   foodName: string | null;
+  /** What the household calls it, in whatever language the reader sees. A recipe is most likely to use these words. */
+  storedFoodName: string | null;
   /** Calculated from the amount and the weights of the food, so it can be null for a line that is fine. */
   grams: number | null;
   note: string | null;
@@ -48,7 +56,10 @@ export type IngredientView = {
 export type RecipeView = {
   id: string;
   version: number;
+  /** As the recipe has it, like `steps`. Whoever only reads it gets `shown`. */
   title: string;
+  /** Title and steps for the reader, and whether anything of the recipe is translated for them. */
+  shown: { title: Shown; steps: Shown[]; isTranslated: boolean };
   /** All amounts are for this many. Null until somebody enters them, and then it cannot be planned. */
   servings: number | null;
   servingsText: string | null;
@@ -66,7 +77,7 @@ export type RecipeView = {
   uncertain: number;
 };
 
-export type RecipeSummary = Pick<RecipeView, "id" | "title" | "imageId" | "servings" | "perServing" | "uncertain"> & {
+export type RecipeSummary = Titled & Pick<RecipeView, "id" | "imageId" | "servings" | "perServing" | "uncertain"> & {
   /** Without any, the nutrition of 0 says nothing. */
   hasIngredients: boolean;
 };
@@ -127,7 +138,7 @@ export async function getRecipes(ctx: MemberCtx, ids: string[], reader?: Reader)
   return new Map((await loadRecipes(ctx, inArray(recipe.id, ids), reader)).map((view) => [view.id, view]));
 }
 
-/** The recipes on offer, newest first. Every word of the search has to be in the title. */
+/** The recipes on offer, newest first. Every word of the search has to be in the title, or in what the reader sees of it. */
 export async function listRecipes(ctx: MemberCtx, search = ""): Promise<RecipeSummary[]> {
   return (await findRecipes(ctx, search)).map(summaryOf);
 }
@@ -135,13 +146,33 @@ export async function listRecipes(ctx: MemberCtx, search = ""): Promise<RecipeSu
 /** The same with their ingredients. */
 export async function findRecipes(ctx: MemberCtx, search = "", reader?: Reader): Promise<RecipeView[]> {
   const words = searchText.parse(search.slice(0, MAX_TITLE)).toLowerCase().split(/\s+/).filter(Boolean);
-  const isFound = words.map((word) => sql`strpos(lower(${recipe.title}), ${word}) > 0`);
+  const titles = sql`lower(concat_ws(' ', ${recipe.title}, ${recipeTranslation.texts} ->> ${recipe.title}))`;
+  const isFound = words.map((word) => sql`strpos(${titles}, ${word}) > 0`);
   return loadRecipes(ctx, and(isNull(recipe.archivedAt), ...isFound), reader);
 }
 
-export const summaryOf = ({ id, title, imageId, servings, perServing, uncertain, ingredients }: RecipeView): RecipeSummary => ({
-  id, title, imageId, servings, perServing, uncertain, hasIngredients: ingredients.length > 0,
+export const summaryOf = ({ id, shown, imageId, servings, perServing, uncertain, ingredients }: RecipeView): RecipeSummary => ({
+  id, ...titled(shown.title), imageId, servings, perServing, uncertain, hasIngredients: ingredients.length > 0,
 });
+
+/** The recipe without its translation. */
+export const inOriginal = (view: RecipeView, language: Locale): RecipeView => ({ ...view, ...shownFor(view, language, null) });
+
+type Written<Line> = Pick<RecipeView, "title" | "steps"> & { ingredients: Line[] };
+
+/** What is shown to whoever reads `language`, with the `texts` that there are in it. */
+function shownFor<Line extends { originalLine: string }>(
+  { title, steps, ingredients }: Written<Line>,
+  language: Locale,
+  texts: Dictionary | null,
+): Pick<RecipeView, "shown"> & { ingredients: (Line & { shownLine: Shown })[] } {
+  const originals = [title, ...steps, ...ingredients.map(({ originalLine }) => originalLine)];
+  const show = shownIn({ title, steps, lines: originals.slice(1 + steps.length) }, language, texts);
+  return {
+    shown: { title: show(title), steps: steps.map(show), isTranslated: originals.some((text) => show(text).text !== text) },
+    ingredients: ingredients.map((line) => ({ ...line, shownLine: show(line.originalLine) })),
+  };
+}
 
 /**
  * Writes a new recipe without ingredients, or changes everything but the ingredients of one. If it is stored
@@ -365,8 +396,9 @@ const columnsOf = <T extends { quantity: Quantity }>({ quantity, ...line }: T) =
 /** Everything is calculated from what is stored now, so new weights and foods count at once. */
 async function loadRecipes(ctx: MemberCtx, where: SQL | undefined, reader: Reader = db): Promise<RecipeView[]> {
   const recipes = await reader
-    .select()
+    .select({ recipe, texts: recipeTranslation.texts })
     .from(recipe)
+    .leftJoin(recipeTranslation, translationFor(ctx))
     .where(and(eq(recipe.householdId, ctx.householdId), where))
     .orderBy(desc(recipe.createdAt), recipe.id);
   if (recipes.length === 0) return [];
@@ -374,20 +406,20 @@ async function loadRecipes(ctx: MemberCtx, where: SQL | undefined, reader: Reade
     .select()
     .from(recipeIngredient)
     .where(
-      and(eq(recipeIngredient.householdId, ctx.householdId), inArray(recipeIngredient.recipeId, recipes.map(({ id }) => id))),
+      and(eq(recipeIngredient.householdId, ctx.householdId), inArray(recipeIngredient.recipeId, recipes.map(({ recipe }) => recipe.id))),
     )
     .orderBy(asc(recipeIngredient.position), asc(recipeIngredient.id));
   const foods = await getFoods(ctx, [...new Set(rows.flatMap(({ foodId }) => foodId ?? []))], reader);
   const rowsOf = Map.groupBy(rows, ({ recipeId }) => recipeId);
-  return recipes.map(({ householdId: _own, archivedAt, createdAt: _date, ...fields }) => {
+  return recipes.map(({ recipe: { householdId: _own, archivedAt, createdAt: _date, ...fields }, texts }) => {
     const lines = (rowsOf.get(fields.id) ?? []).map((row) => ({ row, food: foods.get(row.foodId ?? "") }));
     const nutrition = lines.map(({ row, food }) => nutritionOf(row, food));
     const total = sumLines(nutrition);
     const ingredients = lines.map(({ row, food }) => viewOf(row, food));
     return {
       ...fields,
+      ...shownFor({ ...fields, ingredients }, ctx.language, texts),
       isArchived: archivedAt !== null,
-      ingredients,
       total,
       perServing: fields.servings ? scale(total, 1 / fields.servings) : null,
       measures: measuresOf(nutrition, fields.servings),
@@ -396,12 +428,13 @@ async function loadRecipes(ctx: MemberCtx, where: SQL | undefined, reader: Reade
   });
 }
 
-function viewOf(row: LineRow, food: WeighedFood | undefined): IngredientView {
+function viewOf(row: LineRow, food: WeighedFood | undefined): Omit<IngredientView, "shownLine"> {
   const { id, version, originalLine, unit, foodId, note, status, uncertain } = row;
   const line = nutritionOf(row, food);
   return {
     id, version, originalLine, quantity: quantityOf(row), unit, foodId, note, status, uncertain,
     foodName: food?.name ?? null,
+    storedFoodName: food?.storedName ?? null,
     grams: line.grams,
     isMissing: sumLines([line]).missing > 0,
     includesLiquid: uncertain && food !== undefined && isWithoutLiquid(row, food),

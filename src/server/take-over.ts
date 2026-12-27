@@ -7,6 +7,7 @@ import { divideLeftover, type Split } from "@/domain/dividing";
 import { PLANNED_DAYS } from "@/domain/meal";
 import { leftoverAvailable } from "@/domain/portions";
 import { chosenOf, type EarlierMeal, MAX_TAKEN, type Offer, offersOf, sharesAmong, splitAmong } from "@/domain/taking-over";
+import type { Titled } from "@/domain/translation";
 import type { MemberCtx } from "./ctx";
 import { leftoversOf } from "./dishes";
 import { ConflictError } from "./errors";
@@ -41,7 +42,7 @@ const takeOverInput = z.object({ ...weekInput, meals: takenMeals });
  */
 export type TakeOverInput = z.input<typeof takeOverInput>;
 
-export type OfferedMeal = Offer & { title: string; version: number };
+export type OfferedMeal = Offer & Titled & { version: number };
 export type EarlierWeek = {
   weeksAgo: number;
   /** All weeks from which there is something to take, the last one first. */
@@ -61,7 +62,10 @@ export async function getEarlierWeek(ctx: MemberCtx, input: { monday: string; we
   return {
     weeksAgo,
     weeks,
-    meals: meals.map((meal, i) => ({ ...offers[i]!, title: viewOf(meal).title, version: meal.row.version })),
+    meals: meals.map((meal, i) => {
+      const { title, titleLang } = viewOf(meal);
+      return { ...offers[i]!, title, titleLang, version: meal.row.version };
+    }),
   };
 }
 

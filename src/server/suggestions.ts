@@ -76,7 +76,7 @@ export async function suggestFor(ctx: MemberCtx, occasion: Occasion, now = new D
     const suggested = suggest(candidates, date).map(({ id, reasons }) => ({ recipe: byId.get(id)!, reasons }));
     const shorten = shortenerFor(suggested.map(({ recipe }) => recipe), kitchen);
     return suggested.map(({ recipe, reasons }) => ({
-      recipe: choiceOf(recipe),
+      recipe: choiceOf(summaryOf(recipe)),
       reasons: reasons.map((reason) => (reason.kind === "atHome" ? { ...reason, atHome: shorten(reason.atHome) } : reason)),
     }));
   });

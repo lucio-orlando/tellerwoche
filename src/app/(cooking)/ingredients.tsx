@@ -7,6 +7,7 @@ import { amountText, isSingular, writeAmount } from "@/i18n/amount";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill, formatNumber, plural } from "@/i18n/format";
 import { checkboxClass } from "@/ui/checkbox";
+import { FilledText } from "@/ui/filled-text";
 import { gramsText } from "../(app)/rezepte/line-text";
 import type { Dish, DishLine } from "./load-dish";
 
@@ -108,13 +109,17 @@ function LineText({ line, factor, look }: { line: DishLine; factor: number; look
   const written = amount ? partsOf(line, amount, i18n) : times === null ? splitAmount(line.text) : { amount: null, food: line.text };
   return (
     <span className="flex min-w-0 grow flex-wrap gap-x-3 group-has-checked:text-muted group-has-checked:line-through @max-[15rem]:hyphens-auto">
-      <strong lang={amount ? undefined : "de"} className={`font-bold tabular-nums ${size} ${room}`}>{written.amount}</strong>{" "}
+      <strong lang={amount ? undefined : line.lang} className={`font-bold tabular-nums ${size} ${room}`}>{written.amount}</strong>{" "}
       <span className="min-w-0 grow basis-28">
-        <span lang="de" className={`block ${size}`}>{written.food}</span>
+        <span lang={amount ? line.foodLang : line.lang} className={`block ${size}`}>{written.food}</span>
         {times !== null && (
           <span className="block text-base font-semibold">{fill(t.cooking.times, { times: formatNumber(times, locale, { maximumFractionDigits: 2 }) })}</span>
         )}
-        {amount && (line.saysMore || !line.isAsWritten) && <span className="block text-sm font-normal text-muted">{fill(t.cooking.inRecipe, { line: line.text })}</span>}
+        {amount && (line.saysMore || !line.isAsWritten) && (
+          <span className="block text-sm font-normal text-muted">
+            <FilledText text={t.cooking.inRecipe} name="line"><span lang={line.lang}>{line.text}</span></FilledText>
+          </span>
+        )}
       </span>
     </span>
   );

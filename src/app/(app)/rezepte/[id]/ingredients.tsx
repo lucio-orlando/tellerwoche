@@ -11,11 +11,11 @@ import { isOpen, lineText } from "../line-text";
 
 const HEADING = "recipe-ingredients";
 
-/** The wording of the recipe, for its own servings. How a line counts stands below it only as long as nobody has confirmed it. */
+/** The wording of the recipe or its translation, for its own servings. How a line counts stands below it only as long as nobody has confirmed it. */
 export function Ingredients({ recipe: { id, servings, ingredients }, i18n }: { recipe: RecipeView; i18n: I18n }) {
   const { t, locale } = i18n;
   const open = ingredients.filter(isOpen).length;
-  const hasAmounts = ingredients.some(({ originalLine }) => splitAmount(originalLine).amount !== null);
+  const hasAmounts = ingredients.some(({ shownLine }) => splitAmount(shownLine.text).amount !== null);
   return (
     <section aria-labelledby={HEADING} className="@container grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
@@ -45,19 +45,20 @@ export function Ingredients({ recipe: { id, servings, ingredients }, i18n }: { r
 }
 
 function Ingredient({ line, i18n }: LineProps) {
-  const { amount, food } = splitAmount(line.originalLine);
+  const { text, lang } = line.shownLine;
+  const { amount, food } = splitAmount(text);
   // That a settled line counts goes without saying, so only its weight stands beside it.
   const added = isOpen(line) ? null : addedAmount(line, i18n);
   return (
     <li className="col-span-full grid grid-cols-subgrid">
       {amount && (
         <>
-          <span className="font-bold wrap-break-word tabular-nums @min-[13rem]:text-right">{amount}</span>{" "}
+          <span lang={lang} className="font-bold wrap-break-word tabular-nums @min-[13rem]:text-right">{amount}</span>{" "}
         </>
       )}
       <span className="-col-end-1 flex min-w-0 flex-wrap justify-between gap-x-4">
         <span className="min-w-0 grow basis-32 @max-[15rem]:hyphens-auto">
-          <span className="block">{food}</span>
+          <span lang={lang} className="block">{food}</span>
           <Aside line={line} i18n={i18n} />
         </span>
         {added && <span className="text-muted tabular-nums">{added}</span>}

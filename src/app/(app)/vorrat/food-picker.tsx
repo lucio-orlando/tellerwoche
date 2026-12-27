@@ -57,7 +57,6 @@ export function FoodPicker({ chosen, suggested, onChoose }: FoodPickerProps) {
             <li key={food.id}>
               <button
                 type="button"
-                lang="de"
                 onClick={() => choose(food)}
                 className="min-h-14 w-full px-4 py-2 text-left font-semibold -outline-offset-4 hover:bg-quiet wide:px-5"
               >
@@ -99,7 +98,7 @@ function Choice({ food, note, isChosen, onChoose }: ChoiceProps) {
         {isChosen && <Check className="size-4" strokeWidth={3} aria-hidden="true" />}
       </span>
       <span className="min-w-0 grow">
-        <span lang="de" className="block text-row font-semibold">
+        <span className="block text-row font-semibold">
           {food.name}
         </span>
         <span className="block text-sm text-muted">{note}</span>

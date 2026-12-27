@@ -69,7 +69,7 @@ type RowProps = Pick<RecipeRankingProps, "category" | "plan" | "i18n"> & {
 };
 
 function Row({ category, entry: { item, value, place }, full, mark, atHome, plan: { today, days }, i18n }: RowProps) {
-  const { id, title, imageId, uncertain, measures } = item;
+  const { id, shown: { title }, imageId, uncertain, measures } = item;
   const { t } = i18n;
   const day = days.get(id);
   const isStrong = isStrength(category, measures[category]);
@@ -82,11 +82,11 @@ function Row({ category, entry: { item, value, place }, full, mark, atHome, plan
           <span className="sr-only">{fill(t.ranking.place, { place })}</span>
           <span aria-hidden="true">{place}</span>
         </span>
-        <DishPlate imageId={imageId} title={title} className="size-14 @max-[20rem]:hidden wide:size-17" isSmall />
+        <DishPlate imageId={imageId} title={title.text} className="size-14 @max-[20rem]:hidden wide:size-17" isSmall />
         <span className="grid min-w-0 gap-1.5 wide:contents">
           <span className="grid min-w-0 gap-0.5">
             <span className="wide:text-row">
-              <span lang="de" className="mr-2 font-semibold hyphens-auto">{title}</span>
+              <span lang={title.lang} className="mr-2 font-semibold hyphens-auto">{title.text}</span>
               {day && <PlannedTag day={day} today={today} i18n={i18n} />}
             </span>
             {summary && <span className="text-sm font-semibold">{summary}</span>}
@@ -121,12 +121,12 @@ export function WithoutPlace({ category, recipes, i18n }: { category: Category; 
     <section aria-labelledby={heading}>
       <ListHeading id={heading}>{t.ranking.leftOut}</ListHeading>
       <ul>
-        {recipes.map(({ id, title, measures }) => (
+        {recipes.map(({ id, shown: { title }, measures }) => (
           <li key={id}>
             <Link href={`/rezepte/${id}`} className="group flex min-h-11 items-center gap-2.5 rounded-field py-1.5">
               <CircleDashed className="size-5 shrink-0 text-muted" aria-hidden="true" />
               <span className="min-w-0">
-                <span lang="de" className="mr-1 font-semibold hyphens-auto group-hover:underline">{title}</span>{" "}
+                <span lang={title.lang} className="mr-1 font-semibold hyphens-auto group-hover:underline">{title.text}</span>{" "}
                 <span className="text-sm text-muted">{gapText(measures[category], i18n)}</span>
               </span>
             </Link>

@@ -20,7 +20,7 @@ export function RecipeRows({ recipes, plan, i18n }: { recipes: RecipeAtHome[]; p
   );
 }
 
-function RecipeRow({ recipe: { id, title, imageId, atHome }, plan: { today, days }, i18n }: { recipe: RecipeAtHome; plan: Plan; i18n: I18n }) {
+function RecipeRow({ recipe: { id, title, titleLang, imageId, atHome }, plan: { today, days }, i18n }: { recipe: RecipeAtHome; plan: Plan; i18n: I18n }) {
   const day = days.get(id);
   const { summary, gaps } = atHomeText(atHome, i18n);
   return (
@@ -29,7 +29,7 @@ function RecipeRow({ recipe: { id, title, imageId, atHome }, plan: { today, days
         <DishPlate imageId={imageId} title={title} className="size-16 @max-[16rem]:hidden" isSmall />
         <span className="grid min-w-0 grow gap-0.5">
           <span className="text-row">
-            <span lang="de" className="mr-2 font-semibold hyphens-auto">{title}</span>
+            <span lang={titleLang} className="mr-2 font-semibold hyphens-auto">{title}</span>
             {day && <PlannedTag day={day} today={today} i18n={i18n} />}
           </span>
           {summary && <span className="text-sm font-semibold">{summary}</span>}

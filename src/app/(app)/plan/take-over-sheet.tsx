@@ -235,7 +235,7 @@ function MealChoice({ meal, chosen, isLocked, onTick }: ChoiceProps & { meal: Of
           className={checkboxClass}
         />
         <span className="min-w-0">
-          <span id={`${id}-title`} lang="de" className={`block text-row leading-[1.2] font-semibold hyphens-auto ${isChosen ? "" : "text-muted"}`}>
+          <span id={`${id}-title`} lang={meal.titleLang} className={`block text-row leading-[1.2] font-semibold hyphens-auto ${isChosen ? "" : "text-muted"}`}>
             {meal.title}
           </span>
           <span id={`${id}-facts`} className="block text-sm text-muted">

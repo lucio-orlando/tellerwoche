@@ -40,7 +40,7 @@ export function MealRow({ meal, week, isMain, children }: MealRowProps) {
       >
         <span className={`text-sm week:block ${isMain ? "sr-only week:not-sr-only" : "hidden"}`}>{t.slots[meal.slot]}</span>
         <span
-          lang="de"
+          lang={meal.titleLang}
           className={`block hyphens-auto ${meal.status === "skipped" ? "line-through" : ""} ${isMain ? mainTitle : `${OTHER_TITLE} ${COLUMN_TITLE}`}`}
         >
           {meal.title}

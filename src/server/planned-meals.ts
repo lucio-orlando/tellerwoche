@@ -9,6 +9,7 @@ import { type MealFigures, type MealSnapshot, type MealStatus, type Slot, SLOTS 
 import { scale, type Total } from "@/domain/nutrition";
 import type { PlannedLine } from "@/domain/planned";
 import { personTotal, WHOLE } from "@/domain/portions";
+import { type Titled, titled } from "@/domain/translation";
 import type { MemberCtx } from "./ctx";
 import { getFoods, type WeighedFood } from "./foods";
 import { getRecipes, type RecipeView } from "./recipes";
@@ -30,16 +31,17 @@ type LeftoverView = { mealId: string; date: string; slot: Slot };
 /** What one serving has that is left over: of what was in the pot, or until the dish is cooked, of its recipe. */
 type LeftoverServing = { kcalPerServing: number | null; missing: number };
 
-/** The totals of single people are not here, but in the day, where hidden ones are left out. */
-export type MealView = {
+/**
+ * The totals of single people are not here, but in the day, where hidden ones are left out. The title is that of the
+ * recipe or the food, or the text of a note.
+ */
+export type MealView = Titled & {
   id: string;
   /** Send it back with a change. */
   version: number;
   date: string;
   slot: Slot;
   status: MealStatus;
-  /** Of the recipe or the food, or the text of a note. */
-  title: string;
   /** In the order of `WeekView.people`. */
   eaters: EaterView[];
   /** Ingredients without values: of the recipe as it is now, or for a leftover as in `LeftoverServing`. */
@@ -229,7 +231,7 @@ export function viewOf(meal: LoadedMeal): MealView {
   const { id, version, date, slot, status } = row;
   const base = {
     id, version, date, slot, status, eaters, usedStock,
-    title: dish?.recipe.title ?? food?.name ?? row.note ?? "",
+    ...(dish ? titled(dish.recipe.shown.title) : { title: food?.name ?? row.note ?? "" }),
     missing: dish?.recipe.total.missing ?? 0,
     uncertain: dish?.recipe.uncertain ?? 0,
     asEaten: asEatenOf(meal),

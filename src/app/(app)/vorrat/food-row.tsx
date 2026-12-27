@@ -48,7 +48,7 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
       >
         <span className="min-w-0 grow basis-24">
           <span className="block text-row font-semibold @max-[20rem]:text-base">
-            <span lang="de" className="hyphens-auto">
+            <span className="hyphens-auto">
               <BeforeIcons count={icons}>{food.name}</BeforeIcons>
             </span>
             <AfterWord count={icons}>
@@ -62,7 +62,7 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
             </AfterWord>
           </span>
           {isNew && food.fullName && (
-            <span lang="de" className="block text-sm text-muted">
+            <span className="block text-sm text-muted">
               {food.fullName}
             </span>
           )}

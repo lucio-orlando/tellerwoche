@@ -162,7 +162,7 @@ export function EditStep({
     <form onSubmit={submit} className="contents" noValidate>
       <SheetHeader
         title={titleOf(plan, i18n)}
-        lang={plan.type === "note" ? undefined : "de"}
+        lang={titleLangOf(plan)}
         above={
           <>
             {whenText(when, i18n, monday)}
@@ -354,6 +354,11 @@ function titleOf(plan: Plan, { t }: I18n): string {
   if (plan.type === "note") return t.plan.note;
   if (plan.type === "leftover") return plan.source.title;
   return plan.type === "food" ? plan.food.title : plan.recipe.title;
+}
+
+function titleLangOf(plan: Plan) {
+  if (plan.type === "leftover") return plan.source.titleLang;
+  return plan.type === "recipe" ? plan.recipe.titleLang : undefined;
 }
 
 function imageOf(plan: Plan): string | null {

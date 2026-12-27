@@ -8,10 +8,10 @@ export function Preview({ steps }: { steps: DishStep[] }) {
     <>
       <p className="text-lg font-extrabold tracking-[-0.02em]">{t.cooking.preview}</p>
       <ol className="mt-4 grid gap-4">
-        {steps.map(({ text }, i) => (
+        {steps.map(({ text, lang }, i) => (
           <li key={i} className="flex items-baseline gap-3">
             <span className="w-6 shrink-0 text-row font-bold tabular-nums">{i + 1}</span>
-            <span lang="de" className="min-w-0">{text}</span>
+            <span lang={lang} className="min-w-0">{text}</span>
           </li>
         ))}
       </ol>

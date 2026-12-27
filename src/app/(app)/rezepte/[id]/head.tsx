@@ -31,7 +31,7 @@ const LONG = 60;
  * edge and holds the ways on as well. On a phone they stand below it.
  */
 export function Head({ recipe, day, today, i18n }: HeadProps) {
-  const { id, title, imageId } = recipe;
+  const { id, shown: { title }, imageId } = recipe;
   const { t } = i18n;
   const mealToday = day?.date === today ? day.mealId : undefined;
   return (
@@ -53,16 +53,16 @@ export function Head({ recipe, day, today, i18n }: HeadProps) {
           <div
             className={`flex min-h-0 items-end week:aspect-auto week:h-0 week:w-[min(34.5rem,118cqi)] week:shrink-0 ${imageId ? "aspect-3/2 w-[min(20.5rem,80cqi,60svh)]" : "aspect-5/4 w-[min(14rem,60cqi,45svh)]"}`}
           >
-            <DishPlate imageId={imageId} title={title} className="aspect-square w-full" />
+            <DishPlate imageId={imageId} title={title.text} className="aspect-square w-full" />
           </div>
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-1 pt-5 pr-(--edge-right) pb-5 pl-(--edge-left) wide:pr-7 week:pt-0 week:pb-8">
           <p className="font-medium">{aboveTitle({ recipe, day, today }, i18n)}</p>
           <h1
-            lang="de"
-            className={`wrap-break-word [hyphenate-limit-chars:12_5_5] @max-[14rem]:[hyphenate-limit-chars:8_3_3] ${title.length > LONG ? "text-lg" : "text-dish @max-[18rem]:text-lg week:@min-[24rem]:text-xl"}`}
+            lang={title.lang}
+            className={`wrap-break-word [hyphenate-limit-chars:12_5_5] @max-[14rem]:[hyphenate-limit-chars:8_3_3] ${title.text.length > LONG ? "text-lg" : "text-dish @max-[18rem]:text-lg week:@min-[24rem]:text-xl"}`}
           >
-            {title}
+            {title.text}
           </h1>
           <div className="mt-4 max-week:hidden">
             <WaysOn recipe={recipe} mealToday={mealToday} isOnDay i18n={i18n} />

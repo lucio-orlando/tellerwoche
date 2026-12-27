@@ -11,11 +11,11 @@ import type { Meal, MealOf, Person } from "./week-data";
 // A meal while it is planned or changed. It is only stored when somebody presses the button.
 
 export type When = { date: string; slot: Slot };
-type RecipeFacts = Pick<RecipeChoice, "id" | "title" | "imageId" | "servings" | "kcalPerServing" | "missing" | "uncertain">;
+type RecipeFacts = Pick<RecipeChoice, "id" | "title" | "titleLang" | "imageId" | "servings" | "kcalPerServing" | "missing" | "uncertain">;
 export type RecipePlan = { type: "recipe"; recipe: RecipeFacts; table: Table };
 export type LeftoverPlan = {
   type: "leftover";
-  source: Pick<LeftoverChoice, "mealId" | "title" | "imageId" | "date" | "kcalPerServing" | "servingsToCook" | "missing" | "uncertain"> & { recipeId?: string };
+  source: Pick<LeftoverChoice, "mealId" | "title" | "titleLang" | "imageId" | "date" | "kcalPerServing" | "servingsToCook" | "missing" | "uncertain"> & { recipeId?: string };
   /** `leftoverShare` is what is not planned here. */
   split: Split;
   /** So much of the dish has to stay out of it: it is eaten, or planned as another leftover. */
@@ -61,7 +61,7 @@ export function leftoverChoiceOf({ id: mealId, eaters, leftoverShare, leftoverTa
 
 /** A stored meal, ready to be changed. */
 export function planOf(meal: Meal): Plan {
-  const { title, eaters, missing, uncertain } = meal;
+  const { title, titleLang, eaters, missing, uncertain } = meal;
   if (meal.type === "note") return { type: "note", text: title, eaters: eaters.map(({ personId }) => personId) };
   if (meal.type === "food") {
     const grams = Object.fromEntries(eaters.map(({ personId, grams }) => [personId, written(grams!)]));
@@ -77,14 +77,14 @@ export function planOf(meal: Meal): Plan {
     // One that was skipped takes nothing of the dish, and what it was can be planned for somebody else by now.
     const available = meal.status === "skipped" ? Math.max(free, own) : free + own;
     const { mealId, date, servingsToCook } = source;
-    return leftoverPlan({ mealId, title, imageId, date, kcalPerServing, servingsToCook, missing, uncertain, recipeId }, shares, available);
+    return leftoverPlan({ mealId, title, titleLang, imageId, date, kcalPerServing, servingsToCook, missing, uncertain, recipeId }, shares, available);
   }
   const { guests, guestShare, leftoverShare, servingsToCook: cooked, sharesByHand } = meal;
   const split = { shares, guestShare, leftoverShare };
   const table = { eaters: Object.keys(shares), guests, cooked };
   return {
     type: "recipe",
-    recipe: { id: recipeId, title, imageId, servings: meal.recipeServings, kcalPerServing, missing, uncertain },
+    recipe: { id: recipeId, title, titleLang, imageId, servings: meal.recipeServings, kcalPerServing, missing, uncertain },
     table: {
       ...table,
       byHand: sharesByHand ? split : null,

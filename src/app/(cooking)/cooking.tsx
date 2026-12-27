@@ -43,8 +43,11 @@ const DESK_WITH_ASIDE = "desk:grid desk:grid-cols-[minmax(0,1fr)_clamp(20rem,27v
 const DESK_PLATES = "desk:my-auto desk:grid desk:grow-0 desk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] desk:grid-rows-[auto_auto_1fr] desk:gap-x-16";
 
 /** A recipe one step at a time, in letters that can be read from the other side of the kitchen. */
-export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: CookingProps) {
+export function Cooking({ dish: shownDish, meal, startPlace, startServings, leaveTo }: CookingProps) {
   const { t } = useI18n();
+  const [isOriginal, setIsOriginal] = useState(false);
+  // Both have the same lines and steps, so nothing else has to change.
+  const dish = (isOriginal && shownDish.original) || shownDish;
   const steps = dish.steps.length;
   const [chosen, setChosen] = useState(startPlace);
   const place = placeIn(chosen, steps);
@@ -104,6 +107,8 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
         >
           <CookingHeader
             title={dish.title}
+            titleLang={dish.titleLang}
+            original={shownDish.original && { isShown: isOriginal, onToggle: () => setIsOriginal(!isOriginal) }}
             steps={steps}
             place={place}
             date={step ? meal?.date : undefined}
@@ -113,20 +118,19 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
           {/* What gets the focus stays clear of the buttons at the bottom. */}
           <main className={`@container flex min-w-0 grow flex-col px-[min(1.25rem,6.25vw)] pt-1 pb-6 side:col-start-2 side:row-start-2 desk:justify-center desk:gap-[clamp(1rem,3vh,2.75rem)] desk:px-(--desk-edge) desk:py-3 not-side:[&_:is(input,a,button)]:scroll-mb-36 ${isAtEnd ? DESK_PLATES : ""}`}>
             {step && step > 1 && (
-              <Neighbour label={t.cooking.before} text={dish.steps[step - 2]!.text} isStep className="hidden desk:screen-tall:block" />
+              <Neighbour label={t.cooking.before} step={dish.steps[step - 2]!} className="hidden desk:screen-tall:block" />
             )}
             {/* Read out when it changes, as the focus stays on the button. */}
             <div aria-live="polite" className="@container">
               <h2 ref={heading} tabIndex={-1} className={step ? "sr-only" : "mt-2 mb-3 text-[min(2.75rem,17.5cqi)] leading-[1.02] outline-none desk:my-0 desk:text-[clamp(2.75rem,min(5vw,7.5vh),6rem)]"}>
                 {step ? fill(t.cooking.step, { number: step, count: steps }) : isAtEnd ? t.cooking.dishUp : t.recipe.ingredients}
               </h2>
-              {step && <Step key={step} step={dish.steps[step - 1]!} isScaled={servings !== dish.servings} recipeServings={dish.servings} />}
+              {step && <Step key={`${step} ${isOriginal}`} step={dish.steps[step - 1]!} isScaled={servings !== dish.servings} recipeServings={dish.servings} />}
             </div>
             {step && (
               <Neighbour
                 label={t.cooking.after}
-                text={dish.steps[step]?.text ?? t.cooking.dishUp}
-                isStep={step < steps}
+                step={dish.steps[step] ?? { text: t.cooking.dishUp }}
                 className="mt-9 side:hidden desk:mt-0"
               />
             )}

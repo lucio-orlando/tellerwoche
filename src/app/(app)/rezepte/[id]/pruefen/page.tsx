@@ -36,7 +36,8 @@ export default async function ReviewPage({ params, searchParams }: PageProps) {
   const problem = isUnread && (hasAi ? ai && fill(t.errors[PROBLEMS[ai]], await aiFacts()) : t.review.aiOff);
   return (
     <>
-      <PageHeader title={t.review.title} text={recipe.title} back={{ href: `/rezepte/${recipe.id}`, label: t.review.back }} />
+      <PageHeader title={t.review.title} text={recipe.shown.title.text} back={{ href: `/rezepte/${recipe.id}`, label: t.review.back }} />
+      {recipe.shown.isTranslated && <p className="mb-6 text-muted">{t.recipe.editsOriginal}</p>}
       <Review
         recipe={recipe}
         foods={[...foods.values()].map(toOption)}

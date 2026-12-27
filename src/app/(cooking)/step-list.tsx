@@ -1,5 +1,6 @@
 "use client";
 
+import type { Shown } from "@/domain/translation";
 import { useI18n } from "@/i18n/client";
 import { SheetBody, SheetHeader } from "@/ui/sheet";
 import type { Dish, MealToCook } from "./load-dish";
@@ -15,9 +16,9 @@ type StepListProps = {
 /** Every place of the recipe, to jump to. */
 export function StepList({ dish, place, meal, onJump }: StepListProps) {
   const { t } = useI18n();
-  const places: { place: Place; text: string }[] = [
+  const places: (Shown & { place: Place })[] = [
     { place: 0, text: t.recipe.ingredients },
-    ...dish.steps.map(({ text }, i) => ({ place: i + 1, text })),
+    ...dish.steps.map(({ text, lang }, i) => ({ place: i + 1, text, lang })),
     { place: "end", text: t.cooking.dishUp },
   ];
   return (
@@ -25,7 +26,7 @@ export function StepList({ dish, place, meal, onJump }: StepListProps) {
       <SheetHeader title={t.cooking.steps} above={meal?.when} day={meal} />
       <SheetBody>
         <ol className="-mx-2 grid gap-1">
-          {places.map(({ place: target, text }) => {
+          {places.map(({ place: target, text, lang }) => {
             const isStep = target !== 0 && target !== "end";
             return (
               <li key={target}>
@@ -38,7 +39,7 @@ export function StepList({ dish, place, meal, onJump }: StepListProps) {
                   <span className="w-7 shrink-0 text-row font-bold text-ink tabular-nums" aria-hidden="true">
                     {isStep && target}
                   </span>
-                  <span lang={isStep ? "de" : undefined} className={isStep ? "line-clamp-2 min-w-0" : "min-w-0 font-semibold hyphens-auto"}>
+                  <span lang={lang} className={isStep ? "line-clamp-2 min-w-0" : "min-w-0 font-semibold hyphens-auto"}>
                     {text}
                   </span>
                 </button>

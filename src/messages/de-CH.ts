@@ -457,6 +457,18 @@ export const deCH = {
     costText:
       "Der Betrag gilt für den ganzen Haushalt und beginnt am {date} neu. Ist er aufgebraucht, importierst du Rezepte bis dahin ohne KI.",
     estimate: "Bricht eine Anfrage ab, zählt der höchste Betrag, den sie gekostet haben kann.",
+    translate: {
+      title: "Rezepte übersetzen",
+      text: "Wähle die Sprachen, die ihr im Haushalt braucht. Neue und geänderte Rezepte übersetzt die KI dann von selbst, und alle sehen sie in ihrer Sprache. Das Original bleibt immer erhalten.",
+      missing: { one: "{count} Rezept ist noch nicht übersetzt.", other: "{count} Rezepte sind noch nicht übersetzt." },
+      cost: "Das kostet etwa {cost}.",
+      tooMuch: "Dafür reicht das Budget in diesem Monat nicht. Was übrig bleibt, kannst du später übersetzen.",
+      start: { one: "{count} Rezept übersetzen", other: "{count} Rezepte übersetzen" },
+      running: "{done} von {total} erledigt. Du kannst die Seite verlassen, es geht trotzdem weiter.",
+      complete: "Alle Rezepte sind übersetzt.",
+      month: "Das Budget der KI für diesen Monat ist aufgebraucht. Spätestens ab {date} kannst du den Rest übersetzen.",
+      failed: "Bei einigen Rezepten hat die KI nicht geantwortet. Versuch es später nochmals.",
+    },
   },
   foodSource: {
     title: "Nährwerte",
@@ -1251,6 +1263,12 @@ export const deCH = {
     noSteps: "Bei diesem Rezept steht keine Zubereitung.",
     noIngredients: "Dieses Rezept hat noch keine Zutaten.",
     source: "Originalrezept auf {site}",
+    translated: "Von der KI übersetzt.",
+    isOriginal: "Das ist das Original.",
+    showOriginal: "Original anzeigen",
+    showTranslation: "Übersetzung anzeigen",
+    /** Where somebody changes the recipe. */
+    editsOriginal: "Hier änderst du das Original, nicht die Übersetzung.",
     review: { one: "{count} Zutat prüfen", other: "{count} Zutaten prüfen" },
     editIngredients: "Zutaten bearbeiten",
     archive: "Archivieren",

@@ -108,7 +108,7 @@ function ClosedLine({ id, main, meals, week, isPast }: ClosedLineProps) {
   return (
     <>
       <p id={id} className={`min-w-0 grow leading-[1.15] week:hidden @max-[16rem]:order-1 @max-[16rem]:basis-full ${showsPlate ? "pr-19.5 @max-[18rem]:pr-0" : ""} ${isPast ? "font-medium" : "text-[1.1875rem] font-semibold"}`}>
-        <span lang="de" className={`block text-balance hyphens-auto ${isSkipped ? "line-through" : ""}`}>{main.title}</span>{" "}
+        <span lang={main.titleLang} className={`block text-balance hyphens-auto ${isSkipped ? "line-through" : ""}`}>{main.title}</span>{" "}
         {line && <span className="mt-0.5 block text-sm leading-tight font-medium hyphens-auto">{line}</span>}
         {isEaten && <span className="sr-only">{i18n.t.week.eaten}</span>}
       </p>

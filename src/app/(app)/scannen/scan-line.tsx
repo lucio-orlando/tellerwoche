@@ -68,7 +68,6 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
         <div className={`relative min-w-0 grow ${isFoldable ? "group basis-40" : "order-last basis-full @min-[15rem]:order-none @min-[15rem]:basis-0"}`}>
           {/* As a heading is a block, the browser would close it with an invisible sign for its direction, also within a line. Some would no longer hyphenate the word before it. */}
           <h3
-            lang={isNameOfFood ? "de" : undefined}
             className={`font-bold ${size} ${isFoldable ? "inline [unicode-bidi:normal]" : ""} ${isNameOfFood ? "hyphens-auto" : ""} ${status === "takenBack" ? "text-muted line-through" : ""}`}
           >
             <BeforeIcons count={isFoldable ? 1 : 0}>{title}</BeforeIcons>
@@ -90,7 +89,7 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
           {details?.food && (
             <p className="text-sm text-muted">
               <FilledText text={t.scan.countsAs} name="food">
-                <span lang="de">{details.food}</span>
+                {details.food}
               </FilledText>
             </p>
           )}

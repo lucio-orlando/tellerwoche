@@ -15,6 +15,7 @@ import { SheetBody, SheetFooter, SheetHeader } from "@/ui/sheet";
 import type { LeftoverChoice, RecipeChoice } from "@/server/meal-choices";
 import { type Plan, planLeftover, planNote, planRecipe, type When } from "./draft";
 import { servingsOf } from "@/domain/dividing";
+import type { Titled } from "@/domain/translation";
 import { known, portions } from "./texts";
 import { reasonsText } from "./reasons-text";
 import type { Table } from "./table";
@@ -98,6 +99,7 @@ export function ChooseStep({ head, when, people, viewerId, mealId, table, offers
                   <Offer
                     key={recipe.id}
                     title={recipe.title}
+                    titleLang={recipe.titleLang}
                     imageId={recipe.imageId}
                     reasons={why.reasons}
                     text={why.gaps}
@@ -115,6 +117,7 @@ export function ChooseStep({ head, when, people, viewerId, mealId, table, offers
                     <Offer
                       key={leftover.mealId}
                       title={leftover.title}
+                      titleLang={leftover.titleLang}
                       imageId={leftover.imageId}
                       text={leftoverText(leftover, i18n)}
                       onChoose={() => onChoose(planLeftover(leftover, people))}
@@ -128,6 +131,7 @@ export function ChooseStep({ head, when, people, viewerId, mealId, table, offers
                     <Offer
                       key={recipe.id}
                       title={recipe.title}
+                    titleLang={recipe.titleLang}
                       imageId={recipe.imageId}
                       text={recipeText(recipe, i18n)}
                       {...(recipe.servings ? { onChoose: () => onChoose(planRecipe(recipe, people)) } : { href: `/rezepte/${recipe.id}/pruefen` })}
@@ -213,16 +217,16 @@ function Offers({ title, headingRef, children }: { title?: string; headingRef?: 
   );
 }
 
-type OfferProps = { title: string; imageId: string | null; reasons?: string; text: string; onChoose?: () => void; href?: string };
+type OfferProps = Titled & { imageId: string | null; reasons?: string; text: string; onChoose?: () => void; href?: string };
 
 /** Its lines are whole pixels high with every size of text, or suggestions that come late would move the list by half a one. */
-function Offer({ title, imageId, reasons, text, onChoose, href }: OfferProps) {
+function Offer({ title, titleLang, imageId, reasons, text, onChoose, href }: OfferProps) {
   const className = "flex min-h-18 w-full items-center gap-3.5 rounded-field px-2 py-1.5 text-left hover:bg-quiet active:bg-quiet";
   const content = (
     <>
       <DishPlate imageId={imageId} title={title} isSmall className="size-15 @max-[14rem]:hidden" />
       <span className="min-w-0">
-        <span lang="de" className="block text-row leading-[1.2] font-semibold hyphens-auto">
+        <span lang={titleLang} className="block text-row leading-[1.2] font-semibold hyphens-auto">
           {title}
         </span>
         {reasons && <span className="block text-sm leading-5 font-semibold text-ink">{reasons}</span>}
