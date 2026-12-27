@@ -51,13 +51,13 @@ export function ImportForms({ children }: { children: ReactNode }) {
           )}
         </FormBody>
       </form>
-      <Section title={t.newRecipe.withoutLink}>
+      <Section title={t.newRecipe.withoutLink} text={t.newRecipe.pasteText}>
         <form action={importText}>
           <FormBody state={textState} pending={isReading} isLate={isTextLate} submit={t.newRecipe.read} isQuiet>
             {(field) => (
               <>
                 <input type="hidden" name="link" value={source} />
-                <TextArea label={t.newRecipe.text} hint={t.newRecipe.pasteText} autoComplete="off" {...field("text")} />
+                <TextArea label={t.newRecipe.text} autoComplete="off" {...field("text")} />
                 <Progress isRunning={isReading || isTextLate} text={t.newRecipe.reading} />
               </>
             )}
