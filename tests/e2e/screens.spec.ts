@@ -225,7 +225,7 @@ test("nothing sits under the notch of a phone held sideways", async ({ page }) =
       left < insets.left || right > width - insets.right || (Math.floor(bottom) > height - insets.bottom && bottom <= height);
     const boxes = await page.locator("h1, p, a, button, input").evaluateAll((elements) =>
       elements
-        .filter((element) => !element.closest(".not-focus-within\\:sr-only") && element.checkVisibility())
+        .filter((element) => !element.closest(".not-focus-within\\:sr-only") && element.checkVisibility({ visibilityProperty: true }))
         .map((element) => ({ text: element.outerHTML.slice(0, 80), box: element.getBoundingClientRect().toJSON() })),
     );
     expect(boxes.length).toBeGreaterThan(3);

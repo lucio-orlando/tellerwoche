@@ -280,7 +280,9 @@ for (const view of PHONES) {
     // The last meal of the week can be scrolled out from under it.
     const end = await page.locator("main").evaluate((main) => {
       scrollTo(0, document.documentElement.scrollHeight);
-      return Math.max(...[...main.querySelectorAll("a, button")].map((control) => control.getBoundingClientRect().bottom));
+      // Not what a closed day hides.
+      const controls = [...main.querySelectorAll("a, button")].filter((control) => control.checkVisibility({ visibilityProperty: true }));
+      return Math.max(...controls.map((control) => control.getBoundingClientRect().bottom));
     });
     expect(end).toBeLessThanOrEqual(column.y);
 
