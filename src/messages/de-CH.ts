@@ -632,6 +632,8 @@ export const deCH = {
     text: "Diese App ist übers Internet erreichbar. Deshalb gehört zu jedem Login auch ein Handy.",
     apps: "Auf dem iPhone geht das mit der App «Passwörter», auf Android zum Beispiel mit «Google Authenticator».",
     goOn: "Weiter zur App",
+    codesLost: "Du hast die Wiederherstellungscodes nicht gespeichert? Dann erstell neue.",
+    newCodes: "Zu den Codes",
   },
   twoFactor: {
     title: "Zwei-Faktor-Anmeldung",
@@ -639,6 +641,7 @@ export const deCH = {
     off: "Ausgeschaltet",
     text: "Beim Anmelden fragt die App zusätzlich nach einem Code aus einer Authenticator-App auf deinem Handy. Ein gestohlenes Passwort allein reicht dann nicht mehr.",
     start: "Einrichten",
+    reload: "Seite neu laden",
     scan: "Authenticator-App verbinden",
     scanText: "Auf dem Handy öffnest du die Authenticator-App direkt. Am Computer scannst du das Bild mit der App.",
     qrCode: "QR-Code für die Authenticator-App",
@@ -973,11 +976,11 @@ export const deCH = {
       },
       two_factor_enabled: {
         subject: "Zwei-Faktor-Anmeldung eingeschaltet",
-        text: "Zum Anmelden braucht es ab jetzt auch einen Code aus der Authenticator-App, die gerade verbunden wurde. Falls das nicht deine ist, bitte sofort jemanden mit Admin-Rechten, die Zwei-Faktor-Anmeldung auszuschalten und dir einen Link für ein neues Passwort zu geben.",
+        text: "Zum Anmelden braucht es ab jetzt auch einen Code aus der Authenticator-App, die gerade verbunden wurde. Falls das nicht deine ist, bitte sofort jemanden mit Admin-Rechten, die Zwei-Faktor-Anmeldung auszuschalten und dir einen Link für ein neues Passwort zu geben. Auf dem Server gibt es dafür auch einen Befehl.",
       },
       two_factor_moved: {
         subject: "Zwei-Faktor-Anmeldung auf einem neuen Handy",
-        text: "Die Codes kommen ab jetzt aus der Authenticator-App, die gerade verbunden wurde. Die bisherige App und die alten Wiederherstellungscodes gelten nicht mehr. Falls das nicht deine ist, bitte sofort jemanden mit Admin-Rechten, die Zwei-Faktor-Anmeldung auszuschalten und dir einen Link für ein neues Passwort zu geben.",
+        text: "Die Codes kommen ab jetzt aus der Authenticator-App, die gerade verbunden wurde. Die bisherige App und die alten Wiederherstellungscodes gelten nicht mehr. Falls das nicht deine ist, bitte sofort jemanden mit Admin-Rechten, die Zwei-Faktor-Anmeldung auszuschalten und dir einen Link für ein neues Passwort zu geben. Auf dem Server gibt es dafür auch einen Befehl.",
       },
       two_factor_disabled: {
         subject: "Zwei-Faktor-Anmeldung ausgeschaltet",

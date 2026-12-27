@@ -2,12 +2,12 @@
 
 import { Smartphone } from "lucide-react";
 import type { ReactNode } from "react";
-import { AnswerButton } from "@/forms/action-button";
+import { AnswerButton, AnswerMessage } from "@/forms/action-button";
 import { FormBody, PAGE_FORM } from "@/forms/action-form";
 import { useAction } from "@/forms/use-action";
 import { useFormAction } from "@/forms/use-form-action";
 import { useI18n } from "@/i18n/client";
-import { buttonClass } from "@/ui/button";
+import { Button, buttonClass } from "@/ui/button";
 import { CopyButton } from "@/ui/copy-button";
 import { QrCode } from "@/ui/qr-code";
 import { Section } from "@/ui/section";
@@ -39,22 +39,26 @@ type ConnectPhoneProps = OnCodes & {
   start: string;
   confirm: string;
   variant?: "primary";
+  /** There is a phone already, and this one takes its place. */
+  isNewPhone?: boolean;
   /** What is there before, with the button in it. It makes way for the authenticator app. */
   children: (button: ReactNode) => ReactNode;
 };
 
 /** Connects an authenticator app, the first one or that of a new phone. */
-export function ConnectPhone({ onCodes, start: label, confirm, variant, children }: ConnectPhoneProps) {
+export function ConnectPhone({ onCodes, start: label, confirm, variant, isNewPhone, children }: ConnectPhoneProps) {
   const [state, start, pending, isLate] = useAction(startTwoFactorAction, {}, { isOnce: true });
+  if (state.error === "twoFactorState") return <StartAgain />;
   if (state.uri && state.secret) return <ConnectApp uri={state.uri} secret={state.secret} submit={confirm} onCodes={onCodes} />;
   return children(
-    <AnswerButton state={state} pending={pending} isLate={isLate} onPress={() => start()} label={label} variant={variant} />,
+    <AnswerButton state={state} pending={pending} isLate={isLate} onPress={() => start(isNewPhone ? { isNewPhone: "yes" } : {})} label={label} variant={variant} />,
   );
 }
 
 function ConnectApp({ uri, secret, submit, onCodes }: OnCodes & { uri: string; secret: string; submit: string }) {
   const { t } = useI18n();
   const [state, confirm, pending, isLate] = useFormAction(handingOver(confirmTwoFactorAction, onCodes), {});
+  if (state.error === "twoFactorState") return <StartAgain />;
   return (
     <FocusedStep>
       <form action={confirm} {...PAGE_FORM}>
@@ -89,6 +93,19 @@ function ConnectApp({ uri, secret, submit, onCodes }: OnCodes & { uri: string; s
           )}
         </FormBody>
       </form>
+    </FocusedStep>
+  );
+}
+
+/** For whoever took too long, or has done it in another tab. The app on the Home Screen has no other way to load a page again. */
+function StartAgain() {
+  const { t } = useI18n();
+  return (
+    <FocusedStep>
+      <div className="grid gap-5">
+        <AnswerMessage state={{ error: "twoFactorState" }} />
+        <Button onClick={() => window.location.reload()}>{t.twoFactor.reload}</Button>
+      </div>
     </FocusedStep>
   );
 }

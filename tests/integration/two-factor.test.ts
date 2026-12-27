@@ -105,6 +105,8 @@ describe("turning it on", () => {
     expect(await laptop.member()).toEqual(ctx);
     await expect(phone.member()).rejects.toEqual(redirectTo("/login"));
 
+    // As from a tab that was opened before. It must not replace the phone without a word.
+    await expect(startTwoFactor(ctx)).rejects.toThrow(TwoFactorStateError);
     await expect(confirmTwoFactor(ctx, { code: code() })).rejects.toThrow(TwoFactorStateError);
   });
 
@@ -258,7 +260,7 @@ describe("a new phone", () => {
     other.signIn(await complete(code()));
     pass(STEP);
     const old = uri;
-    const next = (await startTwoFactor(ctx)).uri;
+    const next = (await startTwoFactor(ctx, { isNewPhone: true })).uri;
     expect(next).not.toBe(old);
     // Nothing has changed yet, whatever becomes of the new phone.
     await expect(complete(codeFor(next))).rejects.toThrow(InvalidCodeError);
@@ -280,14 +282,14 @@ describe("a new phone", () => {
 
   test("its first code does not work a second time for a login", async () => {
     const { ctx } = await setupWithTwoFactor();
-    uri = (await startTwoFactor(ctx)).uri;
+    uri = (await startTwoFactor(ctx, { isNewPhone: true })).uri;
     await confirmTwoFactor(ctx, { code: code() });
     await expect(complete(code())).rejects.toThrow(InvalidCodeError);
   });
 
   test("a started one is void after a new password, and the old one stays", async () => {
     const { ctx } = await setupWithTwoFactor();
-    const next = (await startTwoFactor(ctx)).uri;
+    const next = (await startTwoFactor(ctx, { isNewPhone: true })).uri;
     await changePassword(ctx, { password: NEW_PASSWORD });
     await expect(confirmTwoFactor(ctx, { code: codeFor(next) })).rejects.toThrow(TwoFactorStateError);
     expect(await login({ email: admin.email, password: NEW_PASSWORD }, from("203.0.113.1"))).toHaveProperty("challenge");

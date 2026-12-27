@@ -20,7 +20,7 @@ import { matchTotpStep, newTotpSecret, totpUri } from "./totp";
 /** An authenticator app has to be set up within this time. */
 const SETUP_MS = 15 * 60 * 1000;
 
-/** Two-factor login is off, or no authenticator app was being connected within the last 15 minutes. */
+/** Two-factor login is off, or on already, or no authenticator app was being connected within the last 15 minutes. */
 export class TwoFactorStateError extends Error {
   constructor() {
     super("Two-factor login is not in the expected state");
@@ -43,16 +43,20 @@ export async function dismissTwoFactorNotice(ctx: MemberCtx): Promise<void> {
   await db.update(user).set({ totpRemovedAt: null }).where(eq(user.id, ctx.userId));
 }
 
-/** Creates a secret for an authenticator app, the first one or that of a new phone. It takes effect with `confirmTwoFactor`. */
-export async function startTwoFactor(ctx: MemberCtx): Promise<{ uri: string; secret: string }> {
+/**
+ * Creates a secret for an authenticator app, which takes effect with `confirmTwoFactor`. Whoever has one already has to
+ * say that it is for a new phone. A page that was opened before that could otherwise replace the phone without a word.
+ */
+export async function startTwoFactor(ctx: MemberCtx, { isNewPhone = false } = {}): Promise<{ uri: string; secret: string }> {
   const secret = newTotpSecret();
-  const [updated] = await whenConfirmed(ctx, (tx) =>
-    tx
+  const [updated] = await whenConfirmed(ctx, (tx, { totpEnabledAt }) => {
+    if (totpEnabledAt && !isNewPhone) throw new TwoFactorStateError();
+    return tx
       .update(user)
       .set({ totpNextSecret: seal(secret, keysFor("totp-secret")[0]), totpStartedAt: new Date() })
       .where(eq(user.id, ctx.userId))
-      .returning({ email: user.email }),
-  );
+      .returning({ email: user.email });
+  });
   return { uri: totpUri(secret, updated!.email), secret };
 }
 

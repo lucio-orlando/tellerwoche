@@ -20,7 +20,7 @@ type TwoFactorSettingsProps = {
 export function TwoFactorSettings({ recoveryCodesLeft, canTurnOff, onCodes }: TwoFactorSettingsProps) {
   const { t } = useI18n();
   return (
-    <ConnectPhone onCodes={onCodes} start={t.twoFactor.newPhoneStart} confirm={t.twoFactor.newPhoneConfirm}>
+    <ConnectPhone onCodes={onCodes} start={t.twoFactor.newPhoneStart} confirm={t.twoFactor.newPhoneConfirm} isNewPhone>
       {(button) => (
         <div className="grid gap-10">
           <CodesSection recoveryCodesLeft={recoveryCodesLeft} onCodes={onCodes} />

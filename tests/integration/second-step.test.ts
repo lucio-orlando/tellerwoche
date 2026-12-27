@@ -1,4 +1,5 @@
-import { readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
@@ -7,6 +8,7 @@ import { confirmTwoFactorAction, startTwoFactorAction } from "@/app/(app)/einste
 import { loginAction } from "@/app/(public)/login/actions";
 import { db } from "@/db/client";
 import { user } from "@/db/schema/auth";
+import { mail } from "@/db/schema/mail";
 import { confirmIdentityAction } from "@/forms/confirmation-action";
 import { setLocaleAction } from "@/i18n/actions";
 import { createAdminResetLink } from "@/server/access-tokens";
@@ -16,7 +18,9 @@ import { cookieName } from "@/server/cookies";
 import { currentLogin, currentMember, memberOfPage, requireLogin, requireMember } from "@/server/ctx";
 import { ForbiddenError } from "@/server/errors";
 import { getI18n } from "@/server/i18n";
+import { saveImage } from "@/server/import/images";
 import { disableTwoFactor, getTwoFactor } from "@/server/two-factor";
+import { picture } from "../pictures";
 import {
   admin, codeFor, countRows, emptyDatabase, formOf, from, NEW_PASSWORD, PASSWORD, redirectTo, setup, startDatabase, tokenOf,
 } from "./auth-helpers";
@@ -28,13 +32,17 @@ vi.mock("next/headers", () => import("./next-headers"));
 const SETUP_PAGE = "/zweiter-schritt";
 
 let database: Awaited<ReturnType<typeof startDatabase>>;
+let dataDir: string;
 beforeAll(async () => {
-  // What tells a server from the computer of a developer.
-  database = await startDatabase({ APP_URL: "https://essen.example.ch" });
+  dataDir = await mkdtemp(join(tmpdir(), "second-step-"));
+  // The address tells a server from the computer of a developer. The mails are only looked at, never sent.
+  const settings = { APP_URL: "https://essen.example.ch", SMTP_URL: "smtp://127.0.0.1:9", MAIL_FROM: "essen@example.ch" };
+  database = await startDatabase({ ...settings, DATA_DIR: dataDir });
 });
 afterAll(async () => {
   vi.useRealTimers();
   await database.stop();
+  await rm(dataDir, { recursive: true });
 });
 beforeEach(async () => {
   await emptyDatabase();
@@ -45,8 +53,7 @@ beforeEach(async () => {
 const personOf = async (browser: Browser) => (await browser.run(requireLogin)).ctx.personId;
 
 /** Signs in with the password alone, as after the first setup or an invitation. */
-async function withPassword(password = PASSWORD) {
-  const browser = new Browser();
+async function withPassword(password = PASSWORD, browser = new Browser()) {
   const form = formOf({ email: admin.email, password });
   await expect(browser.run(() => loginAction({}, form))).rejects.toEqual(redirectTo("/"));
   return browser;
@@ -84,12 +91,26 @@ describe("with the password alone", () => {
       const run = route as unknown as (request: Request, context: object) => Promise<Response>;
       answers[name] = (await browser.run(() => run(request, { params: Promise.resolve({ id: crypto.randomUUID() }) }))).status;
     }
-    // Pictures do not exist for them.
     expect(new Set(Object.values(answers))).toEqual(new Set([401, 404]));
-    expect(Object.entries(answers).filter(([, status]) => status === 404).map(([name]) => name)).toEqual(
-      expect.arrayContaining(["app/bilder/[id]/klein/route GET", "app/bilder/[id]/route GET"]),
-    );
     expect(await readRows()).toEqual(before);
+  });
+
+  test("a picture does not exist for them until the phone is connected", async () => {
+    const browser = await withPassword();
+    const { ctx } = await browser.run(requireLogin);
+    const id = await saveImage(ctx, await picture().png().toBuffer());
+    const pictures = [...(await routes())].filter(([name]) => name.startsWith("app/bilder/"));
+    expect(pictures).toHaveLength(2);
+    const statuses = () =>
+      Promise.all(
+        pictures.map(async ([, route]) => {
+          const run = route as unknown as (request: Request, context: object) => Promise<Response>;
+          return (await browser.run(() => run(new Request("https://essen.example.ch/"), { params: Promise.resolve({ id }) }))).status;
+        }),
+      );
+    expect(await statuses()).toEqual([404, 404]);
+    await connectPhone(browser);
+    expect(await statuses()).toEqual([200, 200]);
   });
 
   test("no action does anything but those for the setup", async () => {
@@ -112,8 +133,9 @@ describe("with the password alone", () => {
 
   test("only these files ask for a login that may lack the second step", async () => {
     const files = (await readdir("src", { recursive: true })).filter((name) => /\.tsx?$/.test(name) && name !== "server/ctx.ts");
-    const asking = await Promise.all(files.map(async (name) => /\b(currentLogin|requireLogin|loginOfPage)\b/.test(await readFile(join("src", name), "utf8"))));
+    const asking = await Promise.all(files.map(async (name) => /\b(currentLogin|requireLogin|loginOfPage|answerForLogin)\b/.test(await readFile(join("src", name), "utf8"))));
     expect(files.filter((_, i) => asking[i]).sort()).toEqual([
+      "app/(app)/einstellungen/zwei-faktor/actions.ts",
       "app/(public)/zweiter-schritt/page.tsx",
       "forms/answer-for-page.ts",
       "forms/confirmation-action.ts",
@@ -186,6 +208,16 @@ describe("once the second step is there", () => {
     // As with a login from before the update, or a database that somebody has changed.
     await db.update(user).set({ totpEnabledAt: null }).where(eq(user.id, userId));
     await expect(browser.member()).rejects.toEqual(redirectTo(SETUP_PAGE));
+  });
+
+  test("without a phone, no browser is known, so its owner hears of every sign-in", async () => {
+    // Somebody who had the password before there was a phone, and still has it when the phone is lost.
+    const thief = await withPassword();
+    await connectPhone(await withPassword());
+    await createAdminResetLink(admin.email, { disableTwoFactor: true });
+    await db.delete(mail);
+    await withPassword(PASSWORD, thief);
+    expect((await db.select().from(mail)).map(({ kind }) => kind)).toEqual(["login"]);
   });
 
   test("after the command on the server, the next sign-in leads to the setup", async () => {

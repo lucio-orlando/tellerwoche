@@ -549,7 +549,7 @@ export const es: Messages = {
     lostPhoneWarning:
       "Se cerrarán todas las sesiones de {name}, que después solo necesitará la contraseña. Lo mejor es preguntar en persona si la petición viene de verdad de {name}.",
     lostPhoneWarningOnServer:
-      "Se cerrará la sesión de {name} en todas partes y conectará un móvil nuevo la próxima vez que entre. Hasta entonces basta con la contraseña. Lo mejor es preguntar en persona si la petición viene de verdad de {name}.",
+      "Se cerrarán todas las sesiones de {name}, que tendrá que conectar un móvil nuevo la próxima vez que entre. Hasta entonces basta con la contraseña. Lo mejor es preguntar en persona si la petición viene de verdad de {name}.",
     role: "Permisos de admin",
     isMember: "{name} planifica y hace la compra, pero no gestiona a las personas.",
     isAdmin: "{name} gestiona las personas y las invitaciones, y ve la actividad del hogar.",
@@ -597,6 +597,8 @@ export const es: Messages = {
     text: "Se puede llegar a esta app por internet. Por eso, cada cuenta necesita también el móvil.",
     apps: "En el iPhone sirve la app Contraseñas; en Android, por ejemplo, Google Authenticator.",
     goOn: "Ir a la app",
+    codesLost: "¿No guardaste los códigos de recuperación? Entonces crea unos nuevos.",
+    newCodes: "Ir a los códigos",
   },
   twoFactor: {
     title: "Verificación en dos pasos",
@@ -604,6 +606,7 @@ export const es: Messages = {
     off: "Desactivada",
     text: "Al iniciar sesión, la app también pide un código de una app de autenticación en tu móvil. Así, robar la contraseña ya no basta para entrar.",
     start: "Configurar",
+    reload: "Volver a cargar la página",
     scan: "Conecta tu app de autenticación",
     scanText: "En el móvil, abre directamente la app de autenticación. En un ordenador, escanea la imagen con la app.",
     qrCode: "Código QR para la app de autenticación",
@@ -921,11 +924,11 @@ export const es: Messages = {
       },
       two_factor_enabled: {
         subject: "Verificación en dos pasos activada",
-        text: "Para iniciar sesión hace falta ahora también un código de la app de autenticación que se acaba de conectar. Si no es la tuya, pide enseguida a alguien con permisos de admin que desactive la verificación en dos pasos y te dé un enlace para una contraseña nueva.",
+        text: "Para iniciar sesión hace falta ahora también un código de la app de autenticación que se acaba de conectar. Si no es la tuya, pide enseguida a alguien con permisos de admin que desactive la verificación en dos pasos y te dé un enlace para una contraseña nueva. En el servidor también hay un comando para ello.",
       },
       two_factor_moved: {
         subject: "Verificación en dos pasos en un móvil nuevo",
-        text: "Los códigos vienen ahora de la app de autenticación que se acaba de conectar. La app anterior y los códigos de recuperación antiguos ya no sirven. Si no es la tuya, pide enseguida a alguien con permisos de admin que desactive la verificación en dos pasos y te dé un enlace para una contraseña nueva.",
+        text: "Los códigos vienen ahora de la app de autenticación que se acaba de conectar. La app anterior y los códigos de recuperación antiguos ya no sirven. Si no es la tuya, pide enseguida a alguien con permisos de admin que desactive la verificación en dos pasos y te dé un enlace para una contraseña nueva. En el servidor también hay un comando para ello.",
       },
       two_factor_disabled: {
         subject: "Verificación en dos pasos desactivada",

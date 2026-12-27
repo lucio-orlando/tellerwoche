@@ -17,9 +17,16 @@ export function SecondStep({ isOn }: { isOn: boolean }) {
   if (codes) return <RecoveryCodes codes={codes} onDone={() => router.replace("/")} />;
   if (isOn) {
     return (
-      <Link href="/" className={buttonClass()}>
-        {t.secondStep.goOn}
-      </Link>
+      <div className="grid gap-5">
+        <Link href="/" className={buttonClass()}>
+          {t.secondStep.goOn}
+        </Link>
+        {/* If the answer with the codes got lost, nobody has ever seen them. */}
+        <p>{t.secondStep.codesLost}</p>
+        <Link href="/einstellungen/zwei-faktor" className={buttonClass("secondary")}>
+          {t.secondStep.newCodes}
+        </Link>
+      </div>
     );
   }
   return (

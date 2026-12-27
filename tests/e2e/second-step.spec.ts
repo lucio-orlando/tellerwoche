@@ -109,6 +109,43 @@ test("the phone is connected once, and asked for from then on", async ({ browser
   await page.context().close();
 });
 
+test("whoever takes too long, or has done it in another tab, gets on with one press", async ({ browser }) => {
+  const page = await open(browser);
+  await signIn({ page, t });
+  await expect(title(page, t.secondStep.title)).toBeVisible();
+  const stale = await page.context().newPage();
+  await stale.goto(SETUP);
+  await expect(title(stale, t.secondStep.title)).toBeVisible();
+
+  await page.getByRole("button", { name: t.twoFactor.start }).click();
+  const code = page.getByRole("textbox", { name: t.fields.code });
+  await expect(code).toBeVisible();
+  const secret = await page.getByRole("definition").innerText();
+  await db`update "user" set totp_started_at = now() - interval '16 minutes'`;
+  await code.fill(totpCode(secret));
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: t.errors.twoFactorState })).toBeVisible();
+  // An app on the Home Screen has no button of its own for that.
+  await page.getByRole("button", { name: t.twoFactor.reload }).click();
+  const { codes } = await connect(page, t, [t.twoFactor.start, t.twoFactor.confirm]);
+
+  await stale.getByRole("button", { name: t.twoFactor.start }).click();
+  await expect(stale.getByRole("alert").filter({ hasText: t.errors.twoFactorState })).toBeVisible();
+  await stale.getByRole("button", { name: t.twoFactor.reload }).click();
+  // The codes may be gone with that tab. New ones are one press away.
+  await stale.getByRole("link", { name: t.secondStep.newCodes }).click();
+  await expect(stale.getByRole("button", { name: t.twoFactor.renew })).toBeVisible();
+  await stale.close();
+
+  await page.getByRole("button", { name: t.twoFactor.codesDone }).click();
+  await expect(title(page, t.week.current)).toBeVisible();
+  await signOut({ page, t });
+  await signIn({ page, t });
+  await enter(page, codes[0]!);
+  await expect(title(page, t.week.current)).toBeVisible();
+  await page.context().close();
+});
+
 test("a new phone takes over, and nothing offers to turn the second step off", async ({ browser }) => {
   const page = await open(browser);
   await signIn({ page, t });

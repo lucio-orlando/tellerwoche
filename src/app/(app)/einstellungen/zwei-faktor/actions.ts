@@ -19,7 +19,7 @@ export type SetupState = FormState & { uri?: string; secret?: string };
 export type CodesState = FormState & { recoveryCodes?: string[] };
 
 export async function startTwoFactorAction(_previous: SetupState, form: FormData): Promise<SetupState> {
-  return answerForLogin<SetupState>(form, startTwoFactor);
+  return answerForLogin<SetupState>(form, (ctx) => startTwoFactor(ctx, { isNewPhone: form.has("isNewPhone") }));
 }
 
 /** The cookie also makes Next.js send the page again. two-factor.tsx and second-step.tsx keep the codes on it. */

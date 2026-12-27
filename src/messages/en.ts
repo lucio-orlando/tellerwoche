@@ -587,6 +587,8 @@ export const en: Messages = {
     text: "This app can be reached over the internet. That’s why every account needs a phone as well.",
     apps: "On an iPhone, the Passwords app can do this. On Android, Google Authenticator is one that can.",
     goOn: "Go to the app",
+    codesLost: "Didn’t save your recovery codes? Then create new ones.",
+    newCodes: "Go to the codes",
   },
   twoFactor: {
     title: "Two-factor sign-in",
@@ -594,6 +596,7 @@ export const en: Messages = {
     off: "Off",
     text: "When you sign in, the app also asks for a code from an authenticator app on your phone. A stolen password alone is then no longer enough.",
     start: "Set up",
+    reload: "Reload the page",
     scan: "Connect your authenticator app",
     scanText: "On your phone, open the authenticator app directly. On a computer, scan the image with the app.",
     qrCode: "QR code for the authenticator app",
@@ -911,11 +914,11 @@ export const en: Messages = {
       },
       two_factor_enabled: {
         subject: "Two-factor sign-in turned on",
-        text: "From now on, signing in also takes a code from the authenticator app that was just connected. If that isn’t yours, ask someone with admin rights right away to turn two-factor sign-in off and to give you a link for a new password.",
+        text: "From now on, signing in also takes a code from the authenticator app that was just connected. If that isn’t yours, ask someone with admin rights right away to turn two-factor sign-in off and to give you a link for a new password. On the server, there is a command for this as well.",
       },
       two_factor_moved: {
         subject: "Two-factor sign-in on a new phone",
-        text: "The codes now come from the authenticator app that was just connected. The previous app and the old recovery codes no longer work. If that isn’t yours, ask someone with admin rights right away to turn two-factor sign-in off and to give you a link for a new password.",
+        text: "The codes now come from the authenticator app that was just connected. The previous app and the old recovery codes no longer work. If that isn’t yours, ask someone with admin rights right away to turn two-factor sign-in off and to give you a link for a new password. On the server, there is a command for this as well.",
       },
       two_factor_disabled: {
         subject: "Two-factor sign-in turned off",
