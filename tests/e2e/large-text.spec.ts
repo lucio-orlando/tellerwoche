@@ -1,14 +1,28 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type JSHandle, type Page, test } from "@playwright/test";
 import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
+import { fill } from "@/i18n/format";
 import { LOCALES } from "@/i18n/locale";
 import { messages } from "@/messages";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen, importRecipe, LEEK_PIE } from "./recipes";
+import { planShopping, startList } from "./shopping";
 import { cookbook, planWeek } from "./swiss-week";
 import { isInside, lookThrough } from "./views";
 
 test.describe.configure({ timeout: 90_000 });
+
+/** The words of a text that go on in the next line. */
+const brokenWords = (text: JSHandle<Element>) =>
+  text.evaluate((element) => {
+    const words = element.firstChild!;
+    return [...words.textContent!.matchAll(/[^\s-]+/g)].flatMap(({ 0: word, index }) => {
+      const range = document.createRange();
+      range.setStart(words, index);
+      range.setEnd(words, index + word.length);
+      return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1 ? word : [];
+    });
+  });
 
 const SMALL = { name: "a very small phone with text at 200 %", width: 320, height: 568, text: 200 };
 
@@ -52,17 +66,35 @@ for (const locale of LOCALES) {
       for (const path of ["/einstellungen/ziele", `/einstellungen/personen/${mia}`]) {
         await page.goto(path);
         await page.evaluate(() => document.fonts.ready);
-        const broken = await page.getByRole("switch").evaluate((button: HTMLButtonElement) => {
-          const text = button.labels[0]!.firstChild!;
-          return [...text.textContent!.matchAll(/[^\s-]+/g)].flatMap(({ 0: word, index }) => {
-            const range = document.createRange();
-            range.setStart(text, index);
-            range.setEnd(text, index + word.length);
-            return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1 ? word : [];
-          });
-        });
-        expect(broken, path).toEqual([]);
+        const label = await page.getByRole("switch").evaluateHandle((button: HTMLButtonElement) => button.labels[0]!);
+        expect(await brokenWords(label), path).toEqual([]);
         await isInside(page, "main");
+      }
+    });
+
+    test("with large text, the words of a row stay whole, and so does its button", async ({ page }) => {
+      const kitchen = await createKitchen();
+      await planShopping(kitchen);
+      await startList(kitchen.ctx);
+      await signIn({ page, t });
+      await expect(page).toHaveURL("/");
+      await db`
+        insert into session (user_id, verifier_hash, rotated_at, confirmed_at, expires_at, user_agent, created_at)
+        values (${kitchen.ctx.userId}, 'other', now(), now(), now() + interval '1 day', 'other', now())`;
+      for (const [width, text] of [[320, 200], [390, 200], [320, 150]] as const) {
+        await page.setViewportSize({ width, height: 844 });
+        const enlarge = () => page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), text);
+        await page.goto("/einkauf");
+        await enlarge();
+        const lastDay = page.locator("main li").filter({ has: page.getByRole("button", { name: t.shopping.changeLastDay }) });
+        const title = lastDay.getByText(t.shopping.lastDay, { exact: true });
+        for (const words of [title, title.locator("+ *")]) {
+          expect(await brokenWords((await words.elementHandle())!), `${width} px, ${text} %`).toEqual([]);
+        }
+        await page.goto("/einstellungen/geraete");
+        await enlarge();
+        const end = page.getByRole("button", { name: fill(t.devices.endOf, { device: t.devices.unknown }) });
+        expect(await end.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth), `${width} px, ${text} %`).toBeLessThanOrEqual(0);
       }
     });
 

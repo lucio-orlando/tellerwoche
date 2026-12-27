@@ -36,7 +36,7 @@ export function ListOptions({ list, mealDays, hasEarlier }: ListOptionsProps) {
           title={t.shopping.lastDay}
           text={dayText(list.endDate, i18n)}
           action={
-            <button type="button" onClick={() => setIsOpen(true)} aria-label={t.shopping.changeLastDay} className="min-h-11 rounded-field font-semibold text-ink underline underline-offset-4 @min-[9.5rem]:shrink-0">
+            <button type="button" onClick={() => setIsOpen(true)} aria-label={t.shopping.changeLastDay} className="min-h-11 shrink-0 rounded-field font-semibold text-ink underline underline-offset-4">
               {t.review.change}
             </button>
           }

@@ -30,12 +30,12 @@ type RowProps = {
 };
 
 export function ListRow({ title, text, icon: Icon, isWarning, href, onOpen, id, action }: RowProps) {
-  const row = "flex min-h-16 items-center gap-4 @max-[12rem]:gap-2 px-4 py-3 wide:px-5";
+  const row = "flex min-h-16 items-center gap-4 @max-[14rem]:gap-2 px-4 py-3 wide:px-5";
   const way = `${row} -outline-offset-4 hover:bg-quiet`;
   const further = <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />;
   const content = (
     <>
-      {Icon && <Icon className={`size-6 shrink-0 @max-[12rem]:hidden ${isWarning ? "text-danger" : "text-ink"}`} aria-hidden="true" />}
+      {Icon && <Icon className={`size-6 shrink-0 @max-[14rem]:hidden ${isWarning ? "text-danger" : "text-ink"}`} aria-hidden="true" />}
       <span className="min-w-0 grow hyphens-auto">
         <span className="block text-row font-semibold">{title}</span>
         {text && <span className={`block text-sm ${isWarning ? "text-danger" : "text-muted"}`}>{text}</span>}
@@ -43,7 +43,7 @@ export function ListRow({ title, text, icon: Icon, isWarning, href, onOpen, id, 
     </>
   );
   return (
-    // With large text on a small phone, the words get the room of the icon.
+    // With large text on a small phone, the words get the room of the icon, and what can be done goes below them.
     <li className="@container">
       {href ? (
         <Link href={href} className={way}>
@@ -56,7 +56,7 @@ export function ListRow({ title, text, icon: Icon, isWarning, href, onOpen, id, 
           {further}
         </button>
       ) : (
-        <div className={row}>
+        <div className={`${row} @max-[14rem]:flex-wrap`}>
           {content}
           {action}
         </div>
