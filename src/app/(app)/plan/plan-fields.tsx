@@ -216,7 +216,7 @@ function NoteFields({ plan, people, isPast, isLocked, onChange }: FieldsProps<No
     <div className="grid gap-5">
       {!isLocked && (
         <TextField
-          label={isPast ? t.plan.noteTextPast : t.plan.noteText}
+          label={isPast ? t.plan.whatPast : t.plan.noteText}
           hint={t.plan.noteHint}
           required={false}
           autoComplete="off"

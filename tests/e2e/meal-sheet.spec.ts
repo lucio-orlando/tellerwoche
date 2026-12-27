@@ -672,6 +672,23 @@ test("the sheet names guessed ingredients like the week", async ({ page }) => {
   await expect(sheet(page).getByText(/nur vermutet/)).toBeVisible();
 });
 
+test("above the keyboard of a phone, at least two results can be read while somebody types", async ({ page }) => {
+  await cook({ servingsToCook: 4 });
+  await page.setViewportSize({ width: 390, height: 500 });
+  await page.goto(weekUrl);
+  await addTo(page, "Mittwoch").click();
+  const rows = sheet(page).getByRole("listitem");
+  await sheet(page).getByRole("searchbox").tap();
+  for (const typed of ["", "mit"]) {
+    await sheet(page).getByRole("searchbox").fill(typed);
+    // The one that is left over is the first of them, below a heading of its own.
+    await expect(rows.first()).toContainText("Dienstag");
+    await expect(sheet(page).getByRole("listitem").filter({ hasText: "Käseschnitten" })).toHaveCount(typed ? 0 : 1);
+    for (const row of [rows.first(), rows.nth(1)]) await expect(row).toBeInViewport({ ratio: 1 });
+  }
+  await expect(sheet(page).getByText(written(wednesday))).toBeInViewport({ ratio: 1 });
+});
+
 test("a food starts with the search field, and what cannot be saved shows no energy", async ({ page }) => {
   await page.goto(weekUrl);
   await openDay(page, tuesday);

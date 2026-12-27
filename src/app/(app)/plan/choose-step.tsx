@@ -2,17 +2,17 @@
 
 import { Apple, ArrowUp, NotebookPen } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, type Ref, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, type Ref, useRef, useState } from "react";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { buttonClass, Button } from "@/ui/button";
+import { DishPlate } from "@/ui/dish-plate";
 import { FormMessage } from "@/ui/form-message";
 import { LoadingState } from "@/ui/loading-state";
 import { filledPillClass } from "@/ui/pill";
 import { SearchField } from "@/ui/search-field";
 import { SheetBody, SheetFooter, SheetHeader } from "@/ui/sheet";
 import type { LeftoverChoice, RecipeChoice } from "@/server/meal-choices";
-import { RecipePicture } from "../rezepte/recipe-picture";
 import { type Plan, planLeftover, planNote, planRecipe, type When } from "./draft";
 import { servingsOf } from "@/domain/dividing";
 import { known, portions } from "./texts";
@@ -23,10 +23,12 @@ import { useSuggestions } from "./use-suggestions";
 import { dayName, type Person } from "./week-data";
 import { SlotField } from "./slot-field";
 
+/** The question, and the day it is about. */
+export type Head = Pick<ComponentProps<typeof SheetHeader>, "title" | "above" | "day">;
+
 type ChooseStepProps = {
-  title: string;
+  head: Head;
   when: When;
-  today: string;
   people: Person[];
   viewerId: string;
   /** The stored meal that becomes something else. */
@@ -41,7 +43,7 @@ type ChooseStepProps = {
 };
 
 /** What there will be: something that is left over, a recipe, a single food or a note. */
-export function ChooseStep({ title, when, today, people, viewerId, mealId, table, offers, onWhen, onChoose, onFood }: ChooseStepProps) {
+export function ChooseStep({ head, when, people, viewerId, mealId, table, offers, onWhen, onChoose, onFood }: ChooseStepProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const field = useRef<HTMLInputElement>(null);
@@ -67,18 +69,18 @@ export function ChooseStep({ title, when, today, people, viewerId, mealId, table
   const note = (text: string) => onChoose(planNote(text, people));
   return (
     <>
-      <SheetHeader title={title} day={{ date: when.date, today }}>
+      <SheetHeader {...head}>
         <SlotField when={when} onChange={(next) => keepRows(field.current, () => onWhen(next))} />
       </SheetHeader>
       {/* It stays in sight. The mark takes its place from the field, so that nothing below it moves. */}
-      <div className="flex gap-2 px-4 pt-4 pb-2 wide:px-6">
+      <div className="flex gap-2 px-4 pt-4 pb-2 sheet-low:pt-3 sheet-low:pb-1 wide:px-6">
         <div className="min-w-0 grow">
           <SearchField ref={field} label={t.plan.search} value={typed} onChange={setTyped} />
         </div>
         {isAbove && suggested.length > 0 && <MarkAbove text={t.suggestions.title} onShow={showSuggestions} />}
       </div>
       <SheetBody>
-        <div className="grid gap-5">
+        <div className="-mt-1 grid gap-5 sheet-low:-mt-3 sheet-low:gap-3">
           {!results && <LoadingState />}
           {results && !choices && (
             <div className="grid justify-items-start gap-3">
@@ -202,7 +204,7 @@ function Offers({ title, headingRef, children }: { title?: string; headingRef?: 
   return (
     <div>
       {title && (
-        <h3 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="mb-1 scroll-mt-4 font-semibold outline-none">
+        <h3 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="mb-1 scroll-mt-4 text-sm leading-5 font-bold text-muted outline-none">
           {title}
         </h3>
       )}
@@ -211,19 +213,20 @@ function Offers({ title, headingRef, children }: { title?: string; headingRef?: 
   );
 }
 
+/** Its lines are whole pixels high with every size of text, or suggestions that come late would move the list by half a one. */
 type OfferProps = { title: string; imageId: string | null; reasons?: string; text: string; onChoose?: () => void; href?: string };
 
 function Offer({ title, imageId, reasons, text, onChoose, href }: OfferProps) {
-  const className = "flex w-full items-center gap-3 rounded-field px-2 py-2 text-left hover:bg-quiet active:bg-quiet";
+  const className = "flex min-h-18 w-full items-center gap-3.5 rounded-field px-2 py-1.5 text-left hover:bg-quiet active:bg-quiet";
   const content = (
     <>
-      <RecipePicture imageId={imageId} isSmall className="size-14 shrink-0 rounded-field @max-[14rem]:hidden" />
+      <DishPlate imageId={imageId} title={title} isSmall className="size-15 @max-[14rem]:hidden" />
       <span className="min-w-0">
-        <span lang="de" className="block font-semibold hyphens-auto">
+        <span lang="de" className="block text-row leading-[1.2] font-semibold hyphens-auto">
           {title}
         </span>
-        {reasons && <span className="block text-sm font-semibold text-ink">{reasons}</span>}
-        {text && <span className="block text-sm text-muted">{text}</span>}
+        {reasons && <span className="block text-sm leading-5 font-semibold text-ink">{reasons}</span>}
+        {text && <span className="block text-sm leading-5 text-muted">{text}</span>}
       </span>
     </>
   );

@@ -34,7 +34,7 @@ const freshMeal = () => ({ newId: newId(), isAgain: false });
 
 /** First what there will be, then who eats how much of it. A stored meal and a recipe from its own page start with the second step. */
 function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClose"> & { target: Target }) {
-  const { locale } = useI18n();
+  const { t, locale } = useI18n();
   const [meal, setMeal] = useState<Meal | null>("meal" in target ? target.meal : null);
   const [when, setWhen] = useState<When>("meal" in target ? target.meal : target);
   const [plan, setPlan] = useState<Plan | null>(() => {
@@ -47,7 +47,11 @@ function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClos
   // The ID of a new meal stays the same until it is saved. Once it was sent, nobody knows whether it has arrived.
   const [fresh, setFresh] = useState(freshMeal);
   const members = week.people.filter(({ isRemoved }) => !isRemoved);
-  const title = formatDate(dateOf(when.date), locale, { weekday: "long", day: "numeric", month: "long" });
+  const head = {
+    title: when.date < week.today ? t.plan.whatPast : t.plan.what,
+    above: formatDate(dateOf(when.date), locale, { weekday: "long", day: "numeric", month: "long" }),
+    day: { date: when.date, today: week.today },
+  };
 
   const choose = (next: Plan) => {
     // Another recipe for the same table: who eats, and how much, stays.
@@ -91,9 +95,7 @@ function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClos
   if (step === "food") {
     return (
       <FoodStep
-        title={title}
-        date={when.date}
-        today={week.today}
+        head={head}
         onBack={() => setStep("choose")}
         onChoose={(food) => choose(planFood(food, week.viewerId))}
       />
@@ -101,9 +103,8 @@ function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClos
   }
   return (
     <ChooseStep
-      title={title}
+      head={head}
       when={when}
-      today={week.today}
       people={members}
       viewerId={week.viewerId}
       mealId={meal?.id}

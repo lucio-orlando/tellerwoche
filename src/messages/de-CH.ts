@@ -87,6 +87,8 @@ export const deCH = {
     noRecipesOther: "Ohne Rezept planen",
   },
   plan: {
+    what: "Was gibt es?",
+    whatPast: "Was gab es?",
     search: "Rezept suchen",
     recipes: "Rezepte",
     leftovers: "Noch übrig",
@@ -100,6 +102,8 @@ export const deCH = {
     changeWhen: "Tag und Mahlzeit ändern",
     day: "Tag",
     slot: "Mahlzeit",
+    /** Where the four stand beside each other. */
+    slotsShort: { fruehstueck: "Frühstück", mittagessen: "Mittag", snack: "Snack", abendessen: "Abend" },
     earlierDays: "Frühere Tage",
     laterDays: "Spätere Tage",
     who: "Wer isst mit?",
@@ -129,7 +133,6 @@ export const deCH = {
     enterServings: "Portionen eintragen",
     gramsFor: "Gramm für {name}",
     noteText: "Was ist geplant?",
-    noteTextPast: "Was gab es?",
     noteHint: "Zum Beispiel «Fondue bei Oma». Eine Notiz hat keine Nährwerte.",
     submit: "Einplanen",
     pending: "Wird gespeichert",
