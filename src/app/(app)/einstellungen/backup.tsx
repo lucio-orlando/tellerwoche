@@ -8,21 +8,30 @@ import { ListRow } from "@/ui/list";
 
 // For administrators only: they can look on the server, and nobody else has to worry.
 
-type BackupProps = { status: BackupStatus; i18n: I18n };
+type BackupProps = { status: BackupStatus; isEncrypted: boolean; i18n: I18n };
 
-/** Above everything else in the settings, once backups are missing. */
-export function BackupWarning({ status, i18n: { t } }: BackupProps) {
+/** Above everything else in the settings, once backups are missing, or if whoever finds one on a server could read it. */
+export function BackupWarning({ status, isEncrypted, isOnServer, i18n: { t } }: BackupProps & { isOnServer: boolean }) {
   const texts = t.settings.backup;
-  if (status.state === "old") return <FormMessage tone="error">{fill(texts.oldWarning, { days: status.days })}</FormMessage>;
-  return status.state === "none" && <FormMessage tone="error">{texts.noneWarning}</FormMessage>;
+  const text =
+    status.state === "old" ? fill(texts.oldWarning, { days: status.days })
+    : status.state === "none" ? texts.noneWarning
+    : !isEncrypted && isOnServer && texts.notEncryptedWarning;
+  return text && <FormMessage tone="error">{text}</FormMessage>;
 }
 
 const ICONS = { recent: DatabaseBackup, old: TriangleAlert, none: TriangleAlert, unknown: CircleHelp };
 
-export function BackupRow({ status, i18n }: BackupProps) {
+export function BackupRow({ status, isEncrypted, i18n }: BackupProps) {
   const texts = i18n.t.settings.backup;
   const { state } = status;
-  const text = "at" in status ? whenText(status.at, i18n) : state === "none" ? texts.none : texts.unknown;
+  const when = "at" in status ? whenText(status.at, i18n) : state === "none" ? texts.none : texts.unknown;
+  const text = (
+    <>
+      {when}
+      {!isEncrypted && <span className="block">{texts.notEncrypted}</span>}
+    </>
+  );
   return <ListRow icon={ICONS[state]} title={texts.title} text={text} isWarning={state === "old" || state === "none"} />;
 }
 

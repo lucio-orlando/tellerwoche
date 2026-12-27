@@ -399,6 +399,9 @@ export const en: Messages = {
       unknown: "Can’t be seen from here. Have a look on the server.",
       oldWarning: "No backup for {days} days. Have a look on the server.",
       noneWarning: "No backup yet. Have a look on the server.",
+      notEncrypted: "Not encrypted",
+      notEncryptedWarning:
+        "The backups aren’t encrypted. Anyone who gets hold of one can read everything. The README explains how to change that.",
     },
   },
   ai: {

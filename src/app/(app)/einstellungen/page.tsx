@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { z } from "zod";
 import { backupStatus } from "@/domain/backup-schedule";
 import { FOOD_SOURCE } from "@/domain/food-source";
+import { env, isOnServer } from "@/env";
 import { DoneMessage } from "@/forms/done-message";
 import type { I18n } from "@/i18n/client";
 import { fill, formatList } from "@/i18n/format";
@@ -36,14 +37,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const [people, twoFactor, email] = await Promise.all([listPeople(ctx), getTwoFactor(ctx), getEmail(ctx)]);
   const me = people.find(({ id }) => id === ctx.personId)!;
   const ai = ctx.role === "admin" && (await getAiUsage(ctx));
-  const backup = ctx.role === "admin" && backupStatus(await readSharedLastBackup(), new Date());
+  const backup = ctx.role === "admin" && {
+    status: backupStatus(await readSharedLastBackup(), new Date()),
+    isEncrypted: !!env.BACKUP_PUBLIC_KEY,
+    i18n,
+  };
   const { done } = query.parse(await searchParams);
   return (
     <>
       <PageHeader title={t.settings.title} text={fill(t.settings.who, { name: me.name })} />
       <div data-overview="" className="grid gap-6">
         {done && <DoneMessage success={done} />}
-        {backup && <BackupWarning status={backup} i18n={i18n} />}
+        {backup && <BackupWarning {...backup} isOnServer={isOnServer()} />}
         <div className="grid grid-cols-[minmax(0,1fr)] items-baseline gap-x-[clamp(2rem,5vw,4rem)] gap-y-6 wide:grid-cols-2">
           <div className={COLUMN}>
             <div className="grid gap-2">
@@ -78,7 +83,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <ListRow href="/einstellungen/passwort" icon={KeyRound} title={t.password.title} />
               <ListRow href="/einstellungen/geraete" icon={MonitorSmartphone} title={t.devices.title} />
               <ListRow href="/einstellungen/aktivitaet" icon={History} title={t.activity.title} />
-              {backup && <BackupRow status={backup} i18n={i18n} />}
+              {backup && <BackupRow {...backup} />}
             </Group>
             <div className="grid gap-3">
               <p className="text-sm wrap-anywhere text-muted">{fill(t.settings.signedInAs, { email })}</p>

@@ -428,6 +428,9 @@ export const deCH = {
       unknown: "Von hier aus nicht zu sehen. Schau auf dem Server nach.",
       oldWarning: "Seit {days} Tagen kein Backup. Schau auf dem Server nach.",
       noneWarning: "Noch kein Backup. Schau auf dem Server nach.",
+      notEncrypted: "Nicht verschlüsselt",
+      notEncryptedWarning:
+        "Die Backups sind nicht verschlüsselt. Wer eines in die Hände bekommt, kann alles lesen. Im README steht, wie du das änderst.",
     },
   },
   /** For administrators. */

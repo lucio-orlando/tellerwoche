@@ -399,6 +399,9 @@ export const es: Messages = {
       unknown: "No se puede ver desde aquí. Compruébalo en el servidor.",
       oldWarning: "Hace {days} días que no se hace ninguna copia de seguridad. Compruébalo en el servidor.",
       noneWarning: "Aún no hay ninguna copia de seguridad. Compruébalo en el servidor.",
+      notEncrypted: "Sin cifrar",
+      notEncryptedWarning:
+        "Las copias de seguridad no están cifradas. Quien consiga una puede leerlo todo. En el README se explica cómo cambiarlo.",
     },
   },
   ai: {

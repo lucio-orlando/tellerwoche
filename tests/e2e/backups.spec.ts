@@ -36,6 +36,8 @@ test("administrators see when the last backup was made, and are warned once none
   await madeAt(Date.now() - 1000);
   await open(page);
   await expect(row(page)).toContainText(/Zuletzt (heute|gestern), \d\d:\d\d/);
+  // The app under test has no key for backups, which matters less on this computer than on a server.
+  await expect(row(page)).toContainText(texts.notEncrypted);
   await expect(sign(page, "database-backup")).toBeVisible();
   await expect(warning(page)).toHaveCount(0);
 
