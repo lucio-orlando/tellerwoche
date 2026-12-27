@@ -5,6 +5,8 @@
 export const deCH = {
   appDescription: "Die Woche planen, zusammen einkaufen, wissen, was da ist.",
   language: "Sprache",
+  /** Before signing in. */
+  today: "Heute ist {day}",
   navigation: {
     label: "Hauptnavigation",
     week: "Woche",

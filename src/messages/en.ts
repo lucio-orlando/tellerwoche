@@ -3,6 +3,7 @@ import type { Messages } from "./de-CH";
 export const en: Messages = {
   appDescription: "Plan the week, shop together, know what you have at home.",
   language: "Language",
+  today: "Today is {day}",
   navigation: {
     label: "Main navigation",
     week: "Week",

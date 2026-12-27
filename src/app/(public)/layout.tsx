@@ -1,21 +1,36 @@
 import type { ReactNode } from "react";
 import { APP_NAME } from "@/app-name";
+import { dateOf, todayInZurich } from "@/domain/dates";
+import { fill, formatDate } from "@/i18n/format";
 import { LanguageSwitch } from "@/i18n/language-switch";
 import { getI18n } from "@/server/i18n";
+import { dayProps } from "@/ui/day";
 import { FormMessage } from "@/ui/form-message";
-import { TodayPlate } from "./today-plate";
+import { Plate } from "@/ui/plate";
 
-/** A form beside a large plate with today's weekday. On phones, the plate is part of the name above it. */
+/** A form below an area in the colour of today, which is the left half of wide screens. On low screens it is only a bar. */
 export default async function PublicLayout({ children }: { children: ReactNode }) {
-  const { t } = await getI18n();
+  const { t, locale } = await getI18n();
+  const today = todayInZurich();
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr] wide:grid-cols-2 wide:grid-rows-1">
-      <header className="flex items-center gap-3 bg-quiet pt-safe-3 pr-safe-4 pb-3 pl-safe-4 wide:grid wide:grid-rows-[1fr_auto_1fr] wide:justify-items-center wide:pt-safe-10 wide:pr-10 wide:pb-safe-10 wide:pl-safe-10">
-        <TodayPlate />
-        <p className="text-lg font-bold wide:row-start-1 wide:self-start wide:justify-self-start">{APP_NAME}</p>
+      <header {...dayProps(today, today)} className="bg-day pt-safe-4 pr-safe-5 pb-4 pl-safe-5 text-on-day screen-high:pt-safe-16 screen-high:pb-6.5 wide:sticky wide:top-0 wide:grid wide:min-h-dvh wide:content-end wide:self-start wide:pr-12 wide:pb-safe-12 wide:pl-safe-12">
+        <div className="@container flex items-center gap-[min(1rem,4cqi)] screen-high:flex-col screen-high:items-start screen-high:gap-3.5 wide:screen-high:gap-6">
+          <span className="shrink-0 rounded-full bg-plate p-[min(0.375rem,1.5cqi)] screen-high:p-2.25 wide:screen-high:p-[2.5cqi]">
+            <Plate isColourful className="size-[min(3.5rem,17cqi)] screen-high:size-[min(5.375rem,30cqi)] wide:screen-high:size-[min(13rem,34cqi)]" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[min(1.6875rem,11cqi)] leading-none font-extrabold tracking-[-0.02em] whitespace-nowrap screen-high:text-[min(3.125rem,18cqi)] wide:screen-high:text-[min(6rem,16cqi)]">
+              {APP_NAME}
+            </p>
+            <p className="mt-1.5 font-medium wide:screen-high:mt-3 wide:screen-high:text-lg">
+              {fill(t.today, { day: formatDate(dateOf(today), locale, { weekday: "long" }) })}
+            </p>
+          </div>
+        </div>
       </header>
-      <div className="flex flex-col pr-safe-4 pb-safe-4 pl-safe-4 wide:pt-safe-0 wide:pl-4">
-        <main className="mx-auto w-full max-w-md grow py-8 wide:my-auto wide:grow-0">
+      <div className="flex flex-col pr-safe-5 pb-safe-6 pl-safe-5 wide:justify-center wide:pt-safe-6">
+        <main className="mx-auto w-full max-w-md pt-5 pb-6 screen-high:pt-7">
           <noscript>
             <div className="mb-5">
               <FormMessage tone="error">{t.login.needsJavaScript}</FormMessage>

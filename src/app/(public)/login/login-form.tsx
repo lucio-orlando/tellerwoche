@@ -47,7 +47,8 @@ export function LoginForm({ done }: { done?: keyof Messages["login"]["done"] }) 
   }
   return (
     <>
-      <PageHeader title={t.login.title} />
+      {/* The button says the same, so only screen readers need it. */}
+      <h1 className="sr-only">{t.login.title}</h1>
       {done && !state.error && (
         <div className="mb-5">
           <FormMessage tone="success">{t.login.done[done]}</FormMessage>

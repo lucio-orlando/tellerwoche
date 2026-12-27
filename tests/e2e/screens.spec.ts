@@ -1,4 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
+import { dateOf, todayInZurich, weekdayOf } from "@/domain/dates";
+import { fill, formatDate } from "@/i18n/format";
+import type { Locale } from "@/i18n/locale";
 import { type Messages, messages } from "@/messages";
 import { admin, SETUP_TOKEN } from "./app";
 import { db, emptyDatabase } from "./db";
@@ -61,6 +64,13 @@ test("the public screens look right", async ({ browser }) => {
       await check(name);
     }
     await page.goto("/login");
+    // The day by its name, not only by its colour.
+    const locale = (await page.locator("html").getAttribute("lang")) as Locale;
+    const today = dateOf(todayInZurich());
+    const day = page.getByRole("banner");
+    await expect(day).toContainText(fill(t.today, { day: formatDate(today, locale, { weekday: "long" }) }));
+    await expect(day).toHaveAttribute("data-day", String(weekdayOf(today)));
+    await expect(day).toHaveAttribute("data-today", "true");
     await check("login");
     await page.goto("/login?done=invitation");
     await expect(page.getByRole("status")).toHaveText(t.login.done.invitation);

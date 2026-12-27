@@ -3,6 +3,7 @@ import type { Messages } from "./de-CH";
 export const es: Messages = {
   appDescription: "Planifica la semana, organiza la compra en común y ten a la vista lo que hay en casa.",
   language: "Idioma",
+  today: "Hoy es {day}",
   navigation: {
     label: "Navegación principal",
     week: "Semana",
