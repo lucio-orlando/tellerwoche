@@ -250,13 +250,14 @@ type SheetFooterProps = {
   children: ReactNode;
 };
 
+/** As high as with its line, which forced colours would show even if it were see-through. */
 const EMPTY_FOOTER =
-  "border-transparent before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:hidden before:h-6 before:bg-linear-to-t before:from-ground sheet-high:before:block sheet-high:*:last:min-h-13";
+  "pt-[calc(0.75rem+1px)] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:hidden before:h-6 before:bg-linear-to-t before:from-ground sheet-high:before:block sheet-high:*:last:min-h-13";
 
 /** Waits as well: some of its buttons delete something without a question. */
 export function SheetFooter({ isEmpty, children }: SheetFooterProps) {
   return (
-    <div className={`relative grid animate-calm gap-3 border-t px-4 pt-3 pb-safe-3 wide:px-6 wide:pb-5 ${isEmpty ? EMPTY_FOOTER : "border-line"}`}>
+    <div className={`relative grid animate-calm gap-3 px-4 pb-safe-3 wide:px-6 wide:pb-5 ${isEmpty ? EMPTY_FOOTER : "border-t border-line pt-3"}`}>
       {children}
     </div>
   );

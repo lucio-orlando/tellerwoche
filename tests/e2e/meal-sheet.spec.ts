@@ -660,6 +660,8 @@ test("what is chosen can be told apart in forced colours", async ({ page }) => {
   await page.goto(weekUrl);
   await openDay(page, tuesday);
   await dish(page).click();
+  // There is no button below the meal yet, so there is no line that sets it apart.
+  await expect(sheet(page).locator("form > :last-child")).toHaveCSS("border-top-width", "0px");
   await choose(page, t.plan.changeWhen);
   await expect(group(page, t.plan.slot)).toBeVisible();
   const colours = (tiles: Locator) => tiles.evaluateAll((all) => new Set(all.map((tile) => getComputedStyle(tile).backgroundColor)).size);
