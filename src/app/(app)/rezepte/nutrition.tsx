@@ -5,7 +5,7 @@ import type { RecipeView } from "@/server/recipes";
 
 type NutritionProps = { recipe: Pick<RecipeView, "ingredients" | "total" | "perServing" | "uncertain">; i18n: I18n };
 
-/** Per serving if possible. Energy first, then the rest. What is missing or only a guess stands right below, never hidden. */
+/** Per serving if possible, in one line with the energy first. What is missing or only a guess stands right below, never hidden. */
 export function Nutrition({ recipe: { ingredients, total, perServing, uncertain }, i18n }: NutritionProps) {
   const { t, locale } = i18n;
   const { macros, missing } = perServing ?? total;
@@ -14,22 +14,23 @@ export function Nutrition({ recipe: { ingredients, total, perServing, uncertain 
   if (ingredients.length === 0) return <p className="text-muted">{t.nutrition.needsIngredients}</p>;
   return (
     <div className="grid gap-4">
-      <dl className="flex flex-wrap gap-x-4 gap-y-3">
-        <div className="flex basis-full flex-row-reverse flex-wrap-reverse items-baseline justify-end gap-2">
-          <dt className="text-muted">{t.nutrition.kcal}</dt>
-          <dd className="text-xl font-semibold whitespace-nowrap tabular-nums">{whole(macros.kcal)}</dd>
-        </div>
+      <dl className="flex max-w-100 flex-wrap justify-between gap-x-3 gap-y-3">
+        <Value name={t.nutrition.kcal} value={whole(macros.kcal)} />
         {(["protein", "fat", "carbs"] as const).map((name) => (
-          <div key={name} className="flex grow basis-0 flex-col-reverse justify-end wrap-normal">
-            <dt className="text-sm text-muted">{t.nutrition[name]}</dt>
-            <dd className="font-semibold whitespace-nowrap tabular-nums">{fill(t.nutrition.grams, { amount: whole(macros[name]) })}</dd>
-          </div>
+          <Value key={name} name={t.nutrition[name]} value={fill(t.nutrition.grams, { amount: whole(macros[name]) })} />
         ))}
       </dl>
       <Doubts missing={missing} uncertain={uncertain} i18n={i18n} />
     </div>
   );
 }
+
+const Value = ({ name, value }: { name: string; value: string }) => (
+  <div className="flex flex-col-reverse justify-end wrap-normal">
+    <dt className="text-sm text-muted">{name}</dt>
+    <dd className="text-row font-bold whitespace-nowrap tabular-nums">{value}</dd>
+  </div>
+);
 
 type DoubtsProps = {
   missing: number;

@@ -1077,6 +1077,11 @@ export const deCH = {
   },
   recipe: {
     plan: "Einplanen",
+    plannedToday: {
+      fruehstueck: "Geplant für heute zum Frühstück", mittagessen: "Geplant für heute Mittag",
+      snack: "Geplant für heute als Snack", abendessen: "Geplant für heute Abend",
+    },
+    plannedFor: "Geplant für {when}",
     ingredients: "Zutaten",
     steps: "Zubereitung",
     noSteps: "Bei diesem Rezept steht keine Zubereitung.",

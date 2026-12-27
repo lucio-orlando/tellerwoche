@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { addDays, dateOf, todayInZurich, weekdayOf } from "@/domain/dates";
-import { formatDate, formatShortDay } from "@/i18n/format";
+import { fill, formatDate, formatShortDay, plural } from "@/i18n/format";
 import { messages } from "@/messages";
 import { saveMeal } from "@/server/plan";
 import { signIn } from "./household";
@@ -44,4 +44,33 @@ test("the list says for each recipe when it is cooked next", async ({ page }) =>
   await expect(page.locator("main [data-day]")).toHaveCount(3);
   const spoken = new RegExp(`Lauchwähe.*${t.plan.planned}: ${formatDate(dateOf(later), "de-CH", { weekday: "long" })}`);
   await expect(page.getByRole("link", { name: spoken })).toBeVisible();
+});
+
+test("the page of a recipe has the colour of its next day, and offers first what is next", async ({ page }) => {
+  const head = page.locator("main header");
+  const area = head.locator("[data-day]");
+  const ways = head.getByRole("link").filter({ hasText: new RegExp(`${t.cooking.title}|${t.recipe.plan}`) });
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/rezepte/${recipes.magronen}`);
+    await expect(area).toHaveAttribute("data-day", dayOf(today));
+    await expect(area).toHaveAttribute("data-today", "true");
+    await expect(area).toContainText(t.recipe.plannedToday.abendessen);
+    await expect(ways).toHaveText([t.cooking.title, t.recipe.plan]);
+
+    await page.goto(`/rezepte/${recipes.waehe}`);
+    await expect(area).toHaveAttribute("data-day", dayOf(later));
+    await expect(area).not.toHaveAttribute("data-today");
+    await expect(area).toContainText(fill(t.recipe.plannedFor, { when: formatDate(dateOf(later), "de-CH", { weekday: "long" }) }));
+    await expect(ways).toHaveText([t.recipe.plan, t.cooking.title]);
+
+    await page.goto(`/rezepte/${recipes.curry}`);
+    await expect(head).toContainText(plural(t.recipes.servings, 4, "de-CH"));
+    await expect(area).toHaveCount(0);
+    await expect(ways).toHaveText([t.recipe.plan, t.cooking.title]);
+
+    // Nobody knows how much of it to cook, so it cannot be planned.
+    await page.goto(`/rezepte/${recipes.schnitten}`);
+    await expect(ways).toHaveText([t.cooking.title]);
+  }
 });

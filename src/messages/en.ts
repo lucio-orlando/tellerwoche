@@ -1019,6 +1019,11 @@ export const en: Messages = {
   },
   recipe: {
     plan: "Plan",
+    plannedToday: {
+      fruehstueck: "Planned for breakfast today", mittagessen: "Planned for lunch today",
+      snack: "Planned as a snack today", abendessen: "Planned for dinner today",
+    },
+    plannedFor: "Planned for {when}",
     ingredients: "Ingredients",
     steps: "Method",
     noSteps: "This recipe has no method.",

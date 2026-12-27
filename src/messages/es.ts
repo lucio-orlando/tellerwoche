@@ -1029,6 +1029,11 @@ export const es: Messages = {
   },
   recipe: {
     plan: "Planificar",
+    plannedToday: {
+      fruehstueck: "Planificada para el desayuno de hoy", mittagessen: "Planificada para el almuerzo de hoy",
+      snack: "Planificada como snack para hoy", abendessen: "Planificada para la cena de hoy",
+    },
+    plannedFor: "Planificada para el {when}",
     ingredients: "Ingredientes",
     steps: "Preparación",
     noSteps: "Esta receta no tiene preparación.",
