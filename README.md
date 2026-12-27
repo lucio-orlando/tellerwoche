@@ -618,7 +618,7 @@ Run `npm run db:prepare` again whenever there are new migrations or foods. It ma
 | `npm run test:e2e` | Builds the app and uses it in a browser: every screen, a whole week with two phones, accessibility | 75 minutes |
 | `npm run test:year` | A household plans, shops and eats for 52 weeks: how often the list misses something or asks for too much | 7 minutes |
 
-The times are from a laptop with 14 cores that was also busy with other things, with 2 processes for `test:int`. The browser tests run one after the other. GitHub runs the first three for every pull request, and also builds the image and restores a backup with it (`scripts/test-restore.sh`).
+The times are from a laptop with 14 cores that was also busy with other things, with 2 processes for `test:int`. The browser tests run one after the other. GitHub runs the first three for every pull request, the browser tests in six parts at the same time, and also builds the image and restores a backup with it (`scripts/test-restore.sh`).
 
 - All but the first start a throwaway PostgreSQL from `compose.test.yaml` in memory. It stays on for the next run. To stop it: `docker compose -f compose.test.yaml down`.
 - Run the simulated year before and after you change a rule for the stock or the list, and compare the figures it prints. `YEAR_WEEKS=4` makes it short, and with `YEAR_SEED=2` other things happen by chance.

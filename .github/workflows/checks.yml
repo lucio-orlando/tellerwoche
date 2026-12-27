@@ -32,21 +32,46 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:unit
-      # Starts the Postgres of compose.test.yaml, which the browser tests use as well.
+      # Starts the Postgres of compose.test.yaml.
       - run: npm run test:int
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  # One after the other, they take more than an hour. Playwright never splits a file, so more parts would hardly help:
+  # the longest file alone takes most of the slowest part.
+  browser:
+    name: Browser tests ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      # A failure in one part says nothing about the others.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: docker compose -f compose.test.yaml up -d --wait
       - run: npm run build
       # The version of Playwright is the one in the lockfile.
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --reporter=list,html
+      - run: npx playwright test --shard=${{ matrix.part }}/${{ strategy.job-total }} --reporter=list,html
       # It holds test data only: this job has no secret that could end up in it.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: playwright-report/
           if-no-files-found: ignore
           retention-days: 5
-      - run: npm audit --omit=dev --audit-level=high
 
   restore:
     name: Image, backup and restore
