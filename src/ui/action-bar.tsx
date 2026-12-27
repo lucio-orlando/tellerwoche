@@ -1,0 +1,17 @@
+import type { ReactNode } from "react";
+
+/**
+ * What there is to do on a page, such as adding something or saving. On a phone it stays in sight right above the
+ * navigation, solid, so that nothing shines through. On wide screens it is a part of the page, and where there is little
+ * room, on a low screen or with large text, it scrolls along.
+ *
+ * It has to be the last child of a `@container` with the whole width of the page. Its buttons share a row, and a text
+ * in a `<p>` gets one of its own.
+ */
+export function ActionBar({ children }: { children: ReactNode }) {
+  return (
+    <div className="bottom-[calc(4rem+env(safe-area-inset-bottom)+var(--notes,0px))] -mx-4 mt-6 flex flex-wrap gap-2 bg-ground px-4 py-3 *:flex-auto max-wide:@min-[20rem]:screen-high:sticky wide:mx-0 wide:px-0 [&>p]:basis-full">
+      {children}
+    </div>
+  );
+}
