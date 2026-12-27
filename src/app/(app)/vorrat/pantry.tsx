@@ -35,7 +35,7 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
   const { t } = i18n;
   const { answers } = useStock();
   const foods = useMemo(() => withAnswers(read, readAt, answers), [read, readAt, answers]);
-  const { shelves, keep } = useShelves(foods);
+  const { shelves, keep, letGo } = useShelves(foods);
   const field = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState("");
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -54,6 +54,8 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
     setNote(undefined);
     setOpened({ id: food.id, name: food.name, food });
   };
+  // In a search, no list is under the finger, and what was changed must not be missing at its new place afterwards.
+  const onPress = search ? letGo : keep;
   const finish = (saved: PantryFood) => {
     setNote(fill(t.stock.now, { food: saved.name, stock: stockText(saved, i18n) }));
     setOpened(null);
@@ -72,7 +74,7 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
         <div className={`grow pt-1.5 wide:pt-3 ${rowsInSight}`}>
           {search ? (
             <>
-              <Found search={search} foods={foods} onOpen={openFood} onPress={keep} onOwnFood={() => setOwnFood(search)} />
+              <Found search={search} foods={foods} onOpen={openFood} onPress={onPress} onOwnFood={() => setOwnFood(search)} />
               {/* What was searched for comes first. */}
               <ScanTop isQuiet={false} />
             </>
@@ -84,14 +86,14 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
                   <Button onClick={() => field.current?.focus()}>{t.stock.emptyAction}</Button>
                 </EmptyState>
               ) : (
-                <Shelves {...shelves} onOpen={openFood} onPress={keep} />
+                <Shelves {...shelves} onOpen={openFood} onPress={onPress} />
               )}
             </>
           )}
         </div>
         <ScanBar isQuiet={isEmpty} />
       </div>
-      <FoodSheet opened={opened} onClose={() => setOpened(null)} onSaved={finish} onPress={keep} />
+      <FoodSheet opened={opened} onClose={() => setOpened(null)} onSaved={finish} onPress={onPress} />
       <OwnFoodDialog name={ownFood} onClose={() => setOwnFood(undefined)} onCreated={({ id, name }) => setOpened({ id, name })} />
       <DoneNote text={note} onEnd={() => setNote(undefined)} />
     </div>
