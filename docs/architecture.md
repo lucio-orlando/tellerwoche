@@ -18,6 +18,7 @@ flowchart TD
   web["Recipe pages"]
   off["Open Food Facts"]
   ai["Claude API, optional"]
+  mail["Mail server, optional"]
   phone -->|HTTPS| proxy --> pages --> server
   server --> domain
   server --> db
@@ -25,6 +26,7 @@ flowchart TD
   server -->|safe-fetch| web
   server -->|barcode only| off
   server -->|recipe text only| ai
+  server -->|alerts| mail
 ```
 
 - **[src/domain](../src/domain) holds the rules** and nothing else: how a dish is divided, what is missing, what a purchase counts for. It knows no database and no React. So the rules can be tested with plain values, and the browser uses the same ones while somebody moves a portion.
@@ -88,9 +90,12 @@ If you write a new change, start with `changeList` as soon as the list could dep
 
 - **Passwords** have at least 12 characters and are kept as Argon2id. At most two are checked at once, so that a flood of attempts cannot fill the memory ([password.ts](../src/server/password.ts)).
 - **Two tokens in cookies** ([session.ts](../src/server/session.ts)). The access token lasts 15 minutes. The refresh token is replaced at each use. If a replaced one shows up again after 30 seconds, somebody has copied it, and the session ends. Without use, a session ends after 30 days, and in any case after 90.
-- **A code from the phone** is optional, with 10 recovery codes. Its secret is encrypted with a key made from `AUTH_SECRET`.
+- **A code from the phone** is required on a server, which means as soon as `APP_URL` begins with `https:`. There are 10 recovery codes. Its secret is encrypted with a key made from `AUTH_SECRET`. The one of a new phone waits beside the old one until its first code ([two-factor.ts](../src/server/two-factor.ts)).
+- **Without that code, a login is no member** ([ctx.ts](../src/server/ctx.ts)). `requireMember`, `currentMember` and `memberOfPage` know nothing of it, so every page, action and route is closed by default. Only what sets up the phone asks for `requireLogin` or `loginOfPage`, and [second-step.test.ts](../tests/integration/second-step.test.ts) lists these files.
 - **Sensitive changes** ask for the password again, and for a code if that is on, unless somebody has just done so within 5 minutes ([confirmation.ts](../src/server/confirmation.ts)).
 - **Wrong attempts are limited** per address and login, but a known browser has a count of its own. So a stranger cannot lock anybody out ([rate-limit.ts](../src/server/rate-limit.ts), and the [table in the README](../README.md#limits-when-signing-in)).
+
+**Alerts by email start where the event is noted** ([security-events.ts](../src/server/security-events.ts)). The same transaction leaves the event and the mail in the database, so there is never one without the other, and nobody waits for a mail server while signing in. [loop.ts](../src/server/mail/loop.ts) sends what is due. The right password without its code becomes a mail only when the time for the code is over.
 
 [proxy.ts](../src/proxy.ts) refuses changes that come from another website and gives each page a content policy with a nonce. It renews sessions, but decides nothing: that is for `requireMember`.
 
@@ -153,7 +158,9 @@ This sets `data-day`, from 0 for Monday to 6 for Sunday. Today also gets `data-t
 | Spices have 0 calories | A pinch adds almost nothing, and nobody weighs it | A dish with much paprika or cinnamon is a little too low |
 | Fruit, milk and oil only "there", "low" or "out" | Nobody writes down each apple | Nobody can see how much is left, so the list can only guess |
 | The list covers everything from today to its last day | One rule that people can predict | Whoever shops twice a week has to choose the last day |
-| No scheduler | Nothing that can silently stop | The first request after midnight does more work |
+| No scheduler for meals and stock | Nothing that can silently stop | The first request after midnight does more work |
+| Backups are encrypted for a key that is not on the server | A stolen copy is worth nothing | Whoever loses the private key loses the backups. Restoring needs a person who pastes it |
+| The second step cannot be left out on a server | The app is open to the internet, and one weak password would be enough | Everybody needs a phone or a recovery code to sign in |
 | One lock per household for plan, stock and list | Simple to reason about, no lost changes | Changes of one household wait for each other, for milliseconds |
 | A refresh token that is used twice ends the session | A stolen cookie is noticed | Rarely, a lost answer signs somebody out |
 | One process | One container to run, and queues in memory are enough | The app cannot be spread over several servers |

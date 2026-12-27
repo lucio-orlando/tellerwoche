@@ -27,7 +27,7 @@ It runs in Docker on a server at home and is meant to be reached over the intern
 - **A stock without bookkeeping.** Scan the barcodes of what you bought. Meals take their ingredients off by themselves. Fruit, milk or oil are only "there", "low" or "out", so nobody has to count apples. What is low comes first. If an amount is too old to be trusted, the app asks before it makes the next list.
 - **Cooking mode.** One step per screen in large type, with the amounts for the servings you cook, and the screen stays on. At the end it says how many grams go on each plate.
 - **Goals and weight stay private.** The app shows your goals to others only if you allow it, and your weight to nobody, not even an administrator. This has [limits](#an-administrator-cannot-sign-in): an administrator can reset your login, whoever runs the server can read its database, and a hidden calorie goal can be guessed from your portions.
-- **No account with anybody else.** You sign in to your own server. The app has no advertising and no tracking. It asks others only for the recipe pages you import, for barcodes it does not know, and, if you set a key, for [help with recipes from an AI](#ai-for-recipes-optional).
+- **No account with anybody else.** You sign in to your own server. The app has no advertising and no tracking. It asks others only for the recipe pages you import, for barcodes it does not know, and, if you set a key, for [help with recipes from an AI](#ai-for-recipes-optional). [Alerts](#alerts-by-email-optional) go through a mail server of your choice, or not at all.
 
 ## What it does not do
 
@@ -60,7 +60,7 @@ The code, the tests and this documentation were written with [Claude Code](https
 
 ## Contents
 
-- **Run it:** [What you need](#what-you-need) · [First start](#first-start) · [Reaching the app](#reaching-the-app) · [On the Home Screen](#on-the-home-screen) · [Scanning packages](#scanning-packages) · [AI for recipes](#ai-for-recipes-optional) · [Updating](#updating) · [Backups](#backups) · [After a break-in](#after-a-break-in) · [Limits when signing in](#limits-when-signing-in) · [An administrator cannot sign in](#an-administrator-cannot-sign-in)
+- **Run it:** [What you need](#what-you-need) · [First start](#first-start) · [Reaching the app](#reaching-the-app) · [On the Home Screen](#on-the-home-screen) · [Scanning packages](#scanning-packages) · [AI for recipes](#ai-for-recipes-optional) · [Alerts by email](#alerts-by-email-optional) · [Updating](#updating) · [Backups](#backups) · [After a break-in](#after-a-break-in) · [Limits when signing in](#limits-when-signing-in) · [An administrator cannot sign in](#an-administrator-cannot-sign-in)
 - **Change it:** [Development](#development) · [Architecture](docs/architecture.md) · [Security](SECURITY.md)
 - [License](#license)
 
@@ -71,7 +71,8 @@ The next sections are the guide for whoever runs the server.
 - A server with Docker Engine 28 or newer and Docker Compose 2.33.1 or newer.
 - A domain or subdomain, for example `essen.example.ch`. The app needs an address of its own, without a path behind it.
 - One way for visitors to reach it: a reverse proxy you already run, the included Caddy, or a tunnel.
-- Outgoing connections for the app: DNS, and ports 80 and 443 to import recipes, for the optional [AI](#ai-for-recipes-optional), and to [look up new barcodes](#scanning-packages) at `world.openfoodfacts.org`.
+- Outgoing connections for the app: DNS, and ports 80 and 443 to import recipes, for the optional [AI](#ai-for-recipes-optional), and to [look up new barcodes](#scanning-packages) at `world.openfoodfacts.org`. For the optional [alerts](#alerts-by-email-optional), also the port of your mail server.
+- A phone for everybody who signs in, with an app that shows two-factor codes. The Passwords app of an iPhone can do that, and on Android, for example, Google Authenticator.
 
 ## First start
 
@@ -90,18 +91,29 @@ The next sections are the guide for whoever runs the server.
 
 3. Decide [how visitors reach the app](#reaching-the-app) and set `TRUSTED_PROXIES` accordingly.
 
-4. Start it:
+4. Create the key for the [backups](#backups):
 
    ```sh
-   docker compose up -d --build
+   docker compose build
+   docker compose run --rm --no-deps backup age-keygen
+   ```
+
+   The line that starts with `AGE-SECRET-KEY-1` is the private key. Save it in your password manager now: it is shown only this once, and without it, nobody can open a backup. Enter the public key, which starts with `age1`, as `BACKUP_PUBLIC_KEY` in `.env`. It can only lock backups, so the server never needs the private one.
+
+5. Start it:
+
+   ```sh
+   docker compose up -d
    docker compose ps
    ```
 
    `app`, `db` and `backup` should become healthy. A service called `prepare` runs before the app: it creates the tables, loads the foods and ends.
 
-5. Open `/setup` at your address, enter the value of `SETUP_TOKEN` as the setup code, and create the first administrator. The page closes for good afterwards, and you can delete the line with `SETUP_TOKEN` from `.env`. Turn on two-factor sign-in under Settings, which is the round button with your first letter, then invite the others under Settings → People.
+6. Open `/setup` at your address, enter the value of `SETUP_TOKEN` as the setup code, and create the first administrator. The page closes for good afterwards, and you can delete the line with `SETUP_TOKEN` from `.env`.
 
-6. Save a copy of `.env` in your password manager. Backups do not contain it, and without `AUTH_SECRET` nobody with two-factor sign-in gets in after a restore.
+7. Sign in. The app now asks you to connect an authenticator app on your phone, and lets nobody in without it. Save the ten recovery codes that it shows at the end: they are the way in without the phone. Then invite the others under Settings → People. Settings is the round button with your first letter. On `http://localhost`, where nobody else gets in, the phone is optional.
+
+8. Save a copy of `.env` in your password manager. Backups do not contain it, and without `AUTH_SECRET` no code from a phone works after a restore.
 
 ## Reaching the app
 
@@ -335,6 +347,33 @@ Restoring an older backup also brings back the AI cost counted at that time, so 
 
 To see how well it works and what it costs, run `npm ci` and `npm run ai:try` in a copy of the repository with the key in `.env`. This sends one request with 20 sample lines, which the limits of the app do not count. No accuracy has been measured yet.
 
+## Alerts by email (optional)
+
+With a mail server in the settings, the app writes to people when something happens to their login, so that they do not have to look for it. Without one, everything is still listed under Settings → Activity.
+
+| Who | About what |
+|---|---|
+| the person | a sign-in from a browser that is not known, the right password without the code, many wrong codes, a recovery code that was used, a signed-in device that was copied or has changed its browser |
+| the person | a new password, a link for one, two-factor sign-in turned on or off or moved to a new phone, new recovery codes |
+| all administrators | an invitation that was used, somebody with new admin rights, no good backup for two days |
+
+The mails go to the address with which somebody signs in. They say what happened, when and on what kind of device, in the language of that person. They contain no names, no visitor's address, nothing about plans or goals, and never a link. So a mail with a link is not from the app.
+
+| Setting in `.env` | |
+|---|---|
+| `SMTP_URL` | `smtps://name:password@mail.example.ch` for port 465, or `smtp://name:password@mail.example.ch` for port 587. Add another port at the end: `:2525`. Write special characters in the name and the password as in web addresses, such as `%40` for `@` and `%24` for `$` |
+| `MAIL_FROM` | The sender, for example `essen@example.ch`. The mail server has to accept it for this name |
+
+The connection is always encrypted. If the mail server cannot do that, nothing is sent. Whoever controls your server can read this password, so take a mailbox or an access that is only for the app, if your provider offers that.
+
+After changing `.env`, run `docker compose up -d`, and then try it:
+
+```sh
+docker compose exec app node test-mail.mjs anna@example.ch
+```
+
+If the mail server does not answer, the app tries again for two days. Administrators see under Settings whether alerts are on and whether the last one got through; `docker compose logs app` has the reason if it did not. The same thing causes at most ten mails a day for each person.
+
 ## Updating
 
 ```sh
@@ -352,9 +391,9 @@ To go back to an older version after its database has been updated, check out th
 
 ## Backups
 
-Every night at 03:00 Zurich time, the `backup` service writes `backup-YYYYMMDD-HHMMSS.tar.gz` with the database and all images to `backups/`. If the server was off, it catches up as soon as it runs again. A picture that is saved or deleted during those seconds may be missing or left over. After a success, backups older than 14 days are deleted, but the newest 14 always stay, whatever their age. For another folder, set `BACKUP_DIR` in `.env`; it needs the same owner.
+Every night at 03:00 Zurich time, the `backup` service writes `backup-YYYYMMDD-HHMMSS.tar.gz.age` with the database and all images to `backups/`. If the server was off, it catches up as soon as it runs again. A picture that is saved or deleted during those seconds may be missing or left over. After a success, backups older than 14 days are deleted, but the newest 14 always stay, whatever their age. For another folder, set `BACKUP_DIR` in `.env`; it needs the same owner.
 
-Every archive is read back completely before it counts. If a backup fails, the service tries again every hour. The app itself does not see the backups. The service only tells it the time of the last good one, at most a minute later. Administrators see it in the settings, with a warning once it is more than two days old.
+Every archive is read back completely before it counts. If a backup fails, the service tries again every hour. The app itself does not see the backups. The service only tells it the time of the last good one, at most a minute later. Administrators see it in the settings, with a warning once it is more than two days old, and get an [alert](#alerts-by-email-optional) if these are on.
 
 ```sh
 docker compose ps backup          # unhealthy: no good backup for 26 hours
@@ -365,17 +404,21 @@ docker compose exec backup scripts/backup.sh   # make one now
 
 **If the disk is full,** the backup fails, leaves nothing unfinished behind, and keeps all older ones. Make room with `docker image prune` and `docker builder prune`, or move old backups to another device. The next attempt follows within the hour. If the database stopped as well, `docker compose up -d` starts it again.
 
-**A backup contains everything:** names, emails, goals, weights, plans, password hashes and the encrypted two-factor secrets. Only user 1000 and root can read the files. Keep copies just as private, best on an encrypted disk.
+**A backup contains everything:** names, emails, goals, weights, plans, password hashes and the encrypted two-factor secrets. It is therefore encrypted with [age](https://age-encryption.org) for `BACKUP_PUBLIC_KEY`. Whoever gets hold of a file, also on another device, can do nothing with it without the private key, and that is not on the server.
+
+- **Without `BACKUP_PUBLIC_KEY`,** backups are still made, but everybody who gets hold of the file can read them. Their names end in `.tar.gz`, and the settings show a warning. To encrypt from now on, create a key as in step 4 of [First start](#first-start), run `docker compose up -d` and make a backup. Older ones stay readable until they are deleted after 14 days, or until you delete them, together with their copies.
+- **If the private key is lost,** nobody can open the backups that were made for it, not even you. The running app is not affected. Create a new key at once, and make a backup.
+- **A new key** only counts for new backups. Keep the old private key as long as there are backups for it.
 
 ### Copies on another device
 
 A backup on the same disk does not help if the disk breaks. Fetch them regularly from another device, for example with a nightly job:
 
 ```sh
-rsync -a --include='backup-*.tar.gz' --exclude='*' user@server:tellerwoche/backups/ tellerwoche-backups/
+rsync -a --include='backup-*.tar.gz*' --exclude='*' user@server:tellerwoche/backups/ tellerwoche-backups/
 ```
 
-The user on the server must be allowed to read the folder, so it has to be user 1000 or root. This command never deletes copies, so clean up old ones yourself. Fetching is safer than sending: whoever breaks into the server cannot delete the copies. Keep the copy of `.env` somewhere else than the backups.
+The user on the server must be allowed to read the folder, so it has to be user 1000 or root. This command never deletes copies, so clean up old ones yourself. Fetching is safer than sending: whoever breaks into the server cannot delete the copies. Keep the private key and the copy of `.env` somewhere else than the backups.
 
 ### Restoring
 
@@ -383,24 +426,32 @@ A restore replaces the database and all images. Whatever was entered after the b
 
 ```sh
 docker compose stop app backup
-docker compose run --rm restore                                # lists the backups
-docker compose run --rm restore backup-20270115-030000.tar.gz  # asks before it changes anything
+docker compose run --rm restore                                    # lists the backups
+docker compose run --rm restore backup-20270115-030000.tar.gz.age  # asks before it changes anything
 docker compose up -d
 ```
 
+It asks for the private key. Paste it from your password manager; it is neither shown nor saved. To see whether a backup and your key fit together, without changing anything and while the app runs:
+
+```sh
+docker compose run --rm restore --check backup-20270115-030000.tar.gz.age
+```
+
+Do this once after the first backup, and then now and again. Only this shows that the key in your password manager is the right one.
+
 The archive is checked and the data prepared on the side first. If anything goes wrong, the running data stays as it is. A backup from an older version is brought up to date at the next start. One from a newer version is refused until you update the app. If a restore is interrupted, for example by a power failure, the app does not start until `docker compose run --rm restore` has finished or undone it.
 
-**Accounts go back in time as well.** The passwords from the time of the backup are valid again, and so are recovery codes used since then and accounts removed since then. Two-factor sign-in is on or off as it was. Weight entries deleted since then are back too. Open Settings → People afterwards, remove accounts that should be gone, and ask everyone to renew what they have changed since, above all a password that somebody else had learned.
+**Accounts go back in time as well.** The passwords from the time of the backup are valid again, and so are recovery codes used since then and accounts removed since then. The phone that was connected then is the right one again; whoever had none yet connects one at the next sign-in. Weight entries deleted since then are back too. Open Settings → People afterwards, remove accounts that should be gone, and ask everyone to renew what they have changed since, above all a password that somebody else had learned.
 
 If the current data might still be needed, make a backup of it first. Restore only backups you made yourself: a foreign file brings its own accounts, and its database part can contain commands that run in your database.
 
 ### On a new server
 
 1. Follow steps 1 and 2 of [First start](#first-start), but use your saved `.env`. `AUTH_SECRET` must be the same.
-2. Copy the backup into the folder with `sudo cp backup-20270115-030000.tar.gz backups/`, and run `sudo chown -R 1000:1000 backups`.
+2. Copy the backup into the folder with `sudo cp backup-20270115-030000.tar.gz.age backups/`, and run `sudo chown -R 1000:1000 backups`.
 3. Run `docker compose build`, then the restore and `docker compose up -d` as above.
 
-If `AUTH_SECRET` is lost, people with two-factor sign-in cannot get in. Help the first administrator with `--disable-two-factor`, as described next.
+If `AUTH_SECRET` is lost, no code from a phone works any more. Help the first administrator with `--disable-two-factor`, as described [below](#an-administrator-cannot-sign-in). They can then help the others.
 
 `scripts/test-restore.sh` proves on your machine that backup and restore work, and that the database user of the app can neither run programs nor read files on the database server. It uses an installation of its own, which it removes again, and ends with `restore ok`.
 
@@ -412,7 +463,7 @@ If only one person's password became known, and that person is no administrator,
 
 **If somebody may have controlled the server itself,** and not only the app, nothing on it can be trusted any more. Do steps 1 to 3, set the server up from scratch, and go on with step 4 there, with a new copy of this repository. [On a new server](#on-a-new-server) says how the backup gets there. Prefer a [copy on another device](#copies-on-another-device), which nobody on the server could change. No volume has to be deleted there.
 
-Then also replace every other secret that was on the server: SSH keys, the token of the tunnel, the access to your DNS or dynamic DNS, and the key of the proxy's certificate, which you should have revoked. With the old token of a tunnel, for example, the intruder could still take the place of the new server.
+Then also replace every other secret that was on the server: SSH keys, the token of the tunnel, the access to your DNS or dynamic DNS, and the key of the proxy's certificate, which you should have revoked. If you have restored a backup there while somebody may have been watching, they can have the private key for the backups as well: create a new one, and delete the copies made for the old one once you no longer need them. With the old token of a tunnel, for example, the intruder could still take the place of the new server.
 
 1. **Stop the app, and keep what is there.** From now on, nobody gets in. The copy keeps old backups from being cleaned up, and the new backup holds the state of today, with its traces:
 
@@ -432,9 +483,9 @@ Then also replace every other secret that was on the server: SSH keys, the token
      from security_event e left join person p on p.id = e.person_id order by e.created_at"
    ```
 
-4. **Replace the secrets in `.env`.** Create new values for `AUTH_SECRET` and `POSTGRES_PASSWORD` with `openssl rand -hex 32`. Leave `AUTH_SECRET_PREVIOUS` and `ANTHROPIC_API_KEY` empty, and delete the line with `SETUP_TOKEN`.
+4. **Replace the secrets in `.env`.** Create new values for `AUTH_SECRET` and `POSTGRES_PASSWORD` with `openssl rand -hex 32`. Leave `AUTH_SECRET_PREVIOUS` and `ANTHROPIC_API_KEY` empty, and delete the line with `SETUP_TOKEN`. If there is an `SMTP_URL`, change that password at your mail provider and enter the new one.
 
-   The new `AUTH_SECRET` signs everyone out on all devices. It also makes all authenticator apps and recovery codes useless, so nobody with two-factor sign-in gets in before step 6. With the old value in `AUTH_SECRET_PREVIOUS`, stolen sessions would go on working. It does not change passwords, nor does it end open invitations and password links. The next step does both.
+   The new `AUTH_SECRET` signs everyone out on all devices. It also makes all authenticator apps and recovery codes useless, so nobody gets in before step 6. With the old value in `AUTH_SECRET_PREVIOUS`, stolen sessions would go on working. It does not change passwords, nor does it end open invitations and password links. The next step does both.
 
 5. **Start with an empty database, and restore a backup into it.** The new database takes the new password. Choose the last backup from before the break-in. If you do not know when that was, take the one from step 1: nothing is lost then, but whatever the intruder changed is still there. **If somebody may have reached the database itself or the server, use only a backup from before:** a later one can contain hidden commands that go on working after the restore. The last command makes all old passwords useless: whoever tries one is only told that it did not work.
 
@@ -443,8 +494,8 @@ Then also replace every other secret that was on the server: SSH keys, the token
    docker compose build
    docker compose down
    docker volume rm tellerwoche_db tellerwoche_data
-   docker compose run --rm restore                                # lists the backups
-   docker compose run --rm restore backup-20270115-030000.tar.gz
+   docker compose run --rm restore                                    # lists the backups
+   docker compose run --rm restore backup-20270115-030000.tar.gz.age
    docker compose exec db psql -U meal -c "update \"user\" set password_hash = 'none'"
    ```
 
@@ -455,11 +506,11 @@ Then also replace every other secret that was on the server: SSH keys, the token
    docker compose exec app node reset-admin.mjs anna@example.ch --disable-two-factor
    ```
 
-   Open it, set a password, sign in and turn on two-factor sign-in again. Then go through Settings → People. Remove accounts that nobody knows, and admin rights that somebody should not have. For everyone else, turn off two-factor sign-in if it is on, and create a link for a new password. Whoever used the old password elsewhere has to change it there too.
+   Open it, set a password, sign in and connect your phone again. Then go through Settings → People. Remove accounts that nobody knows, and admin rights that somebody should not have. For everyone else, turn off two-factor sign-in, so that they connect their phone again as well, and create a link for a new password. Whoever used the old password elsewhere has to change it there too.
 
 7. **Keep an eye on it.** Look at Settings → Activity again in the next days. Create a new [API key](#limit-and-key-at-anthropic) only now, and save the new `.env` in your password manager. Delete the copies from step 1 once you no longer need them, as they contain everything.
 
-Nothing can be called back that somebody has read: names, emails, goals, weights, plans and password hashes, also from every backup they could reach. The app itself cannot open the backups, so somebody who was only in there has seen the current data, and not what was deleted before.
+Nothing can be called back that somebody has read: names, emails, goals, weights, plans and password hashes, also from every backup they could reach that was not encrypted. The app itself cannot open the backups, so somebody who was only in there has seen the current data, and not what was deleted before.
 
 ## Limits when signing in
 
@@ -472,7 +523,7 @@ Guessing passwords and codes has to be slow, without strangers being able to loc
 
 With IPv6, a whole line (`/48`) also has a limit of its own, 60 attempts and 20 per email, as one line has countless addresses. Recovery codes count like codes from the phone.
 
-**A browser is known** once somebody has signed in there completely, with the code if there is one. It keeps a cookie for a year that says only this. The cookie signs nobody in and replaces neither password nor code. Whoever copies it can use up the attempts that this one browser has of its own; it then counts like any other until the next sign-in. A new password, or turning on two-factor sign-in, makes all earlier cookies worthless. Only the browser in which that was done stays known.
+**A browser is known** once somebody has signed in there completely, with the code if there is one. It keeps a cookie for a year that says only this. The cookie signs nobody in and replaces neither password nor code. Whoever copies it can use up the attempts that this one browser has of its own; it then counts like any other until the next sign-in. A new password, or a new phone for the codes, makes all earlier cookies worthless. Only the browser in which that was done stays known.
 
 **If codes are blocked for a day,** somebody has probably guessed 30 times with the right password. The person can still
 
@@ -494,9 +545,9 @@ This prints a link that sets a new password, once and within 24 hours:
 docker compose exec app node reset-admin.mjs anna@example.ch
 ```
 
-If the phone with the two-factor codes and the recovery codes are both lost, add `--disable-two-factor`. It also turns two-factor sign-in off and signs out all of this person's devices. Leave it out if only too many wrong codes were entered: the new password starts their count anew.
+If the phone with the two-factor codes and the recovery codes are both lost, add `--disable-two-factor`. It also forgets the phone and signs out all of this person's devices. At the next sign-in, the app asks to connect a new one. Until then, the password alone is enough, so do it right away. Leave it out if only too many wrong codes were entered: the new password starts their count anew.
 
-Everyone else gets such a link from an administrator, under Settings → People.
+Everyone else gets such a link from an administrator, under Settings → People. For a lost phone, an administrator turns off two-factor sign-in there. Whoever still has the old phone, or a recovery code, connects a new one without help, under Settings → Two-factor sign-in.
 
 **This means that an administrator can get into any account of the household.** Whoever creates such a link can also open it, set a password and sign in as that person, once they have turned off two-factor sign-in there if it is on. They would then see what the app shows to nobody else, such as hidden goals and weight entries. Give admin rights only to people whom everybody trusts with that.
 
@@ -514,7 +565,7 @@ How the parts work together, and why, is in [docs/architecture.md](docs/architec
 
 - Node.js 24 or newer, as in `.nvmrc`.
 - Docker, for the databases. PostgreSQL 17 of your own also works to develop with.
-- For the browser tests, once: `npx playwright install chromium`.
+- For the browser tests, once: `npx playwright install chromium`. One of them also needs `openssl`.
 
 ### First start as a developer
 
@@ -579,6 +630,7 @@ The times are from a laptop with 14 cores that was also busy with other things, 
 | `src/domain` | The rules: portions, needs, stock, list, dates, units. No database and no React |
 | `src/server` | Everything that reads or writes data. What acts for a member takes that member first |
 | `src/server/import`, `src/server/ai` | Recipes from a link, and the optional AI |
+| `src/server/mail` | The optional alerts by email |
 | `src/db` | Tables in `schema`, migrations, loading the foods |
 | `src/app` | Pages and server actions. The addresses are German: `plan`, `einkauf`, `rezepte`, `vorrat` |
 | `src/ui`, `src/forms`, `src/client` | Shared components, forms, and hooks for the browser |
