@@ -157,8 +157,8 @@ export async function changePassword(ctx: MemberCtx, input: { password: string }
 
 /**
  * Also voids what may come from someone who knew the old password: logins that wait for a code, and an
- * authenticator app that was not confirmed yet. Their wrong codes, the notice and the mails about them are forgotten. The callers
- * void open links. Returns the new hash.
+ * authenticator app that was not confirmed yet. Their wrong codes, the notice and the mails about them are forgotten.
+ * The callers void open links. Returns the new hash.
  */
 async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: LockedUser, password: string): Promise<string> {
   assertStrongPassword(password, email);

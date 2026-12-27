@@ -50,8 +50,9 @@ export function ConnectPhone({ onCodes, start: label, confirm, variant, isNewPho
   const [state, start, pending, isLate] = useAction(startTwoFactorAction, {}, { isOnce: true });
   if (state.error === "twoFactorState") return <StartAgain />;
   if (state.uri && state.secret) return <ConnectApp uri={state.uri} secret={state.secret} submit={confirm} onCodes={onCodes} />;
+  const begin = () => start(isNewPhone ? { isNewPhone: "yes" } : {});
   return children(
-    <AnswerButton state={state} pending={pending} isLate={isLate} onPress={() => start(isNewPhone ? { isNewPhone: "yes" } : {})} label={label} variant={variant} />,
+    <AnswerButton state={state} pending={pending} isLate={isLate} onPress={begin} label={label} variant={variant} />,
   );
 }
 
