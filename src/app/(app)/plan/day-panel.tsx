@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { isPlannable } from "@/domain/meal";
+import { useI18n } from "@/i18n/client";
 import { buttonClass } from "@/ui/button";
 import { DishPlate } from "@/ui/dish-plate";
 import { DayTotals } from "./day-totals";
@@ -20,6 +21,7 @@ export function DayPanel({ day, week }: DayPanelProps) {
   const { date, meals, totals } = day;
   const main = mainDishOf(meals);
   const isToday = date === week.today;
+  const isPast = date < week.today;
   const canAdd = isPlannable(date, week.today);
   // Then two buttons say "Kochen", and it has to be clear which dish each of them is for.
   const isOtherToCook = meals.some((meal) => meal !== main && isToCook(meal, week));
@@ -43,7 +45,7 @@ export function DayPanel({ day, week }: DayPanelProps) {
       {!isOtherToCook && (
         <div className="hidden flex-wrap items-center gap-2 week:flex">
           {main && isToCook(main, week) && <CookButton meal={main} />}
-          {canAdd && <AddButton day={day} isSmall={!isToday} />}
+          {canAdd && (main || isPast ? <AddButton day={day} isSmall={!isToday} /> : <PlanButton day={day} isSmall={!isToday} />)}
         </div>
       )}
       {totals.length > 0 && <DayTotals totals={totals} week={week} date={date} />}
@@ -56,12 +58,33 @@ export function DayPanel({ day, week }: DayPanelProps) {
 const BESIDE_PLATE =
   "[--plate-size:min(10.5rem,57cqi-3.375rem)] [--beside-plate:calc(var(--plate-size)-2.125rem)] [--beside-rim:calc(var(--plate-size)-3.5rem)] @max-[16rem]:[--plate-size:0rem]";
 
-function AddButton({ day, isSmall }: { day: Day; isSmall?: boolean }) {
+type AddButtonProps = { day: Day; isSmall?: boolean };
+
+function AddButton({ day, isSmall }: AddButtonProps) {
   const { label, button } = useAddMeal(day);
   return (
     <button {...button} className={`${buttonClass("dayQuiet")} px-0! ${isSmall ? "min-h-11! min-w-11!" : ""}`}>
       <Plus className="size-6" aria-hidden="true" />
       <span className="sr-only">{label}</span>
+    </button>
+  );
+}
+
+/** For a column with nothing but this to say. The word goes below the plus where there is no room beside it. */
+function PlanButton({ day, isSmall }: AddButtonProps) {
+  const { t } = useI18n();
+  const { label, button } = useAddMeal(day);
+  return (
+    // The ring of the focus goes past the end of the word, which gets no less room for it.
+    <button {...button} className="group -mr-2 flex max-w-[calc(100%+0.5rem)] flex-wrap items-center gap-x-2 gap-y-1 rounded-field pr-2 text-left">
+      <span
+        aria-hidden="true"
+        className={`grid shrink-0 place-items-center rounded-full border-[2.5px] border-on-day group-hover:ring-2 group-hover:ring-on-day ${isSmall ? "size-11" : "size-13"}`}
+      >
+        <Plus className="size-6" />
+      </span>
+      <span className="sr-only">{label}</span>
+      <span aria-hidden="true" className="font-semibold">{t.week.plan}</span>
     </button>
   );
 }

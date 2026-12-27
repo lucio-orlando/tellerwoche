@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
+import { dateOf } from "@/domain/dates";
 import type { Slot } from "@/domain/meal";
+import { fill, formatDate } from "@/i18n/format";
+import { LOCALES } from "@/i18n/locale";
 import { messages } from "@/messages";
 import { saveMeal } from "@/server/plan";
 import { db } from "./db";
@@ -76,6 +79,45 @@ test("on a phone, another meal than the main dish begins with its name as well, 
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(meal).toHaveAccessibleName(/^Frühstück Birchermüesli mit Beeren Anna und Mia$/);
 });
+
+for (const locale of LOCALES) {
+  test(`a column without a meal says that it can be planned, whole and on one line, in ${locale}`, async ({ page }) => {
+    const { week } = messages[locale];
+    await db`update "user" set locale = ${locale}`;
+    await db`delete from planned_meal where date in (${on(12)}, ${on(15)}, ${on(17)})`;
+    const addOf = (date: string) => dayOf(page, date).locator("[data-add]").filter({ visible: true });
+    const saysSo = async (date: string) => {
+      const add = addOf(date);
+      await expect(add).toHaveAccessibleName(fill(week.add, { day: formatDate(dateOf(date), locale, { weekday: "long" }) }));
+      const word = add.getByText(week.plan, { exact: true });
+      await expect(word).toBeVisible();
+      const { lines, isInside } = await word.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const [text, column] = [range.getBoundingClientRect(), element.closest("section")!.getBoundingClientRect()];
+        return { lines: range.getClientRects().length, isInside: text.left >= column.left + 8 && text.right <= column.right - 8 };
+      });
+      expect({ lines, isInside }, date).toEqual({ lines: 1, isInside: true });
+      const { width, height } = (await add.boundingBox())!;
+      expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+    };
+    for (const width of [1024, 1280]) {
+      await page.setViewportSize({ width, height: 768 });
+      await page.goto("/");
+      for (const date of [15, 17].map(on)) await saysSo(date);
+      // Beside meals, the plus is enough, and what is over has nothing to plan.
+      for (const date of [12, 14, 16].map(on)) {
+        await expect(addOf(date)).toBeVisible();
+        await expect(dayOf(page, date).getByText(week.plan, { exact: true })).toHaveCount(0);
+      }
+      await page.goto("/?woche=2027-01-18");
+      for (const day of [18, 19, 20, 21, 22, 23, 24]) await saysSo(on(day));
+    }
+    // All of it is one button.
+    await addOf(on(20)).getByText(week.plan, { exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
+}
 
 /** What can be seen of what has the focus, and of what it is a part of. Null once the focus has left the days. */
 const sight = (page: Page) =>
