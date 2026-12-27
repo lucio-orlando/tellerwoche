@@ -202,19 +202,19 @@ type SheetHeaderProps = {
 
 export function SheetHeader({ title, lang, above, day, picture, children }: SheetHeaderProps) {
   const { t } = useI18n();
-  const surface = day ? "bg-day pb-5 text-on-day" : "border-b border-line pb-3";
-  const size = day ? "text-dish @max-[20rem]:text-lg" : "text-lg";
+  const surface = day ? "bg-day pb-5 sheet-low:pb-3 text-on-day" : "border-b border-line pb-3";
+  const size = day ? "text-dish @max-[20rem]:text-lg sheet-low:py-0 sheet-low:text-row" : "text-lg";
   return (
     // A short sheet does not reach the notch.
     <div {...(day && dayProps(day.date, day.today))} className={`shrink-0 overflow-hidden px-4 pt-safe-3 in-data-short:pt-3 wide:px-6 wide:pt-5 ${surface}`}>
       <div className="relative grid grid-cols-[minmax(0,1fr)] gap-3">
         {picture && (
-          <div className="mx-auto flex aspect-3/2 min-h-0 w-[min(20.5rem,39cqh,80cqw)] items-end">
+          <div className="mx-auto flex aspect-2/1 min-h-0 w-[min(20.5rem,35cqh,80cqw)] items-end sheet-low:hidden">
             <div className="aspect-square w-full shrink-0">{picture}</div>
           </div>
         )}
-        <div className={`flex min-h-11 flex-col justify-center ${picture ? "" : "pr-13"}`}>
-          {above && <p className="font-medium first-letter:uppercase">{above}</p>}
+        <div className={`flex min-h-11 flex-col justify-center sheet-low:pr-13 ${picture ? "" : "pr-13"}`}>
+          {above && <p className="font-medium hyphens-auto first-letter:uppercase">{above}</p>}
           <Radix.Title lang={lang} className={`py-1 wrap-anywhere hyphens-auto @max-[16rem]:text-row @max-[16rem]:[hyphenate-limit-chars:8_3_3] ${size}`}>
             {title}
           </Radix.Title>

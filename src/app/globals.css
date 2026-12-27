@@ -337,6 +337,9 @@
   margin-bottom: calc(-1 * var(--edge-bottom));
 }
 
+/* Above the keyboard of a phone, or on a low screen. Then the area of a day is as low as it can be. */
+@custom-variant sheet-low (@container sheet (max-height: 40rem));
+
 /* Padding of at least the given step that also clears the notch and the home bar. */
 @utility pt-safe-* {
   padding-top: max(--spacing(--value(integer)), env(safe-area-inset-top));
