@@ -7,6 +7,7 @@ import { messages } from "@/messages";
 import { DayTag } from "@/ui/day-tag";
 import { DishPlate } from "@/ui/dish-plate";
 import { Meter } from "@/ui/meter";
+import { ShareBar } from "@/ui/share-bar";
 
 const MONDAY = "2026-12-21";
 
@@ -56,4 +57,19 @@ test.each([[0, "0%"], [0.25, "25%"], [1, "100%"], [1.7, "100%"], [-0.1, "0%"], [
   const meter = render(<Meter share={share} />);
   expect([...meter.matchAll(/ width="([^"]*)"/g)].map(([, found]) => found)).toEqual(["100%", width]);
   expect(meter).not.toContain("style=");
+});
+
+test("the parts of a dish are as wide as their shares, and only what is left is grey", () => {
+  const bar = render(
+    <ShareBar
+      parts={[
+        { name: "Anna", amount: "1", share: 1 },
+        { name: "2 Gäste", amount: "2", share: 2 },
+        { name: "Rest", amount: "1", share: 1, isRest: true },
+      ]}
+    />,
+  );
+  expect([...bar.matchAll(/<svg width="([^"]*)"/g)].map(([, width]) => Number(width) / 10_000)).toEqual([0.25, 0.5, 0.25]);
+  expect(bar.split("<li").slice(1).map((part) => part.includes("bg-quiet"))).toEqual([false, false, true]);
+  expect(bar).not.toContain("style=");
 });
