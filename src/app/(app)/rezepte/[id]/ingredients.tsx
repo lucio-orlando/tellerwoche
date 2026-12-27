@@ -23,8 +23,10 @@ export function Ingredients({ recipe: { id, servings, ingredients }, i18n }: { r
         {servings !== null && <p className="text-muted">{plural(t.recipes.servings, servings, locale)}</p>}
       </div>
       {ingredients.length > 0 ? (
-        // The amounts share a column, which is as wide as the widest of them.
-        <ul className={`grid gap-x-3.5 gap-y-3.5 ${hasAmounts ? "grid-cols-[fit-content(40%)_minmax(0,1fr)]" : "grid-cols-[minmax(0,1fr)]"}`}>
+        // The amounts share a column, which is as wide as the widest of them. With large text on a small phone, they stand above the food.
+        <ul
+          className={`grid grid-cols-[minmax(0,1fr)] gap-x-3.5 gap-y-3.5 ${hasAmounts ? "@min-[13rem]:grid-cols-[fit-content(40%)_minmax(0,1fr)]" : ""}`}
+        >
           {ingredients.map((line) => (
             <Ingredient key={line.id} line={line} i18n={i18n} />
           ))}
@@ -50,7 +52,7 @@ function Ingredient({ line, i18n }: LineProps) {
     <li className="col-span-full grid grid-cols-subgrid">
       {amount && (
         <>
-          <span className="min-w-11 text-right font-bold tabular-nums">{amount}</span>{" "}
+          <span className="font-bold wrap-break-word tabular-nums @min-[13rem]:text-right">{amount}</span>{" "}
         </>
       )}
       <span className="-col-end-1 flex min-w-0 flex-wrap justify-between gap-x-4">

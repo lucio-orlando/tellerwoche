@@ -72,6 +72,31 @@ for (const locale of LOCALES) {
   });
 }
 
+test("no word for a measure breaks, however small the phone is", async ({ page }) => {
+  const t = messages.en;
+  const { ctx } = await createKitchen();
+  const parsley = LEEK_PIE.lines["1 Packung Petersilie"];
+  const measures = ["Packung", "Esslöffel", "tablespoons", "cucharaditas"];
+  const recipe = await importRecipe(ctx, { ...LEEK_PIE, lines: Object.fromEntries(measures.map((measure) => [`2 ${measure} Petersilie`, parsley])) });
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  await page.goto(`/rezepte/${recipe}`);
+  for (const [width, text] of [[320, 200], [260, 100], [320, 100]] as const) {
+    await page.setViewportSize({ width, height: SMALL.height });
+    await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), text);
+    for (const measure of measures) {
+      const lines = await page.getByRole("region", { name: t.recipe.ingredients }).getByText(`2 ${measure}`, { exact: true }).evaluate((amount, word) => {
+        const range = document.createRange();
+        range.setStart(amount.firstChild!, amount.textContent.indexOf(word));
+        range.setEnd(amount.firstChild!, amount.textContent.length);
+        return range.getClientRects().length;
+      }, measure);
+      expect(lines, `${measure}, ${width} px, ${text} %`).toBe(1);
+    }
+    await isInside(page, "main");
+  }
+});
+
 test(`somebody else's change is read from its first word on ${SMALL.name}`, async ({ page }) => {
   const t = messages.en;
   const kitchen = await createKitchen();
