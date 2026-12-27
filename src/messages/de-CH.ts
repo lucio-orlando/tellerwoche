@@ -459,7 +459,7 @@ export const deCH = {
     estimate: "Bricht eine Anfrage ab, zählt der höchste Betrag, den sie gekostet haben kann.",
     translate: {
       title: "Rezepte übersetzen",
-      text: "Wähle die Sprachen, die ihr im Haushalt braucht. Neue und geänderte Rezepte übersetzt die KI dann von selbst, und alle sehen sie in ihrer Sprache. Das Original bleibt immer erhalten.",
+      text: "Wähle die Sprachen, die ihr im Haushalt braucht. Neue und geänderte Rezepte übersetzt die KI dann von selbst, und alle sehen sie in ihrer Sprache. Dafür geht das ganze Rezept an Anthropic. Das Original bleibt immer erhalten.",
       missing: { one: "{count} Rezept ist noch nicht übersetzt.", other: "{count} Rezepte sind noch nicht übersetzt." },
       cost: "Das kostet etwa {cost}.",
       tooMuch: "Dafür reicht das Budget in diesem Monat nicht. Was übrig bleibt, kannst du später übersetzen.",

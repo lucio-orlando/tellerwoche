@@ -428,7 +428,7 @@ export const en: Messages = {
     estimate: "If a request is cut off, the highest amount it could have cost is counted.",
     translate: {
       title: "Translate recipes",
-      text: "Choose the languages your household needs. AI then translates new and changed recipes by itself, and everyone sees them in their own language. The original is always kept.",
+      text: "Choose the languages your household needs. AI then translates new and changed recipes by itself, and everyone sees them in their own language. To do so, the whole recipe is sent to Anthropic. The original is always kept.",
       missing: { one: "{count} recipe isn’t translated yet.", other: "{count} recipes aren’t translated yet." },
       cost: "This costs about {cost}.",
       tooMuch: "This month’s budget isn’t enough for that. You can translate the rest later.",

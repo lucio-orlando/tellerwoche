@@ -428,7 +428,7 @@ export const es: Messages = {
     estimate: "Si una consulta se interrumpe, cuenta con lo máximo que puede haber costado.",
     translate: {
       title: "Traducir recetas",
-      text: "Elige los idiomas que necesitáis en casa. La IA traduce entonces por sí sola las recetas nuevas y las que cambiéis, y cada persona las ve en su idioma. El original se conserva siempre.",
+      text: "Elige los idiomas que necesitáis en casa. La IA traduce entonces por sí sola las recetas nuevas y las que cambiéis, y cada persona las ve en su idioma. Para ello, la receta entera se envía a Anthropic. El original se conserva siempre.",
       missing: { one: "{count} receta está sin traducir.", other: "{count} recetas están sin traducir." },
       cost: "Cuesta aproximadamente {cost}.",
       tooMuch: "El presupuesto de este mes no alcanza para todo. Podrás traducir el resto más adelante.",
