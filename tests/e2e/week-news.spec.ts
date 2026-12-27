@@ -7,6 +7,7 @@ import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { cookbook, type RecipeName } from "./swiss-week";
+import { dayOf, openDay } from "./week-page";
 
 // A week that stays open, on the tablet in the kitchen, while others plan as well.
 
@@ -28,7 +29,8 @@ const cook = (recipe: RecipeName, weekday: number) =>
   saveMeal(kitchen.ctx, {
     type: "recipe", date: addDays(monday, weekday), slot: "abendessen", recipeId: recipes[recipe], eaters: [kitchen.beat], guests: 0, servingsToCook: 1,
   });
-const meal = (page: Page, name: RegExp) => page.getByRole("region").getByRole("button", { name });
+/** Where the week shows a dish: in its closed day or, once that is open, as a button. */
+const meal = (page: Page, name: RegExp) => page.locator("[data-week]").getByText(name).filter({ visible: true });
 const sheet = (page: Page) => page.getByRole("dialog");
 const add = (page: Page, day: string) => page.getByRole("button", { name: fill(t.week.add, { day }) });
 
@@ -37,7 +39,7 @@ async function open(page: Page) {
   await signIn({ page, t });
   await expect(page).toHaveURL("/");
   await page.goto(`/?woche=${monday}`);
-  await expect(add(page, "Montag")).toBeVisible();
+  await expect(dayOf(page, monday)).toBeVisible();
   const asked: string[] = [];
   page.on("request", (request) => void (new URL(request.url()).pathname === "/plan/woche" && asked.push(request.url())));
   return asked;
@@ -62,26 +64,35 @@ test("moves nothing on the screen, and keeps the focus", async ({ page }) => {
   await cook("magronen", 3);
   const dish = await cook("dal", 4);
   for (const weekday of [5, 6]) await cook("suppe", weekday);
+  // So low that the week can be scrolled, also while all of its days are closed.
+  await page.setViewportSize({ width: 390, height: 400 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
-  const thursday = meal(page, /Älplermagronen/);
-  await thursday.evaluate((element) => scrollTo({ top: element.getBoundingClientRect().top + scrollY - 300, behavior: "instant" }));
-  const top = () => thursday.evaluate((element) => Math.round(element.getBoundingClientRect().top));
-  const before = await top();
-  expect(before).toBe(300);
-  await meal(page, /Rote-Linsen-Dal/).evaluate((element) => element.focus({ preventScroll: true }));
-  // Above what is in view, so that everything below would slide.
-  await cook("curry", 0);
-  await minute(page);
-  await expect(meal(page, /Pouletcurry/)).toBeAttached();
-  await expect(meal(page, /Rote-Linsen-Dal/)).toBeFocused();
+  await openDay(page, addDays(monday, 4));
+  // The day that opens comes into view first.
   await page.waitForTimeout(300);
-  expect(await top()).toBe(before);
+  const focused = page.getByRole("region").getByRole("button", { name: /Rote-Linsen-Dal/ });
+  await focused.evaluate((element) => element.focus({ preventScroll: true }));
+  await page.evaluate(() => scrollTo({ top: 80, behavior: "instant" }));
+  const boxOf = (weekday: number) => dayOf(page, addDays(monday, weekday)).evaluate((day) => day.getBoundingClientRect().toJSON() as DOMRect);
+  const [first, thursday] = [await boxOf(0), await boxOf(3)];
+  /** But for the part of a pixel that no browser scrolls. */
+  const expectInPlace = async () => expect(Math.abs((await boxOf(3)).top - thursday.top)).toBeLessThan(1);
+  // Above what is in view, so that everything below would slide.
+  await cook("stroganoff", 0);
+  await saveMeal(kitchen.ctx, { type: "note", date: monday, slot: "mittagessen", text: "Resten vom Fest", eaters: [kitchen.mia] });
+  await minute(page);
+  await expect(dayOf(page, monday)).toContainText("Resten vom Fest");
+  expect((await boxOf(0)).height).toBeGreaterThan(first.height);
+  await expect(focused).toBeFocused();
+  await page.waitForTimeout(300);
+  await expectInPlace();
   // The meal with the focus goes. Its day keeps it.
   await deleteMeal(kitchen.ctx, dish, { version: 1, withLeftovers: false });
   await minute(page);
-  await expect(meal(page, /Rote-Linsen-Dal/)).toHaveCount(0);
+  await expect(focused).toHaveCount(0);
   await expect(add(page, "Freitag")).toBeFocused();
-  expect(await top()).toBe(before);
+  await expectInPlace();
 });
 
 test("waits until nobody touches the week", async ({ page }) => {
@@ -113,13 +124,15 @@ test("whoever comes back sees the news at once, but a short look away asks for n
 
 test("a finger that stays on the week holds it, also after it has moved it", async ({ page }) => {
   for (const weekday of [3, 4, 5, 6]) await cook("suppe", weekday);
+  await page.setViewportSize({ width: 390, height: 640 });
   await open(page);
+  await openDay(page, addDays(monday, 3));
   await cook("curry", 2);
   const finger = await page.context().newCDPSession(page);
   const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
     finger.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 200, y }] });
-  await touch("touchStart", 600);
-  for (const y of [560, 520, 480, 440]) await touch("touchMove", y);
+  await touch("touchStart", 500);
+  for (const y of [460, 420, 380, 340]) await touch("touchMove", y);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
   const answer = page.waitForResponse(/\/plan\/woche/);
   await minute(page);
@@ -206,7 +219,7 @@ test("whoever is signed out meanwhile keeps the week, and comes to the login wit
   await minute(page);
   await page.waitForTimeout(1000);
   await expect(meal(page, /Älplermagronen/)).toBeVisible();
-  await add(page, "Montag").click();
+  await add(page, "Dienstag").click();
   await expect(page).toHaveURL("/login");
 });
 
