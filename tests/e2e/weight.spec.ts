@@ -36,7 +36,8 @@ const chart = (page: Page) => page.getByRole("img");
 const entry = (page: Page, daysAgo: number) => {
   const day = addDays(today, -daysAgo);
   const year = day.slice(0, 4) === today.slice(0, 4) ? undefined : ("numeric" as const);
-  const date = formatDate(dateOf(day), "de-CH", { day: "numeric", month: "long", year });
+  // Names are compared with plain spaces.
+  const date = formatDate(dateOf(day), "de-CH", { day: "numeric", month: "long", year }).replaceAll("\u00a0", " ");
   return page.getByRole("button", { name: new RegExp(`, ${date} [\\d.]+ kg ändern$`) });
 };
 
