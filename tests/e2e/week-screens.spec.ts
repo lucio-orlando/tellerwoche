@@ -10,6 +10,7 @@ import { everywhere, type Visit } from "./everywhere";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { cookbook, planWeek } from "./swiss-week";
+import { dayOf, openDay } from "./week-page";
 
 test.describe.configure({ timeout: 300_000 });
 
@@ -28,9 +29,16 @@ const nameOfDay = (day: string, { t }: Visit) => {
   return formatDate(new Date(`${day}T12:00:00Z`), locale, { weekday: "long" });
 };
 const sheet = (page: Page) => page.getByRole("dialog");
-/** On a phone, past days lie above the view. */
-const openDay = (visit: Visit, weekday: number) =>
-  visit.page.getByRole("button", { name: fill(visit.t.week.add, { day: nameOfDay(addDays(monday, weekday), visit) }) }).click();
+/** On a phone, past days are closed. */
+const addTo = async (visit: Visit, weekday: number) => {
+  await openDay(visit.page, addDays(monday, weekday));
+  await visit.page.getByRole("button", { name: fill(visit.t.week.add, { day: nameOfDay(addDays(monday, weekday), visit) }) }).click();
+};
+/** The one that is the main dish of its day. */
+const openMeal = async ({ page }: Visit, weekday: number, name: RegExp) => {
+  await openDay(page, addDays(monday, weekday));
+  await dayOf(page, addDays(monday, weekday)).getByRole("button", { name }).first().click();
+};
 const close = async ({ page, t }: Visit) => {
   await page.getByRole("button", { name: t.actions.close }).click();
   await expect(sheet(page)).toHaveCount(0);
@@ -49,7 +57,7 @@ test("the week and everything that plans a meal look right", async ({ browser })
     await page.waitForLoadState("networkidle");
     await check("week");
 
-    await openDay(visit, 4);
+    await addTo(visit, 4);
     await expect(sheet(page).getByRole("button", { name: /Stroganoff/ }).first()).toBeVisible();
     await expect(sheet(page).getByRole("link", { name: /Omas Käseschnitten/ })).toBeAttached();
     await page.waitForLoadState("networkidle");
@@ -71,19 +79,18 @@ test("the week and everything that plans a meal look right", async ({ browser })
     await check("plan-food");
     await close(visit);
 
-    await page.getByRole("button", { name: /Stroganoff/ }).click();
+    await openMeal(visit, 6, /Stroganoff/);
     await sheet(page).getByRole("button", { name: fill(t.plan.less, { name: "Anna" }) }).click();
     await expect(sheet(page).getByRole("button", { name: t.plan.divideAgain })).toBeVisible();
     await check("plan-recipe");
     await close(visit);
-    await page.getByRole("button", { name: /Älplermagronen/ }).click();
+    await openMeal(visit, 5, /Älplermagronen/);
     await sheet(page).getByRole("button", { name: t.plan.planLeftover }).click();
     await expect(sheet(page).getByRole("button", { name: t.plan.submit })).toBeVisible();
     await check("plan-leftover");
     await close(visit);
 
-    const dish = page.getByRole("button", { name: /Pouletcurry/ }).first();
-    await dish.click();
+    await openMeal(visit, 1, /Pouletcurry/);
     await sheet(page).getByRole("button", { name: t.plan.remove }).click();
     await expect(page.getByRole("alertdialog")).toBeVisible();
     await check("plan-remove");
@@ -96,7 +103,7 @@ test("the week and everything that plans a meal look right", async ({ browser })
     await close(visit);
 
     // Cooked already, and changed again.
-    await page.getByRole("button", { name: /Lauchwähe/ }).click();
+    await openMeal(visit, 2, /Lauchwähe/);
     await sheet(page).getByRole("button", { name: t.plan.moreGuests }).click();
     await expect(sheet(page).getByText(t.correction.recalculated)).toBeVisible();
     await check("plan-cooked");
@@ -120,7 +127,7 @@ test("an empty week, and one without recipes, look right", async ({ browser }) =
     await check("week-without-recipes");
     await cookbook(kitchen.ctx);
     await page.goto(`/?woche=${addDays(monday, 7)}`);
-    await expect(page.getByRole("heading", { name: t.week.emptyLaterTitle })).toBeVisible();
+    await expect(page.getByRole("button", { name: fill(t.week.add, { day: nameOfDay(monday, visit) }) })).toBeVisible();
     await check("week-empty");
   });
 });
@@ -136,7 +143,7 @@ test("ten people with long names fit into the week and the sheet", async ({ brow
     await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
     await page.waitForLoadState("networkidle");
     await check("week-of-ten");
-    await page.getByRole("button", { name: /Älplermagronen/ }).click();
+    await openMeal(visit, 5, /Älplermagronen/);
     await expect(sheet(page).getByRole("checkbox")).toHaveCount(10);
     await check("plan-for-ten");
   });

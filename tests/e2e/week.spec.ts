@@ -1,13 +1,15 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
+import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { addDays, mondayOf, todayInZurich } from "@/domain/dates";
 import type { Slot } from "@/domain/meal";
 import { fill } from "@/i18n/format";
+import { LOCALES } from "@/i18n/locale";
 import { messages } from "@/messages";
 import { saveMeal } from "@/server/plan";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { cookbook, foodNamed, type RecipeName } from "./swiss-week";
+import { dayOf, openDay, toggleOf } from "./week-page";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH" });
@@ -41,9 +43,10 @@ test("a household of one sees neither names nor who eats", async ({ page }) => {
   await db`delete from person where id <> ${kitchen.anna}`;
   await cook("magronen", [kitchen.anna]);
   await open(page);
+  await openDay(page, monday);
   await expect(meal(page, /Älplermagronen/)).toHaveAccessibleName("Abendessen Älplermagronen mit Apfelmus");
-  // Without a goal, the number stands alone. It is there twice, for a phone with its unit, and for the columns without.
-  await expect(day(page, "Montag").getByRole("definition")).toHaveText(/^(\d+) kcal\1 \d+ g Protein$/);
+  // Without a goal, the number stands alone. It is there more than once: with its unit it is heard, as that stands above in the table.
+  await expect(day(page, "Montag").getByRole("definition")).toHaveText([/^(\d+) \1 kcal$/, /^(\d+) g( \1 g Protein){2}$/]);
   await meal(page, /Älplermagronen/).click();
   await expect(sheet(page).getByRole("group", { name: t.plan.yours })).toBeVisible();
   await expect(sheet(page).getByText(t.plan.automatic)).toHaveCount(0);
@@ -53,20 +56,23 @@ test("a day says once why its figures are incomplete, and in the columns only th
   await db`update person set goals_visible = true`;
   await cook("waehe", [kitchen.anna, kitchen.beat, kitchen.mia]);
   await open(page);
-  const monday = day(page, "Montag");
-  const nutrients = monday.getByText(/^mind\. \d+ g Protein$/).filter({ visible: true });
+  await openDay(page, monday);
+  const onMonday = day(page, "Montag");
+  const nutrients = onMonday.getByRole("definition").filter({ hasText: /mind\. \d+ g Protein$/ }).filter({ visible: true });
   await expect(nutrients).toHaveCount(3);
-  await expect(monday.getByText(fill(t.week.missing.one, { count: 1 }))).toHaveCount(1);
+  await expect(onMonday.getByText(fill(t.week.missing.one, { count: 1 }))).toHaveCount(1);
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(nutrients).toHaveCount(1);
-  await expect(monday.getByRole("definition").first()).toContainText((await nutrients.textContent())!);
-  await expect(monday.getByText(fill(t.week.missing.one, { count: 1 }))).toHaveCount(1);
+  // Of the viewer, who comes first.
+  await expect(onMonday.getByRole("definition").nth(1)).toHaveText((await nutrients.textContent())!);
+  await expect(onMonday.getByText(fill(t.week.missing.one, { count: 1 }))).toHaveCount(1);
 });
 
 test("a recipe without servings says what is missing and where to enter it", async ({ page }) => {
   await cook("magronen", [kitchen.anna, kitchen.beat]);
   await db`update recipe set servings = null where id = ${recipes.magronen}`;
   await open(page);
+  await openDay(page, monday);
   await expect(meal(page, /Älplermagronen/)).toContainText(t.week.noServings);
   await meal(page, /Älplermagronen/).click();
   await expect(sheet(page).getByText(t.plan.servingsGone)).toBeVisible();
@@ -84,9 +90,11 @@ test("a day that is over tells what was eaten, and not what is planned", async (
   await cook("magronen", [kitchen.anna], { date: yesterday });
   await cook("curry", [kitchen.anna], { date: monday });
   await open(page, `/?woche=${yesterday}`);
+  await openDay(page, yesterday);
   const total = (words: string) => page.getByRole("heading", { level: 3, name: words, exact: true });
   await expect(total("Gegessen")).toBeVisible();
   await page.goto(weekUrl);
+  await openDay(page, monday);
   await expect(total("Geplant")).toBeVisible();
   await expect(total("Gegessen")).toHaveCount(0);
 });
@@ -95,6 +103,7 @@ test("an archived recipe stays in the plan and can still be changed", async ({ p
   await cook("magronen", [kitchen.anna, kitchen.beat]);
   await db`update recipe set archived_at = now() where id = ${recipes.magronen}`;
   await open(page);
+  await openDay(page, monday);
   await meal(page, /Älplermagronen/).click();
   await sheet(page).getByRole("button", { name: t.plan.moreGuests }).click();
   await sheet(page).getByRole("button", { name: t.actions.save }).click();
@@ -108,6 +117,7 @@ test("another recipe takes the planned leftovers along, and says so before", asy
   const dish = await cook("magronen", [kitchen.anna, kitchen.beat], { servingsToCook: 4 });
   await saveMeal(kitchen.ctx, { type: "leftover", date: addDays(monday, 1), slot: "mittagessen", sourceMealId: dish, shares: { [kitchen.anna]: 2500 } });
   await open(page);
+  await openDay(page, monday);
   await day(page, "Montag").getByRole("button", { name: /Älplermagronen/ }).click();
   await sheet(page).getByRole("button", { name: t.plan.chooseAgain }).click();
   // It can only become another dish.
@@ -116,6 +126,7 @@ test("another recipe takes the planned leftovers along, and says so before", asy
   await expect(sheet(page).getByText(fill(t.plan.leftoversFollow, { when: "Dienstag, Mittagessen" }))).toBeVisible();
   await expect(sheet(page).getByRole("group", { name: t.plan.cook })).toContainText("4");
   await sheet(page).getByRole("button", { name: t.actions.save }).click();
+  await openDay(page, addDays(monday, 1));
   await expect(day(page, "Dienstag").getByRole("button", { name: /Kürbissuppe/ })).toContainText("Rest vom Montag");
 });
 
@@ -163,6 +174,7 @@ test("recipes that do not come can be loaded again after ten seconds", async ({ 
 test("the focus stays on the day when its meal is gone", async ({ page }) => {
   await cook("magronen", [kitchen.anna]);
   await open(page);
+  await openDay(page, monday);
   await meal(page, /Älplermagronen/).click();
   await sheet(page).getByRole("button", { name: t.plan.remove }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: t.plan.remove }).click();
@@ -201,8 +213,183 @@ test("a week with sixty meals stays small", async ({ page }) => {
     else await cook(names[i % names.length]!, [anna, beat, mia], place);
   }
   await open(page);
+  // The columns show all of them at once.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByRole("region").getByRole("button", { name: /Banane/ })).toHaveCount(12);
   const response = await page.request.get(weekUrl);
   // Of the page itself, before it is compressed to about a tenth.
   expect((await response.body()).length).toBeLessThan(250_000);
 });
+
+test.describe("the bands of the days", () => {
+  const today = todayInZurich();
+  const thisMonday = mondayOf(today);
+  const week = Array.from({ length: 7 }, (_, weekday) => addDays(thisMonday, weekday));
+  /** Of this week. */
+  const other = week.find((date) => date !== today)!;
+  const dish = (page: Page, date: string) => dayOf(page, date).getByRole("button", { name: /Älplermagronen/ });
+  /** Which days of this week are open. */
+  const expectOpen = async (page: Page, open: string[]) => {
+    for (const date of week) await expect(toggleOf(page, date), date).toHaveAttribute("aria-expanded", String(open.includes(date)));
+  };
+
+  test("today is open, another day takes its place with a tap, and its name closes it", async ({ page }) => {
+    for (const date of week) await cook("magronen", [kitchen.anna], { date });
+    await open(page, "/");
+    await expectOpen(page, [today]);
+    await expect(dish(page, today)).toBeVisible();
+    // The plate is white on every day.
+    await expect(dish(page, today).locator(".bg-plate")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(page.getByRole("region").getByRole("button", { name: /Älplermagronen/ })).toHaveCount(1);
+    // Anywhere on it.
+    await dayOf(page, other).tap();
+    await expectOpen(page, [other]);
+    await expect(dish(page, other)).toBeVisible();
+    await expect(dish(page, today)).toHaveCount(0);
+    await toggleOf(page, other).tap();
+    await expectOpen(page, []);
+    await expect(page.getByRole("region").getByRole("button", { name: /Älplermagronen/ })).toHaveCount(0);
+    // In another week, no day is today.
+    await cook("magronen", [kitchen.anna]);
+    await page.goto(weekUrl);
+    await expect(toggleOf(page, monday)).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("a closed day still says what there is, and its keyboard focus stays when it opens", async ({ page }) => {
+    await cook("curry", [kitchen.anna, kitchen.beat]);
+    await cook("muesli", [kitchen.mia], { slot: "fruehstueck" });
+    await cook("magronen", [kitchen.anna], { date: addDays(monday, 1), slot: "mittagessen" });
+    await open(page);
+    await expect(toggleOf(page, monday)).toHaveAccessibleName(/^Montag/);
+    await expect(toggleOf(page, monday)).toHaveAccessibleDescription("Pouletcurry mit Kokosmilch morgens Birchermüesli mit Beeren");
+    await expect(toggleOf(page, addDays(monday, 1))).toHaveAccessibleDescription("Älplermagronen mit Apfelmus mittags, Anna");
+    await toggleOf(page, monday).press("Enter");
+    await expect(toggleOf(page, monday)).toHaveAttribute("aria-expanded", "true");
+    await expect(toggleOf(page, monday)).toBeFocused();
+    await expect(meal(page, /Birchermüesli/)).toBeVisible();
+  });
+
+  test("the open day is still open after a visit to the list", async ({ page }) => {
+    for (const date of week) await cook("magronen", [kitchen.anna], { date });
+    await open(page, "/");
+    await openDay(page, other);
+    await page.getByRole("link", { name: t.navigation.shopping, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: t.shopping.title })).toBeVisible();
+    await page.getByRole("link", { name: t.navigation.week, exact: true }).click();
+    await expectOpen(page, [other]);
+    // Somebody who loads the app again starts with today.
+    await page.reload();
+    await expectOpen(page, [today]);
+  });
+
+  test("an empty day opens the choice with one tap, and what is planned there opens it", async ({ page }) => {
+    await cook("curry", [kitchen.anna]);
+    await open(page);
+    await dayOf(page, addDays(monday, 1)).tap();
+    await sheet(page).getByRole("button", { name: /Älplermagronen/ }).click();
+    await sheet(page).getByRole("button", { name: t.plan.submit }).click();
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(toggleOf(page, addDays(monday, 1))).toHaveAttribute("aria-expanded", "true");
+    await expect(dish(page, addDays(monday, 1))).toBeVisible();
+    await expect(page.getByRole("button", { name: fill(t.week.add, { day: "Dienstag" }) })).toBeFocused();
+  });
+
+  test("an empty day that is over only has its name, and can still be filled in", async ({ page }) => {
+    const lastMonday = addDays(thisMonday, -7);
+    await open(page, `/?woche=${lastMonday}`);
+    const add = page.getByRole("button", { name: fill(t.week.add, { day: "Montag" }) });
+    await expect(toggleOf(page, lastMonday)).toHaveAttribute("aria-expanded", "false");
+    await expect(add).toHaveCount(0);
+    await dayOf(page, lastMonday).tap();
+    await add.click();
+    await expect(sheet(page).getByRole("button", { name: /Kürbissuppe/ })).toBeVisible();
+  });
+
+  test("on a wide screen all seven days show their meals, and nothing has to be opened", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    for (const date of week) await cook("magronen", [kitchen.anna], { date });
+    await open(page, "/");
+    for (const date of week) {
+      await expect(dish(page, date)).toBeVisible();
+      await expect(toggleOf(page, date)).toHaveCount(0);
+    }
+    await expect(page.getByRole("button", { name: /^Mahlzeit am .* planen$/ })).toHaveCount(7);
+    const widths = await Promise.all(week.map(async (date) => (await dayOf(page, date).boundingBox())!.width));
+    const ratio = widths[week.indexOf(today)]! / widths[week.indexOf(other)]!;
+    expect(ratio).toBeGreaterThanOrEqual(1.95);
+    expect(ratio).toBeLessThanOrEqual(2.85);
+  });
+
+  test("at midnight the new day opens, and the old one closes as past", async ({ page }) => {
+    await page.clock.install();
+    const [wednesday, thursday] = [addDays(monday, 2), addDays(monday, 3)];
+    for (const date of [wednesday, thursday]) await cook("magronen", [kitchen.anna], { date });
+    // The server says what day it is.
+    let now = wednesday;
+    await page.route("**/plan/woche*", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), today: now } });
+    });
+    await open(page);
+    await page.waitForLoadState("networkidle");
+    const minute = () => page.clock.fastForward(61_000);
+    await minute();
+    await expect(toggleOf(page, wednesday)).toHaveAttribute("aria-expanded", "true");
+    await expect(dayOf(page, wednesday).getByRole("link", { name: fill(t.cooking.of, { title: "Älplermagronen mit Apfelmus" }) })).toBeVisible();
+    // Whatever was opened the day before does not count any more.
+    await openDay(page, thursday);
+    await openDay(page, wednesday);
+    now = thursday;
+    await minute();
+    await expect(toggleOf(page, thursday)).toHaveAttribute("aria-expanded", "true");
+    await expect(dayOf(page, thursday)).toHaveAttribute("data-today", "true");
+    await expect(toggleOf(page, wednesday)).toHaveAttribute("aria-expanded", "false");
+    await expect(dayOf(page, wednesday)).not.toHaveAttribute("data-today");
+    await expect(toggleOf(page, wednesday)).toHaveAccessibleDescription(`Älplermagronen mit Apfelmus ${t.week.eaten}`);
+  });
+
+  test("a second, hasty tap on a closed day neither opens anything else nor closes it", async ({ page }) => {
+    for (const date of week) await cook("magronen", [kitchen.anna], { date });
+    await open(page, "/");
+    for (const pause of [80, 150, 250, 400]) {
+      for (const date of [other, ...week.toReversed()]) {
+        if ((await toggleOf(page, date).getAttribute("aria-expanded")) === "true") continue;
+        await test.step(`${date}, ${pause} ms between the taps`, async () => {
+          const { x, y, height } = (await dayOf(page, date).boundingBox())!;
+          await page.touchscreen.tap(x + 60, y + height / 2);
+          await page.waitForTimeout(pause);
+          await page.touchscreen.tap(x + 60, y + height / 2);
+          await page.waitForTimeout(600);
+          await expectOpen(page, [date]);
+          await expect(sheet(page)).toHaveCount(0);
+          await expect(page).toHaveURL("/");
+        });
+      }
+    }
+  });
+});
+
+for (const locale of LOCALES) {
+  test.describe(locale, () => {
+    test.use({ locale });
+
+    test("the bar at the top has room for the week, also for one in two months", async ({ page }) => {
+      const t = messages[locale];
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await signIn({ page, t });
+      await expect(page).toHaveURL("/");
+      // From September to October, the longest there is.
+      await page.goto("/?woche=2027-09-27");
+      const header = page.locator("[data-week] > header");
+      const boxOf = async (part: Locator) => (await part.boundingBox())!;
+      const places = await boxOf(page.getByRole("navigation", { name: t.navigation.label }).getByRole("link").last());
+      const [steps, title] = [await boxOf(header.getByRole("navigation")), await boxOf(header.getByRole("heading", { level: 1 }))];
+      expect(steps.x).toBeGreaterThan(places.x + places.width);
+      // Beside it lies the way to the settings.
+      const settings = await boxOf(page.getByRole("banner").getByRole("link", { name: t.navigation.settings }));
+      expect(steps.x + steps.width).toBeLessThan(settings.x);
+      // The name of the week and its days are one line each.
+      expect(title.height).toBeLessThan(50);
+    });
+  });
+}
