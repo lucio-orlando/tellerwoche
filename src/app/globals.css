@@ -256,6 +256,43 @@
   }
 }
 
+/*
+ * For the element with `data-day` where a whole page is about one day, such as while cooking. In the light, all that is in it
+ * lies on the colour of the day: the neutral colours become that one, its letters and darker shades of it, so that whatever
+ * is made for an ordinary page can be used as it is. On a darker shade, white letters are easier to read, and dark ones
+ * still are. In the dark, the page stays dark, and only what stands out, `main`, is bright. The element itself keeps the
+ * colours of the page for that, as a value cannot refer to itself.
+ */
+@utility day-page {
+  --page-ground: var(--ground);
+  --page-ink: var(--ink);
+  --page-muted: var(--muted);
+  --page-quiet: var(--quiet);
+  --page-line: var(--line);
+  --page-outline: var(--outline);
+  --page-danger: var(--danger);
+
+  & > * {
+    --ground: light-dark(var(--bright), var(--page-ground));
+    --ink: light-dark(var(--on-bright), var(--page-ink));
+    --muted: light-dark(var(--on-bright), var(--page-muted));
+    --quiet: light-dark(color-mix(in srgb, #17151a 13%, var(--bright)), var(--page-quiet));
+    --line: light-dark(color-mix(in srgb, #17151a 24%, var(--bright)), var(--page-line));
+    --outline: light-dark(color-mix(in srgb, var(--on-bright) 80%, var(--bright)), var(--page-outline));
+    --danger: light-dark(var(--on-bright), var(--page-danger));
+    --main: light-dark(var(--on-bright), var(--bright));
+    --on-main: light-dark(var(--bright), var(--on-bright));
+    --day: var(--ground);
+    --on-day: var(--ink);
+    /* The parts of a `ShareBar`: from white to the colour of the day where that is all around, and the other way round in the dark. */
+    --share-1: light-dark(#ffffff, var(--bright));
+    --on-share-1: light-dark(#17151a, var(--on-bright));
+    --share-2: light-dark(color-mix(in srgb, var(--bright) 30%, #ffffff), color-mix(in srgb, var(--bright) 65%, #ffffff));
+    --share-3: light-dark(color-mix(in srgb, var(--bright) 55%, #ffffff), color-mix(in srgb, var(--bright) 40%, #ffffff));
+    color: var(--ink);
+  }
+}
+
 /* The layer behind an open dialog. It is dark in both modes, which none of the colours is. */
 @utility scrim {
   background-color: rgb(19 18 21 / 0.6);

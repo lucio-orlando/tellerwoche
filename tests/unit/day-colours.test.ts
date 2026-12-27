@@ -13,15 +13,41 @@ function rule(selector: string): Map<string, string> {
   return new Map([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name!, value!]));
 }
 
-/** The colour that a property has in one of the two modes, also if it stands for another one. */
+/** What stands between the brackets of a function, of which each may be another function. */
+function argumentsOf(value: string): string[] {
+  const found = [""];
+  let depth = 0;
+  for (const letter of value.slice(value.indexOf("(") + 1, -1)) {
+    if (letter === "(") depth++;
+    if (letter === ")") depth--;
+    if (letter === "," && depth === 0) found.push("");
+    else found[found.length - 1] += letter;
+  }
+  return found.map((one) => one.trim());
+}
+
+/** The colour that a property has in one of the two modes, also if it stands for another one or is mixed of two. */
 function colour(of: Map<string, string>, name: string, mode: "light" | "dark"): string {
-  const value = of.get(name) ?? "";
-  const pair = value.match(/^light-dark\((.+), (.+)\)$/);
-  const one = pair ? pair[mode === "light" ? 1 : 2]! : value;
-  const other = one.match(/^var\(--([\w-]+)\)$/)?.[1];
-  if (other) return colour(of, other, mode);
-  if (!/^#[\da-f]{6}$/.test(one)) throw new Error(`--${name} has no colour in the ${mode}: ${one}`);
-  return one;
+  const resolve = (value: string): string => {
+    if (value.startsWith("light-dark(")) return resolve(argumentsOf(value)[mode === "light" ? 0 : 1]!);
+    if (value.startsWith("var(")) return colour(of, argumentsOf(value)[0]!.slice(2), mode);
+    if (value.startsWith("color-mix(in srgb,")) {
+      const [, first, second] = argumentsOf(value);
+      const [, one, percent] = first!.match(/^(.+) (\d+)%$/)!;
+      return mix(resolve(one!), Number(percent) / 100, resolve(second!));
+    }
+    if (!/^#[\da-f]{6}$/.test(value)) throw new Error(`--${name} has no colour in the ${mode}: ${value}`);
+    return value;
+  };
+  return resolve(of.get(name) ?? "");
+}
+
+function mix(one: string, share: number, other: string): string {
+  const parts = [1, 3, 5].map((at) => {
+    const [a, b] = [one, other].map((hex) => parseInt(hex.slice(at, at + 2), 16));
+    return Math.round(a! * share + b! * (1 - share)).toString(16).padStart(2, "0");
+  });
+  return `#${parts.join("")}`;
 }
 
 function luminance(hex: string): number {
@@ -39,6 +65,9 @@ function contrast(one: string, other: string): number {
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
+/** Those of `ShareBar` on its lighter parts. */
+const DARK_LETTERS = "#17151a";
+
 test("the contrast is that of the standard", () => {
   expect(contrast("#000000", "#ffffff")).toBeCloseTo(21);
   expect(contrast("#767676", "#ffffff")).toBeCloseTo(4.54);
@@ -52,6 +81,30 @@ describe.each(["light", "dark"] as const)("in the %s", (mode) => {
     const day = rule(`[data-day="${WEEKDAYS.indexOf(weekday)}"]`);
     expect(contrast(colour(day, "day", mode), colour(day, "on-day", mode))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(colour(day, "bright", mode), colour(day, "on-bright", mode))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test.each(WEEKDAYS)("a page about a %s can be read, with its darker shades and the parts of a dish", (weekday) => {
+    const page = new Map([
+      ...[...root].map(([name, value]) => [`page-${name}`, value] as const),
+      ...rule(`[data-day="${WEEKDAYS.indexOf(weekday)}"]`),
+      ...[...rule("@utility day-page")].filter(([name]) => !name.startsWith("page-")),
+    ]);
+    const on = (text: string, surface: string) => contrast(colour(page, text, mode), colour(page, surface, mode));
+    for (const surface of ["ground", "quiet", "line"]) {
+      for (const text of ["ink", "muted"]) expect(on(text, surface), `${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const surface of ["ground", "quiet"]) {
+      expect(on("danger", surface), `danger on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      expect(on("outline", surface), `outline on ${surface}`).toBeGreaterThanOrEqual(3);
+    }
+    expect(on("on-main", "main")).toBeGreaterThanOrEqual(4.5);
+    expect(on("on-share-1", "share-1")).toBeGreaterThanOrEqual(4.5);
+    for (const share of ["share-2", "share-3"]) expect(contrast(DARK_LETTERS, colour(page, share, mode)), share).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test.each(WEEKDAYS)("the lighter parts of a dish can be read on an ordinary page on a %s", (weekday) => {
+    const bright = colour(rule(`[data-day="${WEEKDAYS.indexOf(weekday)}"]`), "bright", mode);
+    for (const share of [0.65, 0.4]) expect(contrast(DARK_LETTERS, mix(bright, share, "#ffffff"))).toBeGreaterThanOrEqual(4.5);
   });
 
   test.each(["ground", "quiet"])("words and edges can be seen on %s", (surface) => {
