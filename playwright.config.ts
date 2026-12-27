@@ -12,5 +12,7 @@ export default defineConfig({
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
+    // On Linux, letters on a coarse screen like this one are as wide as whole pixels. On the fine screen of a phone, they never are.
+    launchOptions: { args: ["--font-render-hinting=none"] },
   },
 });
