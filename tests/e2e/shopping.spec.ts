@@ -7,6 +7,7 @@ import { getActiveList } from "@/server/shopping";
 import { APP_URL, member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
+import { addNotch, goThrough } from "./in-sight";
 import { createKitchen } from "./recipes";
 import { correct, itemNamed, itemsOf, monday, planShopping, startList, sunday, tick, tickAll, write } from "./shopping";
 import { alert, API, bookedOf, dayButton, dayButtons, details, gets, group, line, openList as openListOf, place, posts, saved as savedOf, sheet } from "./shopping-page";
@@ -493,27 +494,8 @@ test.describe("on a wide screen", () => {
 });
 
 test.describe("what stays in sight", () => {
-  const isHidden = (page: Page) =>
-    page.evaluate(() => {
-      const focused = document.activeElement!;
-      const { left, top, width, height } = focused.getBoundingClientRect();
-      return [top + 4, top + height - 4].some((y) => !focused.contains(document.elementFromPoint(left + width / 2, y)));
-    });
-  /** Goes on with the keyboard from the first to the last one and back again. */
-  const goThrough = async (page: Page, first: Locator, last: Locator) => {
-    await first.focus();
-    for (const [key, end] of [["Tab", last], ["Shift+Tab", first]] as const) {
-      for (let step = 1; !(await end.evaluate((one) => one === document.activeElement)); step++) {
-        expect(step, "The focus never comes to the end").toBeLessThan(150);
-        await page.keyboard.press(key);
-        expect(await isHidden(page), `${key} ${step}: ${await page.evaluate(() => document.activeElement!.outerHTML.slice(0, 90))}`).toBe(false);
-      }
-    }
-  };
   const phone = { width: 390, height: 844 };
   const wide = { width: 1280, height: 800 };
-  const addNotch = async (page: Page) =>
-    (await page.context().newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 59, bottom: 34 } });
 
   for (const [name, viewport, hasNotch] of [["a phone", phone, false], ["a phone with a notch", phone, true], ["a wide screen", wide, false]] as const) {
     test(`does not hide the line that the keyboard is on, on ${name}`, async ({ page }) => {
