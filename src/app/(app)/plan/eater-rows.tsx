@@ -91,7 +91,8 @@ function Row({ row: { person, isEating, portion, steps, field }, onToggle, onSte
           </span>
           {portion && (
             <span id={`${id}-portion`} className="block text-sm text-balance text-muted tabular-nums">
-              {portion}
+              {/* No line begins with the dot. */}
+              {portion.split(/(\S+ ·)/).map((part, i) => (i % 2 ? <span key={i} className="whitespace-nowrap">{part}</span> : part))}
             </span>
           )}
         </span>
