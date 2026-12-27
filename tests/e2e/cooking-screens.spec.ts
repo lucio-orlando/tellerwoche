@@ -55,6 +55,7 @@ const isLargest = async (page: Page, name: string) => {
   expect(first!.name, JSON.stringify(sizes)).toBe(name);
   expect(first!.size).toBeGreaterThan(1.1 * second!.size);
 };
+
 /** On its side, the screen has the buttons at its edges, and they never lie on what somebody reads. */
 const areBeside = async (page: Page) => {
   const { x, width } = (await page.getByRole("main").boundingBox())!;

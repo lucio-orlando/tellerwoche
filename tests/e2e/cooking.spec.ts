@@ -770,24 +770,26 @@ test("the name of a dish is never cut off", async ({ page }) => {
   expect(await name.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
 });
 
-test("what has the focus never lies behind the buttons at the bottom", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  const top = async () => (await page.getByRole("navigation").boundingBox())!.y;
-  const inSight = async (what: Locator) => {
-    await expect(what).toBeVisible();
-    await what.focus();
-    await expect(what).toBeFocused();
-    const { y, height } = (await what.boundingBox())!;
-    expect(y + height).toBeLessThan(await top());
-  };
-  await page.goto(`/plan/${meal}/kochen`);
-  const lines = page.getByRole("main").getByRole("checkbox");
-  await expect(lines).toHaveCount(7);
-  for (let i = 0; i < 7; i++) await inSight(lines.nth(i));
-  await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
-  await inSight(page.getByLabel(t.cooking.weight));
-  await inSight(page.getByLabel(t.cooking.pot));
-});
+for (const text of [100, 200]) {
+  test(`what has the focus never lies behind the buttons at the bottom, with text at ${text} %`, async ({ page }) => {
+    await lookThrough(page, { name: "", width: 320, height: 568, text });
+    const top = async () => (await page.getByRole("navigation").boundingBox())!.y;
+    const inSight = async (what: Locator) => {
+      await expect(what).toBeVisible();
+      await what.focus();
+      await expect(what).toBeFocused();
+      const { y, height } = (await what.boundingBox())!;
+      expect(y + height).toBeLessThan(await top());
+    };
+    await page.goto(`/plan/${meal}/kochen`);
+    const lines = page.getByRole("main").getByRole("checkbox");
+    await expect(lines).toHaveCount(7);
+    for (let i = 0; i < 7; i++) await inSight(lines.nth(i));
+    await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
+    await inSight(page.getByLabel(t.cooking.weight));
+    await inSight(page.getByLabel(t.cooking.pot));
+  });
+}
 
 test("with large text on a small phone, a third of the screen is left for the step", async ({ page }) => {
   await lookThrough(page, { name: "", width: 320, height: 568, text: 200 });
