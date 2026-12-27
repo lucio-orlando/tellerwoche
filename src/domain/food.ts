@@ -4,6 +4,8 @@ export const SECTIONS = [
   "gewuerze_oel", "tiefkuehl", "getraenke", "snacks", "sonstiges",
 ] as const;
 export type Section = (typeof SECTIONS)[number];
+/** With a bit of everything in them, so that they do not tell whether a food is a vegetable. */
+export const MIXED_SECTIONS: readonly Section[] = ["vorrat", "tiefkuehl", "sonstiges"];
 /** For the names that a household gives them. */
 export const MAX_SECTION_NAME_LENGTH = 40;
 

@@ -249,7 +249,7 @@ describe("searching", () => {
     const id = await createFood(home, { name: " Eiweissriegel Vanille ", section: "snacks", per100g: BAR });
     expect((await searchFoods(home, "eiweissr"))[0]).toEqual({
       id, name: "Eiweissriegel Vanille", sourceName: null, section: "snacks", tracking: "simple", regular: false, per100g: BAR, ownedByHousehold: true,
-      extras: { fibre: null, saturatedFat: null }, isProduce: null,
+      extras: { fibre: null, saturatedFat: null }, isProduce: false,
     });
     expect((await searchFoods(neighbours, "eiweissriegel vanille")).some((view) => view.id === id)).toBe(false);
   });
@@ -283,11 +283,11 @@ test("an own food is a vegetable or fruit if somebody says so, or by its section
   expect(await isProduce(await createFood(home, { ...fresh, isProduce: false }))).toBe(false);
   const id = await createFood(home, fresh);
   expect(await isProduce(id)).toBe(true);
-  // The section that the household has chosen for its list counts. Of another one, nobody can tell.
-  await updateFoodPrefs(home, id, { section: "vorrat" });
-  expect(await isProduce(id)).toBeNull();
-  await updateFoodPrefs(home, id, { section: "gemuese_fruechte" });
-  expect(await isProduce(id)).toBe(true);
+  // The section that the household has chosen for its list counts. In some of them, there is a bit of everything.
+  for (const [section, expected] of [["vorrat", null], ["tiefkuehl", null], ["sonstiges", null], ["milch_eier", false], ["gemuese_fruechte", true]] as const) {
+    await updateFoodPrefs(home, id, { section });
+    expect(await isProduce(id), section).toBe(expected);
+  }
   // A shared one stays what it is, wherever somebody puts it on the list.
   const rice = await idOf("Reis");
   await updateFoodPrefs(home, rice, { section: "gemuese_fruechte" });

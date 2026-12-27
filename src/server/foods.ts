@@ -6,7 +6,7 @@ import { food, foodName, foodPortion, foodPref, foodTerm } from "@/db/schema/foo
 import { plannedMeal } from "@/db/schema/plan";
 import { recipeIngredient } from "@/db/schema/recipes";
 import { shoppingList } from "@/db/schema/shopping";
-import { defaultTracking, type Section, SECTIONS, type Tracking } from "@/domain/food";
+import { defaultTracking, MIXED_SECTIONS, type Section, SECTIONS, type Tracking } from "@/domain/food";
 import {
   type Candidate, candidatesOf, cannedCandidatesOf, dishEndOf, inCan, mainWordsOf, MAX_WORDING_LENGTH, plainWords, saysRaw, searchWordsOf, termOf, withoutUmlauts, wordingOf,
 } from "@/domain/food-words";
@@ -214,7 +214,7 @@ export type NewFood = {
   per100g: Macros;
   /** Without them, they are not known. */
   extras?: Extras;
-  /** Whether it counts as vegetables and fruit. Without an answer, the section can tell, see `FoodView`. */
+  /** Whether it counts as vegetables and fruit. Without an answer, the section can tell. */
   isProduce?: boolean | null;
 };
 
@@ -386,18 +386,20 @@ export async function visibleFood(ctx: MemberCtx, foodId: string, executor: Exec
   return id;
 }
 
+/** The household can have its own. */
+const SECTION = sql<Section>`coalesce(${foodPref.section}, ${food.section})`;
 const FOOD_VIEW = {
   id: food.id,
   name: sql<string>`coalesce(${foodPref.displayName}, ${food.name})`,
   // Below 0, it is the name of the food that ours takes its values from.
   sourceName: sql<string | null>`case when ${food.sourceId} > 0 then ${food.sourceName} end`,
-  section: sql<Section>`coalesce(${foodPref.section}, ${food.section})`,
+  section: SECTION,
   tracking: sql<Tracking>`coalesce(${foodPref.tracking}, ${food.tracking})`,
   regular: sql<boolean>`coalesce(${foodPref.regular}, false)`,
   per100g: { kcal: food.kcal, protein: food.protein, fat: food.fat, carbs: food.carbs },
   extras: { fibre: food.fibre, saturatedFat: food.saturatedFat },
-  // An own food that stands with the vegetables and fruit is most likely one. Of any other, nobody can tell without an answer.
-  isProduce: sql<boolean | null>`coalesce(${food.isProduce}, nullif(${food.householdId} is not null and coalesce(${foodPref.section}, ${food.section}) = 'gemuese_fruechte', false))`,
+  // Without an answer, the section tells, except where there is a bit of everything.
+  isProduce: sql<boolean | null>`coalesce(${food.isProduce}, case when ${inArray(SECTION, MIXED_SECTIONS)} then null else ${SECTION} = 'gemuese_fruechte' end)`,
   ownedByHousehold: sql<boolean>`${food.householdId} is not null`,
 };
 
