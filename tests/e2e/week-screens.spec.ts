@@ -40,6 +40,11 @@ const openMeal = async ({ page }: Visit, weekday: number, name: RegExp) => {
   await openDay(page, addDays(monday, weekday));
   await dayOf(page, addDays(monday, weekday)).getByRole("button", { name }).first().click();
 };
+/** For a day that is over, it is in sight. */
+const skip = async ({ page, t }: Visit, weekday: number) => {
+  if (addDays(monday, weekday) < todayInZurich()) await sheet(page).getByRole("button", { name: t.week.skipped }).click();
+  else await chooseInMenu(page, t, t.plan.skip);
+};
 const close = async ({ page, t }: Visit) => {
   await page.getByRole("button", { name: t.actions.close }).click();
   await expect(sheet(page)).toHaveCount(0);
@@ -81,6 +86,9 @@ test("the week and everything that plans a meal look right", async ({ browser })
     await close(visit);
 
     await openMeal(visit, 6, /Stroganoff/);
+    await openMenu(page, t);
+    await check("plan-menu");
+    await page.keyboard.press("Escape");
     await sheet(page).getByRole("button", { name: fill(t.plan.less, { name: "Anna" }) }).click();
     await expect(sheet(page).getByRole("button", { name: t.plan.divideAgain })).toBeVisible();
     await check("plan-recipe");
@@ -92,15 +100,12 @@ test("the week and everything that plans a meal look right", async ({ browser })
     await close(visit);
 
     await openMeal(visit, 1, /Pouletcurry/);
-    await openMenu(page, t);
-    await check("plan-menu");
-    await page.keyboard.press("Escape");
     await chooseInMenu(page, t, t.plan.remove);
     await expect(page.getByRole("alertdialog")).toBeVisible();
     await check("plan-remove");
     await page.getByRole("alertdialog").getByRole("button", { name: t.actions.cancel }).click();
     // It has a leftover on the next day.
-    await chooseInMenu(page, t, t.plan.skip);
+    await skip(visit, 1);
     await expect(page.getByRole("alertdialog")).toBeVisible();
     await check("plan-skip");
     await page.getByRole("alertdialog").getByRole("button", { name: t.actions.cancel }).click();
