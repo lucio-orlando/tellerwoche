@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { ZodError } from "zod";
+import { savePersonAction } from "@/app/(app)/einstellungen/actions";
 import { db } from "@/db/client";
 import { household, person } from "@/db/schema/people";
 import { createInvitation } from "@/server/access-tokens";
@@ -17,11 +18,14 @@ import {
   setGoalVisibility,
 } from "@/server/people";
 import type { Goals } from "@/server/person-rows";
-import { emptyDatabase, PASSWORD, setupAdmin, signIn, startDatabase, tokenOf } from "./auth-helpers";
+import { emptyDatabase, formOf, PASSWORD, setupAdmin, signIn, startDatabase, tokenOf } from "./auth-helpers";
+import { Browser } from "./browser";
 
 vi.mock("next/headers", () => import("./next-headers"));
+vi.mock("next/cache", () => ({ refresh: () => {} }));
 
 let database: Awaited<ReturnType<typeof startDatabase>>;
+let annasBrowser: Browser;
 let anna: MemberCtx;
 let beat: MemberCtx;
 let miaId: string;
@@ -32,7 +36,8 @@ beforeAll(async () => {
 afterAll(() => database.stop());
 beforeEach(async () => {
   await emptyDatabase();
-  anna = await setupAdmin();
+  annasBrowser = new Browser();
+  anna = await setupAdmin(annasBrowser);
   await acceptInvitation({
     token: tokenOf((await createInvitation(anna, {})).url),
     name: "Beat",
@@ -172,6 +177,34 @@ describe("goals", () => {
     } finally {
       await db.execute(sql`alter table person drop constraint broken`);
     }
+  });
+});
+
+describe("a name and goals that are saved together", () => {
+  const TYPED = { name: "Mia-Sophie", kcal: "2000", protein: "100", fat: "", carbs: "" };
+  const save = (personId: string, typed = {}) =>
+    annasBrowser.run(() => savePersonAction({}, formOf({ personId, ...TYPED, ...typed })));
+  const stored = async (id: string) => {
+    const [row] = await db.select().from(person).where(eq(person.id, id));
+    return { name: row!.name, kcal: row!.goalKcal, protein: row!.goalProtein };
+  };
+
+  test("are both stored", async () => {
+    expect(await save(miaId)).toEqual({ success: "saved", values: TYPED });
+    expect(await stored(miaId)).toEqual({ name: "Mia-Sophie", kcal: 2000, protein: 100 });
+  });
+
+  test.each([
+    ["a goal that is no number", { kcal: "a lot" }, { error: "invalidGoals", fields: ["kcal"] }],
+    ["an empty name", { name: "" }, { error: "invalidInput" }],
+  ])("%s changes neither of them, and what was typed comes back", async (_, typed, answer) => {
+    expect(await save(miaId, typed)).toEqual({ ...answer, values: { ...TYPED, ...typed } });
+    expect(await stored(miaId)).toEqual({ name: "Mia", kcal: null, protein: null });
+  });
+
+  test("stay as they are for somebody who has got a login by now", async () => {
+    expect(await save(beat.personId)).toMatchObject({ error: expect.any(String) });
+    expect(await stored(beat.personId)).toEqual({ name: "Beat", kcal: null, protein: null });
   });
 });
 
