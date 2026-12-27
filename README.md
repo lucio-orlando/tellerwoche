@@ -95,10 +95,10 @@ The next sections are the guide for whoever runs the server.
 
    ```sh
    docker compose build
-   docker compose run --rm --no-deps backup age-keygen
+   docker run --rm --log-driver none --network none tellerwoche-app age-keygen
    ```
 
-   The line that starts with `AGE-SECRET-KEY-1` is the private key. Save it in your password manager now: it is shown only this once, and without it, nobody can open a backup. Enter the public key, which starts with `age1`, as `BACKUP_PUBLIC_KEY` in `.env`. It can only lock backups, so the server never needs the private one.
+   The line that starts with `AGE-SECRET-KEY-1` is the private key. Save it in your password manager now: it is shown only this once, and without it, nobody can open a backup. Enter the public key, which starts with `age1`, as `BACKUP_PUBLIC_KEY` in `.env`. It can only lock backups, so the server never needs the private one. The command keeps nothing, also not in the log of Docker. If you would rather not see the key on the server at all, run `age-keygen` on your own computer, after installing [age](https://age-encryption.org) there.
 
 5. Start it:
 
@@ -112,6 +112,8 @@ The next sections are the guide for whoever runs the server.
 6. Open `/setup` at your address, enter the value of `SETUP_TOKEN` as the setup code, and create the first administrator. The page closes for good afterwards, and you can delete the line with `SETUP_TOKEN` from `.env`.
 
 7. Sign in. The app now asks you to connect an authenticator app on your phone, and lets nobody in without it. Save the ten recovery codes that it shows at the end: they are the way in without the phone. Then invite the others under Settings → People. Settings is the round button with your first letter. On `http://localhost`, where nobody else gets in, the phone is optional.
+
+   If every code is said to be wrong, compare the clock of the server with that of the phone. They may be half a minute apart, not more: `date` shows it, and `timedatectl` whether the server sets its clock by itself.
 
 8. Save a copy of `.env` in your password manager. Backups do not contain it, and without `AUTH_SECRET` no code from a phone works after a restore.
 
@@ -349,7 +351,7 @@ To see how well it works and what it costs, run `npm ci` and `npm run ai:try` in
 
 ## Alerts by email (optional)
 
-With a mail server in the settings, the app writes to people when something happens to their login, so that they do not have to look for it. Without one, everything is still listed under Settings → Activity.
+With a mail server in the settings, the app writes to people when something happens to their login, so that they do not have to look for it. Without one, they find it under Settings → Activity, except for one thing: that somebody has entered the right password but no valid code. After ten wrong codes, the app itself says so.
 
 | Who | About what |
 |---|---|
@@ -372,7 +374,7 @@ After changing `.env`, run `docker compose up -d`, and then try it:
 docker compose exec app node test-mail.mjs anna@example.ch
 ```
 
-If the mail server does not answer, the app tries again for two days. Administrators see under Settings whether alerts are on and whether the last one got through; `docker compose logs app` has the reason if it did not. The same thing causes at most ten mails a day for each person.
+If the mail server does not answer, the app tries again for two days. Administrators see under Settings whether alerts are on and whether the last one got through; `docker compose logs app` has the reason if it did not. The same thing causes at most ten mails a day for each person, and some things fewer.
 
 ## Updating
 
@@ -382,6 +384,8 @@ docker compose up -d --build
 ```
 
 If the update changes the database, `prepare` makes a backup first. Without a good backup, nothing is changed and the app does not start; `docker compose logs prepare` has the reason. The same happens if the change itself fails: the database stays as it was. A restart does not get around this: the app checks before each start that its database is up to date.
+
+**From a version without the required phone:** after the update, everybody who has no authenticator app connected yet is led to that step, also on devices that are signed in, and may have to enter their password. Do it at home, and not in the shop. Set `BACKUP_PUBLIC_KEY` as well, as in step 4 of [First start](#first-start).
 
 This also brings the security updates for the parts underneath. The images of Node.js, PostgreSQL and Caddy are fixed by their digest, so that nobody can exchange them unnoticed, and Dependabot proposes the new digests every week. In a copy of your own without Dependabot, renew them yourself: `docker buildx imagetools inspect postgres:17` shows the current one at the top. Replace it in `compose.yaml` and `compose.test.yaml`, do the same for `caddy:2`, and for `node:24-trixie-slim` in the `Dockerfile`.
 
