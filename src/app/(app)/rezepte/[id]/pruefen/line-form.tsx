@@ -21,6 +21,7 @@ type LineFormProps = {
   food: FoodOption | null;
   onFood: (food: FoodOption | null) => void;
   canRename: boolean;
+  isQuiet: boolean;
   state: FormState;
   isPending: boolean;
   onSubmit: (fields: Record<string, string>) => void;
@@ -28,7 +29,7 @@ type LineFormProps = {
 };
 
 /** Food, amount and unit, filled in as far as the line says it, and a weight if nobody knows that yet. */
-export function LineForm({ line, food, onFood, canRename, state, isPending, onSubmit, onOwnFood }: LineFormProps) {
+export function LineForm({ line, food, onFood, canRename, isQuiet, state, isPending, onSubmit, onOwnFood }: LineFormProps) {
   const i18n = useI18n();
   const { t, locale } = i18n;
   // Only what stands in the line. A person sees it here and saves it, so it is no silent guess.
@@ -124,7 +125,7 @@ export function LineForm({ line, food, onFood, canRename, state, isPending, onSu
           </p>
         )
       )}
-      <PendingButton type="submit" pending={isPending}>
+      <PendingButton type="submit" variant={isQuiet ? "secondary" : "primary"} pending={isPending}>
         {t.review.save}
       </PendingButton>
     </form>

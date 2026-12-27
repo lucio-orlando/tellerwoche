@@ -1,9 +1,10 @@
 import { join } from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { plural } from "@/i18n/format";
 import type { Locale } from "@/i18n/locale";
+import { messages } from "@/messages";
 import { saveRecipe } from "@/server/recipes";
 import { picture } from "../pictures";
 import { db } from "./db";
@@ -57,6 +58,45 @@ test("the list and the ways to a new recipe look right", async ({ browser }) => 
     await expect(page.getByRole("heading", { name: t.recipeForm.edit, level: 1 })).toBeVisible();
     await check("edit-recipe");
   });
+});
+
+/** The words of the buttons in the page with the colour of the letters as their surface. Round ones and answers that are chosen are something else. */
+const mainButtons = (page: Page) =>
+  page.locator("main :is(a, button):not([aria-current], [aria-pressed])").evaluateAll((all) =>
+    all
+      .filter((one) => one.checkVisibility() && one.getBoundingClientRect().height >= 50)
+      .filter((one) => getComputedStyle(one).backgroundColor === getComputedStyle(document.body).color)
+      .map((one) => one.textContent),
+  );
+
+test("no screen has more than one main button", async ({ page }) => {
+  test.setTimeout(60_000);
+  const t = messages.en;
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  const isMain = async (path: string, button: string) => {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await mainButtons(page), path).toEqual([button]);
+  };
+  await isMain("/rezepte", t.recipes.add);
+  const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, servings: null });
+  const settled = await importRecipe(kitchen.ctx, { ...LEEK_PIE, servings: null, lines: { Salz: LEEK_PIE.lines.Salz } });
+  await isMain("/rezepte/neu", t.newRecipe.import);
+  await isMain("/rezepte/neu/selbst", t.recipeForm.submit);
+  await isMain(`/rezepte/${id}/bearbeiten`, t.actions.save);
+  // Without servings, nothing can be planned yet, and the check asks for them first.
+  await isMain(`/rezepte/${id}`, t.cooking.title);
+  await isMain(`/rezepte/${id}/pruefen`, t.actions.save);
+  await isMain(`/rezepte/${settled}/pruefen`, t.actions.save);
+  await db`update recipe set servings = 4`;
+  await isMain(`/rezepte/${id}`, t.recipe.plan);
+  await isMain(`/rezepte/${id}/pruefen`, t.review.accept);
+  await isMain(`/rezepte/${settled}/pruefen`, t.recipe.plan);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await isMain("/rezepte", t.recipes.addShort);
+  await isMain("/rezepte?da=1", t.recipes.toStock);
+  await isMain(`/rezepte/${id}`, t.recipe.plan);
 });
 
 async function addPicture(recipeId: string) {

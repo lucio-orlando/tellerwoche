@@ -49,13 +49,14 @@ export function Review({ recipe, foods, notice, nutrition }: ReviewProps) {
     setLater([...later.filter((other) => other !== id), id]);
     choose();
   };
+  const needsServings = recipe.servings === null;
   const isPlannable = canBePlanned(recipe);
   const others = (lines: IngredientView[]) => lines.filter((line) => line !== current);
 
   return (
     <div className="grid items-start gap-10 wide:grid-cols-2">
       <div className="grid gap-10">
-        {recipe.servings === null && <ServingsForm recipe={recipe} />}
+        {needsServings && <ServingsForm recipe={recipe} />}
         {notice}
         {current ? (
           <LineCard
@@ -66,6 +67,7 @@ export function Review({ recipe, foods, notice, nutrition }: ReviewProps) {
             foods={foods}
             canRename={recipe.sourceUrl === null}
             takesFocus={hasStarted}
+            isQuiet={needsServings}
             progress={open.length > 0 ? plural(t.review.open, open.length, locale) : undefined}
             onSend={() => choose(current.id)}
             onDone={() => choose()}
@@ -83,7 +85,7 @@ export function Review({ recipe, foods, notice, nutrition }: ReviewProps) {
                       {t.recipe.plan}
                     </Link>
                   )}
-                  <Link href={`/rezepte/${recipe.id}`} className={buttonClass(isPlannable ? "secondary" : "primary")}>
+                  <Link href={`/rezepte/${recipe.id}`} className={buttonClass(isPlannable || needsServings ? "secondary" : "primary")}>
                     {t.review.toRecipe}
                   </Link>
                 </div>

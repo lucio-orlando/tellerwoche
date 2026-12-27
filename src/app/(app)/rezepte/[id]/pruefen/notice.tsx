@@ -9,10 +9,10 @@ import { retrySplitAction } from "./actions";
 export function Notice({ recipeId, texts, canRetry }: { recipeId: string; texts: string[]; canRetry: boolean }) {
   const { t } = useI18n();
   return (
-    <div className="grid gap-4 rounded-field bg-quiet p-4 wide:p-5">
+    <div className="grid justify-items-start gap-4">
       {texts.map((text) => (
         <p key={text} className="flex gap-2.5">
-          <Info className="mt-0.5 size-5 shrink-0 text-ink" aria-hidden="true" />
+          <Info className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
           {text}
         </p>
       ))}

@@ -29,6 +29,8 @@ type LineCardProps = {
   canRename: boolean;
   /** For a card that follows another. The first one leaves the focus where it is. */
   takesFocus: boolean;
+  /** While something else is asked first, its buttons are quiet ones. */
+  isQuiet: boolean;
   progress?: string;
   onSend: () => void;
   onDone: () => void;
@@ -39,7 +41,7 @@ const ACTIONS = { save: saveIngredientAction, answer: answerIngredientAction, re
 
 /** The line that waits for an answer: a suggestion to confirm, or a form. */
 export function LineCard(props: LineCardProps) {
-  const { recipeId, line, foods, canRename, takesFocus, progress, onSend, onDone, onLater } = props;
+  const { recipeId, line, foods, canRename, takesFocus, isQuiet, progress, onSend, onDone, onLater } = props;
   const i18n = useI18n();
   const { t } = i18n;
   const [isChanging, setIsChanging] = useState(false);
@@ -72,7 +74,7 @@ export function LineCard(props: LineCardProps) {
     <div>
       <div ref={body} className="grid gap-5">
         <div>
-          <div className="mb-1 flex justify-between gap-4 text-sm text-muted">
+          <div className="mb-1 flex flex-wrap justify-between gap-x-4 text-sm text-muted">
             <span>{t.review.inRecipe}</span>
             {progress && <span>{progress}</span>}
           </div>
@@ -96,7 +98,7 @@ export function LineCard(props: LineCardProps) {
               </p>
             </div>
             <div className={BUTTONS_CLASS}>
-              <PendingButton pending={isPending} onClick={() => send("answer", { status: line.status })}>
+              <PendingButton variant={isQuiet ? "secondary" : "primary"} pending={isPending} onClick={() => send("answer", { status: line.status })}>
                 {t.review.accept}
               </PendingButton>
               <PendingButton variant="secondary" pending={isPending} onClick={() => setIsChanging(true)}>
@@ -111,6 +113,7 @@ export function LineCard(props: LineCardProps) {
               food={food}
               onFood={setFood}
               canRename={canRename}
+              isQuiet={isQuiet}
               state={state}
               isPending={isPending}
               onSubmit={(fields) => send("save", fields)}

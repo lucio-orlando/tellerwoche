@@ -17,7 +17,7 @@ export function AddLine({ recipeId, onAdded }: { recipeId: string; onAdded: (id:
   });
   return (
     <Section title={t.review.addTitle}>
-      <ActionForm action={add} submit={t.review.add}>
+      <ActionForm action={add} submit={t.review.add} isQuiet>
         {(field) => (
           <>
             <input type="hidden" name="recipeId" value={recipeId} />

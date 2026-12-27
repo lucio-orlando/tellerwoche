@@ -101,7 +101,7 @@ export function FoodField({ label, initialQuery, food, onChange, onOwnFood, erro
         onBlur={() => setIsOpen(false)}
         onKeyDown={press}
       />
-      <div className={isShown ? "absolute inset-x-0 top-20 z-10 overflow-hidden rounded-field border-[1.5px] border-outline bg-ground" : "sr-only"}>
+      <div className={isShown ? "absolute inset-x-0 top-22.5 z-10 overflow-hidden rounded-field border-[1.5px] border-outline bg-ground" : "sr-only"}>
         <p aria-live="polite" className={foods.length > 0 ? "sr-only" : "px-3.5 py-3 text-muted"}>
           {isShown && (results.hasFailed ? t.review.searchFailed : foods.length > 0 ? plural(t.review.results, foods.length, locale) : t.review.noFood)}
         </p>
