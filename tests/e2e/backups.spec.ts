@@ -41,7 +41,7 @@ test("administrators see when the last backup was made, and are warned once none
 
   await madeAt(Date.now() - 121 * HOUR_MS);
   await open(page);
-  await expect(row(page)).toContainText(/Zuletzt am \d+\. \p{L}+ \d{4}, \d\d:\d\d/u);
+  await expect(row(page)).toContainText(/Zuletzt am \d+\.\s\p{L}+ \d{4}, \d\d:\d\d/u);
   await expect(sign(page, "triangle-alert")).toBeVisible();
   await expect(warning(page)).toHaveText(fill(texts.oldWarning, { days: 5 }));
 });
