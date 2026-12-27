@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import type { ListView } from "@/server/shopping";
-import { SettingsLink } from "../settings-link";
+import { SettingsLink } from "@/ui/settings-link";
 import type { Row } from "./rows";
 import { dayText } from "./texts";
 

@@ -7,6 +7,7 @@ import { getSections } from "@/server/sections";
 import { buttonClass } from "@/ui/button";
 import { Logo } from "@/ui/logo";
 import { Notes } from "@/ui/notes";
+import { SettingsLink, SettingsLinkProvider } from "@/ui/settings-link";
 import { ShoppingProvider } from "./einkauf/shopping-provider";
 import { TroubleNote } from "./einkauf/trouble-note";
 import { LoginNotices } from "./login-notices";
@@ -14,7 +15,6 @@ import { Navigation } from "./navigation";
 import { ScanNote } from "./scannen/scan-note";
 import { ScanProvider } from "./scannen/scan-provider";
 import { SectionsProvider } from "./sections";
-import { SettingsLink, SettingsLinkProvider } from "./settings-link";
 import { StockNote } from "./vorrat/stock-note";
 import { StockProvider } from "./vorrat/stock-provider";
 

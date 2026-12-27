@@ -1,7 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { SettingsLink } from "@/app/(app)/settings-link";
+import { SettingsLink } from "./settings-link";
 
 type PageHeaderProps = {
   title: string;

@@ -7,7 +7,7 @@ import { addDays } from "@/domain/dates";
 import { useI18n } from "@/i18n/client";
 import { plural } from "@/i18n/format";
 import { Plate } from "@/ui/plate";
-import { SettingsLink } from "../settings-link";
+import { SettingsLink } from "@/ui/settings-link";
 import { TakeOverButton } from "./take-over-button";
 import { isPlanned, type WeekData } from "./week-data";
 
