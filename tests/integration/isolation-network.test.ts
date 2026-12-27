@@ -281,6 +281,7 @@ const WITHOUT_IDS = {
     "forms/confirmation-action confirmIdentityAction",
   ],
   "ends the session of whoever asks": ["app/(app)/actions signOutAction"],
+  "changes only how the app looks on this device": ["app/(app)/einstellungen/theme-actions saveThemeAction"],
   "says only whether the database answers": ["app/api/health/route GET"],
   "says only whether whoever asks is signed in": ["app/api/session/route GET"],
 };
@@ -325,6 +326,7 @@ const FROM_ANY_PAGE = {
     "app/(app)/einstellungen/actions savePersonAction", "app/(app)/einstellungen/actions setVisibilityAction",
   ],
   "signs this browser out, whoever uses it": ["app/(app)/actions signOutAction"],
+  "changes only how the app looks on this device, whoever uses it": ["app/(app)/einstellungen/theme-actions saveThemeAction"],
   "only compares the password with that of whoever is signed in": ["forms/confirmation-action confirmIdentityAction"],
   "belongs to a page for visitors, which is made for nobody": [
     "app/(public)/actions setupAction", "app/(public)/actions acceptInvitationAction", "app/(public)/actions resetPasswordAction",
