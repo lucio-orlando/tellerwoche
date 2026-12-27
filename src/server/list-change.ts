@@ -12,12 +12,6 @@ export async function findActiveList(reader: Reader, ctx: MemberCtx): Promise<Li
   return found;
 }
 
-/**
- * Whatever is written down is for the whole household. The texts of the list would change with every person who opens it
- * otherwise.
- */
-const inStoredLanguage = (ctx: MemberCtx): MemberCtx => ({ ...ctx, language: "de-CH" });
-
 const changing = new WeakSet<Transaction>();
 
 /**
@@ -42,7 +36,7 @@ export async function changeList<T>(
   if (list) {
     // It reads meals, recipes, foods and stock, whose files all import this one.
     const { recalculate } = await import("./list-calculation");
-    await recalculate(outer, inStoredLanguage(ctx), list);
+    await recalculate(outer, ctx, list);
   }
   return result;
 }

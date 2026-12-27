@@ -15,7 +15,9 @@ export async function recalculate(tx: Transaction, ctx: MemberCtx, list: ListRow
   const portions = new Map([...foods.values()].map((food) => [food.id, food.portions]));
   const items = await tx.select().from(shoppingItem).where(eq(shoppingItem.listId, list.id));
   const settledEarlier = await settledLines(tx, ctx, list, needs);
-  const { create, update, remove } = mergeItems(items, wantedItems(needs, stocks, portions), settledEarlier);
+  // Whatever is written down is for the whole household. It would change with the language of whoever opens the list.
+  const wanted = wantedItems(needs, stocks, portions).map((item) => ({ ...item, text: foods.get(item.foodId!)?.storedName ?? item.text }));
+  const { create, update, remove } = mergeItems(items, wanted, settledEarlier);
   const isOwn = eq(shoppingItem.householdId, ctx.householdId);
   if (remove.length > 0) await tx.delete(shoppingItem).where(and(isOwn, inArray(shoppingItem.id, remove)));
   if (create.length + update.length > 0) {
