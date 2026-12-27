@@ -55,8 +55,7 @@ const WIDE_BLOCK =
 const PHONE_STICKS =
   "@min-[20rem]:screen-high:sticky @min-[20rem]:screen-high:top-[env(safe-area-inset-top)] " +
   "before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-ground";
-/** Below the bar with the navigation. */
-const WIDE_STICKS = "wide:screen-high:sticky wide:screen-high:top-19";
+const WIDE_STICKS = "wide:screen-high:sticky wide:screen-high:top-navigation";
 
 /** How much is open, and up to when the list goes. The number stands out. */
 function HowMany({ list, rows, day }: { list: ListView; rows: Row[]; day: string }) {

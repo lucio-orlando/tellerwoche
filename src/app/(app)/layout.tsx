@@ -36,8 +36,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
                   {t.actions.skipToContent}
                 </a>
               </div>
-              {/* Along the bottom of a phone, 4 rem high, and at the top of wide screens, 4.75 rem high. What stays in sight
-                  above or below it counts on that, see also `scroll-padding` in globals.css. */}
+              {/* Along the bottom of a phone, and at the top of wide screens. It is as high as `--navigation` in globals.css says,
+                  on which everything counts that stays in sight above or below it. */}
               <header data-navigation="" className="sticky bottom-0 z-10 order-last bg-ground pr-safe-0 pb-safe-0 pl-safe-0 wide:top-0 wide:bottom-auto wide:order-first wide:pt-safe-0 wide:pr-safe-7 wide:pb-0 wide:pl-safe-7">
                 <Notes>
                   <StockNote />
@@ -45,7 +45,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
                   <ScanNote />
                 </Notes>
                 {/* Always in sight, so the page does not have to move for what gets the focus in it. */}
-                <div className="**:scroll-my-[100dvh] wide:flex wide:h-19 wide:items-center">
+                <div className="**:scroll-my-[100dvh] wide:flex wide:h-(--navigation) wide:items-center">
                   <div className="hidden pr-8.5 wide:flex">
                     <Logo />
                   </div>

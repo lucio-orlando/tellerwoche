@@ -107,7 +107,7 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
  */
 const PAGE =
   "max-wide:@min-[18rem]:screen-high:-mb-edge max-wide:@min-[18rem]:screen-high:flex max-wide:@min-[18rem]:screen-high:flex-col " +
-  "max-wide:@min-[18rem]:screen-high:min-h-[calc(100dvh-var(--edge-top)-4rem-env(safe-area-inset-bottom)-var(--notes,0px))]";
+  "max-wide:@min-[18rem]:screen-high:min-h-[calc(100dvh-var(--edge-top)-var(--navigation)-env(safe-area-inset-bottom)-var(--notes,0px))]";
 
 /** The row of a food, or the fold that it has moved into. */
 function findRow(foodId: string): HTMLElement | null {

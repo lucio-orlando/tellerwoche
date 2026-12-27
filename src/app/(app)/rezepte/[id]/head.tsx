@@ -35,10 +35,10 @@ export function Head({ recipe, day, today, i18n }: HeadProps) {
   const { t } = i18n;
   const mealToday = day?.date === today ? day.mealId : undefined;
   return (
-    <header className="wide:col-span-full week:top-19 week:col-span-1 week:self-start week:[@media(min-height:44rem)]:sticky">
+    <header className="wide:col-span-full week:top-navigation week:col-span-1 week:self-start week:[@media(min-height:44rem)]:sticky">
       <div
         {...(day && dayProps(day.date, today))}
-        className={`@container relative -mx-edge flex flex-col overflow-hidden bg-day text-on-day week:mr-0 week:min-h-[calc(100dvh-4.75rem)] ${day ? "" : NO_DAY}`}
+        className={`@container relative -mx-edge flex flex-col overflow-hidden bg-day text-on-day week:mr-0 week:min-h-[calc(100dvh-var(--navigation)-env(safe-area-inset-top))] ${day ? "" : NO_DAY}`}
       >
         <div className="absolute inset-x-0 top-0 z-1 flex justify-between pt-safe-3 pr-safe-3 pl-safe-3 wide:px-5 wide:pt-5">
           <Link href="/rezepte" aria-label={t.recipes.title} className={iconButtonClass("filled")}>

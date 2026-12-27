@@ -86,7 +86,7 @@ function Days({ week }: { week: WeekData }) {
 
 /** Without the padding of `main`, and as high as the screen without the bar of the app. */
 const EDGE_TO_EDGE =
-  "-mt-edge -mx-edge -mb-edge min-h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] wide:min-h-[calc(100dvh-4.75rem-env(safe-area-inset-top))]";
+  "-mt-edge -mx-edge -mb-edge min-h-[calc(100dvh-var(--navigation)-env(safe-area-inset-bottom))] wide:min-h-[calc(100dvh-var(--navigation)-env(safe-area-inset-top))]";
 
 /**
  * Whatever gets the focus comes out from behind the header, where that stays in sight. The ring of a day goes around its

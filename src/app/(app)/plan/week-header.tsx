@@ -25,7 +25,7 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
   return (
     <header
       ref={ref}
-      className="top-0 z-10 flex items-start gap-2 bg-ground pt-safe-4 pr-safe-4 pb-2 pl-safe-1 max-week:@min-[20rem]:screen-high:sticky wide:top-19 wide:pt-4 wide:pl-safe-4 week:fixed week:top-0 week:right-[calc(max(1.75rem,env(safe-area-inset-right))+3.75rem)] week:h-[calc(4.75rem+env(safe-area-inset-top))] week:items-center week:p-0 week:pt-safe-0"
+      className="top-0 z-10 flex items-start gap-2 bg-ground pt-safe-4 pr-safe-4 pb-2 pl-safe-1 max-week:@min-[20rem]:screen-high:sticky wide:top-navigation wide:pt-4 wide:pl-safe-4 week:fixed week:top-0 week:right-[calc(max(1.75rem,env(safe-area-inset-right))+3.75rem)] week:h-[calc(var(--navigation)+env(safe-area-inset-top))] week:items-center week:p-0 week:pt-safe-0"
     >
       <nav aria-label={t.week.change} className="flex min-w-0 grow flex-wrap items-center @min-[20rem]:flex-nowrap week:flex-nowrap">
         <div className="flex min-w-0 items-center">

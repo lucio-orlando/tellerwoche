@@ -54,7 +54,7 @@ function PhoneActions({ scan, onNote }: PhoneProps) {
 export function ListSide({ scan, onAdd }: { scan: Scan; onAdd: (text: string) => void }) {
   const { t } = useI18n();
   return (
-    <div className="pointer-events-auto z-10 -mt-3 grid gap-2.5 bg-ground pt-3 pb-4 max-wide:hidden screen-high:sticky screen-high:top-19">
+    <div className="pointer-events-auto z-10 -mt-3 grid gap-2.5 bg-ground pt-3 pb-4 max-wide:hidden screen-high:sticky screen-high:top-navigation">
       <AddItem look="field" onAdd={onAdd} />
       <ScanLink scan={scan} text={t.shopping.scan} />
     </div>

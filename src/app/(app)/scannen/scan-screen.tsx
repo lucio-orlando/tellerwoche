@@ -120,7 +120,7 @@ export function ScanScreen() {
 const PAGE =
   `${aboveActionBar} max-wide:relative ` +
   "max-wide:@min-[18rem]:screen-high:-mb-edge max-wide:@min-[18rem]:screen-high:flex max-wide:@min-[18rem]:screen-high:flex-col " +
-  "max-wide:@min-[18rem]:screen-high:min-h-[calc(100dvh-4rem-env(safe-area-inset-bottom)-var(--notes,0px))]";
+  "max-wide:@min-[18rem]:screen-high:min-h-[calc(100dvh-var(--navigation)-env(safe-area-inset-bottom)-var(--notes,0px))]";
 
 /** Lines move and their buttons go. Whoever uses a keyboard then stays at the same line. */
 function useKeptFocus(entries: readonly ScanEntry[], isSheetOpen: boolean) {

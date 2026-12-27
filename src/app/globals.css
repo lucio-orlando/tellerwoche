@@ -192,9 +192,13 @@
      */
     scroll-padding-bottom: calc(0.5rem + env(safe-area-inset-bottom) + var(--navigation, 0px) + var(--notes, 0px) + var(--form-bar, 0px));
 
-    /* Not while cooking, and not before the login. */
+    /* How high the navigation is, without what a phone keeps free at its edge. There is none while cooking or before the login. */
     &:has([data-navigation]) {
       --navigation: 4rem;
+
+      @variant wide {
+        --navigation: 4.75rem;
+      }
     }
 
     @variant wide {
@@ -202,7 +206,7 @@
       --edge-right: max(1.75rem, env(safe-area-inset-right));
       --edge-bottom: 2.5rem;
       --edge-left: max(1.75rem, env(safe-area-inset-left));
-      scroll-padding-top: calc(5.25rem + env(safe-area-inset-top));
+      scroll-padding-top: calc(0.5rem + env(safe-area-inset-top) + var(--navigation, 0px));
       scroll-padding-bottom: calc(0.5rem + var(--notes, 0px));
     }
 
@@ -327,6 +331,11 @@
       @slot;
     }
   }
+}
+
+/* For what stays in sight right below the navigation of a wide screen. */
+@utility top-navigation {
+  top: calc(env(safe-area-inset-top) + var(--navigation, 0px));
 }
 
 /* For what reaches to the edge of the page, at the top, at both sides or at the bottom. */

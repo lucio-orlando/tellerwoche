@@ -136,7 +136,7 @@ This sets `data-day`, from 0 for Monday to 6 for Sunday. Today also gets `data-t
 
 **Outside cooking mode, three things can stay in sight at the bottom of a phone,** one above the other:
 
-1. The navigation, 4 rem high ([layout.tsx](<../src/app/(app)/layout.tsx>)). On a wide screen it is at the top.
+1. The navigation ([layout.tsx](<../src/app/(app)/layout.tsx>)). On a wide screen it is at the top. Its height is `--navigation` in `globals.css`.
 2. Notes, such as what was just done or a lost connection ([notes.tsx](../src/ui/notes.tsx)). They write their height into `--notes`. On a wide screen they are at the bottom.
 3. What can be done on the page ([action-bar.tsx](../src/ui/action-bar.tsx)). On a wide screen, and where there is little room, it scrolls with the page.
 

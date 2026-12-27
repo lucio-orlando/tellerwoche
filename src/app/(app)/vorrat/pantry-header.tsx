@@ -39,5 +39,4 @@ const PHONE_BLOCK =
   "max-wide:before:absolute max-wide:before:inset-x-0 max-wide:before:bottom-full max-wide:before:h-[env(safe-area-inset-top)] max-wide:before:bg-ground";
 const WIDE_LINE =
   "wide:z-10 wide:-mx-5 wide:-mt-3 wide:flex wide:flex-wrap wide:items-center wide:gap-x-7 wide:gap-y-2 wide:bg-ground wide:px-5 wide:pt-3 wide:pb-3 " +
-  // Below the bar with the navigation.
-  "wide:screen-high:sticky wide:screen-high:top-19";
+  "wide:screen-high:sticky wide:screen-high:top-navigation";

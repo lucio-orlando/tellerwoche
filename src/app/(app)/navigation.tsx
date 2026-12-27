@@ -27,7 +27,7 @@ export function Navigation() {
             <Link
               href={href}
               aria-current={path === href || path === also || path.startsWith(`${href}/`) ? "page" : undefined}
-              className="group grid min-h-16 grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-0.75 rounded-field font-semibold text-muted -outline-offset-3 hover:text-ink aria-[current]:text-ink wide:flex wide:min-h-11 wide:items-center wide:rounded-full wide:px-3.5 wide:outline-offset-2 wide:aria-[current]:bg-quiet forced-colors:aria-[current]:underline"
+              className="group grid min-h-(--navigation) grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-0.75 rounded-field font-semibold text-muted -outline-offset-3 hover:text-ink aria-[current]:text-ink wide:flex wide:min-h-11 wide:items-center wide:rounded-full wide:px-3.5 wide:outline-offset-2 wide:aria-[current]:bg-quiet forced-colors:aria-[current]:underline"
             >
               <Icon className="size-6 group-aria-[current]:stroke-[2.6] wide:hidden" aria-hidden="true" />
               {/* As large as the longest four words fit beside each other. */}

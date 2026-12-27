@@ -149,6 +149,18 @@ test("pages without the navigation keep no room for it, and show whatever has th
   await goThrough(`/rezepte/${recipe}/kochen`);
 });
 
+test("on a wide screen, a page keeps room for the navigation at its top only if it has one", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await createHousehold();
+  const room = () => page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingTop);
+  await page.goto("/login");
+  // Half a rem for the ring.
+  expect(await room()).toBe("8px");
+  await signIn({ page, t: messages.en });
+  await expect(page).toHaveURL("/");
+  expect(await room()).toBe("84px");
+});
+
 for (const { name, viewport } of SCREENS) {
   test(`on ${name}, the page stays where it is while the keyboard goes through the navigation`, async ({ page }) => {
     const t = messages.en;
