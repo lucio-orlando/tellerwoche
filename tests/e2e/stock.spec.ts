@@ -645,18 +645,6 @@ test("a name leaves no rest of one or two letters on the line of its icons", asy
   }
 });
 
-test("with large text, the hint in the search field is shorter and not cut off", async ({ page }) => {
-  await lookThrough(page, { name: "", width: 390, height: 844, text: 200 });
-  await arrive(page);
-  await expect(search(page)).toHaveAccessibleName(t.stock.search);
-  const hint = page.getByRole("main").getByText(t.actions.search, { exact: true });
-  await expect(hint).toBeVisible();
-  const [box, field] = [(await hint.boundingBox())!, (await search(page).boundingBox())!];
-  expect(box.x + box.width).toBeLessThanOrEqual(field.x + field.width);
-  await search(page).fill("R");
-  await expect(hint).toBeHidden();
-});
-
 test.describe("on a bad connection", () => {
   test("taps without an answer hold up nothing, go back and say so, on every page", async ({ page }) => {
     await fillPantry(kitchen.ctx);

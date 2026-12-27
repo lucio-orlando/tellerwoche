@@ -73,6 +73,26 @@ for (const locale of LOCALES) {
       }
     });
 
+    test("with large text, the hint in a search is shorter and not cut off", async ({ page }) => {
+      await importRecipe((await createKitchen()).ctx, LEEK_PIE);
+      await signIn({ page, t });
+      await expect(page).toHaveURL("/");
+      for (const [path, label] of [["/vorrat", t.stock.search], ["/rezepte", t.recipes.search]] as const) {
+        for (const width of [320, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.goto(path);
+          await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+          const field = page.getByRole("searchbox", { name: label });
+          const hint = page.getByRole("main").getByText(t.actions.search, { exact: true });
+          await expect(hint, `${path}, ${width} px`).toBeVisible();
+          const [box, around] = [(await hint.boundingBox())!, (await field.boundingBox())!];
+          expect(box.x + box.width, `${path}, ${width} px`).toBeLessThanOrEqual(around.x + around.width);
+          await field.fill("R");
+          await expect(hint).toBeHidden();
+        }
+      }
+    });
+
     test("with large text, the words of a row stay whole, and so does its button", async ({ page }) => {
       const kitchen = await createKitchen();
       await planShopping(kitchen);

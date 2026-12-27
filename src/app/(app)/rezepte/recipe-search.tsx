@@ -59,7 +59,7 @@ export function RecipeSearch({ search, isAtHome }: Wanted) {
     <div className="grid min-w-0 grow grid-cols-[minmax(0,1fr)] justify-items-start gap-3 wide:flex wide:items-center">
       <form action="/rezepte" role="search" className="w-full wide:max-w-85">
         {isAtHome && <input type="hidden" name="da" value="1" />}
-        <SearchField ref={field} label={t.recipes.search} name="suche" defaultValue={search} onChange={look} />
+        <SearchField ref={field} label={t.recipes.search} shortLabel={t.actions.search} name="suche" defaultValue={search} onChange={look} />
       </form>
       {/* A link, as the list comes from the server, and going back leads to where one was. */}
       <Link
