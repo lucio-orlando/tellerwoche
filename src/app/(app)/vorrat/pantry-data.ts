@@ -101,6 +101,9 @@ const portionsOf = ({ gramsPerPiece, isCounted }: Pieces): Portion[] =>
 export const amountText = (grams: number, food: Pieces, { locale, t }: I18n) =>
   displayAmount(grams, portionsOf(food), { locale, piece: { one: `{count} ${t.units.stueck.one}`, other: `{count} ${t.units.stueck.other}` } });
 
+/** A number stays on the same line as its unit. */
+export const withoutBreaks = (text: string) => text.replace(/(\d) (?=k?g\b|×)|(×) /g, "$1$2\u00a0");
+
 /** For the field: nobody weighs to a tenth of a gram, except for yeast. */
 export const writeGrams = (grams: number, locale: Locale): string =>
   formatNumber(grams, locale, { useGrouping: false, maximumFractionDigits: grams < 10 ? 1 : 0 });

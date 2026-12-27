@@ -8,6 +8,7 @@ import { fill } from "@/i18n/format";
 import { AfterWord } from "@/ui/after-word";
 import { Button, buttonClass } from "@/ui/button";
 import { Stepper } from "@/ui/stepper";
+import { withoutBreaks } from "../vorrat/pantry-data";
 import { useStock } from "../vorrat/stock-provider";
 import { useScans } from "./scan-provider";
 import { canDismiss, countOf, failureOf, isBusy, openAmong, type ScanEntry, type ScanStatus, statusOf } from "./scan-store";
@@ -110,9 +111,6 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
     </li>
   );
 }
-
-/** A number stays on the same line as its unit. */
-const withoutBreaks = (text: string) => text.replace(/(\d) (?=k?g\b|×)|(×) /g, "$1$2\u00a0");
 
 /** The name of a food is German in every language. */
 function FoodName({ text, food }: { text: string; food: string }) {

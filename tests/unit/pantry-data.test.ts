@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
-  arrange, doubtText, failureText, findKnown, problemOf, stateOfStock, stepAmount, stockText, withAnswers, writeGrams,
-  writeWeight,
+  arrange, doubtText, failureText, findKnown, problemOf, stateOfStock, stepAmount, stockText, withAnswers, withoutBreaks,
+  writeGrams, writeWeight,
 } from "@/app/(app)/vorrat/pantry-data";
 import { readGrams } from "@/forms/typed-number";
 import type { Said } from "@/app/(app)/vorrat/stock-store";
@@ -159,6 +159,11 @@ describe("the amount in the field", () => {
     expect([step(1500, 1, 120), step(1500, -1, 120), step(1400, -1, 120), step(1440, 1, 120)]).toEqual([1600, 1400, 1320, 1500]);
     expect([step(990, 1, 55, true), step(660, 1, 55, true)]).toEqual([1045, 715]);
   });
+});
+
+test("a number stays with its unit where a line ends", () => {
+  expect(withoutBreaks("ca. 11 Stück (1.2 kg)")).toBe("ca. 11 Stück (1.2\u00a0kg)");
+  expect(withoutBreaks("2 × 500 g")).toBe("2\u00a0×\u00a0500\u00a0g");
 });
 
 test("what was refused can be said again, in the way it was said", () => {

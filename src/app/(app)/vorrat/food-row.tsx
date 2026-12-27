@@ -6,7 +6,7 @@ import type { StockState } from "@/domain/stock";
 import { useI18n } from "@/i18n/client";
 import type { PantryFood } from "@/server/pantry";
 import { AfterWord } from "@/ui/after-word";
-import { doubtText, stateOfStock, stockText } from "./pantry-data";
+import { doubtText, stateOfStock, stockText, withoutBreaks } from "./pantry-data";
 import { StateButtons } from "./state-buttons";
 import { useStock } from "./stock-provider";
 
@@ -70,7 +70,7 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
         </span>
         {!isSimple &&
           (isThere ? (
-            <span className="max-w-1/2 shrink-0 text-right font-medium text-muted tabular-nums @max-[15rem]:max-w-full">{stockText(food, i18n)}</span>
+            <span className="max-w-1/2 shrink-0 text-right font-medium text-muted tabular-nums @max-[15rem]:max-w-full">{withoutBreaks(stockText(food, i18n))}</span>
           ) : (
             <span className="rounded-full bg-quiet px-4 py-2 font-semibold group-hover:bg-line forced-colors:border-2">{t.stock.enter}</span>
           ))}
