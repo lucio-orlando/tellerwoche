@@ -4,19 +4,22 @@ import { z } from "zod";
 import { backupStatus } from "@/domain/backup-schedule";
 import { FOOD_SOURCE } from "@/domain/food-source";
 import { DoneMessage } from "@/forms/done-message";
-import { fill } from "@/i18n/format";
+import type { I18n } from "@/i18n/client";
+import { fill, formatList } from "@/i18n/format";
 import { readSharedLastBackup } from "@/last-backup";
 import { getAiUsage } from "@/server/ai/usage";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
+import { listPeople } from "@/server/people";
 import { getEmail } from "@/server/profile";
 import { getTheme } from "@/server/theme";
 import { getTwoFactor } from "@/server/two-factor";
-import { List, ListRow } from "@/ui/list";
+import { ListRow } from "@/ui/list";
 import { ListHeading } from "@/ui/list-heading";
 import { PageHeader } from "@/ui/page-header";
 import { ProductCredit } from "@/ui/product-credit";
 import { BackupRow, BackupWarning } from "./backup";
+import { goalsText } from "./goals-text";
 import { SignOut } from "./sign-out";
 import { ThemeField } from "./theme-field";
 
@@ -29,27 +32,30 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const ctx = await requireMember();
   const i18n = await getI18n();
   const { t } = i18n;
-  const [twoFactor, email] = await Promise.all([getTwoFactor(ctx), getEmail(ctx)]);
+  const [people, twoFactor, email] = await Promise.all([listPeople(ctx), getTwoFactor(ctx), getEmail(ctx)]);
+  const me = people.find(({ id }) => id === ctx.personId)!;
   const ai = ctx.role === "admin" && (await getAiUsage(ctx));
   const backup = ctx.role === "admin" && backupStatus(await readSharedLastBackup(), new Date());
   const { done } = query.parse(await searchParams);
   return (
     <>
-      <PageHeader title={t.settings.title} />
+      <PageHeader title={t.settings.title} text={fill(t.settings.who, { name: me.name })} />
       <div className="grid gap-6">
         {done && <DoneMessage success={done} />}
         {backup && <BackupWarning status={backup} i18n={i18n} />}
-        <section>
-          <ListHeading>{t.settings.theme.title}</ListHeading>
-          <ThemeField saved={await getTheme()} />
-        </section>
-        <Group title={t.settings.you}>
-          <ListRow href="/einstellungen/ziele" icon={Target} title={t.goals.title} />
-          <ListRow href="/einstellungen/gewicht" icon={Weight} title={t.weight.title} text={t.weight.onlyYou} />
-          <ListRow href="/einstellungen/profil" icon={User} title={t.profile.title} />
-        </Group>
+        <div className="grid gap-2">
+          <section>
+            <h2 className="mb-2 text-base">{t.settings.theme.title}</h2>
+            <ThemeField saved={await getTheme()} />
+          </section>
+          <Group title={t.settings.you} isNamed={false}>
+            <ListRow href="/einstellungen/ziele" icon={Target} title={t.goals.title} text={me.goals ? goalsText(me.goals, i18n) : undefined} />
+            <ListRow href="/einstellungen/gewicht" icon={Weight} title={t.weight.title} text={t.weight.onlyYou} />
+            <ListRow href="/einstellungen/profil" icon={User} title={t.profile.title} />
+          </Group>
+        </div>
         <Group title={t.settings.household}>
-          <ListRow href="/einstellungen/personen" icon={Users} title={t.people.title} />
+          <ListRow href="/einstellungen/personen" icon={Users} title={t.people.title} text={namesOf(people, i18n)} />
           <ListRow href="/einstellungen/produkte" icon={ScanBarcode} title={t.products.title} />
           <ListRow href="/einstellungen/lebensmittel" icon={Carrot} title={t.ownFoods.title} />
           {ctx.role === "admin" && <ListRow href="/einstellungen/abteilungen" icon={Store} title={t.shopSections.title} />}
@@ -79,11 +85,26 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+/** In a large household, the names of all would be a paragraph. */
+function namesOf(people: { name: string }[], { t, locale }: I18n) {
+  const names = people.map(({ name }) => name);
+  const shown = names.length > 4 ? [...names.slice(0, 3), fill(t.settings.morePeople, { count: names.length - 3 })] : names;
+  return formatList(shown, locale);
+}
+
+type GroupProps = {
+  title: string;
+  /** Whether the title is there to see. Below the theme, it is clear who the rows are for. */
+  isNamed?: boolean;
+  children: ReactNode;
+};
+
+/** The icons and the space between them set the rows apart, so here they need no lines. */
+function Group({ title, isNamed = true, children }: GroupProps) {
   return (
     <section>
-      <ListHeading>{title}</ListHeading>
-      <List>{children}</List>
+      {isNamed ? <ListHeading>{title}</ListHeading> : <h2 className="sr-only">{title}</h2>}
+      <ul className="-mx-4 wide:-mx-5">{children}</ul>
     </section>
   );
 }

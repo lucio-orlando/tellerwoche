@@ -1,17 +1,16 @@
 import { z } from "zod";
-import { NUTRIENTS } from "@/domain/nutrition";
 import { DoneMessage } from "@/forms/done-message";
 import { PageOf } from "@/forms/page-of";
 import type { I18n } from "@/i18n/client";
-import { fill, formatDate, formatNumber } from "@/i18n/format";
+import { fill, formatDate } from "@/i18n/format";
 import { listInvitations } from "@/server/access-tokens";
 import { type MemberCtx, requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { listLogins } from "@/server/logins";
 import { listPeople, type PersonView } from "@/server/people";
-import type { Goals } from "@/server/person-rows";
 import { List, ListRow } from "@/ui/list";
 import { Section } from "@/ui/section";
+import { goalsText } from "../goals-text";
 import { SettingsHeader } from "../settings-header";
 import { inviteAction } from "./actions";
 import { AddPersonForm } from "./add-person-form";
@@ -68,14 +67,6 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
 function hrefOf({ id }: PersonView, ctx: MemberCtx) {
   if (id === ctx.personId) return "/einstellungen/ziele";
   return ctx.role === "admin" ? `/einstellungen/personen/${id}` : undefined;
-}
-
-function goalsText(goals: Goals, { t, locale }: I18n) {
-  const amounts = NUTRIENTS.flatMap((name) => {
-    const amount = goals[name];
-    return amount === null ? [] : fill(t.goals.amounts[name], { amount: formatNumber(amount, locale) });
-  });
-  return amounts.join(", ") || t.goals.none;
 }
 
 async function Invitations({ ctx, i18n: { t, locale } }: { ctx: MemberCtx; i18n: I18n }) {
