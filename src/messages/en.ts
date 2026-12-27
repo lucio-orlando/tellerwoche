@@ -367,6 +367,7 @@ export const en: Messages = {
   reset: { title: "Set a new password", submit: "Save password" },
   settings: {
     title: "Settings",
+    theme: { title: "Appearance", light: "Light", dark: "Dark", auto: "Automatic" },
     you: "For you",
     household: "Household",
     security: "Security",

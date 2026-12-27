@@ -10,6 +10,7 @@ import { getAiUsage } from "@/server/ai/usage";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { getEmail } from "@/server/profile";
+import { getTheme } from "@/server/theme";
 import { getTwoFactor } from "@/server/two-factor";
 import { List, ListRow } from "@/ui/list";
 import { ListHeading } from "@/ui/list-heading";
@@ -17,6 +18,7 @@ import { PageHeader } from "@/ui/page-header";
 import { ProductCredit } from "@/ui/product-credit";
 import { BackupRow, BackupWarning } from "./backup";
 import { SignOut } from "./sign-out";
+import { ThemeField } from "./theme-field";
 
 export const generateMetadata = async () => ({ title: (await getI18n()).t.settings.title });
 
@@ -37,6 +39,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <div className="grid gap-6">
         {done && <DoneMessage success={done} />}
         {backup && <BackupWarning status={backup} i18n={i18n} />}
+        <section>
+          <ListHeading>{t.settings.theme.title}</ListHeading>
+          <ThemeField saved={await getTheme()} />
+        </section>
         <Group title={t.settings.you}>
           <ListRow href="/einstellungen/ziele" icon={Target} title={t.goals.title} />
           <ListRow href="/einstellungen/gewicht" icon={Weight} title={t.weight.title} text={t.weight.onlyYou} />
@@ -89,7 +95,7 @@ function FoodSource({ title, text, products }: { title: string; text: string; pr
       <h2 className="mb-1 text-base text-ink">{title}</h2>
       <p className="text-pretty">{text}</p>
       <p lang="de-CH" className="mt-1">
-        <a href={FOOD_SOURCE.url} rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-enamel underline">
+        <a href={FOOD_SOURCE.url} rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-ink underline">
           {FOOD_SOURCE.title} {FOOD_SOURCE.version}
         </a>
         <span className="block">{FOOD_SOURCE.publisher}</span>

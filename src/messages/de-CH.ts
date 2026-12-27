@@ -383,6 +383,8 @@ export const deCH = {
   reset: { title: "Neues Passwort setzen", submit: "Passwort speichern" },
   settings: {
     title: "Einstellungen",
+    /** On this device. The last one follows it. */
+    theme: { title: "Aussehen", light: "Hell", dark: "Dunkel", auto: "Automatisch" },
     you: "Für dich",
     household: "Haushalt",
     security: "Sicherheit",

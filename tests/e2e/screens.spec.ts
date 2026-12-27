@@ -190,7 +190,7 @@ test("keyboard users can skip the navigation", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: messages.en.settings.title })).toBeVisible();
   await page.getByRole("main").focus();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: messages.en.goals.title })).toBeFocused();
+  await expect(page.getByRole("button", { name: messages.en.settings.theme.light })).toBeFocused();
 });
 
 test("nothing sits under the notch of a phone held sideways", async ({ page }) => {
