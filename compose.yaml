@@ -126,7 +126,8 @@ services:
       - database
     healthcheck:
       # Over TCP: the temporary server during initialisation listens on the socket only.
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "meal", "-d", "meal"]
+      # Not "meal", or restore.sh could take this short visit for the app.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "meal", "-d", "postgres"]
       interval: 5s
       timeout: 5s
       retries: 20

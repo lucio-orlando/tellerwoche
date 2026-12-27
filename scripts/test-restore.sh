@@ -321,6 +321,16 @@ in_backups true # The image of the service is there from here on.
 docker compose exec -T app sh -c 'rm -r /data/images && mkdir /data/images && echo "image now" > /data/images/one.txt'
 refuses "Stop the app first" restore restore --yes "$latest"
 docker compose stop app backup
+# Docker asks every few seconds whether the database is there. A restore must not take that for the app.
+health_check=$(docker inspect --format '{{join .Config.Healthcheck.Test " "}}' "$(docker compose ps -q db)")
+visitors=$(docker compose exec -T db bash -c "
+  for i in {1..400}; do ${health_check#CMD } >/dev/null; done &
+  while kill -0 \$! 2>/dev/null; do
+    for i in {1..200}; do echo \"select count(*) from pg_stat_activity where datname = 'meal' and backend_type = 'client backend';\"; done |
+      psql -U postgres -At
+  done | sort -rn | head -1")
+[[ $visitors == 0 ]] || fail "a restore would take the health check of the database for the app"
+echo "the health check does not disturb"
 # In this backup, a number that bash calculates with is a command.
 docker compose exec -T db psql -U meal -d postgres -q -c 'create database crafted template meal'
 docker compose exec -T db psql -U meal -d crafted -q -c 'alter table drizzle.__drizzle_migrations alter created_at type text' \
