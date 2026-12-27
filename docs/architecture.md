@@ -113,6 +113,37 @@ Pictures are converted in a process of their own ([convert-image.ts](../src/serv
 - **Data.** It gets the text of the recipe, and never names, plans, goals or weights.
 - **Trust.** Its answer has to fit a schema and is compared with the text of the page ([source-check.ts](../src/server/import/source-check.ts)). Lines that do not stand there are marked, and lines it left out are added.
 
+## The look
+
+A strong colour always means a day, and the name of that day stands with it. Everything else is neutral, except for the logo and the red of errors.
+
+**Colours and sizes are in one file,** [globals.css](../src/app/globals.css), each colour with its light and its dark value. The colours, text sizes, corners and breakpoints that come with Tailwind are switched off, so only those of this file have a class. `wide:` starts at 900 px, and `week:` at 1024 px, where seven days fit beside each other. [day-colours.test.ts](../tests/unit/day-colours.test.ts) checks the contrasts.
+
+Two places repeat some of the colours, and the same test compares them: [theme-colors.ts](../src/theme-colors.ts), for the browser's own bar and the installed app, and the drawings of the icon, [icon.svg](../src/app/icon.svg) and [plate.svg](../scripts/icons/plate.svg). `npm run icons:build` makes the other icons from these.
+
+**An element gets the colours of a day from `dayProps`** ([day.ts](../src/ui/day.ts)):
+
+```tsx
+<section {...dayProps(date, today)} className="bg-day text-on-day">
+```
+
+This sets `data-day`, from 0 for Monday to 6 for Sunday. Today also gets `data-today`, which keeps it bright in the dark. In such an element, `day` is the colour and `on-day` that of the text on it.
+
+- A shared part that looks different on a day says so with `in-data-day:`, see [choice-tile.tsx](../src/ui/choice-tile.tsx). `hover:` would win over that, so there it has to be `not-in-data-day:hover:`.
+- If a whole page is about one day, as in cooking mode, the element also gets the class `day-page`. In light mode, the neutral colours in it then become shades of the day, so that ordinary parts fit in as they are.
+
+**The server writes the choice of light or dark into the page.** It belongs to the device and is kept in a cookie ([theme.ts](../src/server/theme.ts)). `<html>` gets it as `data-theme` ([layout.tsx](../src/app/layout.tsx)), so nothing flashes, and no script has to run first. Without a choice there is no attribute, and the style sheet follows the device. Only [theme-field.tsx](<../src/app/(app)/einstellungen/theme-field.tsx>) in the settings changes the attribute in the browser, so that the page answers at once.
+
+**Three things can stay in sight at the bottom of a phone,** one above the other:
+
+1. The navigation, 4 rem high ([layout.tsx](<../src/app/(app)/layout.tsx>)). On a wide screen it is at the top.
+2. Notes, such as what was just done or a lost connection ([notes.tsx](../src/ui/notes.tsx)). They write their height into `--notes`. On a wide screen they are at the bottom.
+3. What can be done on the page ([action-bar.tsx](../src/ui/action-bar.tsx)). On a wide screen, and where there is little room, it scrolls with the page.
+
+**None of them may hide what has the focus.** `scroll-padding` in `globals.css` keeps room for the navigation and the notes on every page. On a phone, it counts the navigation only if the page has an element with `data-navigation`, so not in cooking mode or before signing in. The rest is up to the page: what stands above an `ActionBar` gets the class `aboveActionBar`. What stands below a header that stays in sight gets `belowHeader` ([below-header.ts](../src/ui/below-header.ts)), and the height of that header as `--header`. [navigation.spec.ts](../tests/e2e/navigation.spec.ts) goes through several pages with the Tab key and measures.
+
+**The font is Gabarito.** Next.js gets it from Google during the build, and the app serves it. So the browsers of visitors ask nobody else, and the content policy allows only fonts of the app.
+
 ## Decisions and their price
 
 | Decision | Why | Price |
