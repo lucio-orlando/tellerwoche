@@ -45,14 +45,14 @@ export function PlanFields({ plan, ...props }: FieldsProps<Plan>) {
   }
 }
 
-/** Such as "1.25 Portionen · 780 kcal". Without the energy where somebody's day is hidden. */
+/** Such as "1.25 Portionen · 780 kcal", and no line begins with the dot. Without the energy where somebody's day is hidden. */
 function usePortionText({ kcal: kcalPerServing, missing }: Figures) {
   const i18n = useI18n();
   const { t } = i18n;
   return (person: Person, share: number, cooked: number) => {
     const servings = servingsOf(share, cooked);
     const kcal = person.goals && kcalPerServing !== null && known(kcalOfServings(kcalPerServing, servings), missing === 0, i18n);
-    return [portions(t.recipes.servings, servings, i18n), kcal && fill(t.goals.amounts.kcal, { amount: kcal })].filter(Boolean).join(" · ");
+    return [portions(t.recipes.servings, servings, i18n), kcal && fill(t.goals.amounts.kcal, { amount: kcal })].filter(Boolean).join("\u00a0· ");
   };
 }
 
