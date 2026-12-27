@@ -3,6 +3,7 @@ import { addDays, todayInZurich } from "@/domain/dates";
 import { fill } from "@/i18n/format";
 import { db } from "./db";
 import { everywhere, type Visit } from "./everywhere";
+import { foodIn } from "./foods";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { correct, monday, planShopping, startList, sunday, tick, tickAll } from "./shopping";
@@ -42,26 +43,26 @@ test("the list looks right from the first item to the last", async ({ browser })
     await startList(ctx, addDays(sunday, -2), ["Geburtstagskerzen"]);
     await enter(visit);
     await open(visit);
-    await expect(line(page, "Kürbis")).toBeVisible();
+    await expect(line(page, foodIn(t, "Kürbis"))).toBeVisible();
     await check("list");
 
     const days = page.getByRole("group", { name: t.shopping.onlyOneDay }).getByRole("button");
     await days.nth(3).click();
-    await expect(line(page, "Kürbis")).toHaveCount(0);
+    await expect(line(page, foodIn(t, "Kürbis"))).toHaveCount(0);
     await check("list-one-day");
     await days.nth(3).click();
 
-    await more(visit, "Kürbis").click();
+    await more(visit, foodIn(t, "Kürbis")).click();
     await expect(sheet(page)).toBeVisible();
     await check("list-item");
     await close(visit);
-    await more(visit, "Kartoffel").click();
+    await more(visit, foodIn(t, "Kartoffel")).click();
     await check("list-item-doubt");
     await close(visit);
 
-    await line(page, "Kürbis").click();
-    await line(page, "Lauch").click();
-    await expect(line(page, "Lauch")).toBeChecked();
+    await line(page, foodIn(t, "Kürbis")).click();
+    await line(page, foodIn(t, "Lauch")).click();
+    await expect(line(page, foodIn(t, "Lauch"))).toBeChecked();
     await check("list-ticked");
     // On wide screens, the field is in sight all the time.
     const toField = page.getByRole("button", { name: t.shopping.note, exact: true });
@@ -121,12 +122,13 @@ test("so do the states without anything to buy, and the way to a new list", asyn
     await check("list-none-yet");
     await page.getByRole("link", { name: t.shopping.first.action }).click();
     await expect(page.getByRole("heading", { name: t.newList.title })).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    // Until Thursday, a new list would only go up to this Sunday, for which nothing is planned here.
+    await open(visit, `/einkauf/check?bis=${sunday}`);
     await check("new-list");
     const say = (food: string, answer: string) => page.getByRole("group", { name: food, exact: true }).getByRole("button", { name: answer, exact: true }).click();
-    await say("Apfel", t.newList.enough);
-    await say("Lauch", t.newList.none);
-    await say("Kartoffel", t.newList.some);
+    await say(foodIn(t, "Apfel"), t.newList.enough);
+    await say(foodIn(t, "Lauch"), t.newList.none);
+    await say(foodIn(t, "Kartoffel"), t.newList.some);
     await expect(page.getByLabel(t.newList.howMuch)).toHaveValue("600");
     await check("new-list-answers");
 
@@ -170,10 +172,10 @@ test("so does what is said about ticks that are not saved", async ({ browser }) 
       await new Promise((resolve) => setTimeout(resolve, 1000));
       await route.fallback();
     }));
-    for (const name of ["Kürbis", "Broccoli", "Broccoli"]) await line(page, name).click();
+    for (const name of ["Kürbis", "Broccoli", "Broccoli"]) await line(page, foodIn(t, name)).click();
     await expect(page.getByText(t.shopping.refusals.not_needed)).toBeVisible();
     await expect(page.getByText(t.shopping.refusals.list_closed)).toBeVisible();
-    await expect(line(page, "Kürbis")).toHaveCount(2);
+    await expect(line(page, foodIn(t, "Kürbis"))).toHaveCount(2);
     await check("list-refused");
     await page.getByRole("button", { name: t.actions.dismiss }).click();
 
@@ -185,7 +187,7 @@ test("so does what is said about ticks that are not saved", async ({ browser }) 
       await route.fallback();
       await page.unroute(API);
     }));
-    await more(visit, "Kürbis").last().click();
+    await more(visit, foodIn(t, "Kürbis")).last().click();
     await sheet(page).getByLabel(t.shopping.grams).fill("600");
     await sheet(page).getByRole("button", { name: t.shopping.changeAmount }).click();
     await expect(page.getByRole("button", { name: t.actions.dismiss })).toBeVisible();
@@ -193,7 +195,7 @@ test("so does what is said about ticks that are not saved", async ({ browser }) 
     await page.getByRole("button", { name: t.actions.dismiss }).click();
 
     await page.route(API, (route) => route.abort());
-    await line(page, "Lauch").click();
+    await line(page, foodIn(t, "Lauch")).click();
     await page.getByRole("link", { name: t.navigation.settings }).click();
     await page.getByRole("button", { name: t.actions.signOut }).click();
     await expect(page.getByRole("alertdialog")).toBeVisible();

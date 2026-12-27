@@ -5,6 +5,7 @@ import { saveMeal } from "@/server/plan";
 import { recordChange, setTracking } from "@/server/stock";
 import { mark } from "../integration/plan-helpers";
 import { everywhere } from "./everywhere";
+import { foodIn } from "./foods";
 import { signIn } from "./household";
 import { fillPantry, markRegulars } from "./pantry";
 import { createKitchen } from "./recipes";
@@ -43,7 +44,7 @@ test("the stock and everything about a food look right", async ({ browser }) => 
     await check("stock-end");
     await page.evaluate(() => scrollTo(0, 0));
 
-    await openRow(page, "Teigwaren");
+    await openRow(page, foodIn(t, "Teigwaren"));
     await expect(sheet(page).getByText(t.stock.undoText)).toBeAttached();
     await check("stock-amount");
     await sheet(page).getByText(t.stock.noUndo.cooked).evaluate((text) => text.scrollIntoView({ block: "end" }));
@@ -52,13 +53,13 @@ test("the stock and everything about a food look right", async ({ browser }) => 
     await check("stock-switch");
     await page.getByRole("alertdialog").getByRole("button", { name: t.actions.cancel }).click();
     await page.keyboard.press("Escape");
-    await openRow(page, "Milch");
+    await openRow(page, foodIn(t, "Milch"));
     await expect(sheet(page).getByText(t.stock.undoText)).toBeAttached();
     await check("stock-simple");
     await page.keyboard.press("Escape");
     await expect(sheet(page)).toHaveCount(0);
 
-    await page.getByRole("searchbox").fill("milch");
+    await page.getByRole("searchbox").fill(foodIn(t, "Milch").toLowerCase());
     await expect(page.getByRole("heading", { name: t.stock.addable })).toBeVisible();
     await check("stock-search");
     await page.getByRole("searchbox").fill("Omas Granola");
@@ -78,7 +79,7 @@ test("the stock looks right when something is wrong, late, or was switched", asy
     await signIn(visit);
     await expect(page).toHaveURL("/");
     await page.goto("/vorrat");
-    await openRow(page, "Teigwaren");
+    await openRow(page, foodIn(t, "Teigwaren"));
     await sheet(page).getByText(t.stock.noUndo.switched).evaluate((text) => text.scrollIntoView({ block: "end" }));
     await check("stock-switched");
     await sheet(page).getByLabel(t.stock.amount).fill("99999999");
@@ -91,17 +92,18 @@ test("the stock looks right when something is wrong, late, or was switched", asy
     await expect(sheet(page)).toHaveCount(0);
 
     await page.route(/\/vorrat\/[0-9a-f-]{36}$/, (route) => route.abort());
-    for (const name of ["Milch", "Banane"]) {
+    const [milk, banana] = [foodIn(t, "Milch"), foodIn(t, "Banane")];
+    for (const name of [milk, banana]) {
       await page.locator("main li").filter({ has: page.getByText(name, { exact: true }) }).getByRole("button", { name: t.stock.states.out, exact: true }).click();
     }
-    await expect(page.getByRole("banner").getByRole("alert").filter({ hasText: "Milch" })).toContainText("Milch, Banane");
+    await expect(page.getByRole("banner").getByRole("alert").filter({ hasText: milk })).toContainText(`${milk}, ${banana}`);
     await check("stock-failed");
     await page.route("**/vorrat/suche?*", () => {});
-    await page.getByRole("searchbox").fill("milch");
+    await page.getByRole("searchbox").fill(foodIn(t, "Milch").toLowerCase());
     await expect(page.locator("main").getByText(t.loading)).toBeVisible();
     await check("stock-loading");
     await page.getByRole("searchbox").fill("");
-    await openRow(page, "Milch");
+    await openRow(page, foodIn(t, "Milch"));
     await expect(sheet(page).getByRole("alert").first()).toBeVisible();
     await check("stock-unconfirmed-sheet");
   });
