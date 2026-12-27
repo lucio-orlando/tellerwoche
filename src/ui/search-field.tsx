@@ -2,6 +2,7 @@
 
 import { Search, X } from "lucide-react";
 import { type RefObject, useId } from "react";
+import { useTypedEarly } from "@/client/use-typed-early";
 import { useI18n } from "@/i18n/client";
 import { IconButton } from "./icon-button";
 
@@ -21,6 +22,7 @@ type SearchFieldProps = {
 export function SearchField({ label, shortLabel, onChange, ref, ...input }: SearchFieldProps) {
   const { t } = useI18n();
   const id = useId();
+  useTypedEarly(ref, onChange);
   const clear = () => {
     if (ref.current) ref.current.value = "";
     onChange("");

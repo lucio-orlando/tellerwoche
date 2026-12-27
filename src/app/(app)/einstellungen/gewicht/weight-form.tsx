@@ -1,6 +1,7 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
+import { useTypedEarly } from "@/client/use-typed-early";
 import { dateOf } from "@/domain/dates";
 import { FIRST_DAY, type Weighing } from "@/domain/weight";
 import { useI18n } from "@/i18n/client";
@@ -30,6 +31,8 @@ export function WeightForm({ weighings, today, send, onDone }: WeightFormProps) 
     setIsDayOpen(false);
     onDone(change);
   });
+  const field = useRef<HTMLInputElement>(null);
+  useTypedEarly(field, type);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save(day, chosen === null);
@@ -63,6 +66,7 @@ export function WeightForm({ weighings, today, send, onDone }: WeightFormProps) 
         typed={typed}
         hint={stored ? fill(t.weight.replaces, { weight: kilos(stored.weight, locale) }) : t.weight.example}
         isWrong={isWrong}
+        field={field}
         onType={type}
       />
       <PendingButton type="submit" pending={isBusy}>

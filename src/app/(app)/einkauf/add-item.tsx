@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { type FormEvent, type Ref, useImperativeHandle, useRef, useState } from "react";
+import { useTypedEarly } from "@/client/use-typed-early";
 import { useI18n } from "@/i18n/client";
 import { filledPillClass } from "@/ui/pill";
 
@@ -32,6 +33,7 @@ export function AddItem({ look, onAdd, ref }: AddItemProps) {
   const { t } = useI18n();
   const [text, setText] = useState("");
   const field = useRef<HTMLInputElement>(null);
+  useTypedEarly(field, setText);
   useImperativeHandle(ref, () => field.current!);
   const submit = (event: FormEvent) => {
     event.preventDefault();

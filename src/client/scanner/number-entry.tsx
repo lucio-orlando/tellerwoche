@@ -5,6 +5,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { numberProblem, withoutGaps } from "@/domain/barcode";
 import { useI18n } from "@/i18n/client";
 import { TextField } from "@/ui/text-field";
+import { useTypedEarly } from "../use-typed-early";
 import { useKeptInSight } from "./use-kept-in-sight";
 
 type NumberEntryProps = {
@@ -19,6 +20,7 @@ export function NumberEntry({ onEnter, added }: NumberEntryProps) {
   const input = useRef<HTMLInputElement>(null);
   useKeptInSight(input);
   const [typed, setTyped] = useState("");
+  useTypedEarly(input, setTyped);
   /** What was entered last, until somebody types again. */
   const [entered, setEntered] = useState<"right" | "wrong" | null>(null);
   const problem = numberProblem(typed);
