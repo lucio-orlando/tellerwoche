@@ -26,9 +26,12 @@ export function CameraWaiting({ state, onStart }: CameraWaitingProps) {
       return (
         <Notice icon={<CameraOff className="size-10" />} {...t.scanner.problems[state.problem]}>
           {canChange(state.problem) && (
-            <Button variant="secondary" onClick={onStart}>
-              {t.error.retry}
-            </Button>
+            // On a page, a quiet button has the colour that is all around it here.
+            <div className="*:bg-ground *:hover:bg-line">
+              <Button variant="secondary" onClick={onStart}>
+                {t.error.retry}
+              </Button>
+            </div>
           )}
         </Notice>
       );
@@ -40,9 +43,10 @@ const canChange = (problem: Problem) => problem !== "insecure";
 
 type NoticeProps = { icon: ReactNode; title: string; text: string; children?: ReactNode };
 
+/** Quiet, as the page around it has the same ground in the dark. */
 function Notice({ icon, title, text, children }: NoticeProps) {
   return (
-    <div className={`grid content-center justify-items-center gap-2 bg-ground text-center ${CAMERA_ROOM}`}>
+    <div className={`grid content-center justify-items-center gap-2 bg-quiet text-center ${CAMERA_ROOM}`}>
       <div aria-hidden="true" className="mb-1 text-ink">
         {icon}
       </div>

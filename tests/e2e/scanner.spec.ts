@@ -300,6 +300,28 @@ test("a refused camera is explained, and allowed later it works", async ({ page,
   await reading(page);
 });
 
+test("without a picture, the area of the camera has an edge in the dark, and so has the button in it", async ({ page, context }) => {
+  await context.clearPermissions();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openScanner(page);
+  /** What is seen at the edge of the camera, on the page beside it, and on the button. */
+  const colours = (button: string) =>
+    page.getByRole("button", { name: button, exact: true }).evaluate((element) => {
+      const colourOf = (one: Element | null): string => {
+        const { backgroundColor } = getComputedStyle(one!);
+        return backgroundColor === "rgba(0, 0, 0, 0)" ? colourOf(one!.parentElement) : backgroundColor;
+      };
+      const { left, top, height } = element.closest("[data-dark]")!.getBoundingClientRect();
+      return [colourOf(document.elementFromPoint(left + 4, top + height / 2)), colourOf(document.body), colourOf(element)];
+    });
+  expect(new Set(await colours(t.scanner.start)).size).toBe(3);
+  await start(page);
+  await expect(page.getByRole("heading", { name: t.scanner.problems.refused.title })).toBeVisible();
+  const [area, ground, button] = await colours(t.error.retry);
+  expect(area).not.toBe(ground);
+  expect(button).not.toBe(area);
+});
+
 test("a device without a camera takes typed numbers", async ({}) => {
   const browser = await chromium.launch({ channel: "chromium", args: ["--use-fake-device-for-media-stream=device-count=0"] });
   try {
