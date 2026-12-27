@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { PantryFood } from "@/server/pantry";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
-import { choicePillClass } from "@/ui/pill";
+import { Segments } from "@/ui/segments";
 import { amountText } from "./pantry-data";
 
 type TrackingFieldProps = { food: PantryFood; chosen: Tracking; onChoose: (tracking: Tracking) => void };
@@ -21,21 +21,14 @@ export function TrackingField({ food, chosen, onChoose }: TrackingFieldProps) {
     else onChoose(tracking);
   };
   return (
-    <div role="group" aria-label={t.stock.tracking} className="grid gap-2">
+    <div className="grid gap-2">
       <p className="font-semibold">{t.stock.tracking}</p>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-1.5">
-        {TRACKINGS.map((tracking) => (
-          <button
-            key={tracking}
-            type="button"
-            aria-pressed={tracking === chosen}
-            onClick={() => press(tracking)}
-            className={`${choicePillClass} min-h-11 px-2 py-1 text-sm`}
-          >
-            {t.stock.trackings[tracking]}
-          </button>
-        ))}
-      </div>
+      <Segments
+        label={t.stock.tracking}
+        options={TRACKINGS.map((value) => ({ value, label: t.stock.trackings[value] }))}
+        value={chosen}
+        onChange={press}
+      />
       <p className="text-sm text-muted">{t.stock.trackingHints[chosen]}</p>
       <ConfirmDialog
         open={isAsking}
