@@ -475,5 +475,17 @@ for (const locale of LOCALES) {
       // The name of the week and its days are one line each.
       expect(title.height).toBeLessThan(50);
     });
+
+    test("the way back to today is as wide as a finger", async ({ page }) => {
+      const t = messages[locale];
+      await signIn({ page, t });
+      await expect(page).toHaveURL("/");
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(weekUrl);
+        const { width: ofLink, height } = (await page.getByRole("link", { name: t.week.today, exact: true }).boundingBox())!;
+        expect(Math.min(ofLink, height), `${width} px`).toBeGreaterThanOrEqual(44);
+      }
+    });
   });
 }

@@ -38,7 +38,7 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
           <Step to={`/?woche=${addDays(monday, 7)}`} label={t.week.forward} icon={ChevronRight} />
         </div>
         {!isCurrent && (
-          <Link href="/" className="grid min-h-11 shrink-0 place-items-center rounded-full px-2 text-base font-semibold hover:bg-quiet @max-[24rem]:px-1.5">
+          <Link href="/" className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full px-2 text-base font-semibold hover:bg-quiet @max-[24rem]:px-1.5">
             {t.week.today}
           </Link>
         )}
