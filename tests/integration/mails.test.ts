@@ -1,11 +1,12 @@
-import { isNull, sql } from "drizzle-orm";
+import { eq, isNull, sql } from "drizzle-orm";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { db } from "@/db/client";
-import { user } from "@/db/schema/auth";
+import { session, user } from "@/db/schema/auth";
 import { mail } from "@/db/schema/mail";
+import { securityEvent } from "@/db/schema/security";
 import { shareLastBackup } from "@/last-backup";
 import { messages } from "@/messages";
 import { createAdminResetLink, createInvitation, createResetLink } from "@/server/access-tokens";
@@ -56,6 +57,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await emptyDatabase();
   mailbox.refuse("");
+  mailbox.empty();
   vi.useFakeTimers({ toFake: ["Date"] });
   return () => void vi.useRealTimers();
 });
@@ -84,6 +86,9 @@ async function household() {
   mailbox.empty();
   return { anna, beat, annasBrowser, beatsBrowser };
 }
+
+/** As if everybody had just typed their password again. */
+const confirmed = () => db.update(session).set({ confirmedAt: new Date() });
 
 const enter = (email: string, browser: Browser, password = PASSWORD) =>
   login({ email, password }, { address: browser.address, userAgent: browser.userAgent }, browser.jar.get("known_device"));
@@ -139,19 +144,35 @@ describe("the right password without the second step", () => {
     return result.challenge;
   }
 
-  test("is told once the time for the code is over, and once a day at most", async () => {
+  test("is told once the time for the code is over, and three times a day at most", async () => {
     await withTwoFactor();
     await challenge();
     await challenge();
     pass(4 * MINUTE);
     expect(await sent()).toEqual([]);
     pass(2 * MINUTE);
-    expect(await sent()).toEqual([`beat: ${texts.login_unfinished.subject}`]);
-    await challenge();
-    pass(6 * MINUTE);
-    expect(await sent()).toEqual([]);
+    const once = [`beat: ${texts.login_unfinished.subject}`];
+    expect(await sent()).toEqual([...once, ...once]);
+    const later = async () => {
+      await challenge();
+      pass(6 * MINUTE);
+      return sent();
+    };
+    expect(await later()).toEqual(once);
+    expect(await later()).toEqual([]);
     pass(24 * HOUR);
-    await challenge();
+    expect(await later()).toEqual(once);
+  });
+
+  test("is told again after a new password, however often it was the old one", async () => {
+    const { beat } = await withTwoFactor();
+    for (let n = 0; n < 4; n++) await challenge();
+    pass(6 * MINUTE);
+    expect(await sent()).toHaveLength(3);
+    await confirmed();
+    await changePassword(beat, { password: NEW_PASSWORD });
+    await sent();
+    expect(await enter("beat@example.ch", new Browser(), NEW_PASSWORD)).toHaveProperty("challenge");
     pass(6 * MINUTE);
     expect(await sent()).toEqual([`beat: ${texts.login_unfinished.subject}`]);
   });
@@ -216,8 +237,10 @@ describe("what happens to a login", () => {
     beatsBrowser.loseAccessToken();
     await beatsBrowser.request();
     pass(31_000);
-    await thief.request();
+    // Several pages at once, as a browser asks for them.
+    await Promise.all(Array.from({ length: 5 }, () => thief.request()));
     expect(await sent()).toEqual([`beat: ${texts.refresh_reused.subject}`]);
+    expect(await db.$count(securityEvent, eq(securityEvent.type, "refresh_reused"))).toBe(1);
   });
 
   test("new logins and new rights are told to all administrators", async () => {
@@ -281,9 +304,50 @@ describe("a mail server that does not take a mail", () => {
       pass(15 * MINUTE);
     }
     expect(attempts).toBeLessThan(12);
-    expect(await countRows("mail")).toBe(0);
-    expect(written.mock.calls.at(-1)!.join(" ")).toContain("given up");
+    expect(written.mock.calls.filter((line) => line.join(" ").includes("given up"))).toHaveLength(1);
+    // It still did not get through, and stays the only thing that says so until another one does.
+    expect(await mailState()).toBe("failing");
+    await confirmed();
+    await createResetLink(anna, beat.userId);
+    pass(49 * HOUR);
+    await sendDueMails();
+    expect(await countRows("mail")).toBe(1);
+    mailbox.refuse("");
+    await confirmed();
+    await setRole(anna, beat.userId, "admin");
+    expect(await sent()).toEqual([`anna: ${texts.admin_added.subject}`, `beat: ${texts.admin_added.subject}`]);
+    expect(await mailState()).toBe("on");
     written.mockRestore();
+  });
+
+  test("is not asked again and again to take the same one if the database has no room for a note", async () => {
+    const { anna, beat } = await household();
+    await createResetLink(anna, beat.userId);
+    await db.execute(sql`alter table mail add constraint full_disk check (sent_at is null) not valid`);
+    try {
+      await expect(sendDueMails()).rejects.toThrow();
+      for (let n = 0; n < 5; n++) {
+        pass(10_000);
+        await sendDueMails();
+      }
+    } finally {
+      await db.execute(sql`alter table mail drop constraint full_disk`);
+    }
+    expect(mailbox.empty()).toHaveLength(1);
+  });
+
+  test("gets nothing at all if it cannot encrypt, unless it is on the same computer", async () => {
+    vi.resetModules();
+    // The same mailbox under a name that the app does not take for this computer.
+    vi.stubEnv("SMTP_URL", mailbox.url.replace("127.0.0.1", "0.0.0.0"));
+    try {
+      const { sendMail } = await import("@/server/mail/send");
+      const mail = { to: "beat@example.ch", subject: "Test", text: "Test" };
+      await expect(sendMail(mail)).rejects.toThrow(/TLS/);
+      expect(mailbox.empty()).toEqual([]);
+    } finally {
+      vi.stubEnv("SMTP_URL", mailbox.url);
+    }
   });
 });
 
@@ -307,11 +371,31 @@ describe("a missing backup", () => {
     expect(await sent()).toEqual([`anna: ${texts.backup_missing.subject}`]);
   });
 
-  test("is not made up when nobody can tell", async () => {
+  test("is told as well when nobody can tell, as with a folder that the backup service may not open", async () => {
     await household();
-    await shareLastBackup({ state: "unknown" }, notes);
+    await rm(join(notes, "last-backup"), { force: true });
     await alertAboutMissingBackup();
-    expect(await sent()).toEqual([]);
+    expect(await sent()).toEqual([`anna: ${texts.backup_missing.subject}`]);
+  });
+
+  test("is told once a day also after the mail server was away for long", async () => {
+    await household();
+    await madeBefore(49 * HOUR);
+    const written = vi.spyOn(console, "error").mockImplementation(() => {});
+    mailbox.refuse("451 Later");
+    const hours = async (count: number) => {
+      const subjects = [];
+      for (let hour = 0; hour < count; hour++) {
+        await alertAboutMissingBackup();
+        subjects.push(...(await sent()));
+        pass(HOUR);
+      }
+      return subjects;
+    };
+    expect(await hours(60)).toEqual([]);
+    mailbox.refuse("");
+    expect(await hours(23)).toHaveLength(1);
+    written.mockRestore();
   });
 });
 

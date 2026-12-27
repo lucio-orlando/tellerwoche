@@ -891,8 +891,8 @@ export const es: Messages = {
         text: "Alguien ha iniciado sesión con tu cuenta en un navegador que la app aún no conoce. Si no fuiste tú, cambia tu contraseña enseguida y cierra la sesión en todos los demás dispositivos.",
       },
       login_unfinished: {
-        subject: "Alguien ha escrito tu contraseña, pero ningún código",
-        text: "La contraseña era correcta, faltaba el código de la app de autenticación. No ha entrado nadie. Si no fuiste tú, alguien sabe tu contraseña. Lo mejor es que la cambies enseguida.",
+        subject: "Alguien ha escrito tu contraseña, pero ningún código válido",
+        text: "La contraseña era correcta, pero no llegó el código correcto de la app de autenticación. En este intento no ha entrado nadie. Si no fuiste tú, alguien sabe tu contraseña. Lo mejor es que la cambies enseguida.",
       },
       password_known: {
         subject: "Parece que alguien sabe tu contraseña",
@@ -948,7 +948,7 @@ export const es: Messages = {
       },
       backup_missing: {
         subject: "Falta una copia de seguridad",
-        text: "No hay ninguna copia de seguridad de los últimos dos días. Si ahora se estropea algo, se pierde todo lo añadido desde la última. Comprueba en el servidor a qué se debe.",
+        text: "La app no sabe de ninguna copia de seguridad de los últimos dos días. Si ahora se estropea algo, probablemente se pierda todo lo añadido desde la última. Comprueba en el servidor a qué se debe.",
       },
     },
   },

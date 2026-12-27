@@ -48,6 +48,7 @@ function talk(socket: Socket, mails: Received[], state: { refusal: string }) {
       return say("354 Go on");
     }
     if (verb === "QUIT") return socket.end("221 Bye\r\n");
+    if (verb === "STARTTLS") return say("502 Not here");
     say("250 OK");
   };
   socket.on("error", () => {});

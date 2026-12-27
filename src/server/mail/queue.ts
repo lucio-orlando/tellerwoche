@@ -1,5 +1,5 @@
-import { and, eq, isNotNull } from "drizzle-orm";
-import type { db } from "@/db/client";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import type { db, Transaction } from "@/db/client";
 import { type MAIL_KINDS, mail } from "@/db/schema/mail";
 import { person } from "@/db/schema/people";
 import { deviceName } from "@/domain/device-name";
@@ -30,6 +30,15 @@ export async function queueMail(
     .values(userIds.map((userId) => ({ userId, kind, device: deviceName(userAgent), createdAt: at, dueAt })))
     .returning({ id: mail.id });
   return first!.id;
+}
+
+/**
+ * After a new password. What was said about the old one must not use up the mails of the day, as it is much worse if
+ * somebody knows the new one as well. The caller has locked the user.
+ */
+export async function forgetPasswordMails(tx: Transaction, userId: string): Promise<void> {
+  const about: MailKind[] = ["login_unfinished", "password_known"];
+  await tx.delete(mail).where(and(eq(mail.userId, userId), inArray(mail.kind, about), isNotNull(mail.sentAt)));
 }
 
 /** The logins with admin rights, in one household or in all of them. */

@@ -13,6 +13,7 @@ import type { MemberCtx } from "./ctx";
 import { sha256 } from "./hash";
 import { rememberDevice } from "./known-devices";
 import { type LockedUser, lockPerson, lockUser } from "./locks";
+import { forgetPasswordMails } from "./mail/queue";
 import { assertStrongPassword, hashPassword } from "./password";
 import { forgetPasswordNotice } from "./password-notice";
 import { forgetGuesses } from "./rate-limit";
@@ -156,7 +157,7 @@ export async function changePassword(ctx: MemberCtx, input: { password: string }
 
 /**
  * Also voids what may come from someone who knew the old password: logins that wait for a code, and an
- * authenticator app that was not confirmed yet. Their wrong codes and the notice about them are forgotten. The callers
+ * authenticator app that was not confirmed yet. Their wrong codes, the notice and the mails about them are forgotten. The callers
  * void open links. Returns the new hash.
  */
 async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: LockedUser, password: string): Promise<string> {
@@ -174,6 +175,7 @@ async function setPassword(tx: Transaction, { id, email, totpEnabledAt }: Locked
   await tx.delete(loginChallenge).where(eq(loginChallenge.userId, id));
   await forgetGuesses(tx, id);
   await forgetPasswordNotice(tx, id);
+  await forgetPasswordMails(tx, id);
   return passwordHash;
 }
 

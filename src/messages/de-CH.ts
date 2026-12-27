@@ -943,8 +943,8 @@ export const deCH = {
         text: "Jemand hat sich mit deinem Login in einem Browser angemeldet, den die App noch nicht kennt. Falls du das nicht warst, ändere sofort dein Passwort und melde alle anderen Geräte ab.",
       },
       login_unfinished: {
-        subject: "Jemand hat dein Passwort eingegeben, aber keinen Code",
-        text: "Das Passwort stimmte, der Code aus der Authenticator-App fehlte. Hinein kam niemand. Falls du das nicht warst, kennt jemand dein Passwort. Ändere es am besten gleich.",
+        subject: "Jemand hat dein Passwort eingegeben, aber keinen gültigen Code",
+        text: "Das Passwort stimmte, aber der richtige Code aus der Authenticator-App kam nicht. Bei diesem Versuch kam niemand hinein. Falls du das nicht warst, kennt jemand dein Passwort. Ändere es am besten gleich.",
       },
       password_known: {
         subject: "Jemand scheint dein Passwort zu kennen",
@@ -1000,7 +1000,7 @@ export const deCH = {
       },
       backup_missing: {
         subject: "Es fehlt ein Backup",
-        text: "Aus den letzten zwei Tagen gibt es kein Backup. Wenn jetzt etwas kaputtgeht, fehlt alles, was seither dazugekommen ist. Schau auf dem Server nach, woran es liegt.",
+        text: "Die App weiss von keinem Backup aus den letzten zwei Tagen. Wenn jetzt etwas kaputtgeht, fehlt wohl alles, was seit dem letzten dazugekommen ist. Schau auf dem Server nach, woran es liegt.",
       },
     },
   },

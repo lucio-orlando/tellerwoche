@@ -4,7 +4,7 @@ CREATE TABLE "mail" (
 	"kind" text NOT NULL,
 	"device" text,
 	"created_at" timestamp with time zone NOT NULL,
-	"due_at" timestamp with time zone NOT NULL,
+	"due_at" timestamp with time zone,
 	"failures" integer DEFAULT 0 NOT NULL,
 	"sent_at" timestamp with time zone
 );

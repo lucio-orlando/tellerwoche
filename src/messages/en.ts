@@ -881,8 +881,8 @@ export const en: Messages = {
         text: "Someone signed in to your account in a browser the app doesn’t know yet. If this wasn’t you, change your password right away and sign out all other devices.",
       },
       login_unfinished: {
-        subject: "Someone entered your password, but no code",
-        text: "The password was right, the code from the authenticator app was missing. Nobody got in. If this wasn’t you, someone knows your password. It’s best to change it right away.",
+        subject: "Someone entered your password, but no valid code",
+        text: "The password was right, but the right code from the authenticator app didn’t follow. Nobody got in with this attempt. If this wasn’t you, someone knows your password. It’s best to change it right away.",
       },
       password_known: {
         subject: "Someone seems to know your password",
@@ -938,7 +938,7 @@ export const en: Messages = {
       },
       backup_missing: {
         subject: "A backup is missing",
-        text: "There is no backup from the last two days. If something breaks now, everything added since the last one is lost. Have a look on the server to find out why.",
+        text: "The app knows of no backup from the last two days. If something breaks now, everything added since the last one is probably lost. Have a look on the server to find out why.",
       },
     },
   },

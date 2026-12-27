@@ -20,7 +20,7 @@ export const MAIL_KINDS = [
   "backup_missing",
 ] as const;
 
-/** Mails that wait to be sent, and those of the last two days. See src/server/mail. */
+/** Mails that wait to be sent, those sent in the last two days, and what got lost last. See src/server/mail. */
 export const mail = pgTable(
   "mail",
   {
@@ -34,8 +34,8 @@ export const mail = pgTable(
     device: text("device"),
     /** When it happened. */
     createdAt: time("created_at").notNull(),
-    /** When it is sent, or tried again. */
-    dueAt: time("due_at").notNull(),
+    /** When it is sent, or tried again. Never again if there is none. */
+    dueAt: time("due_at"),
     failures: integer("failures").notNull().default(0),
     sentAt: time("sent_at"),
   },
