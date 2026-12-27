@@ -196,12 +196,12 @@ async function enterStock(page: Page, food: string, grams: string) {
 
 /** The food and the amount of every line of the list that is still to buy, or not any more, from top to bottom. */
 const linesOf = (page: Page, which: "open" | "ticked") =>
-  page.getByRole("main").getByRole("checkbox", { checked: which === "ticked" }).evaluateAll((lines) =>
+  page.getByRole("main").getByRole("checkbox", { checked: which === "ticked" }).evaluateAll((lines, extra) =>
     lines.map((one) => {
-      // Beside the food, it can say that this comes on top of what is ticked.
-      const food = [...one.querySelector("[lang]")!.childNodes].map((part) => part.textContent).join(" ");
+      // Below the food, it can say that this comes on top of what is ticked.
+      const food = one.querySelector("[lang]")!.textContent + (one.textContent!.includes(extra) ? ` ${extra}` : "");
       return [food, one.nextElementSibling!.textContent!.replaceAll("\u00a0", " ")].filter(Boolean).join(": ");
-    }),
+    }), t.shopping.extra,
   );
 
 test("a household lives through a whole week", async ({ browser, week }) => {
@@ -444,7 +444,7 @@ test("a household lives through a whole week", async ({ browser, week }) => {
     await expect(meal(anna, "Heute", STIR_FRY)).toContainText(whole("4 Portionen übrig"));
     // What Beat has ticked stays bought. Only what it does not cover comes on top.
     await expect.poll(() => linesOf(beat, "open"), SOON).toEqual([
-      "Karotte zusätzlich: 3 Stück (240 g)", "Pouletbrust zusätzlich: 2 Stück (300 g)", "Reis zusätzlich: 150 g",
+      "Karotte Zusätzlich: 3 Stück (240 g)", "Pouletbrust Zusätzlich: 2 Stück (300 g)", "Reis Zusätzlich: 150 g",
     ]);
     await cook(t.plan.cookLess);
     await expect.poll(() => linesOf(beat, "open"), SOON).toEqual([]);
