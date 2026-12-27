@@ -7,8 +7,8 @@ type DishPlateProps = {
   className?: string;
 };
 
-/** The first letter or number, as people see it: a letter with its accent, and no picture or quotation mark. */
-const initialOf = (title: string) => title.normalize("NFC").match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() ?? "";
+/** The first letter or number, with its accent. Unlike `initialOf` of a person, it passes over pictures and quotation marks. */
+const firstLetterOf = (title: string) => title.normalize("NFC").match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() ?? "";
 
 /** A dish on a white plate, as a circle, or its first letter. Everybody reads the title beside it, so it says nothing itself. */
 export function DishPlate({ imageId, title, isSmall, className = "" }: DishPlateProps) {
@@ -18,7 +18,7 @@ export function DishPlate({ imageId, title, isSmall, className = "" }: DishPlate
         <img src={`/bilder/${imageId}${isSmall ? "/klein" : ""}`} alt="" loading="lazy" className="absolute inset-[12%] size-[76%] rounded-full object-cover" />
       ) : (
         <span aria-hidden="true" className="text-[42cqi] leading-none font-extrabold text-outline">
-          {initialOf(title)}
+          {firstLetterOf(title)}
         </span>
       )}
     </span>
