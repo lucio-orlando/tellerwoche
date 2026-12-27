@@ -200,8 +200,11 @@ test("nothing sits under the notch of a phone held sideways", async ({ page }) =
   await devTools.send("Emulation.setSafeAreaInsetsOverride", { insets });
   const clearOfEdges = async (width: number, height: number) => {
     await page.setViewportSize({ width, height });
+    // On the way there, any line of a page that scrolls may lie at the lower edge. At its end, none may, but for the
+    // fraction of a pixel by which the browser does not scroll.
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     const isCovered = ({ left, right, bottom }: DOMRect) =>
-      left < insets.left || right > width - insets.right || (bottom > height - insets.bottom && bottom <= height);
+      left < insets.left || right > width - insets.right || (Math.floor(bottom) > height - insets.bottom && bottom <= height);
     const boxes = await page.locator("h1, p, a, button, input").evaluateAll((elements) =>
       elements
         .filter((element) => !element.closest(".not-focus-within\\:sr-only") && element.checkVisibility())
