@@ -43,6 +43,7 @@ import * as products from "@/server/products";
 import { getEmail, saveLocale } from "@/server/profile";
 import * as purchases from "@/server/purchases";
 import * as quickCheck from "@/server/quick-check";
+import { nextDays } from "@/server/recipe-days";
 import { recall, rememberFood } from "@/server/recipe-memory";
 import * as recipes from "@/server/recipes";
 import * as sections from "@/server/sections";
@@ -173,6 +174,7 @@ const RECIPES: Call[] = [
   call(recipes.listRecipes, "a title of theirs", (f) => f(own.anna, foreign.word), []),
   call(choices.suggestRecipes, "a title of theirs", (f) => f(own.anna, foreign.word), []),
   call(choices.recipeToPlan, "their recipe", (f) => f(own.anna, foreign.recipe), null),
+  call(nextDays, "their recipe", (f) => f(own.anna, [foreign.recipe], today), new Map()),
   call(recipes.saveRecipe, "their recipe", (f) => f(own.anna, { ...recipeText, id: foreign.recipe, version: 1 })),
   call(recipes.archiveRecipe, "their recipe", (f) => f(own.anna, foreign.recipe)),
   call(recipes.restoreRecipe, "their recipe", (f) => f(own.anna, foreign.recipe)),
@@ -418,6 +420,7 @@ const READINGS: Reading[] = [
   reading(recipes.getRecipe, (f, me, home) => f(me, home.recipe)),
   reading(recipes.getRecipes, (f, me, home) => f(me, [home.recipe])),
   reading(recipes.listRecipes, (f, me) => f(me)),
+  reading(nextDays, (f, me, home) => f(me, [home.recipe], today)),
   reading(recipes.findUntouchedLines, (f, me, home) => f(me, home.recipe)),
   reading(foods.searchFoods, (f, me) => f(me, "linsen")),
   reading(foods.matchFood, (f, me, home) => f(me, `Linsen ${home.word}`)),
