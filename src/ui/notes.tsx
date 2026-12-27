@@ -27,7 +27,7 @@ export function Notes({ children }: { children: ReactNode }) {
   return (
     <div
       ref={box}
-      className="@container pointer-events-none absolute inset-x-0 bottom-full flex max-h-[50dvh] flex-col items-center overflow-y-auto px-3 wide:fixed wide:bottom-3 wide:left-60"
+      className="@container pointer-events-none absolute inset-x-0 bottom-full flex max-h-[50dvh] flex-col items-center overflow-y-auto px-3 wide:fixed wide:bottom-3"
     >
       <div id={DONE_ID} role="status" className={`${NOTE_REGION} sticky top-0 z-10`} />
       <div id={OFFER_ID} role="status" className={NOTE_REGION} />
