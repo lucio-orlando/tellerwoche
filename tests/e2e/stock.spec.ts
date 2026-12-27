@@ -10,6 +10,7 @@ import { PERSON_HEADER } from "@/person-header";
 import { APP_URL, member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
+import { addNotch, goThrough, PLACES_TO_LOOK } from "./in-sight";
 import { fillPantry, markRegulars } from "./pantry";
 import { createKitchen } from "./recipes";
 import { cookbook, foodNamed } from "./swiss-week";
@@ -97,10 +98,53 @@ test("one tap says whether a food is there, and nothing jumps away", async ({ pa
   await state(page, "Milch", "Leer").click();
   await expect(state(page, "Milch", "Leer")).toHaveAttribute("aria-pressed", "true");
   await expect.poll(async () => (await stockOf("Milch")).state).toBe("out");
-  await expect(page.getByRole("region", { name: t.sections.milch_eier }).getByText("Milch", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: t.stock.low }).getByText("Milch", { exact: true })).toBeVisible();
   await page.reload();
   await page.getByText(/^Aufgebraucht/).click();
   await expect(state(page, "Milch", "Leer")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("what runs out comes first, and what is changed stays where it is until the page is opened again", async ({ page }) => {
+  await fillPantry(kitchen.ctx);
+  await arrive(page);
+  const [low, dairy] = [page.getByRole("region", { name: t.stock.low }), page.getByRole("region", { name: t.sections.milch_eier })];
+  await expect(page.getByRole("region").first()).toHaveAccessibleName(t.stock.low);
+  await expect(low.getByRole("listitem")).toHaveCount(3);
+  await expect(dairy.getByText("Milch", { exact: true })).toHaveCount(0);
+  await state(page, "Milch", "Da").click();
+  await state(page, "Feta", "Knapp").click();
+  // Also if it is said in the sheet.
+  await open(page, "Banane");
+  await press(page, "Leer");
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(row(page, "Banane").getByRole("button").first()).toBeFocused();
+  await expect.poll(async () => [(await stockOf("Milch")).state, (await stockOf("Feta")).state, (await stockOf("Banane")).state]).toEqual(["have", "low", "out"]);
+  const isAsBefore = async () => {
+    for (const name of ["Milch", "Banane"]) await expect(low.getByText(name, { exact: true })).toBeVisible();
+    await expect(dairy.getByText("Feta", { exact: true })).toBeVisible();
+  };
+  await isAsBefore();
+  await search(page).fill("Reis");
+  await page.getByRole("button", { name: t.actions.clearSearch }).click();
+  await isAsBefore();
+  await page.reload();
+  await expect(low.getByText("Feta", { exact: true })).toBeVisible();
+  await expect(dairy.getByText("Milch", { exact: true })).toBeVisible();
+  await expect(low.getByText("Banane", { exact: true })).toHaveCount(0);
+});
+
+test("confirming one food after the other moves nothing under the finger", async ({ page }) => {
+  await fillPantry(kitchen.ctx, { Butter: { is: "have", daysAgo: 25 }, Feta: { is: "have", daysAgo: 25 }, Greyerzer: { is: "have", daysAgo: 25 }, Zucker: { is: 900 } });
+  await arrive(page);
+  await expect(row(page, "Greyerzer")).toContainText("nicht geprüft");
+  const places = async () => (await Promise.all(["Butter", "Feta", "Greyerzer", "Zucker"].map((name) => row(page, name).boundingBox()))).map((box) => box!.y);
+  const before = await places();
+  for (const name of ["Butter", "Feta", "Greyerzer"]) {
+    await state(page, name, "Da").click();
+    await expect(row(page, name)).not.toContainText("nicht geprüft");
+  }
+  expect(await places()).toEqual(before);
 });
 
 test("a doubtful state is confirmed with a tap on it", async ({ page }) => {
@@ -340,6 +384,98 @@ test("what nobody can tell stays open after the first amount, and as somebody ha
   await search(page).fill("Reis");
   await page.getByRole("button", { name: t.actions.clearSearch }).click();
   await expect(row(page, "Kaffee löslich")).toBeHidden();
+});
+
+test.describe("what stays in sight", () => {
+  const scan = (page: Page) => page.getByRole("main").getByRole("link", { name: t.scan.title, exact: true });
+
+  for (const { name, viewport, hasNotch } of PLACES_TO_LOOK) {
+    test(`does not hide the row that the keyboard is on, on ${name}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      if (hasNotch) await addNotch(page);
+      await fillPantry(kitchen.ctx);
+      await arrive(page);
+      await goThrough(page, page.locator("main li button").first(), page.locator("main summary").last());
+    });
+  }
+
+  for (const width of [900, 1280, 1600]) {
+    test(`has nothing of the list beside or above it at ${width} pixels`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await fillPantry(kitchen.ctx);
+      await arrive(page);
+      const field = search(page);
+      for (const top of [150, 173, 211, 340]) {
+        await page.evaluate((top) => scrollTo(0, top), top);
+        const { y, height } = (await field.boundingBox())!;
+        await expect(scan(page)).toBeInViewport({ ratio: 1 });
+        const seen = await page.evaluate(
+          (bottom) => {
+            const rows = new Set<string>();
+            for (let y = 1; y < bottom; y += 6) {
+              for (let x = 2; x < innerWidth; x += 12) {
+                const row = document.elementFromPoint(x, y)?.closest("main :is(li, section, details)");
+                if (row) rows.add(row.textContent!.slice(0, 40));
+              }
+            }
+            return [...rows];
+          },
+          y + height,
+        );
+        expect(seen, `scrolled by ${top}`).toEqual([]);
+      }
+    });
+  }
+
+  test("is scanning, also on a very small phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await fillPantry(kitchen.ctx);
+    await arrive(page);
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight / 2));
+    await expect(scan(page)).toHaveCount(1);
+    await expect(scan(page)).toBeInViewport({ ratio: 1 });
+    await expect(search(page)).toBeInViewport({ ratio: 1 });
+  });
+
+  for (const [name, width, height, text] of [["large text", 390, 844, 200], ["a phone on its side", 844, 390, 100]] as const) {
+    test(`has no room for scanning with ${name}, so it stands before the list`, async ({ page }) => {
+      await lookThrough(page, { name, width, height, text });
+      await fillPantry(kitchen.ctx);
+      await arrive(page);
+      const [link, first] = [(await scan(page).boundingBox())!, (await page.getByRole("region", { name: t.stock.low }).boundingBox())!];
+      expect(link.y + link.height).toBeLessThan(first.y);
+    });
+  }
+});
+
+test("on a wide screen, no department changes its column when a food is used up", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await fillPantry(kitchen.ctx, { Apfel: { is: "have" }, Karotte: { is: 300 }, Milch: { is: "have" }, Reis: { is: 500 }, Mehl: { is: 500 }, Zucker: { is: 500 } });
+  await arrive(page);
+  const columns = async () => {
+    const shown = await page.getByRole("region").all();
+    return Object.fromEntries(await Promise.all(shown.map(async (one) => [await one.getByRole("heading").innerText(), (await one.boundingBox())!.x])));
+  };
+  const before = await columns();
+  expect(new Set(Object.values(before)).size).toBe(2);
+  for (const name of ["Reis", "Mehl"]) {
+    await open(page, name);
+    await press(page, t.stock.usedUp);
+    await expect(sheet(page)).toHaveCount(0);
+    expect(await columns()).toEqual(before);
+  }
+});
+
+test("with large text, the hint in the search field is shorter and not cut off", async ({ page }) => {
+  await lookThrough(page, { name: "", width: 390, height: 844, text: 200 });
+  await arrive(page);
+  await expect(search(page)).toHaveAccessibleName(t.stock.search);
+  const hint = page.getByRole("main").getByText(t.stock.searchShort, { exact: true });
+  await expect(hint).toBeVisible();
+  const [box, field] = [(await hint.boundingBox())!, (await search(page).boundingBox())!];
+  expect(box.x + box.width).toBeLessThanOrEqual(field.x + field.width);
+  await search(page).fill("R");
+  await expect(hint).toBeHidden();
 });
 
 test.describe("on a bad connection", () => {

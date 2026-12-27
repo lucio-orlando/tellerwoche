@@ -24,7 +24,9 @@ describe("where a food stands", () => {
     ["nothing left", food("Reis", { grams: 0 }), "gone"],
     ["less than a gram", food("Reis", { grams: 0.4 }), "gone"],
     ["more used than there was", food("Reis", { grams: 0, isDoubtful: true }), "unclear"],
-    ["there or low", simple("Milch", "low"), "there"],
+    ["there without an amount", simple("Milch", "have"), "there"],
+    ["low", simple("Milch", "low"), "low"],
+    ["low, but not checked for long", simple("Milch", "low", { isDoubtful: true }), "low"],
     ["empty", simple("Milch", "out"), "gone"],
     ["never entered", simple("Milch", null, { isDoubtful: true, confirmedAt: null }), "unclear"],
   ])("%s", (_name, item, state) => {
@@ -54,6 +56,20 @@ describe("the arrangement", () => {
     const { groups, gone } = arrange(foods, [...sections], new Map([["Äpfel", "there"], ["Reis", "gone"]] as const));
     expect(groups.at(-1)).toMatchObject({ section: "gemuese_fruechte", foods: [{ name: "Äpfel" }] });
     expect(names(gone)).toEqual(["Reis"]);
+  });
+
+  test("puts what runs out first, and not into its section as well", () => {
+    const { low, groups } = arrange([...foods, simple("Eier", "low"), simple("Bananen", "low", { section: "gemuese_fruechte" })], [...sections], new Map());
+    expect(names(low)).toEqual(["Eier", "Bananen"]);
+    expect(groups.flatMap(({ foods }) => names(foods))).toEqual(["Milch", "Öl", "Reis", "Zucker"]);
+  });
+
+  test("leaves what runs out where it was until the page is opened again, also once it is there", () => {
+    const bought = [simple("Eier", "have"), simple("Milch", "have")];
+    const before = arrange(bought, [...sections], new Map([["Eier", "low"]] as const));
+    expect([names(before.low), before.groups.map(({ foods }) => names(foods))]).toEqual([["Eier"], [["Milch"]]]);
+    const after = arrange(bought, [...sections], new Map());
+    expect([names(after.low), after.groups.map(({ foods }) => names(foods))]).toEqual([[], [["Eier", "Milch"]]]);
   });
 });
 

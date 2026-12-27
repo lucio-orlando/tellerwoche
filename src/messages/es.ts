@@ -884,10 +884,12 @@ export const es: Messages = {
   stock: {
     title: "Despensa",
     search: "Buscar o añadir",
+    searchShort: "Buscar",
     emptyTitle: "¿Qué tenéis en casa?",
     emptyText: "Busca un alimento que tengáis ahora y apúntalo. Después, casi todo va solo: lo que marquéis en la lista de la compra se suma, y lo que cocinéis se resta.",
     emptyAction: "Buscar el primer alimento",
     nothingLeft: "Ahora mismo no hay nada apuntado que aún quede.",
+    low: "Se acaba",
     found: "Vuestros alimentos",
     addable: "Añadir",
     results: { one: "{count} alimento encontrado", other: "{count} alimentos encontrados" },

@@ -26,28 +26,30 @@ export function withAnswers(foods: PantryFood[], readAt: string, answers: Readon
   return [...known.values()];
 }
 
-/** Whether something is there. "unclear" if nobody can tell, "gone" if it is known to be used up. */
-export type Place = "there" | "unclear" | "gone";
+/** Whether something is there. "low" if it runs out, "unclear" if nobody can tell, "gone" if it is known to be used up. */
+export type Place = "low" | "there" | "unclear" | "gone";
 
 /** An amount that nobody can vouch for still counts as there. */
 export function stateOfStock(food: PantryFood): Place {
   if (food.tracking === "simple" && food.state === null) return "unclear";
+  if (food.tracking === "simple" && food.state === "low") return "low";
   if (!isGone(food)) return "there";
   return food.isDoubtful ? "unclear" : "gone";
 }
 
 export type Group = { section: Section; foods: PantryFood[] };
-type Arrangement = { groups: Group[]; unclear: PantryFood[]; gone: PantryFood[] };
+type Arrangement = { low: PantryFood[]; groups: Group[]; unclear: PantryFood[]; gone: PantryFood[] };
 
 /**
- * What is there by section, in the order of the shop, and the rest apart. `kept` names the place of foods that
- * somebody has just changed: they stay there, or the next one would jump under the finger.
+ * What runs out, what is there by section, and the rest, all in the order of the shop. `kept` names the place of foods
+ * that somebody has just changed: they stay there, or the next one would jump under the finger.
  */
 export function arrange(foods: PantryFood[], sections: Section[], kept: ReadonlyMap<string, Place>): Arrangement {
   const inOrder = foods.toSorted((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section) || byName(a, b));
   const places = Map.groupBy(inOrder, (food) => kept.get(food.id) ?? stateOfStock(food));
   const bySection = Map.groupBy(places.get("there") ?? [], ({ section }) => section);
   return {
+    low: places.get("low") ?? [],
     groups: [...bySection].map(([section, foods]) => ({ section, foods })),
     unclear: places.get("unclear") ?? [],
     gone: places.get("gone") ?? [],

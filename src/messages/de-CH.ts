@@ -930,10 +930,14 @@ export const deCH = {
   stock: {
     title: "Vorrat",
     search: "Suchen oder hinzufügen",
+    /** In the field itself, where large text leaves no room for all of it. */
+    searchShort: "Suchen",
     emptyTitle: "Was habt ihr zu Hause?",
     emptyText: "Such ein Lebensmittel, das gerade da ist, und trag es ein. Danach geht vieles von selbst: Was ihr auf der Einkaufsliste abhakt, kommt dazu, und was ihr kocht, geht weg.",
     emptyAction: "Erstes Lebensmittel suchen",
     nothingLeft: "Im Moment ist nichts eingetragen, das noch da ist.",
+    /** The first group, with every food that is low. */
+    low: "Geht aus",
     found: "Eure Lebensmittel",
     addable: "Hinzufügen",
     results: { one: "{count} Lebensmittel gefunden", other: "{count} Lebensmittel gefunden" },
