@@ -174,6 +174,26 @@ test("whatever opens something says so, and rows look alike in all lists", async
   await page.context().close();
 });
 
+test("the languages are rows like all others, with nothing around them, and the whole row chooses", async ({ browser }) => {
+  for (const viewport of Object.values(SIZES)) {
+    const page = await arrive(browser, viewport);
+    await page.goto("/einstellungen");
+    const width = (await page.locator("main li a").first().boundingBox())!.width;
+    await page.goto("/einstellungen/profil");
+    const rows = page.locator("main label").filter({ has: page.getByRole("radio") });
+    await expect(rows).toHaveCount(4);
+    for (const row of await rows.all()) {
+      const box = (await row.boundingBox())!;
+      expect(box.width).toBe(width);
+      expect(box.height).toBeGreaterThanOrEqual(56);
+      expect(await row.evaluate((element) => [getComputedStyle(element).borderWidth, getComputedStyle(element).boxShadow])).toEqual(["0px", "none"]);
+      await row.click({ position: { x: box.width - 6, y: 6 } });
+      await expect(row.getByRole("radio")).toBeChecked();
+    }
+    await page.context().close();
+  }
+});
+
 test("the course of the weight has no colour of a day", async ({ browser }) => {
   const page = await arrive(browser, SIZES.phone);
   await page.goto("/einstellungen/gewicht");
