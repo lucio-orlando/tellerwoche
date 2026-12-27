@@ -29,7 +29,11 @@ test.beforeEach(async ({ page }) => {
 const at = (step: number | "anrichten") => `/plan/${meal}/kochen?schritt=${step}`;
 const beside = (page: Page) => page.getByRole("complementary");
 const next = (page: Page) => page.getByRole("navigation").getByRole("button").last();
-const boxOf = async (what: Locator) => (await what.boundingBox())!;
+const boxOf = async (what: Locator) => {
+  // It is in the page before it is shown.
+  await expect(what).toBeVisible();
+  return (await what.boundingBox())!;
+};
 /** The ingredients below a title, in the order in which they stand. */
 const group = (page: Page, title: string) => page.getByRole("group", { name: title }).getByRole("checkbox");
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -78,6 +82,23 @@ test("what a step needs stands first, and everything else below it, once each", 
   await expect(group(page, t.cooking.forStep)).toHaveCount(1);
   await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(1);
   await expect(page.getByRole("group", { name: t.cooking.otherIngredients }).getByRole("checkbox", { checked: true })).toHaveCount(1);
+});
+
+test("what stands beside a step starts at its top, and the keys can scroll all of it", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 500 });
+  const scrolled = () => beside(page).evaluate((aside) => aside.scrollTop);
+  await page.goto(`/plan/${meal}/kochen`);
+  await beside(page).focus();
+  await page.keyboard.press("End");
+  await expect.poll(scrolled).toBeGreaterThan(0);
+  await next(page).click();
+  await expect(group(page, t.cooking.forStep)).toHaveCount(2);
+  expect(await scrolled()).toBe(0);
+  await group(page, t.cooking.otherIngredients).last().focus();
+  await expect.poll(scrolled).toBeGreaterThan(0);
+  await next(page).click();
+  await expect(page.getByRole("group", { name: t.cooking.forStep })).toContainText("Garam Masala");
+  expect(await scrolled()).toBe(0);
 });
 
 test("a step that names nothing has all of them in one list", async ({ page }) => {

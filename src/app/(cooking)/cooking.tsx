@@ -67,7 +67,7 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
     if (await isSignedIn()) await lookAgain();
   });
   useAddress(addressOf(place, meal ? undefined : ownServings), sheet !== null);
-  const heading = useStartOfPage(place);
+  const { heading, aside } = useStartOfPage(place);
   const isAtEnd = place === "end";
   const step = isAtEnd || place === 0 ? undefined : place;
   // Nothing is left to be prepared at the end, and without steps, nothing comes after the ingredients.
@@ -162,9 +162,12 @@ export function Cooking({ dish, meal, startPlace, startServings, leaveTo }: Cook
             )}
           </main>
           {hasAside && (
+            // The keys have to be able to scroll it, also where nothing in it can have the focus.
             <aside
+              ref={aside}
+              tabIndex={0}
               aria-label={step ? t.recipe.ingredients : t.cooking.preview}
-              className="sticky top-0 hidden h-dvh overflow-y-auto overscroll-contain bg-quiet px-[clamp(1.5rem,2.2vw,2.75rem)] py-(--desk-edge) forced-colors:border-l-2 desk:col-start-2 desk:row-span-3 desk:row-start-1 desk:block"
+              className="sticky top-0 hidden h-dvh overflow-y-auto overscroll-contain bg-quiet px-[clamp(1.5rem,2.2vw,2.75rem)] py-(--desk-edge) -outline-offset-4 forced-colors:border-l-2 desk:col-start-2 desk:row-span-3 desk:row-start-1 desk:block"
             >
               {step ? <StepIngredients dish={dish} pot={pot} step={dish.steps[step - 1]!} /> : <Preview steps={dish.steps} />}
             </aside>
@@ -213,12 +216,14 @@ function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
 /** Every step starts at its top. The focus stays on the button that was pressed, unless that one is gone now. */
 function useStartOfPage(place: Place) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const aside = useRef<HTMLElement>(null);
   const shown = useRef(place);
   useLayoutEffect(() => {
     if (shown.current === place) return;
     shown.current = place;
     scrollTo(0, 0);
+    aside.current?.scrollTo(0, 0);
     if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
   }, [place]);
-  return heading;
+  return { heading, aside };
 }
