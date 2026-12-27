@@ -19,16 +19,17 @@ type UndoNoteProps = {
   onClose: () => void;
 };
 
-const buttonClass = "min-h-11 rounded-field outline-ground";
+/** With large text, both have to fit beside each other on a small phone. */
+const buttonClass = "min-h-11 rounded-full outline-ground @max-[15rem]:min-h-[max(44px,2.25rem)]";
 
 /** Says what has changed and offers to take it back, until somebody closes it. It belongs into a `DoneNote`. */
 export function UndoNote({ text, label, isBusy, problem, button, onUndo, onClose }: UndoNoteProps) {
   const { t } = useI18n();
   return (
-    <div className={`${NOTE} flex max-w-full items-center bg-ink py-1 pr-1 pl-3.5 font-medium text-ground @max-[15rem]:flex-wrap @max-[15rem]:justify-between @max-[15rem]:py-0.5 @max-[15rem]:pl-3 @max-[15rem]:text-tag`}>
+    <div className={`${NOTE} flex max-w-full items-center py-1 pr-1.5 pl-5 font-medium @max-[15rem]:flex-wrap @max-[15rem]:justify-between @max-[15rem]:py-0.5 @max-[15rem]:pl-4 @max-[15rem]:text-sm`}>
       {/* With large text, the words need the whole width, and the cross goes beside the button. */}
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 @max-[15rem]:contents">
-        <p className="py-2 @max-[15rem]:basis-full">{text}</p>
+        <p className="py-2 @max-[15rem]:basis-full @max-[15rem]:pb-0">{text}</p>
         <button
           ref={button}
           type="button"
@@ -40,7 +41,7 @@ export function UndoNote({ text, label, isBusy, problem, button, onUndo, onClose
         </button>
         {problem && <p className="order-last basis-full pb-2 text-sm">{problem}</p>}
       </div>
-      <button type="button" aria-label={t.actions.close} onClick={onClose} className={`${buttonClass} grid min-w-11 shrink-0 place-items-center`}>
+      <button type="button" aria-label={t.actions.close} onClick={onClose} className={`${buttonClass} grid min-w-11 shrink-0 place-items-center @max-[15rem]:min-w-[max(44px,2.25rem)]`}>
         <X className="size-5" aria-hidden="true" />
       </button>
     </div>

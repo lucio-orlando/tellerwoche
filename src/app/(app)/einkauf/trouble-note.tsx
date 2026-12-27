@@ -1,6 +1,6 @@
 "use client";
 
-import { CloudOff, Hourglass, LogIn, UserRound } from "lucide-react";
+import { CircleAlert, CloudOff, Hourglass, LogIn, UserRound } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
@@ -34,7 +34,7 @@ export function TroubleNote() {
   const waiting = unsaved + (isOffline ? countWaiting(stock) + waitingAmong(scans.entries).length : 0);
   const texts = t.shopping.trouble;
   const Icon = trouble && ICONS[trouble];
-  const button = "ml-auto min-h-11 shrink-0 rounded-field font-semibold underline underline-offset-4 outline-ground";
+  const button = "ml-auto min-h-11 shrink-0 rounded-full font-semibold underline underline-offset-4 outline-ground";
   // Together, so that a new reason of the server needs a text before anything is built.
   const reasons: Record<Refusal["reason"], string> = { ...t.errors, ...t.shopping.refusals };
   const why = ({ reason, booked, isCorrection }: Refusal) => {
@@ -60,23 +60,26 @@ export function TroubleNote() {
     <>
       <div role="alert" className={NOTE_REGION}>
         {told.length > 0 && (
-          <div className={`${NOTE} grid w-full max-w-md gap-1 border-2 border-danger bg-ground px-4 pt-3 pb-1`}>
+          <div className={`${NOTE} grid w-full max-w-md gap-1 px-5 pt-3 pb-1`}>
             {told.map((refusal, index) => (
               <div key={index} className="flex flex-wrap items-center gap-x-4">
-                <p className="grow basis-60">
-                  <strong lang="de" className="block">
-                    {refusal.text}
-                  </strong>
-                  {why(refusal)}
+                <p className="flex min-w-0 grow basis-60 items-start gap-2.5">
+                  <CircleAlert className="mt-0.5 size-5 shrink-0 @max-[15rem]:hidden" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <strong lang="de" className="block">
+                      {refusal.text}
+                    </strong>
+                    {why(refusal)}
+                  </span>
                 </p>
                 {refusal.booked && (
-                  <button type="button" onClick={() => change(refusal.booked!.id)} className={`${button} text-ink outline-ink`}>
+                  <button type="button" onClick={() => change(refusal.booked!.id)} className={button}>
                     {t.shopping.changeAmount}
                   </button>
                 )}
               </div>
             ))}
-            <button type="button" onClick={store.dismiss} className={`${button} justify-self-end text-ink outline-ink`}>
+            <button type="button" onClick={store.dismiss} className={`${button} justify-self-end`}>
               {t.actions.dismiss}
             </button>
           </div>
@@ -84,8 +87,8 @@ export function TroubleNote() {
       </div>
       <div role="status" className={NOTE_REGION}>
         {trouble && Icon && (
-          <div className={`${NOTE} flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 bg-ink px-4 py-1.5 text-ground @max-[15rem]:px-3 @max-[15rem]:py-0.5 @max-[15rem]:text-tag`}>
-            <p className={`flex min-w-0 grow ${isOffline ? "basis-40" : "basis-72"} items-start gap-2.5 py-1`}>
+          <div className={`${NOTE} flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 px-5 py-1.5 @max-[15rem]:px-4 @max-[15rem]:py-0.5 @max-[15rem]:text-sm`}>
+            <p className={`flex min-w-0 grow ${isOffline ? "basis-40" : "basis-72"} items-start gap-2.5 py-1 @max-[15rem]:pb-0`}>
               <Icon className="mt-0.5 size-5 shrink-0 @max-[15rem]:hidden" aria-hidden="true" />
               <span>
                 <strong className="font-semibold">{texts[trouble]}</strong>{" "}
@@ -99,7 +102,7 @@ export function TroubleNote() {
               </span>
             </p>
             {isOffline && (
-              <button type="button" onClick={retry} className={button}>
+              <button type="button" onClick={retry} className={`${button} @max-[15rem]:min-h-[max(44px,2.25rem)]`}>
                 {texts.retry}
               </button>
             )}

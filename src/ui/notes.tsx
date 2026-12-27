@@ -39,7 +39,8 @@ export function Notes({ children }: { children: ReactNode }) {
 /** A box of its own, as not every screen reader knows a live region with `display: contents`. */
 export const NOTE_REGION = "flex w-full shrink-0 flex-col items-center";
 
-export const NOTE = "pointer-events-auto mb-3 shrink-0 animate-rise rounded-field";
+/** A pill in ink, whose corners stay round when the words need more than one line. */
+export const NOTE = "pointer-events-auto mb-3 shrink-0 animate-rise rounded-[1.625rem] bg-ink text-ground";
 
 /**
  * Leaves room for the notes at the end of the page, as `--notes`, so that its last line can be reached. Whatever
