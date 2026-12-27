@@ -761,6 +761,8 @@ test.describe("on a bad connection", () => {
     await fillPantry(kitchen.ctx, { Milch: { is: "low" }, Reis: { is: 500 }, Mehl: { is: 800 } });
     await arrive(page);
     const close = async (question: boolean) => {
+      // While something is saved, nothing closes the sheet.
+      await expect(sheet(page).locator("[aria-busy=true]")).toHaveCount(0);
       await page.keyboard.press("Escape");
       const asks = page.getByRole("alertdialog", { name: t.stock.closeTitle });
       if (question) {

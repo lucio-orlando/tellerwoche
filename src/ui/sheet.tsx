@@ -3,7 +3,8 @@
 import { X } from "lucide-react";
 import { Dialog as Radix } from "radix-ui";
 import {
-  createContext, type KeyboardEvent, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useEffectEvent, useId, useRef, useState,
+  createContext, type KeyboardEvent, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useEffectEvent, useId, useLayoutEffect,
+  useRef, useState,
 } from "react";
 import { useI18n } from "@/i18n/client";
 import { dayProps } from "./day";
@@ -95,7 +96,8 @@ export function Sheet({ open, onClose, isShort, focusAfter, children }: SheetPro
  */
 export function useSheetLock(isBusy: boolean) {
   const isLocked = useContext(InsideContext)?.isLocked;
-  useEffect(() => {
+  // Together with what is shown, so that the sheet can be closed as soon as it looks like that.
+  useLayoutEffect(() => {
     if (!isLocked) return;
     isLocked.current = isBusy;
     return () => {

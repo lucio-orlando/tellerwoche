@@ -392,6 +392,7 @@ test("signing out asks about an amount as well, until its answer is there", asyn
   await sheet.getByLabel(t.stock.amount).fill("300");
   await sheet.getByRole("button", { name: t.actions.save }).click();
   await expect(sheet.getByRole("alert")).toHaveText(t.errors.unconfirmed);
+  await expect(sheet.locator("[aria-busy=true]")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.getByRole("alertdialog", { name: t.stock.closeTitle }).getByRole("button", { name: t.actions.close }).click();
   await expect(sheet).toHaveCount(0);
