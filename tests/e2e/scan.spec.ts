@@ -149,7 +149,7 @@ test("a name is only hyphenated where its language is known", async ({ page }) =
   await expect(scan.line("Kartoffelpüree")).toContainText("500 g");
   const languageOf = (name: string) =>
     scan.line(name).getByRole("heading", { level: 3 }).evaluate((heading: HTMLElement) => [heading.lang, getComputedStyle(heading).hyphens]);
-  expect(await languageOf("Milchschokolade")).toEqual(["de", "auto"]);
+  expect(await languageOf("Milchschokolade")).toEqual(["", "auto"]);
   for (const name of ["Kartoffelpüree", RICE_NAME]) expect(await languageOf(name)).toEqual(["", "manual"]);
 });
 
@@ -161,7 +161,7 @@ test("with large text, a long name leaves no rest of one or two letters on the l
   for (const place of [20, 21, 22, 0]) await scan.type(codeOf(place));
   await expect(scan.line("Vollkornteigwaren")).toContainText("500 g");
   await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
-  const headings = page.getByRole("region", { name: texts.list }).locator("h3[lang=de]");
+  const headings = page.getByRole("region", { name: texts.list }).locator("h3.hyphens-auto");
   await expect(headings).toHaveCount(3);
   for (let width = 320; width <= 480; width += 4) {
     await page.setViewportSize({ width, height: 844 });

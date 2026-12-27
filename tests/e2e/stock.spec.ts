@@ -640,7 +640,7 @@ test("a name leaves no rest of one or two letters on the line of its icons", asy
     }
     for (let width = 260; width <= 420; width += 4) {
       await page.setViewportSize({ width, height: 844 });
-      expect(await shortestRest(page.locator("main li button > span > span > span[lang=de]")), `${width} pixels, regular: ${isRegular}`).toBeGreaterThan(2);
+      expect(await shortestRest(page.locator("main li button > span > span > span.hyphens-auto")), `${width} pixels, regular: ${isRegular}`).toBeGreaterThan(2);
     }
   }
 });
