@@ -48,6 +48,13 @@ describe("the split into two columns", () => {
     expect(splitFor(many, split)).toBe(split);
   });
 
+  test("is made anew for the departments that come after there was none", () => {
+    const split = splitFor(alone, splitFor(few, null));
+    expect(split.last).toBeNull();
+    expect(splitFor(alone, split)).toBe(split);
+    expect(splitFor(many, split).last).toBe(TWO);
+  });
+
   test("has the own items on the left only until the first department comes", () => {
     const start = splitFor(alone, null);
     expect(start.isOwnOnLeft).toBe(true);

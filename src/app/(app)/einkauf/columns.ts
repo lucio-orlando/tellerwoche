@@ -27,12 +27,12 @@ export type Split = {
 };
 
 /**
- * Stays the same once there is a department: if the columns were balanced again with every tick, a whole
+ * Stays the same for as long as a department is open: if the columns were balanced again with every tick, a whole
  * department could jump to the other side. Own items stay on the right once they are there, also without a department.
  */
 export function splitFor(open: Group[], before: Split | null): Split {
   const hasDepartment = open.some(({ key }) => key !== "own");
-  if (before && (before.last !== null || !hasDepartment)) return before;
+  if (before && hasDepartment === (before.last !== null)) return before;
   return { last: lastOfFirst(open), isOwnOnLeft: !hasDepartment && before === null };
 }
 
