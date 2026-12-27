@@ -6,7 +6,7 @@ import { mentionsAmounts } from "@/domain/step-amounts";
 import { linesOfStep } from "@/domain/step-lines";
 import { type PieceNames, pieceNames, saysMore } from "@/domain/wording";
 import type { I18n } from "@/i18n/client";
-import { formatDate } from "@/i18n/format";
+import { fill, formatDate } from "@/i18n/format";
 import type { MemberCtx } from "@/server/ctx";
 import { NotFoundError } from "@/server/errors";
 import { idInput } from "@/server/ids";
@@ -59,6 +59,9 @@ export type MealToCook = {
   guestShare: number;
   leftoverShare: number;
 };
+
+/** The title of the page, such as "Rote-Linsen-Dal kochen". */
+export const titleOf = (dish: Dish | null | undefined, { t }: I18n) => (dish ? fill(t.cooking.of, { title: dish.title }) : t.cooking.title);
 
 /** Null if the household has no such recipe. */
 export async function loadDish(ctx: MemberCtx, recipeId: string): Promise<Dish | null> {

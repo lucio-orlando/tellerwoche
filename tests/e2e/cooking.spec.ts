@@ -52,6 +52,13 @@ const plate = (page: Page, name: string) => page.getByRole("main").getByRole("li
 const cooked = (page: Page) => page.getByRole("navigation").getByRole("button", { name: t.week.cooked, exact: true });
 const statusOf = async (id: string) => (await db`select status from planned_meal where id = ${id}`)[0]!.status;
 
+test("the tab of the browser names what is being cooked", async ({ page }) => {
+  for (const path of [`/plan/${meal}/kochen`, `/rezepte/${dal}/kochen`]) {
+    await page.goto(path);
+    await expect(page).toHaveTitle("Rote-Linsen-Dal mit Spinat kochen – Tellerwoche");
+  }
+});
+
 test("from the week through every step to a cooked meal", async ({ page }) => {
   await page.getByRole("link", { name: fill(t.cooking.of, { title: "Rote-Linsen-Dal mit Spinat" }) }).click();
   await expect(page).toHaveURL(`/plan/${meal}/kochen`);
