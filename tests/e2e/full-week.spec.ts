@@ -369,7 +369,8 @@ test("a household lives through a whole week", async ({ browser, week }) => {
     // Everything for it is there, but for what everybody has anyway. The other one was on Monday.
     await planOn(anna, "Mittwoch");
     const suggested = sheet(anna).getByRole("heading", { name: t.suggestions.title }).locator("..").getByRole("button");
-    await expect(suggested).toHaveText([new RegExp(`^${PASTA}${t.suggestions.all}`)]);
+    // It has no picture, so its first letter stands on the plate.
+    await expect(suggested).toHaveText([new RegExp(`^${PASTA[0]}${PASTA}${t.suggestions.all}`)]);
     await suggested.click();
     await submitPlan(anna);
 

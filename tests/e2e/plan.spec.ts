@@ -120,6 +120,10 @@ test("dividing automatically again gives back what the app had suggested", async
   const before = await portionOf(page, "Anna").evaluate((box) => document.getElementById(box.getAttribute("aria-describedby")!)!.textContent);
   await press(editor(page), fill(t.plan.moreFromOthers, { name: "Anna" }));
   await expect(portionOf(page, "Anna")).toHaveAccessibleDescription(/1 Portion · /);
+  await press(editor(page), t.actions.save);
+  await expect(editor(page)).toHaveCount(0);
+  expect(await db`select shares_by_hand from planned_meal`).toEqual([{ shares_by_hand: true }]);
+  await day(page, "Dienstag").getByRole("button", { name: /Älplermagronen/ }).click();
   await press(editor(page), t.plan.divideAgain);
   await expect(portionOf(page, "Anna")).toHaveAccessibleDescription(before!);
   await press(editor(page), t.actions.save);
