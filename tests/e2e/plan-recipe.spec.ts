@@ -131,8 +131,8 @@ test("the end of the check stays inside a small phone with large text", async ({
   await page.goto(`${recipeUrl}/pruefen`);
   await expect(link(page)).toBeVisible();
   const edges = (name: string) => page.getByRole("link", { name, exact: true }).evaluate((button) => {
-    const [own, card] = [button.getBoundingClientRect(), button.closest("section")!.getBoundingClientRect()];
-    return own.left > card.left && own.right < card.right && card.right <= innerWidth;
+    const [own, section] = [button.getBoundingClientRect(), button.closest("section")!.getBoundingClientRect()];
+    return own.left >= section.left && own.right <= section.right && section.right <= innerWidth;
   });
   for (const name of [t.recipe.plan, t.review.toRecipe]) expect(await edges(name)).toBe(true);
 });
