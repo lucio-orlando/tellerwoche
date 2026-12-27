@@ -1,5 +1,6 @@
 import { CircleDashed, ListChecks } from "lucide-react";
 import Link from "next/link";
+import { splitAmount } from "@/domain/split-amount";
 import type { I18n } from "@/i18n/client";
 import { plural } from "@/i18n/format";
 import type { RecipeView } from "@/server/recipes";
@@ -7,7 +8,6 @@ import { buttonClass } from "@/ui/button";
 import { addedAmount } from "../added-amount";
 import { type LineProps, Remarks } from "../line-summary";
 import { isOpen, lineText } from "../line-text";
-import { splitAmount } from "../split-amount";
 
 const HEADING = "recipe-ingredients";
 

@@ -1,5 +1,5 @@
-import { AMOUNT, COUNTED, readAmount } from "@/domain/ingredient-line";
-import { measureOf } from "@/domain/measures";
+import { AMOUNT, COUNTED, readAmount } from "./ingredient-line";
+import { measureOf } from "./measures";
 
 const START = new RegExp(String.raw`^(${AMOUNT})(?: ?(\p{L}+)(\.?))?`, "iu");
 const WORD_NEXT = /^ \p{L}/u;

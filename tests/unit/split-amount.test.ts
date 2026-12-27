@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { splitAmount } from "@/app/(app)/rezepte/split-amount";
+import { splitAmount } from "@/domain/split-amount";
 
 test.each([
   ["300 g Magronen", "300 g", "Magronen"],
