@@ -99,6 +99,41 @@ test("no screen has more than one main button", async ({ page }) => {
   await isMain(`/rezepte/${id}`, t.recipe.plan);
 });
 
+test("on a phone, the line that somebody writes in never lies behind the button that saves a recipe", async ({ page }) => {
+  const t = messages.en;
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  await page.setViewportSize({ width: 360, height: 560 });
+  const id = await importRecipe(kitchen.ctx, LEEK_PIE);
+  /** The room above and below the text of a field. */
+  const [PADDING, LINE] = [12, 24];
+  for (const [path, submit] of [[`/rezepte/${id}/bearbeiten`, t.actions.save], ["/rezepte/neu/selbst", t.recipeForm.submit]] as const) {
+    await page.goto(path);
+    const save = page.getByRole("button", { name: submit, exact: true });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    const fields = page.locator("form :is(input:not([type=hidden]), textarea)");
+    await fields.first().focus();
+    for (let index = 0; index < (await fields.count()); index++) {
+      const field = fields.nth(index);
+      if (index > 0) await page.keyboard.press("Tab");
+      await expect(field).toBeFocused();
+      const what = `${path}: field ${index + 1}`;
+      const button = (await save.boundingBox())!;
+      expect((await field.boundingBox())!.y + PADDING + LINE, what).toBeLessThanOrEqual(button.y);
+      const isLong = await field.evaluate((element) => {
+        if (element instanceof HTMLTextAreaElement) element.setSelectionRange(element.value.length, element.value.length);
+        return element instanceof HTMLTextAreaElement;
+      });
+      if (!isLong) continue;
+      await page.keyboard.type("One line\n".repeat(9));
+      const { y, height } = (await field.boundingBox())!;
+      expect(y + height - PADDING, `${what}, last line`).toBeLessThanOrEqual(button.y);
+    }
+    await page.keyboard.press("Tab");
+    await expect(save).toBeFocused();
+  }
+});
+
 async function addPicture(recipeId: string) {
   const image = randomUUID();
   await db`insert into image (id, household_id) values (${image}, ${kitchen.ctx.householdId})`;

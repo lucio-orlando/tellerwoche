@@ -176,6 +176,13 @@
     @variant wide {
       scroll-padding-top: calc(5.25rem + env(safe-area-inset-top));
     }
+
+    /* On a phone, a text area scrolls for the line that somebody writes in, which knows nothing of the margin of its field. */
+    &:has([data-page-form] textarea:focus) {
+      @variant max-wide {
+        scroll-padding-bottom: calc(9.5rem + env(safe-area-inset-bottom) + var(--notes, 0px));
+      }
+    }
   }
 
   body {
