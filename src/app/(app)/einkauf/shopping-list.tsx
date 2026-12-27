@@ -95,6 +95,8 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
 
   // Other lines have come back below a finger that was about to tick one of the chosen day.
   const calm = hasRunOut ? "animate-calm" : "";
+  const sticks = days.length <= DAYS_IN_A_ROW;
+  const inSight = linesInSight(sticks);
   const isAllDone = !hasEnded && layout.open.length === 0 && layout.settled.length > 0;
   const scan = isAllDone ? "none" : hasEnded ? "quiet" : "main";
   const options = <ListOptions list={list} mealDays={mealDays} hasEarlier={hasEarlier} />;
@@ -105,11 +107,11 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
         className={`max-wide:contents wide:grid wide:grid-cols-[minmax(0,1fr)_clamp(15.5rem,26vw,21.875rem)] wide:gap-x-[clamp(2.5rem,4.7vw,4rem)] ${isMoving ? "pointer-events-none" : ""}`}
       >
         <div className="max-wide:contents">
-          <ListHeader list={list} rows={rows} today={today} sticks={days.length <= DAYS_IN_A_ROW}>
+          <ListHeader list={list} rows={rows} today={today} sticks={sticks}>
             {days.length > 0 && <DayFilter days={days} tags={tags} chosen={day} onChoose={chooseDay} />}
           </ListHeader>
           <ListTop scan={scan} onNote={goToField} />
-          <div ref={start} className={`grid grid-cols-[minmax(0,1fr)] gap-5.5 pt-3 wide:pt-3.5 ${linesInSight} ${calm}`}>
+          <div ref={start} className={`grid grid-cols-[minmax(0,1fr)] gap-5.5 pt-3 wide:pt-3.5 ${inSight} ${calm}`}>
             {day !== null && <ForDay day={day} meals={placed.meals} />}
             {hasEnded && <Ended list={list} />}
             {isAllDone && <AllDone list={list} rows={rows} />}
@@ -122,13 +124,13 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
         {/* What is seldom needed stands at the end of a phone, and at the side before the basket, which can be long. */}
         <div className="max-wide:contents">
           <ListSide scan={scan} onAdd={add} />
-          <div className={`mt-1 max-wide:hidden ${linesInSight}`}>{options}</div>
+          <div className={`mt-1 max-wide:hidden ${inSight}`}>{options}</div>
           {settled.length > 0 && (
-            <div className={`mt-10 wide:mt-8 ${linesInSight} ${calm}`}>
+            <div className={`mt-10 wide:mt-8 ${inSight} ${calm}`}>
               <LineGroup title={<BasketTitle />} ids={settled} {...lines} isSettled />
             </div>
           )}
-          <div className={`mt-10 wide:hidden ${linesInSight}`}>{options}</div>
+          <div className={`mt-10 wide:hidden ${inSight}`}>{options}</div>
         </div>
       </div>
       <ListBar scan={scan} onNote={goToField} />

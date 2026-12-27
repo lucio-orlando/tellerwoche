@@ -520,6 +520,22 @@ test.describe("what stays in sight", () => {
     });
   }
 
+  for (const view of [
+    { name: "a very small phone with large text", width: 320, height: 568, text: 150 },
+    { name: "a phone on its side", width: 740, height: 360, text: 100 },
+    { name: "a low phone", width: 360, height: 568, text: 100 },
+  ]) {
+    test(`keeps the line that the keyboard is on in view above a note, on ${view.name}`, async ({ page }) => {
+      await lookThrough(page, view);
+      await openList(page);
+      await page.route(API, (route) => route.abort());
+      await line(page, "Kürbis").click();
+      await expect(page.getByRole("banner").getByText(t.shopping.trouble.unreachable)).toBeVisible();
+      const rows = page.locator("main [data-line]");
+      await goThrough(page, rows.first().getByRole("checkbox"), rows.last().getByRole("button"));
+    });
+  }
+
   test("leaves room for the list if there are more days than fit in a row", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await openTwoWeeks(page);
