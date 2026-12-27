@@ -8,7 +8,7 @@ import { APP_URL, member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
-import { correct, itemNamed, itemsOf, monday, planShopping, startList, sunday, tick, write } from "./shopping";
+import { correct, itemNamed, itemsOf, monday, planShopping, startList, sunday, tick, tickAll, write } from "./shopping";
 import { alert, API, bookedOf, dayButton, dayButtons, details, gets, group, line, openList as openListOf, place, posts, saved as savedOf, sheet } from "./shopping-page";
 import { foodNamed } from "./swiss-week";
 
@@ -261,6 +261,13 @@ test.describe("the days", () => {
     await tick(kitchen.ctx, "Broccoli", "needed");
     await expect(dayButton(page, "Donnerstag")).toHaveAttribute("aria-pressed", "false", { timeout: 12_000 });
     await expect(line(page, "Lauch")).toBeVisible();
+  });
+
+  test("lead the keyboard to the end once somebody else has ticked the very last item", async ({ page }) => {
+    await openList(page);
+    await dayButton(page, "Donnerstag").focus();
+    await tickAll(kitchen.ctx);
+    await expect(page.getByRole("status").filter({ hasText: texts.done.title })).toBeFocused({ timeout: 12_000 });
   });
 
   test("a hasty tap on what has just come back ticks nothing", async ({ page }) => {

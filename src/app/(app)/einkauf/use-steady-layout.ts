@@ -86,8 +86,9 @@ const tickOf = (id: string) => document.querySelector<HTMLElement>(`[data-line="
  */
 function whereFocusGoes(next: Layout): (() => HTMLElement | null) | null {
   const first = next.open[0]?.ids[0];
+  const allDone = () => document.querySelector<HTMLElement>("[data-all-done]");
   const button = document.activeElement?.closest("[data-day-button]");
-  if (button) return () => (button.isConnected || !first ? null : tickOf(first));
+  if (button) return () => (button.isConnected ? null : first ? tickOf(first) : allDone());
   const focused = document.activeElement?.closest<HTMLElement>("[data-line]");
   if (!focused) return null;
   const isSettled = focused.closest("[data-settled]") !== null;
@@ -97,5 +98,5 @@ function whereFocusGoes(next: Layout): (() => HTMLElement | null) | null {
   const ids = [...document.querySelectorAll<HTMLElement>("[data-line]")].map(({ dataset }) => dataset.line!);
   const at = ids.indexOf(own);
   const heir = [...ids.slice(at + 1), ...ids.slice(0, at).reverse()].find((id) => peers.has(id)) ?? (isSettled ? undefined : first);
-  return () => (heir ? tickOf(heir) : (document.querySelector<HTMLElement>("[data-all-done]") ?? tickOf(own)));
+  return () => (heir ? tickOf(heir) : (allDone() ?? tickOf(own)));
 }
