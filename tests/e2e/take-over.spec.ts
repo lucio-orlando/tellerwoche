@@ -119,6 +119,8 @@ test("what would stand beside something else is only taken if somebody ticks it"
   await expect(submit(page)).toHaveText("10 Mahlzeiten übernehmen");
   await submit(page).click();
   await expect(sheet(page)).toHaveCount(0);
+  // Until the meals have come, there is nothing to open.
+  await expect(day(page, "Montag")).toContainText("Kürbissuppe");
   await openDay(page, monday);
   await expect(day(page, "Montag").getByRole("button", { name: /Kürbissuppe/ })).toBeVisible();
   await expect(day(page, "Montag").getByRole("button", { name: /Fondue bei Oma/ })).toBeVisible();
@@ -154,6 +156,8 @@ test("the last eight weeks can be paged through, past the empty ones", async ({ 
   await step(t.takeOver.later).click();
   await expect(box(page, "Vor zwei Wochen")).toBeChecked();
   await submit(page).click();
+  // Until the meals have come, there is nothing to open.
+  await expect(day(page, "Montag")).toContainText("Vor zwei Wochen");
   await openDay(page, monday);
   await expect(day(page, "Montag").getByRole("button", { name: /Vor zwei Wochen/ })).toBeVisible();
 });
