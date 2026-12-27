@@ -5,6 +5,7 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
+import { AfterWord } from "@/ui/after-word";
 import { Button, buttonClass } from "@/ui/button";
 import { Stepper } from "@/ui/stepper";
 import { useStock } from "../vorrat/stock-provider";
@@ -55,11 +56,16 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
       tabIndex={-1}
       className={`@container px-4 py-3 -outline-offset-4 wide:px-5 ${isLatest ? "animate-rise" : ""}`}
     >
-      {/* With large text, the sign and the arrow share a row, and the name below has the full width for itself. */}
+      {/* With large text, the name goes below the sign and has the full width for itself. */}
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
         <Icon className={`mt-0.5 shrink-0 ${isLatest ? "size-7" : "size-6"} ${sign}`} strokeWidth={status === "booked" ? 3 : 2} aria-hidden="true" />
-        <div className="order-last min-w-0 grow basis-full @min-[15rem]:order-none @min-[15rem]:basis-0">
-          <h3 className={`font-bold ${size} ${status === "takenBack" ? "text-muted line-through" : ""}`}>{title}</h3>
+        <div className={`relative min-w-0 grow ${isFoldable ? "group basis-40" : "order-last basis-full @min-[15rem]:order-none @min-[15rem]:basis-0"}`}>
+          <h3 className={`font-bold ${size} ${isFoldable ? "inline" : ""} ${status === "takenBack" ? "text-muted line-through" : ""}`}>{title}</h3>
+          {isFoldable && (
+            <AfterWord>
+              <ChevronDown className={`ml-0.5 inline size-5 transition-transform group-hover:text-ink ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+            </AfterWord>
+          )}
           {!details && !isOpenStill && (
             <p className={`text-muted ${isLatest ? "text-row" : ""}`}>{status === "takingBack" ? t.scan.takingBack : t.scan.waiting} …</p>
           )}
@@ -75,20 +81,31 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
             </p>
           )}
           {isOpenStill && <p className="text-pretty">{troubleOf(entry, i18n)}</p>}
+          {isFoldable && (
+            // Over all of the text, whose first line would be too low for a finger.
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              aria-label={fill(t.scan.act, { action: t.scan.change, name: title })}
+              onClick={() => setIsOpen(!isOpen)}
+              className="absolute -inset-1.5 rounded-field"
+            />
+          )}
         </div>
         {isFoldable && (
-          <button
-            type="button"
-            aria-expanded={isOpen}
-            aria-label={fill(t.scan.act, { action: t.scan.change, name: title })}
-            onClick={() => setIsOpen(!isOpen)}
-            className="group -my-1 -mr-2 ml-auto grid size-12 shrink-0 place-items-center rounded-full text-ink hover:bg-quiet"
-          >
-            <ChevronDown className="size-6 transition-transform group-aria-expanded:rotate-180" aria-hidden="true" />
-          </button>
+          <div className="-my-1 ml-auto">
+            <Count entry={entry} name={title} />
+          </div>
         )}
       </div>
-      {status === "booked" && (isLatest || isOpen) && <Change entry={entry} name={title} />}
+      {status === "booked" && (isLatest || isOpen) && (
+        <div className={isLatest ? "" : "@min-[15rem]:pl-8"}>
+          <Actions>
+            {isLatest && <Count entry={entry} name={title} />}
+            <TakeBack entry={entry} name={title} />
+          </Actions>
+        </div>
+      )}
       {isOpenStill && <Solve entry={entry} status={status} name={title} onAssign={onAssign} />}
     </li>
   );
@@ -113,31 +130,38 @@ const Actions = ({ children }: { children: ReactNode }) => <div className="mt-3 
 
 const QUIET = "inline-flex min-h-11 items-center rounded-field px-1 text-left font-semibold text-ink underline underline-offset-4";
 
-function Change({ entry, name }: { entry: ScanEntry; name: string }) {
+type OneLineProps = { entry: ScanEntry; name: string };
+
+/** One package more or less. The last one is only taken back on purpose. */
+function Count({ entry, name }: OneLineProps) {
   const { t } = useI18n();
   const { store } = useScans();
   const count = countOf(entry);
-  const act = (action: string) => fill(t.scan.act, { action, name });
   return (
-    <Actions>
-      <Stepper
-        isQuiet
-        less={act(t.scan.less)}
-        more={act(t.scan.more)}
-        value={String(count)}
-        onLess={count > 1 ? () => store.less(entry.id) : undefined}
-        onMore={() => store.more(entry.id)}
-      />
-      <button type="button" aria-label={act(t.scan.takeBack)} onClick={() => store.takeBack(entry.id)} className={QUIET}>
-        {t.scan.takeBack}
-      </button>
-    </Actions>
+    <Stepper
+      isQuiet
+      less={fill(t.scan.act, { action: t.scan.less, name })}
+      more={fill(t.scan.act, { action: t.scan.more, name })}
+      value={String(count)}
+      onLess={count > 1 ? () => store.less(entry.id) : undefined}
+      onMore={() => store.more(entry.id)}
+    />
+  );
+}
+
+function TakeBack({ entry, name }: OneLineProps) {
+  const { t } = useI18n();
+  const { store } = useScans();
+  return (
+    <button type="button" aria-label={fill(t.scan.act, { action: t.scan.takeBack, name })} onClick={() => store.takeBack(entry.id)} className={QUIET}>
+      {t.scan.takeBack}
+    </button>
   );
 }
 
 type SolveProps = { entry: ScanEntry; status: ScanStatus; name: string; onAssign: () => void };
 
-/** The one thing to do is a button, and whatever else is possible stays quiet beside it. */
+/** The one thing to do is a button, though not the main one of the page, and whatever else is possible is only a word beside it. */
 function Solve({ entry, status, name, onAssign }: SolveProps) {
   const { t } = useI18n();
   const { store } = useScans();
@@ -156,18 +180,18 @@ function Solve({ entry, status, name, onAssign }: SolveProps) {
   return (
     <Actions>
       {status === "label" && (
-        <Link href={SEARCH_IN_STOCK} className={buttonClass()}>
+        <Link href={SEARCH_IN_STOCK} className={buttonClass("secondary")}>
           {t.scan.findInStock}
         </Link>
       )}
       {status === "open" && (
-        <Button aria-label={act(entry.missing!.result === "needs_weight" ? t.scan.addWeight : t.scan.assign)} onClick={onAssign}>
+        <Button variant="secondary" aria-label={act(entry.missing!.result === "needs_weight" ? t.scan.addWeight : t.scan.assign)} onClick={onAssign}>
           {entry.missing!.result === "needs_weight" ? t.scan.addWeight : t.scan.assign}
         </Button>
       )}
       {status === "open" && canAskAgain && quiet(t.scan.askAgain, () => store.retry(entry.id))}
       {status === "failed" && !isRefused && (
-        <Button aria-label={act(t.plan.tryAgain)} onClick={() => store.retry(entry.id)}>
+        <Button variant="secondary" aria-label={act(t.plan.tryAgain)} onClick={() => store.retry(entry.id)}>
           {t.plan.tryAgain}
         </Button>
       )}

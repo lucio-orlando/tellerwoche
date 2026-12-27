@@ -4,6 +4,7 @@ import { updateFoodPrefs } from "@/server/foods";
 import { admin, member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
+import { addNotch, goThrough, PLACES_TO_LOOK } from "./in-sight";
 import { createKitchen } from "./recipes";
 import {
   addPackages, addProduct, codeOf, isTakenBack, NEW_OATS, NEW_SPREAD, NOT_REACHED, PACKAGES, scanPage, scansOf, SHOP_LABEL, UNKNOWN,
@@ -94,6 +95,97 @@ test("earlier lines keep their buttons, and a package that was ticked before say
   await scan.button(texts.takeBack, "Broccoli").click();
   await isTakenBack(scan.line("Broccoli"), t);
 });
+
+test("every line has less and more in sight, and only taking all of it back is behind its name", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  for (const place of [0, 4, 13]) await scan.type(codeOf(place));
+  await expect(scan.line("Broccoli")).toContainText("450 g");
+  await scan.button(texts.more, RICE_NAME).click();
+  await expect(scan.line(RICE_NAME)).toContainText("2 × 500 g");
+  await scan.button(texts.less, RICE_NAME).click();
+  await expect.poll(() => scansOf("Reis")).toEqual([500]);
+  // The last one does not go with one tap too many.
+  await expect(scan.button(texts.less, RICE_NAME)).toHaveAttribute("aria-disabled", "true");
+  await expect(scan.button(texts.takeBack, RICE_NAME)).toHaveCount(0);
+  await scan.button(texts.change, RICE_NAME).click();
+  await scan.button(texts.takeBack, RICE_NAME).click();
+  await isTakenBack(scan.line(RICE_NAME), t);
+});
+
+test("on a phone, the camera begins at the very top and is dark, and the way back lies on it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "light" });
+  const scan = scanPage(page, t);
+  await scan.open();
+  const camera = page.getByRole("group", { name: t.scanner.camera });
+  expect(await camera.boundingBox()).toMatchObject({ x: 0, y: 0, width: 390 });
+  expect(await camera.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(19, 18, 21)");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  const back = page.getByRole("main").getByRole("link", { name: t.stock.title, exact: true });
+  expect((await back.boundingBox())!.y).toBeLessThan(20);
+  await back.click();
+  await expect(page).toHaveURL("/vorrat");
+});
+
+test("one button at a time is filled: the camera, and once that has been started, the way on", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const scan = scanPage(page, t);
+  await scan.open();
+  // Its words have the colour of the page, and what is behind them that of the words.
+  const filled = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("main :is(button, a)")]
+        .filter((one) => one.checkVisibility() && one.innerText.trim())
+        .filter((one) => {
+          const probe = one.parentElement!.appendChild(document.createElement("i"));
+          probe.style.color = "var(--ink)";
+          const isFilled = getComputedStyle(one).backgroundColor === getComputedStyle(probe).color;
+          probe.remove();
+          return isFilled;
+        })
+        .map((one) => one.innerText.trim()),
+    );
+  await scan.type(UNKNOWN);
+  await expect(scan.line(texts.newProduct)).toContainText(texts.questions.unknown);
+  await expect.poll(filled).toEqual([t.scanner.start]);
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("", "NotAllowedError"));
+  });
+  await page.getByRole("button", { name: t.scanner.start }).click();
+  await expect(page.getByRole("heading", { name: t.scanner.problems.refused.title })).toBeVisible();
+  await expect.poll(filled).toEqual([texts.done]);
+  await page.getByRole("link", { name: texts.done, exact: true }).click();
+  await expect(page).toHaveURL("/vorrat");
+});
+
+test("a number that is being typed keeps its text and the focus while a package comes in", async ({ page }) => {
+  const scan = scanPage(page, t);
+  await scan.open();
+  let answer = () => {};
+  await page.route(API, async (route) => {
+    await new Promise<void>((resolve) => (answer = resolve));
+    await route.fallback();
+  });
+  await scan.type(RICE);
+  await scan.number.pressSequentially("7610");
+  answer();
+  await expect(scan.line(RICE_NAME)).toContainText("500 g");
+  await expect(scan.number).toBeFocused();
+  await expect(scan.number).toHaveValue("7610");
+});
+
+for (const { name, viewport, hasNotch } of PLACES_TO_LOOK) {
+  test(`nothing that stays in sight hides what the keyboard is on, on ${name}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    if (hasNotch) await addNotch(page);
+    const scan = scanPage(page, t);
+    await scan.open();
+    for (const place of [0, 2, 4, 6, 8, 9, 10]) await scan.type(codeOf(place));
+    await expect.poll(async () => (await db`select count(*)::int from product_scan`)[0]!.count).toBe(7);
+    await goThrough(page, page.getByRole("button", { name: t.scanner.start }), page.getByRole("link", { name: "ODbL" }));
+  });
+}
 
 test("a new product with the right suggestion takes two taps, and is known from then on", async ({ page }) => {
   const scan = scanPage(page, t);
