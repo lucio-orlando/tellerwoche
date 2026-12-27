@@ -13,6 +13,7 @@ import type { EarlierWeek, OfferedMeal, TakeOverInput } from "@/server/take-over
 import { Button } from "@/ui/button";
 import { checkboxClass } from "@/ui/checkbox";
 import { FormMessage } from "@/ui/form-message";
+import { IconButton } from "@/ui/icon-button";
 import { List } from "@/ui/list";
 import { LoadingState } from "@/ui/loading-state";
 import { PendingButton } from "@/ui/pending-button";
@@ -147,18 +148,8 @@ function Pager({ monday, today, weeksAgo, weeks, isLocked, onPage }: PagerProps)
 }
 
 /** Keeps the focus where it leads no further, or the keyboard would have to start again. */
-function Arrow({ label, icon: Icon, onPress }: { label: string; icon: LucideIcon; onPress?: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-disabled={!onPress || undefined}
-      onClick={onPress}
-      className="grid size-11 shrink-0 place-items-center rounded-full bg-quiet text-ink hover:bg-line aria-disabled:pointer-events-none aria-disabled:opacity-40 forced-colors:border-2"
-    >
-      <Icon className="size-5.5" aria-hidden="true" />
-    </button>
-  );
+function Arrow({ onPress, ...button }: { label: string; icon: LucideIcon; onPress?: () => void }) {
+  return <IconButton look="quiet" aria-disabled={!onPress || undefined} onClick={onPress} {...button} />;
 }
 
 type ChoiceProps = { chosen: ReadonlySet<string>; isLocked: boolean; onTick: (meals: OfferedMeal[], isTicked: boolean) => void };
