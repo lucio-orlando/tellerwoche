@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { mondayOf } from "@/domain/dates";
 import type { Slot } from "@/domain/meal";
 import { useI18n } from "@/i18n/client";
@@ -11,6 +12,8 @@ import { DoneNote } from "@/ui/done-note";
 import { MealSheet } from "./meal-sheet";
 import { TakeOverSheet } from "./take-over-sheet";
 import { TakenNote } from "./taken-note";
+import { addButtonOf } from "./in-view";
+import { useOpenDay } from "./open-day";
 import { useLatestWeek } from "./use-latest-week";
 import type { Meal, WeekData } from "./week-data";
 
@@ -52,9 +55,11 @@ export function PlannerProvider({ week: read, asked, children }: PlannerProvider
   const isSheetOpen = target !== null || isTakingOver;
   const week = useLatestWeek(read, isSheetOpen);
   const keepFocusOn = useFocusAfterChange(week, isSheetOpen);
+  const { open: openDay } = useOpenDay(week);
   const finish = (next: Done) => {
     const opened = target && ("meal" in target ? target.meal.date : target.date);
     keepFocusOn([next.date, opened].flatMap((date) => date ?? []));
+    if (next.date) openDay(next.date);
     setTarget(null);
     setDone(next);
   };
@@ -62,7 +67,14 @@ export function PlannerProvider({ week: read, asked, children }: PlannerProvider
     setDone(null);
     setTarget(next);
   };
-  useAskedRecipe(asked, week, open);
+  useAskedRecipe(asked, week, (recipe) => {
+    // Closing the sheet brings the week back to where it was, and the focus as well.
+    flushSync(() => openDay(recipe.date));
+    const day = addButtonOf(recipe.date);
+    day?.scrollIntoView({ block: "center" });
+    day?.focus({ preventScroll: true });
+    open(recipe);
+  });
   const takeOver = () => {
     setDone(null);
     // Only what is taken over now gets the focus, and not what is there from before if somebody closes the sheet.
@@ -105,7 +117,7 @@ export function PlannerProvider({ week: read, asked, children }: PlannerProvider
  * so that nobody plans it a second time by loading the page again or coming back to it. A real change of the page, as
  * Next would otherwise take the next answer for another page, and start it from the top.
  */
-function useAskedRecipe(asked: RecipeToPlan | null, { monday, today }: WeekData, open: (target: Target) => void) {
+function useAskedRecipe(asked: RecipeToPlan | null, { monday, today }: WeekData, open: (recipe: RecipeToPlan) => void) {
   const router = useRouter();
   const waiting = useRef<RecipeToPlan>(null);
   const move = useEffectEvent(() => {
@@ -115,10 +127,6 @@ function useAskedRecipe(asked: RecipeToPlan | null, { monday, today }: WeekData,
     } else if (waiting.current) {
       const recipe = waiting.current;
       waiting.current = null;
-      // Closing the sheet brings the week back to where it was, and the focus as well.
-      const day = document.getElementById(addButtonId(recipe.date));
-      day?.scrollIntoView({ block: "center" });
-      day?.focus({ preventScroll: true });
       open(recipe);
     }
   });
@@ -128,9 +136,6 @@ function useAskedRecipe(asked: RecipeToPlan | null, { monday, today }: WeekData,
     return () => clearTimeout(timer);
   }, [asked]);
 }
-
-/** The button that adds a meal to a day. */
-export const addButtonId = (date: string) => `add-${date}`;
 
 /**
  * A meal that was deleted or moved takes the focus with it. Then the first of these days that is in view gets
@@ -143,7 +148,7 @@ function useFocusAfterChange(week: WeekData, isOpen: boolean): (dates: string[])
     // After the sheet has given the focus back to whatever opened it.
     const timer = setTimeout(() => {
       const { dates, before } = change.current!;
-      const buttons = dates.flatMap((date) => document.getElementById(addButtonId(date)) ?? []);
+      const buttons = dates.flatMap((date) => addButtonOf(date) ?? []);
       if (document.activeElement === document.body) buttons[0]?.focus();
       if (week !== before) change.current = null;
     });

@@ -1,80 +1,79 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { type Ref, useId } from "react";
-import { isPlannable, type Slot } from "@/domain/meal";
-import { useI18n } from "@/i18n/client";
-import { fill } from "@/i18n/format";
+import { isPlannable } from "@/domain/meal";
+import { buttonClass } from "@/ui/button";
+import { DishPlate } from "@/ui/dish-plate";
 import { DayTotals } from "./day-totals";
-import { MealRow } from "./meal-row";
-import { addButtonId, usePlanner } from "./planner";
-import { type Day, isPlanned, type WeekData } from "./week-data";
+import { mainDishOf } from "./main-dish";
+import { CookButton, CookLink, hasPlate, imageOf, isToCook, MealRow } from "./meal-row";
+import { useAddMeal } from "./use-add-meal";
+import type { Day, Meal, WeekData } from "./week-data";
 
-type DayPanelProps = {
-  day: Day;
-  /** The parts of the day in use this week. In the columns, each has a row across all days. */
-  parts: Slot[][];
-  week: WeekData;
-  ref?: Ref<HTMLElement>;
-};
-
-/** A new meal is most likely a dinner. */
-const LIKELY: Slot[] = ["abendessen", "mittagessen", "fruehstueck", "snack"];
+type DayPanelProps = { day: Day; week: WeekData };
 
 /**
- * One day. Its upper edge is the segment of this day on the plate: thick once something is planned, and in ink
- * today.
+ * All that a day has below its name. On a phone, what can be done stands beside the plate of the main dish, and in a
+ * column below all meals.
  */
-export function DayPanel({ day: { date, name, long, number, meals, totals }, parts, week, ref }: DayPanelProps) {
-  const { t } = useI18n();
-  const { open } = usePlanner();
-  const id = useId();
+export function DayPanel({ day, week }: DayPanelProps) {
+  const { date, meals, totals } = day;
+  const main = mainDishOf(meals);
   const isToday = date === week.today;
-  const isPast = date < week.today;
-  const add = () => open({ date, slot: LIKELY.find((slot) => !meals.some((meal) => meal.slot === slot)) ?? "snack" });
-  const look = isPast || meals.length === 0 ? "border-line" : "border-outline";
+  // The main dish, or if that needs no cooking the first that does. The others are cooked from their sheet.
+  const toCook = [...(main ? [main] : []), ...meals].find((meal) => isToCook(meal, week));
+  const canAdd = isPlannable(date, week.today);
   return (
-    <section
-      ref={ref}
-      aria-labelledby={id}
-      className={`min-w-0 overflow-hidden rounded-field border-2 week:row-span-full week:grid week:grid-rows-subgrid ${look} ${isPlanned({ meals }) ? "border-t-8" : "week:mt-1.5"} ${isToday ? "border-t-ink" : ""}`}
-    >
-      <div className="flex min-h-11 items-center justify-between gap-1 pr-1.5 pl-4 week:relative week:pt-1 week:pr-0 week:pb-1.5 week:pl-2">
-        <h2 id={id} className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-2 text-row leading-6 @max-[11rem]:text-base @max-[11rem]:[hyphenate-limit-chars:6_3_3] week:block week:py-0 week:text-base">
-          {isToday && <span className="week:hidden">{t.week.today}</span>}
-          <span className={isToday ? "hidden first-letter:uppercase week:block" : "inline-block first-letter:uppercase week:block"}>{name}</span>
-          <span className="text-base font-normal text-muted week:hidden">
-            {isToday && `${name}, `}
-            {long}
-          </span>
-          <span className={`hidden w-fit week:block ${isToday ? "rounded-full bg-ink px-1.5 text-ground" : ""}`}>{number}</span>
-        </h2>
-        {isPlannable(date, week.today) && (
-          <button
-            type="button"
-            id={addButtonId(date)}
-            onClick={add}
-            aria-label={fill(t.week.add, { day: name })}
-            className="grid size-11 shrink-0 place-items-center rounded-field text-ink -outline-offset-4 hover:bg-quiet week:absolute week:right-0 week:bottom-0 week:place-content-end week:p-2"
-          >
-            <Plus className="size-6 week:size-5" aria-hidden="true" />
-          </button>
-        )}
+    <div className={`flex min-w-0 grow flex-col pt-1.5 pr-safe-5 pb-3.5 pl-safe-5 week:pt-0 week:pb-5 ${isToday ? "week:px-7" : "week:px-4"}`}>
+      {main ? (
+        <ul className={`flow-root ${hasPlate(main) ? BESIDE_PLATE : ""}`}>
+          <MealRow meal={main} week={week} isMain>
+            {/* So that the list holds the plate, however few meals there are, but for its rim, which the totals clear. */}
+            <span aria-hidden="true" className="float-right h-[calc(var(--plate-size)-2.75rem)] w-0 week:hidden" />
+            <div className="mt-3 mb-1.5 flex flex-wrap gap-2 pr-(--beside-plate) week:hidden">
+              {toCook === main && <CookButton meal={main} />}
+              {canAdd && <AddButton day={day} />}
+            </div>
+          </MealRow>
+          {meals.map((meal) => meal !== main && <MealRow key={meal.id} meal={meal} week={week}>{meal === toCook && <CookLink meal={meal} />}</MealRow>)}
+        </ul>
+      ) : (
+        canAdd && <div className="py-1 week:hidden"><AddButton day={day} /></div>
+      )}
+      <div className="hidden flex-wrap items-center gap-2 week:flex">
+        {main && toCook === main && <CookButton meal={main} />}
+        {canAdd && <AddButton day={day} isSmall={!isToday} />}
       </div>
-      {parts.map((slots) => {
-        const ofPart = slots.flatMap((slot) => meals.filter((meal) => meal.slot === slot));
-        return ofPart.length > 0 ? (
-          <ul key={slots[0]} className="min-w-0 divide-y-2 divide-line border-t-2 border-line">
-            {ofPart.map((meal) => (
-              <MealRow key={meal.id} meal={meal} week={week} isPast={isPast} />
-            ))}
-          </ul>
-        ) : (
-          <div key={slots[0]} className="hidden week:block" />
-        );
-      })}
-      <div className="hidden week:block" />
-      {totals.length > 0 ? <DayTotals totals={totals} week={week} date={date} /> : <div className="hidden week:block" />}
-    </section>
+      {totals.length > 0 && <DayTotals totals={totals} week={week} date={date} />}
+      {main && hasPlate(main) && <ColumnPlate meal={main} isToday={isToday} />}
+    </div>
+  );
+}
+
+/** A quarter of the plate lies beyond the edge. The line at its top only has to clear the rim. */
+const BESIDE_PLATE =
+  "[--plate-size:min(10.5rem,57cqi-3.375rem)] [--beside-plate:calc(var(--plate-size)-2.125rem)] [--beside-rim:calc(var(--plate-size)-3.5rem)] @max-[16rem]:[--plate-size:0rem]";
+
+function AddButton({ day, isSmall }: { day: Day; isSmall?: boolean }) {
+  const { label, button } = useAddMeal(day);
+  return (
+    <button {...button} className={`${buttonClass("dayQuiet")} px-0! ${isSmall ? "min-h-11! min-w-11!" : ""}`}>
+      <Plus className="size-6" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </button>
+  );
+}
+
+/** At the lower edge of a column, which cuts it off, but only where the text leaves room for it. */
+function ColumnPlate({ meal, isToday }: { meal: Meal; isToday: boolean }) {
+  const place = isToday
+    ? "size-[min(88cqi,(100cqb-1.5rem)/0.6)] translate-y-[40%] [@container(min-height:9rem)]:block"
+    : "size-[150cqi] translate-y-[45%] [@container(min-height:9.5rem)]:block";
+  return (
+    <div className={`pointer-events-none relative -mb-5 hidden min-h-0 grow [container-type:size] week:block ${isToday ? "-mx-7" : "-mx-4"}`}>
+      <div className={`absolute bottom-0 left-1/2 hidden -translate-x-1/2 ${place}`}>
+        <DishPlate imageId={imageOf(meal)} title={meal.title} isSmall={!isToday} className="size-full" />
+      </div>
+    </div>
   );
 }

@@ -1,21 +1,17 @@
 "use client";
 
-import { CookingPot, CopyPlus, Plus } from "lucide-react";
-import Link from "next/link";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { isPlannable, type Slot } from "@/domain/meal";
-import { useI18n } from "@/i18n/client";
-import { Button, buttonClass } from "@/ui/button";
-import { DayPanel } from "./day-panel";
+import { useLayoutEffect, useRef } from "react";
+import { isPlannable } from "@/domain/meal";
+import { DayBand } from "./day-band";
+import { useOpenDay } from "./open-day";
 import { usePlanner } from "./planner";
 import { TakeOverButton } from "./take-over-button";
 import type { WeekData } from "./week-data";
 import { WeekHeader } from "./week-header";
+import { WeekInvitation } from "./week-invitation";
 
-/** The rows that all seven columns share: the heading, one for each part of the day in use, what is free, and the totals. */
-const ROWS = ["week:grid-rows-[auto_1fr_auto]", "week:grid-rows-[auto_auto_1fr_auto]", "week:grid-rows-[auto_auto_auto_1fr_auto]"];
-/** Lunch and dinner are the big meals. The small ones before them are only lines, so that the totals stay in view. */
-const PARTS: Slot[][] = [["fruehstueck", "mittagessen"], ["snack", "abendessen"]];
+/** For so long after a day has opened, nothing in the week can be tapped, as with everything that appears under a finger. */
+const CALM_MS = 500;
 
 /** The week that the planner has. Another one starts from the top. */
 export function Week() {
@@ -23,98 +19,78 @@ export function Week() {
   return <Days key={week.monday} week={week} />;
 }
 
-/** Days below each other on a phone, with today first in view, and seven columns on wide screens. */
+/**
+ * Seven bands below each other on a phone, of which one at most is open, and seven columns on a wide screen. Together
+ * they are at least as high as the screen, from edge to edge, so they undo the padding of the page.
+ */
 function Days({ week }: { week: WeekData }) {
-  const { days, today } = week;
-  const todayPanel = useRef<HTMLElement>(null);
+  const { days, today, canTakeOver } = week;
+  const { openDay, open } = useOpenDay(week);
   const header = useRef<HTMLElement>(null);
-  const parts = PARTS.filter((slots) => days.some(({ meals }) => meals.some(({ slot }) => slots.includes(slot))));
-  const isEmpty = parts.length === 0;
-  const startsAtTop = useRef(isEmpty);
-  // Only when the week opens. If the browser has brought back an earlier position, that one counts.
+  const bands = useRef<HTMLDivElement>(null);
+  const openBand = useRef<HTMLElement>(null);
+  const last = useRef<string | null>(undefined);
+  /** Something was planned, or can be added to what is over. An empty day to come has its own button. */
+  const canOpen = ({ date, meals }: WeekData["days"][number]) => meals.length > 0 || (date < today && isPlannable(date, today));
+  const opened = days.find((day) => day.date === openDay && canOpen(day))?.date ?? null;
+  const isOver = days.at(-1)!.date < today;
+
   useLayoutEffect(() => {
-    if (window.scrollY === 0 && !startsAtTop.current) showDay(todayPanel.current, header.current);
-  }, []);
+    const isFirst = last.current === undefined;
+    if (last.current === opened) return;
+    last.current = opened;
+    // If the browser has brought back an earlier position, that one counts.
+    if (isFirst) return window.scrollY === 0 ? show(openBand.current, header.current) : undefined;
+    bands.current?.animate({ pointerEvents: ["none", "none"] }, CALM_MS);
+    void showAfterMoving(bands.current, () => show(openBand.current, header.current, "smooth"));
+  }, [opened]);
+
   return (
-    // Isolated, so that nothing in here lies over a dialog.
-    <div data-week className="@container isolate">
+    <div data-week className={`@container flex flex-col week:@container-normal ${EDGE_TO_EDGE}`}>
       <WeekHeader ref={header} week={week} />
-      <div className="grid gap-4">
-        {isEmpty && <FirstStep week={week} />}
-        <div className={`grid gap-4 week:grid-cols-7 week:gap-x-1.5 week:gap-y-0 ${isEmpty ? "" : "week:min-h-[calc(100dvh-18rem)]"} ${ROWS[parts.length]}`}>
-          {days.map((day) => (
-            <DayPanel key={day.date} ref={day.date === today ? todayPanel : undefined} day={day} parts={parts} week={week} />
-          ))}
+      {canTakeOver && (
+        <div className="pr-safe-5 pb-3 pl-safe-5 wide:pl-safe-7 week:py-3">
+          <TakeOverButton />
         </div>
-        {week.canTakeOver && !isEmpty && (
-          <div className="justify-self-center">
-            <TakeOverButton />
-          </div>
-        )}
+      )}
+      <WeekInvitation week={week} />
+      {/* Isolated, so that no plate lies over the header. */}
+      <div ref={bands} className="isolate flex grow flex-col week:flex-row">
+        {days.map((day) => (
+          <DayBand
+            key={day.date}
+            ref={day.date === opened ? openBand : undefined}
+            day={day}
+            week={week}
+            onToggle={canOpen(day) ? () => open(day.date === opened ? null : day.date) : undefined}
+            isOpen={day.date === opened}
+            isRoomy={opened ? day.date === opened : isOver || day.date >= today}
+          />
+        ))}
       </div>
     </div>
   );
 }
 
-/** On wide screens the whole week is in view anyway, and today of another week is not there. */
-function showDay(panel: HTMLElement | null, header: HTMLElement | null, behavior: ScrollBehavior = "instant") {
-  if (!panel || !header || matchMedia("(min-width: 64rem)").matches) return;
+/** The padding of `main`, taken back, and the height of the screen without the bar of the app. */
+const EDGE_TO_EDGE = [
+  "-mt-[max(1.5rem,env(safe-area-inset-top))] -mr-[max(1rem,env(safe-area-inset-right))] -mb-6 -ml-[max(1rem,env(safe-area-inset-left))]",
+  "wide:-mt-6.5 wide:-mr-[max(1.75rem,env(safe-area-inset-right))] wide:-mb-10 wide:-ml-[max(1.75rem,env(safe-area-inset-left))]",
+  "min-h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] wide:min-h-[calc(100dvh-4.75rem-env(safe-area-inset-top))]",
+].join(" ");
+
+/** Brings the open band into view if it is not. The columns have nothing to open. */
+function show(band: HTMLElement | null, header: HTMLElement | null, behavior: ScrollBehavior = "instant") {
+  if (!band || !header || matchMedia("(min-width: 64rem)").matches) return;
   // The header is higher where its text needs two lines, and with large text it does not stay in sight.
   const covered = getComputedStyle(header).position === "sticky" ? header.offsetHeight : 0;
-  panel.style.scrollMarginTop = `calc(${covered}px + 0.5rem)`;
-  panel.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : behavior, block: "start" });
+  band.style.scrollMarginTop = `${covered}px`;
+  band.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : behavior, block: "nearest" });
 }
 
-/** An empty week starts with one meal, and a household without recipes with a recipe. */
-function FirstStep({ week: { days, today, hasRecipes, canTakeOver } }: { week: WeekData }) {
-  const { t } = useI18n();
-  const { open, takeOver } = usePlanner();
-  const isPast = days.at(-1)!.date < today;
-  if (!days.some(({ date }) => isPlannable(date, today))) return <Invitation title={t.week.tooFarTitle} text={t.week.tooFarText} />;
-  const isCurrent = !isPast && days[0]!.date <= today;
-  const plan = () => open({ date: isCurrent ? today : days[0]!.date, slot: "abendessen" });
-  if (isPast) return <Invitation title={t.week.emptyPastTitle} text={t.week.emptyPastText} />;
-  const again = canTakeOver && (
-    <Button variant="secondary" onClick={takeOver}>
-      <CopyPlus className="size-5 shrink-0" aria-hidden="true" />
-      {t.takeOver.title}
-    </Button>
-  );
-  if (!hasRecipes) {
-    return (
-      <Invitation title={t.week.noRecipesTitle} text={t.week.noRecipesText}>
-        <Link href="/rezepte/neu" className={buttonClass()}>
-          <CookingPot className="size-5" aria-hidden="true" />
-          {t.recipes.add}
-        </Link>
-        <Button variant="secondary" onClick={plan}>
-          {t.week.noRecipesOther}
-        </Button>
-        {again}
-      </Invitation>
-    );
-  }
-  return (
-    <Invitation title={isCurrent ? t.week.emptyTitle : t.week.emptyLaterTitle} text={canTakeOver ? t.week.emptyTextAgain : t.week.emptyText}>
-      <Button onClick={plan}>
-        <Plus className="size-5" aria-hidden="true" />
-        {t.week.emptyAction}
-      </Button>
-      {again}
-    </Invitation>
-  );
-}
-
-/** Without the plate of other empty screens: here, the one above already shows seven empty days. */
-function Invitation({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
-  return (
-    <div className="grid justify-items-center gap-2 py-3 text-center">
-      <h2 className="text-lg">{title}</h2>
-      <p className="max-w-sm text-balance text-muted">{text}</p>
-      {/* With very large text, one long word would make the whole week wider than the screen, so it breaks, and has no icon. */}
-      {children && (
-        <div className="mt-3 flex flex-wrap justify-center gap-3 *:hyphens-auto *:wrap-anywhere @max-[14rem]:[&_svg]:hidden">{children}</div>
-      )}
-    </div>
-  );
+/** Once the bands have their new height. */
+async function showAfterMoving(bands: HTMLElement | null, then: () => void) {
+  const moving = bands?.getAnimations({ subtree: true }).filter((animation) => animation instanceof CSSTransition) ?? [];
+  await Promise.allSettled(moving.map(({ finished }) => finished));
+  then();
 }

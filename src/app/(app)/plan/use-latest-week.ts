@@ -7,6 +7,7 @@ import { useComingBack } from "@/client/use-fresh-page";
 import { useLookAgain } from "@/client/use-look-again";
 import { useWhileVisible } from "@/client/use-while-visible";
 import { PERSON_HEADER } from "@/person-header";
+import { isShown } from "./in-view";
 import type { WeekData } from "./week-data";
 
 const NEWS_MS = 60_000;
@@ -57,8 +58,6 @@ async function readWeek(viewerId: string): Promise<string | "notTheirs" | null> 
   return response.ok ? response.text() : null;
 }
 
-const ADD_BUTTON = "h2 + button";
-
 /**
  * Changes the week so that what somebody looks at stays where it is on the screen. If a meal takes the focus with
  * it, its day gets it.
@@ -66,16 +65,19 @@ const ADD_BUTTON = "h2 + button";
 function inPlace(change: () => void) {
   const view = document.querySelector("[data-week]");
   if (!view) return change();
-  const covered = view.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
-  const places = [...view.querySelectorAll("h2, li, dl")]
+  // On a wide screen also by the bar at the top, which the padding makes room for.
+  const covered = Math.max(view.querySelector("header")?.getBoundingClientRect().bottom ?? 0, parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
+  const places = [...view.querySelectorAll("section, li, dl")]
+    .filter(isShown)
     .map((element) => ({ element, top: element.getBoundingClientRect().top }))
     .filter(({ top }) => top >= covered);
   const focused = view.contains(document.activeElement) ? document.activeElement : null;
   const day = focused?.closest("section") ?? view;
   change();
-  const kept = places.find(({ element }) => element.isConnected);
+  const kept = places.find(({ element }) => element.isConnected && isShown(element));
   if (kept) scrollBy({ top: kept.element.getBoundingClientRect().top - kept.top, behavior: "instant" });
-  if (!focused || focused.isConnected) return;
-  const heir = day.querySelector<HTMLElement>(ADD_BUTTON) ?? view.querySelector<HTMLElement>(ADD_BUTTON);
-  heir?.focus({ preventScroll: true });
+  // At midnight, the day itself closes.
+  if (!focused || (focused.isConnected && isShown(focused))) return;
+  const heirs = [day, view].flatMap((place) => [...place.querySelectorAll<HTMLElement>("[data-add], h2 button")]);
+  heirs.find(isShown)?.focus({ preventScroll: true });
 }

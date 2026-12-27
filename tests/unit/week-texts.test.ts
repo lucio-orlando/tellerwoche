@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import {
-  doubtsOfDay, doubtsText, eatersText, energyText, known, nutrientText, occasionsText, otherNutrientsText, portions, statusText, whenText,
+  besideMainText, doubtsOfDay, doubtsText, eatersText, energyText, known, mealForText, nutrientText, occasionsText, otherNutrientsText, portions, statusText, whenText,
 } from "@/app/(app)/plan/texts";
 import type { Meal, Person, PersonTotal } from "@/app/(app)/plan/week-data";
 import type { I18n } from "@/i18n/client";
@@ -14,21 +14,55 @@ const eatenBy = (eaters: Person[], guests = 0) =>
   ({ type: "recipe", guests, eaters: eaters.map(({ id }) => ({ personId: id, share: 1, grams: null })) }) as Meal;
 
 test.each([
-  ["everybody", [anna, beat, mia], [anna, beat, mia], 0, "Alle"],
+  ["everybody", [anna, beat, mia], [anna, beat, mia], 0, "alle"],
   ["a few by name", [anna, beat], [anna, beat, mia], 0, "Anna und Beat"],
-  ["one missing in a large household", [anna, beat, mia, luca], [anna, beat, mia, luca, lea], 0, "Ohne Lea"],
+  ["one missing in a large household", [anna, beat, mia, luca], [anna, beat, mia, luca, lea], 0, "ohne Lea"],
   ["the only one there is", [anna], [anna], 0, ""],
+  ["everybody with guests", [anna, beat, mia], [anna, beat, mia], 2, "alle und 2 Gäste"],
+  ["one missing, but with guests", [anna, beat, mia, luca], [anna, beat, mia, luca, lea], 1, "ohne Lea · 1 Gast"],
   ["the only one, with guests", [anna], [anna], 2, "2 Gäste"],
   ["only guests", [], [anna, beat], 1, "1 Gast"],
-  ["nobody", [], [anna, beat], 0, "Zum Vorkochen"],
+  ["nobody", [], [anna, beat], 0, "zum Vorkochen"],
 ])("who eats: %s", (_case, eaters, people, guests, text) => {
   expect(eatersText(eatenBy(eaters, guests), people, de)).toBe(text);
+});
+
+test("the main dish says in one sentence when it is and for whom", () => {
+  const read = (eaters: Person[], people: Person[], guests = 0, { locale, t }: I18n = de) =>
+    mealForText({ ...eatenBy(eaters, guests), slot: "abendessen" }, people, { locale, t });
+  const five = [anna, beat, mia, luca, lea];
+  expect(read([anna, beat, mia], [anna, beat, mia])).toBe("Abendessen für alle");
+  expect(read([anna, beat, mia], [anna, beat, mia], 2)).toBe("Abendessen für alle und 2 Gäste");
+  expect(read([anna, beat], [anna, beat, mia])).toBe("Abendessen für Anna und Beat");
+  expect(read([anna, beat, mia, luca], five)).toBe("Abendessen ohne Lea");
+  expect(read([anna], [anna])).toBe("Abendessen");
+  expect(read([], [anna, beat])).toBe("Abendessen zum Vorkochen");
+  expect(read([anna, beat, mia], [anna, beat, mia], 0, en)).toBe("Dinner for everyone");
+});
+
+test("a closed day names the one other meal, or says how many more there are", () => {
+  const people = [anna, beat, mia];
+  const meal = (title: string, slot: Meal["slot"], more: Partial<Meal> = {}) =>
+    ({ ...eatenBy(people), title, slot, status: "planned", ...more }) as Meal;
+  const dinner = meal("Rösti", "abendessen");
+  const oats = meal("Birchermüesli", "fruehstueck");
+  const read = (main: Meal, ...others: Meal[]) => besideMainText(main, [...others, main], people, de);
+  expect(read(dinner)).toBe("alle");
+  expect(read(oats)).toBe("morgens, alle");
+  expect(read(dinner, oats)).toBe("morgens Birchermüesli");
+  expect(read(dinner, oats, meal("Salat", "mittagessen"))).toBe("und 2 weitere Mahlzeiten");
+  const leftover = meal("Dal", "mittagessen", { type: "leftover", source: { date: "2026-12-24" } } as Partial<Meal>);
+  expect(read(dinner, leftover)).toBe("mittags Rest vom Donnerstag");
+  expect(read(leftover)).toBe("mittags, Rest vom Donnerstag, alle");
+  // What was skipped is no meal any more.
+  expect(read(dinner, { ...oats, status: "skipped" })).toBe("alle");
+  expect(read({ ...dinner, status: "skipped" })).toBe("Ausgefallen");
 });
 
 test("whoever has left is named, and not part of everybody", () => {
   const gone = person("Tim", true);
   expect(eatersText(eatenBy([anna, gone]), [anna, gone], de)).toBe("Anna und Tim (nicht mehr im Haushalt)");
-  expect(eatersText(eatenBy([anna, beat]), [anna, beat, gone], de)).toBe("Alle");
+  expect(eatersText(eatenBy([anna, beat]), [anna, beat, gone], de)).toBe("alle");
 });
 
 test("portions read the way people say them", () => {

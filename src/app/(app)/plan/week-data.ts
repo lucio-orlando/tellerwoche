@@ -29,7 +29,4 @@ export type WeekData = {
   canTakeOver: boolean;
 };
 
-/** A day on which everything was skipped is an empty one. */
-export const isPlanned = ({ meals }: Pick<Day, "meals">) => meals.some(({ status }) => status !== "skipped");
-
 export const dayName = (day: string, { locale }: Pick<I18n, "locale">) => formatDate(dateOf(day), locale, { weekday: "long" });
