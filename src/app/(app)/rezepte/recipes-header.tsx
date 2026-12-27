@@ -23,7 +23,7 @@ export function RecipesHeader({ search, isAtHome, isAddingQuiet, i18n: { t } }: 
     <header className="@container mb-4.5 wide:mb-6">
       <div className="grid gap-x-7 gap-y-3 wide:flex wide:items-center">
         <div className="flex items-start gap-2">
-          {/* Beside both buttons, which take 44 px each and do not grow with large text either. */}
+          {/* The buttons and their gaps take 104 px and do not grow with large text. In every language the title is up to 3.5 times as wide as its letters are large, so 4 leaves some room. */}
           <h1 className="min-w-0 grow text-xl @max-[20rem]:text-[min(var(--text-xl),calc((100cqi-104px)/4))]">{t.recipes.title}</h1>
           <Link
             href="/rezepte/neu"
