@@ -29,10 +29,10 @@ const MAX_WITH_GAPS = 5;
  */
 export function DayFilter({ days, tags: { today, withDate }, chosen, onChoose }: DayFilterProps) {
   const { t, locale } = useI18n();
-  const isTight = days.length > MAX_WITH_GAPS;
+  const width = days.length > MAX_WITH_GAPS ? AS_WIDE_AS_FITS : FULL_WIDTH;
   return (
     <div className="flex items-center gap-3">
-      <div role="group" aria-label={t.shopping.onlyOneDay} className={`isolate flex flex-wrap ${isTight ? "grow gap-[clamp(0.1875rem,(100cqw-19.25rem)/6,0.375rem)]" : "gap-1.5"}`}>
+      <div role="group" aria-label={t.shopping.onlyOneDay} className={`isolate flex flex-wrap ${width.group}`}>
         {days.map((date) => {
           const isChosen = date === chosen;
           const isColoured = isChosen || chosen === null;
@@ -44,7 +44,7 @@ export function DayFilter({ days, tags: { today, withDate }, chosen, onChoose }:
               aria-pressed={isChosen}
               onClick={(event) => onChoose(isChosen ? null : date, event.currentTarget)}
               {...(isColoured && dayProps(date, today))}
-              className={`${BUTTON} ${isTight ? "min-w-11 max-w-12 grow basis-11" : "w-12"} ${isColoured ? "bg-day text-on-day" : "bg-quiet text-ink hover:bg-line"} ${withDate ? "min-h-13 whitespace-nowrap wide:min-h-11 wide:w-auto wide:max-w-none wide:grow-0 wide:basis-auto wide:px-2.5" : "min-h-11"}`}
+              className={`${BUTTON} ${width.button} ${withDate ? WITH_DATE : "min-h-11"} ${isColoured ? "bg-day text-on-day" : "bg-quiet text-ink hover:bg-line"}`}
             >
               <span aria-hidden="true" suppressHydrationWarning className={withDate ? "grid leading-5 wide:block" : ""}>
                 <span>{formatShortDay(dateOf(date), locale)}</span>
@@ -63,6 +63,15 @@ export function DayFilter({ days, tags: { today, withDate }, chosen, onChoose }:
     </div>
   );
 }
+
+const FULL_WIDTH = { group: "gap-1.5", button: "w-12" };
+/** From 44 to 48 px, and the rest of the width goes between them. */
+const AS_WIDE_AS_FITS = {
+  group: "grow gap-[clamp(0.1875rem,(100cqw-19.25rem)/6,0.375rem)]",
+  button: "min-w-11 max-w-12 grow basis-11",
+};
+/** The date below the day, and beside it on wide screens. */
+const WITH_DATE = "min-h-13 whitespace-nowrap wide:min-h-11 wide:w-auto wide:max-w-none wide:grow-0 wide:basis-auto wide:px-2.5";
 
 /** The ring of the chosen one lies above its neighbours. Forced colours need their own for it, and an edge around each. */
 const BUTTON =
