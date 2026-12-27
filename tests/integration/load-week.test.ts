@@ -38,11 +38,11 @@ const load = (day: string) => loadWeek(home, day, TODAY, de);
 
 test.each([
   ["2026-12-21", "Letzte Woche", "21.–27. Dezember"],
-  ["2027-01-01", "Diese Woche", "28. Dezember – 3. Januar"],
+  ["2027-01-01", "Diese Woche", "28.\u00a0Dezember – 3.\u00a0Januar"],
   ["2027-01-04", "Nächste Woche", "4.–10. Januar"],
   ["2027-01-11", "Woche 2", "11.–17. Januar"],
-  ["2026-01-01", "Woche 1", "29. Dezember – 4. Januar"],
-  ["2021-01-03", "Woche 53", "28. Dezember – 3. Januar"],
+  ["2026-01-01", "Woche 1", "29.\u00a0Dezember – 4.\u00a0Januar"],
+  ["2021-01-03", "Woche 53", "28.\u00a0Dezember – 3.\u00a0Januar"],
 ])("the week of %s has a name", async (day, title, range) => {
   expect(await load(day)).toMatchObject({ title, range });
 });
@@ -53,7 +53,7 @@ test("a day has whole numbers, for those who eat, with everything that is doubtf
   await saveMeal(home, { type: "note", date: TODAY, slot: "snack", text: "Znüni", eaters: [anna] });
   const { people, days } = await load(TODAY);
   expect(people.map(({ id }) => id)).toEqual([anna, beat]);
-  expect(days[2]).toMatchObject({ date: TODAY, name: "Mittwoch", long: "30. Dezember", number: "30" });
+  expect(days[2]).toMatchObject({ date: TODAY, name: "Mittwoch", long: "30.\u00a0Dezember", number: "30" });
   expect(days[2]!.totals).toEqual([
     { personId: anna, total: { macros: { kcal: 544, protein: 11, fat: 2, carbs: 121 }, missing: 0 }, uncounted: 1, uncertain: 1 },
   ]);

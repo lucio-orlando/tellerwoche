@@ -124,9 +124,9 @@ test("only German keeps the capital letter of a meal", () => {
 test("a day outside the week in view comes with its date", () => {
   const when = { date: "2027-01-05", slot: "abendessen" as const };
   expect(whenText(when, de, "2027-01-04")).toBe("Dienstag, Abendessen");
-  expect(whenText(when, de, "2026-12-28")).toBe("Dienstag, 5. Januar, Abendessen");
-  expect(whenText(when, en, "2026-12-28")).toBe("Tuesday 5 January, dinner");
-  expect(occasionsText([when, { ...when, date: "2026-12-30" }], de, "2026-12-28")).toBe("Dienstag, 5. Januar, Abendessen und Mittwoch, Abendessen");
+  expect(whenText(when, de, "2026-12-28")).toBe("Dienstag, 5.\u00a0Januar, Abendessen");
+  expect(whenText(when, en, "2026-12-28")).toBe("Tuesday 5\u00a0January, dinner");
+  expect(occasionsText([when, { ...when, date: "2026-12-30" }], de, "2026-12-28")).toBe("Dienstag, 5.\u00a0Januar, Abendessen und Mittwoch, Abendessen");
 });
 
 test("everything that makes a number doubtful is said in one line", () => {

@@ -97,13 +97,13 @@ test("whoever has left is named so, and a cooked meal says that it is cooked", a
   await db.update(person).set({ removedAt: new Date() }).where(eq(person.id, beat));
   const { meal } = (await loadMealToCook(home, id, de))!;
   expect(meal.eaters.map(({ name }) => name)).toEqual(["Anna", "Beat (nicht mehr im Haushalt)"]);
-  expect(meal).toMatchObject({ status: "cooked", otherDay: "Dienstag, 29. Dezember" });
+  expect(meal).toMatchObject({ status: "cooked", otherDay: "Dienstag, 29.\u00a0Dezember" });
 });
 
 test("a meal of another week has its date, as the name of the day would mislead", async () => {
   const id = await plan(home, { date: "2027-01-06", recipeId, eaters: [anna] });
   const { meal } = (await loadMealToCook(home, id, de))!;
-  expect(meal).toMatchObject({ when: "Mittwoch, 6. Januar, Abendessen", otherDay: "Mittwoch, 6. Januar" });
+  expect(meal).toMatchObject({ when: "Mittwoch, 6.\u00a0Januar, Abendessen", otherDay: "Mittwoch, 6.\u00a0Januar" });
 });
 
 test("after midnight, the dinner of yesterday is still the one of today", async () => {
@@ -113,10 +113,10 @@ test("after midnight, the dinner of yesterday is still the one of today", async 
     return (await loadMealToCook(home, id, de))!.meal.otherDay;
   };
   expect(await otherDayAt("2026-12-31T03:59:00+01:00")).toBeNull();
-  expect(await otherDayAt("2026-12-31T04:00:00+01:00")).toBe("Mittwoch, 30. Dezember");
+  expect(await otherDayAt("2026-12-31T04:00:00+01:00")).toBe("Mittwoch, 30.\u00a0Dezember");
   // The day before that one, and the next day, are other days all night.
-  expect(await otherDayAt("2027-01-01T01:00:00+01:00")).toBe("Mittwoch, 30. Dezember");
-  expect(await otherDayAt("2026-12-29T23:00:00+01:00")).toBe("Mittwoch, 30. Dezember");
+  expect(await otherDayAt("2027-01-01T01:00:00+01:00")).toBe("Mittwoch, 30.\u00a0Dezember");
+  expect(await otherDayAt("2026-12-29T23:00:00+01:00")).toBe("Mittwoch, 30.\u00a0Dezember");
 });
 
 test("nothing tells more about a person than their portion", async () => {
