@@ -3,6 +3,7 @@ import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Transaction } from "@/db/client";
 import { loginChallenge, user } from "@/db/schema/auth";
+import { isOnServer } from "@/env";
 import { mail } from "@/db/schema/mail";
 import type { Client } from "./client";
 import { codeInput, emailInput, typedPasswordInput } from "./credentials";
@@ -82,7 +83,9 @@ export async function login(
   const tokens = await db.transaction(async (tx) => {
     await lockUnchanged(tx, found);
     const created = await createSession(tx, found.id, client);
-    await recordEvent(tx, "login", who);
+    // On a server, there is a phone from the first day on. Without one, an administrator has just removed it, and
+    // proofs count again that somebody may have collected before.
+    await recordEvent(tx, "login", { ...who, isKnownDevice: who.isKnownDevice && !isOnServer() });
     return created;
   });
   await release();

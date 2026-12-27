@@ -22,7 +22,7 @@ const proofsIn = (cookie = "") => cookie.split(".", MAX_PROOFS).filter((proof) =
 /**
  * A key per login. Two-factor login is part of it: whoever knew only the password could otherwise collect any
  * number of proofs before it was turned on, each of them with codes of its own to guess. When it is turned off, those
- * from before count again, which helps nobody: then there are no codes.
+ * from before count again, but only towards the limits: `login` still tells the owner of the sign-in.
  */
 const keysOf = ({ id, passwordHash, totpEnabledAt }: Login) =>
   keysFor("known-device").map((key) =>
