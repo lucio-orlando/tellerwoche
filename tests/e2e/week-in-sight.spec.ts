@@ -24,6 +24,7 @@ const NAMES: Partial<Record<RecipeName, string>> = {
 };
 
 let app: Awaited<ReturnType<typeof startWeek>>;
+let recipes: Record<RecipeName, string>;
 test.beforeAll(async () => {
   app = await startWeek({});
 });
@@ -32,7 +33,7 @@ test.afterAll(() => app?.stop());
 test.beforeEach(async ({ page }) => {
   const { ctx, anna, beat, mia } = await createKitchen();
   await db`update person set goal_kcal = 2000, goal_protein = 100, goals_visible = true`;
-  const recipes = await cookbook(ctx);
+  recipes = await cookbook(ctx);
   for (const [recipe, title] of Object.entries(NAMES)) await db`update recipe set title = ${title} where id = ${recipes[recipe as RecipeName]}`;
   const cook = (day: number, recipe: RecipeName, { slot = "abendessen", eaters = [anna, beat, mia], guests = 0, servings }: { slot?: Slot; eaters?: string[]; guests?: number; servings?: number } = {}) =>
     saveMeal(ctx, { type: "recipe", date: on(day), slot, recipeId: recipes[recipe], eaters, guests, servingsToCook: servings ?? eaters.length + guests });
@@ -123,3 +124,20 @@ for (const { enough, ...view } of [
     expect(await goThrough(page, enough)).toEqual({ Tab: 14, "Shift+Tab": 14 });
   });
 }
+
+test("a day for which nobody has planned the recipe leaves the open one alone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // The first evening without a dinner.
+  await db`delete from planned_meal where date = ${on(16)}`;
+  await page.goto(`/?planen=${recipes.magronen}`);
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toHaveAccessibleName(/Älplermagronen/);
+  await sheet.getByRole("button", { name: t.actions.close }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(toggleOf(page, on(14))).toHaveAttribute("aria-expanded", "true");
+  const navigation = page.getByRole("navigation", { name: t.navigation.label });
+  await navigation.getByRole("link", { name: t.navigation.shopping }).click();
+  await expect(page).toHaveURL(/einkauf/);
+  await navigation.getByRole("link", { name: t.navigation.week }).click();
+  await expect(toggleOf(page, on(14))).toHaveAttribute("aria-expanded", "true");
+});

@@ -68,8 +68,9 @@ export function PlannerProvider({ week: read, asked, children }: PlannerProvider
     setTarget(next);
   };
   useAskedRecipe(asked, week, (recipe) => {
-    // Closing the sheet brings the week back to where it was, and the focus as well.
-    flushSync(() => openDay(recipe.date));
+    // Closing the sheet brings the week back to where it was, and the focus as well. An empty day has nothing to open until
+    // the recipe is planned, and nobody has to do that.
+    if (week.days.some(({ date, meals }) => date === recipe.date && meals.length > 0)) flushSync(() => openDay(recipe.date));
     const day = addButtonOf(recipe.date);
     day?.scrollIntoView({ block: "center" });
     day?.focus({ preventScroll: true });
