@@ -80,7 +80,7 @@ export function CookLink({ meal }: { meal: Meal }) {
     <Link
       href={cookingOf(meal)}
       aria-label={fill(t.cooking.of, { title: meal.title })}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-tag font-bold underline-offset-4 hover:underline max-week:@min-[16rem]:min-w-11 max-week:@min-[16rem]:shrink-0 max-week:@min-[16rem]:flex-col max-week:@min-[16rem]:justify-center max-week:@min-[16rem]:gap-0 max-week:@min-[16rem]:text-tag"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-tag font-bold underline-offset-4 hover:underline max-week:@min-[18rem]:min-w-11 max-week:@min-[18rem]:shrink-0 max-week:@min-[18rem]:flex-col max-week:@min-[18rem]:justify-center max-week:@min-[18rem]:gap-0 max-week:@min-[18rem]:text-tag"
     >
       <CookingPot className="size-5.5 shrink-0" aria-hidden="true" />
       {t.cooking.title}
@@ -94,13 +94,13 @@ const Fact = ({ before, fact }: { before: string; fact: string }) => <>{before}<
 /** As large as the longest usual word fits on the narrowest phone. */
 const MAIN_TITLE = "text-[min(var(--text-dish),11.5cqi)] leading-[0.98] font-extrabold tracking-[-0.022em] text-balance";
 const TODAYS_TITLE = "week:mt-1.5 week:text-[min(var(--text-xl),10.5cqi)]";
-const OTHER_TITLE = "font-bold max-week:leading-tight max-week:text-balance max-week:@min-[16rem]:[hyphenate-limit-chars:14_5_5]";
+const OTHER_TITLE = "font-bold max-week:leading-tight max-week:text-balance max-week:@min-[18rem]:[hyphenate-limit-chars:14_5_5]";
 /** Except for the main dish of today. */
 const COLUMN_TITLE = "week:text-row week:leading-[1.1] week:tracking-[-0.01em]";
 
 /** A meal and the way to cook it, which stays close to it however wide the band is. */
 const BESIDE_EACH_OTHER =
-  "*:min-w-0 max-week:@min-[16rem]:flex max-week:@min-[16rem]:items-center max-week:@min-[16rem]:gap-1 max-week:@min-[16rem]:*:w-auto max-week:@min-[30rem]:gap-5";
+  "*:min-w-0 max-week:@min-[18rem]:flex max-week:@min-[18rem]:items-center max-week:@min-[18rem]:gap-1 max-week:@min-[18rem]:*:w-auto max-week:@min-[30rem]:gap-5";
 
 /** The way to its steps, for a main dish. */
 export function CookButton({ meal }: { meal: Meal }) {

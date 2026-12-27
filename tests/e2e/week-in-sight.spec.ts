@@ -141,3 +141,23 @@ test("a day for which nobody has planned the recipe leaves the open one alone", 
   await navigation.getByRole("link", { name: t.navigation.week }).click();
   await expect(toggleOf(page, on(14))).toHaveAttribute("aria-expanded", "true");
 });
+
+for (const view of [
+  { name: "a page of 260 pixels", width: 260, height: 600, text: 100 },
+  { name: "a page of 288 pixels", width: 288, height: 600, text: 100 },
+  { name: "a phone with text at 150 %", width: 390, height: 844, text: 150 },
+]) {
+  test(`the name of a dish does not tear beside the way to cook it on ${view.name}`, async ({ page }) => {
+    await db`update recipe set title = 'Gemüselasagne' where id = ${recipes.muesli}`;
+    await lookThrough(page, view);
+    await page.goto("/");
+    const name = dayOf(page, on(14)).getByText("Gemüselasagne", { exact: true });
+    await expect(name).toBeVisible();
+    const lines = await name.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return new Set([...range.getClientRects()].map(({ top }) => top)).size;
+    });
+    expect(lines).toBe(1);
+  });
+}
