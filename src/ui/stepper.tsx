@@ -38,7 +38,7 @@ export function Stepper({ less, more, onLess, onMore, value, isQuiet }: StepperP
     <div className="flex shrink-0 items-center overflow-hidden rounded-field border-2 border-outline">
       <StepButton label={less} icon={Minus} onStep={onLess} />
       {value === undefined ? (
-        <span className="h-6 w-0.5 bg-line" />
+        <span className="h-6 w-0.5 bg-outline" />
       ) : (
         <span aria-live={isQuiet ? undefined : "polite"} className="min-w-9 text-center font-semibold tabular-nums">
           {value}

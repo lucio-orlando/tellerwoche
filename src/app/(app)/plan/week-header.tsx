@@ -44,7 +44,7 @@ export function WeekHeader({ week: { monday, today, title, range, shortRange, da
           <TakeOverButton />
         </div>
       )}
-      <nav aria-label={t.week.change} className="flex min-w-0 shrink-0 divide-x-2 divide-line overflow-hidden rounded-field border-2 border-line bg-ground text-ink @max-[11rem]:shrink">
+      <nav aria-label={t.week.change} className="flex min-w-0 shrink-0 divide-x-2 divide-outline overflow-hidden rounded-field border-2 border-outline bg-ground text-ink @max-[11rem]:shrink">
         <Step to={`/?woche=${addDays(monday, -7)}`} label={t.week.back} icon={ChevronLeft} />
         <Link
           href="/"

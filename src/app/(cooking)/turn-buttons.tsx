@@ -37,7 +37,7 @@ export function TurnButtons({ onBack, next, onIngredients }: TurnButtonsProps) {
   return (
     <nav
       aria-label={t.cooking.title}
-      className="@container bottom-0 z-1 flex border-t-2 border-line bg-ground screen-high:sticky landscape:contents"
+      className="@container bottom-0 z-1 flex border-t-2 border-outline bg-ground screen-high:sticky landscape:contents"
     >
       {onBack ? (
         <Edge className="landscape:col-start-1 landscape:border-r-2 landscape:pl-[env(safe-area-inset-left)]">
@@ -47,7 +47,7 @@ export function TurnButtons({ onBack, next, onIngredients }: TurnButtonsProps) {
         <div className="landscape:col-start-1 landscape:w-[env(safe-area-inset-left)]" />
       )}
       {onIngredients && (
-        <div className="flex min-w-0 grow basis-0 border-x-2 border-line landscape:hidden">
+        <div className="flex min-w-0 grow basis-0 border-x-2 border-outline landscape:hidden">
           <TurnButton icon={Carrot} label={t.recipe.ingredients} onPress={onIngredients} />
         </div>
       )}
@@ -62,7 +62,7 @@ export function TurnButtons({ onBack, next, onIngredients }: TurnButtonsProps) {
 function Edge({ className, children }: { className: string; children: ReactNode }) {
   return (
     <div
-      className={`flex min-w-0 grow basis-0 landscape:sticky landscape:top-0 landscape:row-span-2 landscape:row-start-1 landscape:h-dvh landscape:border-line ${className}`}
+      className={`flex min-w-0 grow basis-0 landscape:sticky landscape:top-0 landscape:row-span-2 landscape:row-start-1 landscape:h-dvh landscape:border-outline ${className}`}
     >
       {children}
     </div>
