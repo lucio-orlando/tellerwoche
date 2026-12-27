@@ -581,6 +581,9 @@ export const deCH = {
     lostPhoneTitle: "Zwei-Faktor-Anmeldung ausschalten?",
     lostPhoneWarning:
       "{name} wird überall abgemeldet und braucht danach nur noch das Passwort. Frag am besten persönlich nach, ob die Bitte wirklich von {name} kommt.",
+    /** There, the second step is not optional. */
+    lostPhoneWarningOnServer:
+      "{name} wird überall abgemeldet und verbindet beim nächsten Anmelden ein neues Handy. Bis dahin reicht das Passwort. Frag am besten persönlich nach, ob die Bitte wirklich von {name} kommt.",
     role: "Admin-Rechte",
     isMember: "{name} plant und kauft mit, verwaltet aber keine Personen.",
     isAdmin: "{name} verwaltet Personen und Einladungen und sieht die Aktivität im Haushalt.",
@@ -623,6 +626,13 @@ export const deCH = {
     links: "Offene Einladungen und Links für neue Passwörter, die du erstellt hast, funktionieren danach nicht mehr.",
     submit: "Passwort ändern",
   },
+  /** On a server, for a login that has no second step yet. `apps` says which ones can do it. */
+  secondStep: {
+    title: "Noch ein Schritt",
+    text: "Diese App ist übers Internet erreichbar. Deshalb gehört zu jedem Login auch ein Handy.",
+    apps: "Auf dem iPhone geht das mit der App «Passwörter», auf Android zum Beispiel mit «Google Authenticator».",
+    goOn: "Weiter zur App",
+  },
   twoFactor: {
     title: "Zwei-Faktor-Anmeldung",
     on: "Eingeschaltet",
@@ -650,6 +660,10 @@ export const deCH = {
     renew: "Neue Codes erstellen",
     renewTitle: "Neue Codes erstellen?",
     renewText: "Die bisherigen Wiederherstellungscodes funktionieren danach nicht mehr.",
+    newPhone: "Neues Handy",
+    newPhoneText: "Verbinde die Authenticator-App auf dem neuen Handy. Bis du ihren ersten Code eingibst, gilt die bisherige weiter.",
+    newPhoneStart: "Neues Handy verbinden",
+    newPhoneConfirm: "Auf dieses Handy wechseln",
     turnOff: "Ausschalten",
     turnOffText: "Danach reicht dein Passwort zum Anmelden.",
     turnOffTitle: "Zwei-Faktor-Anmeldung ausschalten?",

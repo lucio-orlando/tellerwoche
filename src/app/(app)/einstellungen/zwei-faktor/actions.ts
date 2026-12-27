@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { answerForPage } from "@/forms/answer-for-page";
+import { answerForLogin, answerForPage } from "@/forms/answer-for-page";
 import { type FormState, text } from "@/forms/form-state";
 import { cookieName, deviceCookie, laterCookie } from "@/server/cookies";
 import {
@@ -19,12 +19,12 @@ export type SetupState = FormState & { uri?: string; secret?: string };
 export type CodesState = FormState & { recoveryCodes?: string[] };
 
 export async function startTwoFactorAction(_previous: SetupState, form: FormData): Promise<SetupState> {
-  return answerForPage<SetupState>(form, startTwoFactor);
+  return answerForLogin<SetupState>(form, startTwoFactor);
 }
 
-/** The cookie also makes Next.js send the page again. two-factor.tsx keeps the codes on it. */
+/** The cookie also makes Next.js send the page again. two-factor.tsx and second-step.tsx keep the codes on it. */
 export async function confirmTwoFactorAction(_previous: CodesState, form: FormData): Promise<CodesState> {
-  return answerForPage<CodesState>(form, async (ctx) => {
+  return answerForLogin<CodesState>(form, async (ctx) => {
     const jar = await cookies();
     const devices = jar.get(cookieName("known_device"))?.value;
     const { recoveryCodes, device } = await confirmTwoFactor(ctx, { code: text(form, "code") }, devices);

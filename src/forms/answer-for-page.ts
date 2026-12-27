@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { type MemberCtx, memberOfPage } from "@/server/ctx";
+import { entrance, loginOfPage, type MemberCtx, memberOfPage } from "@/server/ctx";
 import { answer, type FormState, text } from "./form-state";
 
 /**
@@ -12,8 +12,20 @@ export async function answerForPage<S extends FormState>(
   work: (ctx: MemberCtx) => Promise<S>,
   values?: FormState["values"],
 ): Promise<S | FormState> {
-  const ctx = await memberOfPage(text(form, "person"));
-  if (ctx === "signedOut") redirect("/login");
+  return answerFor(await memberOfPage(text(form, "person")), work, values);
+}
+
+/** Like `answerForPage`, for what sets up the second step and so has to work without it. */
+export async function answerForLogin<S extends FormState>(form: FormData, work: (ctx: MemberCtx) => Promise<S>): Promise<S | FormState> {
+  return answerFor(await loginOfPage(text(form, "person")), work);
+}
+
+async function answerFor<S extends FormState>(
+  ctx: Awaited<ReturnType<typeof memberOfPage>>,
+  work: (ctx: MemberCtx) => Promise<S>,
+  values?: FormState["values"],
+): Promise<S | FormState> {
+  if (ctx === "signedOut") redirect(await entrance());
   if (ctx === "otherPerson") return { error: ctx, values };
   return answer(() => work(ctx), values);
 }

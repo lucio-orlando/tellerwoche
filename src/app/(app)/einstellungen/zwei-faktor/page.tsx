@@ -1,3 +1,4 @@
+import { isOnServer } from "@/env";
 import { PageOf } from "@/forms/page-of";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
@@ -14,7 +15,7 @@ export default async function TwoFactorPage() {
   return (
     <PageOf person={ctx.personId}>
       <SettingsHeader title={t.twoFactor.title} text={isOn ? t.twoFactor.on : undefined} />
-      <TwoFactor isOn={isOn} recoveryCodesLeft={recoveryCodesLeft} />
+      <TwoFactor isOn={isOn} recoveryCodesLeft={recoveryCodesLeft} canTurnOff={!isOnServer()} />
     </PageOf>
   );
 }

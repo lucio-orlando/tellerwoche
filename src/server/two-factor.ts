@@ -1,10 +1,11 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import { db, type Transaction } from "@/db/client";
 import { user } from "@/db/schema/auth";
+import { isOnServer } from "@/env";
 import { whenConfirmed } from "./confirmation";
 import { codeInput } from "./credentials";
 import type { MemberCtx } from "./ctx";
-import { InvalidCodeError } from "./errors";
+import { ForbiddenError, InvalidCodeError } from "./errors";
 import { keysFor } from "./keys";
 import { rememberDevice } from "./known-devices";
 import type { LockedUser } from "./locks";
@@ -102,8 +103,12 @@ export async function confirmTwoFactor(
   return { recoveryCodes: codes, device };
 }
 
-/** Turns two-factor login off. The confirmation it needs includes a code. Returns the cookie for this browser as well. */
+/**
+ * Turns two-factor login off. A server asks for it, so there this is refused. The confirmation it needs includes a code.
+ * Returns the cookie for this browser as well.
+ */
 export async function disableTwoFactor(ctx: MemberCtx, devices?: string): Promise<string> {
+  if (isOnServer()) throw new ForbiddenError();
   return whenConfirmed(ctx, async (tx, locked) => {
     await tx.update(user).set(TWO_FACTOR_OFF).where(eq(user.id, ctx.userId));
     await endSessions(tx, ctx.userId, ctx.sessionId);

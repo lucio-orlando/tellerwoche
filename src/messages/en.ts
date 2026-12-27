@@ -538,6 +538,8 @@ export const en: Messages = {
     lostPhoneTitle: "Turn off two-factor sign-in?",
     lostPhoneWarning:
       "{name} will be signed out everywhere and then only needs the password. It’s best to ask in person whether the request really comes from {name}.",
+    lostPhoneWarningOnServer:
+      "{name} will be signed out everywhere and connects a new phone at the next sign-in. Until then, the password is enough. It’s best to ask in person whether the request really comes from {name}.",
     role: "Admin rights",
     isMember: "{name} plans and shops, but doesn’t manage people.",
     isAdmin: "{name} manages people and invitations, and can see the activity in the household.",
@@ -580,6 +582,12 @@ export const en: Messages = {
     links: "Open invitations and password links that you created will stop working.",
     submit: "Change password",
   },
+  secondStep: {
+    title: "One more step",
+    text: "This app can be reached over the internet. That’s why every account needs a phone as well.",
+    apps: "On an iPhone, the Passwords app can do this. On Android, Google Authenticator is one that can.",
+    goOn: "Go to the app",
+  },
   twoFactor: {
     title: "Two-factor sign-in",
     on: "On",
@@ -604,6 +612,10 @@ export const en: Messages = {
     renew: "Create new codes",
     renewTitle: "Create new codes?",
     renewText: "Your current recovery codes will stop working.",
+    newPhone: "New phone",
+    newPhoneText: "Connect the authenticator app on the new phone. Until you enter its first code, the previous one stays valid.",
+    newPhoneStart: "Connect a new phone",
+    newPhoneConfirm: "Switch to this phone",
     turnOff: "Turn off",
     turnOffText: "Your password alone will then be enough to sign in.",
     turnOffTitle: "Turn off two-factor sign-in?",

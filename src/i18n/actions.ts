@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { clientOf } from "@/server/client";
 import { cookieName, localeCookie, sessionCookies } from "@/server/cookies";
-import { currentMember } from "@/server/ctx";
+import { currentLogin } from "@/server/ctx";
 import { describeError } from "@/server/errors";
 import { saveLocale } from "@/server/profile";
 import { refreshSession } from "@/server/session";
@@ -20,8 +20,8 @@ export async function setLocaleAction(form: FormData): Promise<void> {
   (await cookies()).set(localeCookie(locale));
   try {
     await renewExpiredSession();
-    const member = await currentMember();
-    if (member) await saveLocale(member, locale);
+    const login = await currentLogin();
+    if (login) await saveLocale(login.ctx, locale);
   } catch (error) {
     console.error("The language was only saved in the browser:", describeError(error));
   }

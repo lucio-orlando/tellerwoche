@@ -4,7 +4,7 @@ import type { I18n } from "@/i18n/client";
 import { chooseLocale } from "@/i18n/locale";
 import { messages } from "@/messages";
 import { cookieName } from "./cookies";
-import { currentMember } from "./ctx";
+import { currentLogin } from "./ctx";
 import { describeError } from "./errors";
 
 /**
@@ -21,7 +21,7 @@ export const getI18n = cache(async (): Promise<I18n> => {
 /** Never fails, as the page that reports a broken database needs a language too. */
 async function storedLocale() {
   try {
-    return (await currentMember())?.locale;
+    return (await currentLogin())?.ctx.locale;
   } catch (error) {
     console.error("The stored language could not be read:", describeError(error));
     return undefined;

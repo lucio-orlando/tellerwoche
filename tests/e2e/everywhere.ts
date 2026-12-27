@@ -23,6 +23,8 @@ export async function everywhere(browser: Browser, visit: (visit: Visit) => Prom
         const isMobile = size === "phone";
         const context = await browser.newContext({
           baseURL: appUrl,
+          // Only a test itself serves https, with a certificate that nobody knows.
+          ignoreHTTPSErrors: appUrl.startsWith("https:"),
           locale: BROWSER_LANGUAGES[locale],
           viewport,
           colorScheme,

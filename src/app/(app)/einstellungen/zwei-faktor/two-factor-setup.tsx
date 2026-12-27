@@ -1,6 +1,7 @@
 "use client";
 
 import { Smartphone } from "lucide-react";
+import type { ReactNode } from "react";
 import { AnswerButton } from "@/forms/action-button";
 import { FormBody, PAGE_FORM } from "@/forms/action-form";
 import { useAction } from "@/forms/use-action";
@@ -17,33 +18,47 @@ import { handingOver } from "./handing-over";
 
 type OnCodes = { onCodes: (codes: string[]) => void };
 
-/** From the explanation to the authenticator app and a first code. */
-export function TwoFactorSetup({ onCodes }: OnCodes) {
+/** From the explanation to the authenticator app and a first code. `hint` is for whoever has no such app yet. */
+export function TwoFactorSetup({ onCodes, hint }: OnCodes & { hint?: string }) {
   const { t } = useI18n();
-  const [state, start, pending, isLate] = useAction(startTwoFactorAction, {}, { isOnce: true });
-  if (state.uri && state.secret) return <ConnectApp uri={state.uri} secret={state.secret} onCodes={onCodes} />;
   return (
-    <div>
-      <p className="mb-5">{t.twoFactor.text}</p>
-      <AnswerButton
-        state={state}
-        pending={pending}
-        isLate={isLate}
-        onPress={() => start()}
-        label={t.twoFactor.start}
-        variant="primary"
-      />
-    </div>
+    <ConnectPhone onCodes={onCodes} start={t.twoFactor.start} confirm={t.twoFactor.confirm} variant="primary">
+      {(button) => (
+        <div className="grid gap-5">
+          <p>{t.twoFactor.text}</p>
+          {hint && <p>{hint}</p>}
+          {button}
+        </div>
+      )}
+    </ConnectPhone>
   );
 }
 
-function ConnectApp({ uri, secret, onCodes }: OnCodes & { uri: string; secret: string }) {
+type ConnectPhoneProps = OnCodes & {
+  /** On the button that begins, and on the one that ends it. */
+  start: string;
+  confirm: string;
+  variant?: "primary";
+  /** What is there before, with the button in it. It makes way for the authenticator app. */
+  children: (button: ReactNode) => ReactNode;
+};
+
+/** Connects an authenticator app, the first one or that of a new phone. */
+export function ConnectPhone({ onCodes, start: label, confirm, variant, children }: ConnectPhoneProps) {
+  const [state, start, pending, isLate] = useAction(startTwoFactorAction, {}, { isOnce: true });
+  if (state.uri && state.secret) return <ConnectApp uri={state.uri} secret={state.secret} submit={confirm} onCodes={onCodes} />;
+  return children(
+    <AnswerButton state={state} pending={pending} isLate={isLate} onPress={() => start()} label={label} variant={variant} />,
+  );
+}
+
+function ConnectApp({ uri, secret, submit, onCodes }: OnCodes & { uri: string; secret: string; submit: string }) {
   const { t } = useI18n();
   const [state, confirm, pending, isLate] = useFormAction(handingOver(confirmTwoFactorAction, onCodes), {});
   return (
     <FocusedStep>
       <form action={confirm} {...PAGE_FORM}>
-        <FormBody state={state} pending={pending} isLate={isLate} submit={t.twoFactor.confirm} isPage>
+        <FormBody state={state} pending={pending} isLate={isLate} submit={submit} isPage>
           {(field) => (
             <Section title={t.twoFactor.scan} text={t.twoFactor.scanText}>
               {/* A phone cannot scan its own screen, so there the app comes first. Only one of the two is ever shown. */}

@@ -548,6 +548,8 @@ export const es: Messages = {
     lostPhoneTitle: "¿Desactivar la verificación en dos pasos?",
     lostPhoneWarning:
       "Se cerrarán todas las sesiones de {name}, que después solo necesitará la contraseña. Lo mejor es preguntar en persona si la petición viene de verdad de {name}.",
+    lostPhoneWarningOnServer:
+      "Se cerrará la sesión de {name} en todas partes y conectará un móvil nuevo la próxima vez que entre. Hasta entonces basta con la contraseña. Lo mejor es preguntar en persona si la petición viene de verdad de {name}.",
     role: "Permisos de admin",
     isMember: "{name} planifica y hace la compra, pero no gestiona a las personas.",
     isAdmin: "{name} gestiona las personas y las invitaciones, y ve la actividad del hogar.",
@@ -590,6 +592,12 @@ export const es: Messages = {
     links: "Las invitaciones y los enlaces de contraseña que hayas creado dejarán de funcionar.",
     submit: "Cambiar contraseña",
   },
+  secondStep: {
+    title: "Un paso más",
+    text: "Se puede llegar a esta app por internet. Por eso, cada cuenta necesita también el móvil.",
+    apps: "En el iPhone sirve la app Contraseñas; en Android, por ejemplo, Google Authenticator.",
+    goOn: "Ir a la app",
+  },
   twoFactor: {
     title: "Verificación en dos pasos",
     on: "Activada",
@@ -614,6 +622,10 @@ export const es: Messages = {
     renew: "Crear códigos nuevos",
     renewTitle: "¿Crear códigos nuevos?",
     renewText: "Los códigos de recuperación actuales dejarán de funcionar.",
+    newPhone: "Móvil nuevo",
+    newPhoneText: "Conecta la app de autenticación del móvil nuevo. Hasta que escribas su primer código, sigue valiendo la anterior.",
+    newPhoneStart: "Conectar un móvil nuevo",
+    newPhoneConfirm: "Cambiar a este móvil",
     turnOff: "Desactivar",
     turnOffText: "Después bastará con tu contraseña para iniciar sesión.",
     turnOffTitle: "¿Desactivar la verificación en dos pasos?",

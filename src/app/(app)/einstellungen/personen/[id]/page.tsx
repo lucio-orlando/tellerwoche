@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { isOnServer } from "@/env";
 import type { I18n } from "@/i18n/client";
 import { ActionButton } from "@/forms/action-button";
 import { PageOf } from "@/forms/page-of";
@@ -104,7 +105,7 @@ function LoginSections({ login, name, t }: { login: Login; name: string; t: I18n
             fields={{ userId }}
             label={t.person.lostPhoneSubmit}
             once
-            ask={{ title: t.person.lostPhoneTitle, text: say(t.person.lostPhoneWarning), tone: "danger" }}
+            ask={{ title: t.person.lostPhoneTitle, text: say(isOnServer() ? t.person.lostPhoneWarningOnServer : t.person.lostPhoneWarning), tone: "danger" }}
           />
         </Section>
       )}
@@ -116,7 +117,7 @@ function LoginSections({ login, name, t }: { login: Login; name: string; t: I18n
           ask={
             isAdmin
               ? { title: say(t.person.endAdminTitle), text: say(t.person.endAdminText), tone: "danger" }
-              : { title: say(t.person.makeAdminTitle), text: [say(t.person.makeAdminText), !hasTwoFactor && say(t.person.makeAdminTwoFactor)].filter(Boolean).join(" "), tone: "primary" }
+              : { title: say(t.person.makeAdminTitle), text: [say(t.person.makeAdminText), !hasTwoFactor && !isOnServer() && say(t.person.makeAdminTwoFactor)].filter(Boolean).join(" "), tone: "primary" }
           }
         />
       </Section>
