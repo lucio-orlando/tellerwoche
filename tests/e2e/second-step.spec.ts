@@ -45,6 +45,18 @@ async function connect(page: Page, texts: Messages, [start, confirm]: [string, s
   return { secret, codes: await page.getByRole("main").getByRole("listitem").allInnerTexts() };
 }
 
+/** Somebody who has fetched the key, and then took too long. Leaves the message about it on the screen. */
+async function takeTooLong(page: Page, texts: Messages) {
+  await page.getByRole("button", { name: texts.twoFactor.start }).click();
+  const code = page.getByRole("textbox", { name: texts.fields.code });
+  await expect(code).toBeVisible();
+  const secret = await page.getByRole("definition").innerText();
+  await db`update "user" set totp_started_at = now() - interval '16 minutes'`;
+  await code.fill(totpCode(secret));
+  await page.getByRole("button", { name: texts.twoFactor.confirm }).click();
+  await expect(page.getByRole("alert").filter({ hasText: texts.errors.twoFactorState })).toBeVisible();
+}
+
 const enter = async (page: Page, code: string) => {
   await page.getByRole("textbox", { name: t.fields.code }).fill(code);
   await page.getByRole("button", { name: t.login.codeSubmit }).click();
@@ -117,14 +129,7 @@ test("whoever takes too long, or has done it in another tab, gets on with one pr
   await stale.goto(SETUP);
   await expect(title(stale, t.secondStep.title)).toBeVisible();
 
-  await page.getByRole("button", { name: t.twoFactor.start }).click();
-  const code = page.getByRole("textbox", { name: t.fields.code });
-  await expect(code).toBeVisible();
-  const secret = await page.getByRole("definition").innerText();
-  await db`update "user" set totp_started_at = now() - interval '16 minutes'`;
-  await code.fill(totpCode(secret));
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("alert").filter({ hasText: t.errors.twoFactorState })).toBeVisible();
+  await takeTooLong(page, t);
   // An app on the Home Screen has no button of its own for that.
   await page.getByRole("button", { name: t.twoFactor.reload }).click();
   const { codes } = await connect(page, t, [t.twoFactor.start, t.twoFactor.confirm]);
@@ -181,6 +186,9 @@ test("it looks right everywhere", async ({ browser }) => {
       await signIn({ page, t });
       await expect(title(page, t.secondStep.title)).toBeVisible();
       await check("second-step");
+      await takeTooLong(page, t);
+      await check("second-step-again");
+      await page.getByRole("button", { name: t.twoFactor.reload }).click();
       await connect(page, t, [t.twoFactor.start, t.twoFactor.confirm], check);
       await page.getByRole("button", { name: t.twoFactor.codesDone }).click();
       await expect(title(page, t.week.current)).toBeVisible();
@@ -210,6 +218,14 @@ test("it fits on small screens and with large letters", async ({ browser }) => {
     await page.getByRole("button", { name: t.twoFactor.start }).click();
     await expect(page.getByRole("img", { name: t.twoFactor.qrCode })).toBeVisible();
     await isInside(page, "main");
+    await page.goto(SETUP);
+    await takeTooLong(page, t);
+    await isInside(page, "main");
+    await db`update "user" set totp_enabled_at = now()`;
+    await page.getByRole("button", { name: t.twoFactor.reload }).click();
+    await expect(page.getByRole("link", { name: t.secondStep.newCodes })).toBeVisible();
+    await isInside(page, "main");
+    await db`update "user" set totp_secret = null, totp_enabled_at = null`;
     await page.context().close();
   }
 });
