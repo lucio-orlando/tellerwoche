@@ -8,7 +8,8 @@ import type { WeekData } from "./week-data";
 /** `today` is the day on which it was opened. */
 type Opened = { today: string; openDay: string | null };
 
-const openedByWeek = new Map<string, Opened>();
+/** By person and week, as the app stays loaded when somebody else signs in. */
+const openedIn = new Map<string, Opened>();
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -17,13 +18,14 @@ function subscribe(listener: () => void) {
 }
 
 /** One day at most: today at first, and in another week none. `open` can also be told a day of another week, which it opens there. */
-export function useOpenDay({ monday, today }: Pick<WeekData, "monday" | "today">): { openDay: string | null; open: (date: string | null) => void } {
-  const opened = useSyncExternalStore(subscribe, () => openedByWeek.get(monday), () => undefined);
+export function useOpenDay({ monday, today, viewerId }: Pick<WeekData, "monday" | "today" | "viewerId">): { openDay: string | null; open: (date: string | null) => void } {
+  const keyOf = (monday: string) => `${viewerId} ${monday}`;
+  const opened = useSyncExternalStore(subscribe, () => openedIn.get(keyOf(monday)), () => undefined);
   const atFirst = mondayOf(today) === monday ? today : null;
   return {
     openDay: opened?.today === today ? opened.openDay : atFirst,
     open(date) {
-      openedByWeek.set(date ? mondayOf(date) : monday, { today, openDay: date });
+      openedIn.set(keyOf(date ? mondayOf(date) : monday), { today, openDay: date });
       for (const listener of listeners) listener();
     },
   };

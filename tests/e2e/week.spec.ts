@@ -5,6 +5,7 @@ import { fill } from "@/i18n/format";
 import { LOCALES } from "@/i18n/locale";
 import { messages } from "@/messages";
 import { saveMeal } from "@/server/plan";
+import { member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
@@ -301,6 +302,23 @@ test.describe("the bands of the days", () => {
     await expectOpen(page, [other]);
     // Somebody who loads the app again starts with today.
     await page.reload();
+    await expectOpen(page, [today]);
+  });
+
+  test("whoever signs in next on the same phone does not find the day that somebody else has opened", async ({ page }) => {
+    for (const date of week) await cook("magronen", [kitchen.anna, kitchen.beat], { date });
+    await open(page, "/");
+    await openDay(page, other);
+    // All of it without loading the app again.
+    await page.evaluate(() => Object.assign(window, { isSameApp: true }));
+    await page.getByRole("link", { name: t.navigation.settings }).click();
+    await page.getByRole("button", { name: t.actions.signOut }).click();
+    await expect(page).toHaveURL("/login");
+    await page.getByLabel(t.fields.email).fill(member.email);
+    await page.getByLabel(t.fields.password, { exact: true }).fill(member.password);
+    await page.getByRole("button", { name: t.login.submit }).click();
+    await expect(page).toHaveURL("/");
+    expect(await page.evaluate(() => "isSameApp" in window)).toBe(true);
     await expectOpen(page, [today]);
   });
 
