@@ -2,7 +2,6 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db, type Reader, type Transaction } from "@/db/client";
 import { shoppingList } from "@/db/schema/shopping";
 import type { MemberCtx } from "./ctx";
-import { inStoredLanguage } from "./language";
 import { lockList } from "./locks";
 
 export type ListRow = typeof shoppingList.$inferSelect;
@@ -12,6 +11,12 @@ export async function findActiveList(reader: Reader, ctx: MemberCtx): Promise<Li
   const [found] = await reader.select().from(shoppingList).where(isActive);
   return found;
 }
+
+/**
+ * Whatever is written down is for the whole household. The texts of the list would change with every person who opens it
+ * otherwise.
+ */
+const inStoredLanguage = (ctx: MemberCtx): MemberCtx => ({ ...ctx, language: "de-CH" });
 
 const changing = new WeakSet<Transaction>();
 

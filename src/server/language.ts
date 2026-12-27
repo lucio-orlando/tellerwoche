@@ -7,9 +7,3 @@ export async function languageOfRequest(stored?: Locale | null): Promise<Locale>
   const cookie = (await cookies()).get(cookieName("locale"))?.value;
   return chooseLocale({ stored, cookie, acceptLanguage: (await headers()).get("accept-language") });
 }
-
-/**
- * For everything that is written down for the whole household, such as the texts of the shopping list. They would
- * change with every person who opens it otherwise.
- */
-export const inStoredLanguage = <Ctx extends { language: Locale }>(ctx: Ctx): Ctx => ({ ...ctx, language: "de-CH" });
