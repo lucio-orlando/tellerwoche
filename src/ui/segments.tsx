@@ -17,7 +17,7 @@ type SegmentsProps<T extends string> = {
 };
 
 const SIZES = {
-  small: "min-h-11 min-w-[max(2.75rem,min(4rem,17vw))] px-[min(0.625rem,2.5vw)] text-sm",
+  small: "min-h-11 min-w-[max(44px,min(4rem,17vw))] px-[min(0.625rem,2.5vw)] text-sm",
   normal: "min-h-12 px-2.5",
 };
 
