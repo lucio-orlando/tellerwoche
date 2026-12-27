@@ -1,5 +1,6 @@
 import { ChevronLeft, Pencil } from "lucide-react";
 import Link from "next/link";
+import { mondayOf } from "@/domain/dates";
 import type { I18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
 import type { NextDay } from "@/server/recipe-days";
@@ -8,6 +9,7 @@ import { dayProps } from "@/ui/day";
 import { DishPlate } from "@/ui/dish-plate";
 import { iconButtonClass } from "@/ui/icon-button";
 import { whenText } from "../../plan/texts";
+import { needsDate } from "../planned-tag";
 import { WaysOn } from "./ways-on";
 
 type HeadProps = {
@@ -38,14 +40,14 @@ export function Head({ recipe, day, today, i18n }: HeadProps) {
         {...(day && dayProps(day.date, today))}
         className={`@container relative -mr-[max(1rem,env(safe-area-inset-right))] -ml-[max(1rem,env(safe-area-inset-left))] flex flex-col overflow-hidden bg-day text-on-day wide:-mr-[max(1.75rem,env(safe-area-inset-right))] wide:-ml-[max(1.75rem,env(safe-area-inset-left))] week:mr-0 week:min-h-[calc(100dvh-4.75rem)] ${day ? "" : NO_DAY}`}
       >
-        <nav className="absolute inset-x-0 top-0 z-1 flex justify-between pt-safe-3 pr-safe-3 pl-safe-3 wide:px-5 wide:pt-5">
+        <div className="absolute inset-x-0 top-0 z-1 flex justify-between pt-safe-3 pr-safe-3 pl-safe-3 wide:px-5 wide:pt-5">
           <Link href="/rezepte" aria-label={t.recipes.title} className={iconButtonClass("filled")}>
             <ChevronLeft className="size-5.5" aria-hidden="true" />
           </Link>
           <Link href={`/rezepte/${id}/bearbeiten`} aria-label={t.actions.edit} className={iconButtonClass("filled")}>
             <Pencil className="size-5" aria-hidden="true" />
           </Link>
-        </nav>
+        </div>
         {/* The upper edge cuts the plate off, and in a column its sides do too. An empty one takes less room, with its letter in sight. */}
         <div className="flex min-h-40 grow items-end justify-center week:pb-10">
           <div
@@ -55,7 +57,7 @@ export function Head({ recipe, day, today, i18n }: HeadProps) {
           </div>
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-1 pt-5 pr-safe-4 pb-5 pl-safe-4 wide:pr-7 wide:pl-safe-7 week:pt-0 week:pb-8">
-          <p className="font-medium">{aboveTitle({ recipe, day, isToday }, i18n)}</p>
+          <p className="font-medium">{aboveTitle({ recipe, day, today }, i18n)}</p>
           <h1
             lang="de"
             className={`wrap-break-word [hyphenate-limit-chars:12_5_5] @max-[14rem]:[hyphenate-limit-chars:8_3_3] ${title.length > LONG ? "text-lg" : "text-dish @max-[18rem]:text-lg week:@min-[24rem]:text-xl"}`}
@@ -75,9 +77,9 @@ export function Head({ recipe, day, today, i18n }: HeadProps) {
 }
 
 /** When it is cooked, and otherwise how much it makes. */
-function aboveTitle({ recipe: { servings }, day, isToday }: Pick<HeadProps, "recipe" | "day"> & { isToday: boolean }, i18n: I18n): string {
+function aboveTitle({ recipe: { servings }, day, today }: Omit<HeadProps, "i18n">, i18n: I18n): string {
   const { t, locale } = i18n;
-  if (day && isToday) return t.recipe.plannedToday[day.slot];
-  if (day) return fill(t.recipe.plannedFor, { when: whenText(day, i18n) });
+  if (day?.date === today) return t.recipe.plannedToday[day.slot];
+  if (day) return fill(t.recipe.plannedFor, { when: whenText(day, i18n, needsDate(day.date, today) ? mondayOf(today) : undefined) });
   return servings ? plural(t.recipes.servings, servings, locale) : t.recipes.noServings;
 }

@@ -6,12 +6,15 @@ import { DayTag } from "@/ui/day-tag";
 /** When the recipes of a list are cooked next, by their ids. */
 export type Plan = { today: string; days: Map<string, NextDay> };
 
-/** The next day of a recipe. In a week from now, its name alone would be that of a day that comes sooner. */
+/** In a week from now, the name of a day alone would be that of one that comes sooner. */
+export const needsDate = (date: string, today: string) => date > addDays(today, 6);
+
+/** The next day of a recipe. */
 export function PlannedTag({ day: { date }, today, i18n: { t } }: { day: NextDay; today: string; i18n: I18n }) {
   return (
     <>
       <span className="sr-only">{t.plan.planned}: </span>
-      <DayTag date={date} today={today} withDate={date > addDays(today, 6)} />
+      <DayTag date={date} today={today} withDate={needsDate(date, today)} />
     </>
   );
 }

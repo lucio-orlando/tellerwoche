@@ -64,6 +64,9 @@ test("the page of a recipe has the colour of its next day, and offers first what
     await expect(area).toContainText(fill(t.recipe.plannedFor, { when: formatDate(dateOf(later), "de-CH", { weekday: "long" }) }));
     await expect(ways).toHaveText([t.recipe.plan, t.cooking.title]);
 
+    await page.goto(`/rezepte/${recipes.dal}`);
+    await expect(area).toContainText(formatDate(dateOf(nextWeek), "de-CH", { day: "numeric", month: "long" }));
+
     await page.goto(`/rezepte/${recipes.curry}`);
     await expect(head).toContainText(plural(t.recipes.servings, 4, "de-CH"));
     await expect(area).toHaveCount(0);
