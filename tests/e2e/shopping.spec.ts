@@ -339,6 +339,32 @@ test.describe("on a wide screen", () => {
     await expect(field).toBeFocused();
   });
 
+  test("no department changes its column, whatever comes and goes", async ({ page }) => {
+    await openList(page, ["Kerzen"]);
+    const vegetables = group(page, t.sections.gemuese_fruechte);
+    type Places = Record<string, { x: number; y: number }>;
+    const placesIn = (scope: Locator): Promise<Places> =>
+      scope.locator("[data-line]").evaluateAll((lines) =>
+        Object.fromEntries(lines.map((one) => [(one as HTMLElement).dataset.line!, { x: one.getBoundingClientRect().x, y: one.getBoundingClientRect().y + scrollY }])),
+      );
+    const start = await placesIn(page.locator("main"));
+    const columns = (places: Places) => Object.fromEntries(Object.entries(places).map(([id, { x }]) => [id, x]));
+    expect(new Set(Object.values(columns(start))).size).toBe(2);
+
+    // The other person writes down so much that the columns are no longer about equally long.
+    for (let count = 1; count <= 12; count++) await write(kitchen.ctx, `Zettel ${count}`);
+    await expect(line(page, "Zettel 12")).toBeVisible({ timeout: 8000 });
+    expect(await placesIn(page.locator("main"))).toMatchObject(start);
+
+    const gone = Object.keys(await placesIn(vegetables));
+    for (const box of await vegetables.getByRole("checkbox").all()) await box.click();
+    await page.waitForTimeout(500);
+    expect(await placesIn(page.locator("main"))).toMatchObject(start);
+    await expect(vegetables).toHaveCount(0, { timeout: 12_000 });
+    for (const id of gone) delete start[id];
+    expect(columns(await placesIn(page.locator("main")))).toMatchObject(columns(start));
+  });
+
   test("the button of a new list is in reach before all questions are read", async ({ page }) => {
     await page.goto("/einkauf/check");
     const button = page.getByRole("button", { name: t.newList.submit });

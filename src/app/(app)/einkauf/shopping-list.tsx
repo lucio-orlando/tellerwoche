@@ -6,9 +6,7 @@ import { flushSync } from "react-dom";
 import { todayInZurich } from "@/domain/dates";
 import { useI18n } from "@/i18n/client";
 import type { ListView } from "@/server/shopping";
-import { useSections } from "../sections";
 import { useStock } from "../vorrat/stock-provider";
-import { AddItem } from "./add-item";
 import { DayFilter } from "./day-filter";
 import { linesInSight } from "./in-sight";
 import { ItemSheet } from "./item-sheet";
@@ -19,6 +17,7 @@ import { ListHeader } from "./list-header";
 import { ListOptions } from "./list-options";
 import { AllDone, Ended, ForDay, NothingMissing, Uncovered } from "./list-states";
 import { NoList } from "./no-list";
+import { OpenGroups } from "./open-groups";
 import { type Row, rowsOf } from "./rows";
 import { useList, useShoppingStore } from "./shopping-provider";
 import { useDayChoice } from "./use-day-choice";
@@ -57,10 +56,8 @@ function useStockAnswers() {
 const DAYS_IN_A_ROW = 7;
 
 function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial"> & { list: ListView }) {
-  const { t } = useI18n();
   const store = useShoppingStore();
   const rows = useMemo(() => rowsOf(list.items), [list.items]);
-  const sectionNames = new Map(useSections().map(({ section, name }) => [section, name]));
   const { layout, isMoving, placed, hasEnded, rowOf, isLeaving } = useSteadyLayout(rows, list.meals, list.hasEnded);
   const { opened } = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const days = openDays(placed.rows, placed.meals);
@@ -73,8 +70,6 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
   const daysOf = (row: Row) => daysOfRow(row, placed.meals);
   const lines = { rowOf, daysOf, isLeaving, tags, onToggle: store.toggle, onOpen: ({ id }: Row) => store.open(id) };
   const inView = (ids: string[]) => (day === null ? ids : ids.filter((id) => daysOf(rowOf(id).asPlaced).includes(day)));
-  const sections = layout.open.flatMap(({ key, ids }) => (key === "own" ? [] : [{ key, ids: inView(ids) }]));
-  const own = layout.open.find(({ key }) => key === "own")?.ids ?? [];
   const settled = inView(layout.settled);
   const earlyTaps = useEarlyTaps(isMoving, ({ id, isOnTick }) => {
     const row = rows.find((one) => one.id === id);
@@ -118,19 +113,9 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
             {hasEnded && <Ended list={list} />}
             {isAllDone && <AllDone list={list} rows={rows} />}
             {!hasEnded && layout.open.length === 0 && !isAllDone && <NothingMissing list={list} />}
-            <div className="*:mb-5.5 *:break-inside-avoid *:last:mb-0 wide:columns-[15rem_2] wide:gap-x-[clamp(1.75rem,3.5vw,3rem)]">
-              {sections.map(({ key, ids }) => ids.length > 0 && <LineGroup key={key} title={sectionNames.get(key) ?? t.sections[key]} ids={ids} {...lines} />)}
-              {day === null && (
-                <div className={own.length === 0 ? "wide:hidden" : ""}>
-                  <LineGroup title={t.shopping.own} ids={own} {...lines}>
-                    <li className="wide:hidden">
-                      <AddItem look="line" ref={field} onAdd={add} />
-                    </li>
-                  </LineGroup>
-                </div>
-              )}
-            </div>
-            {!hasEnded && day === null && <Uncovered list={list} />}
+            <OpenGroups open={layout.open} inView={inView} hasOwn={day === null} lines={lines} field={field} onAdd={add}>
+              {!hasEnded && day === null && <Uncovered list={list} />}
+            </OpenGroups>
           </div>
         </div>
         <div className="max-wide:contents wide:row-span-2">
