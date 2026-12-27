@@ -6,11 +6,11 @@ import { Scanner } from "@/client/scanner/scanner";
 import { useComingBack } from "@/client/use-fresh-page";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
+import { aboveActionBar } from "@/ui/action-bar";
 import { Button } from "@/ui/button";
 import { ListHeading } from "@/ui/list-heading";
 import { List } from "@/ui/list";
 import { ProductCredit } from "@/ui/product-credit";
-import { aboveBar } from "../vorrat/in-sight";
 import { useStock } from "../vorrat/stock-provider";
 import { LinkSheet } from "./link-sheet";
 import { DoneBar, ScanHeader } from "./scan-header";
@@ -118,7 +118,7 @@ export function ScanScreen() {
  * and has nothing below the bar, so it is always at the same place, and never hides what has the focus.
  */
 const PAGE =
-  `${aboveBar} max-wide:relative ` +
+  `${aboveActionBar} max-wide:relative ` +
   "max-wide:@min-[18rem]:screen-high:-mb-6 max-wide:@min-[18rem]:screen-high:flex max-wide:@min-[18rem]:screen-high:flex-col " +
   "max-wide:@min-[18rem]:screen-high:min-h-[calc(100dvh-4rem-env(safe-area-inset-bottom)-var(--notes,0px))]";
 
