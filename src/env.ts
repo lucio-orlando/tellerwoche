@@ -27,6 +27,39 @@ const aiLimit = (max: number) =>
 /** Always the same length. The message must not repeat the value, as it could be the private key. */
 const backupKey = z.string().regex(/^age1[02-9ac-hj-np-z]{58}$/, "is not a public key, which starts with age1 and has 62 characters");
 
+/**
+ * Such as smtps://user:password@mail.example.ch. Taken apart here, as the mail library would also read options from it,
+ * for example one that trusts any certificate.
+ */
+const mailServer = z.string().transform((written, { addIssue }) => {
+  const parts = URL.parse(written);
+  const isEncrypted = parts?.protocol === "smtps:";
+  try {
+    if (parts && (isEncrypted || parts.protocol === "smtp:") && parts.hostname && ["", "/"].includes(parts.pathname) && !parts.search && !parts.hash) {
+      const [user, pass] = [decodeURIComponent(parts.username), decodeURIComponent(parts.password)];
+      if (!user === !pass) {
+        return {
+          host: parts.hostname,
+          port: Number(parts.port) || (isEncrypted ? 465 : 587),
+          /** From the first byte. Otherwise the connection has to be encrypted before anything is said. */
+          isEncrypted,
+          mayBeOpen: isThisComputer(parts.hostname),
+          account: user ? { user, pass } : undefined,
+        };
+      }
+    }
+  } catch {
+    // Not decodable. The error would repeat the value.
+  }
+  addIssue({
+    code: "custom",
+    message:
+      "must look like smtps://user:password@mail.example.ch. Special characters in the user or the password are written " +
+      "as in any address, for example %40 for @ and %23 for #",
+  });
+  return z.NEVER;
+});
+
 /** All that is needed to migrate the database and to load the foods. compose.yaml gives that service nothing else. */
 const databaseSettings = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
@@ -50,12 +83,18 @@ const settings = databaseSettings.extend({
   AI_MODEL: z.enum(AI_MODELS, { error: `must be one of ${AI_MODELS.join(", ")}` }).default(AI_MODELS[0]),
   AI_MONTHLY_LIMIT_USD: aiLimit(AI_LIMITS.usdPerMonth),
   AI_DAILY_REQUESTS: aiLimit(AI_LIMITS.requestsPerPersonAndDay).pipe(z.int({ error: "must be a whole number" })),
+  SMTP_URL: mailServer.optional(),
+  MAIL_FROM: z.email({ error: "must be an email address and nothing else" }).optional(),
   // Only to say whether there is one. The app makes no backups and cannot see them.
   BACKUP_PUBLIC_KEY: backupKey.optional(),
 });
 
-/** With a lower limit, every request would be refused as if the month were used up, even in the next one. */
-const schema = settings.superRefine(({ AI_MODEL: model, AI_MONTHLY_LIMIT_USD: limit }, { addIssue }) => {
+const schema = settings.superRefine(({ AI_MODEL: model, AI_MONTHLY_LIMIT_USD: limit, SMTP_URL, MAIL_FROM }, { addIssue }) => {
+  if (!SMTP_URL !== !MAIL_FROM) {
+    const [missing, other] = SMTP_URL ? ["MAIL_FROM", "SMTP_URL"] : ["SMTP_URL", "MAIL_FROM"];
+    addIssue({ code: "custom", path: [missing], message: `is missing, and ${other} needs it` });
+  }
+  // With a lower limit, every request would be refused as if the month were used up, even in the next one.
   const cost = highestCostOf(model) / MICRO_USD;
   if (limit >= cost) return;
   addIssue({

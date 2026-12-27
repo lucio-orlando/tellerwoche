@@ -178,6 +178,51 @@ describe("parseEnv", () => {
     );
   });
 
+  describe("the mail server", () => {
+    const parsed = (SMTP_URL: string, MAIL_FROM = "essen@example.ch") => parseEnv({ ...valid, SMTP_URL, MAIL_FROM }).SMTP_URL;
+
+    test("is optional", () => {
+      expect(parsed("", "")).toBeUndefined();
+    });
+
+    test("comes with its account, in which special characters are written as in any address", () => {
+      expect(parsed("smtps://anna%40example.ch:p%23s%2Fs@mail.example.ch")).toEqual({
+        host: "mail.example.ch",
+        port: 465,
+        isEncrypted: true,
+        mayBeOpen: false,
+        account: { user: "anna@example.ch", pass: "p#s/s" },
+      });
+      expect(parsed("smtp://anna:secret@mail.example.ch:2525")).toMatchObject({ port: 2525, isEncrypted: false, mayBeOpen: false });
+      expect(parsed("smtp://mail.example.ch/")).toMatchObject({ port: 587, account: undefined });
+    });
+
+    test("may only go without encryption on this computer", () => {
+      expect(parsed("smtp://localhost:1025")).toMatchObject({ mayBeOpen: true });
+      expect(parsed("smtp://127.0.0.1:1025")).toMatchObject({ mayBeOpen: true });
+      expect(parsed("smtp://localhost.example.ch")).toMatchObject({ mayBeOpen: false });
+    });
+
+    test.each([
+      "https://anna:TopSecret@mail.example.ch",
+      "smtps://anna:TopSecret@mail.example.ch/inbox",
+      "smtps://anna:TopSecret@mail.example.ch?tls=no",
+      "smtps://anna:Top#Secret@mail.example.ch",
+      "smtps://anna:TopSecret%zz@mail.example.ch",
+      "smtps://:TopSecret@mail.example.ch",
+      "TopSecret",
+    ])("a faulty one is refused without repeating it: %s", (written) => {
+      expect(() => parsed(written)).toThrow(/SMTP_URL/);
+      expect(() => parsed(written)).not.toThrow(/Secret/);
+    });
+
+    test("needs a sender, and the other way round", () => {
+      expect(() => parsed("smtps://mail.example.ch", "")).toThrow("MAIL_FROM: is missing");
+      expect(() => parsed("", "essen@example.ch")).toThrow("SMTP_URL: is missing");
+      expect(() => parsed("smtps://mail.example.ch", "Essen <essen@example.ch>")).toThrow(/MAIL_FROM/);
+    });
+  });
+
   test("does not repeat secret values in the error", () => {
     expect(() => parseEnv({ ...valid, AUTH_SECRET: "hunter2" })).toThrow(
       expect.objectContaining({ message: expect.not.stringContaining("hunter2") }),

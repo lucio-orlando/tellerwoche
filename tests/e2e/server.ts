@@ -30,6 +30,9 @@ export async function startServer(url: string, settings: Record<string, string> 
       AI_MODEL: "",
       AI_MONTHLY_LIMIT_USD: "",
       AI_DAILY_REQUESTS: "",
+      SMTP_URL: "",
+      MAIL_FROM: "",
+      BACKUP_PUBLIC_KEY: "",
       ...others,
       // Always, so that no test can forget it.
       NODE_OPTIONS: `${preload("pretend-open-food-facts.mjs")} ${NODE_OPTIONS}`,
