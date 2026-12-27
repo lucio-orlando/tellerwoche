@@ -14,9 +14,9 @@ export async function openDay(page: Page, date: string) {
   await expect(dayOf(page, date)).toBeVisible();
   const toggle = toggleOf(page, date);
   await expect(async () => {
-    // Its last meal can go a moment later.
+    // Its last meal can go a moment later, also between two of these lines.
     if ((await toggle.count()) === 0) return;
-    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+    if ((await toggle.getAttribute("aria-expanded", { timeout: 500 })) === "false") await toggle.click({ timeout: 2_000 });
     await expect(toggle).toHaveAttribute("aria-expanded", "true", { timeout: 500 });
   }).toPass();
 }
