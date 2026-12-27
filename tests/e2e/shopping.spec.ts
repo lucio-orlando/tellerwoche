@@ -57,8 +57,11 @@ test("a food without an amount says how much the plan needs, in the quick check 
   const question = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Rahm (Durchschnitt)" }) });
   await expect(question).toContainText(/Gebraucht: \d+\sg/);
   await openList(page);
-  await expect(line(page, "Rahm")).toContainText("Mo · Kürbissuppe");
+  await expect(line(page, "Rahm")).toHaveAccessibleName(/^Rahm \(Durchschnitt\) Montag/);
   await expect(details(page, "Rahm")).toContainText(/^ca\.\s\d+\sg$/);
+  await details(page, "Rahm").click();
+  await expect(sheet(page).getByRole("listitem").first()).toHaveText(/Montag.*Kürbissuppe mit Ruchbrot/);
+  await sheet(page).getByRole("button", { name: t.actions.close }).click();
   await line(page, "Rahm").click();
   await saved("Rahm (Durchschnitt)", "bought");
   expect((await itemNamed(kitchen.ctx, "Rahm (Durchschnitt)")).grams).toBeNull();
@@ -175,6 +178,16 @@ test("the keyboard stays where it was after a tick", async ({ page }) => {
   await expect(line(page, "Broccoli")).toBeChecked();
   await expect(group(page, texts.settled)).toBeVisible();
   await expect(line(page, "Champignon")).toBeFocused();
+});
+
+test.describe("the days", () => {
+  test("stand on a row, up to three of them, and are counted from the fourth on", async ({ page }) => {
+    await openList(page, ["Kerzen"]);
+    await expect(line(page, "Rahm")).toHaveAccessibleName(/^Rahm \(Durchschnitt\) Montag\S* .*Mittwoch\S* .*Samstag/);
+    await expect(line(page, "Zwiebel")).toHaveAccessibleName(new RegExp(`^Zwiebel Montag.* Dienstag.* ${plural(texts.moreDays, 2, "de-CH")}$`));
+    await expect(line(page, "Zwiebel")).toContainText("+2");
+    await expect(line(page, "Kerzen")).toHaveAccessibleName("Kerzen");
+  });
 });
 
 test("two people shop at once", async ({ page, browser }) => {

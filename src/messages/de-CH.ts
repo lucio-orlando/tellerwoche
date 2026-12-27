@@ -177,6 +177,8 @@ export const deCH = {
   shopping: {
     title: "Einkauf",
     until: "Bis {day}",
+    /** After the first days on a line, for screen readers. */
+    moreDays: { one: "und {count} weiterer Tag", other: "und {count} weitere Tage" },
     left: { one: "Noch {count}", other: "Noch {count}" },
     allSettled: "Alles erledigt",
     own: "Selbst notiert",
@@ -188,7 +190,7 @@ export const deCH = {
     moreOccasions: { one: "{first} und {count} weitere Mahlzeit", other: "{first} und {count} weitere Mahlzeiten" },
     restock: "Für den Vorrat",
     low: "Fast aufgebraucht",
-    extra: "zusätzlich",
+    extra: "Zusätzlich",
     doubt: "Vielleicht noch da",
     details: "{amount}, mehr zu {name}",
     more: "Mehr zu {name}",

@@ -1,21 +1,25 @@
 "use client";
 
 import { type ReactNode, useId } from "react";
-import type { ListMeal } from "@/server/shopping";
 import { List } from "@/ui/list";
 import { ListHeading } from "@/ui/list-heading";
 import { ListLine } from "./list-line";
+import type { TagLook } from "./row-days";
 import type { Row } from "./rows";
 import type { PlacedRow } from "./use-steady-layout";
 
-type LineGroupProps = {
-  title: string;
-  ids: string[];
-  meals: ListMeal[];
+export type LinesProps = {
   rowOf: (id: string) => PlacedRow;
+  daysOf: (row: Row) => string[];
   isLeaving: (id: string) => boolean;
+  tags: TagLook;
   onToggle: (row: Row) => void;
   onOpen: (row: Row) => void;
+};
+
+type LineGroupProps = LinesProps & {
+  title: ReactNode;
+  ids: string[];
   /** Below what is still missing, and quieter. */
   isSettled?: boolean;
   /** A last line of another kind. */
@@ -23,7 +27,7 @@ type LineGroupProps = {
 };
 
 /** The lines of one section of the shop. */
-export function LineGroup({ title, ids, meals, rowOf, isLeaving, onToggle, onOpen, isSettled, children }: LineGroupProps) {
+export function LineGroup({ title, ids, rowOf, daysOf, isLeaving, tags, onToggle, onOpen, isSettled, children }: LineGroupProps) {
   const id = useId();
   const isEmptying = !children && ids.every(isLeaving);
   return (
@@ -37,7 +41,8 @@ export function LineGroup({ title, ids, meals, rowOf, isLeaving, onToggle, onOpe
               key={rowId}
               row={row}
               asPlaced={asPlaced}
-              meals={meals.filter((meal) => asPlaced.mealIds.includes(meal.id))}
+              days={daysOf(asPlaced)}
+              tags={tags}
               isGone={isGone}
               isLeaving={isLeaving(rowId)}
               isSettled={isSettled}
@@ -46,7 +51,7 @@ export function LineGroup({ title, ids, meals, rowOf, isLeaving, onToggle, onOpe
             />
           );
         })}
-        {children && <li>{children}</li>}
+        {children}
       </List>
     </section>
   );

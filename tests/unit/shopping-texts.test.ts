@@ -1,30 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { rowsOf } from "@/app/(app)/einkauf/rows";
-import { doubtText, plannedText, whatForOf } from "@/app/(app)/einkauf/texts";
+import { doubtText, plannedText } from "@/app/(app)/einkauf/texts";
 import { messages } from "@/messages";
-import type { ListItem, ListMeal } from "@/server/shopping";
+import type { ListItem } from "@/server/shopping";
 import { itemOf } from "./shopping-items";
 
 const de = { locale: "de-CH", t: messages["de-CH"] } as const;
-const meal = (title: string, date: string): ListMeal => ({ id: title + date, title, date, slot: "abendessen" });
 const row = (more: Partial<ListItem> = {}) => rowsOf([itemOf("Banane", more)])[0]!;
-const SOUP = meal("Kürbissuppe mit Ruchbrot", "2027-01-01");
-
-describe("what an item is for", () => {
-  test("starts with the day in short, and counts the other meals", () => {
-    expect(whatForOf(row(), [SOUP], de)).toEqual({ day: "Fr", fullDay: "Freitag", title: SOUP.title, more: 0 });
-    expect(whatForOf(row(), [SOUP, meal("Dal", "2027-01-02"), meal("Curry", "2027-01-03")], de)).toMatchObject({ title: SOUP.title, more: 2 });
-    expect(whatForOf(row(), [SOUP], { locale: "es", t: messages.es })).toMatchObject({ day: "vie", fullDay: "viernes" });
-  });
-
-  test("does not repeat the name of the food", () => {
-    expect(whatForOf(row(), [meal("Banane", "2027-01-02")], de)).toMatchObject({ fullDay: "Samstag", title: null });
-  });
-
-  test("is nothing without a meal", () => {
-    expect(whatForOf(row(), [], de)).toBeNull();
-  });
-});
 
 test("the amount of a food that is only there or not says that it is about right", () => {
   const banana = [{ unit: "stueck", grams: 120 }] as const;

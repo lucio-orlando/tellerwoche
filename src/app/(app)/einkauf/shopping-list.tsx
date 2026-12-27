@@ -9,6 +9,7 @@ import { useStock } from "../vorrat/stock-provider";
 import { AddItem } from "./add-item";
 import { ItemSheet } from "./item-sheet";
 import { LineGroup } from "./line-group";
+import { coveredDays, daysOfRow, needsDate } from "./list-days";
 import { ListHeader } from "./list-header";
 import { ListOptions } from "./list-options";
 import { AllDone, Ended, NothingMissing, Uncovered } from "./list-states";
@@ -51,11 +52,14 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
   const store = useShoppingStore();
   const rows = useMemo(() => rowsOf(list.items), [list.items]);
   const sectionNames = new Map(useSections().map(({ section, name }) => [section, name]));
-  const { layout, isMoving, hasEnded, rowOf, isLeaving } = useSteadyLayout(rows, list.hasEnded);
+  const { layout, isMoving, placed, hasEnded, rowOf, isLeaving } = useSteadyLayout(rows, list.meals, list.hasEnded);
   const { opened } = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const field = useRef<HTMLInputElement>(null);
 
-  const lines = { meals: list.meals, rowOf, isLeaving, onToggle: store.toggle, onOpen: ({ id }: Row) => store.open(id) };
+  const today = todayInZurich();
+  const tags = { today, withDate: needsDate(coveredDays(list, placed.meals, today)) };
+  const daysOf = (row: Row) => daysOfRow(row, placed.meals);
+  const lines = { rowOf, daysOf, isLeaving, tags, onToggle: store.toggle, onOpen: ({ id }: Row) => store.open(id) };
   const earlyTaps = useEarlyTaps(isMoving, ({ id, isOnTick }) => {
     const row = rows.find((one) => one.id === id);
     if (row && isOnTick) store.toggle(row);
@@ -73,7 +77,9 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
           {!hasEnded && isEverythingSettled && (layout.settled.length > 0 ? <AllDone list={list} rows={rows} /> : <NothingMissing list={list} />)}
           {layout.open.map(({ key, ids }) => key !== "own" && <LineGroup key={key} title={sectionNames.get(key) ?? t.sections[key]} ids={ids} {...lines} />)}
           <LineGroup title={t.shopping.own} ids={own?.ids ?? []} {...lines}>
-            <AddItem ref={field} onAdd={store.add} />
+            <li>
+              <AddItem ref={field} onAdd={store.add} />
+            </li>
           </LineGroup>
           {!hasEnded && <Uncovered list={list} />}
         </div>
@@ -85,7 +91,7 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
           </div>
         </div>
       </div>
-      <ItemSheet row={rows.find(({ itemIds }) => opened !== null && itemIds.includes(opened)) ?? null} meals={list.meals} today={todayInZurich()} onClose={() => store.open(null)} />
+      <ItemSheet row={rows.find(({ itemIds }) => opened !== null && itemIds.includes(opened)) ?? null} meals={list.meals} today={today} onClose={() => store.open(null)} />
     </div>
   );
 }

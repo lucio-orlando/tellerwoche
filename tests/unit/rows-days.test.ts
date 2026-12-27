@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { daysOfRow, needsDate, openDays } from "@/app/(app)/einkauf/list-days";
+import { coveredDays, daysOfRow, needsDate, openDays } from "@/app/(app)/einkauf/list-days";
 import { rowsOf } from "@/app/(app)/einkauf/rows";
 import { daysOf } from "@/domain/dates";
 import type { ListMeal } from "@/server/shopping";
@@ -50,6 +50,16 @@ describe("the date beside a day", () => {
   test("is needed from Thursday to the Friday of the next week, and not up to the Wednesday before", () => {
     expect(needsDate(daysOf("2027-01-14", "2027-01-22"))).toBe(true);
     expect(needsDate(daysOf("2027-01-14", "2027-01-20"))).toBe(false);
+  });
+
+  test("goes by the days that are left, and by those of meals that are over", () => {
+    const isNeeded = (startDate: string, today: string, meals: ListMeal[] = []) => needsDate(coveredDays({ startDate, endDate: "2027-01-24" }, meals, today));
+    expect(isNeeded("2027-01-18", "2027-01-16")).toBe(false);
+    expect(isNeeded("2027-01-18", "2027-01-16", [meal("heute", "2027-01-16")])).toBe(true);
+    expect(isNeeded("2027-01-14", "2027-01-16")).toBe(true);
+    expect(isNeeded("2027-01-14", "2027-01-20")).toBe(false);
+    expect(isNeeded("2027-01-14", "2027-01-20", [meal("vorbei", "2027-01-14")])).toBe(true);
+    expect(isNeeded("2027-01-14", "2027-01-30")).toBe(false);
   });
 
   test("is not needed because the same day is named twice", () => {

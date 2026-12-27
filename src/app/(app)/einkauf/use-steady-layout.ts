@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useCalm } from "@/client/use-calm";
+import type { ListMeal } from "@/server/shopping";
 import { type Layout, layoutOf, type Row, withNewcomers } from "./rows";
 
 export type PlacedRow = { row: Row; asPlaced: Row; isGone: boolean };
@@ -12,19 +13,20 @@ const MOVE_MS = 200;
  * Where the lines stand on the screen. What is ticked, comes or goes changes this only while nobody touches the
  * list, so that no other line slides under a finger. Until then, a tick shows where it was made, and can be
  * taken back there. A line that somebody else has removed keeps its place as well, and each keeps its height.
+ * The days of the lines go by the same `meals` for as long.
  */
-export function useSteadyLayout(rows: Row[], hasEnded: boolean) {
+export function useSteadyLayout(rows: Row[], meals: ListMeal[], hasEnded: boolean) {
   const next = useMemo(() => layoutOf(rows), [rows]);
-  const [held, setHeld] = useState({ layout: next, rows, hasEnded });
+  const [held, setHeld] = useState({ layout: next, rows, meals, hasEnded });
   const [isMoving, setIsMoving] = useState(false);
   const whenCalm = useCalm();
   const latest = useRef(held);
   useEffect(() => {
-    latest.current = { layout: next, rows, hasEnded };
-  }, [next, rows, hasEnded]);
+    latest.current = { layout: next, rows, meals, hasEnded };
+  }, [next, rows, meals, hasEnded]);
 
   const isInPlace = isSame(next, held.layout);
-  const isSettled = isInPlace && isSame(rows, held.rows) && hasEnded === held.hasEnded;
+  const isSettled = isInPlace && isSame(rows, held.rows) && isSame(meals, held.meals) && hasEnded === held.hasEnded;
   useEffect(() => {
     if (isSettled) return;
     let moving: ReturnType<typeof setTimeout>;
@@ -56,6 +58,8 @@ export function useSteadyLayout(rows: Row[], hasEnded: boolean) {
   return {
     layout,
     isMoving,
+    /** What there was when the lines last moved. */
+    placed: { rows: held.rows, meals: held.meals },
     /** The card that says so pushes all lines down, for example at midnight. It leaves at once, as somebody has asked for that. */
     hasEnded: hasEnded && held.hasEnded,
     /**

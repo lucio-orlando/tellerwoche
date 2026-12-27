@@ -38,17 +38,6 @@ export function occasionsText(meals: readonly ListMeal[], i18n: I18n): string {
   return more.length === 0 ? named : fill(plural(i18n.t.shopping.moreOccasions, more.length, i18n.locale), { first: named });
 }
 
-/** `title` is null if the meal is only the food itself. `more` counts the meals after the first one. */
-export type WhatFor = { day: string; fullDay: string; title: string | null; more: number };
-
-/** What a line is for, in parts, as only the title may be cut off. Null without any meal. */
-export function whatForOf({ text }: Pick<Row, "text">, meals: readonly ListMeal[], { locale }: I18n): WhatFor | null {
-  const [first, ...more] = meals;
-  if (!first) return null;
-  const day = formatDate(dateOf(first.date), locale, { weekday: "short" }).replace(".", "");
-  return { day, fullDay: weekday(first.date, locale), title: first.title === text ? null : first.title, more: more.length };
-}
-
 /** How much the plan needs of a food that is only there or not. A tick books no amount of it. */
 export function plannedText({ plannedGrams, portions }: Row, i18n: I18n): string | null {
   if (plannedGrams === null) return null;

@@ -173,6 +173,7 @@ export const en: Messages = {
   shopping: {
     title: "Shopping",
     until: "Until {day}",
+    moreDays: { one: "and {count} more day", other: "and {count} more days" },
     left: { one: "{count} left", other: "{count} left" },
     allSettled: "All done",
     own: "Your own notes",
@@ -183,7 +184,7 @@ export const en: Messages = {
     moreOccasions: { one: "{first} and {count} more meal", other: "{first} and {count} more meals" },
     restock: "To restock",
     low: "Almost used up",
-    extra: "extra",
+    extra: "Extra",
     doubt: "Maybe still at home",
     details: "{amount}, more about {name}",
     more: "More about {name}",
