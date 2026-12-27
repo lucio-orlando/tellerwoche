@@ -5,7 +5,7 @@ import type { FoodData } from "@/db/seed-foods";
 import { candidatesOf, termOf } from "@/domain/food-words";
 import { type Line, sumLines } from "@/domain/nutrition";
 import { toGrams, type Unit } from "@/domain/units";
-import { convertFoods, type Piece, print, type Translation } from "../../scripts/foods/convert";
+import { convertFoods, type FoodNames, type Piece, print, type Translation } from "../../scripts/foods/convert";
 import type { OwnFoods } from "../../scripts/foods/own-foods";
 import type { Cell } from "../../scripts/foods/read-source";
 import type { Decision, Decisions } from "../../scripts/foods/words";
@@ -251,6 +251,35 @@ test("translations are added to the other words of a food, also of our own ones"
   expect(() => convertFoods(rows, {}, [], own, [{ ...onion, source: "Lauch, roh" }])).toThrow('Not in the source: 1 "Lauch, roh"');
 });
 
+describe("names in the other languages", () => {
+  const rows = sheet({ id: 1, name: "Pfirsich, roh" }, { id: 2, name: "Schinken, roh" }, { id: 3, name: "Fisch, roh" });
+  const peach: FoodNames = { food: 1, source: "Pfirsich, roh", en: "Peach", es: "Melocotón" };
+  const withNames = (names: FoodNames[], decisions: Decisions = {}) => convertFoods(rows, decisions, [], undefined, [], [], names).data.foods;
+
+  test("come with the food, and find it with and without accents", () => {
+    const [food, other] = withNames([peach]);
+    expect(food).toMatchObject({ name: "Pfirsich", names: { en: "Peach", es: "Melocotón" } });
+    expect(food!.terms).toEqual({ pfirsich: "same", peach: "name", melocoton: "name" });
+    expect(other).not.toHaveProperty("names");
+  });
+
+  test("never take a word away that is there already", () => {
+    const ham: FoodNames = { food: 2, source: "Schinken, roh", en: "Ham", es: "Pfirsich" };
+    const [food, other] = withNames([peach, ham], { 1: { source: "Pfirsich, roh", suggest: ["peach"] } });
+    expect(food!.terms).toMatchObject({ pfirsich: "same", peach: "suggest" });
+    expect(other!.terms).toEqual({ schinken: "same", ham: "name", pfirsich: "search" });
+  });
+
+  test("only find a food while typing if they look the same for two", () => {
+    const fish: FoodNames = { food: 3, source: "Fisch, roh", en: "Peach, raw", es: "Peach (roh)" };
+    expect(withNames([peach, fish]).map(({ terms }) => terms["peach"])).toEqual(["search", undefined, "search"]);
+  });
+
+  test("need the food they were made for", () => {
+    expect(() => withNames([{ ...peach, source: "Pfirsich" }])).toThrow('Not in the source: 1 "Pfirsich"');
+  });
+});
+
 describe("a synonym that was decided differently in another form", () => {
   const convertDecided = (synonyms: string, word: string) =>
     convertFoods(
@@ -350,6 +379,29 @@ describe("the data that the app ships", () => {
     const produce = data.foods.filter(({ isProduce }) => isProduce).map(({ name }) => name);
     expect(produce.length).toBeGreaterThan(180);
     expect(produce).toEqual(expect.arrayContaining(["Zwiebel", "Spinat", "Apfel", "Avocado"]));
+  });
+
+  test("has a name for everything in each language, which nobody can mix up either", async () => {
+    const names = (await readData("food-names")) as FoodNames[];
+    expect(names.map(({ food }) => food)).toEqual(data.foods.map(({ id }) => id));
+    for (const { food, en, es } of names) expect(data.foods.find(({ id }) => id === food)!.names).toEqual({ en, es });
+    for (const language of ["en", "es"] as const) {
+      const all = names.map((food) => food[language]);
+      expect(new Set(all.map((name) => name.toLowerCase())).size).toBe(all.length);
+      for (const name of all) {
+        expect(name).toMatch(/^[\p{Lu}].{1,99}$/u);
+        expect(name).toBe(name.trim());
+        expect(termOf(name), name).not.toBe("");
+      }
+    }
+  });
+
+  test("says the same numbers in each language", () => {
+    const numbersIn = (name: string) => (name.match(/\d+(?:[.,]\d+)?/g) ?? []).map((number) => number.replace(",", "."));
+    for (const { name, names } of data.foods) {
+      expect(numbersIn(names!.en), name).toEqual(numbersIn(name));
+      expect(numbersIn(names!.es), name).toEqual(numbersIn(name));
+    }
   });
 
   test("gives each word to one food at most", () => {
@@ -502,7 +554,7 @@ describe("the data that the app ships", () => {
     ["azucar", "= Zucker"], ["aceite de oliva", "= Olivenöl"], ["pechugas de pollo", "= Pouletbrust"], ["pan rallado", "= Paniermehl"],
     ["cream", "? Vollrahm"], ["peppers", "? Peperoni, rot"], ["pepper", "? Pfeffer"], ["cheese", "? Hart- und Halbhartkäse"],
     ["chickpeas", "? Kichererbsen, gekocht"], ["yeast", "? Hefe"], ["nata", "? Vollrahm"], ["limón", "? Zitrone"],
-    ["almond milk", "? Milch"], ["garlic powder", "? Knoblauch"], ["rice vinegar", "? Essig"],
+    ["almond milk", "? Mandelmilch"], ["garlic powder", "? Knoblauchpulver"], ["rice vinegar", "? Essig"],
     ["Amaretto", null], ["Meerrettich", null], ["Bambussprossen", null],
     // What comes from the tap is another food than what is bought.
     ["Wasser", "= Wasser"], ["heisses Wasser", "= Wasser"], ["Mineralwasser", "= Mineralwasser"], ["sparkling water", "= Mineralwasser"], ["agua con gas", "= Mineralwasser"],

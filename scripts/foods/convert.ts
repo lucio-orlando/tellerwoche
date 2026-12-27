@@ -5,7 +5,7 @@ import { type Portion, UNITS } from "@/domain/units";
 import { addOwnFoods, NO_OWN_FOODS, type OwnFoods } from "./own-foods";
 import { type Cell, readSource, type Skipped, type SourceFood } from "./read-source";
 import { isFruit, isProduce, sectionOf } from "./sections";
-import { type Decision, type Decisions, displayNames, groupBy, termsOf } from "./words";
+import { addNames, type Decision, type Decisions, displayNames, groupBy, termsOf } from "./words";
 
 /** What a common piece weighs, without peel and stone. See data/portions.json. */
 export type Piece = {
@@ -22,6 +22,9 @@ export type Piece = {
 /** Common English and Spanish words for a food. `suggest` holds those that can mean another one. See data/translations.json. */
 export type Translation = { food: number; source: string; en?: string[]; es?: string[]; suggest?: string[] };
 
+/** What the app calls a food in its other languages. See data/food-names.json. */
+export type FoodNames = { food: number; source: string; en: string; es: string };
+
 /** Foods that are sold in cans or jars without any liquid. See data/no-liquid.json. */
 export type NoLiquid = { food: number; source: string };
 
@@ -32,6 +35,7 @@ export function convertFoods(
   own: OwnFoods = NO_OWN_FOODS,
   translations: Translation[] = [],
   noLiquid: NoLiquid[] = [],
+  otherNames: FoodNames[] = [],
 ): { data: FoodData; skipped: Skipped[] } {
   const { foods: sourceFoods, skipped } = readSource(rows);
   assertKnown(sourceFoods, [
@@ -39,18 +43,21 @@ export function convertFoods(
     ...own.varieties.map(({ like, source }) => ({ id: like, source })),
   ]);
   const { foods, decisions: germanDecisions } = addOwnFoods(sourceFoods, sourceDecisions, own);
-  assertKnown(foods, [...pieces, ...translations, ...noLiquid].map(({ food, source }) => ({ id: food, source })));
+  assertKnown(foods, [...pieces, ...translations, ...noLiquid, ...otherNames].map(({ food, source }) => ({ id: food, source })));
   const decisions = translated(germanDecisions, translations);
   const originOf = new Map(own.varieties.map(({ id, source }) => [id, source]));
   const names = displayNames(foods, decisions);
   const canned = new Set([...pieces.filter(({ unit }) => unit === "dose"), ...noLiquid].map(({ food }) => food));
   const terms = termsOf(foods, names, decisions, canned);
+  addNames(terms, otherNames);
+  const namesOf = new Map(otherNames.map(({ food, en, es }) => [food, { en, es }]));
   const piecesOf = groupBy(pieces, ({ food }) => food);
   const seeds = foods.map((food) => {
     const section = decidedSection(decisions[food.id]) ?? sectionOf(food.category, food.name);
     return {
       id: food.id,
       name: names.get(food.id)!,
+      ...(namesOf.has(food.id) && { names: namesOf.get(food.id) }),
       sourceName: food.id < 0 ? (originOf.get(food.id) ?? null) : food.name,
       section,
       tracking: isFruit(food.category) ? ("simple" as const) : defaultTracking(section),

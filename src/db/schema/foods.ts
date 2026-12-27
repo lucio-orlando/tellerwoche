@@ -17,7 +17,11 @@ export const food = pgTable(
     /** The Swiss database's own ID, by which an update finds the food again. Our own additions are below 0. */
     sourceId: integer("source_id").unique(),
     householdId: householdId(),
+    /** In German, or as the household has typed it. */
     name: text("name").notNull(),
+    /** In the other languages of the app. Empty for a food that a household has typed in. */
+    nameEn: text("name_en"),
+    nameEs: text("name_es"),
     /** The full name in the Swiss database, which says how the food was measured. */
     sourceName: text("source_name"),
     section: text("section", { enum: SECTIONS }).notNull(),
@@ -49,7 +53,7 @@ const foodId = () =>
     .notNull()
     .references(() => food.id, { onDelete: "cascade" });
 
-export const TERM_USES = ["same", "suggest", "search"] as const;
+export const TERM_USES = ["same", "suggest", "name", "search"] as const;
 
 /** The words by which a food is found, in the form that src/domain/food-words.ts gives them. */
 export const foodTerm = pgTable(
@@ -59,7 +63,7 @@ export const foodTerm = pgTable(
     /** Empty for words that all households share. */
     householdId: householdId(),
     term: text("term").notNull(),
-    /** Whether the word means exactly this food, may mean it, or only finds it when typing. */
+    /** Whether the word means exactly this food, may mean it, is its name in another language, or only finds it when typing. */
     use: text("use", { enum: TERM_USES }).notNull(),
   },
   (table) => [

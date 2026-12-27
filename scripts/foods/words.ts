@@ -1,3 +1,4 @@
+import type { TERM_USES } from "@/db/schema/foods";
 import { formsOf, termOf, withoutUmlauts } from "@/domain/food-words";
 import { SPICE_CATEGORY } from "./own-foods";
 import type { SourceFood } from "./read-source";
@@ -23,10 +24,10 @@ export type Decision = {
 export type Decisions = Record<string, Decision>;
 
 /**
- * How a term may be used. One term is "same" or "suggest" for a single food only, so the answer to a
+ * How a term may be used. One term is "same", "suggest" or "name" for a single food only, so the answer to a
  * recipe never depends on chance. For all others it is "search": found when typing, never proposed.
  */
-export type TermUse = "same" | "suggest" | "search";
+export type TermUse = (typeof TERM_USES)[number];
 export type Terms = Record<string, TermUse>;
 
 const COOKED = /gekocht|gedämpft|gedünstet|gebraten|gebacken|geschmort|geröstet|frittiert|aufgewärmt|zubereitet|hausgemacht/;
@@ -125,6 +126,18 @@ function addPlainSpellings(terms: Map<number, Terms>) {
     const winner = claims.find(({ term }) => term === plain) ?? claims.find(({ use }) => use === "same") ?? claims[0];
     const isCertain = winner?.use === "same" && claims.every(({ own }) => own === winner.own);
     for (const { own } of sharing) own[plain] = own !== winner?.own ? "search" : isCertain ? "same" : "suggest";
+  }
+}
+
+/** What a food is called in the other languages of the app. Whatever a word means already comes first. */
+export function addNames(terms: Map<number, Terms>, names: { food: number; en: string; es: string }[]) {
+  const taken = new Set([...terms.values()].flatMap(offered));
+  const claims = names.flatMap(({ food, en, es }) =>
+    [en, es].map(termOf).flatMap((term) => [term, withoutUmlauts(term)].map((spelling) => ({ food, term: spelling }))),
+  );
+  for (const [term, sharing] of groupBy(claims, (claim) => claim.term)) {
+    const foods = new Set(sharing.map(({ food }) => food));
+    for (const food of foods) terms.get(food)![term] ??= foods.size === 1 && !taken.has(term) ? "name" : "search";
   }
 }
 
