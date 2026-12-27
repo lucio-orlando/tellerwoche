@@ -15,7 +15,8 @@ type CameraPictureProps = {
 export function CameraPicture({ camera, counted }: CameraPictureProps) {
   const { t } = useI18n();
   return (
-    <div className={`grid grid-rows-[1fr_auto] items-center justify-items-center gap-3 ${CAMERA_ROOM}`}>
+    // On wide screens, only the light lies above it.
+    <div className={`grid grid-rows-[1fr_auto] items-center justify-items-center gap-3 ${CAMERA_ROOM} wide:pt-16`}>
       <div
         className={`grid h-full max-h-44 min-h-20 w-full max-w-76 place-content-center justify-items-center gap-2 rounded-[1.375rem] border-plate p-3 ${EDGES} ${counted.length > 0 ? "border-[10px]" : "border-5"}`}
       >

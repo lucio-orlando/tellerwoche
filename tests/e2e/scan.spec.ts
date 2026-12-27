@@ -151,6 +151,18 @@ test("with large text, a long name leaves no rest of one or two letters on the l
   }
 });
 
+test("on a wide screen, the field for numbers is in sight with the first package, without scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const scan = scanPage(page, t);
+  await scan.open();
+  for (const code of [RICE, UNKNOWN]) {
+    await scan.type(code);
+    await expect(scan.line(code === RICE ? RICE_NAME : texts.newProduct)).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await expect(scan.number).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test("on a phone, the camera begins at the very top and is dark, and the way back lies on it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "light" });
