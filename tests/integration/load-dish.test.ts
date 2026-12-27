@@ -56,9 +56,11 @@ beforeEach(async () => {
 test("a dish has its steps and lines, with amounts only where somebody has confirmed them", async () => {
   const dish = await loadDish(home, recipeId);
   expect(dish).toMatchObject({ title: "Lauchpfanne", servings: 2 });
-  expect(dish!.steps).toEqual([
-    { text: "200 g Lauch dünsten.", hasAmounts: true },
-    { text: "Bei 180 Grad 20 Minuten backen.", hasAmounts: false },
+  const textOf = new Map(dish!.lines.map(({ id, text }) => [id, text]));
+  expect(dish!.steps.map(({ needs, ...step }) => ({ ...step, needs: needs.map((id) => textOf.get(id)) }))).toEqual([
+    // Also what was taken for leek, as the page calls it so.
+    { text: "200 g Lauch dünsten.", hasAmounts: true, needs: ["500 g Lauch, in Ringen", "300 g Lauch", "100 g Lauch und 50 g Speck", "200 g Mangold", "Salz"] },
+    { text: "Bei 180 Grad 20 Minuten backen.", hasAmounts: false, needs: [] },
   ]);
   expect(dish!.lines.map(({ text, food, amount, isAsWritten, hasAmount }) => ({ text, food, amount, isAsWritten, hasAmount }))).toEqual([
     { text: "500 g Lauch, in Ringen", food: "Lauch", amount: { quantity: one(500), unit: "g", grams: 500 }, isAsWritten: true, hasAmount: true },
