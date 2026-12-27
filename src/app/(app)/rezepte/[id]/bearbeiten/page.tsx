@@ -10,7 +10,7 @@ export default async function EditRecipePage({ params }: { params: Promise<{ id:
   const { id, version, title, servings, steps } = await openRecipe(await requireMember(), params);
   const { t } = await getI18n();
   return (
-    <div className="max-w-xl">
+    <div className="flex max-w-xl grow flex-col">
       <PageHeader title={t.recipeForm.edit} back={{ href: `/rezepte/${id}`, label: title }} />
       <EditForm recipe={{ id, version, title, servings, steps }} />
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { FormBody } from "@/forms/action-form";
+import { FormBody, PAGE_FORM } from "@/forms/action-form";
 import { useFormAction } from "@/forms/use-form-action";
 import { useI18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
@@ -17,15 +17,15 @@ export function EditForm({ recipe }: EditFormProps) {
   const initial = { title, servings: servings?.toString() ?? "", steps: steps.join("\n") };
   const stored = [title, servings ? plural(t.recipes.servings, servings, locale) : t.recipes.noServings, ...steps];
   return (
-    <form action={save}>
-      <FormBody state={state} initial={initial} pending={isPending} isLate={isLate} submit={t.actions.save}>
+    <form action={save} {...PAGE_FORM}>
+      <FormBody state={state} initial={initial} pending={isPending} isLate={isLate} submit={t.actions.save} isPage>
         {(field) => (
           <>
             <input type="hidden" name="recipeId" value={id} />
             {/* After a conflict, the version that is shown below. Saving again then replaces it knowingly. */}
             <input type="hidden" name="version" value={version} />
             {state.error === "conflict" && (
-              <p className="max-h-60 overflow-y-auto rounded-field bg-quiet px-3.5 py-3 text-sm whitespace-pre-line" tabIndex={0}>
+              <p className="max-h-60 overflow-y-auto text-sm whitespace-pre-line text-muted" tabIndex={0}>
                 {fill(t.review.storedNow, { text: stored.join("\n") })}
               </p>
             )}
