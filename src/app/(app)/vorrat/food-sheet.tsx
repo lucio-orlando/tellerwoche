@@ -31,10 +31,12 @@ type FoodSheetProps = {
   onClose: () => void;
   /** Somebody has said how much is there. Everything else leaves the sheet open. */
   onSaved: (food: PantryFood) => void;
+  /** Before a press on "there", "low" or "out" counts. */
+  onPress?: (food: PantryFood) => void;
 };
 
 /** Everything about the stock of one food. */
-export function FoodSheet({ opened, onClose: leave, onSaved }: FoodSheetProps) {
+export function FoodSheet({ opened, onClose: leave, ...on }: FoodSheetProps) {
   const { readUnsure } = useStock();
   const onClose = () => {
     readUnsure();
@@ -42,7 +44,7 @@ export function FoodSheet({ opened, onClose: leave, onSaved }: FoodSheetProps) {
   };
   return (
     <Sheet open={opened !== null} onClose={onClose}>
-      {opened && <FoodStep key={opened.id} opened={opened} onClose={onClose} onSaved={onSaved} />}
+      {opened && <FoodStep key={opened.id} opened={opened} onClose={onClose} {...on} />}
     </Sheet>
   );
 }
@@ -55,7 +57,7 @@ type Seen = Pick<PantryFood, "grams" | "confirmedAt">;
 /** Looks inactive while something is saved, but not for the blink of an eye. Nothing is disabled, or the focus would be lost. */
 const WAITING = "transition-opacity aria-busy:pointer-events-none aria-busy:opacity-60 aria-busy:delay-200";
 
-function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> & { opened: Opened }) {
+function FoodStep({ opened, onClose, onSaved, onPress }: Omit<FoodSheetProps, "opened"> & { opened: Opened }) {
   const router = useRouter();
   const i18n = useI18n();
   const { t, locale } = i18n;
@@ -136,6 +138,7 @@ function FoodStep({ opened, onClose, onSaved }: Omit<FoodSheetProps, "opened"> &
 
   const tap = (state: StockState) => {
     setAnswer(null);
+    onPress?.(food!);
     stock.tap(food!, state);
   };
 
