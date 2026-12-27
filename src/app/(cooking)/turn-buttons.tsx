@@ -36,7 +36,7 @@ export function TurnButtons({ onBack, next, onIngredients }: TurnButtonsProps) {
   const { t } = useI18n();
   const isHurried = useHurry(next.isTurning ? "" : `${next.label} ${next.seen}`);
   return (
-    <nav aria-label={t.cooking.title} className="@container bottom-0 z-1 flex bg-ground px-2 screen-high:sticky landscape:contents">
+    <nav aria-label={t.cooking.title} className="@container bottom-0 z-1 flex bg-ground px-[8px] screen-high:sticky landscape:contents">
       {onBack ? (
         <Edge className="shrink-0 landscape:col-start-1 landscape:w-[calc(min(5.5rem,13vw)+env(safe-area-inset-left))] landscape:pl-[env(safe-area-inset-left)]">
           <TurnButton icon={ChevronLeft} label={t.cooking.back} shortcut="ArrowLeft" look="small" onPress={onBack} />
@@ -125,8 +125,8 @@ function TurnButton({ describedBy, shortcut, isBusy, onMouseDown, onPress, ...fa
   );
 }
 
-/** What can be pressed, with nothing between two of them that does not answer. */
-const TARGET = "group flex w-full min-w-0 touch-manipulation px-1 pt-2 pb-safe-5 outline-none select-none landscape:py-2";
+/** What can be pressed, with nothing between two of them that does not answer. The room around it does not grow with the text. */
+const TARGET = "group flex w-full min-w-0 touch-manipulation px-[4px] pt-[8px] pb-[max(20px,env(safe-area-inset-bottom))] outline-none select-none landscape:py-2";
 
 /** What is seen of it. Its sizes depend on the screen as well, or large text would leave no room for what is written. */
 const PILL =

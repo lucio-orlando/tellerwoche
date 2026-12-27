@@ -9,6 +9,7 @@ import { createDal, DAL_STEPS, lookAtIt, planDinner } from "./lentil-dal";
 import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
+import { lookThrough } from "./views";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH" });
@@ -786,6 +787,16 @@ test("what has the focus never lies behind the buttons at the bottom", async ({ 
   await page.goto(`/plan/${meal}/kochen?schritt=anrichten`);
   await inSight(page.getByLabel(t.cooking.weight));
   await inSight(page.getByLabel(t.cooking.pot));
+});
+
+test("with large text on a small phone, a third of the screen is left for the step", async ({ page }) => {
+  await lookThrough(page, { name: "", width: 320, height: 568, text: 200 });
+  await page.goto(`/plan/${meal}/kochen?schritt=1`);
+  const text = page.getByText(DAL_STEPS[0]!);
+  await expect(text).toBeVisible();
+  const top = (await text.boundingBox())!.y;
+  const bottom = (await page.getByRole("navigation").boundingBox())!.y;
+  expect(bottom - top).toBeGreaterThan(568 / 3);
 });
 
 test("a hint is text beside an icon, and not a box", async ({ page }) => {

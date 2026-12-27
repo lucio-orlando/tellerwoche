@@ -22,15 +22,15 @@ type CookingHeaderProps = {
 /**
  * The way out, the dish, and how far it is, which opens the list of the steps. On a phone on its side, all of it shares a
  * line, as the step needs the height. With large text on a small phone, every part has a line of its own, and the day fits
- * beside the way out.
+ * beside the way out. What is between them does not grow with the text, so that some of the step is seen as well.
  */
 export function CookingHeader({ title, steps, place, date, onSteps, onIngredients }: CookingHeaderProps) {
   const i18n = useI18n();
   const { t, locale } = i18n;
   const isAtStep = place !== 0 && place !== "end";
   return (
-    <header className="@container px-[min(1.25rem,6.25vw)] pt-safe-4 landscape:col-start-2 landscape:row-start-1 not-screen-high:landscape:pt-2 wide:px-8">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-3.5 @max-[12rem]:justify-between @max-[12rem]:gap-y-3 not-screen-high:gap-y-1">
+    <header className="@container px-[min(1.25rem,6.25vw)] pt-[max(16px,env(safe-area-inset-top))] landscape:col-start-2 landscape:row-start-1 not-screen-high:landscape:pt-2 wide:px-8">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-3.5 @max-[12rem]:justify-between @max-[12rem]:gap-y-[8px] not-screen-high:gap-y-1">
         <div className="flex min-w-0 grow basis-full items-center gap-3 @max-[12rem]:contents not-screen-high:@min-[32rem]:basis-0">
           <LeaveLink
             label={t.cooking.leave}
