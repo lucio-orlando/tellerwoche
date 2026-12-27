@@ -15,7 +15,7 @@ export function List({ children }: { children: ReactNode }) {
 
 type RowProps = {
   title: string;
-  text?: string;
+  text?: ReactNode;
   icon?: LucideIcon;
   /** Something is wrong, which the icon has to say as well. */
   isWarning?: boolean;
