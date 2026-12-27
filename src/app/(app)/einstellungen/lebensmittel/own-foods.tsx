@@ -6,11 +6,10 @@ import { fill, formatNumber, plural } from "@/i18n/format";
 import type { OwnFoodView } from "@/server/own-foods";
 import { DoneNote } from "@/ui/done-note";
 import { EmptyState } from "@/ui/empty-state";
-import { List } from "@/ui/list";
+import { List, ListRow } from "@/ui/list";
 import { SearchField } from "@/ui/search-field";
 import { useSections } from "../../sections";
 import { findKnown } from "../../vorrat/pantry-data";
-import { OpenRow } from "../open-row";
 import { OwnFoodSheet } from "./own-food-sheet";
 
 /** Everything that the household has typed in, by name. */
@@ -55,5 +54,5 @@ function FoodRow({ food, onOpen }: { food: OwnFoodView; onOpen: () => void }) {
   const { t, locale } = useI18n();
   const section = useSections().find((one) => one.section === food.section)!.name;
   const kcal = fill(t.review.foodKcal, { amount: formatNumber(food.per100g.kcal, locale) });
-  return <OpenRow title={food.name} text={`${kcal}, ${section}`} onOpen={onOpen} />;
+  return <ListRow title={food.name} text={`${kcal}, ${section}`} onOpen={onOpen} />;
 }

@@ -8,11 +8,10 @@ import type { ProductView } from "@/server/products";
 import { buttonClass } from "@/ui/button";
 import { DoneNote } from "@/ui/done-note";
 import { EmptyState } from "@/ui/empty-state";
-import { List } from "@/ui/list";
+import { List, ListRow } from "@/ui/list";
 import { ProductCredit } from "@/ui/product-credit";
 import { SearchField } from "@/ui/search-field";
 import { findKnown } from "../../vorrat/pantry-data";
-import { OpenRow } from "../open-row";
 import { ProductSheet } from "./product-sheet";
 import { weightText } from "./weight-text";
 
@@ -68,7 +67,7 @@ function ProductRow({ product, onOpen }: { product: ProductView; onOpen: () => v
       <span lang="de">{product.food.name}</span>, {weightText(product, i18n)}
     </>
   );
-  return <OpenRow title={product.name} text={text} onOpen={onOpen} />;
+  return <ListRow title={product.name} text={text} onOpen={onOpen} />;
 }
 
 /** By its own name first, then by the food in it or the number on the package. */

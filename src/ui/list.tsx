@@ -14,19 +14,25 @@ export function List({ children }: { children: ReactNode }) {
 }
 
 type RowProps = {
-  title: string;
+  title: ReactNode;
   text?: ReactNode;
   icon?: LucideIcon;
   /** Something is wrong, which the icon has to say as well. */
   isWarning?: boolean;
   /** Makes the whole row a link. */
   href?: string;
-  /** What can be done with a row that is not a link. */
+  /** Makes the whole row a button, for what opens above the page. */
+  onOpen?: () => void;
+  /** Of that button. */
+  id?: string;
+  /** What can be done with a row that leads nowhere. */
   action?: ReactNode;
 };
 
-export function ListRow({ title, text, icon: Icon, isWarning, href, action }: RowProps) {
+export function ListRow({ title, text, icon: Icon, isWarning, href, onOpen, id, action }: RowProps) {
   const row = "flex min-h-16 items-center gap-4 @max-[12rem]:gap-2 px-4 py-3 wide:px-5";
+  const way = `${row} -outline-offset-4 hover:bg-quiet`;
+  const further = <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />;
   const content = (
     <>
       {Icon && <Icon className={`size-6 shrink-0 @max-[12rem]:hidden ${isWarning ? "text-danger" : "text-ink"}`} aria-hidden="true" />}
@@ -40,10 +46,15 @@ export function ListRow({ title, text, icon: Icon, isWarning, href, action }: Ro
     // With large text on a small phone, the words get the room of the icon.
     <li className="@container">
       {href ? (
-        <Link href={href} className={`${row} -outline-offset-4 hover:bg-quiet`}>
+        <Link href={href} className={way}>
           {content}
-          <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
+          {further}
         </Link>
+      ) : onOpen ? (
+        <button id={id} type="button" onClick={onOpen} className={`${way} w-full text-left`}>
+          {content}
+          {further}
+        </button>
       ) : (
         <div className={row}>
           {content}

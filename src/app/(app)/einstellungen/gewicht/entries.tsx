@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { dateOf } from "@/domain/dates";
 import type { Weighing } from "@/domain/weight";
@@ -8,7 +7,7 @@ import { useI18n } from "@/i18n/client";
 import { fill, formatDate } from "@/i18n/format";
 import { Button } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
-import { List } from "@/ui/list";
+import { List, ListRow } from "@/ui/list";
 import { ListHeading } from "@/ui/list-heading";
 import { PendingButton } from "@/ui/pending-button";
 import { Sheet, SheetBody, SheetFooter, SheetHeader, useSheetLock } from "@/ui/sheet";
@@ -78,25 +77,22 @@ export function Entries({ weighings, today, send, onDone, focusAfter }: EntriesP
             {shown.map((entry) => {
               const [day, weight] = [dayText(entry.day, today, locale), kilos(entry.weight, locale)];
               return (
-                <li key={entry.day}>
-                  <button
-                    id={idOf(entry.day)}
-                    type="button"
-                    onClick={() => setOpened(entry)}
-                    className="flex min-h-14 w-full items-center gap-4 px-4 py-2 text-left -outline-offset-4 hover:bg-quiet wide:px-5"
-                  >
-                    <span className="flex min-w-0 grow flex-wrap items-baseline justify-between gap-x-4">
-                      <span suppressHydrationWarning className="first-letter:uppercase">
+                <ListRow
+                  key={entry.day}
+                  id={idOf(entry.day)}
+                  onOpen={() => setOpened(entry)}
+                  title={
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-4">
+                      <span suppressHydrationWarning className="text-base font-normal first-letter:uppercase">
                         {day}
                       </span>
-                      <span className="text-row font-semibold tabular-nums">
+                      <span className="tabular-nums">
                         {fill(t.weight.entry, { weight })}
                         <span className="sr-only">{t.weight.change}</span>
                       </span>
                     </span>
-                    <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden="true" />
-                  </button>
-                </li>
+                  }
+                />
               );
             })}
           </List>
