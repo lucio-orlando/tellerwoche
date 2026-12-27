@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# Usage: restore.sh [--yes] <file>
+# Usage: restore.sh [--yes | --check] <file>
 # Replaces the database and the images with those of a backup. --yes skips the question; it is meant
-# for scripts/test-restore.sh. Like backup.sh, it reads the database from the PG* variables.
+# for scripts/test-restore.sh. --check only looks whether the backup could be restored, also while the app runs.
+# Like backup.sh, it reads the database from the PG* variables.
+#
+# For an encrypted backup, it asks for the private key. That is in no file, no variable of the container and no
+# list of processes.
 #
 # 1. Unpack into .restore in the data folder, and load a database <name>_restored.
 # 2. Rename both databases in one transaction. The running data is untouched until here.
@@ -22,6 +26,8 @@ images=$DATA_DIR/images
 current=$PGDATABASE
 restored=${current}_restored
 previous=${current}_previous
+# Set by `open_backup` for an encrypted backup.
+readable=
 
 fail() {
   echo "$1 Nothing was changed." >&2
@@ -71,19 +77,56 @@ settle_or_explain() {
 }
 
 on_exit() {
+  rm -rf -- "$readable"
   settle_or_explain
   [[ $outcome != finished ]] || echo "The restore was interrupted, but is complete." >&2
 }
 
-ask=true
-if [[ ${1:-} == --yes ]]; then
-  ask=false
+# Reads the private key without showing it. Whoever pastes all that age-keygen has written may do so.
+ask_for_key() {
+  local line
+  if [[ -t 0 ]]; then
+    stty -echo
+    echo "This backup is encrypted. Paste the private key from your password manager and press Enter. It is not shown." >&2
+  fi
+  while read -r line && [[ -z $line || $line == \#* ]]; do :; done
+  [[ ! -t 0 ]] || stty echo
+  private_key=${line//[[:space:]]/}
+  [[ $private_key =~ ^AGE-SECRET-KEY-1[A-Z0-9]{58}$ ]] || fail "That is not a private key. It starts with AGE-SECRET-KEY-1."
+}
+
+# Sets `archive` to the readable form of a backup, and looks whether it is complete.
+open_backup() {
+  [[ -f $1 ]] || fail "No such backup: $1."
+  [[ -r $1 ]] || fail "User $(id -u) may not read $1."
+  archive=$1
+  if [[ $1 == *.age ]]; then
+    ask_for_key
+    readable=$(mktemp -d)
+    trap 'rm -rf -- "$readable"' EXIT
+    archive=$readable/archive
+    age --decrypt --identity <(echo "$private_key") --output "$archive" "$1" ||
+      fail "The private key does not fit, or the backup is damaged."
+  fi
+  "$scripts/check-archive.sh" "$archive" || fail "This backup cannot be used."
+}
+
+mode=ask
+if [[ ${1:-} == --yes || ${1:-} == --check ]]; then
+  mode=${1#--}
   shift
 fi
-if [[ $# -gt 1 || ($# == 0 && ! -e $staging) ]]; then
-  echo "Usage: restore.sh <file>. These backups are there:" >&2
-  find "$BACKUP_DIR" -maxdepth 1 -name 'backup-*.tar.gz' -printf '%f\n' | sort >&2
+if [[ $# -gt 1 || ($# == 0 && (! -e $staging || $mode == check)) ]]; then
+  echo "Usage: restore.sh [--check] <file>. These backups are there:" >&2
+  find "$BACKUP_DIR" -maxdepth 1 \( -name 'backup-*.tar.gz' -o -name 'backup-*.tar.gz.age' \) -printf '%f\n' | sort >&2
   exit 1
+fi
+file=${1:-}
+[[ -z $file || $file == */* ]] || file=$BACKUP_DIR/$file
+if [[ $mode == check ]]; then
+  open_backup "$file"
+  echo "This backup is complete and could be restored. Nothing was changed."
+  exit 0
 fi
 
 # See backup.sh.
@@ -100,15 +143,11 @@ fi
 [[ $# == 1 ]] || exit 0
 # Without .restore, it is left over from a complete restore. It would make this one look complete as well.
 drop_previous || fail "The database $previous of an earlier restore could not be removed."
-file=$1
-[[ $file == */* ]] || file=$BACKUP_DIR/$file
 
-[[ -f $file ]] || fail "No such backup: $file."
-[[ -r $file ]] || fail "User $(id -u) may not read $file."
-"$scripts/check-archive.sh" "$file" || fail "This backup cannot be used."
+open_backup "$file"
 if mountpoint --quiet "$images"; then fail "The images are on a mount of their own and cannot be replaced."; fi
 
-if $ask; then
+if [[ $mode == ask ]]; then
   echo "This replaces everything in the app with $(basename "$file")."
   echo "Whatever was entered since then is lost, everyone has to sign in again, and open links stop working."
   read -r -p 'Type "yes" to go on: ' answer || true
@@ -117,11 +156,11 @@ fi
 
 mkdir "$staging" 2>/dev/null || fail "The data folder is not writable."
 trap on_exit EXIT
-needed=$(tar --list --verbose --gzip --file "$file" | awk '{ sum += $3 } END { printf "%.0f", sum }')
+needed=$(tar --list --verbose --gzip --file "$archive" | awk '{ sum += $3 } END { printf "%.0f", sum }')
 free=$(df --block-size=1 --output=avail "$DATA_DIR" | tail -1)
 awk -v needed="$needed" -v free="$free" 'BEGIN { exit !(needed < free) }' ||
   fail "There is not enough space: the backup needs $((needed / 1000000 + 1)) MB in the data folder."
-tar --extract --gzip --file "$file" --directory "$staging" --no-same-owner --no-same-permissions ||
+tar --extract --gzip --file "$archive" --directory "$staging" --no-same-owner --no-same-permissions ||
   fail "The backup could not be unpacked."
 # After a power failure, the files could otherwise be empty, although the database counts already.
 sync --file-system "$staging" || fail "The backup could not be written to the disk."
@@ -147,7 +186,7 @@ alter database :"current" rename to :"previous";
 alter database :"restored" rename to :"current";
 commit;
 SQL
-trap - EXIT
+trap 'rm -rf -- "$readable"' EXIT
 settle_or_explain
 [[ $outcome == finished ]] || fail "The database could not be replaced."
 echo "Restored $(basename "$file"). Start the app again: docker compose up -d"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: check-archive.sh <file>
-# Succeeds only for a complete backup that can be unpacked without writing anywhere else. Both
+# Succeeds only for a complete, readable backup that can be unpacked without writing anywhere else. Both
 # backup.sh and restore.sh ask it, so that no backup counts as good that could not be restored.
 set -euo pipefail
 

@@ -12,7 +12,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/tellerwoche restore.XXXXXX")
 export BACKUP_DIR="$work/backups"
 export POSTGRES_PASSWORD="database-password-$$" APP_URL="http://localhost:3000" APP_PORT=0
 export AUTH_SECRET="auth-secret-for-this-test-only-$$" SETUP_TOKEN="setup-token-for-this-test-only-$$"
-unset AUTH_SECRET_PREVIOUS TRUSTED_PROXIES ANTHROPIC_API_KEY AI_MODEL AI_MONTHLY_LIMIT_USD AI_DAILY_REQUESTS APP_BIND COMPOSE_PROFILES
+unset BACKUP_PUBLIC_KEY SMTP_URL MAIL_FROM AUTH_SECRET_PREVIOUS TRUSTED_PROXIES ANTHROPIC_API_KEY AI_MODEL AI_MONTHLY_LIMIT_USD AI_DAILY_REQUESTS APP_BIND COMPOSE_PROFILES
 # Not the owner's .env or override file.
 export COMPOSE_DISABLE_ENV_FILE=1 COMPOSE_FILE=compose.yaml
 
@@ -34,10 +34,12 @@ trap cleanup EXIT
 
 sql() { docker compose exec -T db psql -U meal -d meal -v ON_ERROR_STOP=1 -qAt -c "$1"; }
 in_backups() { docker compose run --rm --no-deps -T backup "$@"; }
-restore() { docker compose run --rm -T "$@" 2>&1; }
+# With the private key on standard input, as somebody would paste it.
+restore() { docker compose run --rm -T "$@" <<<"$PRIVATE_KEY" 2>&1; }
 # The same with another data folder. `docker compose run --volume` cannot replace a named volume.
-restore_into() { docker compose --file compose.yaml --file "$work/$1.yaml" run --rm -T restore --yes "$2" 2>&1; }
-backups() { find "$BACKUP_DIR" -name 'backup-*.tar.gz' | wc -l | tr -d ' '; }
+restore_into() { docker compose --file compose.yaml --file "$work/$1.yaml" run --rm -T restore --yes "$2" <<<"$PRIVATE_KEY" 2>&1; }
+backups() { find "$BACKUP_DIR" -name 'backup-*.tar.gz' -o -name 'backup-*.tar.gz.age' | wc -l | tr -d ' '; }
+newest_backup() { find "$BACKUP_DIR" -name 'backup-*.tar.gz*' -exec basename {} \; | sort | tail -1; }
 page() { docker compose exec -T app node -e 'fetch(`http://127.0.0.1:3000${process.argv[1]}`).then((r) => r.text()).then(console.log)' "$1"; }
 reset_admin() { docker compose exec -T app node reset-admin.mjs "$1" 2>&1; }
 # Whether the app gets to know the last backup. It takes up to a minute after one that was made by hand.
@@ -59,6 +61,7 @@ refuses() {
   if output=$("$@"); then fail "expected a refusal: $reason"; fi
   [[ $output == *"$reason"* ]] || fail "expected '$reason', got: $output"
   [[ $output != *"$POSTGRES_PASSWORD"* && $output != *wrong-password* ]] || fail "a password was printed"
+  [[ $output != *AGE-SECRET-KEY-1[A-Z0-9]* ]] || fail "a private key was printed"
   [[ $(sql 'select name from household') == "Now" ]] || fail "the household changed: $reason"
   [[ $(sql "select count(*) from pg_database where datname like 'meal\_%'") == 0 ]] || fail "a database is left over"
   [[ $(in_backups sh -c 'cat /data/images/one.txt; ls -A /data') == "image now"*"images" ]] || fail "the images changed: $reason"
@@ -90,7 +93,7 @@ refuses_to_start() {
 no_secrets_in_the_log() {
   local logs secret
   logs=$(docker compose logs)
-  for secret in "$POSTGRES_PASSWORD" "$AUTH_SECRET" "$SETUP_TOKEN"; do
+  for secret in "$POSTGRES_PASSWORD" "$AUTH_SECRET" "$SETUP_TOKEN" AGE-SECRET-KEY; do
     [[ $logs != *"$secret"* ]] || fail "a secret is in the log"
   done
 }
@@ -100,6 +103,14 @@ mkdir -m 777 "$BACKUP_DIR"
 [[ $EUID != 0 ]] || chown 1000:1000 "$BACKUP_DIR"
 mkdir -m 555 "$work/closed"
 docker compose build --quiet
+
+# The command from the README. Its output is all there is of the private key.
+new_key() { docker compose run --rm --no-deps -T backup age-keygen 2>/dev/null; }
+key_file=$(new_key)
+PRIVATE_KEY=$(tail -1 <<<"$key_file")
+BACKUP_PUBLIC_KEY=$(sed -n 's/^# public key: //p' <<<"$key_file")
+export BACKUP_PUBLIC_KEY
+[[ $PRIVATE_KEY == AGE-SECRET-KEY-1* && $BACKUP_PUBLIC_KEY == age1* ]] || fail "the command for a new key does not work"
 
 step "An installation that is one migration behind"
 cp -R drizzle "$work/drizzle"
@@ -157,6 +168,14 @@ fi
 [[ -z $(docker compose ps --quiet --status running app) ]] || fail "the app runs without its migrations"
 refuses_to_start "docker compose up -d"
 [[ $output == *"not writable"* ]] || fail "the reason is missing: $output"
+# Whoever mixes up the two keys must not find the private one in the log.
+for wrong_key in "$PRIVATE_KEY" "${BACKUP_PUBLIC_KEY%?}" "$BACKUP_PUBLIC_KEY --output /backups/x"; do
+  if output=$(docker compose run --rm -T -e BACKUP_PUBLIC_KEY="$wrong_key" prepare node migrate.mjs 2>&1); then
+    fail "the update went on with a wrong public key"
+  fi
+  [[ $output == *"BACKUP_PUBLIC_KEY"* && $output != *AGE-SECRET-KEY-1[A-Z0-9]* ]] || fail "after a wrong public key: $output"
+done
+[[ $(backups) == 0 ]] || fail "a backup was written with a wrong public key"
 [[ $(migrations) == $((total - 1)) ]] || fail "a migration ran although its backup failed"
 
 step "Backup, then migration, then foods, then start"
@@ -165,15 +184,33 @@ docker compose up --detach --wait
 [[ $(docker compose exec -T app sh -c 'node -e "
   require(\"sharp\")({ create: { width: 6000, height: 4000, channels: 3, background: \"red\" } }).jpeg().pipe(process.stdout)
 " | node src/server/import/convert-image.ts | head -c 12 | tail -c 4') == WEBP ]] || fail "the app cannot convert a picture"
-[[ -z $(docker compose exec -T app sh -c 'ls -A /backups 2>/dev/null; find / -name "backup-*.tar.gz" 2>/dev/null') ]] || fail "the app can see backups"
+[[ -z $(docker compose exec -T app sh -c 'ls -A /backups 2>/dev/null; find / -name "backup-*.tar.gz*" 2>/dev/null') ]] || fail "the app can see backups"
 if docker compose exec -T app touch /backup-status/x 2>/dev/null; then fail "the app can change the time of the last backup"; fi
 told_last_backup || fail "the app does not know the time of the last backup"
 [[ $(migrations) == "$total" ]] || fail "the migration did not run"
 # The one before the migration, which also counts for this night.
 [[ $(backups) == 1 ]] || fail "expected one backup, found $(backups)"
-[[ -z $(in_backups find /backups -name '*.tar.gz' ! -perm 600) ]] || fail "others can read a backup"
+[[ -z $(in_backups find /backups -type f ! -perm 600) ]] || fail "others can read a backup"
 [[ $(in_backups stat -c %a /backups) == 700 ]] || fail "others can open the folder"
-before_migration=$(basename "$(find "$BACKUP_DIR" -name 'backup-*.tar.gz' | sort | head -1)")
+before_migration=$(newest_backup)
+
+step "Nobody can read a backup without the private key"
+[[ $before_migration == backup-*.tar.gz.age ]] || fail "the backup is not encrypted: $before_migration"
+[[ $(in_backups head -c 21 "/backups/$before_migration") == age-encryption.org/v1 ]] || fail "the backup is not encrypted"
+[[ $(in_backups ls -A /backups | sort | tr '\n' ' ') == "$before_migration last-success " ]] || fail "something else is in the folder"
+# While it was made, there was a readable copy.
+docker compose exec -T backup scripts/backup.sh
+[[ -z $(docker compose exec -T backup sh -c 'find /tmp /data /backups -name "database.dump*" -o -name "archive*" -o -name "*.tar.gz"') ]] ||
+  fail "a readable copy is left over"
+in_backups sh -c 'rm "$(ls /backups/backup-*.age | tail -1)"'
+output=$(restore restore --check "$before_migration") || fail "the key does not open the backup: $output"
+[[ $output == *"complete"* ]] || fail "the check says: $output"
+# Together with the comments that age-keygen writes above it.
+output=$(docker compose run --rm -T restore --check "$before_migration" <<<"$key_file" 2>&1) || fail "the pasted key does not work: $output"
+if output=$(docker compose run --rm -T restore --check "$before_migration" <<<"$(new_key | tail -1)" 2>&1); then
+  fail "another key opens the backup"
+fi
+[[ $output == *"private key does not fit"* && $output != *AGE-SECRET-KEY-1[A-Z0-9]* ]] || fail "with another key: $output"
 
 step "A database that starts later than the app"
 docker compose stop db
@@ -191,8 +228,8 @@ done
 [[ $(docker compose ps app --format '{{.Health}}') == healthy ]] || fail "the app did not come back by itself"
 
 step "Old backups go, but never the newest 14, and everything else stays"
-in_backups sh -c 'cd /backups; for day in $(seq 10 29); do touch "backup-202001$day-030000.tar.gz"; done
-  touch backup-20200101-030000.tar.gz.txt holiday.tar.gz'
+in_backups sh -c 'cd /backups; for day in $(seq 10 29); do touch "backup-202001$day-030000.tar.gz$([ $((day % 2)) = 0 ] || echo .age)"; done
+  touch backup-20200101-030000.tar.gz.txt backup-20200101-030000.tar.gz.age.txt holiday.tar.gz holiday.tar.gz.age'
 if docker compose run --rm --no-deps -T -e PGPASSWORD=wrong-password backup scripts/backup.sh >/dev/null 2>&1; then
   fail "a backup without the database counted as good"
 fi
@@ -201,15 +238,16 @@ services: { backup: { volumes: !override ["data:/data:ro", "full:/backups"] } }
 volumes: { full: { driver_opts: { type: tmpfs, device: tmpfs, o: "size=4k,uid=1000" } } }
 YAML
 if output=$(docker compose --file compose.yaml --file "$work/full-backups.yaml" run --rm --no-deps -T backup \
-  sh -c 'scripts/backup.sh || { ls -A /backups; false; }' 2>&1); then
+  sh -c 'scripts/backup.sh || { ls -A /backups | sed "s/^/left over: /"; false; }' 2>&1); then
   fail "a backup on a full disk counted as good"
 fi
-[[ $output == *"Backup failed"* && $output != *.unfinished* && $output != *last-success* ]] || fail "after a full disk: $output"
+[[ $output == *"Backup failed"* && $output != *"left over"* ]] || fail "after a full disk: $output"
 docker volume rm "${COMPOSE_PROJECT_NAME}_full" >/dev/null
 [[ $(backups) == 21 ]] || fail "a failed backup removed an old one"
 [[ -z $(in_backups find /backups -name '.unfinished*') ]] || fail "an unfinished backup is left over"
 # As if the power had failed during a backup.
 in_backups mkdir /backups/.unfinished /backups/.unfinished-20261225-030000
+docker compose exec -T backup sh -c 'mkdir -p /tmp/tellerwoche-backup && touch /tmp/tellerwoche-backup/database.dump'
 # Images come and go while the backup reads them.
 docker compose exec --detach app node -e '
   const { rmSync, writeFileSync } = require("node:fs");
@@ -231,10 +269,13 @@ docker compose restart app
 docker compose up --detach --wait
 # This one, the one before the migration, and twelve old ones.
 [[ $(backups) == 14 ]] || fail "expected 14 backups after a long break, found $(backups)"
-[[ -e $BACKUP_DIR/backup-20200118-030000.tar.gz && ! -e $BACKUP_DIR/backup-20200117-030000.tar.gz ]] ||
+[[ -e $BACKUP_DIR/backup-20200118-030000.tar.gz && ! -e $BACKUP_DIR/backup-20200117-030000.tar.gz.age ]] ||
   fail "the wrong backups were deleted"
 [[ -z $(in_backups find /backups -name '.unfinished*') ]] || fail "an unfinished backup is left over"
-[[ -e $BACKUP_DIR/backup-20200101-030000.tar.gz.txt && -e $BACKUP_DIR/holiday.tar.gz ]] || fail "a foreign file is gone"
+[[ -z $(docker compose exec -T backup ls -A /tmp) ]] || fail "a readable copy is left over from an unfinished backup"
+for name in backup-20200101-030000.tar.gz.txt backup-20200101-030000.tar.gz.age.txt holiday.tar.gz holiday.tar.gz.age; do
+  [[ -e $BACKUP_DIR/$name ]] || fail "a foreign file is gone: $name"
+done
 docker compose stop backup
 # Now with a clock that is ten years ahead, for which every backup is old.
 in_backups sh -c 'cd /backups; rm backup-2020*; for day in $(seq 10 29); do touch "backup-202611$day-030000.tar.gz"; done'
@@ -246,7 +287,20 @@ docker compose run --rm --no-deps -T "${with_stand_ins[@]}" backup scripts/backu
 [[ $(backups) == 14 ]] || fail "expected 14 backups after a clock that was ahead, found $(backups)"
 in_backups sh -c 'rm /backups/backup-2036*'
 rm "$work/stand-ins/date"
-latest=$(basename "$(find "$BACKUP_DIR" -name 'backup-*.tar.gz' | sort | tail -1)")
+latest=$(newest_backup)
+
+step "A backup that does not reach the folder in one piece does not count"
+stand_in age <<'SH'
+[[ $* != *--encrypt* ]] || { /usr/bin/age "$@" && truncate --size=-100 /backups/.unfinished/archive; exit; }
+exec /usr/bin/age "$@"
+SH
+success_before=$(in_backups cat /backups/last-success)
+if output=$(docker compose run --rm --no-deps -T "${with_stand_ins[@]}" backup scripts/backup.sh 2>&1); then
+  fail "a damaged backup counted as good"
+fi
+[[ $output == *"Backup failed"* && $(newest_backup) == "$latest" ]] || fail "after a damaged backup: $output"
+[[ $(in_backups cat /backups/last-success) == "$success_before" ]] || fail "a damaged backup counted as good"
+rm "$work/stand-ins/age"
 
 step "Refused restores change nothing"
 sql "update household set name = 'Now'"
@@ -260,12 +314,17 @@ docker compose exec -T db psql -U meal -d crafted -q -c 'alter table drizzle.__d
   -c "update drizzle.__drizzle_migrations set created_at = 'a[\$(touch /data/ran)]'"
 docker compose run --rm --no-deps -T -e PGDATABASE=crafted backup scripts/backup.sh
 docker compose exec -T db psql -U meal -d postgres -q -c 'drop database crafted'
-in_backups sh -c 'mv "$(ls /backups/backup-*.tar.gz | tail -1)" /backups/crafted.tar.gz'
-refuses "not a backup of the app" restore restore --yes crafted.tar.gz
-refuses "Nothing was changed" restore restore "$latest" </dev/null
-refuses "No such backup" restore restore --yes backup-20000101-000000.tar.gz
-in_backups sh -c "head -c 3000 '/backups/$latest' > /backups/cut.tar.gz"
-refuses "damaged" restore restore --yes cut.tar.gz
+in_backups sh -c 'mv "$(ls /backups/backup-*.tar.gz.age | tail -1)" /backups/crafted.tar.gz.age'
+refuses "not a backup of the app" restore restore --yes crafted.tar.gz.age
+# With the key, but without an answer to the question.
+refuses "Nothing was changed" restore restore "$latest"
+refuses "No such backup" restore restore --yes backup-20000101-000000.tar.gz.age
+in_backups sh -c "head -c 3000 '/backups/$latest' > /backups/cut.tar.gz.age"
+refuses "damaged" restore restore --yes cut.tar.gz.age
+without_key() { PRIVATE_KEY=$1 restore "${@:2}"; }
+refuses "not a private key" without_key "" restore --yes "$latest"
+refuses "not a private key" without_key "$BACKUP_PUBLIC_KEY" restore --yes "$latest"
+refuses "private key does not fit" without_key "$(new_key | tail -1)" restore --yes "$latest"
 in_backups sh -c 'cd "$(mktemp -d)" && mkdir images && echo x > database.dump && echo x > secret
   tar -czf /backups/no-dump.tar.gz images
   tar -czf /backups/broken-dump.tar.gz database.dump images
@@ -340,7 +399,7 @@ use_app() {
 }
 killed() {
   local point=$1 expected=$2 output
-  docker compose run --rm --no-deps -T restore --yes "$latest" >/dev/null 2>&1 || fail "no clean start for $point"
+  restore --no-deps restore --yes "$latest" >/dev/null || fail "no clean start for $point"
   use_app
   if restore "${with_stand_ins[@]}" -e KILL_AT="$point" restore --yes "$latest" >/dev/null; then fail "not killed $point"; fi
   # Whoever comes next must not take half of it for the whole.
@@ -351,7 +410,7 @@ killed() {
     [[ $(state) == "Now, image now" || $(state) == "Zuhause, image" ]] || fail "a mixture was backed up, killed $point: $(state)"
   fi
   # The next restore fails, but not at the expense of the data.
-  if output=$(restore restore --yes cut.tar.gz); then fail "a damaged backup was restored"; fi
+  if output=$(restore restore --yes cut.tar.gz.age); then fail "a damaged backup was restored"; fi
   [[ $(state) == "$expected" ]] || fail "killed $point: expected '$expected', got '$(state)' after: $output"
   [[ $(in_backups ls -A /data) == images ]] || fail "something is left over in the data folder, killed $point"
   [[ $(sql "select count(*) from pg_database where datname like 'meal\_%'") == 0 ]] || fail "a database is left over"
@@ -389,7 +448,7 @@ rm -r "$work/stand-ins"
 
 step "Everything is lost, and comes back from the backup before the migration"
 docker compose down --volumes
-docker compose run --rm -T restore --yes "$before_migration"
+restore restore --yes "$before_migration"
 [[ $(sql 'select (select count(*) from session) + (select count(*) from login_challenge) + (select count(*) from access_token)') == 0 ]] ||
   fail "a session or link came back"
 [[ $(migrations) == $((total - 1)) ]] || fail "the backup is not the one before the migration"
@@ -398,6 +457,18 @@ docker compose up --detach --wait
 [[ $(sql 'select name from household') == "Zuhause" ]] || fail "the household is missing"
 [[ $(docker compose exec -T app cat "/data/images/a folder/ä.txt") == "image" ]] || fail "the image is missing"
 [[ $(docker compose exec -T app ls -A /data) == "images" ]] || fail "something is left over in the data folder"
+
+step "Without a public key, backups are readable, say so, and can still be restored"
+output=$(docker compose exec -T -e BACKUP_PUBLIC_KEY= backup scripts/backup.sh 2>&1) || fail "no backup without a key: $output"
+[[ $output == *"not encrypted"* ]] || fail "nobody is told that the backup is not encrypted: $output"
+readable=$(newest_backup)
+[[ $readable == *.tar.gz ]] || fail "expected a readable backup, got $readable"
+sql "update household set name = 'Now'"
+docker compose stop app backup
+# It needs no key, so it must not wait for one.
+docker compose run --rm -T restore --yes "$readable" </dev/null
+[[ $(sql 'select name from household') == "Zuhause" ]] || fail "a readable backup was not restored"
+docker compose up --detach --wait
 
 step "An administrator who is locked out, and nobody else, gets a link that opens"
 sql "insert into person (household_id, user_id, name, role)
