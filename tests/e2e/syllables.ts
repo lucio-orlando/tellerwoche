@@ -2,7 +2,7 @@ import type { Locator } from "@playwright/test";
 
 /**
  * How many letters of a word stand alone at the start of a line at least, over all names in `texts` and all breaks in
- * them. A huge number without any, as in a browser that knows no syllables.
+ * them. A huge number without any.
  */
 export const shortestRest = async (texts: Locator) =>
   Math.min(

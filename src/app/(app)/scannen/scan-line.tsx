@@ -66,15 +66,15 @@ export function ScanLine({ entry, isLatest, onAssign }: ScanLineProps) {
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
         <Icon className={`mt-0.5 shrink-0 ${isLatest ? "size-7" : "size-6"} ${sign}`} strokeWidth={status === "booked" ? 3 : 2} aria-hidden="true" />
         <div className={`relative min-w-0 grow ${isFoldable ? "group basis-40" : "order-last basis-full @min-[15rem]:order-none @min-[15rem]:basis-0"}`}>
+          {/* As a heading is a block, the browser would close it with an invisible sign for its direction, also within a line. Some would no longer hyphenate the word before it. */}
           <h3
             lang={isNameOfFood ? "de" : undefined}
-            className={`font-bold ${size} ${isFoldable ? "inline" : ""} ${isNameOfFood ? "hyphens-auto" : ""} ${status === "takenBack" ? "text-muted line-through" : ""}`}
+            className={`font-bold ${size} ${isFoldable ? "inline [unicode-bidi:normal]" : ""} ${isNameOfFood ? "hyphens-auto" : ""} ${status === "takenBack" ? "text-muted line-through" : ""}`}
           >
-            {/* Browsers count one letter more after a heading in a line, so its one arrow needs the limit of two. */}
-            {isFoldable ? <BeforeIcons text={title} count={2} /> : title}
+            <BeforeIcons count={isFoldable ? 1 : 0}>{title}</BeforeIcons>
           </h3>
           {isFoldable && (
-            <AfterWord>
+            <AfterWord count={1}>
               <ChevronDown className={`ml-0.5 inline size-5 transition-transform group-hover:text-ink ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
             </AfterWord>
           )}

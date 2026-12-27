@@ -1,23 +1,18 @@
 import type { ReactNode } from "react";
 
-/** A small icon right after a text. An invisible sign keeps it on the line of the last word. */
-export function AfterWord({ children }: { children: ReactNode }) {
-  return <span className="whitespace-nowrap text-muted before:content-['\2060']">{children}</span>;
+// Small icons after a text stay on the line of its last word: the text keeps their room free at its end, and they are
+// pulled into it. An invisible sign between the two would do as well, but with one, some browsers, such as Chrome on
+// Linux, no longer know the word, and tear it without a hyphen.
+
+type Icons = { /** Each is as wide as size-5.5, with the space before it. */ count: 0 | 1 | 2; children: ReactNode };
+
+export function BeforeIcons({ count, children }: Icons) {
+  return <span className={ROOM[count]}>{children}</span>;
 }
 
-/**
- * The text before none, one or two of these, inside of what is hyphenated. Each counts as two letters of the last word,
- * so three letters could not stay together without a limit of its own, as in "Milchschokola-de". For a long word before
- * it, that limit could leave no place for a hyphen at all.
- */
-export function BeforeIcons({ text, count }: { text: string; count: number }) {
-  const last = text.lastIndexOf(" ") + 1;
-  return (
-    <>
-      {text.slice(0, last)}
-      <span className={LIMITS[count]}>{text.slice(last)}</span>
-    </>
-  );
+export function AfterWord({ count, children }: Icons) {
+  return <span className={`whitespace-nowrap text-muted ${PULL[count]}`}>{children}</span>;
 }
 
-const LIMITS = ["", "[hyphenate-limit-chars:8_3_5]", "[hyphenate-limit-chars:8_3_7]"];
+const ROOM = ["", "pr-5.5", "pr-11"];
+const PULL = ["", "-ml-5.5", "-ml-11"];

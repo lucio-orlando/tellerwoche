@@ -35,6 +35,7 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
   const isSimple = food.tracking === "simple";
   const isThere = !isNew && stateOfStock(food) !== "unclear";
   const hasArrow = isSimple || isThere;
+  const icons = food.regular && hasArrow ? 2 : food.regular || hasArrow ? 1 : 0;
   const isUnsure = unsure.has(food.id);
   const doubt = said ? null : isUnsure ? t.stock.unconfirmed : isNew ? null : doubtText(food, i18n);
   return (
@@ -48,19 +49,17 @@ export function FoodRow({ food, isNew = false, onOpen, onPress }: FoodRowProps) 
         <span className="min-w-0 grow basis-24">
           <span className="block text-row font-semibold @max-[20rem]:text-base">
             <span lang="de" className="hyphens-auto">
-              <BeforeIcons text={food.name} count={Number(food.regular) + Number(hasArrow)} />
+              <BeforeIcons count={icons}>{food.name}</BeforeIcons>
             </span>
-            {food.regular && (
-              <AfterWord>
-                <Repeat className="ml-1.5 inline size-4 align-[-0.1em]" aria-hidden="true" />
-                <span className="sr-only">{t.stock.regular}</span>
-              </AfterWord>
-            )}
-            {hasArrow && (
-              <AfterWord>
-                <ChevronRight className="ml-0.5 inline size-4.5 align-[-0.15em] group-hover:text-ink" aria-hidden="true" />
-              </AfterWord>
-            )}
+            <AfterWord count={icons}>
+              {food.regular && (
+                <>
+                  <Repeat className="ml-1.5 inline size-4 align-[-0.1em]" aria-hidden="true" />
+                  <span className="sr-only">{t.stock.regular}</span>
+                </>
+              )}
+              {hasArrow && <ChevronRight className="ml-1 inline size-4.5 align-[-0.15em] group-hover:text-ink" aria-hidden="true" />}
+            </AfterWord>
           </span>
           {isNew && food.fullName && (
             <span lang="de" className="block text-sm text-muted">
