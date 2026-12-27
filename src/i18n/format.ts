@@ -36,8 +36,12 @@ export function fill(message: string, values: Record<string, string | number>): 
   return message.replace(/\{(\w+)\}/g, (placeholder, name: string) => String(values[name] ?? placeholder));
 }
 
+type Forms = { one: string; other: string };
+
+/** Picks the form for a number. Its {count} is still there, for a number with a look of its own. */
+export const pluralForm = ({ one, other }: Forms, count: number, locale: Locale): string =>
+  new Intl.PluralRules(INTL_TAGS[locale]).select(count) === "one" ? one : other;
+
 /** Picks the form for a number and fills in {count}. */
-export function plural(forms: { one: string; other: string }, count: number, locale: Locale): string {
-  const isOne = new Intl.PluralRules(INTL_TAGS[locale]).select(count) === "one";
-  return fill(isOne ? forms.one : forms.other, { count: formatNumber(count, locale) });
-}
+export const plural = (forms: Forms, count: number, locale: Locale): string =>
+  fill(pluralForm(forms, count, locale), { count: formatNumber(count, locale) });

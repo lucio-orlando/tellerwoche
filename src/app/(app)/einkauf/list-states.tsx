@@ -16,6 +16,7 @@ import { FormMessage } from "@/ui/form-message";
 import { PendingButton } from "@/ui/pending-button";
 import { Plate } from "@/ui/plate";
 import { changeRangeAction } from "./actions";
+import { FilledText } from "./filled-text";
 import type { Row } from "./rows";
 import { useShoppingStore } from "./shopping-provider";
 import { dayText, occasionsText, occasionText } from "./texts";
@@ -24,12 +25,11 @@ import { dayText, occasionsText, occasionText } from "./texts";
 export function ForDay({ day, meals }: { day: string; meals: ListMeal[] }) {
   const { t, locale } = useI18n();
   const dishes = new Set(meals.filter(({ date }) => date === day).map(({ title }) => title));
-  const [before, after] = t.shopping.forDishes.split("{dishes}");
   return (
     <p className="font-semibold hyphens-auto">
-      {before}
-      <span lang="de">{formatList([...dishes], locale)}</span>
-      {after}
+      <FilledText text={t.shopping.forDishes} name="dishes">
+        <span lang="de">{formatList([...dishes], locale)}</span>
+      </FilledText>
     </p>
   );
 }

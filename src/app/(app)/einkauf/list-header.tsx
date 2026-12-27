@@ -2,9 +2,10 @@
 
 import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/client";
-import { fill, formatNumber, plural } from "@/i18n/format";
+import { fill, formatNumber, pluralForm } from "@/i18n/format";
 import type { ListView } from "@/server/shopping";
 import { SettingsLink } from "@/ui/settings-link";
+import { FilledText } from "./filled-text";
 import type { Row } from "./rows";
 import { dayText, weekdayText } from "./texts";
 
@@ -52,14 +53,9 @@ function HowMany({ list, rows, day }: { list: ListView; rows: Row[]; day: string
   const open = rows.filter(({ state }) => state === "needed").length;
   if (list.items.length === 0) return fill(t.shopping.until, { day });
   if (open === 0) return fill(t.shopping.settledUntil, { day });
-  const text = fill(plural(t.shopping.openUntil, open, locale), { day });
-  const number = formatNumber(open, locale);
-  const at = text.indexOf(number);
   return (
-    <>
-      {text.slice(0, at)}
-      <strong className="font-bold text-ink">{number}</strong>
-      {text.slice(at + number.length)}
-    </>
+    <FilledText text={fill(pluralForm(t.shopping.openUntil, open, locale), { day })} name="count">
+      <strong className="font-bold text-ink">{formatNumber(open, locale)}</strong>
+    </FilledText>
   );
 }
