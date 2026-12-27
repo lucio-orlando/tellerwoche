@@ -4,10 +4,10 @@
  * colours. One that cannot be ticked is dotted and see-through, as a paler one is hard to notice in the dark.
  */
 export const checkboxClass =
-  "grid size-6 shrink-0 appearance-none place-items-center rounded-[0.3rem] border-2 border-outline bg-ground " +
-  "checked:border-ink checked:bg-ink indeterminate:border-ink indeterminate:bg-ink " +
-  "disabled:not-checked:not-indeterminate:border-dotted disabled:not-checked:not-indeterminate:bg-transparent " +
+  "grid size-7 shrink-0 appearance-none place-items-center rounded-[0.5625rem] border-[2.5px] border-ink bg-ground " +
+  "checked:bg-ink indeterminate:bg-ink " +
+  "disabled:not-checked:not-indeterminate:border-dotted disabled:not-checked:not-indeterminate:border-outline disabled:not-checked:not-indeterminate:bg-transparent " +
   "disabled:checked:opacity-60 disabled:indeterminate:opacity-60 " +
-  "before:hidden checked:before:block indeterminate:before:block before:h-3.25 before:w-1.75 before:-translate-y-0.5 before:rotate-45 " +
-  "before:border-r-[0.1875rem] before:border-b-[0.1875rem] before:border-ground " +
-  "indeterminate:before:h-0 indeterminate:before:w-3 indeterminate:before:translate-y-0 indeterminate:before:rotate-0 indeterminate:before:border-r-0";
+  "before:hidden checked:before:block indeterminate:before:block before:h-4 before:w-2.25 before:-translate-y-0.5 before:rotate-45 " +
+  "before:border-r-[0.21875rem] before:border-b-[0.21875rem] before:border-ground " +
+  "indeterminate:before:h-0 indeterminate:before:w-3.5 indeterminate:before:translate-y-0 indeterminate:before:rotate-0 indeterminate:before:border-r-0";

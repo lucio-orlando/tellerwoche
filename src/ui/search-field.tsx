@@ -26,9 +26,9 @@ export function SearchField({ label, onChange, ref, ...input }: SearchFieldProps
     ref.current?.focus();
   };
   return (
-    <div className="flex items-center rounded-field border-2 border-outline bg-quiet outline-ink has-[input:focus]:outline-3 has-[input:focus]:outline-offset-1">
-      <label htmlFor={id} className="shrink-0 pl-3 text-muted">
-        <Search className="size-5" aria-hidden="true" />
+    <div className="flex min-h-13 items-center rounded-full border-[1.5px] border-outline bg-quiet outline-ink has-[input:focus]:outline-3 has-[input:focus]:outline-offset-1">
+      <label htmlFor={id} className="shrink-0 pl-4 text-muted">
+        <Search className="size-5.5" aria-hidden="true" />
         <span className="sr-only">{label}</span>
       </label>
       <input
@@ -41,7 +41,7 @@ export function SearchField({ label, onChange, ref, ...input }: SearchFieldProps
         placeholder={label}
         {...input}
         onChange={(event) => onChange(event.target.value)}
-        className="peer min-h-11 w-full min-w-0 bg-transparent px-2.5 outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+        className="peer min-h-11 w-full min-w-0 self-stretch rounded-full bg-transparent px-2.5 outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
       />
       <span className="contents peer-placeholder-shown:hidden">
         <IconButton label={t.actions.clearSearch} icon={X} onClick={clear} />

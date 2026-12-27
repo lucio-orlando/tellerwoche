@@ -1,3 +1,4 @@
+import { CircleAlert } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
 export type FieldProps = { label: string; hint?: ReactNode; error?: string };
@@ -15,11 +16,7 @@ export function Field({ label, hint, error, children }: FieldProps & { children:
         {label}
       </label>
       {children({ id, "aria-invalid": error ? true : undefined, "aria-describedby": descriptions || undefined })}
-      {error && (
-        <p id={`${id}-error`} className="font-medium text-danger">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
       {hint && (
         <p id={`${id}-hint`} className="text-sm text-muted">
           {hint}
@@ -29,6 +26,16 @@ export function Field({ label, hint, error, children }: FieldProps & { children:
   );
 }
 
-/** The border around a control. It shows the focus, as the control may share it with a button. */
+/** What is wrong with one answer. The icon says it as well, as a colour alone is not seen by everybody. */
+export function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="flex gap-1.5 font-medium text-danger">
+      <CircleAlert className="mt-0.5 size-5 max-w-[6vw] shrink-0" aria-hidden="true" />
+      <span className="min-w-0">{children}</span>
+    </p>
+  );
+}
+
+/** The surface around a control. It shows the focus, as the control may share it with a button. */
 export const boxClass =
-  "flex items-center rounded-field border-2 border-outline bg-quiet outline-ink has-aria-invalid:border-danger has-[:is(input,select,textarea):focus]:outline-3 has-[:is(input,select,textarea):focus]:outline-offset-1";
+  "flex min-h-14 items-center rounded-field border-[1.5px] border-outline bg-quiet outline-ink has-aria-invalid:border-danger has-[:is(input,select,textarea):focus]:outline-3 has-[:is(input,select,textarea):focus]:outline-offset-1";

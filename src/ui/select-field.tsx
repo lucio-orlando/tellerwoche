@@ -12,7 +12,7 @@ export function SelectField({ label, hint, error, options, ...select }: SelectFi
       {(control) => (
         <div className={`${boxClass} relative`}>
           <select
-            className="min-h-11 w-full min-w-0 grow appearance-none rounded-field bg-quiet pr-10 pl-3 outline-none"
+            className="min-h-11 w-full min-w-0 grow appearance-none self-stretch rounded-field bg-quiet pr-11 pl-[min(1rem,5vw)] text-row outline-none"
             {...control}
             {...select}
           >
@@ -22,7 +22,7 @@ export function SelectField({ label, hint, error, options, ...select }: SelectFi
               </option>
             ))}
           </select>
-          <ChevronDown className="pointer-events-none absolute right-3 size-5 text-muted" aria-hidden="true" />
+          <ChevronDown className="pointer-events-none absolute right-3.5 size-5.5 text-muted" aria-hidden="true" />
         </div>
       )}
     </Field>

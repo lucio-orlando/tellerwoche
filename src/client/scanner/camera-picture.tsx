@@ -47,7 +47,7 @@ function LightButton({ setLight }: { setLight: NonNullable<Camera["setLight"]> }
       aria-pressed={isOn}
       // Phones refuse the light when they are hot or the battery is low. Then the button stays as it is.
       onClick={() => setLight(!isOn).then(() => setIsOn(!isOn), () => {})}
-      className="row-start-3 flex min-h-12 items-center gap-2 justify-self-end rounded-field bg-ink px-4 font-semibold text-ground"
+      className="row-start-3 flex min-h-12 items-center gap-2 justify-self-end rounded-full bg-ink px-4 font-semibold text-ground forced-colors:border-2"
     >
       <Icon className="size-5" aria-hidden="true" />
       {t.scanner.light}

@@ -21,10 +21,10 @@ type CookingHeaderProps = {
 export function CookingHeader({ title, steps, step, done, onSteps, onIngredients }: CookingHeaderProps) {
   const { t, locale } = useI18n();
   return (
-    <header className="@container border-b-2 border-line pt-safe-2 pr-safe-3 pb-2 pl-safe-2 landscape:col-start-2 landscape:row-start-1 landscape:px-3">
+    <header className="@container border-b border-line pt-safe-2 pr-safe-3 pb-2 pl-safe-2 landscape:col-start-2 landscape:row-start-1 landscape:px-3">
       {/* With large text, the title gets a line of its own. */}
       <div className="flex items-center gap-2 @max-[17rem]:flex-wrap @max-[17rem]:justify-between">
-        <LeaveLink label={t.cooking.leave} className="grid size-12 shrink-0 place-items-center rounded-field text-muted hover:text-ink">
+        <LeaveLink label={t.cooking.leave} className="grid size-12 shrink-0 place-items-center rounded-full text-muted hover:text-ink">
           <X className="size-6" aria-hidden="true" />
         </LeaveLink>
         <h1
@@ -38,7 +38,7 @@ export function CookingHeader({ title, steps, step, done, onSteps, onIngredients
           <button
             type="button"
             onClick={onIngredients}
-            className="hidden min-h-12 shrink-0 items-center gap-2 rounded-field px-3 font-semibold text-ink hover:bg-quiet landscape:flex wide:screen-high:landscape:hidden"
+            className="hidden min-h-12 shrink-0 items-center gap-2 rounded-full px-3 font-semibold text-ink hover:bg-quiet landscape:flex wide:screen-high:landscape:hidden"
           >
             <Carrot className="size-5" aria-hidden="true" />
             <span className="@max-[26rem]:sr-only">{t.recipe.ingredients}</span>
@@ -48,7 +48,7 @@ export function CookingHeader({ title, steps, step, done, onSteps, onIngredients
           <button
             type="button"
             onClick={onSteps}
-            className="flex min-h-12 shrink-0 items-center gap-1.5 rounded-field pr-1 pl-1 text-sm font-semibold text-ink hover:bg-quiet"
+            className="flex min-h-12 shrink-0 items-center gap-1.5 rounded-full pr-1 pl-1 text-sm font-semibold text-ink hover:bg-quiet"
           >
             <span className="relative grid size-14 place-items-center">
               <Rim

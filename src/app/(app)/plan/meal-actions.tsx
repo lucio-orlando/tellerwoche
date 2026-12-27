@@ -51,7 +51,7 @@ export function StatusField({ meal, leftovers, monday, isPast, onMark }: StatusF
             type="button"
             aria-pressed={status === meal.status}
             onClick={() => press(status)}
-            className="min-h-11 rounded-field border-2 border-outline px-1 text-sm font-semibold hover:bg-quiet aria-pressed:border-ink aria-pressed:bg-quiet forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-pressed:forced-color-adjust-none"
+            className="min-h-11 rounded-full bg-quiet px-1 text-sm font-semibold hover:bg-line aria-pressed:bg-ink aria-pressed:text-ground forced-colors:border-2 forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-pressed:forced-color-adjust-none"
           >
             {statusText(status, meal, i18n)}
           </button>

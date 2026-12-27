@@ -71,7 +71,7 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
             type="button"
             aria-pressed={pressed === kind}
             onClick={() => press(kind)}
-            className="min-h-12 rounded-field border-2 border-outline px-2 font-semibold aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-ground"
+            className="min-h-12 rounded-full bg-quiet px-2 font-semibold hover:bg-line aria-pressed:bg-ink aria-pressed:text-ground forced-colors:border-2 forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-pressed:forced-color-adjust-none"
           >
             {answers[kind]}
           </button>

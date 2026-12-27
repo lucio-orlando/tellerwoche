@@ -41,7 +41,7 @@ export function AmountField({ food, typed, problem, field, onType }: AmountField
           error={problem ? { wrong: t.stock.amountWrong, tooMuch: t.stock.amountTooMuch }[problem] : undefined}
         />
       </div>
-      <div className="@min-[18rem]:mt-7.5">
+      <div className="@min-[18rem]:mt-9">
         <Stepper
           less={fill(t.stock.less, { food: food.name })}
           more={fill(t.stock.more, { food: food.name })}

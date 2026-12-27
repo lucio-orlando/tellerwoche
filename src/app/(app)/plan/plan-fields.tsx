@@ -101,7 +101,7 @@ function RecipeFields({ plan, figures, people, isPast, isLocked, onChange }: Fie
         <Doubts {...figures} />
       </div>
       {!isLocked && (
-        <div className="grid gap-3 border-t-2 border-line pt-4">
+        <div className="grid gap-3 border-t border-line pt-4">
           <Amount label={t.plan.guests}>
             <Stepper
               value={String(guests)}
@@ -198,7 +198,7 @@ function GramsField({ label, value, isLocked, onChange }: { label: string; value
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onFocus={(event) => event.target.select()}
-        className="min-h-11 w-full min-w-0 bg-transparent pl-3 text-right tabular-nums outline-none"
+        className="min-h-11 w-full min-w-0 self-stretch bg-transparent pl-3 text-right text-row tabular-nums outline-none"
       />
       <span className="pr-3 pl-1.5 text-muted" aria-hidden="true">
         g
@@ -283,7 +283,7 @@ export function TextButton({ onClick, isExpanded, children }: TextButtonProps) {
       type="button"
       onClick={onClick}
       aria-expanded={isExpanded}
-      className="group inline-flex min-h-11 items-center gap-1 rounded-field text-left font-semibold text-ink underline underline-offset-4"
+      className="group inline-flex min-h-11 items-center gap-1 rounded-tag text-left font-semibold text-ink underline underline-offset-4 in-data-day:text-on-day"
     >
       {children}
       {isExpanded !== undefined && <ChevronDown className="size-5 shrink-0 group-aria-expanded:rotate-180" aria-hidden="true" />}

@@ -15,7 +15,7 @@ export function TextField({ label, hint, error, end, ...input }: TextFieldProps)
         <div className={`${boxClass} flex-wrap`}>
           <input
             required
-            className="min-h-11 min-w-0 grow basis-16 rounded-field bg-transparent px-3 outline-none"
+            className="min-h-11 min-w-0 grow basis-16 self-stretch rounded-field bg-transparent px-[min(1rem,5vw)] text-row outline-none"
             {...control}
             {...input}
           />

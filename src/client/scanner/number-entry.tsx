@@ -54,10 +54,10 @@ export function NumberEntry({ onEnter, added }: NumberEntryProps) {
           setEntered(null);
         }}
         end={
-          // Inside the border of the field, and as large to a finger as the field is high.
+          // Inside the border of the field.
           <button
             type="submit"
-            className="relative m-0.5 ml-auto min-h-10 rounded-field bg-ink px-4 font-semibold text-ground transition-colors after:absolute after:-inset-0.5 hover:bg-ink/85"
+            className="m-1 ml-auto min-h-11 rounded-full bg-ink px-4 font-bold text-ground transition-colors hover:bg-ink/85 forced-colors:border-2"
           >
             {t.scanner.enter}
           </button>

@@ -100,7 +100,7 @@ function Details({ row: current, meals, onClose }: ItemSheetProps & { row: Row }
                       key={size}
                       type="button"
                       onClick={() => settle("bought", { grams: size })}
-                      className="min-h-12 grow rounded-field border-2 border-outline px-3 font-semibold hover:bg-quiet active:bg-quiet"
+                      className="min-h-12 grow rounded-full bg-quiet px-3 font-semibold hover:bg-line active:bg-line forced-colors:border-2"
                     >
                       {amountText(size, row.portions, i18n)}
                     </button>

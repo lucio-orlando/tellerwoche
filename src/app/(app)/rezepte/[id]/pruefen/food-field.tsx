@@ -101,7 +101,7 @@ export function FoodField({ label, initialQuery, food, onChange, onOwnFood, erro
         onBlur={() => setIsOpen(false)}
         onKeyDown={press}
       />
-      <div className={isShown ? "absolute inset-x-0 top-20 z-10 overflow-hidden rounded-field border-2 border-outline bg-ground" : "sr-only"}>
+      <div className={isShown ? "absolute inset-x-0 top-20 z-10 overflow-hidden rounded-field border-[1.5px] border-outline bg-ground" : "sr-only"}>
         <p aria-live="polite" className={foods.length > 0 ? "sr-only" : "px-3.5 py-3 text-muted"}>
           {isShown && (results.hasFailed ? t.review.searchFailed : foods.length > 0 ? plural(t.review.results, foods.length, locale) : t.review.noFood)}
         </p>
@@ -149,7 +149,7 @@ function Entry({ id, isActive, isPinned, onChoose, children }: EntryProps) {
       // Before the field loses the focus, which would close the list.
       onPointerDown={(event) => event.preventDefault()}
       onClick={onChoose}
-      className={`min-h-12 cursor-pointer px-3.5 py-2 hover:bg-quiet aria-selected:bg-quiet ${isPinned ? "sticky bottom-0 border-t-2 border-line bg-ground" : ""}`}
+      className={`min-h-12 cursor-pointer px-3.5 py-2 hover:bg-quiet aria-selected:bg-quiet ${isPinned ? "sticky bottom-0 border-t border-line bg-ground" : ""}`}
     >
       {children}
     </li>
