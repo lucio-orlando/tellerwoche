@@ -194,8 +194,9 @@ test.describe("a food goes to where it belongs", () => {
   };
   test.beforeEach(async ({ page }) => {
     const is = { is: "have" } as const;
-    await fillPantry(kitchen.ctx, { Banane: { is: "low" }, Milch: is, Apfel: is, Butter: is, Feta: { is: "out" } });
+    await fillPantry(kitchen.ctx, { Banane: { is: "low" }, Milch: is, Apfel: is, Butter: is, Feta: { is: "out" }, Reis: { is: 500 } });
     await recordChange(kitchen.ctx, { reason: "check", foodId: await foodNamed("Milch"), state: "low" });
+    await check("Reis", 300);
     await arrive(page);
     await expect(low(page).getByRole("listitem")).toHaveCount(2);
   });
@@ -206,7 +207,7 @@ test.describe("a food goes to where it belongs", () => {
     await state(page, "Feta", "Da").click();
     await clearSearch(page);
     await isIn(section(page), "Feta");
-    const names = ["Banane", "Milch", "Apfel", "Butter", "Feta"];
+    const names = ["Banane", "Milch", "Apfel", "Butter", "Feta", "Reis"];
     const places = async () => Promise.all(names.map(async (name) => (await row(page, name).boundingBox())!.y));
     const before = await places();
     const isAnswered = answered(page, "PUT");
@@ -254,6 +255,29 @@ test.describe("a food goes to where it belongs", () => {
     await page.keyboard.press("Escape");
     await clearSearch(page);
     await isIn(section(page), "Milch");
+  });
+
+  test("once an amount is saved, also after another way to count", async ({ page }) => {
+    await open(page, "Milch");
+    await press(page, t.stock.trackings.amount);
+    await amount(page).fill("500");
+    await press(page, t.actions.save);
+    await expect(sheet(page)).toHaveCount(0);
+    await isIn(section(page), "Milch");
+    await expect(row(page, "Milch")).toContainText("500 g");
+    await expect(row(page, "Milch").getByRole("button")).toBeFocused();
+  });
+
+  test("once it is used up, also after its last change was taken back", async ({ page }) => {
+    await open(page, "Reis");
+    await undo(page, "Geprüft: 300 g").click();
+    await expect(amount(page)).toHaveValue("500");
+    await press(page, t.stock.usedUp);
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(gone(page)).toBeFocused();
+    await expect(row(page, "Reis")).toBeHidden();
+    await gone(page).click();
+    await expect(row(page, "Reis")).toBeVisible();
   });
 });
 

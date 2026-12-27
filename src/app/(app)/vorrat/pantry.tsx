@@ -57,6 +57,7 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
   // In a search, no list is under the finger, and what was changed must not be missing at its new place afterwards.
   const onPress = search ? letGo : keep;
   const finish = (saved: PantryFood) => {
+    letGo(saved);
     setNote(fill(t.stock.now, { food: saved.name, stock: stockText(saved, i18n) }));
     setOpened(null);
     // Whoever has searched for one food often enters the next one.
