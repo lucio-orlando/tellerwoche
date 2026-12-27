@@ -29,6 +29,7 @@ export const es: Messages = {
     edit: "Editar",
     download: "Descargar",
     save: "Guardar",
+    search: "Buscar",
     share: "Compartir",
     show: "Mostrar {field}",
     signOut: "Cerrar sesión",
@@ -885,7 +886,6 @@ export const es: Messages = {
   stock: {
     title: "Despensa",
     search: "Buscar o añadir",
-    searchShort: "Buscar",
     emptyTitle: "¿Qué tenéis en casa?",
     emptyText: "Busca un alimento que tengáis ahora y apúntalo. Después, casi todo va solo: lo que marquéis en la lista de la compra se suma, y lo que cocinéis se resta.",
     emptyAction: "Buscar el primer alimento",

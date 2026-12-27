@@ -29,6 +29,7 @@ export const en: Messages = {
     edit: "Edit",
     download: "Download",
     save: "Save",
+    search: "Search",
     share: "Share",
     show: "Show {field}",
     signOut: "Sign out",
@@ -875,7 +876,6 @@ export const en: Messages = {
   stock: {
     title: "Stock",
     search: "Search or add",
-    searchShort: "Search",
     emptyTitle: "What do you have at home?",
     emptyText: "Search for a food that you have right now and enter it. After that, a lot happens by itself: what you tick off on the shopping list is added, and what you cook is taken off.",
     emptyAction: "Search for the first food",

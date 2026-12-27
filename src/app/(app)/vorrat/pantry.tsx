@@ -70,7 +70,7 @@ export function Pantry({ foods: read, readAt }: PantryProps) {
     <div className="@container isolate">
       <div className={PAGE}>
         <PantryHeader isScanQuiet={isEmpty}>
-          <SearchField ref={field} label={t.stock.search} shortLabel={t.stock.searchShort} value={typed} onChange={setTyped} />
+          <SearchField ref={field} label={t.stock.search} shortLabel={t.actions.search} value={typed} onChange={setTyped} />
         </PantryHeader>
         <div className={`grow pt-1.5 wide:pt-3 ${rowsInSight}`}>
           {search ? (

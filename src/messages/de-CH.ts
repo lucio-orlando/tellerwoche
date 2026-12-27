@@ -32,6 +32,8 @@ export const deCH = {
     edit: "Bearbeiten",
     download: "Herunterladen",
     save: "Speichern",
+    /** In a field for a search, where large text leaves no room for all of its label. */
+    search: "Suchen",
     share: "Teilen",
     show: "{field} anzeigen",
     signOut: "Abmelden",
@@ -931,8 +933,6 @@ export const deCH = {
   stock: {
     title: "Vorrat",
     search: "Suchen oder hinzufügen",
-    /** In the field itself, where large text leaves no room for all of it. */
-    searchShort: "Suchen",
     emptyTitle: "Was habt ihr zu Hause?",
     emptyText: "Such ein Lebensmittel, das gerade da ist, und trag es ein. Danach geht vieles von selbst: Was ihr auf der Einkaufsliste abhakt, kommt dazu, und was ihr kocht, geht weg.",
     emptyAction: "Erstes Lebensmittel suchen",
