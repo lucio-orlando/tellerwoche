@@ -220,6 +220,8 @@ test("on a phone, nothing that has the focus lies behind the button that saves",
   for (const path of ["/ziele", "/profil", `/personen/${kitchen.mia}`]) {
     await page.goto(`/einstellungen${path}`);
     const save = page.getByRole("button", { name: t.actions.save });
+    // React shows what comes later with the page a moment after it has loaded.
+    await expect(save).toBeVisible();
     await page.evaluate(() => document.getElementById("content")!.focus());
     for (let presses = 0; ; presses++) {
       await page.keyboard.press("Tab");
