@@ -89,12 +89,7 @@ function dishOf({ id, shown, servings, ingredients, steps }: RecipeView): Dish {
   }));
   return {
     recipeId: id, ...titled(shown.title), servings, lines,
-    steps: steps.map((text, i) => {
-      const step = shown.steps[i]!;
-      // Two languages find more than one does.
-      const needs = new Set([...linesOfStep(text, written), ...linesOfStep(step.text, lines)]);
-      return { ...step, hasAmounts: mentionsAmounts(text), needs: [...needs] };
-    }),
+    steps: steps.map((text, i) => ({ ...shown.steps[i]!, hasAmounts: mentionsAmounts(text), needs: [...linesOfStep(text, written)] })),
   };
 }
 
