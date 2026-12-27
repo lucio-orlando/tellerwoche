@@ -84,12 +84,9 @@ function Days({ week }: { week: WeekData }) {
   );
 }
 
-/** The padding of `main`, taken back, and the height of the screen without the bar of the app. */
-const EDGE_TO_EDGE = [
-  "-mt-[max(1.5rem,env(safe-area-inset-top))] -mr-[max(1rem,env(safe-area-inset-right))] -mb-6 -ml-[max(1rem,env(safe-area-inset-left))]",
-  "wide:-mt-6.5 wide:-mr-[max(1.75rem,env(safe-area-inset-right))] wide:-mb-10 wide:-ml-[max(1.75rem,env(safe-area-inset-left))]",
-  "min-h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] wide:min-h-[calc(100dvh-4.75rem-env(safe-area-inset-top))]",
-].join(" ");
+/** Without the padding of `main`, and as high as the screen without the bar of the app. */
+const EDGE_TO_EDGE =
+  "-mt-edge -mx-edge -mb-edge min-h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] wide:min-h-[calc(100dvh-4.75rem-env(safe-area-inset-top))]";
 
 /**
  * Whatever gets the focus comes out from behind the header, where that stays in sight. The ring of a day goes around its
