@@ -26,7 +26,7 @@ const query = z.object({ done: z.literal("recipeSaved").optional().catch(undefin
 const COLUMNS =
   "grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-8 wide:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] week:grid-cols-[minmax(0,37fr)_minmax(17rem,26fr)_minmax(0,37fr)]";
 /** Nothing is above or below the head, unless a notice stands above the page. */
-const TO_THE_EDGE = "first:-mt-[max(1.5rem,env(safe-area-inset-top))] wide:first:-mt-6.5 week:-mb-10";
+const TO_THE_EDGE = "first:-mt-edge week:-mb-edge";
 
 export default async function RecipePage({ params, searchParams }: Params) {
   const ctx = await requireMember();

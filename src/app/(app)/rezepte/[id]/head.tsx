@@ -38,7 +38,7 @@ export function Head({ recipe, day, today, i18n }: HeadProps) {
     <header className="wide:col-span-full week:top-19 week:col-span-1 week:self-start week:[@media(min-height:44rem)]:sticky">
       <div
         {...(day && dayProps(day.date, today))}
-        className={`@container relative -mr-[max(1rem,env(safe-area-inset-right))] -ml-[max(1rem,env(safe-area-inset-left))] flex flex-col overflow-hidden bg-day text-on-day wide:-mr-[max(1.75rem,env(safe-area-inset-right))] wide:-ml-[max(1.75rem,env(safe-area-inset-left))] week:mr-0 week:min-h-[calc(100dvh-4.75rem)] ${day ? "" : NO_DAY}`}
+        className={`@container relative -mx-edge flex flex-col overflow-hidden bg-day text-on-day week:mr-0 week:min-h-[calc(100dvh-4.75rem)] ${day ? "" : NO_DAY}`}
       >
         <div className="absolute inset-x-0 top-0 z-1 flex justify-between pt-safe-3 pr-safe-3 pl-safe-3 wide:px-5 wide:pt-5">
           <Link href="/rezepte" aria-label={t.recipes.title} className={iconButtonClass("filled")}>
@@ -56,7 +56,7 @@ export function Head({ recipe, day, today, i18n }: HeadProps) {
             <DishPlate imageId={imageId} title={title} className="aspect-square w-full" />
           </div>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-1 pt-5 pr-safe-4 pb-5 pl-safe-4 wide:pr-7 wide:pl-safe-7 week:pt-0 week:pb-8">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-1 pt-5 pr-(--edge-right) pb-5 pl-(--edge-left) wide:pr-7 week:pt-0 week:pb-8">
           <p className="font-medium">{aboveTitle({ recipe, day, today }, i18n)}</p>
           <h1
             lang="de"
