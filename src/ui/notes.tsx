@@ -40,7 +40,7 @@ export function Notes({ children }: { children: ReactNode }) {
 export const NOTE_REGION = "flex w-full shrink-0 flex-col items-center";
 
 /** A pill in ink, whose corners stay round when the words need more than one line. */
-export const NOTE = "pointer-events-auto mb-3 shrink-0 animate-rise rounded-[1.625rem] bg-ink text-ground";
+export const NOTE = "pointer-events-auto mb-3 shrink-0 animate-rise rounded-[1.625rem] bg-ink text-ground forced-colors:border-2";
 
 /**
  * Leaves room for the notes at the end of the page, as `--notes`, so that its last line can be reached. Whatever

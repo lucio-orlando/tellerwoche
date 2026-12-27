@@ -144,3 +144,17 @@ test.describe("on the area of a day", () => {
     });
   }
 });
+
+test("forced colours tell a day that cannot be chosen from one that can", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/einkauf/check");
+  const days = page.getByRole("group", { name: t.plan.day }).locator("label");
+  const edges = (which: Locator) => which.evaluateAll((all) => [...new Set(all.map((one) => getComputedStyle(one).borderTopStyle))]);
+  await expect(days).toHaveCount(7);
+  expect(await edges(days.filter({ has: page.locator(":checked") }))).toEqual(["solid"]);
+  // Before today, no list can end.
+  await page.getByRole("button", { name: t.plan.earlierDays }).click();
+  await page.getByRole("button", { name: t.plan.earlierDays }).click();
+  await expect(days.locator("input:disabled")).toHaveCount(7);
+  expect(await edges(days)).toEqual(["dashed"]);
+});

@@ -193,6 +193,19 @@ test("without a connection, nothing is told twice, and what is still open then i
   await expect(aboutStock(page)).toHaveCount(0);
 });
 
+test("in forced colours, an edge sets a note apart from the list below it", async ({ page }) => {
+  const kitchen = await createKitchen();
+  await planShopping(kitchen);
+  await startList(kitchen.ctx);
+  await signIn({ page, t });
+  await expect(page).toHaveURL("/");
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/einkauf");
+  await page.route(API, (route) => route.abort());
+  await line(page, "Kürbis").click();
+  await expect(aboutList(page)).toHaveCSS("border-top-width", "2px");
+});
+
 test("a scan that only lacks a connection waits, and only one with a question needs somebody", async ({ page }) => {
   const kitchen = await createKitchen();
   await addPackages(kitchen.ctx);

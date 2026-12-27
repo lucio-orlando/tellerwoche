@@ -15,7 +15,7 @@ type ChoiceTileProps = {
 
 /** Forced colours need their own for the chosen one, and an edge around each. */
 const TILE =
-  "relative grid cursor-pointer place-content-center justify-items-center has-focus-visible:z-1 has-focus-visible:outline-3 has-disabled:cursor-default forced-colors:border-2 forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText] forced-colors:has-checked:forced-color-adjust-none";
+  "relative grid cursor-pointer place-content-center justify-items-center has-focus-visible:z-1 has-focus-visible:outline-3 has-disabled:cursor-default forced-colors:border-2 forced-colors:has-disabled:border-dashed forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText] forced-colors:has-checked:forced-color-adjust-none";
 
 /**
  * A pill. On an area of a day, it swaps the two colours of that day. Nothing there is see-through, so one that cannot be
