@@ -46,7 +46,6 @@ export const es: Messages = {
     forward: "Una semana después",
     back: "Una semana antes",
     today: "Hoy",
-    planned: { one: "{count} día planificado", other: "{count} días planificados" },
     add: "Planificar una comida para el {day}",
     everyone: "Todos",
     without: "Sin {name}",
@@ -304,7 +303,8 @@ export const es: Messages = {
     pending: "Creando la lista",
   },
   takeOver: {
-    title: "Copiar una semana",
+    title: "Copiar la semana pasada",
+    sheetTitle: "Copiar una semana",
     earlier: "Semana anterior",
     later: "Semana siguiente",
     pastDay: "El {first} ya ha pasado y no se copia.",

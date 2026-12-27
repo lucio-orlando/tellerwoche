@@ -46,7 +46,6 @@ export const en: Messages = {
     forward: "One week later",
     back: "One week earlier",
     today: "Today",
-    planned: { one: "{count} day planned", other: "{count} days planned" },
     add: "Plan a meal on {day}",
     everyone: "Everyone",
     without: "Without {name}",
@@ -304,7 +303,8 @@ export const en: Messages = {
     pending: "Creating the list",
   },
   takeOver: {
-    title: "Copy a week",
+    title: "Copy last week",
+    sheetTitle: "Copy a week",
     earlier: "Earlier week",
     later: "Later week",
     pastDay: "{first} is already over, so it isn’t copied.",

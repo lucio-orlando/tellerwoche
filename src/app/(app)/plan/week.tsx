@@ -38,7 +38,7 @@ function Days({ week }: { week: WeekData }) {
   return (
     // Isolated, so that nothing in here lies over a dialog.
     <div data-week className="@container isolate">
-      <WeekHeader ref={header} week={week} onToday={() => showDay(todayPanel.current, header.current, "smooth")} />
+      <WeekHeader ref={header} week={week} />
       <div className="grid gap-4">
         {isEmpty && <FirstStep week={week} />}
         <div className={`grid gap-4 week:grid-cols-7 week:gap-x-1.5 week:gap-y-0 ${isEmpty ? "" : "week:min-h-[calc(100dvh-18rem)]"} ${ROWS[parts.length]}`}>
@@ -46,9 +46,8 @@ function Days({ week }: { week: WeekData }) {
             <DayPanel key={day.date} ref={day.date === today ? todayPanel : undefined} day={day} parts={parts} week={week} />
           ))}
         </div>
-        {/* The header of a phone has no room for it. */}
         {week.canTakeOver && !isEmpty && (
-          <div className="justify-self-center week:hidden">
+          <div className="justify-self-center">
             <TakeOverButton />
           </div>
         )}

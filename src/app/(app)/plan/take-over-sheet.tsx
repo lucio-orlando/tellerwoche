@@ -92,7 +92,7 @@ function TakeOver({ week: { monday, today }, onDone }: Pick<TakeOverSheetProps, 
 
   return (
     <>
-      <SheetHeader title={t.takeOver.title}>
+      <SheetHeader title={t.takeOver.sheetTitle}>
         {weeksAgo !== undefined && <Pager monday={monday} today={today} weeksAgo={weeksAgo} weeks={weeks} isLocked={isLocked} onPage={page} />}
       </SheetHeader>
       <SheetBody>
@@ -163,7 +163,7 @@ function Meals({ meals, monday, today, ...choice }: ChoiceProps & { meals: Offer
   const past = pastText(monday, today, i18n);
   return (
     <div className="grid gap-6">
-      {past && <p className="rounded-field bg-quiet px-3.5 py-2.5">{past}</p>}
+      {past && <p className="text-muted">{past}</p>}
       {days.length === 0 && <p className="text-muted">{t.takeOver.nothing}</p>}
       {days.map((day) => (
         <DayChoice key={day} name={dayName(day, i18n)} meals={coming.filter(({ date }) => date === day)} {...choice} />

@@ -49,7 +49,6 @@ export const deCH = {
     forward: "Eine Woche weiter",
     back: "Eine Woche zurück",
     today: "Heute",
-    planned: { one: "{count} Tag geplant", other: "{count} Tage geplant" },
     add: "Mahlzeit am {day} planen",
     everyone: "Alle",
     without: "Ohne {name}",
@@ -323,7 +322,9 @@ export const deCH = {
   },
   /** The meals of an earlier week, planned again. */
   takeOver: {
-    title: "Woche übernehmen",
+    title: "Letzte Woche übernehmen",
+    /** Of the sheet, which also leads to weeks before the last one. */
+    sheetTitle: "Woche übernehmen",
     earlier: "Frühere Woche",
     later: "Spätere Woche",
     pastDay: "{first} ist schon vorbei und kommt nicht mit.",
