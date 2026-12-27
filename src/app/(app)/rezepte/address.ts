@@ -13,6 +13,7 @@ const NAMES: Record<Category, string> = {
   protein: "protein", fibre: "ballaststoffe", produce: "gemuese", saturatedFat: "gesaettigte-fette", kcal: "kalorien",
 };
 
+export const nameOf = (category: Category): string => NAMES[category];
 /** From the name in the address, which anybody can type. */
 export const categoryOf = (name: unknown): Category | null => CATEGORIES.find((category) => NAMES[category] === name) ?? null;
 
