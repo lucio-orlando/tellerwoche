@@ -41,12 +41,12 @@ export default async function EarlierListPage({ params }: Params) {
                   {lines.map((row) => (
                     <li key={row.id} className="flex min-h-14 items-center justify-between gap-4 px-4 py-2.5 wide:px-5">
                       <span className="min-w-0">
-                        <span lang={row.origin === "plan" ? "de" : undefined} className="block font-semibold">
+                        <span lang={row.origin === "plan" ? "de" : undefined} className="block text-row font-semibold">
                           {row.text}
                         </span>
                         {row.settled && <span className="block text-sm text-muted">{settledText(row, i18n)}</span>}
                       </span>
-                      {row.grams !== null && <span className="shrink-0 font-semibold">{amountText(row.grams, row.portions, i18n)}</span>}
+                      {row.grams !== null && <span className="shrink-0 font-medium text-muted tabular-nums">{amountText(row.grams, row.portions, i18n)}</span>}
                     </li>
                   ))}
                 </List>

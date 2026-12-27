@@ -1,5 +1,6 @@
 "use client";
 
+import { CircleHelp } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { packageSizes } from "@/domain/package-sizes";
 import { isGone, MAX_STOCK_GRAMS } from "@/domain/stock";
@@ -8,20 +9,21 @@ import { useI18n } from "@/i18n/client";
 import { fill, formatNumber } from "@/i18n/format";
 import type { ListMeal } from "@/server/shopping";
 import { Button } from "@/ui/button";
+import { DayTag } from "@/ui/day-tag";
 import { Sheet, SheetBody, SheetFooter, SheetHeader } from "@/ui/sheet";
 import { TextField } from "@/ui/text-field";
 import type { Row } from "./rows";
 import { useShoppingStore } from "./shopping-provider";
 import type { Amount } from "./shopping-store";
-import { amountText, dayText, doubtText, mayBeThere, plannedText, settledText } from "./texts";
+import { amountText, doubtText, mayBeThere, plannedText, settledText } from "./texts";
 
-type ItemSheetProps = { row: Row | null; meals: ListMeal[]; onClose: () => void };
+type ItemSheetProps = { row: Row | null; meals: ListMeal[]; today: string; onClose: () => void };
 
 /** Everything about a line but the plain tick: another amount, that it is still there, and what it is for. */
-export function ItemSheet({ row, meals, onClose }: ItemSheetProps) {
+export function ItemSheet({ row, meals, today, onClose }: ItemSheetProps) {
   return (
     <Sheet open={row !== null} onClose={onClose} isShort>
-      {row && <Details row={row} meals={meals.filter(({ id }) => row.mealIds.includes(id))} onClose={onClose} />}
+      {row && <Details row={row} meals={meals.filter(({ id }) => row.mealIds.includes(id))} today={today} onClose={onClose} />}
     </Sheet>
   );
 }
@@ -30,7 +32,7 @@ export function ItemSheet({ row, meals, onClose }: ItemSheetProps) {
  * Shows the line as it was when it was opened. If somebody else ticks it meanwhile, "take back" would
  * otherwise appear under the finger that is about to tap "bought".
  */
-function Details({ row: current, meals, onClose }: ItemSheetProps & { row: Row }) {
+function Details({ row: current, meals, today, onClose }: ItemSheetProps & { row: Row }) {
   const [row] = useState(current);
   const i18n = useI18n();
   const { t, locale } = i18n;
@@ -81,10 +83,13 @@ function Details({ row: current, meals, onClose }: ItemSheetProps & { row: Row }
                 {t.shopping.neededFor}
                 {shown === null && isOpen && <span className="font-normal">{plannedText(row, i18n)}</span>}
               </h3>
-              <ul>
+              <ul className="mt-1.5 grid gap-1.5">
                 {meals.map(({ id, title, date }) => (
-                  <li key={id}>
-                    <span lang="de">{title}</span> <span className="text-muted first-letter:uppercase">{dayText(date, i18n)}</span>
+                  <li key={id} className="flex items-baseline gap-2.5">
+                    <DayTag date={date} today={today} withDate />{" "}
+                    <span lang="de" className="min-w-0 hyphens-auto">
+                      {title}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -160,8 +165,15 @@ function AtHome({ row }: { row: Row }) {
   const { state, atHome, portions } = row;
   if (state !== "needed" || !atHome) return null;
   const amount = atHome.state === null && !isGone(atHome) ? amountText(atHome.grams, portions, i18n) : null;
-  const text = mayBeThere(atHome)
+  const isDoubtful = mayBeThere(atHome);
+  const text = isDoubtful
     ? doubtText(row, i18n)
     : !atHome.doubtful && (atHome.state === "low" ? t.shopping.lowAtHome : amount && fill(t.shopping.atHome, { amount }));
-  return text ? <p className="rounded-field bg-quiet px-3.5 py-2.5">{text}</p> : null;
+  if (!text) return null;
+  return (
+    <p className="flex items-start gap-2.5">
+      {isDoubtful && <CircleHelp className="mt-0.5 size-5 shrink-0" aria-hidden="true" />}
+      {text}
+    </p>
+  );
 }

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import type { ListView } from "@/server/shopping";
+import { todayInZurich } from "@/domain/dates";
 import { useI18n } from "@/i18n/client";
+import type { ListView } from "@/server/shopping";
 import { useSections } from "../sections";
 import { useStock } from "../vorrat/stock-provider";
 import { AddItem } from "./add-item";
@@ -84,7 +85,7 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
           </div>
         </div>
       </div>
-      <ItemSheet row={rows.find(({ itemIds }) => opened !== null && itemIds.includes(opened)) ?? null} meals={list.meals} onClose={() => store.open(null)} />
+      <ItemSheet row={rows.find(({ itemIds }) => opened !== null && itemIds.includes(opened)) ?? null} meals={list.meals} today={todayInZurich()} onClose={() => store.open(null)} />
     </div>
   );
 }
