@@ -50,14 +50,14 @@ export function useMarking({ meal, leftovers, monday, onMark }: Marking): { mark
 }
 
 /** Whether a meal of the past took place, as that is what somebody opens it for. It cannot be only planned any more. */
-export function StatusField(marking: Marking) {
+export function StatusField({ isPending, ...marking }: Marking & { isPending: boolean }) {
   const i18n = useI18n();
   const { mark, question } = useMarking(marking);
   const { meal } = marking;
   const options = (["cooked", "skipped"] as const).map((value) => ({ value, label: statusText(value, meal, i18n) }));
   return (
     <>
-      <Segments<MealStatus> label={i18n.t.plan.status} options={options} value={meal.status} onChange={mark} />
+      <Segments<MealStatus> label={i18n.t.plan.status} options={options} value={meal.status} onChange={mark} isPending={isPending} />
       {question}
     </>
   );

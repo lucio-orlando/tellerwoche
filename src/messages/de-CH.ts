@@ -138,6 +138,7 @@ export const deCH = {
     noteHint: "Zum Beispiel «Fondue bei Oma». Eine Notiz hat keine Nährwerte.",
     submit: "Einplanen",
     pending: "Wird gespeichert",
+    deleting: "Wird gelöscht",
     planLeftover: "Rest einplanen",
     remove: "Löschen",
     removeTitle: "«{title}» löschen?",

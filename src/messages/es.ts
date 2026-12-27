@@ -133,6 +133,7 @@ export const es: Messages = {
     noteHint: "Por ejemplo «Fondue en casa de la abuela». Una nota no tiene valores nutricionales.",
     submit: "Planificar",
     pending: "Guardando",
+    deleting: "Eliminando",
     planLeftover: "Planificar las sobras",
     remove: "Eliminar",
     removeTitle: "¿Eliminar «{title}»?",

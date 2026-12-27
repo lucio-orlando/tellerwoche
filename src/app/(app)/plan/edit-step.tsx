@@ -173,6 +173,11 @@ export function EditStep({
         {!meal && <div className="-my-2">{whenButton}</div>}
       </SheetHeader>
       <SheetBody>
+        {/* A screen reader leaves out what is within something busy. Saving says it on its button. */}
+        <p role="status" className="sr-only">
+          {doing === "mark" && t.plan.pending}
+          {doing === "remove" && t.plan.deleting}
+        </p>
         <div aria-busy={isBusy} className="-mt-1 grid gap-3.5 aria-busy:pointer-events-none">
           {/* Not in the footer, where it would leave no room for the meal on a small phone. */}
           {state.error && state.stored && !isBusy && (
@@ -184,7 +189,7 @@ export function EditStep({
               </Button>
             </div>
           )}
-          {meal && isPastMeal && <StatusField {...marking(meal)} />}
+          {meal && isPastMeal && <StatusField {...marking(meal)} isPending={doing === "mark"} />}
           {meal && (
             <div ref={actions} className="flex flex-wrap items-center gap-2 @max-[17rem]:gap-1.5 [&>a]:@max-[17rem]:px-3">
               {canCook && (
@@ -209,6 +214,7 @@ export function EditStep({
                 <MealMenu
                   {...marking(meal)}
                   isPast={isPastMeal}
+                  isPending={doing === "remove" || (doing === "mark" && !isPastMeal)}
                   onChangeWhen={() => !isWhenOpen && toggleWhen()}
                   onChooseAgain={meal.type === "leftover" ? undefined : () => !isBusy && onChooseAgain()}
                   onRemove={({ withLeftovers }) =>

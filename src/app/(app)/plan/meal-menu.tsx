@@ -13,6 +13,8 @@ import { dayName } from "./week-data";
 type MealMenuProps = Marking & {
   /** Then it is marked in sight, see `StatusField`. */
   isPast: boolean;
+  /** Something that was chosen here waits for its answer. */
+  isPending: boolean;
   onChangeWhen: () => void;
   /** Undefined for a leftover, which cannot become something else. */
   onChooseAgain?: () => void;
@@ -20,7 +22,7 @@ type MealMenuProps = Marking & {
 };
 
 /** What somebody seldom does with a stored meal. */
-export function MealMenu({ isPast, onChangeWhen, onChooseAgain, onRemove, ...marking }: MealMenuProps) {
+export function MealMenu({ isPast, isPending, onChangeWhen, onChooseAgain, onRemove, ...marking }: MealMenuProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const { mark, question } = useMarking(marking);
@@ -46,7 +48,7 @@ export function MealMenu({ isPast, onChangeWhen, onChooseAgain, onRemove, ...mar
   ];
   return (
     <>
-      <Menu label={t.plan.menu} items={items} />
+      <Menu label={t.plan.menu} items={items} isPending={isPending} />
       {question}
       <ConfirmDialog
         open={isAsking}

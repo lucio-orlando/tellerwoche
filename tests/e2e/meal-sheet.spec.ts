@@ -384,6 +384,42 @@ test("while it is saving, nothing can be changed or closed", async ({ page }) =>
   expect(await db`select guests from planned_meal`).toEqual([{ guests: 1 }]);
 });
 
+test("whatever marks or deletes a meal shows that it waits for the answer, and does nothing else meanwhile", async ({ page }) => {
+  const plan = async (date: string) => {
+    await db`truncate planned_meal cascade`;
+    await cook({ date });
+    await page.goto(`/?woche=${date === tuesday ? monday : lastMonday}`);
+    await openDay(page, date);
+    await dish(page, date === tuesday ? "Dienstag" : "Montag").click();
+  };
+  const dots = sheet(page).getByRole("button", { name: t.plan.menu });
+  const skipped = sheet(page).getByRole("button", { name: t.week.skipped });
+  const ways: [string, string, Locator, () => Promise<void>][] = [
+    [tuesday, t.plan.pending, dots, () => choose(page, t.plan.mark.cooked)],
+    [tuesday, t.plan.deleting, dots, async () => {
+      await choose(page, t.plan.remove);
+      await press(page.getByRole("alertdialog"), t.plan.remove);
+    }],
+    [lastMonday, t.plan.pending, skipped, () => skipped.click()],
+  ];
+  for (const [date, says, control, start] of ways) {
+    await plan(date);
+    await expect(control).toBeEnabled();
+    const release = await holdAnswers(page);
+    await start();
+    await expect(control).toBeDisabled();
+    await expect(control).toHaveCSS("opacity", "0.6");
+    // The keyboard does not lose its place, and a screen reader hears it once.
+    await expect(control).toBeFocused();
+    await expect(sheet(page).getByRole("status").filter({ hasText: says })).toHaveCount(1);
+    await control.press("Enter");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    release();
+    await isClosed(page);
+    await page.unroute("**/*");
+  }
+});
+
 test("a failure is shown in the sheet that it belongs to", async ({ page }) => {
   const id = await cook();
   await page.goto(weekUrl);
