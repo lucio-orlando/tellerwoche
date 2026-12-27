@@ -16,6 +16,11 @@ describe("a faithful translation", () => {
     ["Salz und Pfeffer", "Sal y pimienta"],
     ["2 Dosen Tomaten (à 400 g)", "2 latas de tomate (de 400 g)"],
     ["8 oz cheddar", "8 oz de cheddar"],
+    ["Bei 180 Grad etwa 1 Std. backen", "Bake at 180 °C for about 1 hour"],
+    ["Zwischen 5 und 10 Minuten", "Between 5 and 10 minutes"],
+    ["Nach 10 Min. 2 EL Öl dazugeben", "Add 2 tbsp of oil after 10 min"],
+    ["200 g Mehl mit 100 ml Milch", "200 g de harina con 100 ml de leche"],
+    ["Zwei Esslöffel Öl", "Two tablespoons of oil"],
   ])("%s: %s", (original, translated) => {
     expect(isFaithful(original, translated)).toBe(true);
   });
@@ -29,6 +34,12 @@ describe("a faithful translation", () => {
     ["200 g Mehl", "200 ml flour", "another unit"],
     ["200 g Mehl", "200 oz flour", "a unit with another weight"],
     ["1 Pfund Mehl", "1 pound flour", "a pound that is lighter"],
+    ["1 EL Öl und 2 TL Salz", "2 tbsp oil and 1 tsp salt", "two amounts that are mixed up"],
+    ["200 g Mehl mit 100 ml Milch", "100 g flour with 200 ml milk", "two weights that are mixed up"],
+    ["100 g Butter und 200 g Mehl", "200 g butter and 100 g flour", "two of one measure that are mixed up"],
+    ["Bei 180 °C backen", "Bake at 180 °F", "Fahrenheit"],
+    ["30 Minuten kochen", "Cook for 30 hours", "hours for minutes"],
+    ["2 Tage ziehen lassen", "Leave for 2 hours", "hours for days"],
     ["Salz", "", "nothing"],
     ["Salz", "Salt ".repeat(40), "a story"],
   ])("%s is not %s: %s", (original, translated) => {
@@ -88,8 +99,11 @@ describe("what somebody sees", () => {
     expect(shownIn(recipe, "de-CH", { Rüeblikuchen: "Karottentorte" })("Rüeblikuchen")).toEqual({ text: "Rüeblikuchen" });
   });
 
-  test("counts as the language of the reader if nobody knows it", () => {
-    const pizza = { title: "Pizza", steps: [], lines: [] };
+  test("is also translated if nobody can tell the language of the original, which then has no mark", () => {
+    const pizza = { title: "Pizza", steps: ["Gut mischen."], lines: [] };
     expect(shownIn(pizza, "es", null)("Pizza")).toEqual({ text: "Pizza" });
+    const show = shownIn(pizza, "es", { Pizza: "Pizza", "Gut mischen.": "Mezclar bien." });
+    expect(show("Pizza")).toEqual({ text: "Pizza" });
+    expect(show("Gut mischen.")).toEqual({ text: "Mezclar bien." });
   });
 });

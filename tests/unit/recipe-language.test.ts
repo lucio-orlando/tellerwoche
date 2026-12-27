@@ -22,8 +22,11 @@ describe("the language of a recipe", () => {
     { texts: [] },
     { texts: ["Pizza"] },
     { texts: ["Tiramisu", "250 g Mascarpone", "4 dl Espresso"] },
-    // French, which the app does not have.
+    { texts: ["Birchermüesli", "200 g Haferflocken", "3 dl Milch", "Alles mischen."] },
+    // French and Italian, which the app does not have, and which share many words with Spanish.
     { texts: ["Gâteau aux carottes", "Battre les œufs avec le sucre.", "Ajouter les carottes et les amandes, verser dans le moule."] },
+    { texts: ["Crêpes", "250 g de farine", "Mettre la farine dans une terrine.", "Mélanger avec le lait et laisser reposer la pâte.", "Que la poêle soit chaude."] },
+    { texts: ["Carbonara", "Cuocere la pasta al dente.", "Mescolare le uova con il pecorino e una presa di pepe.", "Aggiungere la pasta con la pancetta."] },
     // As much of one as of the other.
     { texts: ["Die Eier mit dem Zucker schaumig rühren und kühl stellen.", "Beat the eggs with the sugar until fluffy and chill."] },
   ])("is unknown if nobody could tell: $texts", ({ texts }) => {

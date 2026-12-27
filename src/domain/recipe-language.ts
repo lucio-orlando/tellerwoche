@@ -1,25 +1,39 @@
-import type { Locale } from "@/i18n/locale";
+import { type Locale, LOCALES } from "@/i18n/locale";
 
 // In which language a recipe is written, by its small words. That costs nothing, and the AI is only asked for the others.
 
 const setOf = (words: string) => new Set(words.split(/\s+/));
 
-/** Words that only one of the languages has, and that hardly any recipe does without. */
-const SMALL_WORDS: Record<Locale, Set<string>> = {
+/** The last two are not languages of the app, but look much like Spanish. */
+type Known = Locale | "fr" | "it";
+
+/**
+ * Words that hardly any recipe does without, each in one list only. "La", "con" or "una" say nothing, as several of the
+ * languages have them.
+ */
+const SMALL_WORDS: Record<Known, Set<string>> = {
   "de-CH": setOf(
     `und der das mit den dem ein eine einen einer für auf zum zur nach bis oder aus von vom im ins ca nicht noch dann dazu
      alles beiseite geben dazugeben beigeben schneiden mischen rühren kochen backen lassen stellen minuten etwas gehackt gerieben fein`,
   ),
   en: setOf(
-    `and the with until for into or from then of to at on over it is add stir bake cook mix heat place about minutes cup cups
+    `and the with until for into or from then of to at on over it is add stir bake cook mix heat place about cup cups
      tbsp tsp chopped sliced finely`,
   ),
   es: setOf(
-    `y el la los las con del una por hasta al que se añadir mezclar cocer hornear cortar poner durante minutos cucharada
-     cucharadas cucharadita taza picado picada unos sin`,
+    `y el los las por para hasta añadir agregar mezclar cocer cocinar hornear cortar poner batir minutos cucharada
+     cucharadas cucharadita cucharaditas taza tazas picado picada picados picadas unos unas sin`,
+  ),
+  fr: setOf(
+    `le les et dans avec aux au une sur jusqu puis pendant cuire ajouter mélanger verser mettre cuillère cuillères soupe
+     œufs beurre farine`,
+  ),
+  it: setOf(
+    `il gli nel nella dei delle della di e ed per fino aggiungere mescolare cuocere tagliare versare mettere minuti cucchiaio
+     cucchiai cucchiaino uova burro`,
   ),
 };
-const LANGUAGES = Object.keys(SMALL_WORDS) as Locale[];
+const LANGUAGE_OF = new Map(Object.entries(SMALL_WORDS).flatMap(([language, words]) => [...words].map((word) => [word, language as Known])));
 
 /** Fewer say nothing: many dishes have a foreign name. */
 const MIN_WORDS = 3;
@@ -30,16 +44,14 @@ const ENOUGH = 25;
 
 /** Null if it is none of the languages of the app, or not clear. */
 export function languageOfTexts(texts: string[]): Locale | null {
-  const counts = new Map(LANGUAGES.map((language) => [language, 0]));
+  const counts: Record<Known, number> = { "de-CH": 0, en: 0, es: 0, fr: 0, it: 0 };
   for (const word of wordsOf(texts)) {
-    for (const language of LANGUAGES) {
-      if (!SMALL_WORDS[language].has(word)) continue;
-      counts.set(language, counts.get(language)! + 1);
-    }
-    if (Math.max(...counts.values()) >= ENOUGH) break;
+    const language = LANGUAGE_OF.get(word);
+    if (language && ++counts[language] >= ENOUGH) break;
   }
-  const [first, second] = [...counts].sort(([, a], [, b]) => b - a);
-  return first![1] >= Math.max(MIN_WORDS, MIN_LEAD * second![1]) ? first![0] : null;
+  const [[first, most], [, next]] = Object.entries(counts).sort(([, a], [, b]) => b - a) as [[Known, number], [Known, number]];
+  const isClear = most >= Math.max(MIN_WORDS, MIN_LEAD * next);
+  return isClear ? LOCALES.find((locale) => locale === first) ?? null : null;
 }
 
 function* wordsOf(texts: string[]): Generator<string> {
