@@ -9,7 +9,7 @@ import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { correct, itemNamed, itemsOf, monday, planShopping, startList, sunday, tick, write } from "./shopping";
-import { alert, API, bookedOf, details, gets, group, line, openList as openListOf, place, posts, saved as savedOf, sheet } from "./shopping-page";
+import { alert, API, bookedOf, dayButton, dayButtons, details, gets, group, line, openList as openListOf, place, posts, saved as savedOf, sheet } from "./shopping-page";
 import { foodNamed } from "./swiss-week";
 
 test.describe.configure({ timeout: 60_000 });
@@ -181,12 +181,120 @@ test("the keyboard stays where it was after a tick", async ({ page }) => {
 });
 
 test.describe("the days", () => {
+  const THURSDAY = ["Broccoli", "Süsskartoffel", "Lachs", "Olivenöl"];
+  const lines = (page: Page) => page.locator("main").getByRole("checkbox");
+  const isOnlyThursday = async (page: Page) => {
+    await expect(lines(page)).toHaveCount(THURSDAY.length);
+    for (const name of THURSDAY) await expect(line(page, name)).toBeVisible();
+  };
+
+  test("show only what one of them needs, and everything again after a second tap", async ({ page }) => {
+    await openList(page, ["Kerzen"]);
+    await expect(dayButtons(page)).toHaveText([/Mo/, /Di/, /Mi/, /Do/, /Sa/, /So/]);
+    const all = await lines(page).count();
+    const amount = await details(page, "Zwiebel").textContent();
+    await dayButton(page, "Donnerstag").click();
+    await isOnlyThursday(page);
+    await expect(dayButton(page, "Donnerstag")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText(fill(texts.forDishes, { dishes: "Lachs aus dem Ofen mit Gemüse" }))).toBeVisible();
+    await expect(group(page, texts.own)).toHaveCount(0);
+
+    // The amount is still that of the whole list, as nobody buys onions for one day.
+    await dayButton(page, "Montag").click();
+    await expect(line(page, "Kürbis")).toBeVisible();
+    await expect(line(page, "Broccoli")).toHaveCount(0);
+    expect(await details(page, "Zwiebel").textContent()).toBe(amount);
+    await dayButton(page, "Montag").click();
+    await expect(lines(page)).toHaveCount(all);
+    await expect(line(page, "Kerzen")).toBeVisible();
+    await expect(page.locator("main").getByRole("button", { pressed: true })).toHaveCount(0);
+  });
+
   test("stand on a row, up to three of them, and are counted from the fourth on", async ({ page }) => {
     await openList(page, ["Kerzen"]);
     await expect(line(page, "Rahm")).toHaveAccessibleName(/^Rahm \(Durchschnitt\) Montag\S* .*Mittwoch\S* .*Samstag/);
     await expect(line(page, "Zwiebel")).toHaveAccessibleName(new RegExp(`^Zwiebel Montag.* Dienstag.* ${plural(texts.moreDays, 2, "de-CH")}$`));
     await expect(line(page, "Zwiebel")).toContainText("+2");
     await expect(line(page, "Kerzen")).toHaveAccessibleName("Kerzen");
+  });
+
+  test("say their date only if the list has the same day of the week twice", async ({ page }) => {
+    await startList(kitchen.ctx);
+    await db`update shopping_list set start_date = ${monday}`;
+    await page.goto("/einkauf");
+    await expect(dayButton(page, "Donnerstag")).toHaveText("DoDonnerstag");
+    await expect(line(page, "Lauch")).toHaveText(/^Lauch\s*MiMittwoch/);
+    // From today on, up to the Sunday of the next week.
+    await db`update shopping_list set start_date = ${todayInZurich()}`;
+    await page.reload();
+    const [thursday, wednesday] = [3, 2].map((days) => Number(addDays(monday, days).slice(-2)));
+    await expect(dayButton(page, "Donnerstag")).toHaveText(new RegExp(`^Do ${thursday}Donnerstag, ${thursday}\\. `));
+    await expect(line(page, "Lauch")).toHaveText(new RegExp(`^Lauch\\s*Mi ${wednesday}Mittwoch, ${wednesday}\\. `));
+  });
+
+  test("give way to the whole list once somebody else has ticked the last item of the chosen one", async ({ page }) => {
+    await openList(page);
+    await dayButton(page, "Donnerstag").click();
+    await isOnlyThursday(page);
+    await line(page, "Lachs").focus();
+    for (const name of THURSDAY) await tick(kitchen.ctx, name);
+    await expect(line(page, "Lachs")).toBeChecked({ timeout: 8000 });
+    // At no moment is there nothing to see.
+    await page.evaluate(() => {
+      const seen = window as unknown as { fewest: number };
+      seen.fewest = Infinity;
+      const look = () => {
+        seen.fewest = Math.min(seen.fewest, document.querySelectorAll("main [role=checkbox]").length);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await expect(line(page, "Lauch")).toBeVisible({ timeout: 8000 });
+    expect(await page.evaluate(() => (window as unknown as { fewest: number }).fewest)).toBeGreaterThan(0);
+    await expect(dayButton(page, "Donnerstag")).toHaveCount(0);
+    await expect(page.locator("main").getByRole("button", { pressed: true })).toHaveCount(0);
+    // The keyboard goes on with the first thing that is missing.
+    await expect(lines(page).first()).toBeFocused();
+    // The choice does not come back with the day.
+    await tick(kitchen.ctx, "Broccoli", "needed");
+    await expect(dayButton(page, "Donnerstag")).toHaveAttribute("aria-pressed", "false", { timeout: 12_000 });
+    await expect(line(page, "Lauch")).toBeVisible();
+  });
+
+  test("a hasty tap on what has just come back ticks nothing", async ({ page }) => {
+    await openList(page);
+    await dayButton(page, "Donnerstag").click();
+    await isOnlyThursday(page);
+    for (const name of THURSDAY) await tick(kitchen.ctx, name);
+    await page.waitForFunction(() => document.querySelector("[data-line] [aria-checked=false]") && document.querySelectorAll("[data-line]").length > 4, undefined, { polling: "raf", timeout: 12_000 });
+    const first = lines(page).first();
+    const box = (await first.boundingBox())!;
+    await page.touchscreen.tap(box.x + 60, box.y + box.height / 2);
+    await page.waitForTimeout(800);
+    await expect(first).not.toBeChecked();
+    await page.touchscreen.tap(box.x + 60, box.y + box.height / 2);
+    await expect(first).toBeChecked();
+  });
+
+  test("begin with the first line, however far somebody has scrolled", async ({ page }) => {
+    await openList(page);
+    await page.evaluate(() => scrollTo(0, 700));
+    await expect(dayButton(page, "Sonntag")).toBeInViewport();
+    await dayButton(page, "Sonntag").click();
+    const bar = (await dayButton(page, "Sonntag").boundingBox())!;
+    expect((await lines(page).first().boundingBox())!.y).toBeGreaterThan(bar.y + bar.height);
+    await expect(lines(page).first()).toBeInViewport();
+  });
+
+  test("give way to somebody who writes something down", async ({ page }) => {
+    await openList(page);
+    await dayButton(page, "Donnerstag").click();
+    await page.getByRole("button", { name: texts.note }).click();
+    await expect(page.getByRole("textbox", { name: texts.add })).toBeFocused();
+    await expect(line(page, "Lauch")).toBeVisible();
+    await page.keyboard.type("Kerzen");
+    await page.keyboard.press("Enter");
+    await expect(line(page, "Kerzen")).toBeVisible();
   });
 });
 
@@ -204,9 +312,11 @@ test.describe("on a wide screen", () => {
     }
     await page.mouse.wheel(0, 4000);
     await expect(field).toBeInViewport({ ratio: 1 });
+    // What is written down while only one day is in view can be seen.
+    await dayButton(page, "Donnerstag").click();
     await field.fill("Pflaster");
     await page.keyboard.press("Enter");
-    await expect(line(page, "Pflaster")).toBeAttached();
+    await expect(line(page, "Pflaster")).toBeVisible();
     await expect(field).toBeFocused();
   });
 });

@@ -179,6 +179,11 @@ export const deCH = {
     until: "Bis {day}",
     openUntil: { one: "{count} offen bis {day}", other: "{count} offen bis {day}" },
     settledUntil: "Alles erledigt bis {day}",
+    /** The buttons for the days, for screen readers. */
+    onlyOneDay: "Nur einen Tag zeigen",
+    dayHint: "Tippe auf einen Tag, um nur ihn zu sehen",
+    /** What a chosen day needs its things for. */
+    forDishes: "Für {dishes}",
     /** After the first days on a line, for screen readers. */
     moreDays: { one: "und {count} weiterer Tag", other: "und {count} weitere Tage" },
     own: "Selbst notiert",

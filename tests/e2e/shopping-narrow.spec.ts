@@ -67,6 +67,13 @@ for (const view of [...VIEWS, LARGE_AND_NARROW]) {
     }));
     if (header.isSticky) expect(header.height).toBeLessThan(view.height / 5);
 
+    const thursday = page.getByRole("group", { name: texts.onlyOneDay }).getByRole("button", { name: /^Donnerstag/ });
+    await thursday.click();
+    await expect(page.getByRole("checkbox", { name: /^Kürbis/ })).toHaveCount(0);
+    await picture("one-day");
+    await isInside(page, "body");
+    await thursday.click();
+
     const sheet = page.getByRole("dialog");
     await page.getByRole("button", { name: /mehr zu Peperoni/ }).click();
     await expect(sheet).toBeVisible();

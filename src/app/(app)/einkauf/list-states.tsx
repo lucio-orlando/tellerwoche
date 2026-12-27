@@ -8,7 +8,7 @@ import type { FormState } from "@/forms/form-state";
 import { LateNote } from "@/forms/late-note";
 import { useAction } from "@/forms/use-action";
 import { useI18n } from "@/i18n/client";
-import { fill, plural } from "@/i18n/format";
+import { fill, formatList, plural } from "@/i18n/format";
 import type { ListMeal, ListView } from "@/server/shopping";
 import { buttonClass } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
@@ -19,6 +19,20 @@ import { changeRangeAction } from "./actions";
 import type { Row } from "./rows";
 import { useShoppingStore } from "./shopping-provider";
 import { dayText, occasionsText, occasionText } from "./texts";
+
+/** What a chosen day needs its things for. */
+export function ForDay({ day, meals }: { day: string; meals: ListMeal[] }) {
+  const { t, locale } = useI18n();
+  const dishes = new Set(meals.filter(({ date }) => date === day).map(({ title }) => title));
+  const [before, after] = t.shopping.forDishes.split("{dishes}");
+  return (
+    <p className="font-semibold hyphens-auto">
+      {before}
+      <span lang="de">{formatList([...dishes], locale)}</span>
+      {after}
+    </p>
+  );
+}
 
 /** The end of the shopping: the plate is full. */
 export function AllDone({ list, rows }: { list: ListView; rows: Row[] }) {

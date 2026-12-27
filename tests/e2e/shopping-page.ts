@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from "@playwright/test";
+import { messages } from "@/messages";
 import type { MemberCtx } from "@/server/ctx";
 import { db } from "./db";
 import { itemNamed, startList, sunday } from "./shopping";
@@ -9,6 +10,9 @@ export const API = "**/api/shopping";
 export const line = (page: Page, name: string) => page.getByRole("checkbox", { name: new RegExp(`^${name}(?!\\p{L})`, "u") });
 export const group = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 export const details = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`mehr zu ${name}`, "i") });
+/** The buttons that show only one day, and one of them, such as that of "Donnerstag". */
+export const dayButtons = (page: Page) => page.getByRole("group", { name: messages["de-CH"].shopping.onlyOneDay }).getByRole("button");
+export const dayButton = (page: Page, day: string) => dayButtons(page).and(page.getByRole("button", { name: new RegExp(`^${day}`) }));
 export const sheet = (page: Page) => page.getByRole("dialog");
 export const alert = (page: Page) => page.getByRole("alert").filter({ hasText: /./ });
 export const place = (page: Page, name: string) => line(page, name).evaluate((element) => element.getBoundingClientRect().top + scrollY);

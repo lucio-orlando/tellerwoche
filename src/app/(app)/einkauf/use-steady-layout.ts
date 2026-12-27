@@ -80,10 +80,14 @@ const tickOf = (id: string) => document.querySelector<HTMLElement>(`[data-line="
 
 /**
  * Whoever uses a keyboard would start at the top of the page if the line with the focus leaves. Then the line
- * that takes its place gets it, or what says that all is done after the very last tick. Finds that once the
- * lines have moved, and is null if the line stays.
+ * that takes its place gets it, or what says that all is done after the very last tick. If none is left of the
+ * only day in view, the whole list comes back, and its first line gets the focus, as it does in place of the
+ * button of that day. Finds that once the lines have moved, and is null if the line stays.
  */
 function whereFocusGoes(next: Layout): (() => HTMLElement | null) | null {
+  const first = next.open[0]?.ids[0];
+  const button = document.activeElement?.closest("[data-day-button]");
+  if (button) return () => (button.isConnected || !first ? null : tickOf(first));
   const focused = document.activeElement?.closest<HTMLElement>("[data-line]");
   if (!focused) return null;
   const isSettled = focused.closest("[data-settled]") !== null;
@@ -92,6 +96,6 @@ function whereFocusGoes(next: Layout): (() => HTMLElement | null) | null {
   if (peers.has(own)) return null;
   const ids = [...document.querySelectorAll<HTMLElement>("[data-line]")].map(({ dataset }) => dataset.line!);
   const at = ids.indexOf(own);
-  const heir = [...ids.slice(at + 1), ...ids.slice(0, at).reverse()].find((id) => peers.has(id));
+  const heir = [...ids.slice(at + 1), ...ids.slice(0, at).reverse()].find((id) => peers.has(id)) ?? (isSettled ? undefined : first);
   return () => (heir ? tickOf(heir) : (document.querySelector<HTMLElement>("[data-all-done]") ?? tickOf(own)));
 }

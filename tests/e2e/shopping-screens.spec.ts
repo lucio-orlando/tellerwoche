@@ -45,6 +45,12 @@ test("the list looks right from the first item to the last", async ({ browser })
     await expect(line(page, "Kürbis")).toBeVisible();
     await check("list");
 
+    const days = page.getByRole("group", { name: t.shopping.onlyOneDay }).getByRole("button");
+    await days.nth(3).click();
+    await expect(line(page, "Kürbis")).toHaveCount(0);
+    await check("list-one-day");
+    await days.nth(3).click();
+
     await more(visit, "Kürbis").click();
     await expect(sheet(page)).toBeVisible();
     await check("list-item");
