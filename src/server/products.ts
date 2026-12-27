@@ -151,7 +151,7 @@ export async function getProducts(ctx: MemberCtx): Promise<ProductView[]> {
     .orderBy(asc(sql`lower(${product.name})`), product.id);
   const foods = await getFoods(ctx, [...new Set(rows.map(({ foodId }) => foodId))]);
   return rows.map(({ id, version, code, name, packageGrams, foodId }) => ({
-    id, version, code, name, grams: packageGrams, food: named(foods.get(foodId)!),
+    id, version, code, name: nameOf({ name }, foods.get(foodId)!), grams: packageGrams, food: named(foods.get(foodId)!),
   }));
 }
 
@@ -165,9 +165,10 @@ export async function changeProduct(
   const [found] = await db.select({ id: product.id }).from(product).where(isOwn);
   if (!found) throw new NotFoundError();
   await visibleFood(ctx, foodId);
+  const food = (await getFoods(ctx, [foodId])).get(foodId)!;
   const changed = await db
     .update(product)
-    .set({ name, packageGrams: grams, foodId, version: version + 1 })
+    .set({ name: name === food.name ? food.storedName : name, packageGrams: grams, foodId, version: version + 1 })
     .where(and(isOwn, eq(product.version, version)))
     .returning({ id: product.id });
   if (changed.length === 0) throw new ConflictError();
@@ -176,6 +177,10 @@ export async function changeProduct(
 type ProductRow = typeof product.$inferSelect;
 
 const named = ({ id, name }: Named): Named => ({ id, name });
+
+/** A package without a name of its own is called like its food, which has another name in each language. */
+const nameOf = ({ name }: { name: string }, food: { name: string; storedName: string }) => (name === food.storedName ? food.name : name);
+const productOf = (found: Named, food: Parameters<typeof nameOf>[1]): Named => ({ id: found.id, name: nameOf(found, food) });
 
 async function findProduct(reader: Reader, { householdId }: MemberCtx, code: string): Promise<ProductRow | undefined> {
   const [found] = await reader.select().from(product).where(and(eq(product.householdId, householdId), eq(product.code, code)));
@@ -204,7 +209,7 @@ async function book(tx: Transaction, ctx: MemberCtx, opId: string, found: Produc
   if (answered) return answered;
   const food = (await lockFoods(tx, ctx, [found.foodId])).get(found.foodId)!;
   if (food.tracking === "amount" && found.packageGrams === null) {
-    return { result: "needs_weight", code: found.code, product: named(found), food: named(food) };
+    return { result: "needs_weight", code: found.code, product: productOf(found, food), food: named(food) };
   }
   await bookPackage(tx, ctx, food, { ...found, opId });
   return (await findBooked(tx, ctx, opId, found.code))!;
@@ -219,7 +224,7 @@ async function findBooked(reader: Reader, ctx: MemberCtx, opId: string, code: st
   if (!scan) return undefined;
   if (scan.product.code !== code) throw new ConflictError();
   const food = (await getFoods(ctx, [scan.foodId], reader)).get(scan.foodId)!;
-  return { result: "booked", scanId: opId, product: named(scan.product), food: named(food), grams: scan.grams, list: scan.list };
+  return { result: "booked", scanId: opId, product: productOf(scan.product, food), food: named(food), grams: scan.grams, list: scan.list };
 }
 
 async function suggest(ctx: MemberCtx, name: string): Promise<NeedsFood["suggestion"]> {

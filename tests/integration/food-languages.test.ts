@@ -11,7 +11,7 @@ import type { MemberCtx } from "@/server/ctx";
 import { createFood, getFoods, matchFood, searchFoods, updateFoodPrefs } from "@/server/foods";
 import { getPantry } from "@/server/pantry";
 import { saveMeal } from "@/server/plan";
-import { linkProduct } from "@/server/products";
+import { changeProduct, getProducts, linkProduct } from "@/server/products";
 import { getQuickCheck } from "@/server/quick-check";
 import { getActiveList } from "@/server/shopping";
 import { startDatabase } from "./auth-helpers";
@@ -111,8 +111,15 @@ describe("what others read as well", () => {
   test("a product without a name gets the one that is stored", async () => {
     const opId = crypto.randomUUID();
     const answer = await linkProduct(spanish, { opId, barcode: "7610000000011", name: null, grams: 500, food: { id: await idOf("Zwiebel") } });
-    expect(answer).toMatchObject({ result: "booked", food: { name: "Cebolla" } });
+    expect(answer).toMatchObject({ result: "booked", product: { name: "Cebolla" }, food: { name: "Cebolla" } });
     expect(await db.select({ name: product.name }).from(product)).toEqual([{ name: "Zwiebel" }]);
+    const [seen] = await getProducts(english);
+    expect(seen).toMatchObject({ name: "Onion", grams: 500 });
+    // Whoever corrects only the weight has not named it.
+    await changeProduct(english, { id: seen!.id, version: seen!.version, name: "Onion", grams: 750, foodId: seen!.food.id });
+    expect(await getProducts(spanish)).toMatchObject([{ name: "Cebolla", grams: 750 }]);
+    await changeProduct(english, { id: seen!.id, version: seen!.version + 1, name: "Red ones", grams: 750, foodId: seen!.food.id });
+    expect(await getProducts(german)).toMatchObject([{ name: "Red ones" }]);
   });
 
   test("what is at home, and the questions before shopping", async () => {
