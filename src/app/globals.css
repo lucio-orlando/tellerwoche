@@ -30,6 +30,7 @@
 /* The colours of the days, Monday first, for the element with the attribute and all that is in it. */
 [data-day="0"] {
   --bright: #a11d5c;
+  --main-in-dark: color-mix(in srgb, var(--bright) 85%, #ffffff);
   --on-bright: #ffffff;
   --day: light-dark(var(--bright), #5e1338);
   --on-day: light-dark(var(--on-bright), #ffc9e0);
@@ -72,6 +73,7 @@
 
 [data-day="6"] {
   --bright: #3c4aa3;
+  --main-in-dark: color-mix(in srgb, var(--bright) 85%, #ffffff);
   --on-bright: #ffffff;
   --day: light-dark(var(--bright), #262f6c);
   --on-day: light-dark(var(--on-bright), #d5dbff);
@@ -260,8 +262,9 @@
  * For the element with `data-day` where a whole page is about one day, such as while cooking. In the light, all that is in it
  * lies on the colour of the day: the neutral colours become that one, its letters and darker shades of it, so that whatever
  * is made for an ordinary page can be used as it is. On a darker shade, white letters are easier to read, and dark ones
- * still are. In the dark, the page stays dark, and only what stands out, `main`, is bright. The element itself keeps the
- * colours of the page for that, as a value cannot refer to itself.
+ * still are. In the dark, the page stays dark, and only what stands out, `main`, is bright. On the two darkest days, it is a
+ * little lighter than `bright`, as it could hardly be told from the ground. The element itself keeps the colours of the page
+ * for that, as a value cannot refer to itself.
  */
 @utility day-page {
   --page-ground: var(--ground);
@@ -280,7 +283,7 @@
     --line: light-dark(color-mix(in srgb, #17151a 24%, var(--bright)), var(--page-line));
     --outline: light-dark(color-mix(in srgb, var(--on-bright) 80%, var(--bright)), var(--page-outline));
     --danger: light-dark(var(--on-bright), var(--page-danger));
-    --main: light-dark(var(--on-bright), var(--bright));
+    --main: light-dark(var(--on-bright), var(--main-in-dark, var(--bright)));
     --on-main: light-dark(var(--bright), var(--on-bright));
     --day: var(--ground);
     --on-day: var(--ink);

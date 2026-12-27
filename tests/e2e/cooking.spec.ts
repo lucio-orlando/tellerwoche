@@ -675,15 +675,16 @@ const behind = (at: Locator) =>
 
 // One day with white letters, and one with dark ones.
 const DAYS = [
-  { name: "Monday", number: 0, colour: "rgb(161, 29, 92)", letters: "rgb(255, 255, 255)" },
-  { name: "Thursday", number: 3, colour: "rgb(255, 202, 44)", letters: "rgb(23, 21, 26)" },
+  // In the dark, its button is a little lighter than its colour, as it could hardly be told from the ground.
+  { name: "Monday", number: 0, colour: "rgb(161, 29, 92)", letters: "rgb(255, 255, 255)", inTheDark: "color(srgb 0.686667 0.246667 0.456667)" },
+  { name: "Thursday", number: 3, colour: "rgb(255, 202, 44)", letters: "rgb(23, 21, 26)", inTheDark: "rgb(255, 202, 44)" },
 ];
 const GROUNDS = { light: "rgb(255, 255, 255)", dark: "rgb(19, 18, 21)" };
 for (const colorScheme of ["light", "dark"] as const) {
   test(`the screen has the colour of the day that the meal is planned for, in the ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     const word = next(page).getByText(t.cooking.next);
-    for (const { name, number, colour, letters } of DAYS) {
+    for (const { name, number, colour, letters, inTheDark } of DAYS) {
       const id = await planDinner(kitchen.ctx, { date: addDays(mondayOf(today), 7 + number), recipeId: dal, eaters: [kitchen.anna] });
       await page.goto(`/plan/${id}/kochen?schritt=1`);
       await isAt(page, step(1));
@@ -691,7 +692,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       // In the dark, only what stands out has the colour of the day.
       const isLight = colorScheme === "light";
       expect(await behind(page.getByRole("main")), name).toBe(isLight ? colour : GROUNDS.dark);
-      expect(await behind(word), name).toBe(isLight ? letters : colour);
+      expect(await behind(word), name).toBe(isLight ? letters : inTheDark);
       await expect(word, name).toHaveCSS("color", isLight ? colour : letters);
     }
     // Without a meal there is no day.

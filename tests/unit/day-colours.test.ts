@@ -30,7 +30,10 @@ function argumentsOf(value: string): string[] {
 function colour(of: Map<string, string>, name: string, mode: "light" | "dark"): string {
   const resolve = (value: string): string => {
     if (value.startsWith("light-dark(")) return resolve(argumentsOf(value)[mode === "light" ? 0 : 1]!);
-    if (value.startsWith("var(")) return colour(of, argumentsOf(value)[0]!.slice(2), mode);
+    if (value.startsWith("var(")) {
+      const [other, instead] = argumentsOf(value);
+      return instead && !of.has(other!.slice(2)) ? resolve(instead) : colour(of, other!.slice(2), mode);
+    }
     if (value.startsWith("color-mix(in srgb,")) {
       const [, first, second] = argumentsOf(value);
       const [, one, percent] = first!.match(/^(.+) (\d+)%$/)!;
@@ -98,6 +101,7 @@ describe.each(["light", "dark"] as const)("in the %s", (mode) => {
       expect(on("outline", surface), `outline on ${surface}`).toBeGreaterThanOrEqual(3);
     }
     expect(on("on-main", "main")).toBeGreaterThanOrEqual(4.5);
+    expect(on("main", "ground"), "main on ground").toBeGreaterThanOrEqual(3);
     expect(on("on-share-1", "share-1")).toBeGreaterThanOrEqual(4.5);
     for (const share of ["share-2", "share-3"]) expect(contrast(DARK_LETTERS, colour(page, share, mode)), share).toBeGreaterThanOrEqual(4.5);
   });
