@@ -56,8 +56,8 @@ export function RecipeSearch({ search, isAtHome }: Wanted) {
   };
   const Icon = isAtHome ? Check : Refrigerator;
   return (
-    <div className="grid justify-items-start gap-3">
-      <form action="/rezepte" role="search" className="w-full">
+    <div className="grid min-w-0 grow grid-cols-[minmax(0,1fr)] justify-items-start gap-3 wide:flex wide:items-center">
+      <form action="/rezepte" role="search" className="w-full wide:max-w-85">
         {isAtHome && <input type="hidden" name="da" value="1" />}
         <SearchField ref={field} label={t.recipes.search} name="suche" defaultValue={search} onChange={look} />
       </form>
@@ -69,12 +69,11 @@ export function RecipeSearch({ search, isAtHome }: Wanted) {
           filter();
         }}
         aria-current={isAtHome || undefined}
-        className={`${choicePillClass} flex min-h-11 items-center gap-2 px-4 py-1`}
+        className={`${choicePillClass} flex min-h-11 items-center gap-2 px-4 py-1 wide:shrink-0`}
       >
         <Icon className="size-5 shrink-0" aria-hidden="true" />
         {t.recipes.atHome}
       </Link>
-      {isAtHome && <p className="text-sm text-muted">{t.recipes.atHomeHint}</p>}
     </div>
   );
 }

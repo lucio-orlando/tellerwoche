@@ -111,6 +111,10 @@ test("the list has one hint per recipe, and its short button a full name", async
   // The recipe also has a guess, which only its own page tells.
   await expect(recipe).not.toContainText(plural(t.nutrition.uncertain, 1, "de-CH"));
   const add = page.getByRole("link", { name: t.recipes.add, exact: true });
+  // Beside the title, a phone has only room for a plus.
+  const { width, height } = (await add.boundingBox())!;
+  expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await expect(add).toHaveText(t.recipes.addShort);
 });
 

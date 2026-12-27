@@ -1,0 +1,44 @@
+import { Plus } from "lucide-react";
+import Link from "next/link";
+import type { I18n } from "@/i18n/client";
+import { SettingsLink } from "@/ui/settings-link";
+import { AddLink } from "./add-link";
+import { RecipeSearch } from "./recipe-search";
+
+type RecipesHeaderProps = {
+  search: string;
+  isAtHome: boolean;
+  /** While the list is empty and something else would fill it. */
+  isAddingQuiet: boolean;
+  i18n: I18n;
+};
+
+/**
+ * On a phone, adding is a plus beside the title. On a wide screen everything shares one row, with adding at its end, so
+ * there are two links of which one is there at a time: a keyboard gets to them in the order that can be seen.
+ */
+export function RecipesHeader({ search, isAtHome, isAddingQuiet, i18n: { t } }: RecipesHeaderProps) {
+  return (
+    <header className="@container mb-4.5 wide:mb-6">
+      <div className="grid gap-x-7 gap-y-3 wide:flex wide:items-center">
+        <div className="flex items-start gap-2">
+          {/* Beside both buttons, which take 44 px each and do not grow with large text either. */}
+          <h1 className="min-w-0 grow text-xl @max-[20rem]:text-[min(var(--text-xl),calc((100cqi-104px)/4))]">{t.recipes.title}</h1>
+          <Link
+            href="/rezepte/neu"
+            aria-label={t.recipes.add}
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-quiet text-ink hover:bg-line @max-[20rem]:size-[44px] wide:hidden forced-colors:border-2"
+          >
+            <Plus className="size-5.5" aria-hidden="true" />
+          </Link>
+          <SettingsLink />
+        </div>
+        <RecipeSearch search={search} isAtHome={isAtHome} />
+        <div className="ml-auto shrink-0 max-wide:hidden">
+          <AddLink text={t.recipes.addShort} label={t.recipes.add} isQuiet={isAddingQuiet} />
+        </div>
+      </div>
+      {isAtHome && <p className="mt-3 text-sm text-muted">{t.recipes.atHomeHint}</p>}
+    </header>
+  );
+}

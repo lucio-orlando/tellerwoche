@@ -31,20 +31,29 @@ export function Nutrition({ recipe: { ingredients, total, perServing, uncertain 
   );
 }
 
+type DoubtsProps = {
+  missing: number;
+  uncertain: number;
+  /** Below a plate, where the sign belongs to the first word and not to the edge. */
+  isCentered?: boolean;
+  i18n: I18n;
+};
+
 /** Why the values may be wrong. Nothing if they are not. */
-export function Doubts({ missing, uncertain, i18n: { t, locale } }: { missing: number; uncertain: number; i18n: I18n }) {
+export function Doubts({ missing, uncertain, isCentered, i18n: { t, locale } }: DoubtsProps) {
   if (missing === 0 && uncertain === 0) return null;
+  const doubts = [
+    missing > 0 && plural(t.nutrition.missing, missing, locale),
+    uncertain > 0 && plural(t.nutrition.uncertain, uncertain, locale),
+  ].filter((doubt) => doubt !== false);
   return (
-    <span className="grid gap-1 text-sm">
-      {missing > 0 && <Doubt text={plural(t.nutrition.missing, missing, locale)} />}
-      {uncertain > 0 && <Doubt text={plural(t.nutrition.uncertain, uncertain, locale)} />}
+    <span className="grid gap-1 text-sm text-muted">
+      {doubts.map((doubt) => (
+        <span key={doubt} className={isCentered ? "text-center text-balance" : "flex gap-1.5"}>
+          <CircleDashed className={`size-4 shrink-0 ${isCentered ? "mr-1.5 inline align-[-0.125em]" : "mt-0.5"}`} aria-hidden="true" />
+          {doubt}
+        </span>
+      ))}
     </span>
   );
 }
-
-const Doubt = ({ text }: { text: string }) => (
-  <span className="flex gap-1.5 text-muted">
-    <CircleDashed className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-    {text}
-  </span>
-);
