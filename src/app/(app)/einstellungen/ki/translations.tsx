@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { ActionButton } from "@/forms/action-button";
 import type { I18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
@@ -10,7 +9,7 @@ import { Section } from "@/ui/section";
 import { catchUpAction } from "./actions";
 import { formatUsd } from "./format-usd";
 import { LanguageSwitch } from "./language-switch";
-import { Progress } from "./progress";
+import { Progress, Told } from "./progress";
 
 type TranslationsProps = {
   languages: Locale[];
@@ -26,22 +25,18 @@ type TranslationsProps = {
 export function Translations({ languages, missing, catchUp, leftMicroUsd, until, i18n }: TranslationsProps) {
   const { t, locale } = i18n;
   const count = missing.recipeIds.length;
+  const isRunning = catchUp?.isRunning ?? false;
+  const isMissing = !isRunning && languages.length > 0 && count > 0;
   const problem = catchUp?.problem === "month" ? fill(t.ai.translate.month, { date: until }) : catchUp?.problem && t.ai.translate.failed;
-  const rest = (): ReactNode => {
-    if (catchUp?.isRunning) return <Progress done={catchUp.done} total={catchUp.total} />;
+  const told = () => {
+    if (isRunning) return fill(t.ai.translate.running, { done: String(catchUp!.done), total: String(catchUp!.total) });
     if (languages.length === 0) return null;
-    if (count === 0) return <p className="text-muted">{t.ai.translate.complete}</p>;
-    return (
-      <>
-        {problem && <FormMessage tone="error">{problem}</FormMessage>}
-        <p className="text-muted">
-          {plural(t.ai.translate.missing, count, locale)} {fill(t.ai.translate.cost, { cost: formatUsd(missing.microUsd, locale) })}
-          {missing.microUsd > leftMicroUsd && ` ${t.ai.translate.tooMuch}`}
-        </p>
-        <ActionButton action={catchUpAction} label={plural(t.ai.translate.start, count, locale)} />
-      </>
-    );
+    if (count === 0) return t.ai.translate.complete;
+    const cost = fill(t.ai.translate.cost, { cost: formatUsd(missing.microUsd, locale) });
+    const tooMuch = missing.microUsd > leftMicroUsd ? ` ${t.ai.translate.tooMuch}` : "";
+    return `${plural(t.ai.translate.missing, count, locale)} ${cost}${tooMuch}`;
   };
+  const text = told();
   return (
     <Section title={t.ai.translate.title} text={t.ai.translate.text}>
       <div className="grid gap-2">
@@ -49,7 +44,10 @@ export function Translations({ languages, missing, catchUp, leftMicroUsd, until,
           <LanguageSwitch key={language} language={language} isChosen={languages.includes(language)} />
         ))}
       </div>
-      {rest()}
+      {isMissing && problem && <FormMessage tone="error">{problem}</FormMessage>}
+      {text && <Told text={text} isRunning={isRunning} />}
+      {isRunning && <Progress done={catchUp!.done} total={catchUp!.total} />}
+      {isMissing && <ActionButton action={catchUpAction} label={plural(t.ai.translate.start, count, locale)} />}
     </Section>
   );
 }

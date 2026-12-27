@@ -69,7 +69,8 @@ test.describe("in Spanish", () => {
     await start.click();
     // Three at a time, so the fourth is still on its way when the page looks again.
     await expect(page.getByText(fill(words.running, { done: "3", total: "4" }))).toBeFocused();
-    await expect(page.getByText(words.complete)).toBeVisible();
+    // Whoever cannot see the page hears how it ended as well.
+    await expect(page.getByText(words.complete)).toBeFocused();
     await page.reload();
     await expect(page.getByRole("switch", { name: "Español" })).toBeChecked();
     await expect(page.getByText(words.complete)).toBeVisible();
