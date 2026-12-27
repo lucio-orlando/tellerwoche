@@ -20,7 +20,13 @@ import { RecipeRanking, WithoutPlace } from "./recipe-ranking";
 import { RecipeRows } from "./recipe-rows";
 import { RecipesHeader } from "./recipes-header";
 
-export const generateMetadata = async () => ({ title: (await getI18n()).t.recipes.title });
+type Props = { searchParams: Promise<unknown> };
+
+export async function generateMetadata({ searchParams }: Props) {
+  const { t } = await getI18n();
+  const { nach: category } = query.parse(await searchParams);
+  return { title: category ? `${t.recipes.title}: ${t.ranking.by[category]}` : t.recipes.title };
+}
 
 const query = z.object({
   suche: searchText.trim().catch(""),
@@ -28,7 +34,7 @@ const query = z.object({
   nach: z.unknown().optional().transform(categoryOf),
 });
 
-export default async function RecipesPage({ searchParams }: { searchParams: Promise<unknown> }) {
+export default async function RecipesPage({ searchParams }: Props) {
   const ctx = await requireMember();
   const i18n = await getI18n();
   const { t } = i18n;

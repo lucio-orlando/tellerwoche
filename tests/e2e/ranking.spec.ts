@@ -43,6 +43,7 @@ test("each category has its own order, with the place and the value of every rec
     await tab(page, category).click();
     await expect(page).toHaveURL(addressOf({ search: "", isAtHome: false, category }));
     await expect(tab(page, category)).toHaveAttribute("aria-current", "true");
+    await expect(page).toHaveTitle(`${t.recipes.title}: ${t.ranking.by[category]} – Tellerwoche`);
     const { places } = await rankRecipes(kitchen.ctx, category);
     expect(places).toHaveLength(8);
     await expect(rows(page)).toHaveCount(8);
