@@ -24,7 +24,7 @@ export function ScanHeader({ isQuiet }: DoneProps) {
       {/* Beyond the padding of the page, like the camera. The light of the camera lies below its right end, and has to get the taps. */}
       <header
         data-dark
-        className="absolute inset-x-0 top-0 z-1 -mr-[max(1rem,env(safe-area-inset-right))] -ml-[max(1rem,env(safe-area-inset-left))] pointer-events-none flex flex-wrap items-center gap-2 pt-safe-3 pr-safe-3 pl-safe-3 text-ink *:[a]:pointer-events-auto wide:hidden"
+        className="absolute inset-x-0 top-0 z-1 -mx-edge pointer-events-none flex flex-wrap items-center gap-2 pt-safe-3 pr-safe-3 pl-safe-3 text-ink *:[a]:pointer-events-auto wide:hidden"
       >
         <Link href={BACK} aria-label={t.stock.title} className={iconButtonClass("filled")}>
           <ChevronLeft className="size-5.5" aria-hidden="true" />

@@ -56,7 +56,7 @@ export function ScanScreen() {
   const line = (entry: ScanEntry) => <ScanLine key={entry.id} entry={entry} onAssign={() => setAssigning(entry.id)} />;
   return (
     // Below a notice at the top of the page, the camera cannot begin at its edge.
-    <div onFocus={keepFocus} className="@container max-wide:first:-mt-[max(1.5rem,env(safe-area-inset-top))]">
+    <div onFocus={keepFocus} className="@container max-wide:first:-mt-edge">
       <div className={PAGE}>
         <ScanHeader isQuiet={isOff} />
         <div className="grid grow grid-cols-[minmax(0,1fr)] content-start items-start gap-6 wide:grid-cols-2 wide:gap-12">
@@ -119,7 +119,7 @@ export function ScanScreen() {
  */
 const PAGE =
   `${aboveActionBar} max-wide:relative ` +
-  "max-wide:@min-[18rem]:screen-high:-mb-6 max-wide:@min-[18rem]:screen-high:flex max-wide:@min-[18rem]:screen-high:flex-col " +
+  "max-wide:@min-[18rem]:screen-high:-mb-edge max-wide:@min-[18rem]:screen-high:flex max-wide:@min-[18rem]:screen-high:flex-col " +
   "max-wide:@min-[18rem]:screen-high:min-h-[calc(100dvh-4rem-env(safe-area-inset-bottom)-var(--notes,0px))]";
 
 /** Lines move and their buttons go. Whoever uses a keyboard then stays at the same line. */

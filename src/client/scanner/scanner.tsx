@@ -87,7 +87,7 @@ export function Scanner({ onCode, onShopLabel, isPaused, onOff, children }: Scan
         aria-label={t.scanner.camera}
         tabIndex={-1}
         data-dark
-        className={`relative isolate grid ${HEIGHT} overflow-hidden bg-ground text-ink -outline-offset-4 ${EDGE_TO_EDGE} wide:rounded-[1.75rem]`}
+        className={`relative isolate grid ${HEIGHT} overflow-hidden bg-ground text-ink -outline-offset-4 max-wide:-mx-edge wide:rounded-[1.75rem]`}
       >
         {/* Always on the page and never hidden, as iPhones stop a video that nobody could see. */}
         <video ref={video} muted playsInline aria-hidden="true" className="absolute inset-0 -z-10 size-full object-cover" />
@@ -100,7 +100,7 @@ export function Scanner({ onCode, onShopLabel, isPaused, onOff, children }: Scan
         </div>
       </div>
       <div
-        className={`grid grid-cols-[minmax(0,1fr)] gap-5 bg-ground pt-6 max-wide:relative max-wide:-mt-7 max-wide:rounded-t-[1.75rem] max-wide:pr-safe-4 max-wide:pl-safe-4 ${EDGE_TO_EDGE}`}
+        className="grid grid-cols-[minmax(0,1fr)] gap-5 bg-ground pt-6 max-wide:relative max-wide:-mx-edge max-wide:-mt-7 max-wide:rounded-t-[1.75rem] max-wide:pr-(--edge-right) max-wide:pl-(--edge-left)"
       >
         {children}
         <NumberEntry onEnter={(number) => count(number, true)} added={counted.findLast(({ isTyped }) => isTyped)?.text} />
@@ -114,5 +114,3 @@ export function Scanner({ onCode, onShopLabel, isPaused, onOff, children }: Scan
  * screen with all bars of the browser: if it grew while they fold away, every button below would move under the finger.
  */
 const HEIGHT = "min-h-[clamp(min(14rem,40svh),100svh-26rem,27rem)] wide:min-h-[clamp(min(14rem,40svh),100svh-35rem,27rem)]";
-/** The padding of `main` at the sides, taken back. */
-const EDGE_TO_EDGE = "max-wide:-mr-[max(1rem,env(safe-area-inset-right))] max-wide:-ml-[max(1rem,env(safe-area-inset-left))]";
