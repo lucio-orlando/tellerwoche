@@ -45,7 +45,26 @@ describe("linesOfStep", () => {
 
   it("does not take what is done for a food", () => {
     expect(named("Kurz braten.", "1 kg Rindsbraten")).toEqual([]);
+    expect(named("Kurz braten.", "1 kg Braten")).toEqual([]);
+    expect(named("Den Braten salzen.", "1 kg Braten")).toEqual(["1 kg Braten"]);
     expect(named("Kurz mitrösten, bis es duftet.", "2 TL Garam Masala")).toEqual([]);
+  });
+
+  it("does not take the shape that something is cut into for a food", () => {
+    const lines = ["400 g Pouletstreifen", "1 Bouillonwürfel", "4 Brotscheiben", "50 g Schokoladestücke", "2 Rüebli"];
+    expect(named("Die Rüebli in Streifen schneiden.", ...lines)).toEqual(["2 Rüebli"]);
+    expect(named("Die Rüebli in 1 cm grosse Würfel schneiden.", ...lines)).toEqual(["2 Rüebli"]);
+    expect(named("Rüebli in feine Scheiben oder Stücke schneiden.", ...lines)).toEqual(["2 Rüebli"]);
+    // With an article, it is about what is there already.
+    expect(named("Die Streifen anbraten.", ...lines)).toEqual(["400 g Pouletstreifen"]);
+    expect(named("Den Bouillonwürfel auflösen.", ...lines)).toEqual(["1 Bouillonwürfel"]);
+  });
+
+  it("does not take the sauce that is being made for one from a bottle", () => {
+    expect(named("Die Sauce über die Nudeln giessen.", "2 EL Sojasauce", "250 g Nudeln")).toEqual(["250 g Nudeln"]);
+    expect(named("Mit Sojasauce würzen.", "2 EL Sojasauce")).toEqual(["2 EL Sojasauce"]);
+    // What is bought as a dough is called so in every step.
+    expect(named("Den Teig auswallen.", "1 Kuchenteig")).toEqual(["1 Kuchenteig"]);
   });
 
   it("knows that salting takes salt", () => {
