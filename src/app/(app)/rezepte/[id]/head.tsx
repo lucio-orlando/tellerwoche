@@ -35,7 +35,7 @@ export function Head({ recipe, day, today, i18n }: HeadProps) {
   const { t } = i18n;
   const mealToday = day?.date === today ? day.mealId : undefined;
   return (
-    <header className="wide:col-span-full week:top-navigation week:col-span-1 week:self-start week:[@media(min-height:44rem)]:sticky">
+    <header className="wide:col-span-full week:top-navigation week:col-span-1 week:row-span-3 week:self-start week:[@media(min-height:44rem)]:sticky">
       <div
         {...(day && dayProps(day.date, today))}
         className={`@container relative -mx-edge flex flex-col overflow-hidden bg-day text-on-day week:mr-0 week:min-h-[calc(100dvh-var(--navigation)-env(safe-area-inset-top))] ${day ? "" : NO_DAY}`}
