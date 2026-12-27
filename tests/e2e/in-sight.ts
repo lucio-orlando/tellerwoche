@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 // For what stays in sight while the page scrolls: it must not lie on what somebody is using.
 
 /** Whether something lies on what has the focus. */
-const isHidden = (page: Page) =>
+export const isHidden = (page: Page) =>
   page.evaluate(() => {
     const focused = document.activeElement as HTMLElement;
     const { left, top, width, height } = focused.getBoundingClientRect();

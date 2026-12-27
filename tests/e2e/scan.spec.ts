@@ -4,7 +4,7 @@ import { updateFoodPrefs } from "@/server/foods";
 import { admin, member } from "./app";
 import { db } from "./db";
 import { signIn } from "./household";
-import { addNotch, goThrough, PLACES_TO_LOOK } from "./in-sight";
+import { addNotch, goThrough, isHidden, PLACES_TO_LOOK } from "./in-sight";
 import { createKitchen } from "./recipes";
 import {
   addPackages, addProduct, codeOf, isTakenBack, NEW_OATS, NEW_SPREAD, NOT_REACHED, PACKAGES, scanPage, scansOf, SHOP_LABEL, UNKNOWN,
@@ -173,6 +173,30 @@ test("a number that is being typed keeps its text and the focus while a package 
   await expect(scan.line(RICE_NAME)).toContainText("500 g");
   await expect(scan.number).toBeFocused();
   await expect(scan.number).toHaveValue("7610");
+});
+
+test("the field for numbers stays in sight while the line above it gets longer, unless somebody has scrolled away", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const scan = scanPage(page, t);
+  await scan.open();
+  await scan.type(RICE);
+  await scan.type(UNKNOWN);
+  await expect(scan.line(texts.newProduct)).toContainText(texts.questions.unknown);
+  await expect(scan.number).toBeFocused();
+  expect(await isHidden(page)).toBe(false);
+  await scan.type(codeOf(13));
+  await expect(scan.line("Broccoli")).toContainText("450 g");
+  let answer = () => {};
+  await page.route(API, async (route) => {
+    await new Promise<void>((resolve) => (answer = resolve));
+    await route.fallback();
+  });
+  await scan.type(NEW_OATS);
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const before = await page.evaluate(() => scrollY);
+  answer();
+  await expect(page.getByRole("region", { name: texts.latest })).toContainText(texts.questions.needsFood);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThanOrEqual(before);
 });
 
 for (const { name, viewport, hasNotch } of PLACES_TO_LOOK) {
