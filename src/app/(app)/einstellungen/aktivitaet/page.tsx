@@ -27,7 +27,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         text={ctx.role === "admin" ? t.activity.textAdmin : t.activity.textMember}
       />
       {events.length === 0 ? (
-        <EmptyState title={t.activity.emptyTitle} text={t.activity.empty} />
+        <EmptyState title={t.activity.empty} text={t.activity.kept} />
       ) : (
         <List>
           {events.map((event) => (
@@ -39,7 +39,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         {page > 1 && <PageLink page={page - 1} label={t.activity.newer} />}
         {hasMore && <PageLink page={page + 1} label={t.activity.older} />}
       </div>
-      <p className="mt-4 text-sm text-muted">{t.activity.kept}</p>
+      {events.length > 0 && <p className="mt-4 text-sm text-muted">{t.activity.kept}</p>}
     </>
   );
 }
