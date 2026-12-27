@@ -8,6 +8,7 @@ import { fill } from "@/i18n/format";
 import { buttonClass, Button } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
 import { LoadingState } from "@/ui/loading-state";
+import { filledPillClass } from "@/ui/pill";
 import { SearchField } from "@/ui/search-field";
 import { SheetBody, SheetFooter, SheetHeader } from "@/ui/sheet";
 import type { LeftoverChoice, RecipeChoice } from "@/server/meal-choices";
@@ -177,7 +178,7 @@ function MarkAbove({ text, onShow }: { text: string; onShow: () => void }) {
     <button
       type="button"
       onClick={onShow}
-      className="flex min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-ink px-3 font-bold whitespace-nowrap text-ground hover:bg-ink/85 forced-colors:border-2"
+      className={`${filledPillClass} flex min-w-11 shrink-0 items-center justify-center gap-1.5 px-3 whitespace-nowrap`}
     >
       <ArrowUp className="size-5 shrink-0" aria-hidden="true" />
       <span className="@max-[22rem]:sr-only">{text}</span>

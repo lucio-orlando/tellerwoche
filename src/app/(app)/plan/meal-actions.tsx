@@ -8,6 +8,7 @@ import type { MealStatus } from "@/domain/meal";
 import { type I18n, useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
+import { choicePillClass } from "@/ui/pill";
 import type { When } from "./draft";
 import { occasionsText, statusText } from "./texts";
 import { dayName, type Meal } from "./week-data";
@@ -51,7 +52,7 @@ export function StatusField({ meal, leftovers, monday, isPast, onMark }: StatusF
             type="button"
             aria-pressed={status === meal.status}
             onClick={() => press(status)}
-            className="min-h-11 rounded-full bg-quiet px-1 text-sm font-semibold hover:bg-line aria-pressed:bg-ink aria-pressed:text-ground forced-colors:border-2 forced-colors:aria-pressed:bg-[Highlight] forced-colors:aria-pressed:text-[HighlightText] forced-colors:aria-pressed:forced-color-adjust-none"
+            className={`${choicePillClass} min-h-11 px-1 text-sm`}
           >
             {statusText(status, meal, i18n)}
           </button>

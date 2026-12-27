@@ -2,6 +2,7 @@
 
 import { type FormEvent, type Ref, useImperativeHandle, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
+import { filledPillClass } from "@/ui/pill";
 
 const MAX_LENGTH = 200;
 
@@ -36,7 +37,7 @@ export function AddItem({ onAdd, ref }: { onAdd: (text: string) => void; ref: Re
         className="min-h-14 min-w-0 grow scroll-mt-32 scroll-mb-28 bg-transparent pl-1.5 text-row outline-none placeholder:text-muted"
       />
       {text.trim() !== "" && (
-        <button type="submit" className="min-h-11 shrink-0 rounded-full bg-ink px-4 font-bold text-ground hover:bg-ink/85 forced-colors:border-2">
+        <button type="submit" className={`${filledPillClass} shrink-0 px-4`}>
           {t.shopping.addSubmit}
         </button>
       )}

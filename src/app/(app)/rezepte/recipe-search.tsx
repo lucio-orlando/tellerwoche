@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useI18n } from "@/i18n/client";
+import { choicePillClass } from "@/ui/pill";
 import { SearchField } from "@/ui/search-field";
 
 const PAUSE_MS = 250;
@@ -68,7 +69,7 @@ export function RecipeSearch({ search, isAtHome }: Wanted) {
           filter();
         }}
         aria-current={isAtHome || undefined}
-        className="flex min-h-11 items-center gap-2 rounded-full bg-quiet px-4 py-1 font-semibold text-ink hover:bg-line aria-[current]:bg-ink aria-[current]:text-ground forced-colors:border-2 forced-colors:aria-[current]:bg-[Highlight] forced-colors:aria-[current]:text-[HighlightText] forced-colors:aria-[current]:forced-color-adjust-none"
+        className={`${choicePillClass} flex min-h-11 items-center gap-2 px-4 py-1`}
       >
         <Icon className="size-5 shrink-0" aria-hidden="true" />
         {t.recipes.atHome}

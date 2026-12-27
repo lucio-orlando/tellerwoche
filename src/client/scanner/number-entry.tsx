@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { numberProblem, withoutGaps } from "@/domain/barcode";
 import { useI18n } from "@/i18n/client";
+import { filledPillClass } from "@/ui/pill";
 import { TextField } from "@/ui/text-field";
 
 type NumberEntryProps = {
@@ -57,7 +58,7 @@ export function NumberEntry({ onEnter, added }: NumberEntryProps) {
           // Inside the border of the field.
           <button
             type="submit"
-            className="m-1 ml-auto min-h-11 rounded-full bg-ink px-4 font-bold text-ground transition-colors hover:bg-ink/85 forced-colors:border-2"
+            className={`${filledPillClass} m-1 ml-auto px-4 transition-colors`}
           >
             {t.scanner.enter}
           </button>
