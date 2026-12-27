@@ -140,6 +140,35 @@ test("the overview says who is signed in, and what is set behind its rows", asyn
   await page.context().close();
 });
 
+test("the overview has two columns on a wide screen, in the order in which it is read on a phone", async ({ browser }) => {
+  const page = await arrive(browser, SIZES.phone);
+  await page.goto("/einstellungen");
+  const { theme, you, household, security } = t.settings;
+  const titles = [theme.title, you, household, security, t.foodSource.title];
+  const headings = page.getByRole("main").getByRole("heading", { level: 2 });
+  await expect(headings).toHaveText(titles);
+  const lefts = () => headings.evaluateAll((all) => all.map((heading) => Math.round(heading.closest("section")!.getBoundingClientRect().left)));
+  expect(new Set(await lefts()).size).toBe(1);
+  await page.context().close();
+
+  for (const width of [900, 1280]) {
+    const wide = await arrive(browser, { width, height: 800 });
+    await wide.goto("/einstellungen");
+    const sections = wide.getByRole("main").locator("section");
+    await expect(sections.getByRole("heading", { level: 2 })).toHaveText(titles);
+    const boxes = await sections.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect));
+    const [first, second] = [boxes.slice(0, 3), boxes.slice(3)];
+    expect(new Set(first.map(({ left }) => left)).size, String(width)).toBe(1);
+    expect(new Set(second.map(({ left }) => left)).size, String(width)).toBe(1);
+    expect(second[0]!.left).toBeGreaterThan(first[0]!.right + 20);
+    // The headings of both begin on one line, although their letters are not equally large.
+    expect(Math.abs(second[0]!.top - first[0]!.top)).toBeLessThan(5);
+    // One below the other in each, down to the last row.
+    for (const column of [first, second]) for (const [at, box] of column.entries()) if (at > 0) expect(box.top).toBeGreaterThanOrEqual(column[at - 1]!.bottom);
+    await wide.context().close();
+  }
+});
+
 test("the chosen shop section looks different from the one under the mouse", async ({ browser }) => {
   const page = await arrive(browser, SIZES["wide screen"]);
   await page.goto("/einstellungen/abteilungen");
@@ -177,7 +206,8 @@ test("whatever opens something says so, and rows look alike in all lists", async
 test("the languages are rows like all others, with nothing around them, and the whole row chooses", async ({ browser }) => {
   for (const viewport of Object.values(SIZES)) {
     const page = await arrive(browser, viewport);
-    await page.goto("/einstellungen");
+    // Not on the overview, which has two columns on a wide screen.
+    await page.goto("/einstellungen/personen");
     const width = (await page.locator("main li a").first().boundingBox())!.width;
     await page.goto("/einstellungen/profil");
     const rows = page.locator("main label").filter({ has: page.getByRole("radio") });

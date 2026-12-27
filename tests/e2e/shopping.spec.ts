@@ -389,7 +389,8 @@ test.describe("on a wide screen", () => {
       await page.goto(path);
       return (await page.locator("main ul").first().boundingBox())!.width;
     };
-    const width = await widthOf("/einstellungen");
+    // Not on the overview, which has two columns here.
+    const width = await widthOf("/einstellungen/personen");
     expect(await widthOf("/einkauf/frueher")).toBe(width);
     expect(await widthOf((await page.locator("main li a").first().getAttribute("href"))!)).toBe(width);
   });

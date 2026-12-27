@@ -41,50 +41,58 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title={t.settings.title} text={fill(t.settings.who, { name: me.name })} />
-      <div className="grid gap-6">
+      <div data-overview="" className="grid gap-6">
         {done && <DoneMessage success={done} />}
         {backup && <BackupWarning status={backup} i18n={i18n} />}
-        <div className="grid gap-2">
-          <section>
-            <h2 className="mb-2 text-base">{t.settings.theme.title}</h2>
-            <ThemeField saved={await getTheme()} />
-          </section>
-          <Group title={t.settings.you} isNamed={false}>
-            <ListRow href="/einstellungen/ziele" icon={Target} title={t.goals.title} text={me.goals ? goalsText(me.goals, i18n) : undefined} />
-            <ListRow href="/einstellungen/gewicht" icon={Weight} title={t.weight.title} text={t.weight.onlyYou} />
-            <ListRow href="/einstellungen/profil" icon={User} title={t.profile.title} />
-          </Group>
+        <div className="grid grid-cols-[minmax(0,1fr)] items-baseline gap-x-[clamp(2rem,5vw,4rem)] gap-y-6 wide:grid-cols-2">
+          <div className={COLUMN}>
+            <div className="grid gap-2">
+              <section>
+                <h2 className="mb-2 text-base">{t.settings.theme.title}</h2>
+                <ThemeField saved={await getTheme()} />
+              </section>
+              <Group title={t.settings.you} isNamed={false}>
+                <ListRow href="/einstellungen/ziele" icon={Target} title={t.goals.title} text={me.goals ? goalsText(me.goals, i18n) : undefined} />
+                <ListRow href="/einstellungen/gewicht" icon={Weight} title={t.weight.title} text={t.weight.onlyYou} />
+                <ListRow href="/einstellungen/profil" icon={User} title={t.profile.title} />
+              </Group>
+            </div>
+            <Group title={t.settings.household}>
+              <ListRow href="/einstellungen/personen" icon={Users} title={t.people.title} text={namesOf(people, i18n)} />
+              <ListRow href="/einstellungen/produkte" icon={ScanBarcode} title={t.products.title} />
+              <ListRow href="/einstellungen/lebensmittel" icon={Carrot} title={t.ownFoods.title} />
+              {ctx.role === "admin" && <ListRow href="/einstellungen/abteilungen" icon={Store} title={t.shopSections.title} />}
+              {ai && (
+                <ListRow href="/einstellungen/ki" icon={Sparkles} title={t.ai.title} text={ai.isOn ? t.ai.on : t.ai.off} />
+              )}
+            </Group>
+          </div>
+          <div className={COLUMN}>
+            <Group title={t.settings.security}>
+              <ListRow
+                href="/einstellungen/zwei-faktor"
+                icon={ShieldCheck}
+                title={t.twoFactor.title}
+                text={twoFactor.isOn ? t.twoFactor.on : t.twoFactor.off}
+              />
+              <ListRow href="/einstellungen/passwort" icon={KeyRound} title={t.password.title} />
+              <ListRow href="/einstellungen/geraete" icon={MonitorSmartphone} title={t.devices.title} />
+              <ListRow href="/einstellungen/aktivitaet" icon={History} title={t.activity.title} />
+              {backup && <BackupRow status={backup} i18n={i18n} />}
+            </Group>
+            <div className="grid gap-3">
+              <p className="text-sm wrap-anywhere text-muted">{fill(t.settings.signedInAs, { email })}</p>
+              <SignOut />
+            </div>
+            <FoodSource {...t.foodSource} products={t.productSource} />
+          </div>
         </div>
-        <Group title={t.settings.household}>
-          <ListRow href="/einstellungen/personen" icon={Users} title={t.people.title} text={namesOf(people, i18n)} />
-          <ListRow href="/einstellungen/produkte" icon={ScanBarcode} title={t.products.title} />
-          <ListRow href="/einstellungen/lebensmittel" icon={Carrot} title={t.ownFoods.title} />
-          {ctx.role === "admin" && <ListRow href="/einstellungen/abteilungen" icon={Store} title={t.shopSections.title} />}
-          {ai && (
-            <ListRow href="/einstellungen/ki" icon={Sparkles} title={t.ai.title} text={ai.isOn ? t.ai.on : t.ai.off} />
-          )}
-        </Group>
-        <Group title={t.settings.security}>
-          <ListRow
-            href="/einstellungen/zwei-faktor"
-            icon={ShieldCheck}
-            title={t.twoFactor.title}
-            text={twoFactor.isOn ? t.twoFactor.on : t.twoFactor.off}
-          />
-          <ListRow href="/einstellungen/passwort" icon={KeyRound} title={t.password.title} />
-          <ListRow href="/einstellungen/geraete" icon={MonitorSmartphone} title={t.devices.title} />
-          <ListRow href="/einstellungen/aktivitaet" icon={History} title={t.activity.title} />
-          {backup && <BackupRow status={backup} i18n={i18n} />}
-        </Group>
-        <div className="grid gap-3">
-          <p className="text-sm wrap-anywhere text-muted">{fill(t.settings.signedInAs, { email })}</p>
-          <SignOut />
-        </div>
-        <FoodSource {...t.foodSource} products={t.productSource} />
       </div>
     </>
   );
 }
+
+const COLUMN = "grid grid-cols-[minmax(0,1fr)] gap-6";
 
 /** In a large household, the names of all would be a paragraph. */
 function namesOf(people: { name: string }[], { t, locale }: I18n) {
