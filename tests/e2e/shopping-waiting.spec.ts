@@ -127,9 +127,9 @@ test.describe("signing out", () => {
     await signOutButton.click();
     await question(page).getByRole("button", { name: texts.leaving.confirm }).click();
     await expect(page.getByText(t.errors.noConnection)).toBeVisible();
-    await page.context().setOffline(false);
     await page.unroute(API);
-    await page.getByRole("button", { name: texts.trouble.retry }).click();
+    // With the connection back, it tries again by itself.
+    await page.context().setOffline(false);
     await saved(kitchen.ctx, "Kürbis", "bought");
   });
 });
