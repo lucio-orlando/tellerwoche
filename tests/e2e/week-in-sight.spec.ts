@@ -62,6 +62,21 @@ test("a phone shows all seven days at once, with today open", async ({ page }) =
   expect(boxes.at(-1)!.y + boxes.at(-1)!.height).toBeLessThanOrEqual(navigation.y);
 });
 
+test("on a phone, another meal than the main dish begins with its name as well, and its time stands below", async ({ page }) => {
+  const meal = dayOf(page, on(14)).getByRole("button", { name: /Birchermüesli/ });
+  await expect(meal).toHaveAccessibleName(/^Birchermüesli mit Beeren Frühstück, Anna und Mia$/);
+  const [name, facts] = [meal.getByText("Birchermüesli mit Beeren", { exact: true }), meal.getByText("Frühstück, ", { exact: true }).locator("..")];
+  const [above, below] = [(await name.boundingBox())!, (await facts.boundingBox())!];
+  expect(above.y + above.height).toBeLessThanOrEqual(below.y + 1);
+  // The time takes one line, and nothing else is added, as the week has no room for more.
+  expect(below.height).toBeLessThan(26);
+  expect((await meal.boundingBox())!.height).toBeLessThanOrEqual(above.height + below.height + 5);
+
+  // In a column, the time stands above the name, as for the main dish there.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(meal).toHaveAccessibleName(/^Frühstück Birchermüesli mit Beeren Anna und Mia$/);
+});
+
 /** What can be seen of what has the focus, and of what it is a part of. Null once the focus has left the days. */
 const sight = (page: Page) =>
   page.evaluate(() => {

@@ -2,7 +2,7 @@
 
 import { CookingPot } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { leftoverAvailable } from "@/domain/portions";
 import { servingsOf } from "@/domain/dividing";
 import { type I18n, useI18n } from "@/i18n/client";
@@ -29,18 +29,16 @@ export function MealRow({ meal, week, isMain, children }: MealRowProps) {
   const { open } = usePlanner();
   const eaters = eatersText(meal, week.people, i18n);
   const facts = factsOf(meal, meal.date < week.today, i18n);
+  const details = [eaters, ...facts].filter((detail) => detail !== "");
   const mainTitle = `${MAIN_TITLE} ${meal.date === week.today ? TODAYS_TITLE : `week:font-bold ${COLUMN_TITLE}`}`;
   return (
     <li className={`week:mb-4 ${isMain ? "" : `max-week:mt-1 max-week:pr-(--beside-plate) ${children ? BESIDE_EACH_OTHER : ""}`}`}>
       <button
         type="button"
         onClick={() => open({ meal })}
-        className={`block w-full rounded-tag text-left hover:[&_[lang]]:underline ${isMain ? "" : "py-0.5 max-week:min-h-11"}`}
+        className={`block w-full rounded-tag text-left font-medium hover:[&_[lang]]:underline ${isMain ? "" : "py-0.5 max-week:min-h-11"}`}
       >
-        <span className={`text-sm font-medium ${isMain ? "sr-only week:not-sr-only week:block" : "block"}`}>
-          {t.slots[meal.slot]}
-          {!isMain && <span className="week:hidden">{[eaters, ...facts].map((fact) => fact && <Fact key={fact} before=", " fact={fact} />)}</span>}
-        </span>
+        <span className={`text-sm week:block ${isMain ? "sr-only week:not-sr-only" : "hidden"}`}>{t.slots[meal.slot]}</span>
         <span
           lang="de"
           className={`block hyphens-auto ${meal.status === "skipped" ? "line-through" : ""} ${isMain ? mainTitle : `${OTHER_TITLE} ${COLUMN_TITLE}`}`}
@@ -48,11 +46,12 @@ export function MealRow({ meal, week, isMain, children }: MealRowProps) {
           {meal.title}
         </span>
         {isMain && (
-          <span className="relative mt-1.5 block font-medium week:hidden">
+          <span className="relative mt-1.5 block week:hidden">
             <span className="block pr-(--beside-rim)">
               <span aria-hidden="true">{mealForText(meal, week.people, i18n)}</span>
               <span className="sr-only">{eaters}</span>
-              {facts.map((fact) => <Fact key={fact} before=" · " fact={fact} />)}
+              {/* Each stays together at the end of a line, as "1 Portion übrig" is one thing. */}
+              {facts.map((fact) => <Fragment key={fact}> · <span className="inline-block">{fact}</span></Fragment>)}
             </span>
             {hasPlate(meal) && (
               <span className="absolute -top-2 -right-10.5 size-(--plate-size) @max-[16rem]:hidden">
@@ -61,8 +60,15 @@ export function MealRow({ meal, week, isMain, children }: MealRowProps) {
             )}
           </span>
         )}
-        <span className="mt-1 hidden font-medium week:block">
-          {[eaters, ...facts].map((fact) => fact && <span key={fact} className="block">{fact}</span>)}
+        {/* In a column, one below the other, and the time stands above the name. */}
+        <span className={isMain ? "mt-1 hidden week:block" : "block max-week:text-sm week:mt-1"}>
+          {!isMain && <span className="week:hidden">{`${t.slots[meal.slot]}${details.length > 0 ? ", " : ""}`}</span>}
+          {details.map((detail, at) => (
+            <Fragment key={detail}>
+              {!isMain && at > 0 && <span className="week:hidden">, </span>}
+              <span className="inline-block week:block">{detail}</span>
+            </Fragment>
+          ))}
         </span>
       </button>
       {children}
@@ -88,13 +94,10 @@ export function CookLink({ meal }: { meal: Meal }) {
   );
 }
 
-/** Stays together at the end of a line, as "1 Portion übrig" is one thing. */
-const Fact = ({ before, fact }: { before: string; fact: string }) => <>{before}<span className="inline-block">{fact}</span></>;
-
 /** As large as the longest usual word fits on the narrowest phone. */
 const MAIN_TITLE = "text-[min(var(--text-dish),11.5cqi)] leading-[0.98] font-extrabold tracking-[-0.022em] text-balance";
 const TODAYS_TITLE = "week:mt-1.5 week:text-[min(var(--text-xl),10.5cqi)]";
-const OTHER_TITLE = "font-bold max-week:leading-tight max-week:text-balance max-week:@min-[18rem]:[hyphenate-limit-chars:14_5_5]";
+const OTHER_TITLE = "font-bold leading-tight max-week:text-balance max-week:@min-[18rem]:[hyphenate-limit-chars:14_5_5]";
 /** Except for the main dish of today. */
 const COLUMN_TITLE = "week:text-row week:leading-[1.1] week:tracking-[-0.01em]";
 
