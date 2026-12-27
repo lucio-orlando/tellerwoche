@@ -44,6 +44,8 @@ type FormBodyProps = {
    * after the form, it fills the screen, so that the button stands there with a few fields as well.
    */
   isPage?: boolean;
+  /** For a form that stands beside the main one of a page. */
+  isQuiet?: boolean;
   children: Fields;
 };
 
@@ -61,7 +63,7 @@ export function useFocusOnAnswer<E extends HTMLElement>(state: FormState) {
   return parent;
 }
 
-export function FormBody({ state, initial, pending, isLate = false, submit, isPage, children }: FormBodyProps) {
+export function FormBody({ state, initial, pending, isLate = false, submit, isPage, isQuiet, children }: FormBodyProps) {
   const { t } = useI18n();
   const { error, success, values } = state;
   const message = error && fill(t.errors[error], state.facts ?? {});
@@ -86,7 +88,7 @@ export function FormBody({ state, initial, pending, isLate = false, submit, isPa
   );
   const end = (
     <>
-      <PendingButton type="submit" pending={pending}>
+      <PendingButton type="submit" variant={isQuiet ? "secondary" : "primary"} pending={pending}>
         {submit}
       </PendingButton>
       <LateNote isLate={isLate} about="form" />
@@ -114,6 +116,7 @@ type ActionFormProps = {
   submit: string;
   /** See `FormBody`. */
   isPage?: boolean;
+  isQuiet?: boolean;
   children: Fields;
 };
 
@@ -121,11 +124,11 @@ type ActionFormProps = {
  * A form for one server action. It shows the answer and refills the fields. In the app, it also asks
  * for the password if the action needs that, and then goes on.
  */
-export function ActionForm({ action, initial, submit, isPage, children }: ActionFormProps) {
+export function ActionForm({ action, initial, submit, isPage, isQuiet, children }: ActionFormProps) {
   const [state, dispatch, pending, isLate] = useFormAction(action, {});
   return (
     <form action={dispatch} {...(isPage && PAGE_FORM)}>
-      <FormBody state={state} initial={initial} pending={pending} isLate={isLate} submit={submit} isPage={isPage}>
+      <FormBody state={state} initial={initial} pending={pending} isLate={isLate} submit={submit} isPage={isPage} isQuiet={isQuiet}>
         {children}
       </FormBody>
     </form>
