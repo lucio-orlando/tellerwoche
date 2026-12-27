@@ -8,6 +8,7 @@ import { signIn } from "./household";
 import { fillPantry } from "./pantry";
 import { createKitchen } from "./recipes";
 import { cookbook, foodNamed, type RecipeName } from "./swiss-week";
+import { openDay } from "./week-page";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH" });
@@ -52,6 +53,7 @@ async function openMonday(page: Page) {
   await signIn({ page, t });
   await expect(page).toHaveURL("/");
   await page.goto(`/?woche=${monday}`);
+  await openDay(page, monday);
   await page.getByRole("button", { name: fill(t.week.add, { day: "Montag" }) }).click();
 }
 

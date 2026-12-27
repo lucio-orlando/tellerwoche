@@ -7,6 +7,7 @@ import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { cookbook, planWeek } from "./swiss-week";
 import { isInside, lookThrough, VIEWS } from "./views";
+import { openDay } from "./week-page";
 
 test.describe.configure({ timeout: 90_000 });
 test.use({ locale: "de-CH" });
@@ -40,6 +41,7 @@ for (const view of VIEWS) {
     await expect(sheet.getByRole("button", { name: /Stroganoff/ }).first()).toBeAttached();
     await isInside(page, "[role=dialog]");
     await page.keyboard.press("Escape");
+    await openDay(page, addDays(monday, 5));
     await page.getByRole("button", { name: /Älplermagronen/ }).click();
     await expect(sheet.getByRole("button", { name: t.actions.save })).toBeVisible();
     await isInside(page, "[role=dialog]");
@@ -71,12 +73,13 @@ for (const view of VIEWS) {
     const undo = page.getByRole("button", { name: t.takeOver.undo });
     await expect(undo).toBeInViewport({ ratio: 1 });
     await expect(sheet).toHaveCount(0);
+    await openDay(page, addDays(monday, 7));
     await expect(page.locator("[data-week]").getByRole("button", { name: /Kürbissuppe/ })).toBeVisible();
     await isInside(page, "body");
     await picture("done");
-    // At the end of the week, the note leaves the quiet button free.
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-    await picture("end");
+    // At the start of the week, the note leaves the button free.
+    await page.evaluate(() => scrollTo(0, 0));
+    await picture("start");
     await expect(opener).toBeInViewport({ ratio: 1 });
     const [button, note] = [(await opener.boundingBox())!, (await page.getByRole("status").filter({ has: undo }).locator(":scope > *").boundingBox())!];
     expect(button.y + button.height).toBeLessThanOrEqual(note.y);
@@ -87,13 +90,13 @@ for (const view of VIEWS) {
 
 test("today stands below the header on a narrow phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
-  await page.goto("/");
+  await page.goto(`/?woche=${monday}`);
   await page.getByRole("link", { name: t.week.today, exact: true }).click();
   const gap = () =>
     page.evaluate(() => {
       const header = document.querySelector("[data-week] > header")!.getBoundingClientRect();
-      const title = [...document.querySelectorAll("section h2")].find((heading) => heading.textContent!.startsWith("Heute"))!;
-      return title.closest("section")!.getBoundingClientRect().top - header.bottom;
+      return document.querySelector("section[data-today]")!.getBoundingClientRect().top - header.bottom;
     });
+  await expect(page.getByRole("heading", { level: 2, name: /heute/ })).toBeInViewport();
   await expect.poll(gap).toBeGreaterThanOrEqual(0);
 });

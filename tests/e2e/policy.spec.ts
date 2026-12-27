@@ -13,6 +13,7 @@ import { failOnViolations } from "./policy";
 import { createKitchen, importRecipe, LEEK_PIE } from "./recipes";
 import { startList } from "./shopping";
 import { cookbook } from "./swiss-week";
+import { openDay } from "./week-page";
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -81,6 +82,7 @@ test("a sheet, a question, a switch, a dialog and another language keep to it as
   await signIn({ page, t });
   await expect(page).toHaveURL("/");
   await page.goto(`/?woche=${monday}`);
+  await openDay(page, monday);
   const meal = page.getByRole("region").getByRole("button", { name: /Älplermagronen/ });
   await meal.click();
   const sheet = page.getByRole("dialog");

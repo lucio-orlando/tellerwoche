@@ -9,6 +9,7 @@ import { createKitchen, importRecipe, LEEK_PIE } from "./recipes";
 import { planShopping, startList } from "./shopping";
 import { cookbook, planWeek } from "./swiss-week";
 import { isInside, lookThrough } from "./views";
+import { openDay } from "./week-page";
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -190,6 +191,7 @@ test(`somebody else's change is read from its first word on ${SMALL.name}`, asyn
   await signIn({ page, t });
   await expect(page).toHaveURL("/");
   await page.goto(`/?woche=${monday}`);
+  await openDay(page, addDays(monday, 5));
   await page.getByRole("button", { name: /Älplermagronen/ }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("button", { name: t.plan.moreGuests }).click();

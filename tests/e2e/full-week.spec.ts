@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test as base, type Browser, expect, type Page, type Request } from "@playwright/test";
+import { addDays } from "@/domain/dates";
 import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
 import { admin, member, SETUP_TOKEN } from "./app";
@@ -14,6 +15,7 @@ import { startWeek, WEEK_URL } from "./pretended-week";
 import { addFoods } from "./recipes";
 import { NEW_OATS, scanPage, UNKNOWN as RICE } from "./scan-page";
 import { details, line, sheet } from "./shopping-page";
+import { openDay } from "./week-page";
 
 // One household lives through a whole week, from the empty installation to the list for the week after. The days
 // pass on a pretended clock, always the same ones: Sunday 28 February 2027 to Sunday 7 March.
@@ -154,6 +156,11 @@ const goalsIn = (text: string) =>
 
 const day = (page: Page, name: string) => page.locator("[data-week]").getByRole("region", { name });
 const meal = (page: Page, on: string, title: string) => day(page, on).getByRole("button", { name: new RegExp(title) });
+/** In whichever week is there. */
+const open = async (page: Page, name: string) => {
+  const weekday = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"].indexOf(name);
+  await openDay(page, addDays("2027-03-01", weekday));
+};
 const person = (page: Page, name: string) => sheet(page).getByRole("checkbox", { name });
 const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" }).click();
 const inSheet = (page: Page, name: string | RegExp) => sheet(page).getByRole("button", { name, exact: typeof name === "string" });
@@ -370,13 +377,18 @@ test("a household lives through a whole week", async ({ browser, week }) => {
     await sheet(anna).getByLabel(t.plan.noteText).fill("Fondue bei Oma");
     await submitPlan(anna);
 
-    await expect(day(anna, "Montag")).toContainText(whole("423 / 1’842 kcal"));
-    await expect(day(anna, "Montag")).toContainText(whole("34 / 110 g Protein"));
+    await open(anna, "Montag");
+    await expect(day(anna, "Montag")).toContainText(whole("423 von 1’842 kcal"));
+    await expect(day(anna, "Montag")).toContainText(whole("34 von 110 g Protein"));
     await expect(day(anna, "Montag")).toContainText(whole("2 Portionen übrig"));
+    await open(anna, "Dienstag");
     await expect(meal(anna, "Dienstag", "Haferflocken")).toContainText("Beat");
     await expect(day(anna, "Dienstag")).not.toContainText("kcal");
-    await expect(day(anna, "Mittwoch")).toContainText(whole("367 / 1’842 kcal"));
+    await open(anna, "Mittwoch");
+    await expect(day(anna, "Mittwoch")).toContainText(whole("367 von 1’842 kcal"));
+    await open(anna, "Freitag");
     await expect(day(anna, "Freitag")).toContainText(fill(t.week.uncounted.one, { count: 1 }));
+    await open(anna, "Montag");
     await meal(anna, "Montag", STIR_FRY).click();
     await expect(person(anna, "Anna")).toHaveAccessibleDescription("0.8 Portionen · 423 kcal");
     await expect(person(anna, "Beat")).toHaveAccessibleDescription("1.2 Portionen");
@@ -384,10 +396,14 @@ test("a household lives through a whole week", async ({ browser, week }) => {
 
     await go(beat, "week");
     await nextWeek(beat);
-    await expect(day(beat, "Montag")).toContainText(whole("634 / 2’763 kcal"));
-    await expect(day(beat, "Montag")).toContainText(whole("52 / 151 g Protein · 11 / 97 g Fett · 79 / 339 g Kohlenhydrate"));
-    await expect(day(beat, "Dienstag")).toContainText(whole("381 / 2’763 kcal"));
-    await expect(day(beat, "Mittwoch")).toContainText(whole("551 / 2’763 kcal"));
+    await open(beat, "Montag");
+    await expect(day(beat, "Montag")).toContainText(whole("634 von 2’763 kcal"));
+    await expect(day(beat, "Montag")).toContainText(whole("52 von 151 g Protein"));
+    await expect(day(beat, "Montag")).toContainText(whole("11 von 97 g Fett · 79 von 339 g Kohlenhydrate"));
+    await open(beat, "Dienstag");
+    await expect(day(beat, "Dienstag")).toContainText(whole("381 von 2’763 kcal"));
+    await open(beat, "Mittwoch");
+    await expect(day(beat, "Mittwoch")).toContainText(whole("551 von 2’763 kcal"));
     // So they would be found on Anna's phone as well.
     expect((await beats.goalsReceived()).toSorted()).toEqual(Object.values(goals.beat).toSorted());
   });
@@ -434,14 +450,15 @@ test("a household lives through a whole week", async ({ browser, week }) => {
   await part("Anna wants to cook more after all, and then does not, and the list goes along with both", async () => {
     await go(anna, "week");
     const cook = async (step: string) => {
-      await meal(anna, "Heute", STIR_FRY).click();
+      await open(anna, "Montag");
+      await meal(anna, "Montag", STIR_FRY).click();
       await inSheet(anna, step).click();
       await inSheet(anna, step).click();
       await inSheet(anna, t.actions.save).click();
       await expect(sheet(anna)).toHaveCount(0);
     };
     await cook(t.plan.cookMore);
-    await expect(meal(anna, "Heute", STIR_FRY)).toContainText(whole("4 Portionen übrig"));
+    await expect(meal(anna, "Montag", STIR_FRY)).toContainText(whole("4 Portionen übrig"));
     // What Beat has ticked stays bought. Only what it does not cover comes on top.
     await expect.poll(() => linesOf(beat, "open"), SOON).toEqual([
       "Karotte Zusätzlich: 3 Stück (240 g)", "Pouletbrust Zusätzlich: 2 Stück (300 g)", "Reis Zusätzlich: 150 g",
@@ -501,6 +518,7 @@ test("a household lives through a whole week", async ({ browser, week }) => {
     await expect(beat.getByRole("status").getByText(t.cooking.isCooked)).toBeVisible();
     await lookAtIt(beat);
     await beat.getByRole("link", { name: t.cooking.toWeek }).click();
+    await open(beat, "Montag");
     await expect(meal(beat, "Montag", STIR_FRY)).toContainText(t.week.cooked);
     await expectStock(anna, { Reis: "820 g", Pouletbrust: "50 g", Karotte: "20 g", Teigwaren: "500 g", Pelati: "800 g" });
   });
@@ -510,6 +528,7 @@ test("a household lives through a whole week", async ({ browser, week }) => {
     // By the next morning the app takes for granted that everything was eaten as planned.
     await expectStock(anna, { Haferflocken: "900 g", Teigwaren: "300 g", Pelati: "400 g" });
     await go(anna, "week");
+    await open(anna, "Mittwoch");
     await meal(anna, "Mittwoch", PASTA).click();
     await inSheet(anna, t.week.skipped).click();
     await expect(sheet(anna)).toHaveCount(0);
@@ -528,9 +547,13 @@ test("a household lives through a whole week", async ({ browser, week }) => {
     await sheet(anna).getByRole("checkbox", { name: new RegExp(PASTA) }).check();
     await inSheet(anna, "4 Mahlzeiten übernehmen").click();
     await expect(sheet(anna)).toHaveCount(0);
-    await expect(day(anna, "Montag")).toContainText(whole("423 / 1’842 kcal"));
+    await open(anna, "Montag");
+    await expect(day(anna, "Montag")).toContainText(whole("423 von 1’842 kcal"));
+    await open(anna, "Dienstag");
     await expect(meal(anna, "Dienstag", "Haferflocken")).toContainText("Beat");
-    await expect(day(anna, "Mittwoch")).toContainText(whole("367 / 1’842 kcal"));
+    await open(anna, "Mittwoch");
+    await expect(day(anna, "Mittwoch")).toContainText(whole("367 von 1’842 kcal"));
+    await open(anna, "Freitag");
     await expect(meal(anna, "Freitag", "Fondue bei Oma")).toBeVisible();
 
     await go(anna, "shopping");
@@ -548,7 +571,8 @@ test("a household lives through a whole week", async ({ browser, week }) => {
   await part("Beat signs out, and nothing of his stays on the phone", async () => {
     await go(beat, "week");
     await nextWeek(beat);
-    await expect(day(beat, "Montag")).toContainText(whole("634 / 2’763 kcal"));
+    await open(beat, "Montag");
+    await expect(day(beat, "Montag")).toContainText(whole("634 von 2’763 kcal"));
     await beat.getByRole("link", { name: t.navigation.settings }).click();
     await press(beat, t.actions.signOut);
     await expect(beat).toHaveURL("/login");

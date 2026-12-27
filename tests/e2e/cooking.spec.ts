@@ -102,7 +102,7 @@ test("from the week through every step to a cooked meal", async ({ page }) => {
   await lookAtIt(page);
   await page.getByRole("link", { name: t.cooking.toWeek }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.getByText(t.week.cooked)).toBeVisible();
+  await expect(page.getByText(t.week.cooked).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /kochen$/ })).toHaveCount(0);
 });
 

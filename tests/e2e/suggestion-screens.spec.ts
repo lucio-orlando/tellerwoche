@@ -11,6 +11,7 @@ import { fillPantry } from "./pantry";
 import { createKitchen } from "./recipes";
 import { cookbook, foodNamed } from "./swiss-week";
 import { isInside, lookThrough, VIEWS } from "./views";
+import { openDay } from "./week-page";
 
 test.describe.configure({ timeout: 300_000 });
 
@@ -42,6 +43,7 @@ async function openMonday({ page, t }: Pick<Visit, "page" | "t">) {
   const locale = LOCALES.find((known) => messages[known] === t)!;
   const day = formatDate(new Date(`${monday}T12:00:00Z`), locale, { weekday: "long" });
   await page.goto(`/?woche=${monday}`);
+  await openDay(page, monday);
   await page.getByRole("button", { name: fill(t.week.add, { day }) }).click();
 }
 

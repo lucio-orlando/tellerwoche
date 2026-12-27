@@ -8,6 +8,7 @@ import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { cookbook } from "./swiss-week";
+import { openDay } from "./week-page";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH" });
@@ -70,9 +71,9 @@ test("plan a dish for two, share it by hand, plan the leftover and delete both",
   await press(editor(page), t.plan.submit);
   await expect(editor(page)).toHaveCount(0);
   const onTuesday = day(page, "Dienstag");
-  await expect(onTuesday.getByText("Anna und Beat")).toBeVisible();
-  await expect(onTuesday.getByText(/\/ 2’000 kcal/)).toBeVisible();
-  await expect(onTuesday.getByText(/\/ 3’000 kcal/)).toBeVisible();
+  await expect(onTuesday).toContainText("Anna und Beat", { useInnerText: true });
+  await expect(onTuesday.getByText(/von 2’000 kcal/)).toBeVisible();
+  await expect(onTuesday.getByText(/von 3’000 kcal/)).toBeVisible();
 
   // By hand: Beat gets less, which is left over, and the app offers to divide again.
   await onTuesday.getByRole("button", { name: /Älplermagronen/ }).click();
@@ -86,7 +87,7 @@ test("plan a dish for two, share it by hand, plan the leftover and delete both",
   await expect(editor(page).getByRole("button", { name: t.plan.divideAgain })).toBeVisible();
   await press(editor(page), t.actions.save);
   await expect(editor(page)).toHaveCount(0);
-  await expect(onTuesday.getByText(/übrig/)).toBeVisible();
+  await expect(onTuesday).toContainText("übrig", { useInnerText: true });
 
   await onTuesday.getByRole("button", { name: /Älplermagronen/ }).click();
   await press(editor(page), t.plan.planLeftover);
@@ -96,6 +97,7 @@ test("plan a dish for two, share it by hand, plan the leftover and delete both",
   const leftover = day(page, "Mittwoch").getByRole("button", { name: /Älplermagronen/ });
   await expect(leftover).toContainText("Rest vom Dienstag");
 
+  await openDay(page, tuesday);
   await onTuesday.getByRole("button", { name: /Älplermagronen/ }).click();
   await press(editor(page), t.plan.remove);
   const question = page.getByRole("alertdialog");
@@ -104,6 +106,7 @@ test("plan a dish for two, share it by hand, plan the leftover and delete both",
   await press(editor(page), t.plan.remove);
   await press(question, t.plan.removeAll);
   await expect(editor(page)).toHaveCount(0);
+  await openDay(page, wednesday);
   await expect(leftover).toHaveCount(0);
   expect(await db`select id from planned_meal`).toEqual([]);
 });
@@ -111,6 +114,7 @@ test("plan a dish for two, share it by hand, plan the leftover and delete both",
 test("dividing automatically again gives back what the app had suggested", async ({ page }) => {
   await planTuesday();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await day(page, "Dienstag").getByRole("button", { name: /Älplermagronen/ }).click();
   const before = await portionOf(page, "Anna").evaluate((box) => document.getElementById(box.getAttribute("aria-describedby")!)!.textContent);
   await press(editor(page), fill(t.plan.moreFromOthers, { name: "Anna" }));
@@ -125,14 +129,15 @@ test("dividing automatically again gives back what the app had suggested", async
 test("guests and more servings change what is left over", async ({ page }) => {
   await planTuesday();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await day(page, "Dienstag").getByRole("button", { name: /Älplermagronen/ }).click();
   await press(editor(page), t.plan.moreGuests);
   await expect(editor(page).getByText(t.plan.remainsNothing)).toBeVisible();
   await press(editor(page), t.plan.cookMore);
   await expect(editor(page).getByText("1 Portion bleibt übrig")).toBeVisible();
   await press(editor(page), t.actions.save);
-  await expect(day(page, "Dienstag").getByText(/1 Gast/)).toBeVisible();
-  await expect(day(page, "Dienstag").getByText("1 Portion übrig")).toBeVisible();
+  await expect(day(page, "Dienstag")).toContainText("1 Gast", { useInnerText: true });
+  await expect(day(page, "Dienstag")).toContainText("1 Portion übrig", { useInnerText: true });
   const [meal] = await db`select servings_to_cook::float as cooked, guests, guest_share, leftover_share from planned_meal`;
   expect(meal).toEqual({ cooked: 4, guests: 1, guest_share: 2500, leftover_share: 2500 });
 });
@@ -140,6 +145,7 @@ test("guests and more servings change what is left over", async ({ page }) => {
 test("a meal moves to another day and slot with the keyboard alone", async ({ page }) => {
   await planTuesday();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await day(page, "Dienstag").getByRole("button", { name: /Älplermagronen/ }).press("Enter");
   await editor(page).getByRole("button", { name: t.plan.changeWhen }).press("Enter");
   await editor(page).getByRole("radio", { name: /Dienstag/ }).press("ArrowRight");
@@ -149,6 +155,7 @@ test("a meal moves to another day and slot with the keyboard alone", async ({ pa
   await page.keyboard.press("Enter");
   await expect(editor(page)).toHaveCount(0);
   await expect(day(page, "Mittwoch").getByRole("button", { name: /Mittagessen.*Älplermagronen/ })).toBeVisible();
+  await openDay(page, tuesday);
   await expect(day(page, "Dienstag").getByRole("button", { name: /Älplermagronen/ })).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Mittwoch, Mittagessen" })).toBeVisible();
 });
@@ -174,7 +181,7 @@ test("a food for one person and a note count as they should", async ({ page }) =
   await press(editor(page), t.plan.submit);
   await expect(day(page, "Donnerstag").getByRole("button", { name: /Fondue bei Oma/ })).toBeVisible();
   // Nobody knows what the fondue has, so no total looks complete.
-  await expect(day(page, "Donnerstag").getByText(/mind\. \d+ \/ 2’000 kcal/)).toBeVisible();
+  await expect(day(page, "Donnerstag").getByText(/mind\. \d+ von 2’000 kcal/)).toBeVisible();
   await expect(day(page, "Donnerstag").getByText("1 Mahlzeit nicht gezählt").first()).toBeVisible();
   expect(await db`select grams from meal_share where grams is not null`).toEqual([{ grams: 150 }]);
   expect(await db`select date::text from planned_meal where type = 'note'`).toEqual([{ date: thursday }]);
@@ -183,6 +190,7 @@ test("a food for one person and a note count as they should", async ({ page }) =
 test("somebody else's change is not overwritten without a word", async ({ page }) => {
   const id = await planTuesday();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await day(page, "Dienstag").getByRole("button", { name: /Älplermagronen/ }).click();
   await press(editor(page), t.plan.moreGuests);
   await planTuesdayAgain(id, { servingsToCook: 6 });
@@ -224,7 +232,7 @@ test("the address holds the week, and back, reload and today work", async ({ pag
   await page.goto(weekUrl);
   await page.getByRole("link", { name: t.week.today, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: t.week.current })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: /Heute/ })).toBeInViewport();
+  await expect(page.getByRole("heading", { level: 2, name: /heute/ })).toBeInViewport();
 });
 
 test("hidden goals stay hidden", async ({ browser }) => {
@@ -239,8 +247,10 @@ test("hidden goals stay hidden", async ({ browser }) => {
   await signIn({ page, t }, member);
   await expect(page).toHaveURL("/");
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await expect(day(page, "Dienstag").getByText(/3’000 kcal/)).toBeVisible();
-  await expect(day(page, "Dienstag").getByRole("definition")).toHaveCount(1);
+  // Of nobody else.
+  await expect(day(page, "Dienstag").getByRole("term")).toHaveText(["Beat"]);
   await day(page, "Dienstag").getByRole("button", { name: /Älplermagronen/ }).click();
   // Neither the goal nor what her portion has.
   await expect(portionOf(page, "Anna")).toHaveAccessibleDescription(/^[^·]*Portion(en)?$/);

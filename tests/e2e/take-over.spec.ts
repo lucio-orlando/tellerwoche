@@ -10,6 +10,7 @@ import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { cookbook, planWeek, type RecipeName } from "./swiss-week";
+import { openDay } from "./week-page";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH" });
@@ -31,6 +32,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 const day = (page: Page, name: string) => page.locator("[data-week]").getByRole("region", { name });
+const planOn = (name: string) => fill(t.week.add, { day: name });
+/** Also those of the days that are closed. */
 const mealsIn = (page: Page) => page.locator("[data-week] section li");
 const sheet = (page: Page) => page.getByRole("dialog");
 const opener = (page: Page) => page.getByRole("button", { name: t.takeOver.title });
@@ -48,7 +51,7 @@ const openSheet = async (page: Page) => {
 test("an empty week becomes a full one in two taps, and is empty again after undoing it", async ({ page }) => {
   await planWeek(kitchen, recipes, thisMonday);
   await page.goto(weekUrl);
-  await expect(page.getByText(t.week.emptyTextAgain)).toBeVisible();
+  await expect(day(page, "Montag").getByRole("button", { name: planOn("Montag") })).toBeVisible();
   await opener(page).click();
   await expect(sheet(page).getByText(t.week.current)).toBeVisible();
   await expect(submit(page)).toHaveText("12 Mahlzeiten übernehmen");
@@ -56,13 +59,15 @@ test("an empty week becomes a full one in two taps, and is empty again after und
   await expect(sheet(page)).toHaveCount(0);
   await expect(page.getByText("12 Mahlzeiten übernommen")).toBeVisible();
   await expect(mealsIn(page)).toHaveCount(12);
+  await openDay(page, addDays(monday, 2));
   await expect(day(page, "Mittwoch").getByRole("button", { name: /Pouletcurry/ })).toContainText("Rest vom Dienstag");
+  await openDay(page, addDays(monday, 6));
   await expect(day(page, "Sonntag").getByRole("button", { name: /Stroganoff/ })).toContainText("2 Gäste");
   expect(await countPlanned()).toBe(12);
   await undo(page).click();
   await expect(page.getByText(t.takeOver.undone)).toBeVisible();
   await expect(mealsIn(page)).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: t.week.emptyLaterTitle })).toBeVisible();
+  await expect(day(page, "Montag").getByRole("button", { name: planOn("Montag") })).toBeVisible();
   expect(await countPlanned()).toBe(0);
 });
 
@@ -89,9 +94,10 @@ test("what would stand beside something else is only taken if somebody ticks it"
   await expect(submit(page)).toHaveText("10 Mahlzeiten übernehmen");
   await submit(page).click();
   await expect(sheet(page)).toHaveCount(0);
+  await openDay(page, monday);
   await expect(day(page, "Montag").getByRole("button", { name: /Kürbissuppe/ })).toBeVisible();
   await expect(day(page, "Montag").getByRole("button", { name: /Fondue bei Oma/ })).toBeVisible();
-  await expect(page.locator("[data-week]").getByRole("button", { name: /Pouletcurry/ })).toHaveCount(0);
+  await expect(mealsIn(page).filter({ hasText: "Pouletcurry" })).toHaveCount(0);
   // Undoing it leaves what was there before.
   await undo(page).click();
   await expect(mealsIn(page)).toHaveCount(1);
@@ -123,6 +129,7 @@ test("the last eight weeks can be paged through, past the empty ones", async ({ 
   await step(t.takeOver.later).click();
   await expect(box(page, "Vor zwei Wochen")).toBeChecked();
   await submit(page).click();
+  await openDay(page, monday);
   await expect(day(page, "Montag").getByRole("button", { name: /Vor zwei Wochen/ })).toBeVisible();
 });
 
@@ -208,6 +215,7 @@ test("undoing it leaves what somebody has changed since, and says so", async ({ 
   const kept = `${t.takeOver.undone} ${fill(t.takeOver.kept.one, { count: 1 })}`;
   await expect(page.getByText(kept)).toBeVisible();
   await expect(mealsIn(page)).toHaveCount(1);
+  await openDay(page, monday);
   await expect(day(page, "Montag").getByRole("button", { name: /Fondue bei Oma/ })).toBeVisible();
 });
 
@@ -217,6 +225,7 @@ test("the offer to undo it stays while meals are looked at and changed", async (
   await submit(page).click();
   await expect(undo(page)).toBeVisible();
   // Only a look.
+  await openDay(page, monday);
   await day(page, "Montag").getByRole("button", { name: /Kürbissuppe/ }).click();
   await expect(sheet(page).getByRole("button", { name: t.actions.save })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -255,6 +264,7 @@ test("the offer to undo it ends when somebody closes it or takes over more, and 
   await expect(undo(page)).toBeFocused();
   await undo(page).click();
   await expect(mealsIn(page)).toHaveCount(1);
+  await openDay(page, monday);
   await expect(day(page, "Montag").getByRole("button", { name: /Fondue/ })).toBeVisible();
 
   await opener(page).click();
@@ -357,7 +367,7 @@ for (const width of [390, 1280]) {
     await expect(mealsIn(page)).toHaveCount(12);
     await page.keyboard.press("Enter");
     await expect(mealsIn(page)).toHaveCount(1);
-    await expect(page.getByRole("button", { name: fill(t.week.add, { day: "Montag" }) })).toBeFocused();
+    await expect(page.getByRole("button", { name: planOn("Montag") })).toBeFocused();
   });
 }
 
@@ -378,9 +388,8 @@ test("the back button closes the sheet and stays in the week", async ({ page }) 
 
 test("it is only offered where it can do something", async ({ page }) => {
   await page.goto(weekUrl);
-  await expect(page.getByRole("heading", { name: t.week.emptyLaterTitle })).toBeVisible();
   // Nobody has planned anything yet.
-  await expect(page.getByText(t.week.emptyText)).toBeVisible();
+  await expect(day(page, "Montag").getByRole("button", { name: planOn("Montag") })).toBeVisible();
   await expect(opener(page)).toHaveCount(0);
   await note(addDays(thisMonday, -21), "Fondue");
   await page.reload();

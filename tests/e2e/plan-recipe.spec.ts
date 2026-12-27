@@ -8,6 +8,7 @@ import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { cookbook, type RecipeName } from "./swiss-week";
 import { lookThrough } from "./views";
+import { openDay } from "./week-page";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH" });
@@ -57,6 +58,7 @@ test("a recipe is planned from its own page, on the next evening without a dinne
   expect(await db`select date::text as date, slot from planned_meal where recipe_id = ${recipes.magronen}`).toEqual([{ date: tuesday, slot: "abendessen" }]);
 
   await page.reload();
+  await openDay(page, tuesday);
   await expect(dish(page)).toBeVisible();
   await expect(sheet(page)).toHaveCount(0);
   await expect(page).toHaveURL(weekUrl);
@@ -114,7 +116,7 @@ test("a recipe that nobody can plan is not offered, and says why", async ({ page
 
   await page.goto(`/?planen=${crypto.randomUUID()}`);
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.week.current);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(t.week.current);
   await expect(sheet(page)).toHaveCount(0);
 });
 

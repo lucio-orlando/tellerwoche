@@ -7,6 +7,7 @@ import { everywhere, type Visit } from "./everywhere";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { cookbook, planWeek } from "./swiss-week";
+import { openDay } from "./week-page";
 
 test.describe.configure({ timeout: 300_000 });
 
@@ -41,6 +42,7 @@ test("taking over a week looks right", async ({ browser }) => {
     await page.waitForLoadState("networkidle");
     await check("take-over-done");
     // The offer stays while a meal is changed, below what is said about that.
+    await openDay(page, monday);
     await page.locator("[data-week]").getByRole("button", { name: /Kürbissuppe/ }).click();
     await sheet(page).getByRole("button", { name: t.plan.cookMore }).click();
     await sheet(page).getByRole("button", { name: t.actions.save }).click();
@@ -64,7 +66,7 @@ test("taking over a week looks right", async ({ browser }) => {
     await check("take-over-changed");
     await sheet(page).getByRole("button", { name: t.actions.close }).click();
     await expect(sheet(page)).toHaveCount(0);
-    // The end of a week, where the quiet button is on a phone.
+    // Above the days, also of a week that is planned already.
     await page.getByRole("button", { name: t.takeOver.title }).scrollIntoViewIfNeeded();
     await check("take-over-planned-week");
   });

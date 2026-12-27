@@ -10,6 +10,7 @@ import { db } from "./db";
 import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { cookbook, foodNamed, type RecipeName } from "./swiss-week";
+import { openDay } from "./week-page";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH" });
@@ -59,6 +60,7 @@ const planRest = (sourceMealId: string) =>
 async function comeFromRecipes(page: Page) {
   await page.goto("/rezepte");
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
 }
 
 /** Holds back what the server answers to the next change, until the returned function is called. */
@@ -104,6 +106,7 @@ test.describe("the back button of a phone", () => {
     }],
     ["loading the page again", async (page) => {
       await page.reload();
+      await openDay(page, tuesday);
       await expect(dish(page)).toBeVisible();
     }],
   ];
@@ -174,6 +177,7 @@ test.describe("the back button of a phone", () => {
 test("who eats and how much is in view at once, and the day opens where somebody asks for it", async ({ page }) => {
   await cook({ eaters: [kitchen.anna, kitchen.beat, kitchen.mia], servingsToCook: 3 });
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).press("Enter");
   for (const name of [t.plan.status, t.plan.who, t.plan.guests, t.plan.cook]) await expect(group(page, name)).toBeInViewport({ ratio: 1 });
   for (const name of [t.cooking.title, t.plan.viewRecipe]) await expect(sheet(page).getByRole("link", { name })).toBeInViewport({ ratio: 1 });
@@ -197,6 +201,7 @@ test("who eats and how much is in view at once, and the day opens where somebody
 test("only what is still planned can be cooked", async ({ page }) => {
   await setMealStatus(kitchen.ctx, await cook(), "cooked", { version: 1, removeLeftovers: false });
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await expect(sheet(page).getByRole("link", { name: t.plan.viewRecipe })).toBeVisible();
   await expect(sheet(page).getByRole("link", { name: t.cooking.title })).toHaveCount(0);
@@ -205,6 +210,7 @@ test("only what is still planned can be cooked", async ({ page }) => {
 test("a recipe is only opened without the changes if somebody wants that", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.moreGuests);
   await sheet(page).getByRole("link", { name: t.plan.viewRecipe }).click();
@@ -222,6 +228,7 @@ test("a recipe is only opened without the changes if somebody wants that", async
 test("while it is saving, nothing can be changed or closed", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.moreGuests);
   const release = await holdAnswers(page);
@@ -235,13 +242,14 @@ test("while it is saving, nothing can be changed or closed", async ({ page }) =>
   await expect(sheet(page)).toBeVisible();
   release();
   await isClosed(page);
-  await expect(day(page, "Dienstag").getByText(/1 Gast/)).toBeVisible();
+  await expect(day(page, "Dienstag")).toContainText("1 Gast", { useInnerText: true });
   expect(await db`select guests from planned_meal`).toEqual([{ guests: 1 }]);
 });
 
 test("a failure is shown in the sheet that it belongs to", async ({ page }) => {
   const id = await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.moreGuests);
   await cook({ id, version: 1, servingsToCook: 6 });
@@ -258,6 +266,7 @@ test("somebody else's change leaves most of a small phone to the meal", async ({
   const id = await cook();
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.moreGuests);
   await cook({ id, version: 1, servingsToCook: 6 });
@@ -272,6 +281,7 @@ test("somebody else's change leaves most of a small phone to the meal", async ({
 test("loading what somebody else has made of it starts anew", async ({ page }) => {
   const id = await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.moreGuests);
   const later = addDays(tuesday, 7);
@@ -290,6 +300,7 @@ test("loading what somebody else has made of it starts anew", async ({ page }) =
 test("a meal is only deleted as it was seen", async ({ page }) => {
   const id = await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await cook({ id, version: 1, recipe: "suppe" });
   await press(sheet(page), t.plan.remove);
@@ -308,6 +319,7 @@ test("a meal is only deleted as it was seen", async ({ page }) => {
 test("a meal is only marked as it was seen", async ({ page }) => {
   const id = await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.moreGuests);
   await cook({ id, version: 1, recipe: "suppe" });
@@ -328,6 +340,7 @@ test("a meal is only marked as it was seen", async ({ page }) => {
 test("a meal that was deleted when somebody marks it comes back with the next save", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await db`delete from planned_meal`;
   await press(group(page, t.plan.status), t.week.cooked);
@@ -341,6 +354,7 @@ test("a meal that was deleted when somebody marks it comes back with the next sa
 test("a meal that moves to another week can be followed there", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.changeWhen);
   await press(sheet(page), t.plan.laterDays);
@@ -354,6 +368,7 @@ test("a meal that moves to another week can be followed there", async ({ page })
   // The focus stays in the week that is there.
   await expect(addTo(page, "Dienstag")).toBeFocused();
   await note.getByRole("link", { name: t.plan.showWeek }).click();
+  await openDay(page, addDays(wednesday, 7));
   await expect(dish(page, "Mittwoch")).toBeVisible();
   await expect(note).toHaveCount(0);
 });
@@ -361,6 +376,7 @@ test("a meal that moves to another week can be followed there", async ({ page })
 test("guests can come although the leftovers are planned already", async ({ page }) => {
   await planRest(await cook({ servingsToCook: 4 }));
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   const planned = sheet(page).getByText(fill(t.plan.remainsPlanned.other, { amount: "2" }));
   await expect(planned).toBeVisible();
@@ -371,6 +387,7 @@ test("guests can come although the leftovers are planned already", async ({ page
   await expect(sheet(page).getByRole("button", { name: t.plan.cookLess })).toBeDisabled();
   await press(sheet(page), t.actions.save);
   await isClosed(page);
+  await openDay(page, wednesday);
   await dish(page, "Mittwoch").click();
   await expect(sheet(page).getByRole("checkbox", { name: "Anna" })).toHaveAccessibleDescription(/^1 Portion · /);
 });
@@ -378,6 +395,7 @@ test("guests can come although the leftovers are planned already", async ({ page
 test("cooking more leaves the leftovers on other days as they are", async ({ page }) => {
   await planRest(await cook({ servingsToCook: 4 }));
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   for (let i = 0; i < 3; i++) await press(sheet(page), t.plan.cookMore);
   await expect(sheet(page).getByText(fill(t.plan.remains.other, { amount: "5" }))).toBeVisible();
@@ -385,6 +403,7 @@ test("cooking more leaves the leftovers on other days as they are", async ({ pag
   await press(sheet(page), t.actions.save);
   await isClosed(page);
   await expect(dish(page)).toContainText("3 Portionen übrig");
+  await openDay(page, wednesday);
   await dish(page, "Mittwoch").click();
   await expect(sheet(page).getByRole("checkbox", { name: "Anna" })).toHaveAccessibleDescription(/^1 Portion · /);
 });
@@ -393,6 +412,7 @@ test("a dish is cooked, skipped and planned again", async ({ page }) => {
   await recordChange(kitchen.ctx, { reason: "check", foodId: await foodNamed("Teigwaren"), grams: 1000 });
   await planRest(await cook({ servingsToCook: 4 }));
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   const status = group(page, t.plan.status);
   await expect(status.getByRole("button", { name: t.plan.planned })).toHaveAttribute("aria-pressed", "true");
@@ -414,7 +434,9 @@ test("a dish is cooked, skipped and planned again", async ({ page }) => {
   await isClosed(page);
   await expect(note(page, fill(t.plan.done.gaveBack, { done: "Ausgefallen: Dienstag, Abendessen" }))).toBeVisible();
   await expect(dish(page)).toContainText(t.week.skipped);
+  await openDay(page, wednesday);
   await expect(dish(page, "Mittwoch")).toHaveCount(0);
+  await openDay(page, tuesday);
   await expect(day(page, "Dienstag").getByRole("definition")).toHaveCount(0);
 
   await dish(page).click();
@@ -431,6 +453,7 @@ test("a dish is cooked, skipped and planned again", async ({ page }) => {
 test("marking a dish says nothing about the stock if nothing of it was there", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   for (const [status, says] of [[t.week.cooked, "Gekocht: Dienstag, Abendessen"], [t.plan.planned, "Eingeplant: Dienstag, Abendessen"]] as const) {
     await dish(page).click();
     await press(group(page, t.plan.status), status);
@@ -443,6 +466,7 @@ test("the days that have a dinner already are marked", async ({ page }) => {
   await cook({ date: wednesday, recipe: "curry" });
   await cook({ date: monday, recipe: "curry", slot: "mittagessen" });
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.changeWhen);
   const marked = sheet(page).getByRole("radio", { name: new RegExp(`, ${t.plan.planned}$`) });
@@ -457,6 +481,7 @@ test("what is chosen can be told apart in forced colours", async ({ page }) => {
   await cook();
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.changeWhen);
   const colours = (tiles: Locator) => tiles.evaluateAll((all) => new Set(all.map((tile) => getComputedStyle(tile).backgroundColor)).size);
@@ -467,6 +492,7 @@ test("what is chosen can be told apart in forced colours", async ({ page }) => {
 test("marking a meal keeps what was changed and not saved yet", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.moreGuests);
   await press(group(page, t.plan.status), t.week.cooked);
@@ -492,6 +518,7 @@ for (const size of [{ width: 360, height: 640 }, { width: 1280, height: 800 }]) 
     const [{ before }] = (await db`select sum(grams)::float as before from stock_change where meal_id = ${id}`) as unknown as [{ before: number }];
     await db`update recipe_ingredient set quantity_min = quantity_min * 2, quantity_max = quantity_max * 2 where recipe_id = ${recipes.magronen}`;
     await page.goto(weekUrl);
+    await openDay(page, tuesday);
     await dish(page).click();
     const kcalOfAnna = async () => {
       const text = await sheet(page).getByRole("checkbox", { name: "Anna" }).evaluate((box) => document.getElementById(box.getAttribute("aria-describedby")!)!.textContent);
@@ -526,18 +553,23 @@ for (const size of [{ width: 360, height: 640 }, { width: 1280, height: 800 }]) 
 test("a skipped leftover can be planned again, and by whoever is first", async ({ page }) => {
   const rest = await planRest(await cook({ servingsToCook: 4 }));
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
+  await openDay(page, wednesday);
   await dish(page, "Mittwoch").click();
   const status = group(page, t.plan.status);
   await expect(status.getByRole("button")).toHaveText([t.plan.planned, t.week.eaten, t.week.skipped]);
   await press(status, t.week.skipped);
   await isClosed(page);
+  await openDay(page, tuesday);
   await expect(dish(page)).toContainText("2 Portionen übrig");
+  await openDay(page, addDays(monday, 3));
   await addTo(page, "Donnerstag").click();
   await expect(sheet(page).getByRole("heading", { name: t.plan.leftovers })).toBeVisible();
   await press(sheet(page), /Älplermagronen.*Dienstag/);
   await press(sheet(page), t.plan.submit);
   await isClosed(page);
   // Now it is gone.
+  await openDay(page, wednesday);
   await dish(page, "Mittwoch").click();
   await expect(sheet(page).getByText(t.correction.countsAgain)).toBeVisible();
   await press(status, t.week.eaten);
@@ -551,6 +583,7 @@ test("a past meal can be corrected, also with somebody who has left", async ({ p
   await cook({ date: lastMonday, eaters: [kitchen.anna, kitchen.mia] });
   await db`update person set removed_at = now() where id = ${kitchen.mia}`;
   await page.goto(`/?woche=${lastMonday}`);
+  await openDay(page, lastMonday);
   const past = dish(page, "Montag");
   // That it was cooked goes without saying.
   await expect(past).not.toContainText(t.week.cooked);
@@ -578,12 +611,14 @@ test("a past meal can be corrected, also with somebody who has left", async ({ p
   await press(sheet(page), t.actions.save);
   await isClosed(page);
   await page.goto(weekUrl);
-  await expect(past).toContainText("Alle");
+  await openDay(page, monday);
+  await expect(past).toContainText("alle");
 });
 
 test("deleting a cooked meal says that its food stays off the stock", async ({ page }) => {
   await cook({ date: lastMonday });
   await page.goto(`/?woche=${lastMonday}`);
+  await openDay(page, lastMonday);
   await dish(page, "Montag").click();
   await press(sheet(page), t.plan.remove);
   await expect(page.getByRole("alertdialog")).toContainText(t.plan.removeCooked);
@@ -591,6 +626,7 @@ test("deleting a cooked meal says that its food stays off the stock", async ({ p
 
 test("somebody who was removed meanwhile does not eat any more", async ({ page }) => {
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await addTo(page, "Dienstag").click();
   await press(sheet(page), /Älplermagronen/);
   await db`update person set removed_at = now() where id = ${kitchen.mia}`;
@@ -600,12 +636,13 @@ test("somebody who was removed meanwhile does not eat any more", async ({ page }
   await expect(group(page, t.plan.cook)).toContainText("2");
   await press(sheet(page), t.plan.submit);
   await isClosed(page);
-  await expect(dish(page)).toContainText("Alle");
+  await expect(dish(page)).toContainText("alle");
 });
 
 test("a leftover whose dish is gone says so", async ({ page }) => {
   await cook({ servingsToCook: 4 });
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.planLeftover);
   await db`delete from planned_meal`;
@@ -616,6 +653,7 @@ test("a leftover whose dish is gone says so", async ({ page }) => {
 test("more for one says whether it is less for the others, and what it has become", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await expect(sheet(page).getByText(t.plan.fromOthers)).toBeVisible();
   await press(sheet(page), fill(t.plan.moreFromOthers, { name: "Anna" }));
@@ -629,12 +667,14 @@ test("the sheet names guessed ingredients like the week", async ({ page }) => {
   await cook();
   await db`update recipe_ingredient set uncertain = true where recipe_id = ${recipes.magronen} and food_id is not null`;
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await expect(sheet(page).getByText(/nur vermutet/)).toBeVisible();
 });
 
 test("a food starts with the search field, and what cannot be saved shows no energy", async ({ page }) => {
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await addTo(page, "Dienstag").click();
   await press(sheet(page), t.plan.food);
   await expect(sheet(page).getByRole("combobox")).toBeFocused();
@@ -649,6 +689,7 @@ test("a food starts with the search field, and what cannot be saved shows no ene
 
 test("the grams of a food can be typed as in the stock", async ({ page }) => {
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await addTo(page, "Dienstag").click();
   await press(sheet(page), t.plan.food);
   await sheet(page).getByRole("combobox").fill("banane");
@@ -661,6 +702,7 @@ test("the grams of a food can be typed as in the stock", async ({ page }) => {
 
 test("whoever is signed out meanwhile comes to the login", async ({ page }) => {
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await db`delete from session`;
   await addTo(page, "Dienstag").click();
   await expect(page).toHaveURL("/login");
@@ -669,6 +711,7 @@ test("whoever is signed out meanwhile comes to the login", async ({ page }) => {
 test("whoever is signed out while planning can sign in beside it, and goes on", async ({ page, context }) => {
   await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.moreGuests);
   await db`delete from session`;
@@ -687,6 +730,7 @@ test("whoever is signed out while planning can sign in beside it, and goes on", 
 test("without a connection, nothing that was changed is lost", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.moreGuests);
   await page.route("**/*", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
@@ -701,6 +745,7 @@ test("without a connection, nothing that was changed is lost", async ({ page }) 
 
 test("an answer that never comes keeps nobody waiting, and a new meal is there once", async ({ page }) => {
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await addTo(page, "Dienstag").click();
   await press(sheet(page), /Älplermagronen/);
   await press(sheet(page), t.plan.moreGuests);
@@ -725,6 +770,7 @@ test("an answer that never comes keeps nobody waiting, and a new meal is there o
 test("after an answer that never came, what was changed stays, also without a connection or a session", async ({ page, context }) => {
   await cook();
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.moreGuests);
   const isKept = async (error: string) => {
@@ -791,6 +837,7 @@ test("nothing can be planned more than a year away", async ({ page }) => {
 
 test("the sheet stays open when another week comes into view behind it", async ({ page }) => {
   await page.goto(weekUrl);
+  await openDay(page, tuesday);
   await addTo(page, "Dienstag").click();
   await press(sheet(page), t.plan.note);
   await sheet(page).getByLabel(t.plan.noteText).fill("Fondue bei Oma");

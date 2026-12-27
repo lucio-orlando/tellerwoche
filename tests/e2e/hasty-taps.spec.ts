@@ -6,6 +6,7 @@ import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { cookbook, planWeek } from "./swiss-week";
 import { weighed } from "./weights";
+import { openDay } from "./week-page";
 
 // Whoever taps twice has not read what the first tap has opened. So the second one must not answer it.
 
@@ -37,6 +38,7 @@ async function planned(page: Page) {
   const recipes = await cookbook(kitchen.ctx);
   await planWeek(kitchen, recipes, monday);
   await page.goto(`/?woche=${monday}`);
+  await openDay(page, monday);
   const statusOf = async () => (await db`select status from planned_meal where recipe_id = ${recipes.suppe}`)[0]?.status;
   expect(await statusOf()).toBe("planned");
   return { meal: page.getByRole("button", { name: /Kürbissuppe/ }), statusOf };
