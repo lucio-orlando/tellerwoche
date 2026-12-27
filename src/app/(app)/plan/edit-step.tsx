@@ -135,12 +135,18 @@ export function EditStep({
 
   return (
     <form onSubmit={submit} className="contents" noValidate>
-      <SheetHeader title={titleOf(plan, i18n)} lang={plan.type === "note" ? undefined : "de"}>
-        <p className="-mt-4 text-muted first-letter:uppercase">
-          {whenText(when, i18n, monday)}
-          {plan.type === "leftover" && ` · ${fill(t.week.leftoverOf, { day: dayName(plan.source.date, i18n) })}`}
-        </p>
-        <div className="-mt-3 -mb-2">
+      <SheetHeader
+        title={titleOf(plan, i18n)}
+        lang={plan.type === "note" ? undefined : "de"}
+        above={
+          <>
+            {whenText(when, i18n, monday)}
+            {plan.type === "leftover" && ` · ${fill(t.week.leftoverOf, { day: dayName(plan.source.date, i18n) })}`}
+          </>
+        }
+        day={{ date: when.date, today }}
+      >
+        <div className="-my-2">
           <TextButton isExpanded={isWhenOpen} onClick={toggleWhen}>
             {t.plan.changeWhen}
           </TextButton>
@@ -220,7 +226,7 @@ export function EditStep({
             isLocked={isWithoutServings}
             onChange={unlessBusy(onPlan)}
           />
-          <div className="flex flex-wrap items-center gap-x-6 border-t-2 border-line pt-2">
+          <div className="flex flex-wrap items-center gap-x-6 border-t border-line pt-2">
             {meal?.type !== "leftover" && <TextButton onClick={() => !isBusy && onChooseAgain()}>{t.plan.chooseAgain}</TextButton>}
             {/* A stored meal has a button for it further up. */}
             {!meal && recipeId && (

@@ -89,12 +89,21 @@ function Steps({ week, target, onDone }: Omit<MealSheetProps, "target" | "onClos
     );
   }
   if (step === "food") {
-    return <FoodStep title={title} onBack={() => setStep("choose")} onChoose={(food) => choose(planFood(food, week.viewerId))} />;
+    return (
+      <FoodStep
+        title={title}
+        date={when.date}
+        today={week.today}
+        onBack={() => setStep("choose")}
+        onChoose={(food) => choose(planFood(food, week.viewerId))}
+      />
+    );
   }
   return (
     <ChooseStep
       title={title}
       when={when}
+      today={week.today}
       people={members}
       viewerId={week.viewerId}
       mealId={meal?.id}

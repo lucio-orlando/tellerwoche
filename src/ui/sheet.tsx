@@ -6,7 +6,8 @@ import {
   createContext, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useEffectEvent, useId, useRef, useState,
 } from "react";
 import { useI18n } from "@/i18n/client";
-import { overlayClass } from "./dialog-styles";
+import { dayProps } from "./day";
+import { edgeClass, overlayClass } from "./dialog-styles";
 import { IconButton } from "./icon-button";
 import { useReturnFocus } from "./use-return-focus";
 
@@ -29,13 +30,13 @@ type Inside = {
 };
 const InsideContext = createContext<Inside | null>(null);
 
-const HIGH =
-  "@container-size/sheet h-[calc(100dvh-var(--keyboard,0px)-max(0.75rem,env(safe-area-inset-top)))] wide:h-[min(46rem,calc(100dvh-3rem))]";
-const SHORT = "@container flex max-h-[calc(100dvh-var(--keyboard,0px)-max(3rem,env(safe-area-inset-top)))] wide:h-fit";
+const HIGH = "@container-size/sheet h-[calc(100dvh-var(--keyboard,0px))] wide:h-[min(46rem,calc(100dvh-3rem))]";
+const SHORT =
+  "@container flex max-h-[calc(100dvh-var(--keyboard,0px)-max(3rem,env(safe-area-inset-top)))] rounded-t-[1.75rem] border-t wide:h-fit";
 
 /**
- * For work that takes more than one answer. Nearly the whole screen on a phone, where it stays above the
- * keyboard, and in the middle on wide screens. It holds a `SheetHeader`, a `SheetBody`, and a `SheetFooter`
+ * For work that takes more than one answer. The whole screen on a phone, where it stays above the keyboard,
+ * and in the middle on wide screens. It holds a `SheetHeader`, a `SheetBody`, and a `SheetFooter`
  * that is always in reach.
  *
  * The back button closes it, or only the question above it, for which it has an entry of its own in the
@@ -70,7 +71,7 @@ export function Sheet({ open, onClose, isShort, focusAfter, children }: SheetPro
             focusAfter?.current?.focus();
           }}
           data-short={isShort || undefined}
-          className={`fixed inset-x-0 bottom-(--keyboard,0px) mx-auto animate-rise overflow-hidden rounded-t-field bg-ground outline-none wide:inset-y-0 wide:my-auto wide:max-w-lg wide:rounded-field ${isShort ? SHORT : HIGH}`}
+          className={`fixed inset-x-0 bottom-(--keyboard,0px) mx-auto animate-rise overflow-hidden bg-ground outline-none wide:inset-y-0 wide:my-auto wide:max-w-lg wide:rounded-[1.75rem] wide:border ${edgeClass} ${isShort ? SHORT : HIGH}`}
         >
           {/* With large text or on a low screen, header and footer would leave no room. Then all of it scrolls. */}
           <div className="h-full w-full overflow-y-auto overscroll-contain sheet-high:flex sheet-high:flex-col sheet-high:overflow-hidden">
@@ -185,32 +186,56 @@ function useAboveKeyboard(): Ref<HTMLDivElement> {
   }, []);
 }
 
-/** `children` stands below the title and does not scroll away. */
-export function SheetHeader({ title, lang, children }: { title: string; lang?: string; children?: ReactNode }) {
+type SheetHeaderProps = {
+  title: string;
+  /** Of the title, if it is not in the language of the app, such as a recipe. */
+  lang?: string;
+  /** A line above the title, such as when a meal is. */
+  above?: ReactNode;
+  /** The day it is about. The header is then an area in its colours, from edge to edge. */
+  day?: { date: string; today: string };
+  /** Such as a `DishPlate` with `size-full`. It lies in the middle, and the upper edge cuts it off. */
+  picture?: ReactNode;
+  /** Stands below the title and does not scroll away. */
+  children?: ReactNode;
+};
+
+export function SheetHeader({ title, lang, above, day, picture, children }: SheetHeaderProps) {
   const { t } = useI18n();
+  const surface = day ? "bg-day pb-5 text-on-day" : "border-b border-line pb-3";
+  const size = day ? "text-dish @max-[20rem]:text-lg" : "text-lg";
   return (
-    <div className="grid gap-3 border-b-2 border-line px-4 pt-3 pb-3 wide:px-6 wide:pt-5">
-      <div className="flex items-start justify-between gap-2">
-        <Radix.Title lang={lang} className="min-w-0 py-2 text-lg wrap-anywhere hyphens-auto @max-[16rem]:text-row @max-[16rem]:[hyphenate-limit-chars:8_3_3]">
-          {title}
-        </Radix.Title>
-        <div className="-mr-2">
+    // A short sheet does not reach the notch.
+    <div {...(day && dayProps(day.date, day.today))} className={`shrink-0 overflow-hidden px-4 pt-safe-3 in-data-short:pt-3 wide:px-6 wide:pt-5 ${surface}`}>
+      <div className="relative grid grid-cols-[minmax(0,1fr)] gap-3">
+        {picture && (
+          <div className="mx-auto flex aspect-3/2 min-h-0 w-[min(20.5rem,39cqh,80cqw)] items-end">
+            <div className="aspect-square w-full shrink-0">{picture}</div>
+          </div>
+        )}
+        <div className={`flex min-h-11 flex-col justify-center ${picture ? "" : "pr-13"}`}>
+          {above && <p className="font-medium first-letter:uppercase">{above}</p>}
+          <Radix.Title lang={lang} className={`py-1 wrap-anywhere hyphens-auto @max-[16rem]:text-row @max-[16rem]:[hyphenate-limit-chars:8_3_3] ${size}`}>
+            {title}
+          </Radix.Title>
+        </div>
+        <div className="absolute top-0 right-0">
           <Radix.Close asChild>
-            <IconButton label={t.actions.close} icon={X} />
+            <IconButton look={day ? "filled" : "quiet"} label={t.actions.close} icon={X} />
           </Radix.Close>
         </div>
+        {children}
       </div>
-      {children}
     </div>
   );
 }
 
 /** What is in it waits for a moment, but it scrolls at once: a second, hasty tap must not mark a meal as cooked. */
 export function SheetBody({ children }: { children: ReactNode }) {
-  return <div className="*:animate-calm px-4 py-4 sheet-high:min-h-0 sheet-high:grow sheet-high:overflow-y-auto sheet-high:overscroll-contain wide:px-6">{children}</div>;
+  return <div className="*:animate-calm px-4 py-5 sheet-high:min-h-0 sheet-high:grow sheet-high:overflow-y-auto sheet-high:overscroll-contain wide:px-6">{children}</div>;
 }
 
 /** Waits as well: some of its buttons delete something without a question. */
 export function SheetFooter({ children }: { children: ReactNode }) {
-  return <div className="grid animate-calm gap-3 border-t-2 border-line px-4 pt-3 pb-safe-3 wide:px-6 wide:pb-5">{children}</div>;
+  return <div className="grid animate-calm gap-3 border-t border-line px-4 pt-3 pb-safe-3 wide:px-6 wide:pb-5">{children}</div>;
 }

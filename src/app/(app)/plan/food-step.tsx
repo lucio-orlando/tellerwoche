@@ -8,10 +8,10 @@ import { OwnFoodDialog } from "../rezepte/[id]/pruefen/own-food-dialog";
 import type { FoodOption } from "../rezepte/food-option";
 import { TextButton } from "./plan-fields";
 
-type FoodStepProps = { title: string; onChoose: (food: FoodOption) => void; onBack: () => void };
+type FoodStepProps = { title: string; date: string; today: string; onChoose: (food: FoodOption) => void; onBack: () => void };
 
 /** A single food, such as a banana. */
-export function FoodStep({ title, onChoose, onBack }: FoodStepProps) {
+export function FoodStep({ title, date, today, onChoose, onBack }: FoodStepProps) {
   const { t } = useI18n();
   const [ownFood, setOwnFood] = useState<string>();
   const field = useRef<HTMLDivElement>(null);
@@ -19,7 +19,7 @@ export function FoodStep({ title, onChoose, onBack }: FoodStepProps) {
   useEffect(() => field.current?.querySelector("input")?.focus(), []);
   return (
     <>
-      <SheetHeader title={title}>
+      <SheetHeader title={title} day={{ date, today }}>
         <TextButton onClick={onBack}>{t.actions.back}</TextButton>
       </SheetHeader>
       <SheetBody>

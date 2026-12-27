@@ -25,6 +25,7 @@ import { SlotField } from "./slot-field";
 type ChooseStepProps = {
   title: string;
   when: When;
+  today: string;
   people: Person[];
   viewerId: string;
   /** The stored meal that becomes something else. */
@@ -39,7 +40,7 @@ type ChooseStepProps = {
 };
 
 /** What there will be: something that is left over, a recipe, a single food or a note. */
-export function ChooseStep({ title, when, people, viewerId, mealId, table, offers, onWhen, onChoose, onFood }: ChooseStepProps) {
+export function ChooseStep({ title, when, today, people, viewerId, mealId, table, offers, onWhen, onChoose, onFood }: ChooseStepProps) {
   const i18n = useI18n();
   const { t } = i18n;
   const field = useRef<HTMLInputElement>(null);
@@ -65,16 +66,16 @@ export function ChooseStep({ title, when, people, viewerId, mealId, table, offer
   const note = (text: string) => onChoose(planNote(text, people));
   return (
     <>
-      <SheetHeader title={title}>
+      <SheetHeader title={title} day={{ date: when.date, today }}>
         <SlotField when={when} onChange={(next) => keepRows(field.current, () => onWhen(next))} />
-        {/* The mark takes its place from the field, so that nothing below it moves. */}
-        <div className="flex gap-2">
-          <div className="min-w-0 grow">
-            <SearchField ref={field} label={t.plan.search} value={typed} onChange={setTyped} />
-          </div>
-          {isAbove && suggested.length > 0 && <MarkAbove text={t.suggestions.title} onShow={showSuggestions} />}
-        </div>
       </SheetHeader>
+      {/* It stays in sight. The mark takes its place from the field, so that nothing below it moves. */}
+      <div className="flex gap-2 px-4 pt-4 pb-2 wide:px-6">
+        <div className="min-w-0 grow">
+          <SearchField ref={field} label={t.plan.search} value={typed} onChange={setTyped} />
+        </div>
+        {isAbove && suggested.length > 0 && <MarkAbove text={t.suggestions.title} onShow={showSuggestions} />}
+      </div>
       <SheetBody>
         <div className="grid gap-5">
           {!results && <LoadingState />}
@@ -176,7 +177,7 @@ function MarkAbove({ text, onShow }: { text: string; onShow: () => void }) {
     <button
       type="button"
       onClick={onShow}
-      className="flex min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-field bg-ink px-3 font-semibold whitespace-nowrap text-ground hover:bg-ink/85"
+      className="flex min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-ink px-3 font-bold whitespace-nowrap text-ground hover:bg-ink/85 forced-colors:border-2"
     >
       <ArrowUp className="size-5 shrink-0" aria-hidden="true" />
       <span className="@max-[22rem]:sr-only">{text}</span>
