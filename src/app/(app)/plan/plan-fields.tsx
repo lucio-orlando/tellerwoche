@@ -111,7 +111,7 @@ function RecipeFields({ plan, day, figures, people, isPast, isLocked, onChange }
       )}
       <EaterRows rows={rows} isPast={isPast} onToggle={isLocked ? undefined : (id) => change(toggleEater(table, id))} aside={divided()}>
         {!isLocked && (
-          <Amount label={t.plan.guests}>
+          <Amount label={t.plan.guests} said={split && guests > 0 ? portions(t.recipes.servings, servingsOf(split.guestShare, cooked), i18n) : undefined}>
             <Stepper
               value={String(guests)}
               less={t.plan.fewerGuests}
@@ -136,7 +136,7 @@ type DivisionProps = Pick<FieldsProps<Plan>, "people" | "day"> & {
   gone?: number;
 };
 
-/** How the dish is divided, in the colour of its day. What stands there instead is as high, so that nothing jumps. */
+/** How the dish is divided, in the colour of its day. The rows below say the same to a screen reader. What stands there instead is as high, so that nothing jumps. */
 function Division({ split, cooked, people, day, gone = 0 }: DivisionProps) {
   const i18n = useI18n();
   const { t } = i18n;
@@ -149,7 +149,7 @@ function Division({ split, cooked, people, day, gone = 0 }: DivisionProps) {
     .map((part) => ({ ...part, servings: servingsOf(part.share, cooked) }))
     .filter(({ servings }) => servings > NEARLY_NOTHING);
   return (
-    <div {...dayProps(day.date, day.today)}>
+    <div {...dayProps(day.date, day.today)} aria-hidden="true">
       <ShareBar parts={parts.map(({ servings, ...part }) => ({ ...part, amount: servingsText(servings, i18n) }))} />
     </div>
   );
@@ -261,7 +261,15 @@ function NoteFields({ plan, people, isPast, isLocked, onChange }: FieldsProps<No
   );
 }
 
-function Amount({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+type AmountProps = {
+  label: string;
+  hint?: string;
+  /** What only the bar shows. */
+  said?: string;
+  children: ReactNode;
+};
+
+function Amount({ label, hint, said, children }: AmountProps) {
   const id = useId();
   return (
     <div role="group" aria-labelledby={id} className="flex grow flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
@@ -271,6 +279,7 @@ function Amount({ label, hint, children }: { label: string; hint?: string; child
         </span>
         {hint && <span className="block text-sm text-muted">{hint}</span>}
       </span>
+      {said && <span className="sr-only">{said}</span>}
       <div className="ml-auto">{children}</div>
     </div>
   );

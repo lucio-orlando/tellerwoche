@@ -46,7 +46,7 @@ const note = (page: Page, text: string) => page.getByRole("status").filter({ has
 const isClosed = (page: Page) => expect(sheet(page)).toHaveCount(0);
 const written = (date: string) => formatDate(new Date(`${date}T12:00:00Z`), "de-CH", { weekday: "long", day: "numeric", month: "long" });
 
-type Change = { id?: string; version?: number; date?: string; slot?: Slot; eaters?: string[]; servingsToCook?: number; recipe?: RecipeName };
+type Change = { id?: string; version?: number; date?: string; slot?: Slot; eaters?: string[]; guests?: number; servingsToCook?: number; recipe?: RecipeName };
 /** Plans a dish for Anna and Beat on Tuesday evening, without the screen. */
 const cook = ({ recipe = "magronen", ...more }: Change = {}) =>
   saveMeal(kitchen.ctx, {
@@ -261,6 +261,16 @@ for (const { status, ...size } of [
     expect((await save.boundingBox())!.y).toBeGreaterThanOrEqual(before);
   });
 }
+
+test("a screen reader hears once who gets how much, the guests as well", async ({ page }) => {
+  await cook({ guests: 2, servingsToCook: 5 });
+  await page.goto(weekUrl);
+  await openDay(page, tuesday);
+  await dish(page).click();
+  await expect(sheet(page).getByRole("listitem").filter({ hasText: "Anna" })).toHaveCount(1);
+  await expect(group(page, t.plan.guests)).toContainText("2 Portionen");
+  await expect(sheet(page).getByText(/übrig$/)).toBeVisible();
+});
 
 test("a leftover becomes nothing else, and is eaten rather than cooked", async ({ page }) => {
   await planRest(await cook({ servingsToCook: 4 }));
