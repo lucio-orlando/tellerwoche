@@ -116,6 +116,27 @@ test("every line has less and more in sight, and only taking all of it back is b
   await isTakenBack(scan.line(RICE_NAME), t);
 });
 
+test("the camera keeps its height while the bars of the browser fold away, so that no button moves", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const scan = scanPage(page, t);
+  await scan.open();
+  for (const place of [0, 4]) await scan.type(codeOf(place));
+  const places = async () =>
+    Promise.all(
+      [page.getByRole("group", { name: t.scanner.camera }), scan.button(texts.more, RICE_NAME)].map((one) =>
+        one.evaluate((element) => [element.getBoundingClientRect().top + scrollY, element.getBoundingClientRect().height]),
+      ),
+    );
+  await expect(scan.button(texts.more, RICE_NAME)).toBeVisible();
+  const before = await places();
+  // The page has more room then, but it is still the same screen, with the same least height.
+  const browser = await page.context().newCDPSession(page);
+  await browser.send("Emulation.setSmallViewportHeightDifferenceOverride", { difference: 100 });
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => innerHeight)).toBe(800);
+  expect(await places()).toEqual(before);
+});
+
 test("with large text, a long name leaves no rest of one or two letters on the line of its arrow", async ({ page }) => {
   await addProduct(kitchen.ctx, codeOf(20), "Bio Vollkornspaghetti", "Teigwaren", 500);
   await addProduct(kitchen.ctx, codeOf(21), "Kartoffelpüree", "Kartoffel", 500);

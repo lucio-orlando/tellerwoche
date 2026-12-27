@@ -109,7 +109,10 @@ export function Scanner({ onCode, onShopLabel, isPaused, onOff, children }: Scan
   );
 }
 
-/** Below it, there is room for the latest package. */
-const HEIGHT = "min-h-[clamp(min(14rem,40dvh),100dvh-26rem,27rem)]";
+/**
+ * Below it, there is room for the latest package. It goes by the screen with all bars of the browser: if it grew
+ * while they fold away, every button below would move under the finger.
+ */
+const HEIGHT = "min-h-[clamp(min(14rem,40svh),100svh-26rem,27rem)]";
 /** The padding of `main` at the sides, taken back. */
 const EDGE_TO_EDGE = "max-wide:-mr-[max(1rem,env(safe-area-inset-right))] max-wide:-ml-[max(1rem,env(safe-area-inset-left))]";
