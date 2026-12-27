@@ -657,7 +657,7 @@ A table with data of a household needs a `household_id`. Without a known owner, 
 
 1. Write it in `src/messages/de-CH.ts`, with "ss" and "du". This file also defines which texts there are.
 2. Add it to `en.ts` and `es.ts`. Until then, `npm run typecheck` fails. A unit test compares placeholders such as `{name}`.
-3. Use it with `getI18n()` on the server or `useI18n()` in the browser. `fill` puts in the values, and `plural` chooses between one and several.
+3. Use it with `getI18n()` on the server or `useI18n()` in the browser. `fill` puts in the values, and `plural` chooses between one and several. Every page brings the texts for the browser along, so a group that only the server needs is left out in `BrowserMessages` and `forBrowser`.
 
 ### Adding a food
 

@@ -95,7 +95,7 @@ If you write a new change, start with `changeList` as soon as the list could dep
 - **Sensitive changes** ask for the password again, and for a code if that is on, unless somebody has just done so within 5 minutes ([confirmation.ts](../src/server/confirmation.ts)).
 - **Wrong attempts are limited** per address and login, but a known browser has a count of its own. So a stranger cannot lock anybody out ([rate-limit.ts](../src/server/rate-limit.ts), and the [table in the README](../README.md#limits-when-signing-in)).
 
-**Alerts by email start where the event is noted** ([security-events.ts](../src/server/security-events.ts)). The same transaction leaves the event and the mail in the database, so there is never one without the other, and nobody waits for a mail server while signing in. [loop.ts](../src/server/mail/loop.ts) sends what is due. The right password without its code becomes a mail only when the time for the code is over.
+**Alerts by email start where the event is noted** ([security-events.ts](../src/server/security-events.ts)). The same transaction leaves the event and the mail in the database, so no mail tells of something that did not happen and none is forgotten, and nobody waits for a mail server while signing in. [loop.ts](../src/server/mail/loop.ts) sends what is due. The right password without its code becomes a mail only when the time for the code is over.
 
 [proxy.ts](../src/proxy.ts) refuses changes that come from another website and gives each page a content policy with a nonce. It renews sessions, but decides nothing: that is for `requireMember`.
 
