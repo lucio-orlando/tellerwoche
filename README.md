@@ -6,7 +6,7 @@ A self-hosted meal planner for one household: plan the week, and the app works o
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/week-wide-dark.webp">
-  <img src="docs/images/week-wide-light.webp" alt="The week from Monday to Sunday as seven columns. Each day has its meals with a picture and, below them, how much of their calorie goal Anna, Beat and Mia reach.">
+  <img src="docs/images/week-wide-light.webp" alt="The week from Monday to Sunday as seven columns, each in its own colour. Every day has its meals and, below them, how much of their calorie goal Anna, Beat and Mia reach. Today is wider, with a button to cook and the dish on a large plate.">
 </picture>
 
 It runs in Docker on a server at home and is meant to be reached over the internet with HTTPS. The interface speaks German, English and Spanish, and each person chooses. The pictures show the German one.
@@ -15,16 +15,17 @@ It runs in Docker on a server at home and is meant to be reached over the intern
 
 | | | |
 |---|---|---|
-| <img src="docs/images/week.webp" width="240" alt="The week on a phone. Today comes first, with breakfast and dinner, and a bar per person for the calories that are planned."> | <img src="docs/images/portions.webp" width="240" alt="A planned dinner. Anna gets 1 serving, Beat 1.2 and Mia 0.8, each with its calories, and one serving is left over."> | <img src="docs/images/recipe.webp" width="240" alt="A recipe with a picture of the dish and its calories, protein, fat and carbohydrates per serving."> |
+| <img src="docs/images/week.webp" width="240" alt="The week on a phone as seven coloured bands. Today is open, with dinner, breakfast, and bars for the calories and protein of each person. The other days are closed and name their main dish."> | <img src="docs/images/portions.webp" width="240" alt="A planned dinner in the colour of its day. A bar shows how the 4 servings are divided: 1 for Anna, 1.2 for Beat, 0.8 for Mia, and 1 is left over. Below are the calories of each person, with buttons for less and more."> | <img src="docs/images/recipe.webp" width="240" alt="A recipe in the colour of the day it is planned for, with a picture of the dish, its calories, protein, fat and carbohydrates per serving, and the ingredients."> |
 | **Week** | **Portions** | **Recipe** |
-| <img src="docs/images/cooking.webp" width="240" alt="Cooking mode. Step 4 of 5 fills the screen in large type, with buttons for back, ingredients and next."> | <img src="docs/images/shopping.webp" width="240" alt="The shopping list by shop section. Each line says which meal needs it, and how much to buy."> | <img src="docs/images/stock.webp" width="240" alt="The stock at home. Some foods have an amount, others only say whether they are there, low or out."> |
+| <img src="docs/images/cooking.webp" width="240" alt="Cooking mode in the colour of the day. Step 4 of 5 fills the screen in large type, with a bar for each step and buttons for back, ingredients and next."> | <img src="docs/images/shopping.webp" width="240" alt="The shopping list by shop section. Each line says how much to buy and, in their colours, which days need it. At the top, each of these days has a button."> | <img src="docs/images/stock.webp" width="240" alt="The stock at home. What is low comes first, then everything by shop section. Some foods have an amount, others only say whether they are there, low or out."> |
 | **Cooking** | **Shopping list** | **Stock** |
 
 - **The week leads to the shopping list.** The list holds what the planned meals need and the stock does not have. It follows when somebody changes the plan, a recipe or the stock. Two people in the shop see what the other has ticked.
+- **Every day has its own colour.** A planned meal has it, and so do its recipe, cooking mode and the tags on the shopping list that say which day needs what. The name of the day always stands with it. On a phone, the week is seven bands, and a tap opens a day. On a wide screen, it is seven columns. The app is light or dark like your device, unless you choose one of them in the settings.
 - **One dish, a portion for each.** Whoever has a calorie goal gets a share that fits it, and everybody can change the shares by hand. The app adds up calories, protein, fat and carbohydrates per person and day. The values come from the Swiss Food Composition Database. Leftovers can be planned as another meal.
 - **Recipes from a link.** The app reads the ingredients and steps of a recipe page and matches each ingredient with a food. What it is not sure about, it asks. Recipes can also be pasted as text or written by hand.
-- **A stock without bookkeeping.** Scan the barcodes of what you bought. Meals take their ingredients off by themselves. Fruit, milk or oil are only "there", "low" or "out", so nobody has to count apples. If an amount is too old to be trusted, the app asks before it makes the next list.
-- **Cooking mode.** One step at a time in large type, with the amounts for the servings you cook, and the screen stays on. At the end it says how many grams go on each plate.
+- **A stock without bookkeeping.** Scan the barcodes of what you bought. Meals take their ingredients off by themselves. Fruit, milk or oil are only "there", "low" or "out", so nobody has to count apples. What is low comes first. If an amount is too old to be trusted, the app asks before it makes the next list.
+- **Cooking mode.** One step per screen in large type, with the amounts for the servings you cook, and the screen stays on. At the end it says how many grams go on each plate.
 - **Goals and weight stay private.** The app shows your goals to others only if you allow it, and your weight to nobody, not even an administrator. This has [limits](#an-administrator-cannot-sign-in): an administrator can reset your login, whoever runs the server can read its database, and a hidden calorie goal can be guessed from your portions.
 - **No account with anybody else.** You sign in to your own server. The app has no advertising and no tracking. It asks others only for the recipe pages you import, for barcodes it does not know, and, if you set a key, for [help with recipes from an AI](#ai-for-recipes-optional).
 
@@ -49,7 +50,7 @@ These are decisions, not gaps to be filled later. The [architecture](docs/archit
 | PostgreSQL 17 | Several phones change the same list at once, which needs real transactions and row locks |
 | Drizzle | Typed queries close to SQL, and migrations as plain SQL files that can be read in a review |
 | Zod | Forms, settings, recipe pages and answers of the AI are all checked before anything uses them |
-| Tailwind CSS, Radix UI | One set of colours and sizes. Radix brings the keyboard and screen reader behaviour of dialogs |
+| Tailwind CSS, Radix UI | One set of colours and sizes. Radix brings the keyboard and screen reader behaviour of dialogs and menus |
 | Own sign-in with Argon2id and jose | No other service to run or to trust. It has its [price](docs/architecture.md#decisions-and-their-price) |
 | zxing-wasm | Reads barcodes on the phone itself, so the camera picture never leaves it |
 | Claude API, optional | Reads recipe pages that have no structured data. Limited in cost, and off without a key |
@@ -98,7 +99,7 @@ The next sections are the guide for whoever runs the server.
 
    `app`, `db` and `backup` should become healthy. A service called `prepare` runs before the app: it creates the tables, loads the foods and ends.
 
-5. Open `/setup` at your address, enter the value of `SETUP_TOKEN` as the setup code, and create the first administrator. The page closes for good afterwards, and you can delete the line with `SETUP_TOKEN` from `.env`. Turn on two-factor sign-in under Settings, then invite the others under Settings → People.
+5. Open `/setup` at your address, enter the value of `SETUP_TOKEN` as the setup code, and create the first administrator. The page closes for good afterwards, and you can delete the line with `SETUP_TOKEN` from `.env`. Turn on two-factor sign-in under Settings, which is the round button with your first letter, then invite the others under Settings → People.
 
 6. Save a copy of `.env` in your password manager. Backups do not contain it, and without `AUTH_SECRET` nobody with two-factor sign-in gets in after a restore.
 
@@ -507,7 +508,7 @@ What the person is told:
 
 ## Development
 
-How the parts work together, and why, is in [docs/architecture.md](docs/architecture.md). Read it before you change the plan, the list or the stock.
+How the parts work together, and why, is in [docs/architecture.md](docs/architecture.md). Read it before you change the plan, the list, the stock or the look.
 
 ### What you need to develop
 
