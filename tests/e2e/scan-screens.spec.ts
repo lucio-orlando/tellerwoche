@@ -131,10 +131,11 @@ test("every state looks right", async ({ browser }) => {
     await expect(scan.sheet).toHaveCount(0);
 
     await page.getByRole("navigation").getByRole("link", { name: t.navigation.stock, exact: true }).click();
+    const toScanner = (name: string) => page.getByRole("link", { name, exact: true });
     const isShown = async (title: string) => {
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-      // The heading of the stock is there while the rest is still loading.
-      await expect(page.getByRole("link", { name: texts.title, exact: true })).toBeVisible();
+      // The heading of the stock is there while the rest is still loading. Beside the list on a wide screen, the link has a longer name.
+      await expect(toScanner(texts.title).or(toScanner(t.shopping.scan))).toBeVisible();
     };
     await isShown(t.stock.title);
     await expect(page.getByRole("link", { name: texts.toScans })).toBeVisible();
