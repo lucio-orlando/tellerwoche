@@ -13,13 +13,13 @@ export const VIEWS = [
   { name: "a page of 260 pixels", width: 260, height: 600, text: 100 },
 ];
 
-/** Controls and texts whose edges lie outside the view, or outside what holds them. A plate may, as it says nothing. */
+/** Controls and texts whose edges lie outside the view, or outside what holds them. A plate of the week may, as it says nothing. */
 const cutOff = (page: Page, scope: string) =>
   page.evaluate((selector) => {
     const box = document.querySelector(selector)!.getBoundingClientRect();
     const [left, right] = [Math.max(0, box.left), Math.min(document.documentElement.clientWidth, box.right)];
     return [...document.querySelectorAll(`${selector} :is(button, a, input:not([type=radio], [aria-hidden]), label, span, h1, h2, h3, p)`)]
-      .filter((element) => !element.closest(".bg-plate, span:has(> .bg-plate)"))
+      .filter((element) => !element.closest("[data-week] :is(.bg-plate, span:has(> .bg-plate:only-child))"))
       .map((element) => ({ element, rect: element.getBoundingClientRect() }))
       .filter(({ element, rect }) => !element.closest(".sr-only, [class*=not-focus-within]") && rect.width > 1 && (rect.left < left - 1 || rect.right > right + 1))
       .map(({ element }) => element.outerHTML.slice(0, 120));
