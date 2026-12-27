@@ -16,31 +16,38 @@ export type MenuItem = {
 };
 
 /**
- * Three dots, and behind them what is done seldom. In a sheet, Escape and the back button close only the menu. What is
- * chosen happens once the dots have the focus again, so that a question that it opens can give it back.
+ * Three dots, and behind them what is done seldom. In a sheet, the menu is a part of it, as a screen reader takes nothing
+ * beside the sheet for its own, and Escape and the back button close only the menu. What is chosen happens once the dots
+ * have the focus again, so that a question that it opens can give it back.
  */
 export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [sheet, setSheet] = useState<HTMLElement | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const chosen = useRef<MenuItem>(null);
+  const change = (opens: boolean) => {
+    setSheet(button.current?.closest<HTMLElement>("[role=dialog]") ?? null);
+    setIsOpen(opens);
+  };
   useQuestion(isOpen, () => setIsOpen(false));
   return (
-    <DropdownMenu.Root open={isOpen} onOpenChange={setIsOpen}>
+    <DropdownMenu.Root open={isOpen} onOpenChange={change}>
       <DropdownMenu.Trigger
         ref={button}
         // A finger that only scrolls begins with a press as well, so that alone does not open it.
         onPointerDown={(event) => event.preventDefault()}
-        onClick={() => setIsOpen(true)}
+        onClick={() => change(true)}
         className={`${buttonClass("secondary")} px-0!`}
       >
         <Ellipsis className="size-6" aria-hidden="true" />
         <span className="sr-only">{label}</span>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
+      <DropdownMenu.Portal container={sheet}>
         <DropdownMenu.Content
           loop
           align="end"
           sideOffset={8}
+          collisionBoundary={sheet}
           collisionPadding={12}
           onCloseAutoFocus={(event) => {
             // Radix would give the dots the focus after this, and take it from what was chosen.
