@@ -32,19 +32,19 @@ test("the change is always the difference of the two averages that are shown", (
 
 describe("the chart in words", () => {
   const textOf = (byDaysAgo: Record<number, number>) => chartText(chartOf(measured(byDaysAgo), TODAY, 31)!, addDays(TODAY, -30), TODAY, german);
-  const PERIOD = "vom 26. November 2026 bis 26. Dezember 2026";
+  const PERIOD = "vom 26.\u00a0November 2026 bis 26.\u00a0Dezember 2026";
 
   test.each<[string, Record<number, number>, string]>([
     ["one measurement", { 0: 72 }, `1 Messung ${PERIOD}, 72.0 kg. Einen 7-Tage-Durchschnitt gibt es in diesem Zeitraum nicht.`],
     ["two of the same", { 0: 72, 1: 72 }, `2 Messungen ${PERIOD}, immer 72.0 kg. Einen 7-Tage-Durchschnitt gibt es in diesem Zeitraum nicht.`],
-    ["one average", { 0: 72, 1: 72.3, 2: 72.6 }, `3 Messungen ${PERIOD}, zwischen 72.0 und 72.6 kg. Einen 7-Tage-Durchschnitt gibt es nur am 26. Dezember: 72.3 kg.`],
+    ["one average", { 0: 72, 1: 72.3, 2: 72.6 }, `3 Messungen ${PERIOD}, zwischen 72.0 und 72.6 kg. Einen 7-Tage-Durchschnitt gibt es nur am 26.\u00a0Dezember: 72.3 kg.`],
     [
       "averages since the day before yesterday", { 0: 72.1, 1: 72.5, 2: 72.7, 3: 72.7, 4: 72.7 },
-      `5 Messungen ${PERIOD}, zwischen 72.1 und 72.7 kg. Der 7-Tage-Durchschnitt liegt am 24. Dezember bei 72.7 kg und am 26. Dezember bei 72.5 kg.`,
+      `5 Messungen ${PERIOD}, zwischen 72.1 und 72.7 kg. Der 7-Tage-Durchschnitt liegt am 24.\u00a0Dezember bei 72.7 kg und am 26.\u00a0Dezember bei 72.5 kg.`,
     ],
     [
       "nothing for three weeks", { 22: 75, 23: 75.1, 24: 75.2, 25: 75.3 },
-      `4 Messungen ${PERIOD}, zwischen 75.0 und 75.3 kg. Der 7-Tage-Durchschnitt liegt am 3. Dezember bei 75.2 kg und am 8. Dezember bei 75.1 kg.`,
+      `4 Messungen ${PERIOD}, zwischen 75.0 und 75.3 kg. Der 7-Tage-Durchschnitt liegt am 3.\u00a0Dezember bei 75.2 kg und am 8.\u00a0Dezember bei 75.1 kg.`,
     ],
   ])("%s", (_name, course, text) => {
     expect(textOf(course)).toBe(text);
@@ -53,8 +53,8 @@ describe("the chart in words", () => {
   test("says of which years the averages are if they are not from the same one", () => {
     const course = measured({ 0: 72.6, 1: 72.6, 2: 72.6, 362: 74.8, 363: 74.8, 364: 74.8 });
     expect(chartText(chartOf(course, TODAY, 365)!, addDays(TODAY, -364), TODAY, german)).toBe(
-      "6 Messungen vom 27. Dezember 2025 bis 26. Dezember 2026, zwischen 72.6 und 74.8 kg. " +
-        "Der 7-Tage-Durchschnitt liegt am 29. Dezember 2025 bei 74.8 kg und am 26. Dezember 2026 bei 72.6 kg.",
+      "6 Messungen vom 27.\u00a0Dezember 2025 bis 26.\u00a0Dezember 2026, zwischen 72.6 und 74.8 kg. " +
+        "Der 7-Tage-Durchschnitt liegt am 29.\u00a0Dezember 2025 bei 74.8 kg und am 26.\u00a0Dezember 2026 bei 72.6 kg.",
     );
   });
 

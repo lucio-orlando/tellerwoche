@@ -123,7 +123,7 @@ for (const locale of LOCALES) {
           }
           return [...found.values()];
         });
-        const isWhole = (await week.textContent())!.split(" – ").map((date) => lines.some((line) => line.includes(date)));
+        const isWhole = (await week.textContent())!.replaceAll("\u00a0", " ").split(" – ").map((date) => lines.some((line) => line.includes(date)));
         expect(isWhole, `${width} px, ${text} %: ${lines.join("/ ")}`).toEqual([true, true]);
       }
     });

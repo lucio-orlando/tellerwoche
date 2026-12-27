@@ -30,7 +30,7 @@ test("a day tag shows the short day in its colour, and says the whole one", () =
 
 test("a day tag carries the date where a weekday is there twice", () => {
   const tag = render(<DayTag date={MONDAY} today="2026-12-24" withDate />);
-  expect([seen(tag), heard(tag)]).toEqual(["Mo 21", "Montag, 21. Dezember"]);
+  expect([seen(tag), heard(tag)]).toEqual(["Mo 21", "Montag, 21.\u00a0Dezember"]);
 });
 
 test("a day tag begins with a capital letter in every language", () => {

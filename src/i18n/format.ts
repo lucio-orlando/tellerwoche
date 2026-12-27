@@ -7,7 +7,9 @@ const INTL_TAGS: Record<Locale, string> = { "de-CH": "de-CH", en: "en-GB", es: "
 const NUMERIC_DATE = { day: "2-digit", month: "2-digit", year: "numeric" } as const;
 
 export function formatDate(date: Date, locale: Locale, options: Intl.DateTimeFormatOptions = NUMERIC_DATE): string {
-  return new Intl.DateTimeFormat(INTL_TAGS[locale], { ...options, timeZone: TIME_ZONE }).format(date);
+  const text = new Intl.DateTimeFormat(INTL_TAGS[locale], { ...options, timeZone: TIME_ZONE }).format(date);
+  // The number of a day stays beside its month, as in "3. Januar" and "3 de enero".
+  return text.replace(/\b\d{1,2}\.?( de)? (?=\p{L})/gu, (day) => day.replaceAll(" ", "\u00a0"));
 }
 
 /** The day of the week as it stands on its own, such as "Mo". Languages with small letters for it get a capital one. */
@@ -18,9 +20,10 @@ export function formatShortDay(date: Date, locale: Locale): string {
 
 /** Such as "21.–27. Dezember" or "28. Dez. – 3. Jan.". Without the years, which `formatRange` adds on its own at the end of one. */
 export function formatDays(from: Date, to: Date, locale: Locale, month: "long" | "short"): string {
-  const format = new Intl.DateTimeFormat(INTL_TAGS[locale], { day: "numeric", month, timeZone: TIME_ZONE });
-  const isOneMonth = from.getUTCMonth() === to.getUTCMonth();
-  return isOneMonth ? format.formatRange(from, to) : `${format.format(from)} – ${format.format(to)}`;
+  const options = { day: "numeric", month } as const;
+  // Both days belong to the month, so a narrow line ends before it and not after the first one.
+  if (from.getUTCMonth() === to.getUTCMonth()) return new Intl.DateTimeFormat(INTL_TAGS[locale], { ...options, timeZone: TIME_ZONE }).formatRange(from, to);
+  return `${formatDate(from, locale, options)} – ${formatDate(to, locale, options)}`;
 }
 
 /** Such as "Anna, Beat und Mia". */

@@ -22,6 +22,7 @@ export default async function EarlierListPage({ params }: Params) {
   if (!list.isClosed) redirect("/einkauf");
   const i18n = await getI18n();
   const { earlier, closed } = i18n.t.shopping;
+  const title = formatDays(dateOf(list.startDate), dateOf(list.endDate), i18n.locale, "long");
   const rows = rowsOf(list.items);
   const groups = [
     { state: "needed", title: closed.notBought },
@@ -30,7 +31,8 @@ export default async function EarlierListPage({ params }: Params) {
   ].map((group) => ({ ...group, rows: rows.filter(({ state }) => state === group.state) }));
   return (
     <>
-      <PageHeader title={formatDays(dateOf(list.startDate), dateOf(list.endDate), i18n.locale, "long")} back={{ href: "/einkauf/frueher", label: earlier }} />
+      {/* In letters of this size, "28 de diciembre" is wider than a small phone. */}
+      <PageHeader title={title.replaceAll("de\u00a0", "de ")} back={{ href: "/einkauf/frueher", label: earlier }} />
       <div className="grid gap-6">
         {groups.map(
           ({ state, title, rows: lines }) =>

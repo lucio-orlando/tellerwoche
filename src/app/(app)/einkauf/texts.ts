@@ -10,10 +10,8 @@ import type { Row } from "./rows";
 export const NO_BREAK = "\u00a0";
 
 /** Such as "Sonntag, 3. Januar". In two parts, as browsers and the server put them together differently. */
-export function dayText(day: string, { locale }: I18n): string {
-  const date = formatDate(dateOf(day), locale, { day: "numeric", month: "long" });
-  return `${weekday(day, locale)}, ${date.replaceAll(" ", NO_BREAK)}`;
-}
+export const dayText = (day: string, { locale }: I18n): string =>
+  `${weekday(day, locale)}, ${formatDate(dateOf(day), locale, { day: "numeric", month: "long" })}`;
 
 /** Such as "Sonntag", where nobody could mean another one. */
 export const weekdayText = (day: string, { locale }: I18n): string => weekday(day, locale);

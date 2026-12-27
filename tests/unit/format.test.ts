@@ -12,7 +12,19 @@ test("dates are written as in each language", () => {
   expect(formatDate(date, "de-CH")).toBe("26.12.2026");
   expect(formatDate(date, "en")).toBe("26/12/2026");
   expect(formatDate(date, "es")).toBe("26/12/2026");
-  expect(formatDate(date, "es", { dateStyle: "full" })).toBe("sábado, 26 de diciembre de 2026");
+  expect(formatDate(date, "es", { dateStyle: "full" })).toBe("sábado, 26\u00a0de\u00a0diciembre de 2026");
+});
+
+test("the number of a day stays beside its month", () => {
+  const date = new Date("2027-01-03T12:00:00Z");
+  const long = { weekday: "long", day: "numeric", month: "long", year: "numeric" } as const;
+  expect(formatDate(date, "de-CH", long)).toBe("Sonntag, 3.\u00a0Januar 2027");
+  expect(formatDate(date, "en", long)).toBe("Sunday, 3\u00a0January 2027");
+  expect(formatDate(date, "es", long)).toBe("domingo, 3\u00a0de\u00a0enero de 2027");
+  expect(formatDate(date, "de-CH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })).toBe("3.\u00a0Jan., 13:00");
+  // Nothing else is held together.
+  expect(formatDate(date, "de-CH", { month: "short", year: "numeric" })).toBe("Jan. 2027");
+  expect(formatDate(date, "en", { dateStyle: "medium", timeStyle: "short" })).toBe("3\u00a0Jan 2027, 13:00");
 });
 
 test("days change at midnight in Zurich", () => {
@@ -39,6 +51,6 @@ test("plurals follow the language", () => {
 test("days of a week name the month once, and never the year", () => {
   const noon = (day: string) => new Date(`${day}T12:00:00Z`);
   expect(formatDays(noon("2026-12-21"), noon("2026-12-27"), "de-CH", "long")).toBe("21.–27. Dezember");
-  expect(formatDays(noon("2026-12-28"), noon("2027-01-03"), "de-CH", "long")).toBe("28. Dezember – 3. Januar");
-  expect(formatDays(noon("2026-12-28"), noon("2027-01-03"), "es", "short")).toBe("28 dic – 3 ene");
+  expect(formatDays(noon("2026-12-28"), noon("2027-01-03"), "de-CH", "long")).toBe("28.\u00a0Dezember – 3.\u00a0Januar");
+  expect(formatDays(noon("2026-12-28"), noon("2027-01-03"), "es", "short")).toBe("28\u00a0dic – 3\u00a0ene");
 });
