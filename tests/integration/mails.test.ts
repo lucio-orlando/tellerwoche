@@ -378,23 +378,24 @@ describe("a missing backup", () => {
     expect(await sent()).toEqual([`anna: ${texts.backup_missing.subject}`]);
   });
 
-  test("is told once a day also after the mail server was away for long", async () => {
+  test("is not told twice in a day because the first mail had to wait long", async () => {
     await household();
     await madeBefore(49 * HOUR);
     const written = vi.spyOn(console, "error").mockImplementation(() => {});
     mailbox.refuse("451 Later");
-    const hours = async (count: number) => {
-      const subjects = [];
-      for (let hour = 0; hour < count; hour++) {
-        await alertAboutMissingBackup();
-        subjects.push(...(await sent()));
-        pass(HOUR);
-      }
-      return subjects;
-    };
-    expect(await hours(60)).toEqual([]);
-    mailbox.refuse("");
-    expect(await hours(23)).toHaveLength(1);
+    await alertAboutMissingBackup();
+    const start = Date.now();
+    const subjects: string[] = [];
+    while (subjects.length === 0) {
+      subjects.push(...(await sent()));
+      pass(HOUR);
+      if (Date.now() - start > 40 * HOUR) mailbox.refuse("");
+    }
+    // By now, the alert is about to be older than what is kept.
+    expect(Date.now() - start).toBeGreaterThan(44 * HOUR);
+    pass(6 * HOUR);
+    await alertAboutMissingBackup();
+    expect(await sent()).toEqual([]);
     written.mockRestore();
   });
 });
