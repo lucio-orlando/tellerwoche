@@ -2,7 +2,7 @@
 
 import { type RefObject, useEffect, useState } from "react";
 import { useI18n } from "@/i18n/client";
-import type { ErrorCode, PageMessages } from "@/messages";
+import type { BrowserMessages, ErrorCode } from "@/messages";
 import { UndoNote } from "@/ui/undo-note";
 import type { SendChange } from "./use-weight-change";
 
@@ -46,7 +46,7 @@ export function ChangedNote({ text, button, onUndo, onUndone, onClose }: Changed
 }
 
 /** The usual texts speak of a form to send again, which is not what somebody has in front of them here. */
-function problemText(error: ErrorCode, t: PageMessages): string {
+function problemText(error: ErrorCode, t: BrowserMessages): string {
   if (error === "unconfirmed") return t.weight.undoUnconfirmed;
   return error === "signedOut" ? t.stock.signedOut : t.errors[error];
 }

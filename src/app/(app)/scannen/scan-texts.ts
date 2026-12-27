@@ -1,12 +1,12 @@
 import type { I18n } from "@/i18n/client";
 import { fill, plural } from "@/i18n/format";
-import type { PageMessages } from "@/messages";
+import type { BrowserMessages } from "@/messages";
 import type { PantryDetails } from "@/server/pantry";
 import { amountText, NO_PIECES, stockText } from "../vorrat/pantry-data";
 import { countOf, effectOf, failureOf, openAmong, type ScanEntry, statusOf } from "./scan-store";
 
 /** What the line is about. Names of products come from strangers or from the household, and are only ever text. */
-export function titleOf({ booked, missing, code }: ScanEntry, t: PageMessages): string {
+export function titleOf({ booked, missing, code }: ScanEntry, t: BrowserMessages): string {
   if (booked) return booked.product.name;
   if (code === null) return t.scanner.shopLabel;
   if (!missing) return code;
@@ -39,7 +39,7 @@ export function detailsOf(entry: ScanEntry, stock: PantryDetails | undefined, i1
   };
 }
 
-const takenBackText = ({ wasOnList, isOnList }: ScanEntry, { scan }: PageMessages) => (wasOnList && isOnList ? `${scan.takenBack}, ${scan.reopened}` : scan.takenBack);
+const takenBackText = ({ wasOnList, isOnList }: ScanEntry, { scan }: BrowserMessages) => (wasOnList && isOnList ? `${scan.takenBack}, ${scan.reopened}` : scan.takenBack);
 
 /** Where the list says nothing, the amount at home does, above all if it has not gone up. */
 function effectText(entry: ScanEntry, stock: PantryDetails | undefined, i18n: I18n): string {

@@ -3,7 +3,7 @@ import { Gabarito } from "next/font/google";
 import type { ReactNode } from "react";
 import { APP_NAME } from "@/app-name";
 import { I18nProvider } from "@/i18n/client";
-import { getI18n } from "@/server/i18n";
+import { forBrowser, getI18n } from "@/server/i18n";
 import { getTheme } from "@/server/theme";
 import { GROUND } from "@/theme-colors";
 import "./globals.css";
@@ -41,7 +41,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={i18n.locale} data-theme={theme === "auto" ? undefined : theme} className={gabarito.variable}>
       <body>
-        <I18nProvider {...i18n}>{children}</I18nProvider>
+        <I18nProvider {...forBrowser(i18n)}>{children}</I18nProvider>
       </body>
     </html>
   );

@@ -1,10 +1,10 @@
 "use client";
 
 import { createContext, type ReactNode, useContext } from "react";
-import type { PageMessages } from "@/messages";
+import type { BrowserMessages } from "@/messages";
 import type { Locale } from "./locale";
 
-export type I18n = { locale: Locale; t: PageMessages };
+export type I18n = { locale: Locale; t: BrowserMessages };
 
 const I18nContext = createContext<I18n | null>(null);
 

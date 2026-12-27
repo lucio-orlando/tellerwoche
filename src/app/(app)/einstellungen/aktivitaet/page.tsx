@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { z } from "zod";
-import type { I18n } from "@/i18n/client";
 import { fill, formatDate, plural } from "@/i18n/format";
 import { requireMember } from "@/server/ctx";
-import { getI18n } from "@/server/i18n";
+import { getI18n, type ServerI18n } from "@/server/i18n";
 import { listSecurityEvents, type SecurityEvent } from "@/server/security-events";
 import { buttonClass } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
@@ -52,7 +51,7 @@ function PageLink({ page, label }: { page: number; label: string }) {
   );
 }
 
-function Facts({ event, i18n }: { event: SecurityEvent; i18n: I18n }) {
+function Facts({ event, i18n }: { event: SecurityEvent; i18n: ServerI18n }) {
   const about: Partial<Record<SecurityEvent["type"], string>> = i18n.t.activity.about;
   return (
     <>
@@ -65,7 +64,7 @@ function Facts({ event, i18n }: { event: SecurityEvent; i18n: I18n }) {
 /** Without a name, a link comes from the command for whoever cannot get in: in the app, somebody always creates it. */
 const isFromServer = (type: SecurityEvent["type"]) => type === "reset_link_created" || type === "two_factor_disabled_on_server";
 
-function factsOf({ type, person, actor, at, count, address, otherAddresses }: SecurityEvent, { t, locale }: I18n) {
+function factsOf({ type, person, actor, at, count, address, otherAddresses }: SecurityEvent, { t, locale }: ServerI18n) {
   const date = formatDate(at, locale, { dateStyle: "medium", timeStyle: "short" });
   const from = address && fill(t.activity.from, { address });
   return [
