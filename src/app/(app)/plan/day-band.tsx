@@ -43,7 +43,7 @@ export function DayBand({ day, week, onToggle, isOpen, isRoomy, ref }: DayBandPr
       ref={ref}
       aria-labelledby={id}
       {...dayProps(date, week.today)}
-      className={`@container relative flex shrink-0 flex-col overflow-clip bg-day text-on-day transition-[flex-grow] duration-200 max-wide:scroll-mb-[calc(4rem+env(safe-area-inset-bottom))] wide:max-week:last:pb-safe-0 forced-colors:border-t week:forced-colors:border-l ${isRoomy ? "grow" : ""} ${isToday ? "week:flex-2 min-[72rem]:flex-[2.4] min-[80rem]:flex-[2.8]" : "week:flex-1"}`}
+      className={`@container relative flex shrink-0 flex-col overflow-clip bg-day text-on-day transition-[flex-grow] duration-200 max-wide:scroll-mb-[calc(4rem+env(safe-area-inset-bottom))] forced-colors:border-t week:forced-colors:border-l ${isRoomy ? "grow" : ""} ${isToday ? "week:flex-2 min-[72rem]:flex-[2.4] min-[80rem]:flex-[2.8]" : "week:flex-1"}`}
     >
       <div
         className={`relative flex pr-safe-5 pl-safe-5 week:min-h-0 week:grow-0 week:pt-5.5 week:pb-4.5 ${isOpen ? "min-h-11 items-center pt-1.5" : `grow items-center gap-1 py-1.5 @max-[16rem]:flex-wrap ${isPast ? "min-h-11" : "min-h-14"}`} ${isToday ? "week:px-7" : "week:px-4"}`}

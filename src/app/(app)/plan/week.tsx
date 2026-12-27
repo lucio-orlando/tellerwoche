@@ -34,6 +34,8 @@ function Days({ week }: { week: WeekData }) {
   const canOpen = ({ date, meals }: WeekData["days"][number]) => meals.length > 0 || (date < today && isPlannable(date, today));
   const opened = useShownDay(openDay, today, (date) => days.some((day) => day.date === date && canOpen(day)));
   const isOver = days.at(-1)!.date < today;
+  // On a phone, all seven days are in view in the week that is looked at most. Whoever has yet to plan it finds the button first.
+  const isButtonBelow = days.some(({ date }) => date === today) && days.some(({ meals }) => meals.length > 0);
 
   useLayoutEffect(() => {
     const isFirst = last.current === undefined;
@@ -50,25 +52,32 @@ function Days({ week }: { week: WeekData }) {
   return (
     <div data-week className={`@container flex flex-col week:@container-normal ${EDGE_TO_EDGE}`}>
       <WeekHeader ref={header} week={week} />
-      {canTakeOver && (
-        <div className="pr-safe-5 pb-3 pl-safe-5 wide:pl-safe-7 week:py-3">
-          <TakeOverButton />
+      <div className="flex grow flex-col">
+        {canTakeOver && (
+          <div className={`pt-2 pr-safe-5 pb-3 pl-safe-5 wide:pt-0 wide:pl-safe-7 week:py-3 ${isButtonBelow ? "max-week:hidden" : ""}`}>
+            <TakeOverButton />
+          </div>
+        )}
+        <WeekInvitation week={week} />
+        {/* Isolated, so that no plate lies over the header. The last band goes on below the edge of a phone held sideways. */}
+        <div ref={bands} className="isolate flex grow flex-col wide:max-week:last:*:last:pb-safe-0 week:flex-row">
+          {days.map((day) => (
+            <DayBand
+              key={day.date}
+              ref={day.date === opened ? openBand : undefined}
+              day={day}
+              week={week}
+              onToggle={canOpen(day) ? () => open(day.date === opened ? null : day.date) : undefined}
+              isOpen={day.date === opened}
+              isRoomy={opened ? day.date === opened : isOver || day.date >= today}
+            />
+          ))}
         </div>
-      )}
-      <WeekInvitation week={week} />
-      {/* Isolated, so that no plate lies over the header. */}
-      <div ref={bands} className="isolate flex grow flex-col week:flex-row">
-        {days.map((day) => (
-          <DayBand
-            key={day.date}
-            ref={day.date === opened ? openBand : undefined}
-            day={day}
-            week={week}
-            onToggle={canOpen(day) ? () => open(day.date === opened ? null : day.date) : undefined}
-            isOpen={day.date === opened}
-            isRoomy={opened ? day.date === opened : isOver || day.date >= today}
-          />
-        ))}
+        {canTakeOver && isButtonBelow && (
+          <div className="py-3 pr-safe-5 pl-safe-5 wide:pb-safe-3 wide:pl-safe-7 week:hidden">
+            <TakeOverButton />
+          </div>
+        )}
       </div>
     </div>
   );

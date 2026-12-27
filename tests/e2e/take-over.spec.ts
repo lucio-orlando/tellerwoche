@@ -71,6 +71,31 @@ test("an empty week becomes a full one in two taps, and is empty again after und
   expect(await countPlanned()).toBe(0);
 });
 
+test("on a phone, a current week with meals has the button below its days, and every other week above them", async ({ page }) => {
+  await planWeek(kitchen, recipes, addDays(thisMonday, -7));
+  const isAbove = async () => {
+    const first = page.locator("[data-week] section").first();
+    const last = page.locator("[data-week] section").last();
+    await expect(opener(page)).toHaveCount(1);
+    const [button, top, end] = [(await opener(page).boundingBox())!, (await first.boundingBox())!, (await last.boundingBox())!];
+    expect(button.y + button.height <= top.y || button.y >= end.y + end.height).toBe(true);
+    return button.y < top.y;
+  };
+  await page.reload();
+  expect(await isAbove()).toBe(true);
+  await note(addDays(thisMonday, 6), "Fondue bei Oma");
+  await page.reload();
+  await expect(day(page, "Sonntag")).toContainText("Fondue bei Oma");
+  expect(await isAbove()).toBe(false);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect(await isAbove()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await note(monday, "Raclette");
+  await page.goto(weekUrl);
+  await expect(day(page, "Montag")).toContainText("Raclette");
+  expect(await isAbove()).toBe(true);
+});
+
 test("what would stand beside something else is only taken if somebody ticks it", async ({ page }) => {
   await planWeek(kitchen, recipes, thisMonday);
   await note(monday, "Fondue bei Oma");
