@@ -41,6 +41,12 @@ const jump = async (page: Page, name: string | RegExp) => {
   await sheet(page).getByRole("button", { name }).click();
   await expect(sheet(page)).toHaveCount(0);
 };
+/** Turns the page right after it was opened. It shows its step a moment before it listens to keys and fingers. */
+const turnFirst = (page: Page, turn: () => Promise<void>, from: string, to: string) =>
+  expect(async () => {
+    if (await page.getByRole("heading", { level: 2, name: from }).count()) await turn();
+    await expect(page.getByRole("heading", { level: 2, name: to })).toBeAttached({ timeout: 1000 });
+  }).toPass();
 const plate = (page: Page, name: string) => page.getByRole("main").getByRole("listitem").filter({ hasText: name });
 const cooked = (page: Page) => page.getByRole("navigation").getByRole("button", { name: t.week.cooked, exact: true });
 const statusOf = async (id: string) => (await db`select status from planned_meal where id = ${id}`)[0]!.status;
@@ -523,7 +529,10 @@ test("the back button closes what is open, and then leaves at once", async ({ pa
 
 test("the arrow keys turn the page, but not in a field or below a sheet", async ({ page }) => {
   await page.goto(`/plan/${meal}/kochen`);
+  await turnFirst(page, () => page.keyboard.press("ArrowRight"), t.recipe.ingredients, step(1));
+  await page.keyboard.press("ArrowLeft");
   await isAt(page, t.recipe.ingredients);
+  // Nothing comes before the first page.
   await page.keyboard.press("ArrowLeft");
   await isAt(page, t.recipe.ingredients);
   await page.getByRole("checkbox").first().focus();
@@ -558,7 +567,6 @@ test("the arrow keys turn the page, but not in a field or below a sheet", async 
 
 test("a swipe turns the page, and scrolling does not", async ({ page }) => {
   await page.goto(`/plan/${meal}/kochen?schritt=2`);
-  await isAt(page, step(2));
   const touch = await page.context().newCDPSession(page);
   const swipe = async (from: [number, number], to: [number, number]) => {
     const at = ([x, y]: [number, number]) => [{ x, y }];
@@ -566,8 +574,7 @@ test("a swipe turns the page, and scrolling does not", async ({ page }) => {
     await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(to) });
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   };
-  await swipe([300, 300], [100, 310]);
-  await isAt(page, step(3));
+  await turnFirst(page, () => swipe([300, 300], [100, 310]), step(2), step(3));
   await swipe([100, 300], [300, 310]);
   await isAt(page, step(2));
   await swipe([300, 500], [220, 300]);
