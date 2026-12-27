@@ -75,13 +75,10 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
   };
 
   return (
-    <div className="@container max-w-2xl">
-      <PageHeader title={texts.title} back={{ href: "/einkauf", label: t.shopping.title }} />
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
-        <section aria-labelledby="until" className="grid gap-3">
-          <h2 id="until" className="text-lg">
-            {texts.until}
-          </h2>
+    <div className="@container wide:max-w-2xl">
+      <PageHeader title={texts.title} text={texts.until} back={{ href: "/einkauf", label: t.shopping.title }} />
+      <div className="-mt-2 grid grid-cols-[minmax(0,1fr)] gap-8">
+        <section aria-label={texts.until} className="grid gap-3">
           <DayField date={chosen} today={today} isPossible={(day) => isPossibleEnd(day, today)} planned={mealDays} isRange onChange={choose} />
           <p aria-live="polite">
             <strong className="block font-semibold">{fill(texts.chosen, { day: dayText(chosen, i18n) })}</strong>
@@ -94,7 +91,7 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
             <h2 id="questions" className="text-lg">
               {texts.questions}
             </h2>
-            <p className="mb-3 text-muted">{texts.questionsText}</p>
+            <p className="mb-2 text-muted">{texts.questionsText}</p>
             <List>
               {shown.map((question) => (
                 <Question key={question.foodId} question={question} given={answers[question.foodId]} onAnswer={(given) => answer(question.foodId, given)} />
@@ -103,13 +100,16 @@ export function NewList({ endDate, today, mealDays, questions, replaces, hasOpen
           </section>
         )}
       </div>
-      <ActionBar>
-        {state.error && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}
-        <PendingButton pending={isBusy} onClick={create}>
-          {isBusy ? texts.pending : texts.submit}
-        </PendingButton>
-        <LateNote isLate={isListLate || areAnswersLate} about="press" />
-      </ActionBar>
+      {/* The questions can be many, so the button stays in sight on wide screens as well. */}
+      <div className="contents wide:sticky wide:bottom-[var(--notes,0px)] wide:block wide:bg-ground">
+        <ActionBar>
+          {state.error && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}
+          <PendingButton pending={isBusy} onClick={create}>
+            {isBusy ? texts.pending : texts.submit}
+          </PendingButton>
+          <LateNote isLate={isListLate || areAnswersLate} about="press" />
+        </ActionBar>
+      </div>
     </div>
   );
 }

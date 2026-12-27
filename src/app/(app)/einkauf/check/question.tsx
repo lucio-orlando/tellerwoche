@@ -1,11 +1,11 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { readGrams } from "@/forms/typed-number";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
 import type { Answer, Question as QuestionData } from "@/server/quick-check";
-import { choicePillClass } from "@/ui/pill";
+import { Segments } from "@/ui/segments";
 import { TextField } from "@/ui/text-field";
 import { amountText, occasionsText } from "../texts";
 import type { Given } from "./use-answers";
@@ -18,7 +18,6 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
   const { t } = i18n;
   const texts = t.newList;
   const { name, tracking, needed, enough, portions, known, meals } = question;
-  const id = useId();
   const isSimple = tracking === "simple";
   const last = known && known.state === null ? Math.round(known.grams) : null;
   const [isAsking, setIsAsking] = useState(false);
@@ -44,7 +43,11 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
     else if (last !== null || typed !== "") sendAmount();
   };
   const pressed = isAsking ? "some" : given?.kind;
-  const answers = { enough: texts.enough, some: isSimple ? texts.little : texts.some, none: texts.none };
+  const answers = [
+    { value: "enough", label: texts.enough },
+    { value: "some", label: isSimple ? texts.little : texts.some },
+    { value: "none", label: texts.none },
+  ] satisfies { value: Answer["kind"]; label: string }[];
   const facts = [
     needed ? fill(texts.needed, { amount: amountText(needed, portions, i18n) }) : null,
     meals.length === 0 ? texts.regular : null,
@@ -54,30 +57,18 @@ export function Question({ question, given, onAnswer }: QuestionProps) {
   if (facts.length === 0) facts.push(occasionsText(meals, i18n));
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)] gap-2 px-4 py-3 wide:px-5">
-      <div>
-        <h3 id={id} lang="de" className="text-row font-semibold">
+    <li className="grid grid-cols-[minmax(0,1fr)] gap-2 px-4 pt-3 pb-4 wide:px-5">
+      <div className="flex flex-wrap items-baseline gap-x-2.5">
+        <h3 lang="de" className="text-row font-semibold">
           {name}
         </h3>
-        <p className="flex flex-wrap gap-x-4 text-sm text-muted">
-          {facts.map((fact) => (
-            <span key={fact}>{fact} </span>
-          ))}
-        </p>
-      </div>
-      <div role="group" aria-labelledby={id} className="grid grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] gap-2">
-        {(["enough", "some", "none"] as const).map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            aria-pressed={pressed === kind}
-            onClick={() => press(kind)}
-            className={`${choicePillClass} min-h-12 px-2`}
-          >
-            {answers[kind]}
-          </button>
+        {facts.map((fact) => (
+          <p key={fact} className="text-sm text-muted">
+            {fact}
+          </p>
         ))}
       </div>
+      <Segments label={name} options={answers} value={pressed ?? null} onChange={press} />
       {isAsking && (
         <TextField
           label={texts.howMuch}
