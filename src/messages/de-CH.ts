@@ -1220,7 +1220,7 @@ export const deCH = {
     recalculatedFood: "Beim Speichern wird neu gerechnet, und zwar mit den Nährwerten, wie sie jetzt sind.",
     plannedAgain: "Am neuen Tag ist die Mahlzeit wieder nur geplant.",
     givesBack: "Was abgezogen wurde, kommt zurück in den Vorrat.",
-    countsAgain: "Wenn du speicherst, zählt diese Mahlzeit wieder.",
+    countsAgain: "Wenn du etwas änderst und speicherst, zählt sie wieder.",
   },
   /** Answers of the server to a form. The keys are the codes it sends. */
   success: {

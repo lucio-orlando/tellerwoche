@@ -227,7 +227,6 @@ export function EditStep({
               </div>
             </div>
           )}
-          {meal && <Settled meal={meal} isPast={isPastMeal} staysCooked={staysCooked} />}
           {isWhenOpen && (
             <div ref={whenFields} className="grid scroll-mt-4 animate-calm gap-3">
               {meal && <div className="-mb-2">{whenButton}</div>}
@@ -241,6 +240,8 @@ export function EditStep({
               <SlotField when={when} onChange={unlessBusy(onWhen)} />
             </div>
           )}
+          {/* Below the days, as another day can make it longer. */}
+          {meal && <Settled meal={meal} plan={plan} isPast={isPastMeal} isPlannedAgain={isPlannedAgain} />}
           {isWithoutServings && (
             <div>
               <Warning>{t.plan.servingsGone}</Warning>
@@ -277,10 +278,6 @@ export function EditStep({
       <SheetFooter isEmpty={!canSave && !canPlanRest}>
         {state.error && !state.stored && !isBusy && <FormMessage tone="error">{t.errors[state.error]}</FormMessage>}
         {state.error === "signedOut" && !isBusy && <LoginBeside />}
-        {/* Here, where it is in view while somebody changes something further up. */}
-        <p aria-live="polite" className="text-sm empty:absolute">
-          {canSave && !(state.error && state.stored !== undefined) && effectOf({ meal, plan, isOtherPlan, isPlannedAgain }, i18n)}
-        </p>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3">
           {canPlanRest && (
             <Button variant="secondary" onClick={() => !isBusy && onPlanRest(meal)}>
@@ -298,21 +295,28 @@ export function EditStep({
   );
 }
 
-/** What has become of the meal, and what that means. In the past, the buttons above say the first part. */
-function Settled({ meal, isPast, staysCooked }: { meal: Meal; isPast: boolean; staysCooked: boolean }) {
+type SettledProps = { meal: Meal; plan: Plan; isPast: boolean; isPlannedAgain: boolean };
+
+/**
+ * What has become of the meal, what that means, and what saving does about it: from the start, so that nothing grows
+ * with the first change. In the past, the buttons above say the first part.
+ */
+function Settled({ meal, plan, isPast, isPlannedAgain }: SettledProps) {
   const i18n = useI18n();
   const { settled } = i18n.t.plan;
   const isSkipped = meal.status === "skipped";
   const status = !isPast && meal.status !== "planned" && statusText(meal.status, meal, i18n);
-  const text = isSkipped ? settled.skipped : staysCooked && meal.usedStock && settled.cooked;
-  if (!status && !text) return null;
+  const meaning = isSkipped ? settled.skipped : meal.usedStock && !isPlannedAgain && settled.cooked;
+  const text = [meaning, effectOf({ meal, plan, isPlannedAgain }, i18n)].filter(Boolean).join(" ");
   const Icon = isSkipped ? Ban : Check;
   return (
-    <p className="flex gap-2">
+    <p role="status" className="flex gap-2 empty:absolute">
       {status && <Icon className="mt-0.5 size-5 shrink-0" strokeWidth={2.5} aria-hidden="true" />}
-      <span className="min-w-0 text-muted">
-        {status && <b className="font-semibold text-ink">{status}.</b>} {text}
-      </span>
+      {(status || text) && (
+        <span className="min-w-0 text-muted">
+          {status && <b className="font-semibold text-ink">{status}.</b>} {text}
+        </span>
+      )}
     </p>
   );
 }
@@ -328,16 +332,12 @@ function Warning({ children }: { children: ReactNode }) {
 }
 
 /** What saving does besides what can be seen. */
-function effectOf(
-  { meal, plan, isOtherPlan, isPlannedAgain }: { meal: Meal | null; plan: Plan; isOtherPlan: boolean; isPlannedAgain: boolean },
-  { t }: I18n,
-): string {
+function effectOf({ meal, plan, isPlannedAgain }: Pick<SettledProps, "meal" | "plan" | "isPlannedAgain">, { t }: I18n): string {
   const { correction } = t;
-  if (!meal || meal.status === "planned") return "";
+  if (meal.status === "planned") return "";
   if (meal.status === "skipped") return correction.countsAgain;
   const givesBack = meal.usedStock && correction.givesBack;
   if (isPlannedAgain) return [correction.plannedAgain, givesBack].filter(Boolean).join(" ");
-  if (!isOtherPlan) return "";
   if (meal.type === "leftover" && meal.source.isPotKnown) return "";
   // Nobody knows what is behind a note.
   if (plan.type === "note") return givesBack || "";

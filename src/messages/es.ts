@@ -1163,7 +1163,7 @@ export const es: Messages = {
     recalculatedFood: "Al guardar se vuelve a calcular todo, con los valores nutricionales tal como están ahora.",
     plannedAgain: "En el nuevo día, la comida vuelve a estar solo planificada.",
     givesBack: "Lo que se descontó vuelve a la despensa.",
-    countsAgain: "Si guardas, esta comida vuelve a contar.",
+    countsAgain: "Si cambias algo y guardas, vuelve a contar.",
   },
   success: {
     saved: "Guardado.",

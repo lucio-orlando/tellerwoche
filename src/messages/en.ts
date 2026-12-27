@@ -1153,7 +1153,7 @@ export const en: Messages = {
     recalculatedFood: "Saving works everything out again, with the nutrition values as they are now.",
     plannedAgain: "On the new day, the meal is only planned again.",
     givesBack: "What was taken off goes back into your stock.",
-    countsAgain: "If you save, this meal counts again.",
+    countsAgain: "If you change something and save, it counts again.",
   },
   success: {
     saved: "Saved.",

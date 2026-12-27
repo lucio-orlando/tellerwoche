@@ -235,10 +235,13 @@ test("everything that was in the sheet of a meal can be reached, and one button 
   await expect(save).toHaveCount(0);
 });
 
-for (const size of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
-  test(`the button that saves does not come up under a finger at ${size.width} pixels`, async ({ page }) => {
+for (const { status, ...size } of [
+  { width: 390, height: 844, status: "planned" }, { width: 1280, height: 800, status: "planned" }, { width: 390, height: 844, status: "skipped" },
+] as const) {
+  test(`the button that saves a ${status} meal does not come up under a finger at ${size.width} pixels`, async ({ page }) => {
     await page.setViewportSize(size);
-    await cook();
+    const id = await cook();
+    if (status === "skipped") await setMealStatus(kitchen.ctx, id, status, { version: 1, removeLeftovers: false });
     await page.goto(weekUrl);
     await openDay(page, tuesday);
     await dish(page).click();
@@ -669,10 +672,11 @@ test("marking a meal keeps what was changed and not saved yet", async ({ page })
   await openDay(page, tuesday);
   await dish(page).click();
   await press(sheet(page), t.plan.moreGuests);
+  const state = sheet(page).getByRole("status").filter({ hasText: `${t.week.cooked}.` });
+  await expect(state).toHaveCount(0);
   await choose(page, t.plan.mark.cooked);
-  await expect(sheet(page).getByText(t.plan.settled.cooked)).toBeVisible();
+  await expect(state).toHaveText(`${t.week.cooked}. ${t.plan.settled.cooked} ${t.correction.recalculated}`);
   await expect(group(page, t.plan.guests)).toContainText("1");
-  await expect(sheet(page).getByText(t.correction.recalculated)).toBeVisible();
   // From here on, the amount is a fact, and one guest less does not change it.
   await press(sheet(page), t.plan.fewerGuests);
   await expect(group(page, t.plan.cook)).toContainText("3");
@@ -684,7 +688,7 @@ test("marking a meal keeps what was changed and not saved yet", async ({ page })
 });
 
 for (const size of [{ width: 360, height: 640 }, { width: 1280, height: 800 }]) {
-  test(`who ate changes nothing about what was cooked, and what saving does is in view at ${size.width} pixels`, async ({ page }) => {
+  test(`who ate changes nothing about what was cooked, and what saving does is said from the start at ${size.width} pixels`, async ({ page }) => {
     await page.setViewportSize(size);
     const id = await cook({ servingsToCook: 3 });
     await setMealStatus(kitchen.ctx, id, "cooked", { version: 1, removeLeftovers: false });
@@ -699,19 +703,15 @@ for (const size of [{ width: 360, height: 640 }, { width: 1280, height: 800 }]) 
       return Number(/([\d’]+) kcal/.exec(text!)![1]!.replace("’", ""));
     };
     const eaten = await kcalOfAnna();
-    const effect = sheet(page).getByText(t.correction.recalculated);
-    await expect(effect).toHaveCount(0);
+    await expect(sheet(page).getByText(t.correction.recalculated)).toBeInViewport({ ratio: 1 });
     await sheet(page).getByRole("checkbox", { name: "Beat" }).uncheck();
     await expect(group(page, t.plan.cook)).toContainText("3");
     await expect(sheet(page).getByText(fill(t.plan.remains.other, { amount: "2" }))).toBeVisible();
-    await expect(effect).toBeInViewport({ ratio: 1 });
     expect(await kcalOfAnna()).toBeGreaterThan(1.9 * eaten);
     await sheet(page).getByRole("checkbox", { name: "Beat" }).check();
-    await expect(effect).toHaveCount(0);
     expect(await kcalOfAnna()).toBe(eaten);
     await sheet(page).getByRole("button", { name: t.plan.cookMore }).scrollIntoViewIfNeeded();
     await press(sheet(page), t.plan.cookMore);
-    await expect(effect).toBeInViewport({ ratio: 1 });
     await expect(sheet(page).getByRole("button", { name: t.actions.save })).toBeInViewport({ ratio: 1 });
     await press(sheet(page), t.plan.cookLess);
     await db`update recipe_ingredient set quantity_min = quantity_min / 2, quantity_max = quantity_max / 2 where recipe_id = ${recipes.magronen}`;
@@ -743,11 +743,11 @@ test("a skipped leftover can be planned again, and by whoever is first", async (
   // Now it is gone.
   await openDay(page, wednesday);
   await dish(page, "Mittwoch").click();
+  // Changing something in it plans it again as well, and says so before.
+  await expect(sheet(page).getByText(`${t.plan.settled.skipped} ${t.correction.countsAgain}`)).toBeVisible();
   await choose(page, t.plan.mark.eaten);
   await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.notEnoughLeft);
-  // Changing something in it plans it again as well, and says so before.
   await press(sheet(page), fill(t.plan.less, { name: "Anna" }));
-  await expect(sheet(page).getByText(t.correction.countsAgain)).toBeVisible();
   await press(sheet(page), t.actions.save);
   await expect(sheet(page).getByRole("alert")).toHaveText(t.errors.notEnoughLeft);
   expect(await db`select status from planned_meal where id = ${rest}`).toEqual([{ status: "skipped" }]);
