@@ -28,8 +28,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 const main = (page: Page) => page.getByRole("main");
-const tabs = (page: Page) => page.getByRole("navigation", { name: t.ranking.label });
-const tab = (page: Page, category: Category | null) => tabs(page).getByRole("link", { name: category ? t.ranking.by[category] : t.ranking.all, exact: true });
+const tabs = (page: Page) => page.getByRole("navigation", { name: t.categories.label });
+const tab = (page: Page, category: Category | null) => tabs(page).getByRole("link", { name: category ? t.categories.by[category] : t.categories.all, exact: true });
 /** The ranked recipes, without those that have no place. */
 const rows = (page: Page) => main(page).locator("ol").getByRole("listitem");
 const withoutPlace = (page: Page) => main(page).getByRole("region", { name: t.ranking.leftOut }).getByRole("listitem");
@@ -43,7 +43,7 @@ test("each category has its own order, with the place and the value of every rec
     await tab(page, category).click();
     await expect(page).toHaveURL(addressOf({ search: "", isAtHome: false, category }));
     await expect(tab(page, category)).toHaveAttribute("aria-current", "true");
-    await expect(page).toHaveTitle(`${t.recipes.title}: ${t.ranking.by[category]} – Tellerwoche`);
+    await expect(page).toHaveTitle(`${t.recipes.title}: ${t.categories.by[category]} – Tellerwoche`);
     const { places } = await rankRecipes(kitchen.ctx, category);
     expect(places).toHaveLength(8);
     await expect(rows(page)).toHaveCount(8);

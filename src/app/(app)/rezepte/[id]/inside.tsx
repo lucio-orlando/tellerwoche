@@ -1,8 +1,8 @@
 import { Check, ChevronRight, CircleDashed } from "lucide-react";
 import Link from "next/link";
 import { type Category, isKnown, isStrength, limitOf } from "@/domain/strengths";
-import type { I18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
+import type { ServerI18n } from "@/server/i18n";
 import type { Place } from "@/server/ranking";
 import type { RecipeView } from "@/server/recipes";
 import { ListHeading } from "@/ui/list-heading";
@@ -14,7 +14,7 @@ const SHOWN = ["protein", "fibre", "saturatedFat", "produce"] as const;
 
 // On a phone, the values stand right below the dish and the strengths after the steps. From `week` on, there is room for both
 // below the ingredients and the steps, under one title. So each of them has it, but only one shows it.
-type ValuesProps = { recipe: RecipeView; i18n: I18n };
+type ValuesProps = { recipe: RecipeView; i18n: ServerI18n };
 
 /** What a serving brings. */
 export function Values({ recipe, i18n }: ValuesProps) {
@@ -35,7 +35,7 @@ export function Values({ recipe, i18n }: ValuesProps) {
   );
 }
 
-type StrengthsProps = { recipe: RecipeView; places: Record<Category, Place | null>; i18n: I18n };
+type StrengthsProps = { recipe: RecipeView; places: Record<Category, Place | null>; i18n: ServerI18n };
 
 /** What a serving has much of, and the place of the recipe among all others. */
 export function Strengths({ recipe, places, i18n }: StrengthsProps) {
@@ -54,7 +54,7 @@ export function Strengths({ recipe, places, i18n }: StrengthsProps) {
   );
 }
 
-type FactProps = { category: (typeof SHOWN)[number]; recipe: RecipeView; place: Place | null; i18n: I18n };
+type FactProps = { category: (typeof SHOWN)[number]; recipe: RecipeView; place: Place | null; i18n: ServerI18n };
 
 /** Only what is a strength gets a mark and is called so. Everything else is just a value. It stands below with large letters on a small phone. */
 function Fact({ category, recipe: { measures }, place, i18n }: FactProps) {

@@ -2,8 +2,8 @@ import { CircleDashed } from "lucide-react";
 import Link from "next/link";
 import type { AtHome } from "@/domain/at-home";
 import { type Category, isStrength, limitOf, type Ranked } from "@/domain/strengths";
-import type { I18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
+import type { ServerI18n } from "@/server/i18n";
 import type { RecipeView } from "@/server/recipes";
 import { DishPlate } from "@/ui/dish-plate";
 import { ListHeading } from "@/ui/list-heading";
@@ -20,7 +20,7 @@ type RecipeRankingProps = {
   /** What is there and what is missing, if somebody has asked for that. */
   atHome: Map<string, AtHome> | null;
   plan: Plan;
-  i18n: I18n;
+  i18n: ServerI18n;
 };
 
 /**
@@ -114,7 +114,7 @@ function Row({ category, entry: { item, value, place }, full, mark, atHome, plan
 }
 
 /** Which recipes have no place, and what each of them lacks. */
-export function WithoutPlace({ category, recipes, i18n }: { category: Category; recipes: RecipeView[]; i18n: I18n }) {
+export function WithoutPlace({ category, recipes, i18n }: { category: Category; recipes: RecipeView[]; i18n: ServerI18n }) {
   const { t } = i18n;
   const heading = "without-place";
   return (

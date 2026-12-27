@@ -25,7 +25,7 @@ type Props = { searchParams: Promise<unknown> };
 export async function generateMetadata({ searchParams }: Props) {
   const { t } = await getI18n();
   const { nach: category } = query.parse(await searchParams);
-  return { title: category ? `${t.recipes.title}: ${t.ranking.by[category]}` : t.recipes.title };
+  return { title: category ? `${t.recipes.title}: ${t.categories.by[category]}` : t.recipes.title };
 }
 
 const query = z.object({

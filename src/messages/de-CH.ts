@@ -1164,11 +1164,14 @@ export const deCH = {
     nothingAtHomeFound: "Zu «{search}» gibt es kein Rezept mit dem, was da ist.",
     toStock: "Zum Vorrat",
   },
-  /** Recipes in the order of what is in them. No grades and nothing about health: it says what is in a dish, and from where on that is much. */
-  ranking: {
+  /** By what the recipes can be ordered. What the order says stands in `ranking`. */
+  categories: {
     label: "Rezepte ordnen",
     all: "Alle",
     by: { protein: "Protein", fibre: "Ballaststoffe", produce: "Gemüse", saturatedFat: "Wenig gesättigte Fette", kcal: "Wenig Kalorien" },
+  },
+  /** Recipes in the order of what is in them. No grades and nothing about health: it says what is in a dish, and from where on that is much. Only the server needs these. */
+  ranking: {
     /** At the mark that the bars have to reach, or must not go beyond. */
     limits: { protein: "Proteinreich ab {limit}", fibre: "Viele Ballaststoffe ab {limit}", produce: "Viel ab {limit}", saturatedFat: "Wenig bis {limit}" },
     /** Below the list, about the value of each recipe. */
@@ -1491,6 +1494,6 @@ export const deCH = {
 
 export type Messages = typeof deCH;
 /** Every page brings all of these along, so what only the server needs stays there. */
-export type BrowserMessages = Omit<Messages, "mail" | "activity" | "events">;
+export type BrowserMessages = Omit<Messages, "mail" | "activity" | "events" | "ranking">;
 export type SuccessCode = keyof Messages["success"];
 export type ErrorCode = keyof Messages["errors"];

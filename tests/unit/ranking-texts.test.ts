@@ -2,11 +2,11 @@ import { describe, expect, test } from "vitest";
 import { addressOf, categoryOf } from "@/app/(app)/rezepte/address";
 import { amountText, detailText, gapText, limitText } from "@/app/(app)/rezepte/ranking-texts";
 import { CATEGORIES, type Measures } from "@/domain/strengths";
-import type { I18n } from "@/i18n/client";
+import type { ServerI18n } from "@/server/i18n";
 import { messages } from "@/messages";
 
-const de: I18n = { locale: "de-CH", t: messages["de-CH"] };
-const en: I18n = { locale: "en", t: messages.en };
+const de: ServerI18n = { locale: "de-CH", t: messages["de-CH"] };
+const en: ServerI18n = { locale: "en", t: messages.en };
 const MEASURES: Measures = {
   protein: { value: 37, grams: 47.6 },
   fibre: { value: 3.1, grams: 15.9 },

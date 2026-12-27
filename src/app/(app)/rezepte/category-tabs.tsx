@@ -20,7 +20,7 @@ export function CategoryTabs() {
   return (
     <nav
       ref={row}
-      aria-label={t.ranking.label}
+      aria-label={t.categories.label}
       className="relative -mx-edge mt-2 flex gap-x-5.5 overflow-x-auto pr-(--edge-right) pl-(--edge-left) [scrollbar-width:none] wide:mt-4 wide:gap-x-8"
     >
       {[null, ...CATEGORIES].map((category) => (
@@ -34,7 +34,7 @@ export function CategoryTabs() {
           aria-current={category === shown.category || undefined}
           className="flex min-h-11 shrink-0 items-end border-b-4 border-transparent pt-2 pb-1.5 font-semibold whitespace-nowrap text-muted -outline-offset-2 hover:text-ink aria-[current]:border-ink aria-[current]:text-ink wide:text-row forced-colors:not-aria-[current]:border-[Canvas]"
         >
-          {category ? t.ranking.by[category] : t.ranking.all}
+          {category ? t.categories.by[category] : t.categories.all}
         </Link>
       ))}
     </nav>

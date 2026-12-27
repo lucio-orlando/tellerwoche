@@ -1091,10 +1091,12 @@ export const en: Messages = {
     nothingAtHomeFound: "For “{search}”, there is no recipe with what’s at home.",
     toStock: "Go to stock",
   },
-  ranking: {
+  categories: {
     label: "Sort recipes",
     all: "All",
     by: { protein: "Protein", fibre: "Fibre", produce: "Vegetables", saturatedFat: "Low saturated fat", kcal: "Low calories" },
+  },
+  ranking: {
     limits: { protein: "High protein from {limit}", fibre: "High fibre from {limit}", produce: "A lot from {limit}", saturatedFat: "Low up to {limit}" },
     meaning: {
       protein: "How much of the energy comes from protein.",

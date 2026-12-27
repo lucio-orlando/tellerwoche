@@ -21,7 +21,7 @@ export const getI18n = cache(async (): Promise<ServerI18n> => {
 });
 
 /** What `useI18n` gets. */
-export function forBrowser({ locale, t: { mail: _mail, activity: _activity, events: _events, ...t } }: ServerI18n): I18n {
+export function forBrowser({ locale, t: { mail: _mail, activity: _activity, events: _events, ranking: _ranking, ...t } }: ServerI18n): I18n {
   return { locale, t };
 }
 

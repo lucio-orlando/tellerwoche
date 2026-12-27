@@ -1101,10 +1101,12 @@ export const es: Messages = {
     nothingAtHomeFound: "Para «{search}» no hay ninguna receta con lo que hay en casa.",
     toStock: "Ir a la despensa",
   },
-  ranking: {
+  categories: {
     label: "Ordenar recetas",
     all: "Todas",
     by: { protein: "Proteínas", fibre: "Fibra", produce: "Verduras", saturatedFat: "Pocas grasas saturadas", kcal: "Pocas calorías" },
+  },
+  ranking: {
     limits: { protein: "Rico en proteínas desde {limit}", fibre: "Rico en fibra desde {limit}", produce: "Mucho desde {limit}", saturatedFat: "Poco hasta {limit}" },
     meaning: {
       protein: "Qué parte de la energía viene de las proteínas.",
