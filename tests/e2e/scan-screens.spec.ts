@@ -182,7 +182,7 @@ test("the products and the ways to the scanner look right", async ({ browser }) 
 const brokenWords = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("main li h3")].flatMap((heading) => {
-      const text = heading.firstChild!;
+      const text = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT).nextNode()!;
       return [...text.textContent!.matchAll(/\p{L}+/gu)].flatMap(({ 0: word, index }) => {
         const range = document.createRange();
         range.setStart(text, index);
