@@ -194,3 +194,24 @@ test("the course of the weight has no colour of a day", async ({ browser }) => {
   expect(colours.used).toEqual(colours.wanted);
   await page.context().close();
 });
+
+test("on a phone, nothing that has the focus lies behind the button that saves", async ({ browser }) => {
+  const page = await arrive(browser, { width: 360, height: 560 });
+  for (const path of ["/ziele", "/profil", `/personen/${kitchen.mia}`]) {
+    await page.goto(`/einstellungen${path}`);
+    const save = page.getByRole("button", { name: t.actions.save });
+    await page.evaluate(() => document.getElementById("content")!.focus());
+    for (let presses = 0; ; presses++) {
+      await page.keyboard.press("Tab");
+      if (await save.evaluate((button) => button === document.activeElement)) break;
+      expect(presses, "The focus never comes to the button").toBeLessThan(20);
+      const focused = await page.evaluate(() => {
+        const { bottom, height } = document.activeElement!.getBoundingClientRect();
+        return { what: document.activeElement!.outerHTML.slice(0, 90), bottom, height };
+      });
+      const bar = (await save.boundingBox())!;
+      expect(focused.bottom, `${path}: ${focused.what}`).toBeLessThanOrEqual(bar.y);
+    }
+  }
+  await page.context().close();
+});
