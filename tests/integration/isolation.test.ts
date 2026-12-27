@@ -531,7 +531,7 @@ const CHANGES: Call[] = [
   call(
     translating.startCatchUp, "",
     async (f) => {
-      await f(own.anna, fakeAi());
+      await f(own.anna, ["en", "es"], fakeAi());
       await vi.waitFor(() => expect(translating.getCatchUp(own.anna)?.isRunning).toBe(false), { timeout: 10_000 });
     },
     nothing,
@@ -647,7 +647,7 @@ const FOR_ADMINISTRATORS: Call[] = [
   call(getAiUsage, "", (f) => f(own.beat), ForbiddenError),
   call(translations.setRecipeLanguage, "", (f) => f(own.beat, { language: "de-CH", isOn: true }), ForbiddenError),
   call(translations.getMissingTranslations, "", (f) => f(own.beat), ForbiddenError),
-  call(translating.startCatchUp, "", (f) => f(own.beat, fakeAi()), ForbiddenError),
+  call(translating.startCatchUp, "", (f) => f(own.beat, ["es"], fakeAi()), ForbiddenError),
   call(translating.getCatchUp, "", async (f) => f(own.beat), ForbiddenError),
 ];
 

@@ -47,7 +47,7 @@ export function Translations({ languages, missing, catchUp, leftMicroUsd, until,
       {isMissing && problem && <FormMessage tone="error">{problem}</FormMessage>}
       {text && <Told text={text} isRunning={isRunning} />}
       {isRunning && <Progress done={catchUp!.done} total={catchUp!.total} />}
-      {isMissing && <ActionButton action={catchUpAction} label={plural(t.ai.translate.start, count, locale)} />}
+      {isMissing && <ActionButton action={catchUpAction} fields={{ languages: languages.join(" ") }} label={plural(t.ai.translate.start, count, locale)} />}
     </Section>
   );
 }

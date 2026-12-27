@@ -17,11 +17,12 @@ export async function setLanguageAction(_previous: FormState, form: FormData): P
   });
 }
 
-export async function catchUpAction(): Promise<FormState> {
+/** `languages` are those whose cost the page has shown. */
+export async function catchUpAction(_previous: FormState, form: FormData): Promise<FormState> {
   const ctx = await requireMember();
   return answer(async () => {
     try {
-      await startCatchUp(ctx);
+      await startCatchUp(ctx, text(form, "languages").split(" ") as Locale[]);
     } catch (error) {
       // The page itself says that AI is off.
       if (!(error instanceof AiOffError)) throw error;

@@ -41,10 +41,14 @@ export async function setRecipeLanguage(ctx: MemberCtx, input: { language: Local
     .where(eq(household.id, ctx.householdId));
 }
 
+/** Those of the household, but only `within` these, if somebody has agreed to the cost of just them. */
+const languagesWithin = async (ctx: MemberCtx, within: readonly Locale[]) =>
+  (await getRecipeLanguages(ctx)).filter((language) => within.includes(language));
+
 /** Of all recipes on offer, the newest first. */
-export async function getMissingTranslations(ctx: MemberCtx): Promise<MissingTranslations> {
+export async function getMissingTranslations(ctx: MemberCtx, within: readonly Locale[] = LOCALES): Promise<MissingTranslations> {
   assertAdmin(ctx);
-  const languages = await getRecipeLanguages(ctx);
+  const languages = await languagesWithin(ctx, within);
   if (languages.length === 0) return { recipeIds: [], microUsd: 0 };
   const recipes = await db
     .select({ id: recipe.id, title: recipe.title, steps: recipe.steps })
@@ -61,12 +65,11 @@ export async function getMissingTranslations(ctx: MemberCtx): Promise<MissingTra
 
 /**
  * Asks the AI for everything that this recipe lacks, and for nothing if it lacks nothing. Every answer is stored at
- * once, so what was paid for stays even if the next one fails. Of the languages of the household, only those in `within`
- * count, if somebody has agreed to the cost of just these.
+ * once, so what was paid for stays even if the next one fails.
  */
 export async function translateRecipe(ctx: MemberCtx, recipeId: string, ai: RecipeAi, within: readonly Locale[] = LOCALES): Promise<void> {
   const id = idInput.parse(recipeId);
-  const languages = (await getRecipeLanguages(ctx)).filter((language) => within.includes(language));
+  const languages = await languagesWithin(ctx, within);
   const texts = languages.length > 0 ? await readTexts(db, ctx, id) : undefined;
   if (!texts || texts.isArchived) return;
   const known = (await readKnown(db, ctx, id)).get(id) ?? {};

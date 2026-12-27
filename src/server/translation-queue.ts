@@ -4,7 +4,7 @@ import type { MemberCtx } from "./ctx";
 import { assertAdmin, describeError } from "./errors";
 import { createQueue } from "./import/queue";
 import { AiOffError, type AiProblem, aiProblemOf } from "./import/resolve-lines";
-import { getMissingTranslations, getRecipeLanguages, translateRecipe } from "./recipe-translations";
+import { getMissingTranslations, translateRecipe } from "./recipe-translations";
 
 // Translates recipes while the app runs, as nobody should wait for that. Nothing here is stored: whatever a restart
 // interrupts is missing, and an administrator can catch up on it.
@@ -76,27 +76,25 @@ export function translateSoon(
 }
 
 /**
- * Translates everything that is missing, without anybody having to wait. If it runs already, it just goes on. A language
- * that is chosen meanwhile is not part of it, as nobody has seen what that costs.
+ * Translates everything that is missing, without anybody having to wait. If it runs already, it just goes on. `shown` are
+ * the languages whose cost somebody has seen. Another one that is chosen by now, or later on, is not part of it.
  */
-export async function startCatchUp(ctx: MemberCtx, ai: RecipeAi | null = getAi(ctx, { isCatchUp: true })): Promise<void> {
+export async function startCatchUp(ctx: MemberCtx, shown: Locale[], ai: RecipeAi | null = getAi(ctx, { isCatchUp: true })): Promise<void> {
   assertAdmin(ctx);
   if (!ai) throw new AiOffError();
   if (state.catchUps.get(ctx.householdId)?.isRunning) return;
   // Before anything takes time, so that a second tap finds it.
   const catchUp: CatchUp & { endedAt: number | null } = { total: 0, done: 0, isRunning: true, problem: null, endedAt: null };
   state.catchUps.set(ctx.householdId, catchUp);
-  let languages: Locale[];
   let recipeIds: string[];
   try {
-    languages = await getRecipeLanguages(ctx);
-    ({ recipeIds } = await getMissingTranslations(ctx));
+    ({ recipeIds } = await getMissingTranslations(ctx, shown));
   } catch (error) {
     state.catchUps.delete(ctx.householdId);
     throw error;
   }
   catchUp.total = recipeIds.length;
-  const translate = (id: string) => translateInTurn(ctx, id, ai, languages);
+  const translate = (id: string) => translateInTurn(ctx, id, ai, shown);
   void catchUpWith(translate, recipeIds, catchUp).finally(() => Object.assign(catchUp, { isRunning: false, endedAt: Date.now() }));
 }
 

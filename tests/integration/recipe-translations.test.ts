@@ -128,12 +128,12 @@ describe("a translated recipe", () => {
   });
 
   test("one whose language nobody can tell is translated for everybody, and also shown like that", async () => {
-    const id = await newRecipe(home, { title: "Birchermüesli", steps: ["Alles mischen."] });
+    const id = await newRecipe(home, { title: "Tarte aux poireaux", steps: ["Mélanger le tout."] });
     await choose("de-CH", "es");
     await translateRecipe(home, id, ai());
     expect(asked.map(({ languages }) => languages)).toEqual([["de-CH", "es"]]);
-    expect((await textsOf(reading("es"), id)).steps).toEqual(["Alles mischen. (es)"]);
-    expect((await getRecipe(reading("en"), id)).shown).toMatchObject({ steps: [{ text: "Alles mischen." }], isTranslated: false });
+    expect((await textsOf(reading("es"), id)).steps).toEqual(["Mélanger le tout. (es)"]);
+    expect((await getRecipe(reading("en"), id)).shown).toMatchObject({ steps: [{ text: "Mélanger le tout." }], isTranslated: false });
     expect((await getMissingTranslations(admin)).recipeIds).toEqual([]);
   });
 
@@ -326,10 +326,10 @@ describe("catching up", () => {
     await choose("es");
     expect(getCatchUp(admin)).toBeNull();
     const release = Promise.withResolvers<void>();
-    await startCatchUp(admin, ai({ onTranslate: () => release.promise }));
+    await startCatchUp(admin, ["es"], ai({ onTranslate: () => release.promise }));
     expect(getCatchUp(admin)).toEqual({ total: 5, done: 0, isRunning: true, problem: null });
     // A second tap changes nothing.
-    await startCatchUp(admin, ai({ error: new Error("asked twice") }));
+    await startCatchUp(admin, ["es"], ai({ error: new Error("asked twice") }));
     release.resolve();
     await ended();
     expect(getCatchUp(admin)).toEqual({ total: 5, done: 5, isRunning: false, problem: null });
@@ -339,13 +339,15 @@ describe("catching up", () => {
     expect(getCatchUp(admin)).toBeNull();
   });
 
-  test("leaves out a language that is chosen meanwhile, as nobody has seen its cost", async () => {
+  test("leaves out a language whose cost nobody has seen", async () => {
     for (let i = 0; i < 4; i++) await newRecipe();
     await choose("es");
     const release = Promise.withResolvers<void>();
-    await startCatchUp(admin, ai({ onTranslate: askedUntil(release.promise) }));
-    await vi.waitFor(() => expect(asked).toHaveLength(3));
+    // Somebody else has chosen one more since the page was loaded, and another one while it is running.
     await choose("en");
+    await startCatchUp(admin, ["es"], ai({ onTranslate: askedUntil(release.promise) }));
+    await vi.waitFor(() => expect(asked).toHaveLength(3));
+    await choose("de-CH");
     release.resolve();
     await ended();
     expect(asked.map(({ languages }) => languages)).toEqual(Array.from({ length: 4 }, () => ["es"]));
@@ -360,7 +362,7 @@ describe("catching up", () => {
     await vi.waitFor(() => expect(asked).toHaveLength(1));
     // An import whose answer was lost, and is sent again.
     translateSoon(home, id, { isNew: true, ai: ai() });
-    await startCatchUp(admin, ai());
+    await startCatchUp(admin, ["es"], ai());
     expect(getCatchUp(admin)).toMatchObject({ total: 1, done: 0 });
     release.resolve();
     await ended();
@@ -369,9 +371,9 @@ describe("catching up", () => {
   });
 
   test("is for administrators, and needs the AI", async () => {
-    await expect(startCatchUp(home, ai())).rejects.toThrow(ForbiddenError);
+    await expect(startCatchUp(home, ["es"], ai())).rejects.toThrow(ForbiddenError);
     expect(() => getCatchUp(home)).toThrow(ForbiddenError);
-    await expect(startCatchUp(admin, null)).rejects.toThrow(AiOffError);
+    await expect(startCatchUp(admin, ["es"], null)).rejects.toThrow(AiOffError);
     expect(getCatchUp(admin)).toBeNull();
   });
 
@@ -384,7 +386,7 @@ describe("catching up", () => {
         if (++answers > 1) throw new AiLimitError("month", new Date());
       },
     });
-    await startCatchUp(admin, limited);
+    await startCatchUp(admin, ["es"], limited);
     await ended();
     expect(getCatchUp(admin)).toMatchObject({ total: 6, problem: "month" });
     expect(answers).toBeLessThanOrEqual(4);
@@ -400,12 +402,12 @@ describe("catching up", () => {
         if (isFailing(++answers)) throw new AiUnavailableError();
       },
     });
-    await startCatchUp(admin, failing(() => true));
+    await startCatchUp(admin, ["es"], failing(() => true));
     await ended();
     expect(getCatchUp(admin)).toMatchObject({ total: 9, problem: "failed" });
     expect(answers).toBeLessThanOrEqual(5);
     answers = 0;
-    await startCatchUp(admin, failing((n) => n === 2));
+    await startCatchUp(admin, ["es"], failing((n) => n === 2));
     await ended();
     expect(getCatchUp(admin)).toEqual({ total: 9, done: 9, isRunning: false, problem: "failed" });
     expect((await getMissingTranslations(admin)).recipeIds).toHaveLength(1);
