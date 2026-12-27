@@ -308,6 +308,21 @@ test("the menu of a meal works with the keyboard, and Escape closes only the men
   expect(await db`select status from planned_meal`).toEqual([{ status: "planned" }]);
 });
 
+test("the keyboard brings the last control of a sheet into view, also when it comes from the first one", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await cook();
+  await page.goto(weekUrl);
+  await openDay(page, tuesday);
+  await dish(page).press("Enter");
+  await sheet(page).getByRole("button", { name: t.actions.close }).focus();
+  await page.keyboard.press("Shift+Tab");
+  const last = sheet(page).getByRole("button", { name: t.plan.moreGuests });
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Tab");
+  await expect(sheet(page).getByRole("button", { name: t.actions.close })).toBeFocused();
+});
+
 test("a tap beside the menu closes it and presses nothing else", async ({ page }) => {
   await cook();
   await page.goto(weekUrl);
@@ -437,6 +452,9 @@ test("a meal is only deleted as it was seen", async ({ page }) => {
   await press(page.getByRole("alertdialog"), t.plan.remove);
   await isClosed(page);
   expect(await db`select id from planned_meal`).toEqual([]);
+  // The menu, the question and the sheet have all let go of the page.
+  await addTo(page, "Dienstag").tap();
+  await expect(sheet(page)).toBeVisible();
 });
 
 test("a meal is only marked as it was seen", async ({ page }) => {

@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 import { Dialog as Radix } from "radix-ui";
 import {
-  createContext, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useEffectEvent, useId, useRef, useState,
+  createContext, type KeyboardEvent, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useEffectEvent, useId, useRef, useState,
 } from "react";
 import { useI18n } from "@/i18n/client";
 import { dayProps } from "./day";
@@ -29,6 +29,11 @@ type Inside = {
   ask: RefObject<(() => void) | null>;
 };
 const InsideContext = createContext<Inside | null>(null);
+
+/** From the first control back to the last one or the other way, Radix moves the focus without scrolling to it. */
+const showFocus = ({ key, target }: KeyboardEvent<HTMLElement>) => {
+  if (key === "Tab" && target instanceof Element) (target.closest("label") ?? target).scrollIntoView({ block: "nearest" });
+};
 
 const HIGH = "@container-size/sheet h-[calc(100dvh-var(--keyboard,0px))] wide:h-[min(46rem,calc(100dvh-3rem))]";
 const SHORT =
@@ -58,6 +63,7 @@ export function Sheet({ open, onClose, isShort, focusAfter, children }: SheetPro
       <Radix.Portal>
         <Radix.Overlay className={overlayClass} />
         <Radix.Content
+          onKeyUp={showFocus}
           ref={useAboveKeyboard()}
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => {
@@ -74,7 +80,7 @@ export function Sheet({ open, onClose, isShort, focusAfter, children }: SheetPro
           className={`fixed inset-x-0 bottom-(--keyboard,0px) mx-auto animate-rise overflow-hidden bg-ground outline-none wide:inset-y-0 wide:my-auto wide:max-w-lg wide:rounded-[1.75rem] wide:border ${edgeClass} ${isShort ? SHORT : HIGH}`}
         >
           {/* With large text or on a low screen, header and footer would leave no room. Then all of it scrolls. */}
-          <div className="h-full w-full overflow-y-auto overscroll-contain sheet-high:flex sheet-high:flex-col sheet-high:overflow-hidden">
+          <div className="h-full w-full scroll-py-2 overflow-y-auto overscroll-contain sheet-high:flex sheet-high:flex-col sheet-high:overflow-hidden">
             <InsideContext value={inside}>{children}</InsideContext>
           </div>
         </Radix.Content>
@@ -232,7 +238,7 @@ export function SheetHeader({ title, lang, above, day, picture, children }: Shee
 
 /** What is in it waits for a moment, but it scrolls at once: a second, hasty tap must not mark a meal as cooked. */
 export function SheetBody({ children }: { children: ReactNode }) {
-  return <div className="*:animate-calm px-4 py-5 sheet-high:min-h-0 sheet-high:grow sheet-high:overflow-y-auto sheet-high:overscroll-contain wide:px-6">{children}</div>;
+  return <div className="*:animate-calm scroll-pt-2 scroll-pb-6 px-4 py-5 sheet-high:min-h-0 sheet-high:grow sheet-high:overflow-y-auto sheet-high:overscroll-contain wide:px-6">{children}</div>;
 }
 
 type SheetFooterProps = {
