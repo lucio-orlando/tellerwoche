@@ -33,7 +33,7 @@ const LONG = 60;
 export function Head({ recipe, day, today, i18n }: HeadProps) {
   const { id, title, imageId } = recipe;
   const { t } = i18n;
-  const isToday = day?.date === today;
+  const mealToday = day?.date === today ? day.mealId : undefined;
   return (
     <header className="wide:col-span-full week:top-19 week:col-span-1 week:self-start week:[@media(min-height:44rem)]:sticky">
       <div
@@ -65,12 +65,12 @@ export function Head({ recipe, day, today, i18n }: HeadProps) {
             {title}
           </h1>
           <div className="mt-4 max-week:hidden">
-            <WaysOn recipe={recipe} isToday={isToday} isOnDay i18n={i18n} />
+            <WaysOn recipe={recipe} mealToday={mealToday} isOnDay i18n={i18n} />
           </div>
         </div>
       </div>
       <div className="mt-4.5 week:hidden">
-        <WaysOn recipe={recipe} isToday={isToday} i18n={i18n} />
+        <WaysOn recipe={recipe} mealToday={mealToday} i18n={i18n} />
       </div>
     </header>
   );

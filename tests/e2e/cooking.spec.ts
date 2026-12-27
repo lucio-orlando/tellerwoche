@@ -151,7 +151,38 @@ test("from the sheet of a meal, which asks before it drops changes", async ({ pa
   await expect(page).toHaveURL(`/plan/${meal}/kochen`);
 });
 
-test("from a recipe, for as many servings as somebody likes", async ({ page }) => {
+test("from a recipe that is planned for today to that meal, and back to the recipe", async ({ page }) => {
+  // Also planned for a day before and for a later one, which are not what is cooked now.
+  for (const days of [-1, 2]) await planDinner(kitchen.ctx, { date: addDays(today, days), recipeId: dal, eaters: [kitchen.anna] });
+  const open = async () => {
+    await page.getByRole("link", { name: t.cooking.title, exact: true }).click();
+    await expect(page).toHaveURL(`/plan/${meal}/kochen`);
+    await isAt(page, t.recipe.ingredients);
+  };
+  await page.goto("/rezepte");
+  await page.getByRole("link", { name: /Rote-Linsen-Dal/ }).click();
+  await open();
+  // As many as are planned, and not as many as the recipe is for.
+  await expect(page.getByRole("main").getByText("480 g Rote Linsen")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(`/rezepte/${dal}`);
+  await open();
+  await jump(page, t.cooking.dishUp);
+  // A phone can drop the page while it is in the background.
+  await page.reload();
+  await cooked(page).click();
+  await expect(cooked(page)).toHaveCount(0);
+  expect(await statusOf(meal)).toBe("cooked");
+  await page.getByRole("link", { name: t.cooking.leave }).click();
+  await expect(page).toHaveURL(`/rezepte/${dal}`);
+  // Now the later meal is the next one, and cooking the recipe has nothing to do with the plan any more.
+  await expect(page.getByRole("link", { name: t.cooking.title, exact: true })).toHaveAttribute("href", `/rezepte/${dal}/kochen`);
+  await page.goBack();
+  await expect(page).toHaveURL("/rezepte");
+});
+
+test("from a recipe that is planned for later, for as many servings as somebody likes", async ({ page }) => {
+  await db`update planned_meal set date = ${addDays(today, 1)} where id = ${meal}`;
   await page.goto("/rezepte");
   await page.getByRole("link", { name: /Rote-Linsen-Dal/ }).click();
   await page.getByRole("link", { name: t.cooking.title, exact: true }).click();
@@ -411,6 +442,7 @@ test("two taps on the cross leave once", async ({ page }) => {
   await page.goto("/rezepte");
   await page.getByRole("link", { name: /Rote-Linsen-Dal/ }).click();
   await page.getByRole("link", { name: t.cooking.title, exact: true }).click();
+  await expect(page).toHaveURL(`/plan/${meal}/kochen`);
   await isAt(page, t.recipe.ingredients);
   await page.getByRole("link", { name: t.cooking.leave }).evaluate((cross: HTMLElement) => {
     cross.click();

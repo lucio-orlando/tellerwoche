@@ -17,12 +17,13 @@ const nextWeek = addDays(today, 8);
 const dayOf = (date: string) => String(weekdayOf(dateOf(date)));
 
 let recipes: Record<RecipeName, string>;
+let mealToday: string;
 test.beforeEach(async ({ page }) => {
   const { ctx, anna } = await createKitchen();
   recipes = await cookbook(ctx);
   const cook = (recipeId: string, date: string) =>
     saveMeal(ctx, { type: "recipe", date, slot: "abendessen", recipeId, eaters: [anna], guests: 0, servingsToCook: 2 });
-  await cook(recipes.magronen, today);
+  mealToday = await cook(recipes.magronen, today);
   await cook(recipes.magronen, later);
   await cook(recipes.waehe, later);
   await cook(recipes.dal, nextWeek);
@@ -57,12 +58,14 @@ test("the page of a recipe has the colour of its next day, and offers first what
     await expect(area).toHaveAttribute("data-today", "true");
     await expect(area).toContainText(t.recipe.plannedToday.abendessen);
     await expect(ways).toHaveText([t.cooking.title, t.recipe.plan]);
+    await expect(ways.first()).toHaveAttribute("href", `/plan/${mealToday}/kochen`);
 
     await page.goto(`/rezepte/${recipes.waehe}`);
     await expect(area).toHaveAttribute("data-day", dayOf(later));
     await expect(area).not.toHaveAttribute("data-today");
     await expect(area).toContainText(fill(t.recipe.plannedFor, { when: formatDate(dateOf(later), "de-CH", { weekday: "long" }) }));
     await expect(ways).toHaveText([t.recipe.plan, t.cooking.title]);
+    await expect(ways.last()).toHaveAttribute("href", `/rezepte/${recipes.waehe}/kochen`);
 
     await page.goto(`/rezepte/${recipes.dal}`);
     await expect(area).toContainText(formatDate(dateOf(nextWeek), "de-CH", { day: "numeric", month: "long" }));
