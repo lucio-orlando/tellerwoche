@@ -1,11 +1,15 @@
-import { AMOUNT, readAmount } from "@/domain/ingredient-line";
+import { AMOUNT, COUNTED, readAmount } from "@/domain/ingredient-line";
 import { measureOf } from "@/domain/measures";
 
 const START = new RegExp(String.raw`^(${AMOUNT})(?: ?(\p{L}+)(\.?))?`, "iu");
 const WORD_NEXT = /^ \p{L}/u;
 const ANYTHING_NEXT = /^ +\S/;
-/** The amount is not over yet: "2 x 250 g", "500 g / 1 Packung", "1 EL + 1 TL". */
-const GOES_ON = /^ +(?:[-–—/+=&,;:]|[x×](?!\p{L}))/iu;
+const SIGN = String.raw`[-–—/+=&,;:]|[x×](?!\p{L})`;
+const WORD = String.raw`(?:bis|und|oder|plus|to|and|or|y)(?![\p{L}-])`;
+/** In Spanish, "a ras" is how full a spoon is, and "o al gusto" is no amount either. */
+const SHORT_WORD = String.raw`[oa] (?:${AMOUNT}|(?:${COUNTED})(?!\p{L}))`;
+/** The amount is not over yet: "2 x 250 g", "500 g / 1 Packung", "1 kg und 200 g", "1 taza y media". */
+const GOES_ON = new RegExp(`^ +(?:${SIGN}|${WORD}|${SHORT_WORD})`, "iu");
 
 /**
  * Cuts a line after the amount it begins with, so that the amounts of all lines can stand below each other. Joined with
