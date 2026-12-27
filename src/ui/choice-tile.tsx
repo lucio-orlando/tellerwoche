@@ -17,11 +17,14 @@ type ChoiceTileProps = {
 const TILE =
   "relative grid cursor-pointer place-content-center justify-items-center has-focus-visible:z-1 has-focus-visible:outline-3 has-disabled:cursor-default forced-colors:border-2 forced-colors:has-checked:bg-[Highlight] forced-colors:has-checked:text-[HighlightText] forced-colors:has-checked:forced-color-adjust-none";
 
-/** A pill. On an area of a day, it swaps the two colours of that day. */
+/**
+ * A pill. On an area of a day, it swaps the two colours of that day. Nothing there is see-through, so one that cannot be
+ * chosen has a dashed edge. `hover:` is stronger than `in-data-day:`, so what a pointer changes elsewhere has to leave
+ * the day out.
+ */
 const PILL =
-  "min-h-11 rounded-full bg-quiet px-1.5 py-1 text-ink outline-ink has-focus-visible:outline-offset-2 hover:bg-line has-checked:bg-ink has-checked:text-ground " +
-  "in-data-day:border-2 in-data-day:border-on-day/75 in-data-day:bg-day in-data-day:text-on-day in-data-day:outline-on-day in-data-day:has-checked:border-on-day in-data-day:has-checked:bg-on-day in-data-day:has-checked:text-day " +
-  "has-disabled:opacity-60";
+  "min-h-11 rounded-full bg-quiet px-1.5 py-1 text-ink outline-ink has-focus-visible:outline-offset-2 not-in-data-day:hover:bg-line has-checked:bg-ink has-checked:text-ground not-in-data-day:has-disabled:opacity-60 " +
+  "in-data-day:border-2 in-data-day:border-on-day/75 in-data-day:bg-day in-data-day:text-on-day in-data-day:outline-on-day in-data-day:hover:border-on-day in-data-day:has-disabled:border-dashed in-data-day:has-checked:border-on-day in-data-day:has-checked:bg-on-day in-data-day:has-checked:text-day";
 
 /** The ring of the chosen day and that of the focus lie around each other. A finger may also hit half of the gap beside it. */
 const DAY =

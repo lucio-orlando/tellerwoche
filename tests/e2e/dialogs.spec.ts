@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { fill } from "@/i18n/format";
 import { messages } from "@/messages";
+import { buttonClass } from "@/ui/button";
 import { createHousehold, signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { cookbook } from "./swiss-week";
@@ -17,6 +18,21 @@ test.beforeEach(async ({ page }) => {
 });
 
 const boxOf = async (button: Locator) => (await button.boundingBox())!;
+
+/** Of the words to what is behind them. Runs in the page. See-through words count as unreadable, whatever is behind. */
+function contrastOf(element: Element): number {
+  const luminance = (color: string) => {
+    const [red, green, blue, alpha = 1] = color.match(/[\d.]+/g)!.map(Number);
+    if (alpha < 1) return NaN;
+    const [r, g, b] = [red!, green!, blue!].map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  let behind = element;
+  while (getComputedStyle(behind).backgroundColor === "rgba(0, 0, 0, 0)") behind = behind.parentElement!;
+  if (getComputedStyle(element).opacity !== "1") return 0;
+  const [dark, light] = [luminance(getComputedStyle(element).color), luminance(getComputedStyle(behind).backgroundColor)].sort((a, b) => a - b);
+  return (light! + 0.05) / (dark! + 0.05);
+}
 
 async function ask(page: Page) {
   await page.goto(`/einstellungen/personen/${people.beat}`);
@@ -91,5 +107,40 @@ test("all of the header of a sheet stays in view, however much there is below it
     for (const meal of await meals.all()) await expect(meal).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
+  }
+});
+
+test.describe("on the area of a day", () => {
+  // A finger has nothing to hover with.
+  test.use({ isMobile: false, hasTouch: false, viewport: { width: 1280, height: 800 } });
+
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`everything can be read under a pointer and while it waits, in the ${colorScheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await page.getByRole("button", { name: fill(t.week.add, { day: "Montag" }) }).click();
+      const header = page.getByRole("dialog").locator("[data-day]").first();
+      await expect(header).toHaveAttribute("data-day", "0");
+      const meals = header.getByRole("group", { name: t.plan.slot }).locator("label");
+      // No screen has these buttons yet.
+      await header.evaluate((area, looks) => {
+        const row = area.appendChild(document.createElement("div"));
+        row.id = "buttons";
+        row.innerHTML = looks.map((look) => `<button class="${look}">Kochen</button><button aria-disabled="true" class="${look}">Kochen</button>`).join("");
+      }, [buttonClass("day"), buttonClass("dayQuiet")]);
+      await meals.nth(1).locator("input").evaluate((input: HTMLInputElement) => (input.disabled = true));
+      const all = [...(await meals.all()), ...(await page.locator("#buttons button").all())];
+      expect(all).toHaveLength(8);
+      for (let day = 0; day < 7; day++) {
+        await header.evaluate((area, day) => area.setAttribute("data-day", String(day)), day);
+        for (const [index, one] of all.entries()) {
+          await one.hover();
+          if (index === 0) await expect(one).toHaveCSS("background-color", await header.evaluate((area) => getComputedStyle(area).backgroundColor));
+          expect(await one.evaluate(contrastOf), `${day}, ${index}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      // What waits differs by its edge.
+      const edges = await Promise.all(all.map((one) => one.evaluate((element) => getComputedStyle(element).borderTopStyle)));
+      expect(edges).toEqual(["solid", "dashed", "solid", "solid", "solid", "dashed", "solid", "dashed"]);
+    });
   }
 });
