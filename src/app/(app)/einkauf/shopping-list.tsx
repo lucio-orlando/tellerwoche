@@ -13,7 +13,7 @@ import { DayFilter } from "./day-filter";
 import { linesInSight } from "./in-sight";
 import { ItemSheet } from "./item-sheet";
 import { LineGroup } from "./line-group";
-import { ListBar, ListSide } from "./list-actions";
+import { ListBar, ListSide, ListTop } from "./list-actions";
 import { coveredDays, daysOfRow, needsDate, openDays } from "./list-days";
 import { ListHeader } from "./list-header";
 import { ListOptions } from "./list-options";
@@ -112,6 +112,7 @@ function ShoppingList({ list, mealDays, hasEarlier }: Omit<ScreenProps, "initial
           <ListHeader list={list} rows={rows} today={today} sticks={days.length <= DAYS_IN_A_ROW}>
             {days.length > 0 && <DayFilter days={days} tags={tags} chosen={day} onChoose={chooseDay} />}
           </ListHeader>
+          <ListTop scan={scan} onNote={goToField} />
           <div ref={start} className={`grid grid-cols-[minmax(0,1fr)] gap-5.5 pt-3 wide:pt-3.5 ${linesInSight} ${calm}`}>
             {day !== null && <ForDay day={day} meals={placed.meals} />}
             {hasEnded && <Ended list={list} />}

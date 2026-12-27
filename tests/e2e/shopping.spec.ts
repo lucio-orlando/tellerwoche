@@ -11,6 +11,7 @@ import { createKitchen } from "./recipes";
 import { correct, itemNamed, itemsOf, monday, planShopping, startList, sunday, tick, tickAll, write } from "./shopping";
 import { alert, API, bookedOf, dayButton, dayButtons, details, gets, group, line, openList as openListOf, place, posts, saved as savedOf, sheet } from "./shopping-page";
 import { cookbook, foodNamed, planWeek } from "./swiss-week";
+import { lookThrough } from "./views";
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: "de-CH", actionTimeout: 10_000 });
@@ -401,6 +402,36 @@ test.describe("what stays in sight", () => {
     await page.evaluate(() => scrollTo(0, 900));
     await expect(dayButtons(page).first()).not.toBeInViewport();
   });
+
+  /** Scanning and writing something down. The places where they do not stand cannot be reached either. */
+  const actions = async (page: Page) => {
+    const both = [page.locator("main").getByRole("link", { name: t.scan.title, exact: true }), page.getByRole("button", { name: texts.note, exact: true })];
+    for (const one of both) await expect(one).toHaveCount(1);
+    return both;
+  };
+
+  test("are scanning and adding also on a very small phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openList(page);
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight / 2));
+    for (const one of await actions(page)) await expect(one).toBeInViewport({ ratio: 1 });
+  });
+
+  for (const [name, width, height, text] of [["large text", 390, 844, 200], ["a phone on its side", 844, 390, 100]] as const) {
+    test(`has no room for them with ${name}, so they stand before the list`, async ({ page }) => {
+      await lookThrough(page, { name, width, height, text });
+      await openList(page);
+      const days = (await dayButtons(page).last().boundingBox())!;
+      const heading = (await page.getByRole("heading", { name: t.sections.gemuese_fruechte }).boundingBox())!;
+      for (const one of await actions(page)) {
+        const box = (await one.boundingBox())!;
+        expect(box.y).toBeGreaterThan(days.y + days.height);
+        expect(box.y + box.height).toBeLessThan(heading.y);
+      }
+      await page.getByRole("button", { name: texts.note, exact: true }).click();
+      await expect(page.getByRole("textbox", { name: texts.add })).toBeFocused();
+    });
+  }
 
   test("lies on nothing where a phone held sideways has no room for it", async ({ page }) => {
     await page.setViewportSize({ width: 700, height: 390 });
