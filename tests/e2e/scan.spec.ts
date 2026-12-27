@@ -128,6 +128,8 @@ test("the camera keeps its height while the bars of the browser fold away, so th
       ),
     );
   await expect(scan.button(texts.more, RICE_NAME)).toBeVisible();
+  // Its line grows with the answer.
+  await expect(scan.line("Knospe Rüebli")).toContainText("1 kg");
   const before = await places();
   // The page has more room then, but it is still the same screen, with the same least height.
   const browser = await page.context().newCDPSession(page);

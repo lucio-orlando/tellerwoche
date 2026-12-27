@@ -38,6 +38,9 @@ async function ask(page: Page) {
   await page.goto(`/einstellungen/personen/${people.beat}`);
   await page.getByRole("button", { name: t.person.remove }).click();
   const question = page.getByRole("alertdialog", { name: fill(t.person.removeTitle, { name: "Beat" }) });
+  await expect(question).toBeVisible();
+  // It comes in from below.
+  await page.evaluate(() => Promise.all(document.getAnimations().map(({ finished }) => finished)));
   return { action: question.getByRole("button", { name: t.person.remove }), safe: question.getByRole("button", { name: t.actions.cancel }) };
 }
 
