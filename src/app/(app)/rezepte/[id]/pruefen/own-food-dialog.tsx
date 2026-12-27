@@ -12,6 +12,7 @@ import { Dialog } from "@/ui/dialog";
 import { SelectField } from "@/ui/select-field";
 import { TextField } from "@/ui/text-field";
 import { createFoodAction, type OwnFoodState } from "./actions";
+import { ProduceField } from "../../../produce-field";
 import { useSections } from "../../../sections";
 import type { FoodOption } from "../../food-option";
 
@@ -82,6 +83,9 @@ function OwnFoodForm({ name = "", onCreated }: { name?: string; onCreated: (food
                   {...field(extra)}
                 />
               ))}
+              <div className="col-span-2">
+                <ProduceField {...field("isProduce")} />
+              </div>
             </div>
           </>
         )}

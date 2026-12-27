@@ -1178,7 +1178,7 @@ export const deCH = {
     meaning: {
       protein: "So viel der Energie stammt aus Protein.",
       fibre: "So viele Ballaststoffe kommen auf 100 kcal.",
-      produce: "So viel Gemüse und Früchte sind in einer Portion. Säfte, Getrocknetes und Kartoffeln zählen nicht dazu.",
+      produce: "So viel Gemüse und Früchte sind in einer Portion. Säfte, Getrocknetes, Kartoffeln und Hülsenfrüchte zählen nicht dazu.",
       saturatedFat: "So viel der Energie stammt aus gesättigten Fetten. Zuoberst steht, was am wenigsten davon hat.",
       kcal: "So viel Energie hat eine Portion. Zuoberst steht, was am wenigsten davon hat.",
     },
@@ -1364,7 +1364,8 @@ export const deCH = {
     name: "Name",
     section: "Abteilung im Laden",
     extras: { fibre: "Ballaststoffe in g", saturatedFat: "Gesättigte Fette in g" },
-    extrasHint: "Diese zwei sind freiwillig und zählen für die Rangliste der Rezepte. Kennst du sie nicht, lass sie leer.",
+    extrasHint: "Diese drei sind freiwillig und zählen für die Rangliste der Rezepte. Weisst du etwas nicht, lass es offen.",
+    produce: { label: "Zählt als Gemüse oder Frucht", hint: "Säfte, Getrocknetes, Kartoffeln und Hülsenfrüchte gehören nicht dazu.", unknown: "Keine Angabe", yes: "Ja", no: "Nein" },
     submit: "Hinzufügen",
   },
   /** Beside the form for a meal that is cooked already, see `correctMeal`. */

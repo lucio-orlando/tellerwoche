@@ -30,8 +30,8 @@ export const food = pgTable(
     /** Empty if nobody knows it. */
     fibre: doublePrecision("fibre"),
     saturatedFat: doublePrecision("saturated_fat"),
-    /** Vegetables and fruit in the Swiss database. An own food is one by its section. */
-    isProduce: boolean("is_produce").notNull().default(false),
+    /** Vegetables and fruit. Of an own food, it is what somebody has said, and empty if nobody has. */
+    isProduce: boolean("is_produce"),
     /** It comes out of the wall, so nobody buys it or looks whether there is any. */
     isTapWater: boolean("is_tap_water").notNull().default(false),
     /** Goes up with every correction of a food that a household has typed in. */

@@ -23,6 +23,7 @@ export class FoodInUseError extends Error {
   }
 }
 
+/** `isProduce` is what somebody has said, and not what follows from the section. */
 export type OwnFoodView = Required<NewFood> & {
   id: string;
   version: number;
@@ -40,7 +41,7 @@ const isUsed = sql<boolean>`${or(...USED_BY.map((table) => sql`exists (select fr
 
 /** All of them by name. */
 export async function getOwnFoods(ctx: MemberCtx): Promise<OwnFoodView[]> {
-  const rows = await db.select({ id: food.id, version: food.version, isUsed }).from(food).where(eq(food.householdId, ctx.householdId));
+  const rows = await db.select({ id: food.id, version: food.version, isProduce: food.isProduce, isUsed }).from(food).where(eq(food.householdId, ctx.householdId));
   const views = await getFoods(ctx, rows.map(({ id }) => id));
   return rows
     .flatMap((row) => {
@@ -59,7 +60,7 @@ export async function changeOwnFood(
   ctx: MemberCtx,
   input: Required<NewFood> & { id: string; version: number },
 ): Promise<void> {
-  const { id, version, name, section, per100g, extras } = changeInput.parse(input);
+  const { id, version, name, section, per100g, extras, isProduce } = changeInput.parse(input);
   await assertOwn(db, ctx, id);
   await changeContents(ctx, async (tx) => {
     await assertOwn(tx, ctx, id);
@@ -67,7 +68,7 @@ export async function changeOwnFood(
     const shown = (await getFoods(ctx, [id], tx)).get(id)!.name;
     const changed = await tx
       .update(food)
-      .set({ name, section, ...per100g, ...extras, version: version + 1 })
+      .set({ name, section, ...per100g, ...extras, isProduce, version: version + 1 })
       .where(and(isOwn(ctx, id), eq(food.version, version)))
       .returning({ id: food.id });
     if (changed.length === 0) throw new ConflictError();

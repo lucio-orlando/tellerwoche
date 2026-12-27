@@ -2,17 +2,19 @@ import type { ChangeEvent } from "react";
 import type { Section } from "@/domain/food";
 import { type Macros, NUTRIENTS } from "@/domain/nutrition";
 import { type Extras, EXTRAS } from "@/domain/strengths";
+import type { Answer } from "@/forms/food-values";
 import { decimalNumber } from "@/forms/typed-number";
 import { useI18n } from "@/i18n/client";
 import type { Locale } from "@/i18n/locale";
 import { fill, formatNumber } from "@/i18n/format";
 import { SelectField } from "@/ui/select-field";
 import { TextField } from "@/ui/text-field";
+import { ProduceField } from "../produce-field";
 import { useSections } from "../sections";
 
 type Value = keyof Macros | keyof Extras;
 /** As it is typed. */
-export type OwnFood = { name: string; section: Section; per100g: Record<Value, string> };
+export type OwnFood = { name: string; section: Section; per100g: Record<Value, string>; isProduce: Answer };
 
 /** Known values as somebody would type them. An unknown one stays empty. */
 export const typedValues = (per100g: Partial<Macros>, extras: Extras, locale: Locale): OwnFood["per100g"] => {
@@ -87,6 +89,9 @@ export function OwnFoodFields({ food, problems, hint, onChange }: OwnFoodFieldsP
             {...inputOf(extra)}
           />
         ))}
+        <div className="col-span-2">
+          <ProduceField value={food.isProduce} onChange={(event) => onChange({ ...food, isProduce: event.target.value as Answer })} />
+        </div>
       </fieldset>
     </>
   );

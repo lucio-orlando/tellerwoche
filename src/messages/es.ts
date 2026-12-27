@@ -1111,7 +1111,7 @@ export const es: Messages = {
     meaning: {
       protein: "Qué parte de la energía viene de las proteínas.",
       fibre: "Cuánta fibra hay por cada 100 kcal.",
-      produce: "Cuánta verdura y fruta hay en una ración. No cuentan los zumos, lo seco ni las patatas.",
+      produce: "Cuánta verdura y fruta hay en una ración. No cuentan los zumos, lo seco, las patatas ni las legumbres.",
       saturatedFat: "Qué parte de la energía viene de las grasas saturadas. Primero va la receta que menos tiene.",
       kcal: "Cuánta energía tiene una ración. Primero va la receta que menos tiene.",
     },
@@ -1293,7 +1293,8 @@ export const es: Messages = {
     name: "Nombre",
     section: "Sección de la tienda",
     extras: { fibre: "Fibra en g", saturatedFat: "Grasas saturadas en g" },
-    extrasHint: "Estos dos son opcionales y cuentan para la clasificación de recetas. Si no los sabes, déjalos vacíos.",
+    extrasHint: "Estos tres son opcionales y cuentan para la clasificación de recetas. Si no sabes algo, déjalo sin indicar.",
+    produce: { label: "Cuenta como verdura o fruta", hint: "Los zumos, lo seco, las patatas y las legumbres no cuentan.", unknown: "Sin indicar", yes: "Sí", no: "No" },
     submit: "Añadir",
   },
   correction: {

@@ -1101,7 +1101,7 @@ export const en: Messages = {
     meaning: {
       protein: "How much of the energy comes from protein.",
       fibre: "How much fibre there is for every 100 kcal.",
-      produce: "How much vegetables and fruit are in a serving. Juice, dried fruit and potatoes don’t count.",
+      produce: "The weight of the vegetables and fruit in a serving. Juice, anything dried, potatoes and pulses don’t count.",
       saturatedFat: "How much of the energy comes from saturated fat. The recipe with the least comes first.",
       kcal: "How much energy a serving has. The recipe with the least comes first.",
     },
@@ -1283,7 +1283,8 @@ export const en: Messages = {
     name: "Name",
     section: "Section in the shop",
     extras: { fibre: "Fibre in g", saturatedFat: "Saturated fat in g" },
-    extrasHint: "These two are optional and count for the ranking of recipes. If you don’t know them, leave them empty.",
+    extrasHint: "These three are optional and count for the ranking of recipes. If you don’t know something, leave it open.",
+    produce: { label: "Counts as vegetable or fruit", hint: "Juice, anything dried, potatoes and pulses don’t.", unknown: "Not specified", yes: "Yes", no: "No" },
     submit: "Add",
   },
   correction: {

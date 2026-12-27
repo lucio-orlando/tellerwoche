@@ -5,6 +5,7 @@ import { MAX_PACKAGE_GRAMS } from "@/domain/label";
 import type { Section } from "@/domain/food";
 import { type Macros, NUTRIENTS } from "@/domain/nutrition";
 import { NO_EXTRAS } from "@/domain/strengths";
+import { readAnswer } from "@/forms/food-values";
 import { decimalNumber, readGrams } from "@/forms/typed-number";
 import { useI18n } from "@/i18n/client";
 import { fill } from "@/i18n/format";
@@ -88,7 +89,7 @@ function LinkForm({ entry, missing, onClose }: { entry: ScanEntry; missing: Miss
     setAnswer(null);
     setAreValuesSure(false);
     if (!nextIsOwn || own) return;
-    setOwn({ name: facts.name ?? name, section: "sonstiges", per100g: typedValues(facts.per100g, facts.extras, locale) });
+    setOwn({ name: facts.name ?? name, section: "sonstiges", per100g: typedValues(facts.per100g, facts.extras, locale), isProduce: "" });
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -233,10 +234,10 @@ function Answer({ answer }: { answer: LinkResult | null }) {
 }
 
 /** An empty value is unknown and never 0. The server refuses it, but for the `extras`. */
-function readOwn({ name, section, per100g }: OwnFood, areValuesSure: boolean): Link["food"] {
+function readOwn({ name, section, per100g, isProduce }: OwnFood, areValuesSure: boolean): Link["food"] {
   const values = Object.fromEntries(NUTRIENTS.map((nutrient) => [nutrient, decimalNumber(per100g[nutrient])]));
   const extras = { fibre: decimalNumber(per100g.fibre), saturatedFat: decimalNumber(per100g.saturatedFat) };
-  return { name: name.trim(), section: section as Section, per100g: values as Macros, extras, areValuesSure };
+  return { name: name.trim(), section: section as Section, per100g: values as Macros, extras, isProduce: readAnswer(isProduce), areValuesSure };
 }
 
 /** What else can be told without the server, which has the last word. */

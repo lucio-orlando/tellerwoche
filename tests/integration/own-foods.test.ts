@@ -57,8 +57,8 @@ test("only what the household has typed in is there, by name", async () => {
   await createFood(neighbours, { name: "Zaubertrank", section: "getraenke", per100g: TOFU });
   await updateFoodPrefs(home, shared, { displayName: "Basmati", regular: true });
   expect(await getOwnFoods(home)).toEqual([
-    { id: expect.any(String), version: 1, name: "älplerchäs", section: "milch_eier", per100g: TOFU, extras: UNKNOWN, isUsed: false },
-    { id: tofu, version: 1, name: "Räuchertofu", section: "fleisch_fisch", per100g: TOFU, extras: UNKNOWN, isUsed: false },
+    { id: expect.any(String), version: 1, name: "älplerchäs", section: "milch_eier", per100g: TOFU, extras: UNKNOWN, isProduce: null, isUsed: false },
+    { id: tofu, version: 1, name: "Räuchertofu", section: "fleisch_fisch", per100g: TOFU, extras: UNKNOWN, isProduce: null, isUsed: false },
   ]);
 });
 
@@ -69,6 +69,13 @@ describe("a correction", () => {
     await expect(change({ extras: { fibre: 1.2, saturatedFat: 7.5 } })).rejects.toThrow(ZodError);
     await change({ extras: UNKNOWN });
     expect(await own()).toMatchObject({ version: 3, extras: UNKNOWN });
+  });
+
+  test("says whether it is a vegetable, and shows what was said and not what follows from the section", async () => {
+    await change({ section: "gemuese_fruechte" });
+    expect(await own()).toMatchObject({ section: "gemuese_fruechte", isProduce: null });
+    await change({ isProduce: false });
+    expect(await own()).toMatchObject({ isProduce: false });
   });
 
   test("counts in recipes and planned meals, and leaves what is eaten as it was", async () => {

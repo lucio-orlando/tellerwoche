@@ -249,7 +249,7 @@ describe("searching", () => {
     const id = await createFood(home, { name: " Eiweissriegel Vanille ", section: "snacks", per100g: BAR });
     expect((await searchFoods(home, "eiweissr"))[0]).toEqual({
       id, name: "Eiweissriegel Vanille", sourceName: null, section: "snacks", tracking: "simple", regular: false, per100g: BAR, ownedByHousehold: true,
-      extras: { fibre: null, saturatedFat: null }, isProduce: false,
+      extras: { fibre: null, saturatedFat: null }, isProduce: null,
     });
     expect((await searchFoods(neighbours, "eiweissriegel vanille")).some((view) => view.id === id)).toBe(false);
   });
@@ -275,13 +275,23 @@ describe("fibre and saturated fat of an own food", () => {
   });
 });
 
-test("an own food is one of the vegetables and fruit by the section it is in", async () => {
-  const id = await createFood(home, { name: "Kürbis vom Hof", section: "gemuese_fruechte", per100g: BAR });
-  expect((await getFoods(home, [id])).get(id)!.isProduce).toBe(true);
+test("an own food is a vegetable or fruit if somebody says so, or by its section", async () => {
+  const isProduce = async (id: string) => (await getFoods(home, [id])).get(id)!.isProduce;
+  const frozen = { name: "Spinat, tiefgekühlt", section: "tiefkuehl", per100g: BAR } as const;
+  for (const answer of [true, false, null]) expect(await isProduce(await createFood(home, { ...frozen, isProduce: answer }))).toBe(answer);
+  const fresh = { name: "Vom Hof", section: "gemuese_fruechte", per100g: BAR } as const;
+  expect(await isProduce(await createFood(home, { ...fresh, isProduce: false }))).toBe(false);
+  const id = await createFood(home, fresh);
+  expect(await isProduce(id)).toBe(true);
+  // The section that the household has chosen for its list counts. Of another one, nobody can tell.
+  await updateFoodPrefs(home, id, { section: "vorrat" });
+  expect(await isProduce(id)).toBeNull();
+  await updateFoodPrefs(home, id, { section: "gemuese_fruechte" });
+  expect(await isProduce(id)).toBe(true);
   // A shared one stays what it is, wherever somebody puts it on the list.
   const rice = await idOf("Reis");
   await updateFoodPrefs(home, rice, { section: "gemuese_fruechte" });
-  expect((await getFoods(home, [rice])).get(rice)!.isProduce).toBe(false);
+  expect(await isProduce(rice)).toBe(false);
 });
 
 describe("an own food that is sent again after a lost answer", () => {

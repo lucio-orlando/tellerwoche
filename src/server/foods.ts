@@ -37,8 +37,8 @@ export type FoodView = {
   regular: boolean;
   per100g: Macros;
   extras: Extras;
-  /** Counts as vegetables and fruit. */
-  isProduce: boolean;
+  /** Counts as vegetables and fruit. Null if nobody knows. */
+  isProduce: boolean | null;
   ownedByHousehold: boolean;
 };
 
@@ -61,7 +61,7 @@ const macrosInput = z
   .refine((values) => !isTooHeavy(values));
 const extrasInput = z.object({ fibre: grams.nullable(), saturatedFat: grams.nullable() }).default(NO_EXTRAS);
 export const foodInput = z
-  .object({ name: foodNameInput, section: z.enum(SECTIONS), per100g: macrosInput, extras: extrasInput })
+  .object({ name: foodNameInput, section: z.enum(SECTIONS), per100g: macrosInput, extras: extrasInput, isProduce: z.boolean().nullable().default(null) })
   .refine(({ per100g, extras }) => (extras.saturatedFat ?? 0) <= per100g.fat, { path: ["extras", "saturatedFat"] });
 const prefsInput = z.object({
   displayName: foodNameInput.optional(),
@@ -208,7 +208,15 @@ export async function forgetFoodNames(ctx: MemberCtx, names: string[], executor:
     .where(and(eq(foodName.householdId, ctx.householdId), inArray(foodName.wording, names.map(wordingOf))));
 }
 
-export type NewFood = { name: string; section: Section; per100g: Macros; /** Without them, they are not known. */ extras?: Extras };
+export type NewFood = {
+  name: string;
+  section: Section;
+  per100g: Macros;
+  /** Without them, they are not known. */
+  extras?: Extras;
+  /** Whether it counts as vegetables and fruit. Without an answer, the section can tell, see `FoodView`. */
+  isProduce?: boolean | null;
+};
 
 /** Refuses values that are missing or impossible with a `ZodError`. */
 export const readNewFood = (input: unknown): NewFood => foodInput.parse(input);
@@ -219,11 +227,11 @@ export const readNewFood = (input: unknown): NewFood => foodInput.parse(input);
  */
 export async function createFood(ctx: MemberCtx, input: NewFood & { newId?: string }, tx?: Transaction): Promise<string> {
   if (!tx) return db.transaction((own) => createFood(ctx, input, own));
-  const { name, section, per100g, extras } = readNewFood(input);
+  const { name, section, per100g, extras, isProduce } = readNewFood(input);
   const newId = idInput.optional().parse(input.newId);
   const [added] = await tx
     .insert(food)
-    .values({ id: newId, householdId: ctx.householdId, name, section, tracking: defaultTracking(section), ...per100g, ...extras })
+    .values({ id: newId, householdId: ctx.householdId, name, section, tracking: defaultTracking(section), ...per100g, ...extras, isProduce })
     .onConflictDoNothing({ target: food.id })
     .returning({ id: food.id });
   if (added) {
@@ -388,7 +396,8 @@ const FOOD_VIEW = {
   regular: sql<boolean>`coalesce(${foodPref.regular}, false)`,
   per100g: { kcal: food.kcal, protein: food.protein, fat: food.fat, carbs: food.carbs },
   extras: { fibre: food.fibre, saturatedFat: food.saturatedFat },
-  isProduce: sql<boolean>`${food.isProduce} or (${food.householdId} is not null and coalesce(${foodPref.section}, ${food.section}) = 'gemuese_fruechte')`,
+  // An own food that stands with the vegetables and fruit is most likely one. Of any other, nobody can tell without an answer.
+  isProduce: sql<boolean | null>`coalesce(${food.isProduce}, nullif(${food.householdId} is not null and coalesce(${foodPref.section}, ${food.section}) = 'gemuese_fruechte', false))`,
   ownedByHousehold: sql<boolean>`${food.householdId} is not null`,
 };
 

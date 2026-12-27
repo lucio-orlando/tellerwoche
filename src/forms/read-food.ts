@@ -1,11 +1,11 @@
 import { type Section, SECTIONS } from "@/domain/food";
 import type { Macros } from "@/domain/nutrition";
 import type { Extras } from "@/domain/strengths";
-import { questionOf, sureOf } from "./food-values";
+import { questionOf, readAnswer, sureOf } from "./food-values";
 import { text } from "./form-state";
 import { decimalNumber } from "./typed-number";
 
-const NAMES = ["name", "section", "kcal", "protein", "fat", "carbs", "fibre", "saturatedFat"] as const;
+const NAMES = ["name", "section", "kcal", "protein", "fat", "carbs", "fibre", "saturatedFat", "isProduce"] as const;
 
 /** An own food as somebody has typed it, and the question that nobody has answered yet. The server checks the rest. */
 export function readFood(form: FormData) {
@@ -17,5 +17,5 @@ export function readFood(form: FormData) {
   const extras: Extras = { fibre: decimalNumber(values.fibre), saturatedFat: decimalNumber(values.saturatedFat) };
   const section: Section = SECTIONS.find((known) => known === values.section) ?? "sonstiges";
   const question = text(form, "sure") === sureOf(values) ? null : questionOf(per100g);
-  return { values, food: { name: values.name, section, per100g, extras }, question };
+  return { values, food: { name: values.name, section, per100g, extras, isProduce: readAnswer(values.isProduce) }, question };
 }

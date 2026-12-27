@@ -418,8 +418,8 @@ function isWithoutLiquid(row: LineRow, food: WeighedFood): boolean {
 /** An unresolved line counts like one whose food is not known: it is missing. */
 function nutritionOf(row: LineRow, food: WeighedFood | undefined): MeasuredLine {
   const grams = food ? toGrams(quantityOf(row), row.unit, food.portions) : null;
-  if (row.status === "unresolved") return { status: "ok", grams: null, per100g: null, extras: null, isProduce: false };
-  return { status: row.status, grams, per100g: food?.per100g ?? null, extras: food?.extras ?? null, isProduce: food?.isProduce ?? false };
+  if (row.status === "unresolved") return { status: "ok", grams: null, per100g: null, extras: null, isProduce: null };
+  return { status: row.status, grams, per100g: food?.per100g ?? null, extras: food?.extras ?? null, isProduce: food?.isProduce ?? null };
 }
 
 const ownRecipe = (ctx: MemberCtx, id: string) => and(eq(recipe.id, id), eq(recipe.householdId, ctx.householdId));
