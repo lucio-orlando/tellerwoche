@@ -123,6 +123,13 @@ describe("splitting lines", () => {
     expect(await claude().splitLines(LINES)).toEqual([{ index: 0, ...ONIONS }, unsplit(1), unsplit(2)]);
   });
 
+  test("the instructions name the spoons and pinches of every language", async () => {
+    const api = splitAs({ index: 0, ...ONIONS });
+    await claude().splitLines(LINES.slice(0, 1));
+    const words = ["Esslöffel", "tablespoon", "cucharada", "cuillère à soupe", "cucchiaio", "Teelöffel", "teaspoon", "cucharadita", "cuillère à café", "cucchiaino", "pinch", "pizca", "pincée", "pizzico"];
+    expect(words.filter((word) => !api.last().body.system.includes(word))).toEqual([]);
+  });
+
   test("many lines get no more than the longest answer, few get less", async () => {
     const api = splitAs();
     const ask = async (count: number) => {
