@@ -46,7 +46,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
                 </Notes>
                 {/* Always in sight, so the page does not have to move for what gets the focus in it. */}
                 <div className="**:scroll-my-[100dvh] wide:flex wide:h-(--navigation) wide:items-center">
-                  <div className="hidden pr-8.5 wide:flex">
+                  {/* The bar holds the week as well from 64rem on, and in French that takes all the room until 80rem. */}
+                  <div className="hidden pr-8.5 wide:flex week:max-[80rem]:pr-4">
                     <Logo />
                   </div>
                   <Navigation />
