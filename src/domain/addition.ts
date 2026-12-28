@@ -1,10 +1,10 @@
 import { kindsOf } from "./line-words";
 
-const EXTRA = String.raw`mehr|more|m[aá]s|zusätzlich\p{L}*|additional|adicional|extra(?! (?:virgin|virgen|vergine|nativ))`;
-const SOME = "etwas|wenig|bisschen|some|little|bit|poco|algo";
+const EXTRA = String.raw`mehr|more|m[aá]s|plus|più|encore|en plus|supplémentaires?|altr[aoei]|zusätzlich\p{L}*|additional|adicional|extra(?! (?:virgin|virgen|vergine|nativ))`;
+const SOME = "etwas|wenig|bisschen|some|little|bit|poco|algo|peu|po[’']?";
 /** "plus etwas mehr", and which word follows. */
 const ADDED = new RegExp(
-  String.raw`(?<![^ ,;(])(?:(plus|sowie|m[aá]s|\+)|und|and|y|&) ((?:(?:${EXTRA}|${SOME}|noch|eine?n?|an?|una?|of|de) )*)(?=(\p{L}*))`,
+  String.raw`(?<![^ ,;(])(?:(plus|sowie|m[aá]s|più|ainsi que|\+)|und|and|y|et|e|&) ((?:(?:${EXTRA}|${SOME}|noch|eine?n?|an?|une?|una|of|de|di|del) )*)(?=(\p{L}*))`,
   "giu",
 );
 const [SAYS_EXTRA, SAYS_SOME] = [EXTRA, SOME].map((words) => new RegExp(String.raw`(?<!\p{L})(?:${words})(?!\p{L})`, "iu")) as [RegExp, RegExp];

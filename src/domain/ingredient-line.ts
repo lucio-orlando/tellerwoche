@@ -2,7 +2,7 @@ import { readAddition } from "./addition";
 import { withRaw } from "./food-words";
 import { type Purpose, purposeOf, saysSmall, type State, stateOf } from "./line-hints";
 import { isNoFood, kindsOf } from "./line-words";
-import { CONTAINER_NAMES, isContainer, isMeasureWord, type Measure, measureOf } from "./measures";
+import { CONTAINER_NAMES, isContainer, isMeasureWord, MEASURE, type Measure, measureOf } from "./measures";
 import { GRAMS, MILLILITRES, type Quantity, type Unit } from "./units";
 
 // Reads an ingredient line without AI: every amount in it, and all words that matter. What the app may
@@ -22,14 +22,16 @@ export const SIGNS = Object.keys(FRACTIONS).join("");
  * no part of a longer number may pass for a whole one.
  */
 const NUMBER = String.raw`(?:\d{1,3} \d{1,2}[/⁄]\d{1,2}|\d{1,2}[/⁄]\d{1,2}|(?:\d{1,3}(?:[’']\d{3})+|\d{1,6})(?:[.,]\d{1,2}| ?[${SIGNS}])?|[${SIGNS}])(?![.,’'/⁄]?[\d${SIGNS}])`;
-export const AMOUNT = String.raw`(${NUMBER})(?: ?(?:[-‐-―−]|bis|oder|to|or|a|à|o) ?(${NUMBER}))?`;
+export const AMOUNT = String.raw`(${NUMBER})(?: ?(?:[-‐-―−]|bis|oder|to|or|ou|a|à|o) ?(${NUMBER}))?`;
 const TYPED = new RegExp(`^${AMOUNT}$`, "iu");
-const SIZE = String.raw`(?:mittel|m\.-)?gro(?:ss|ß)\p{L}{0,2}|klein\p{L}{0,2}|mittel|mittlere?|mini|large|medium|small|big`;
+const SIZE =
+  String.raw`(?:mittel|m\.-)?gro(?:ss|ß)\p{L}{0,2}|klein\p{L}{0,2}|mittel|mittlere?|mini|large|medium|small|big|` +
+  "petite?s?|gros|grande?s?|moyen(?:ne)?s?|piccol[aoei]|grandi";
 /** How full a spoon is. An ordinary one is neither, so it counts the same. */
-export const FILLED = String.raw`(?:gestr\p{L}*|geh(?:äuft\p{L}*)?|level|heap(?:ed|ing)|rasa?s?|colmad[ao]s?)(?!\p{L})\.?`;
+export const FILLED = String.raw`(?:gestr\p{L}*|geh(?:äuft\p{L}*)?|level|heap(?:ed|ing)|ras(?:e?s?|as?|[io])|colmad[ao]s?|bombée?s?|colm[aoei])(?!\p{L})\.?`;
 /** An amount anywhere in a line, or two that are multiplied, as in "2 x 250 g", and the word after it. No "70 %", "180 °C" or "200-g-Packung". */
 const WRITTEN = new RegExp(
-  String.raw`(?<![\d.,’'/⁄${SIGNS}\p{L}])${AMOUNT}(?! ?[%°]|-\p{L})(?: ?[x×](?= ?\d) ?${AMOUNT})?(?: ?[x×](?!\p{L}))?((?: ${FILLED})?(?: (${SIZE}|(?:gr|kl)\.(?= ?(?:${CONTAINER_NAMES})(?!\p{L})))(?= ))?(?: ?(\p{L}+)(\.?))?)`,
+  String.raw`(?<![\d.,’'/⁄${SIGNS}\p{L}])${AMOUNT}(?! ?[%°]|-\p{L})(?: ?[x×](?= ?\d) ?${AMOUNT})?(?: ?[x×](?!\p{L}))?((?: ${FILLED})?(?: (${SIZE}|(?:gr|kl)\.(?= ?(?:${CONTAINER_NAMES})(?!\p{L})))(?= ))?(?: ?(${MEASURE})(\.?))?)`,
   "giu",
 );
 
@@ -77,9 +79,9 @@ export type ReadLine = Amount & {
   state: State | null;
 };
 
-const PLURAL = /(\p{L}{3}|\bei)(?:\((?:n|en|e|er|s|es)\)|\/-?(?:n|en|e|er|s|es)(?!\p{L}))/giu;
-/** Joined to one word, the number of a flour is no amount. The French write "T45". */
-const FLOUR_TYPE = /(?<!\p{L})(?:(?:type?|tipo)[.-]? ?|t(?=[456]5(?!\d)))(\d{1,4})(?!\d)/giu;
+const PLURAL = /(\p{L}{3}|\bei)(?:\((?:n|en|e|er|s|es|x)\)|\/-?(?:n|en|e|er|s|es)(?!\p{L}))/giu;
+/** Joined to one word, the number of a flour is no amount. The French write "T45", and Italians "farina 00". */
+const FLOUR_TYPE = /(?<!\p{L})(?:(?:type?|tipo)[.-]? ?|t(?=[456]5(?!\d))|(?<=farina )(?=00?(?!\d)))(\d{1,4})(?!\d)/giu;
 const JOINED_TYPE = /(?<!\p{L})Typ(\d+)/gu;
 
 export function readLine(line: string): ReadLine {
@@ -297,22 +299,26 @@ const isWeight = ({ measure }: Found) => measure !== undefined && isWeightUnit(m
 const isSpoonOrCup = ({ measure }: Found) =>
   measure !== undefined && (measure.unit === null ? measure.isCup : measure.unit === "el" || measure.unit === "tl");
 
-const ABOUT = String.raw`(?:(?:ca|circa|etwa|about|approx|aprox)\.? ?)?`;
-const SIZE_AFTER = /^ ?(?:grande|pequeñ[ao])s?(?!\p{L})/iu;
+const ABOUT = String.raw`(?:(?:ca|circa|etwa|about|approx|aprox|env|environ)\.? ?)?`;
+const SIZE_AFTER = /^ ?(?:(?:grande|pequeñ[ao])s?|grandi|piccol[aoei])(?!\p{L})/iu;
 /** "1 Dose Bohnen (gross)", but not "1 Dose Bohnen, klein gehackt". */
 const SIZE_ALONE = new RegExp(String.raw`[ ,;(](?:${SIZE}|grandes?|pequeñ[ao]s?) ?(?:[,;()]|$)`, "iu");
 const NEXT_WORD = /^[) ]*(\p{L}+)/u;
 const WORD_AFTER_AMOUNT = /\|([) ]*)(\p{L}+)/gu;
 /** What is drained is what counts of a can anyway. Without a can, drained lentils are cooked ones. */
-const DRAINED_WEIGHT = String.raw`(?:abtropfgew(?:icht)?|atg|einwaage|abgetropft gewogen|drained weight|peso (?:neto )?escurrido)`;
-const SAID_DRAINED = String.raw`(?:${DRAINED_WEIGHT}|abgetropft\p{L}*|drained|escurrid[oa]s?)`;
-const NOT_NEGATED = String.raw`(?<!\p{L}|(?<!\p{L})(?:nicht|ohne|kein|not|un|no)[ -])`;
+const DRAINED_WEIGHT = String.raw`(?:abtropfgew(?:icht)?|atg|einwaage|abgetropft gewogen|drained weight|peso (?:neto )?escurrido|poids (?:net )?égoutté|peso (?:netto )?sgocciolato)`;
+const SAID_DRAINED = String.raw`(?:${DRAINED_WEIGHT}|abgetropft\p{L}*|drained|escurrid[oa]s?|égouttée?s?|sgocciolat[aoei]|scolat[aoei])`;
+const NOT_NEGATED = String.raw`(?<!\p{L}|(?<!\p{L})(?:nicht|ohne|kein|not|un|no|non|sans|senza|pas)[ -])`;
 const DRAINED = new RegExp(String.raw`${NOT_NEGATED}${SAID_DRAINED}(?!\p{L})`, "giu");
 const SAYS_DRAINED_WEIGHT = new RegExp(String.raw`${NOT_NEGATED}${DRAINED_WEIGHT}(?!\p{L})`, "iu");
-const DRAINED_BEFORE = new RegExp(String.raw`${NOT_NEGATED}${SAID_DRAINED}[.:]* ?(?:(?:à|je|jeweils|von|of|de) ?)?${ABOUT}$`, "iu");
+const DRAINED_BEFORE = new RegExp(String.raw`${NOT_NEGATED}${SAID_DRAINED}[.:]* ?(?:(?:à|je|jeweils|von|of|de|di) ?)?${ABOUT}$`, "iu");
 const DRAINED_AFTER = new RegExp(String.raw`^ ?${SAID_DRAINED}(?!\p{L})`, "iu");
 /** Not every "tin", as that can be one for baking. */
-const FROM_CAN = /(?<!\p{L})(?:(?:aus (?:der|dem|einer|einem)|from (?:a|the)|de|en) (?:dose|büchse|glas|konserve|can|tin|jar|lata|bote)|canned|tinned)(?!\p{L})|\((?:dose|büchse|glas|konserve|can|tin|jar|lata|bote)\)/iu;
+const SOME_CAN = "(?:dose|büchse|glas|konserve|can|tin|jar|lata|bote|bo[iî]te|conserve|bocal|scatola|lattina|barattolo)";
+const FROM_CAN = new RegExp(
+  String.raw`(?<!\p{L})(?:(?:aus (?:der|dem|einer|einem)|from (?:a|the)|de|en|in) ${SOME_CAN}|canned|tinned)(?!\p{L})|\(${SOME_CAN}\)`,
+  "iu",
+);
 const withoutContainer = (rest: string) =>
   rest
     .replace(WORD_AFTER_AMOUNT, (all, between: string, word: string) => (isContainer(word) ? `|${between}` : all))
@@ -323,10 +329,11 @@ const withoutContainer = (rest: string) =>
 const TO_BE_COOKED = /(?<!\p{L})to be cooked(?!\p{L})/iu;
 
 const START = new RegExp(`^${ABOUT}${AMOUNT}`, "iu");
-const EACH_BEFORE = new RegExp(String.raw`(?:^|[ (,])(?:à|a|á|je|jeweils|zu|de|of) ?(?:je |jeweils )?${ABOUT}$`, "iu");
-const EACH_AFTER = /^ ?(?:each|jeweils|pro|cada un[ao]|c\/u)(?!\p{L})/iu;
-const TOTAL = /(?:^|[ (,])(?:insgesamt|total|zusammen|gesamt)(?!\p{L})/iu;
-const ATTACHED_BEFORE = new RegExp(String.raw`[(/=,] ?${ABOUT}(?:(?:insgesamt|total|zusammen) ?${ABOUT})?$`, "iu");
+const EACH_BEFORE = new RegExp(String.raw`(?:^|[ (,])(?:à|a|á|je|jeweils|zu|de|of|da|di) ?(?:je |jeweils )?${ABOUT}$`, "iu");
+const EACH_AFTER = /^ ?(?:each|jeweils|pro|cada un[ao]|c\/u|chacune?|ciascun[ao]|l[’'](?:une?|un[ao]))(?!\p{L})/iu;
+const ALL_TOGETHER = "(?:insgesamt|(?:au )?total|zusammen|gesamt|en tout|in tutto|in totale)";
+const TOTAL = new RegExp(String.raw`(?:^|[ (,])${ALL_TOGETHER}(?!\p{L})`, "iu");
+const ATTACHED_BEFORE = new RegExp(String.raw`[(/=,] ?${ABOUT}(?:${ALL_TOGETHER} ?${ABOUT})?$`, "iu");
 
 /** Whether an amount explains the one before it: in brackets, after a slash, or after a comma. */
 function isAttached({ before, after }: Found): boolean {
@@ -343,7 +350,7 @@ function isAttached({ before, after }: Found): boolean {
  * stand further on. So "Linsen, gekocht" are no "Linsen".
  */
 function namesIn(rest: string): { name: string; plainName: string; count?: Unit } {
-  const parts = rest
+  const parts = withArticlesApart(rest)
     // "3,5 %" is one number, and the only thing that tells two kinds of milk apart.
     .split(/[|;:()[\]+&/–—]|(?<!\d),|,(?!\d)| [-*•] /)
     .map((part) => part.replace(/^[^\p{L}\d]+|(?<!Typ\d{0,3})[^\p{L}%]+$/gu, "").split(/ +/).filter(Boolean))
@@ -354,36 +361,44 @@ function namesIn(rest: string): { name: string; plainName: string; count?: Unit 
   const others = parts.flatMap((part, index) => (index === place ? [] : part.words.filter((_word, at) => part.kinds[at] === "telling")));
   const between = (isKept: (index: number) => boolean) => {
     const kept = words.map((_word, index) => index).filter(isKept);
-    return kept.length > 0 ? words.slice(kept[0], kept.at(-1)! + 1) : words;
+    // "De thé" and "di more" are tea and blackberries, though both look like small English words.
+    return kept.length > 0 ? words.slice(kept[0], kept.at(-1)! + 1) : words.slice(Math.max(words.findIndex((word) => /\p{L}{3}/u.test(word)), 0));
   };
   const own = between((index) => kinds[index] !== "small");
   const plain = between((index) => kinds[index] === "telling");
   // "2 Knoblauchzehen" and "2 garlic cloves" are counted like "2 Zehen Knoblauch".
-  const joined = (name: string[]) => [...name, ...others].join(" ");
+  const joined = (name: string[]) => [...name, ...others].join(" ").replace(/([’']) /g, "$1");
   const cloves = /^(\p{L}{3,}?)(?:zehen?| cloves?)$/iu.exec(joined(plain));
   if (cloves) return { name: cloves[1]!, plainName: cloves[1]!, count: "zehe" };
   return { name: joined(own), plainName: joined(plain) };
 }
 
+/** "d’ huile d’ olive", as what is before the apostrophe is a word of its own. Not in "Grandma's". */
+const withArticlesApart = (text: string) => text.replace(/(?<!\p{L})((?:d|l|dell|all|dall|nell|sull|un)[’'])(?=\p{L})/giu, "$1 ");
+
 export const DIGITS: Record<string, number> = {
   ein: 1, eine: 1, einen: 1, einem: 1, einer: 1, eins: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, dutzend: 12,
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, dozen: 12,
   un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, docena: 12,
+  une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, douzaine: 12,
+  due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10, undici: 11, dodici: 12, dozzina: 12,
 };
 export const COUNTED = Object.keys(DIGITS).join("|");
-const HALF = "halbe[rsn]?|half(?: an?)?|medi[ao]";
-const START_HALF = new RegExp(String.raw`^(?:(?:eine?|einen|an?|one|una?) )?(?:${HALF}) `, "iu");
-const START_COUNT = new RegExp(String.raw`^(${COUNTED}) (?:(bis|oder|to|or|o|a) (${COUNTED}) )?(?!(?:paar|wenig|bisschen|few|little|bit|poco|${HALF})(?!\p{L}))`, "iu");
+const HALF = "halbe[rsn]?|half(?: an?)?|medi[ao]|demie?|mezz[ao]";
+const START_HALF = new RegExp(String.raw`^(?:(?:eine?|einen|an?|one|une?|una) )?(?:${HALF}) `, "iu");
+/** "Un demi-citron" is half of one, but "demi-écrémé" and "demi-sel" are kinds of milk and butter. */
+const HALF_JOINED = /^((?:une? )?demie?)-(?!(?:sel|écrémé|crème|glace)(?!\p{L}))/iu;
+const START_COUNT = new RegExp(String.raw`^(${COUNTED}) (?:(bis|oder|to|or|ou|à|o|a) (${COUNTED}) )?(?!(?:paar|wenig|bisschen|few|little|bit|poco|peu|po[’']?|${HALF})(?!\p{L}))`, "iu");
 const PERCENT = /\d{1,3}(?:[.,]\d{1,2})?%/g;
 /**
  * Numbers that are left over, as in "1 halbe Zwiebel", which is not one. Not the Spanish "once", as rice is
  * "rinsed once", nor what is done with "Mehl, sieben und beiseitestellen".
  */
-const UNREAD = /[\d½¼¾⅓⅔⅛⅜⅝⅞]|(?<!\p{L})(?:zwei|drei|vier|fünf|sechs|sieben(?= (?!und )\p{L})|acht|neun|zehn|elf|zwölf|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|halbe[rsn]?|half|medi[ao]|anderthalb|eineinhalb|viertel|quarter|cuarto|dutzend|dozen|docena|paar)(?!\p{L})/iu;
+const UNREAD = /[\d½¼¾⅓⅔⅛⅜⅝⅞]|(?<!\p{L})(?:zwei|drei|vier|fünf|sechs|sieben(?= (?!und )\p{L})|acht|neun|zehn|elf|zwölf|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|deux|trois|quatre|cinq|sept|huit|neuf|dix|onze|douze|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici|halbe[rsn]?|half|medi[ao](?! ?(?:[|,;)]|$))|demie?(?!-)|mezz[ao]|anderthalb|eineinhalb|viertel|quarter|cuarto|dutzend|dozen|docena|douzaine|dozzina|paar|paire|paio)(?!\p{L})/iu;
 
 /** With digits for a number that is written out at the start, and one before "Prise Salz". */
 function withDigits(text: string): string {
-  const spaced = text.replace(/(?<=\p{L})\/(?=\d)/gu, " / ").replace(/\bfl\.? ?oz\b/gi, "floz");
+  const spaced = text.replace(/(?<=\p{L})\/(?=\d)/gu, " / ").replace(/\bfl\.? ?oz\b/gi, "floz").replace(HALF_JOINED, "$1 ").replace(/^un[’'](?=\p{L})/iu, "un ");
   if (START_HALF.test(spaced)) return spaced.replace(START_HALF, "½ ");
   const counted = START_COUNT.exec(spaced);
   if (counted) {

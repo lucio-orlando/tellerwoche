@@ -7,8 +7,11 @@ const inPlainLetters = (word: string) => withoutUmlauts(plainWords(word).join(""
 export const setOf = (names: string) => new Set(names.split(/\s+/).map(inPlainLetters));
 
 /** They lead to a place, a purpose or a shape. "Mit" is none of them, as "Quark mit Früchten" is another food. */
-const PREPOSITIONS = setOf("in im ins an am auf aus zu zum zur für fürs nach bei bis to at into a al en for para");
-const PURPOSE = setOf("zum zur für fürs for para");
+const PREPOSITIONS = setOf(
+  `in im ins an am auf aus zu zum zur für fürs nach bei bis to at into a al en for para
+   à au aux du dans pour sur selon per su da dal dalla alla alle allo agli ai all nel nella nelle secondo`,
+);
+const PURPOSE = setOf("zum zur für fürs for para pour per da");
 /** Articles, sizes, how full a spoon is, and vague amounts. */
 const SMALL_WORDS = setOf(
   `der die das den dem des ein eine einen einem einer von vom oder und sowie je à ca circa etwa ungefähr knapp gut wenig
@@ -16,7 +19,11 @@ const SMALL_WORDS = setOf(
    gestr gehäuft heaped heaping rasa rasas colmada colmadas
    an the of or and plus more each about approx approximately large small medium size
    el la los las un una unos unas de del o y e aprox aproximadamente más cada grande grandes pequeño pequeña pequeños
-   pequeñas mediano mediana medianos medianas tamaño`,
+   pequeñas mediano mediana medianos medianas tamaño
+   le les un une des d ou et environ env très peu plus bien gros grosse grosses petit petite petits petites moyen
+   moyenne moyens moyennes grand grands taille chacun chacune rase rases rasé rasés bombé bombée bombés bombées
+   il lo gli i dello della dell dei degli delle uno di molto po più piccolo piccola piccoli piccole medio media medi
+   medie grandi grosso grossa grossi dimensioni ciascuno ciascuna colmo colma colmi colme raso rasi qb quanto basta altro altra`,
 );
 /** How something is prepared, as long as it stays the same food. */
 const PREPARED = setOf(
@@ -29,21 +36,40 @@ const PREPARED = setOf(
    peeled washed trimmed halved quartered cubed shredded beaten sifted pitted deseeded seeded torn rinsed thawed separated cut needed
    finamente fino fina picado picada picados picadas cortado cortada cortados cortadas rallado rallada rallados ralladas
    pelado pelada pelados peladas lavado lavada lavados lavadas enjuagado enjuagada enjuagados enjuagadas troceado troceada troceados troceadas batido batida batidos
-   batidas derretido derretida machacado machacada machacados machacadas tamizado tamizada separado separada separados separadas blando blanda frío fría`,
+   batidas derretido derretida machacado machacada machacados machacadas tamizado tamizada separado separada separados separadas blando blanda frío fría
+   haché hachés émincé émincés coupé coupés râpé râpés pelé pelés épluché épluchés lavé lavés rincé rincés pressé pressés
+   écrasé écrasés fondu fondus fondues ramolli ramollis ramollie ramollies mou molle battu battus battue battues tamisé tamisés
+   dénoyauté dénoyautés épépiné épépinés équeuté équeutés ciselé ciselés effeuillé effeuillés détaillé détaillés tranché
+   tranchés séparé séparés paré parés nettoyé nettoyés essoré essorés décongelé décongelés finement grossièrement
+   fraîchement légèrement fin fins froid froids tiède tièdes chaud chauds
+   tritato tritata tritati tritate affettato affettata affettati affettate tagliato tagliata tagliati tagliate grattugiato
+   grattugiata grattugiati grattugiate sbucciato sbucciata sbucciati sbucciate pelata pelate sciacquato sciacquata
+   sciacquati sciacquate lavato lavata lavati lavate schiacciato schiacciata schiacciati schiacciate fuso fusa fusi fuse
+   sciolto sciolta ammorbidito ammorbidita morbido sbattuto sbattuta sbattuti sbattute setacciato setacciata setacciati
+   setacciate denocciolato denocciolata denocciolati denocciolate snocciolato snocciolata snocciolati snocciolate pulito
+   pulita puliti pulite mondato mondata mondati mondate spezzettato spezzettata spezzettati spezzettate separato separati
+   scongelato scongelata scongelati scongelate finemente grossolanamente freddo fredda freddi fredde tiepido tiepida
+   tiepidi tiepide caldo calda caldi calde`,
 );
 /** Shapes to cut something into. */
 export const SHAPES = setOf(
   `ringe ringen streifen würfel würfeln würfeli würfelchen scheiben stücke stücken stückchen rädchen spalten schnitze
-   pieces chunks strips rings slices cubes trozos rodajas tiras dados cubos`,
+   pieces chunks strips rings slices cubes trozos rodajas tiras dados cubos
+   dés rondelles tranches lamelles quartiers morceaux bâtonnets julienne lanières brunoise copeaux fleurettes
+   dadini cubetti fette fettine rondelle strisce striscioline pezzi pezzetti spicchi anelli bastoncini listarelle tocchetti scaglie`,
 );
-export const AT_ROOM_TEMPERATURE = setOf("zimmertemperatur raumtemperatur room temperature temperatura ambiente");
+export const AT_ROOM_TEMPERATURE = setOf("zimmertemperatur raumtemperatur room temperature temperatura ambiente ambiante");
 /** Where a food goes, or what is done with it there. It need not end up on the plate. */
 export const PLACES = setOf(
   `garnieren garnitur dekoration dekorieren bestäuben bestreuen anbraten braten frittieren fritteuse wok schwimmend
    schwimmendbacken ausbacken herausbacken rausbacken andünsten dämpfen backen einfetten ausbuttern bestreichen servieren
    kochen form blech arbeitsfläche pfanne mühle belieben bedarf geschmack wahl
    taste serve serving garnish dusting greasing grease brushing drizzling fry frying fryer wok skillet fat deep deepfry deepfrying shallow shallowfrying
-   tin pan gusto molde decorar servir freír fritura freidora sartén espolvorear untar engrasar`,
+   tin pan gusto molde decorar servir freír fritura freidora sartén espolvorear untar engrasar
+   goût garnir décorer décoration saupoudrer cuire cuisson frire friture poêle moule plaque graisser beurrer badigeonner moulin
+   service servir plan travail parsemer arroser dorer dorure besoin
+   guarnire guarnizione decorare decorazione spolverare spolverizzare cuocere cottura friggere frittura padella stampo
+   teglia ungere imburrare spennellare servire piano lavoro bisogno piacere condire`,
 );
 /** Only after a preposition: "Mehl für den Teig" is flour, but "Pizza Teig" no pizza. */
 const AFTER_PREPOSITION = [SHAPES, AT_ROOM_TEMPERATURE, PLACES];
@@ -51,26 +77,33 @@ const AFTER_PREPOSITION = [SHAPES, AT_ROOM_TEMPERATURE, PLACES];
 export const EATEN_PARTS = setOf(
   `teig mürbeteig kuchenteig hefeteig biskuit sauce füllung creme buttercreme belag guss dressing topping boden streusel
    crumble glasur dough pastry crust batter cake filling base icing frosting buttercream glaze
-   salsa masa bizcocho relleno crema cobertura`,
+   salsa masa bizcocho relleno crema cobertura
+   pâte garniture farce glaçage crumble appareil fond nappage génoise vinaigrette
+   impasto ripieno glassa farcitura sugo condimento frolla besciamella`,
 );
 /** They tell which one it is: "pie crust", "masa quebrada". */
-export const KINDS_OF_PARTS = setOf("pie shortcrust quebrada");
+export const KINDS_OF_PARTS = setOf("pie shortcrust quebrada brisée sablée feuilletée tarte sfoglia");
 /** Parts of a dish. They are harmless as a purpose only, and titles of a part of the list with a colon: "Teig:" */
 const PARTS = new Set([
   ...EATEN_PARTS,
   ...KINDS_OF_PARTS,
-  ...setOf("garnitur marinade dekoration ausserdem sonstiges zutaten beilage guarnición"),
+  ...setOf("garnitur marinade dekoration ausserdem sonstiges zutaten beilage guarnición guarnizione décoration decorazione"),
 ]);
 /** White flour in Switzerland, Germany, Italy and France. More of the grain in it makes it another one. */
 const WHITE_FLOUR = /^typ(?:00?|45|55|65|400|405|550|630|720|812)$/;
 const ENDINGS = ["", "e", "er", "es", "en", "em"];
 
+/** They never have an ending: "pere" are pears in Italian, and no "per". */
+const UNCHANGING = setOf("per pour sur les des peu plus env");
+
 export function isIn(words: Set<string>, word: string): boolean {
   const plain = withoutUmlauts(word);
-  // Short words would become others: "ale" is no "al" with an ending.
-  return ENDINGS.some(
-    (ending) => plain.endsWith(ending) && (!ending || plain.length - ending.length >= 3) && words.has(plain.slice(0, plain.length - ending.length)),
-  );
+  return ENDINGS.some((ending) => {
+    const stem = plain.slice(0, plain.length - ending.length);
+    // Short words would become others: "ale" is no "al" with an ending.
+    const isWord = !ending || (stem.length >= 3 && !UNCHANGING.has(stem));
+    return plain.endsWith(ending) && isWord && words.has(stem);
+  });
 }
 
 export const isSmallWord = (word: string) => isIn(SMALL_WORDS, word);
@@ -79,11 +112,15 @@ export const isPrepared = (word: string) => isIn(PREPARED, word);
 /** "small" and "prepared" words change nothing, but only the first are never part of a name. */
 export type WordKind = "small" | "prepared" | "telling";
 
+/** Foods with a small word in their name, such as green peas. */
+const NAMED_SMALL = setOf("petitpois petitspois petitsuisse petitssuisses petitepeautre petitbeurre petitsbeurre petitsale petitlait petitpain petitspains");
+
 /** The kinds of words that follow each other, as in "Zwiebeln in feinen Ringen". */
 export function kindsOf(words: string[]): WordKind[] {
   let [isInPhrase, isPurpose] = [false, false];
-  return words.map((written) => {
+  return words.map((written, index) => {
     const word = plainWords(written).join("");
+    if (NAMED_SMALL.has(inPlainLetters(`${word}${words[index + 1] ?? ""}`))) return "telling";
     if (isIn(PREPOSITIONS, word)) [isInPhrase, isPurpose] = [true, isIn(PURPOSE, word)];
     else if (isInPhrase && (AFTER_PREPOSITION.some((names) => isIn(names, word)) || (isPurpose && isIn(PARTS, word)))) return "small";
     else if (isPrepared(word) || WHITE_FLOUR.test(word)) return "prepared";
@@ -103,15 +140,17 @@ const NO_FOOD = setOf(
    backblech gugelhopfform gratinform
    baking parchment greaseproof paper foil aluminium aluminum cling film plastic wrap kitchen twine string toothpick
    toothpicks skewer skewers wooden muffin cases
-   papel horno vegetal aluminio film hilo cocina palillos`,
+   papel horno vegetal aluminio film hilo cocina palillos
+   papier cuisson sulfurisé alimentaire alu cuisine ficelle essuietout curedents
+   carta forno pellicola trasparente alluminio stagnola spago stuzzicadenti pirottini`,
 );
-const FOR_SOMETHING = /^(?:für|for|para)(?: (?:den|die|das|the|el|la|los|las))? \p{L}+:?$/iu;
+const FOR_SOMETHING = /^(?:für|for|para|pour|per)(?: (?:den|die|das|the|el|la|los|las|le|les|il|lo|i|gli))? (?:l[’'])?\p{L}+ ?:?$/iu;
 
 /** Baking paper, a title such as "Für die Sauce", and little else. All other lines may hold food. */
 export function isNoFood(line: string): boolean {
   const text = line.trim();
   if (FOR_SOMETHING.test(text)) return true;
-  const words = plainWords(text).filter((word) => !/^(?:\p{N}+|cm|bogen)$/u.test(word));
+  const words = plainWords(text).filter((word) => !/^(?:\p{N}+|cm|bogen|feuilles?|rouleau|fogli[oa]?|rotolo)$/u.test(word));
   if (text.endsWith(":") && words.length === 1) return isIn(PARTS, words[0]!);
   const kinds = kindsOf(words);
   const telling = words.filter((_word, index) => kinds[index] === "telling");

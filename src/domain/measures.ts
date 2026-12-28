@@ -1,6 +1,6 @@
 import type { Unit } from "./units";
 
-// The words for measures, with the abbreviations of large recipe sites in German, English and Spanish.
+// The words for measures, with the abbreviations of large recipe sites in the languages of the app.
 
 /**
  * What a word after an amount means: `factor` of a unit, or without one, a measure that is none of our
@@ -15,46 +15,52 @@ export type Measure = ({ unit: Unit; factor: number; clear: boolean } | { unit: 
 
 const words = <const T>(value: T, names: string) => names.split(" ").map((name) => [name, value] as const);
 
-const CANS = "dose dosen döschen büchse büchsen konserve konserven can cans tin tins lata latas";
-const JARS = "glas gläser jar jars bote botes tarro tarros frasco frascos";
+const CANS =
+  "dose dosen döschen büchse büchsen konserve konserven can cans tin tins lata latas boîte boîtes boite boites conserve conserves " +
+  "scatola scatole scatoletta scatolette lattina lattine";
+const JARS = "glas gläser jar jars bote botes tarro tarros frasco frascos bocal bocaux barattolo barattoli";
 const CONTAINERS = new Set(`${CANS} ${JARS}`.split(" "));
 /** For patterns. */
 export const CONTAINER_NAMES = [...CONTAINERS].join("|");
 export const isContainer = (word: string) => CONTAINERS.has(word.toLowerCase());
 
 const UNIT_WORDS = new Map<string, Unit>([
-  ...words("g", "g gramm gram grams grs gm gms gramo gramos"),
-  ...words("kg", "kg kgs kilo kilos kilogramm kilogram kilograms kilogramo kilogramos"),
-  ...words("ml", "ml mls cc milliliter millilitre millilitres milliliters mililitro mililitros"),
-  ...words("dl", "dl deziliter decilitre decilitres decilitro decilitros"),
-  ...words("l", "l lt ltr liter litre litres liters litro litros"),
-  ...words("el", "el essl esslöffel esslöffeln esslöffeli tbsp tbsps tbs tbl tblsp tablespoon tablespoons cucharada cucharadas cda cdas"),
-  ...words("tl", "tl teel teelöffel teelöffeln teelöffeli kaffeelöffel kaffeelöffeli kaffeel tsp tsps teaspoon teaspoons cucharadita cucharaditas cdta cdtas cdita cditas"),
+  ...words("g", "g gramm gram grams grs gm gms gramo gramos gramme grammes grammo grammi"),
+  ...words("kg", "kg kgs kilo kilos kilogramm kilogram kilograms kilogramo kilogramos kilogramme kilogrammes chilo chilogrammo chilogrammi"),
+  ...words("ml", "ml mls milliliter millilitre millilitres milliliters mililitro mililitros millilitro millilitri"),
+  ...words("dl", "dl deziliter decilitre decilitres décilitre décilitres decilitro decilitros decilitri"),
+  ...words("l", "l lt ltr liter litre litres liters litro litros litri"),
+  ...words("el", "el essl esslöffel esslöffeln esslöffeli tbsp tbsps tbs tbl tblsp tablespoon tablespoons cucharada cucharadas cda cdas cs cucchiaio cucchiai"),
+  ...words("tl", "tl teel teelöffel teelöffeln teelöffeli kaffeelöffel kaffeelöffeli kaffeel tsp tsps teaspoon teaspoons cucharadita cucharaditas cdta cdtas cdita cditas cucchiaino cucchiaini"),
   // The tip of a knife holds about as much as three fingers do.
-  ...words("prise", "prise prisen pr msp messerspitze messerspitzen pinch pinches pizca pizcas"),
-  ...words("stueck", "stück stücke stk stck st piece pieces pc pcs pce unidad unidades ud uds pieza piezas pza pzas"),
-  ...words("zehe", "zehe zehen clove cloves diente dientes"),
-  ...words("bund", "bund bd büschel büscheli bündel bunch bunches manojo manojos"),
+  ...words("prise", "prise prisen pr msp messerspitze messerspitzen pinch pinches pizca pizcas pincée pincées pizzico pizzichi presa prese"),
+  ...words("stueck", "stück stücke stk stck st piece pieces pc pcs pce unidad unidades ud uds pieza piezas pza pzas pièce pièces pezzo pezzi"),
+  ...words("zehe", "zehe zehen clove cloves diente dientes gousse gousses spicchio spicchi"),
+  ...words("bund", "bund bd büschel büscheli bündel bunch bunches manojo manojos bouquet bouquets botte bottes mazzo mazzi mazzetto mazzetti"),
   ...words("dose", CANS),
   ...words(
     "packung",
     "packung packungen pack packs pck pckg pkg pkt pkts pk päckchen päckli paket pakete beutel briefli briefchen " +
-      "packet packets package packages sachet sachets paquete paquetes pqte sobre sobres",
+      "packet packets package packages sachet sachets paquete paquetes pqte sobre sobres paquet paquets " +
+      "confezione confezioni pacco pacchi pacchetto pacchetti busta buste bustina bustine",
   ),
 ]);
 
 /** What is always the same amount of one of our units. */
 const CONVERTED = new Map<string, readonly [Unit, number]>([
-  ...words(["g", 500], "pfund pfd"),
+  ...words(["g", 500], "pfund pfd livre livres"),
+  ...words(["g", 100], "etto etti"),
   ...words(["g", 10], "dag dkg deka"),
   ...words(["g", 454], "lb lbs pound pounds"),
-  ...words(["g", 28], "oz ounce ounces onza onzas"),
-  ...words(["ml", 10], "cl zentiliter centilitre centilitres centilitro centilitros"),
+  ...words(["g", 28], "oz ounce ounces onza onzas onces oncia"),
+  ...words(["ml", 10], "cl zentiliter centilitre centilitres centilitro centilitros centilitri"),
   ...words(["ml", 28], "floz"),
 ]);
 
+/** Without a word for what it is for, nobody knows its size. */
+const SOME_SPOON = new Set("cuillère cuillères cuillerée cuillerées".split(" "));
 /** They differ from country to country. */
-const CUPS = new Set("cup cups tasse tassen taza tazas".split(" "));
+const CUPS = new Set("cup cups tasse tassen tasses taza tazas tazza tazze".split(" "));
 /** Measures without a unit of ours. "2 slices" of ham would otherwise be two pieces. */
 const OTHER = new Set(
   (`${JARS} ` +
@@ -65,7 +71,11 @@ const OTHER = new Set(
     "ramas ramita ramitas hoja hojas chorro chorrito cabeza cabezas docena libra libras cm mm " +
     "becher schale schalen handvoll scheibe scheiben tranche tranchen zweig zweige zweiglein " +
     "blatt blätter stange stangen stängel stengel tropfen schuss spritzer würfel knolle knollen kopf köpfe kugel kugeln " +
-    "flasche flaschen riegel rippe rippen dutzend gutsch bogen").split(" "),
+    "flasche flaschen riegel rippe rippen dutzend gutsch bogen " +
+    "verre verres pot pots tranches feuille feuilles branche branches brin brins tige tiges poignée poignées goutte gouttes " +
+    "bouteille bouteilles tête têtes rondelle rondelles douzaine dizaine boule boules " +
+    "bicchiere bicchieri vasetto vasetti fetta fette foglia foglie rametto rametti gambo gambi manciata manciate ciuffo " +
+    "ciuffi goccia gocce bottiglia bottiglie testa cubetto cubetti panetto panetti dozzina decina paio").split(" "),
 );
 
 /** Pieces of a food by another name, for foods whose usual weight is that of such a piece. */
@@ -76,12 +86,27 @@ const PIECES = new Map<string, RegExp>([
   ...words(/(?:^| )fenchel$/i, "knolle knollen"),
 ]);
 
+/** Measures of several words, in patterns that ignore case. */
+const TABLESPOON = String.raw`c(?:uill?(?:[eè]r(?:es?|[ée]es?))?)?\.? ?[aà]\.? ?s(?:oupe)?|c\.s|cucchiaio? d[ai] (?:tavola|minestra)`;
+const TEASPOON = String.raw`c(?:uill?(?:[eè]r(?:es?|[ée]es?))?)?\.? ?[aà]\.? ?(?:c(?:af[ée])?|th[ée])|c\.c|cucchiain[oi] d[ai] (?:t[eèé]|caff[eèé])|cucchiaio? d[ai] (?:t[eèé]|caff[eèé])`;
+const KNIFE_TIP = String.raw`pointes? de couteau|punt[ae] di coltello`;
+/** One measure after an amount, without its full stop. All other words are taken one by one. */
+export const MEASURE = String.raw`(?:${TABLESPOON}|${TEASPOON}|${KNIFE_TIP})(?!\p{L})|\p{L}+`;
+const SEVERAL_WORDS = ([["el", TABLESPOON], ["tl", TEASPOON], ["prise", KNIFE_TIP]] as const).map(
+  ([unit, words]) => [unit, new RegExp(`^(?:${words})$`, "iu")] as const,
+);
+
 /** `word` stands right after the amount, and `hasStop` says whether a full stop follows it. */
 export function measureOf(word: string, hasStop: boolean, amount: number): Measure | undefined {
   const known = word.toLowerCase();
+  const several = SEVERAL_WORDS.find(([, words]) => words.test(known));
+  if (several) return { unit: several[0], factor: 1, clear: true };
   if (known === "gr") return gramsOrBig(hasStop, amount);
   // "2 KL Zucker" are spoons for coffee, and "1 kl. Zwiebel" is a small one.
   if (word === "KL") return { unit: "tl", factor: 1, clear: false };
+  // "2 cc de sel" are spoons for coffee, and "100 cc" are millilitres.
+  if (known === "cc") return amount < 10 ? { unit: "tl", factor: 1, clear: false } : { unit: "ml", factor: 1, clear: true };
+  if (SOME_SPOON.has(known)) return { unit: "el", factor: 1, clear: false };
   const unit = UNIT_WORDS.get(known);
   if (unit) return { unit, factor: 1, clear: true, isContainer: isContainer(known) };
   const converted = CONVERTED.get(known);
