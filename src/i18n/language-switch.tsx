@@ -8,7 +8,7 @@ export function LanguageSwitch() {
   const { t, locale: current } = useI18n();
   return (
     <form action={setLocaleAction}>
-      <fieldset className="flex flex-wrap justify-center gap-1">
+      <fieldset className="text-center text-balance">
         <legend className="sr-only">{t.language}</legend>
         {LOCALES.map((locale) => (
           <button
@@ -18,7 +18,7 @@ export function LanguageSwitch() {
             value={locale}
             lang={locale}
             aria-current={locale === current || undefined}
-            className="min-h-11 rounded-field px-3 text-muted underline-offset-6 hover:underline aria-current:font-semibold aria-current:text-ink aria-current:underline aria-current:decoration-ink aria-current:decoration-3"
+            className="mx-0.5 min-h-11 rounded-field px-3 text-muted underline-offset-6 hover:underline aria-current:font-semibold aria-current:text-ink aria-current:underline aria-current:decoration-ink aria-current:decoration-3"
           >
             {LOCALE_NAMES[locale]}
           </button>

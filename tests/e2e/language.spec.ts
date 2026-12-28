@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fill } from "@/i18n/format";
+import { LOCALES } from "@/i18n/locale";
 import { messages } from "@/messages";
 import { createHousehold, signIn } from "./household";
 
@@ -53,4 +54,15 @@ test("a new name leaves the language alone that was chosen before signing in, an
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("radio", { name: en.profile.followBrowser })).toBeChecked();
+});
+
+test("the languages fill their rows evenly on a small phone, none stands alone", async ({ page }) => {
+  for (const width of [320, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/login");
+    const tops = await page.locator("button[name=locale]").evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().top)));
+    expect(tops).toHaveLength(LOCALES.length);
+    const rows = [...new Set(tops)].map((top) => tops.filter((other) => other === top).length);
+    expect(Math.min(...rows), `at ${width}: ${rows}`).toBeGreaterThan(1);
+  }
 });
