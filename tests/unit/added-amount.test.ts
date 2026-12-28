@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { addedAmount } from "@/app/(app)/rezepte/added-amount";
 import type { Unit } from "@/domain/units";
 import { messages } from "@/messages";
+import { joined } from "./grams";
 
 const i18n = { locale: "de-CH", t: messages["de-CH"] } as const;
 const one = (amount: number) => ({ min: amount, max: amount });
@@ -28,7 +29,7 @@ test.each([
   // Without an amount.
   ["Salz", null, null, null, null],
 ] as const)("beside «%s», of which %s %s count, stands %s", (originalLine, amount, unit, grams, expected) => {
-  expect(addedAmount({ originalLine, quantity: amount === null ? null : one(amount), unit: unit as Unit | null, grams }, i18n)).toBe(expected);
+  expect(addedAmount({ originalLine, quantity: amount === null ? null : one(amount), unit: unit as Unit | null, grams }, i18n)).toBe(expected && joined(expected));
 });
 
 test("a range in grams needs no weight of its middle", () => {

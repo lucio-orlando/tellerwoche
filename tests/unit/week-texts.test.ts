@@ -5,6 +5,7 @@ import {
 import type { Meal, Person, PersonTotal } from "@/app/(app)/plan/week-data";
 import type { I18n } from "@/i18n/client";
 import { messages } from "@/messages";
+import { joined } from "./grams";
 
 const de: I18n = { locale: "de-CH", t: messages["de-CH"] };
 const en: I18n = { locale: "en", t: messages.en };
@@ -104,9 +105,9 @@ test("a number of a day says that it is too low", () => {
 });
 
 test("fat and carbohydrates are for those who have a goal for them", () => {
-  expect(otherNutrientsText(dayOf(1135), goals, de)).toBe("75 von 90 g Fett");
-  expect(otherNutrientsText(dayOf(1135, { missing: 1 }), { ...goals, carbs: 200 }, de)).toBe("mind. 75 von 90 g Fett");
-  expect(otherNutrientsText(dayOf(1135), { ...goals, carbs: 200 }, de)).toBe("75 von 90 g Fett · 0 von 200 g Kohlenhydrate");
+  expect(otherNutrientsText(dayOf(1135), goals, de)).toBe(joined("75 von 90 g Fett"));
+  expect(otherNutrientsText(dayOf(1135, { missing: 1 }), { ...goals, carbs: 200 }, de)).toBe(joined("mind. 75 von 90 g Fett"));
+  expect(otherNutrientsText(dayOf(1135), { ...goals, carbs: 200 }, de)).toBe(joined("75 von 90 g Fett · 0 von 200 g Kohlenhydrate"));
   expect(otherNutrientsText(dayOf(1135), null, de)).toBe("");
 });
 

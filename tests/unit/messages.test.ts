@@ -49,6 +49,11 @@ test("French has the spaces of its punctuation, and they never end a line", () =
   expect(texts).toEqual([]);
 });
 
+// "31 of 130" at the end of a line and a lonely "g" on the next one is hard to read in the narrow columns of the week.
+test.each(LOCALES)("%s never parts a number from its gram", (locale) => {
+  expect([...textsOf(messages[locale])].filter(([, text]) => /\} g(?!\p{L})/u.test(text))).toEqual([]);
+});
+
 // Whoever controls the app by voice says the word that they see.
 test.each(LOCALES)("%s has the visible word of a button in its spoken name", (locale) => {
   const { cooking, devices, review, shopping, stock } = messages[locale];

@@ -48,7 +48,7 @@ test("a household of one sees neither names nor who eats", async ({ page }) => {
   await openDay(page, monday);
   await expect(meal(page, /Älplermagronen/)).toHaveAccessibleName("Abendessen Älplermagronen mit Apfelmus");
   // Without a goal, the number stands alone. It is there more than once: with its unit it is heard, as that stands above in the table.
-  await expect(day(page, "Montag").getByRole("definition")).toHaveText([/^(\d+) \1 kcal$/, /^(\d+) g( \1 g Protein){2}$/]);
+  await expect(day(page, "Montag").getByRole("definition")).toHaveText([/^(\d+) \1 kcal$/, /^(\d+)\sg( \1\sg Protein){2}$/]);
   await meal(page, /Älplermagronen/).click();
   await expect(sheet(page).getByRole("group", { name: t.plan.yours })).toBeVisible();
   await expect(sheet(page).getByText(t.plan.automatic)).toHaveCount(0);
@@ -60,7 +60,7 @@ test("a day says once why its figures are incomplete, and in the columns only th
   await open(page);
   await openDay(page, monday);
   const onMonday = day(page, "Montag");
-  const nutrients = onMonday.getByRole("definition").filter({ hasText: /mind\. \d+ g Protein$/ }).filter({ visible: true });
+  const nutrients = onMonday.getByRole("definition").filter({ hasText: /mind\.\s\d+\sg Protein$/ }).filter({ visible: true });
   await expect(nutrients).toHaveCount(3);
   await expect(onMonday.getByText(fill(t.week.missing.one, { count: 1 }))).toHaveCount(1);
   await page.setViewportSize({ width: 1280, height: 800 });
