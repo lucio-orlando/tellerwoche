@@ -27,7 +27,9 @@ const open = async ({ page }: Visit, path = "/einkauf") => {
   await page.waitForLoadState("networkidle");
 };
 const line = (page: Page, name: string) => page.getByRole("checkbox", { name: new RegExp(`^${name}`) });
-const more = ({ page, t }: Visit, name: string) => page.getByRole("button", { name: fill(t.shopping.details, { amount: "@", name }).split("@")[1]! });
+// To the end of the name: "Patata" is not "Patata dolce".
+const more = ({ page, t }: Visit, name: string) =>
+  page.getByRole("button", { name: new RegExp(`${fill(t.shopping.details, { amount: "@", name }).split("@")[1]!}$`) });
 const close = async ({ page, t }: Visit) => {
   await page.getByRole("button", { name: t.actions.close }).click();
   await expect(sheet(page)).toHaveCount(0);
