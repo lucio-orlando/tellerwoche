@@ -7,8 +7,8 @@ import { fill, plural } from "@/i18n/format";
 import { Button } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
 import { List } from "@/ui/list";
+import { LoadingLine } from "@/ui/loading-line";
 import { SearchField } from "@/ui/search-field";
-import { LoadingLine } from "./loading-line";
 import { useFoodSearch } from "./use-pantry";
 
 export type PickedFood = { id: string; name: string };

@@ -5,8 +5,8 @@ import { fill, formatDate, labelled } from "@/i18n/format";
 import type { PantryChange, PantryDetails, Undo } from "@/server/pantry";
 import { Button } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
+import { LoadingLine } from "@/ui/loading-line";
 import { textLinkClass } from "@/ui/text-link";
-import { LoadingLine } from "./loading-line";
 import { amountText } from "./pantry-data";
 
 type LastChangesProps = {

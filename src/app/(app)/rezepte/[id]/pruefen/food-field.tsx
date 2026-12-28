@@ -3,12 +3,15 @@
 import { Plus } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { askServer } from "@/client/ask-server";
+import { patiently } from "@/client/patiently";
 import { useI18n } from "@/i18n/client";
 import { fill, formatNumber, plural } from "@/i18n/format";
+import { LoadingLine } from "@/ui/loading-line";
 import { TextField } from "@/ui/text-field";
 import type { FoodOption } from "../../food-option";
 
 const PAUSE_MS = 150;
+const LIST_CLASS = "absolute inset-x-0 top-22.5 z-10 overflow-hidden rounded-field border-[1.5px] border-outline bg-ground";
 
 type FoodFieldProps = {
   label: string;
@@ -101,7 +104,12 @@ export function FoodField({ label, initialQuery, food, onChange, onOwnFood, erro
         onBlur={() => setIsOpen(false)}
         onKeyDown={press}
       />
-      <div className={isShown ? "absolute inset-x-0 top-22.5 z-10 overflow-hidden rounded-field border-[1.5px] border-outline bg-ground" : "sr-only"}>
+      {isOpen && query.trim() !== "" && results === undefined && (
+        <div className={`${LIST_CLASS} animate-late px-3.5 py-3`}>
+          <LoadingLine />
+        </div>
+      )}
+      <div className={isShown ? LIST_CLASS : "sr-only"}>
         <p aria-live="polite" className={foods.length > 0 ? "sr-only" : "px-3.5 py-3 text-muted"}>
           {isShown && (results.hasFailed ? t.review.searchFailed : foods.length > 0 ? plural(t.review.results, foods.length, locale) : t.review.noFood)}
         </p>
@@ -164,7 +172,7 @@ function useFoods(query: string): Results | undefined {
     let isStopped = false;
     const timer = setTimeout(async () => {
       try {
-        const response = await askServer(`/rezepte/lebensmittel?${new URLSearchParams({ q: query })}`);
+        const response = await patiently(askServer(`/rezepte/lebensmittel?${new URLSearchParams({ q: query })}`));
         if (!response.ok) throw new Error(String(response.status));
         const foods = await response.json();
         if (!isStopped) setResults({ query, foods });
