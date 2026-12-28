@@ -26,8 +26,8 @@ const open = async ({ page }: Visit, path = "/einkauf") => {
   await page.goto(path);
   await page.waitForLoadState("networkidle");
 };
-const line = (page: Page, name: string) => page.getByRole("checkbox", { name: new RegExp(`^${name}`) });
-// To the end of the name: "Patata" is not "Patata dolce".
+// Whole names only: "Courge" is not "Courgette", and "Patata" is not "Patata dolce".
+const line = (page: Page, name: string) => page.getByRole("checkbox", { name: new RegExp(`^${name}(?!\\p{L})`, "u") });
 const more = ({ page, t }: Visit, name: string) =>
   page.getByRole("button", { name: new RegExp(`${fill(t.shopping.details, { amount: "@", name }).split("@")[1]!}$`) });
 const close = async ({ page, t }: Visit) => {
