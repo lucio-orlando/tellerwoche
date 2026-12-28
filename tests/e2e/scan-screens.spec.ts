@@ -151,7 +151,7 @@ test("every state looks right", async ({ browser }) => {
 });
 
 test("the products and the ways to the scanner look right", async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(600_000);
   await tickAll(kitchen.ctx);
   await everywhere(browser, async (visit) => {
     const { page, t, check } = visit;

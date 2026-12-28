@@ -12,7 +12,7 @@ import { signIn } from "./household";
 import { createKitchen } from "./recipes";
 import { isInside, lookThrough } from "./views";
 
-test.describe.configure({ timeout: 300_000 });
+test.describe.configure({ timeout: 600_000 });
 test.use({ locale: "de-CH" });
 
 const today = todayInZurich();

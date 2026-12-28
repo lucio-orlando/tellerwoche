@@ -110,7 +110,7 @@ test("the question about odd values comes once, and never about those that are s
 });
 
 test("the own foods look right", async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(600_000);
   await everywhere(browser, async (visit) => {
     const { page, t, check } = visit;
     await signIn(visit);

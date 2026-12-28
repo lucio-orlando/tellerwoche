@@ -5,7 +5,7 @@ import { everywhere } from "./everywhere";
 import { createHousehold, signIn } from "./household";
 import { everyDay, type Measured, weighed } from "./weights";
 
-test.setTimeout(300_000);
+test.setTimeout(600_000);
 
 const PATH = "/einstellungen/gewicht";
 

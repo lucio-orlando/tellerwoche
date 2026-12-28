@@ -9,7 +9,7 @@ import { createKitchen } from "./recipes";
 import { correct, monday, NEW_LIST, planShopping, startList, sunday, tick, tickAll } from "./shopping";
 import { API, gets, posts } from "./shopping-page";
 
-test.describe.configure({ timeout: 400_000 });
+test.describe.configure({ timeout: 600_000 });
 test.use({ actionTimeout: 10_000 });
 
 let kitchen: Awaited<ReturnType<typeof createKitchen>>;

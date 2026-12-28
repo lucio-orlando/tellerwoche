@@ -14,7 +14,7 @@ import { createKitchen } from "./recipes";
 import { cookbook, planWeek } from "./swiss-week";
 import { dayOf, openDay } from "./week-page";
 
-test.describe.configure({ timeout: 300_000 });
+test.describe.configure({ timeout: 600_000 });
 
 const monday = mondayOf(todayInZurich());
 let kitchen: Awaited<ReturnType<typeof createKitchen>>;

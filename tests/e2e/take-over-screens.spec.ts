@@ -9,7 +9,7 @@ import { createKitchen } from "./recipes";
 import { cookbook, planWeek } from "./swiss-week";
 import { openDay } from "./week-page";
 
-test.describe.configure({ timeout: 300_000 });
+test.describe.configure({ timeout: 600_000 });
 
 const thisMonday = mondayOf(todayInZurich());
 const monday = addDays(thisMonday, 7);

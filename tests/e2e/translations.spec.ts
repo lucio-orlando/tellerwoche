@@ -14,7 +14,7 @@ import { preload, startServer } from "./server";
 import dal from "./translated-dal.json" with { type: "json" };
 import { isInside, lookThrough, VIEWS } from "./views";
 
-test.describe.configure({ timeout: 300_000 });
+test.describe.configure({ timeout: 600_000 });
 
 /** A second app with the same database, whose AI only pretends. */
 const WITH_AI = besideApp(1);

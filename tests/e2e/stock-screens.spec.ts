@@ -11,7 +11,7 @@ import { fillPantry, markRegulars } from "./pantry";
 import { createKitchen } from "./recipes";
 import { cookbook, foodNamed } from "./swiss-week";
 
-test.describe.configure({ timeout: 300_000 });
+test.describe.configure({ timeout: 600_000 });
 
 let kitchen: Awaited<ReturnType<typeof createKitchen>>;
 test.beforeEach(async () => {

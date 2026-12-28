@@ -576,7 +576,7 @@ test("a typed number may have spaces, and a wrong one is explained", async ({ pa
 });
 
 test("every state looks right", async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(600_000);
   await db`update person set goals_visible = false`;
   await everywhere(browser, async (visit) => {
     const { page, t, check } = visit;

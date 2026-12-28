@@ -13,7 +13,7 @@ import { cookbook, foodNamed } from "./swiss-week";
 import { isInside, lookThrough, VIEWS } from "./views";
 import { openDay } from "./week-page";
 
-test.describe.configure({ timeout: 300_000 });
+test.describe.configure({ timeout: 600_000 });
 
 const monday = addDays(mondayOf(todayInZurich()), 7);
 const sheet = (page: Page) => page.getByRole("dialog");

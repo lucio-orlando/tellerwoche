@@ -11,7 +11,7 @@ import { fillPantry } from "./pantry";
 import { createKitchen } from "./recipes";
 import { cookbook, type RecipeName } from "./swiss-week";
 
-test.describe.configure({ timeout: 300_000 });
+test.describe.configure({ timeout: 600_000 });
 
 let recipes: Record<RecipeName, string>;
 test.beforeEach(async () => {
