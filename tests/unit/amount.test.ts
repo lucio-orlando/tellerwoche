@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { readAmount } from "@/domain/ingredient-line";
 import { amountText, writeAmount } from "@/i18n/amount";
-import { LOCALES } from "@/i18n/locale";
+import { type Locale, LOCALES } from "@/i18n/locale";
 import { messages } from "@/messages";
 
 const i18n = { locale: "de-CH", t: messages["de-CH"] } as const;
@@ -26,4 +26,9 @@ test("what a field shows is read back as the same amount in every language", () 
       expect([min, max]).toEqual([expect.closeTo(quantity.min, 10), expect.closeTo(quantity.max, 10)]);
     }
   }
+});
+
+test("one and a half is one in French, and more than one elsewhere", () => {
+  const cloves = (locale: Locale) => amountText({ min: 1.5, max: 1.5 }, "zehe", { locale, t: messages[locale] });
+  expect(LOCALES.map(cloves)).toEqual(["1½ Zehen", "1½ cloves", "1½ dientes", "1½ gousse", "1½ spicchi"]);
 });

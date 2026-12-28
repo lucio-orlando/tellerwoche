@@ -2,7 +2,7 @@ import { addDays, dateOf, mondayOf, weekNumberOf } from "@/domain/dates";
 import { roundPortion } from "@/domain/dividing";
 import type { MealStatus } from "@/domain/meal";
 import type { I18n } from "@/i18n/client";
-import { fill, formatDate, formatList, formatNumber, plural } from "@/i18n/format";
+import { fill, formatDate, formatList, formatNumber, plural, pluralForm } from "@/i18n/format";
 import type { When } from "./draft";
 import { dayName, type Meal, type Person, type PersonTotal } from "./week-data";
 
@@ -11,7 +11,7 @@ import { dayName, type Meal, type Person, type PersonTotal } from "./week-data";
 /** With {amount}, such as "0.75 Portionen". */
 export function portions(forms: { one: string; other: string }, servings: number, i18n: I18n): string {
   const amount = servingsText(servings, i18n);
-  return fill(roundPortion(servings) === 1 ? forms.one : forms.other, { amount, count: amount });
+  return fill(pluralForm(forms, roundPortion(servings), i18n.locale), { amount, count: amount });
 }
 
 /** Such as "0.75". Fractions are for recipes, as here numbers are compared. */

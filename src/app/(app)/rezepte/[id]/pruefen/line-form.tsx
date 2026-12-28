@@ -102,7 +102,7 @@ export function LineForm({ line, food, onFood, canRename, isQuiet, state, isPend
       </div>
       {needsWeight ? (
         <TextField
-          label={amount ? fill(t.review.weightOf[isSingular(amount) ? "one" : "other"], { amount: amountText(amount, unit, i18n) }) : t.review.weight}
+          label={amount ? fill(t.review.weightOf[isSingular(amount, i18n.locale) ? "one" : "other"], { amount: amountText(amount, unit, i18n) }) : t.review.weight}
           hint={amount ? t.review.weightHint : undefined}
           inputMode="decimal"
           autoComplete="off"

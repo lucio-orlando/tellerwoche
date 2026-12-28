@@ -72,6 +72,9 @@ test("portions read the way people say them", () => {
   expect([1.13, 0.87, 0.26].map(read)).toEqual(["1.1 Portionen", "0.9 Portionen", "0.3 Portionen"]);
   expect([1, 0.9999, 2, 0].map(read)).toEqual(["1 Portion", "1 Portion", "2 Portionen", "0 Portionen"]);
   expect(portions(messages.es.recipes.servings, 0.75, { locale: "es", t: messages.es })).toBe("0,75 raciones");
+  // In French, everything below two is one.
+  const french = (servings: number) => portions(messages.fr.recipes.servings, servings, { locale: "fr", t: messages.fr });
+  expect([0.75, 1, 1.5, 2].map(french)).toEqual(["0,75 portion", "1 portion", "1,5 portion", "2 portions"]);
 });
 
 test("a number that lacks something says so", () => {

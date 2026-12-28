@@ -130,7 +130,7 @@ function partsOf(line: DishLine, { quantity, unit, grams }: Amount, i18n: I18n):
   const weight = COUNTED.has(unit) && grams !== null && grams >= 1 ? ` (${gramsText(grams, i18n).replace(" ", "\u00a0")})` : "";
   const isPiece = unit === null || unit === "stueck";
   // "1½ Eier", as long as the name fits to the number.
-  const pieces = isPiece ? line.pieces[isSingular(quantity) ? "one" : "many"] : null;
+  const pieces = isPiece ? line.pieces[isSingular(quantity, i18n.locale) ? "one" : "many"] : null;
   if (pieces) return { amount: writeAmount(quantity, i18n.locale), food: `${pieces}${weight}` };
   return { amount: `${amountText(quantity, unit, i18n)}${weight}`, food: line.food ?? "" };
 }
