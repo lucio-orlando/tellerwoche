@@ -101,11 +101,11 @@ test("following the browser forgets the stored language", async () => {
 test("an unknown language changes nothing", async () => {
   const browser = new Browser();
   const { userId } = await setupAdmin(browser);
-  for (const locale of ["fr", "", "de-ch", "__proto__"]) await choose(browser, locale);
+  for (const locale of ["pt", "", "de-ch", "__proto__"]) await choose(browser, locale);
   await browser.run(() => setLocaleAction(new FormData()));
   expect(browser.jar.has("locale")).toBe(false);
 
-  browser.jar.set("locale", "fr");
+  browser.jar.set("locale", "pt");
   await db.execute(sql`update "user" set locale = 'xx' where id = ${userId}`);
   browser.acceptLanguage = "en";
   expect(await localeFor(browser)).toBe("en");

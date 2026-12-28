@@ -99,7 +99,7 @@ describe("the languages of a household", () => {
     expect((await getRecipeLanguages(home)).toSorted()).toEqual(["de-CH", "es"]);
     await setRecipeLanguage(admin, { language: "es", isOn: false });
     expect(await getRecipeLanguages(home)).toEqual(["de-CH"]);
-    await expect(setRecipeLanguage(admin, { language: "fr" as Locale, isOn: true })).rejects.toThrow();
+    await expect(setRecipeLanguage(admin, { language: "pt" as Locale, isOn: true })).rejects.toThrow();
     expect(await getRecipeLanguages(await newHousehold())).toEqual([]);
   });
 
@@ -128,12 +128,12 @@ describe("a translated recipe", () => {
   });
 
   test("one whose language nobody can tell is translated for everybody, and also shown like that", async () => {
-    const id = await newRecipe(home, { title: "Tarte aux poireaux", steps: ["Mélanger le tout."] });
+    const id = await newRecipe(home, { title: "Torta de alho-francês", steps: ["Misturar tudo muito bem."] });
     await choose("de-CH", "es");
     await translateRecipe(home, id, ai());
     expect(asked.map(({ languages }) => languages)).toEqual([["de-CH", "es"]]);
-    expect((await textsOf(reading("es"), id)).steps).toEqual(["Mélanger le tout. (es)"]);
-    expect((await getRecipe(reading("en"), id)).shown).toMatchObject({ steps: [{ text: "Mélanger le tout." }], isTranslated: false });
+    expect((await textsOf(reading("es"), id)).steps).toEqual(["Misturar tudo muito bem. (es)"]);
+    expect((await getRecipe(reading("en"), id)).shown).toMatchObject({ steps: [{ text: "Misturar tudo muito bem." }], isTranslated: false });
     expect((await getMissingTranslations(admin)).recipeIds).toEqual([]);
   });
 

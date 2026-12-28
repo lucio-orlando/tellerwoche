@@ -25,6 +25,8 @@ let database: Awaited<ReturnType<typeof startDatabase>>;
 let german: MemberCtx;
 let english: MemberCtx;
 let spanish: MemberCtx;
+let french: MemberCtx;
+let italian: MemberCtx;
 
 beforeAll(async () => {
   database = await startDatabase();
@@ -35,13 +37,13 @@ afterAll(() => database.stop());
 beforeEach(async () => {
   await db.delete(household);
   german = await newHousehold();
-  [english, spanish] = [{ ...german, language: "en" }, { ...german, language: "es" }];
+  [english, spanish, french, italian] = (["en", "es", "fr", "it"] as const).map((language) => ({ ...german, language })) as [MemberCtx, MemberCtx, MemberCtx, MemberCtx];
 });
 
 const idOf = async (name: string) =>
   (await db.select({ id: food.id }).from(food).where(and(eq(food.name, name), isNull(food.householdId))))[0]!.id;
 const nameFor = async (ctx: MemberCtx, id: string) => (await getFoods(ctx, [id])).get(id)!.name;
-const namesFor = (id: string) => Promise.all([german, english, spanish].map((ctx) => nameFor(ctx, id)));
+const namesFor = (id: string) => Promise.all([german, english, spanish, french, italian].map((ctx) => nameFor(ctx, id)));
 const eat = async (name: string) => {
   const foodId = await idOf(name);
   await saveMeal(german, { type: "food", date: TOMORROW, slot: "abendessen", foodId, gramsByPerson: { [german.personId]: 300 } });
@@ -49,26 +51,26 @@ const eat = async (name: string) => {
 
 describe("the name of a food", () => {
   test("is in the language of whoever reads it", async () => {
-    expect(await namesFor(await idOf("Zwiebel"))).toEqual(["Zwiebel", "Onion", "Cebolla"]);
+    expect(await namesFor(await idOf("Zwiebel"))).toEqual(["Zwiebel", "Onion", "Cebolla", "Oignon", "Cipolla"]);
   });
 
   test("stays what the household has called it", async () => {
     const onion = await idOf("Zwiebel");
     await updateFoodPrefs(german, onion, { displayName: "Bölle" });
-    expect(await namesFor(onion)).toEqual(["Bölle", "Bölle", "Bölle"]);
+    expect(await namesFor(onion)).toEqual(["Bölle", "Bölle", "Bölle", "Bölle", "Bölle"]);
     const own = await createFood(spanish, { name: "Barrita", section: "snacks", per100g: { kcal: 380, protein: 33, fat: 12, carbs: 35 } });
-    expect(await namesFor(own)).toEqual(["Barrita", "Barrita", "Barrita"]);
+    expect(await namesFor(own)).toEqual(["Barrita", "Barrita", "Barrita", "Barrita", "Barrita"]);
   });
 
   test("comes with the German one of the source only for those who read German", async () => {
     const onion = await idOf("Zwiebel");
-    const sourceNames = [german, english, spanish].map(async (ctx) => (await getFoods(ctx, [onion])).get(onion)!.sourceName);
-    expect(await Promise.all(sourceNames)).toEqual(["Zwiebel, roh", null, null]);
+    const sourceNames = [german, english, spanish, french, italian].map(async (ctx) => (await getFoods(ctx, [onion])).get(onion)!.sourceName);
+    expect(await Promise.all(sourceNames)).toEqual(["Zwiebel, roh", null, null, null, null]);
   });
 });
 
 describe("a name in another language", () => {
-  test.each(["Melocotón", "melocoton", "peach", "Pfirsich", "meloc"])("%s finds the food while typing, for everybody", async (query) => {
+  test.each(["Melocotón", "melocoton", "peach", "Pfirsich", "meloc", "pêche", "peche", "pesca"])("%s finds the food while typing, for everybody", async (query) => {
     const [found] = await searchFoods(german, query);
     expect(found).toMatchObject({ name: "Pfirsich" });
     expect((await searchFoods(spanish, query))[0]).toMatchObject({ id: found!.id, name: "Melocotón" });
