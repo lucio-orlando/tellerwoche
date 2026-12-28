@@ -56,6 +56,8 @@ export function Sheet({ open, onClose, isShort, focusAfter, children }: SheetPro
   const ask = useRef<(() => void) | null>(null);
   const [inside] = useState<Inside>({ isLocked, question, ask });
   const close = () => {
+    // In the moment a question appears, Radix still gives the Escape key to the sheet below it.
+    if (question.current) return question.current();
     if (!isLocked.current) (ask.current ?? onClose)();
   };
   useBackButton(open, inside, onClose);
@@ -120,7 +122,7 @@ export function useAskBeforeClosing(ask: (() => void) | null) {
   }, [inside, isNeeded]);
 }
 
-/** For a dialog that asks something above a sheet: the back button then only closes the dialog. */
+/** For a dialog that asks something above a sheet: the back button and the Escape key then only close the dialog. */
 export function useQuestion(isOpen: boolean, onClose: () => void) {
   const question = useContext(InsideContext)?.question;
   const close = useEffectEvent(onClose);

@@ -321,6 +321,29 @@ test("the menu of a meal works with the keyboard, and Escape closes only the men
   expect(await db`select status from planned_meal`).toEqual([{ status: "planned" }]);
 });
 
+test("Escape closes only the question, also in the moment it appears", async ({ page }) => {
+  await cook();
+  await page.goto(weekUrl);
+  await openDay(page, tuesday);
+  await dish(page).click();
+  await openMenu(page, t);
+  // Radix needs another moment to notice that there is something above the sheet. Nobody could press the key in time here.
+  await page.evaluate(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.querySelector("[role=alertdialog]")) return;
+      observer.disconnect();
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      document.body.dataset.pressed = "";
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await inMenu(page).last().click();
+  await expect(page.locator("body[data-pressed]")).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(sheet(page).getByRole("button", { name: t.plan.menu })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await isClosed(page);
+});
+
 test("the keyboard brings the last control of a sheet into view, also when it comes from the first one", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 500 });
   await cook();
