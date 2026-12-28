@@ -6,6 +6,7 @@ import { isSameWord } from "./wording";
 // Which ingredients a step of a recipe names. It is a help for whoever cooks and may miss one, so the others have to be in sight as well.
 
 type NamedLine = { id: string; text: string; food: string | null };
+type Food = { id: string; words: string[] };
 
 const EVERYTHING = /(?<!\p{L})(?:alle|sämtliche|all(?: of)?(?: the)?|tod[ao]s l[ao]s|tous les|tutti gli) (?:zutaten|ingr[eé]dients|ingredientes|ingredienti)(?!\p{L})/iu;
 /** Shorter words are the beginning or the end of many others. */
@@ -14,9 +15,15 @@ const MIN_PART = 4;
 const OF_EGG = /^ei(?:gelb|weiss|klar|schnee|masse)/;
 const ARTICLE = /^(?:der|die|das|den|dem)$/i;
 
-/** The IDs of the lines whose food the step names. A food with the very same name counts before one that only ends or begins like it. */
-export function linesOfStep(step: string, lines: NamedLine[]): Set<string> {
+/** For each step, the IDs of the lines whose food it names. */
+export function linesOfSteps(steps: string[], lines: NamedLine[]): Set<string>[] {
+  // Once for all steps, as it takes longer than all the rest.
   const foods = lines.filter(({ text }) => !isNoFood(text)).map((line) => ({ id: line.id, words: foodWordsOf(line) }));
+  return steps.map((step) => foodsIn(step, foods));
+}
+
+/** A food with the very same name counts before one that only ends or begins like it. */
+function foodsIn(step: string, foods: Food[]): Set<string> {
   if (EVERYTHING.test(step)) return new Set(foods.map(({ id }) => id));
   const named = new Set<string>();
   const words = step.match(/\p{L}+/gu) ?? [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linesOfStep } from "@/domain/step-lines";
+import { linesOfSteps } from "@/domain/step-lines";
 
 /** The lines of a recipe that a step names, as they are given. A food after "=" is the one that the household has confirmed. */
 function named(step: string, ...lines: string[]): string[] {
@@ -7,11 +7,11 @@ function named(step: string, ...lines: string[]): string[] {
     const [text, food = null] = line.split(" = ");
     return { id: line, text: text!, food };
   });
-  const ids = linesOfStep(step, all);
+  const ids = linesOfSteps([step], all)[0]!;
   return lines.filter((line) => ids.has(line));
 }
 
-describe("linesOfStep", () => {
+describe("linesOfSteps", () => {
   it("finds a food in the singular and the plural, and whatever is said about it", () => {
     const lines = ["320 g rote Linsen, gut gespült = Rote Linsen", "2 Zwiebeln, fein gehackt = Zwiebel", "3 Äpfel = Apfel"];
     expect(named("Die Linsen beigeben.", ...lines)).toEqual([lines[0]]);

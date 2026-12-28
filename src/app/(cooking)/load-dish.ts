@@ -3,7 +3,7 @@ import { dateOf, isStillToday, mondayOf, todayInZurich } from "@/domain/dates";
 import { isSameAmount, readLine } from "@/domain/ingredient-line";
 import type { MealStatus } from "@/domain/meal";
 import { mentionsAmounts } from "@/domain/step-amounts";
-import { linesOfStep } from "@/domain/step-lines";
+import { linesOfSteps } from "@/domain/step-lines";
 import { type Shown, type Titled, titled } from "@/domain/translation";
 import { type PieceNames, pieceNames, saysMore } from "@/domain/wording";
 import type { I18n } from "@/i18n/client";
@@ -87,9 +87,10 @@ function dishOf({ id, shown, servings, ingredients, steps }: RecipeView): Dish {
   const written = ingredients.map(({ id, originalLine: text, foodName, storedFoodName }, i) => ({
     id, text, food: lines[i]!.food === foodName ? storedFoodName : null,
   }));
+  const needed = linesOfSteps(steps, written);
   return {
     recipeId: id, ...titled(shown.title), servings, lines,
-    steps: steps.map((text, i) => ({ ...shown.steps[i]!, hasAmounts: mentionsAmounts(text), needs: [...linesOfStep(text, written)] })),
+    steps: steps.map((text, i) => ({ ...shown.steps[i]!, hasAmounts: mentionsAmounts(text), needs: [...needed[i]!] })),
   };
 }
 
