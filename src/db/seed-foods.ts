@@ -81,5 +81,8 @@ export async function seedFoods({ foods }: FoodData): Promise<void> {
       )
       insert into food_portion as old (food_id, unit, grams) select food_id, unit, grams from wanted
       on conflict (food_id, household_id, unit) do update set grams = excluded.grams where old.grams <> excluded.grams`);
+    // PostgreSQL counts rows by itself from time to time. If it does so halfway through this, it takes the tables for
+    // empty until the next time, and searches them in a way that needs minutes instead of milliseconds.
+    await tx.execute(sql`analyze food, food_term, food_portion`);
   });
 }

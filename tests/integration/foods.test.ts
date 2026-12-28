@@ -20,7 +20,7 @@ import {
   updateFoodPrefs,
 } from "@/server/foods";
 import { setTracking } from "@/server/stock";
-import { startDatabase } from "./auth-helpers";
+import { startDatabase, whileLocked } from "./auth-helpers";
 
 const data = foods as FoodData;
 const NOBODY = "00000000-0000-4000-8000-000000000000";
@@ -459,6 +459,28 @@ describe("seeding", () => {
     await Promise.all([seedFoods(data), seedFoods(data)]);
     expect(await snapshot()).toEqual(before);
     expect(await places()).toEqual(placesBefore);
+  });
+
+  test("leaves the database with the true number of rows, also if it has counted halfway", async () => {
+    await db.delete(food);
+    let seeding: Promise<void>;
+    // As the automatic count can: the foods are written by then, but not there yet for anybody else.
+    await whileLocked(sql`lock table food_portion in share mode`, async (waiting) => {
+      seeding = seedFoods(data);
+      await waiting(1);
+      await db.execute(sql`analyze food, food_term`);
+    });
+    await seeding!;
+    const { foods: seeded, terms, portions } = await snapshot();
+    // If it takes a table for empty, a search needs minutes instead of milliseconds.
+    expect(
+      await db.execute(sql`
+        select relname, reltuples::int as rows from pg_class
+        where oid in ('food'::regclass, 'food_portion'::regclass, 'food_term'::regclass) order by relname`),
+    ).toEqual([
+      { relname: "food", rows: seeded.length }, { relname: "food_portion", rows: portions.length }, { relname: "food_term", rows: terms.length },
+    ]);
+    expect(seeded).toHaveLength(data.foods.length);
   });
 
   test("a new version of the source keeps IDs and everything the household decided", async () => {
