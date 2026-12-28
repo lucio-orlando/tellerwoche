@@ -42,7 +42,7 @@ const NO_NUMBER = [
 const NUMBER_WORD = new RegExp(String.raw`(?<!\p{L})(?!${NO_NUMBER})(?:${COUNTED})(?![\p{L}-])`, "giu");
 /** In "a fuego medio", it is no half, and "half of the onions" is as much of them as there is. */
 const HALF =
-  /(?<!\p{L}|(?:fuego|temperatura|potencia|fuoco|fiamma|velocità|nel) )(?:halbe[rsn]?|half(?! (?:of|the)(?!\p{L}))|medi[ao]|demie?|mezz(?:a|o(?! al?(?!\p{L}))|(?=[’'])))(?=[ ’'-]\p{L})(?![ -](?:höhe|menge|altura|altezza|cottura|sel|écrémé|crème|glace)(?!\p{L}))(?: an?(?!\p{L})|[’'-])?/giu;
+  /(?<!\p{L}|(?:fuego|temperatura|potencia|fuoco|fiamma|velocità|nel) )(?:halbe[rsn]?|half(?! (?:of|the)(?!\p{L})|[- ]?way)|medi[ao]|demie?|mezz(?:a|o(?! al?(?!\p{L}))|(?=[’'])))(?=[ ’'-]\p{L})(?![ -](?:höhe|menge|altura|altezza|cottura|sel|écrémé|crème|glace)(?!\p{L}))(?: an?(?!\p{L})|[’'-])?/giu;
 /** "An hour and a half": the half belongs to the hour. */
 const TIME_AND_A_HALF = /(?<!\p{L})(heures?|or[ae]) (?:et|e) (?:demie?|mezz[ao])(?!\p{L})/giu;
 const ONE_AND_A_HALF = /(?<!\p{L})(?:anderthalb|eineinhalb)(?!\p{L})/giu;

@@ -169,8 +169,8 @@ function isNamed(words: string[], index: number): boolean {
   if (NAMED_SMALL.has(word + inPlainLetters(after)) || NAMED_BY_SECOND.has(inPlainLetters(before) + word)) return true;
   if (TEA.test(written.normalize("NFC")) || leads(words, index)) return true;
   if (word === "more") return BEFORE_BLACKBERRIES.has(inPlainLetters(before));
-  // Indian lentils, and "from the" in Italian, where something has to follow.
-  return word === "dal" && before !== "" && after === "";
+  // Indian lentils, and "from the" in Italian, which stands between two words.
+  return word === "dal" && (before === "" || after === "");
 }
 
 /** Pasta is a dish, but "pasta frolla" is a dough. */

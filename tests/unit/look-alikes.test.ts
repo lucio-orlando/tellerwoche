@@ -40,6 +40,8 @@ describe("the name of a food keeps what looks like a small word or a remark", ()
     ["1 Tête de Moine", "Tête de Moine"],
     ["2 EL Grand Marnier", "Grand Marnier"],
     ["200 g chana dal", "chana dal"],
+    ["Dal nach Gefühl", "Dal nach Gefühl"],
+    ["Dal de lentejas rojas con espinacas", "Dal de lentejas rojas con espinacas"],
     ["100 g de petits beurres", "petits beurres"],
     ["200 g de petits fruits", "petits fruits"],
     ["200 g di piccoli frutti", "piccoli frutti"],

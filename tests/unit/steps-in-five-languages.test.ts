@@ -23,6 +23,7 @@ describe("a step names no amount", () => {
     "Add the demi-glace and simmer.", "Demi-glace zugeben und köcheln.",
     "Der Teig sei weich, heisst es.", "Dabei sei Vorsicht geboten.", "Wichtig sei, dass der Teig kalt ist.", "Es sei eine gute Idee.", "Se sei di fretta, usa il forno.",
     // Parts and sides
+    "Fill the tin half-way.", "Turn the bread half-way through.",
     "Couper les tomates en deux.", "Faire dorer des deux côtés.", "Mélanger les deux préparations.", "Tagliare in quattro.", "Rosolare sui due lati.", "Mescolare i due composti.",
     // Times
     "Cuire 20 mn.", "Cuire pendant 1 h 15.", "Cuire 1 heure 30.", "Cuire trois quarts d’heure.", "Cuocere tre quarti d’ora.", "Cuocere per 1 ora e 30.",
