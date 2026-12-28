@@ -9,7 +9,7 @@ A self-hosted meal planner for one household: plan the week, and the app works o
   <img src="docs/images/week-wide-light.webp" alt="The week from Monday to Sunday as seven columns, each in its own colour. Every day has its meals and, below them, how much of their calorie goal Anna, Beat and Mia reach. Today is wider, with a button to cook and the dish on a large plate.">
 </picture>
 
-It runs in Docker on a server at home and is meant to be reached over the internet with HTTPS. The interface speaks German, English and Spanish, and each person chooses. The pictures show the German one.
+It runs in Docker on a server at home and is meant to be reached over the internet with HTTPS. The interface speaks German, English, Spanish, French and Italian, and each person chooses. The pictures show the German one.
 
 ## What it does
 
@@ -24,7 +24,7 @@ It runs in Docker on a server at home and is meant to be reached over the intern
 - **Every day has its own colour.** A planned meal has it, and so do its cooking mode and the tags on the shopping list that say which day needs what. A recipe has the colour of the day it is planned for next. The weekday, or the word "today", stands with the colour. On a phone, the week is seven bands, and a tap opens a day. On a wide screen, it is seven columns. The app is light or dark like your device, unless you choose one of them in the settings.
 - **One dish, a portion for each.** Whoever has a calorie goal gets a share that fits it, and everybody can change the shares by hand. The app adds up calories, protein, fat and carbohydrates per person and day. The values come from the Swiss Food Composition Database. Leftovers can be planned as another meal.
 - **Recipes from a link.** The app reads the ingredients and steps of a recipe page and matches each ingredient with a food. What it is not sure about, it asks. Recipes can also be pasted as text or written by hand.
-- **Everybody reads in their own language.** The app and its foods are in German, English and Spanish. With a key for the [AI](#translating-recipes), recipes are translated as well, into the languages that your household chooses. The original stays one tap away.
+- **Everybody reads in their own language.** The app and its foods are in German, English, Spanish, French and Italian. With a key for the [AI](#translating-recipes), recipes are translated as well, into the languages that your household chooses. The original stays one tap away.
 - **A ranking instead of a grade.** Which recipes have the most protein, fibre or vegetables, and which the least saturated fat or calories? Each of these is a list of its own, with the value of every recipe. The page of a recipe names what it has much of. There is no overall health score, as one number would hide what it is made of. A recipe with a missing value has no place, and the app says why.
 - **A stock without bookkeeping.** Scan the barcodes of what you bought. Meals take their ingredients off by themselves. Fruit, milk or oil are only "there", "low" or "out", so nobody has to count apples. What is low comes first. If an amount is too old to be trusted, the app asks before it makes the next list.
 - **Cooking mode.** One step per screen in large type, with the amounts for the servings you cook, and the screen stays on. On a computer, the ingredients, the steps and what comes next stand beside it, and the arrow keys turn the page. At the end it says how many grams go on each plate.
@@ -313,7 +313,7 @@ Before each request, the app reserves the most it can cost, and corrects this to
 
 ### Translating recipes
 
-Under Settings → AI for recipes, an administrator chooses the languages your household needs. With German and Spanish, a German recipe is translated only into Spanish, and an English one into both. The app tells the language by the small words of a recipe, which costs nothing. If that is not clear, as in a very short recipe or a French one, it is translated into all chosen languages. Nothing is translated until a language is chosen.
+Under Settings → AI for recipes, an administrator chooses the languages your household needs. With German and Spanish, a German recipe is translated only into Spanish, and an English one into both. The app tells the language by the small words of a recipe, which costs nothing. If that is not clear, as in a very short recipe or a Portuguese one, it is translated into all chosen languages. Nothing is translated until a language is chosen.
 
 - **New and changed recipes** are translated by themselves. After a change, only the texts that are new are sent, about a minute later. These requests count for the person who made the change.
 - **All other recipes** wait for a button on the same page, such as "Translate 42 recipes". It shows about what this will cost, and translates only what is missing. These requests do not count for the day of a person, but for the monthly limit like all others.
@@ -321,7 +321,7 @@ Under Settings → AI for recipes, an administrator chooses the languages your h
 - **The original is always kept.** People change the original, never the translation, and a recipe and its cooking mode both have a button to see it. The app compares the numbers of each text and their measures, also degrees and minutes, with the original. If they differ, it shows the original of that text instead.
 - A language that is switched off keeps what has been translated already.
 
-Foods have their names in all three languages without any AI. Names that somebody types in stay as they are.
+Foods have their names in all five languages without any AI. Names that somebody types in stay as they are.
 
 ### Limit and key at Anthropic
 
@@ -652,7 +652,7 @@ The times are from a laptop with 14 cores that was also busy with other things, 
 | `src/db` | Tables in `schema`, migrations, loading the foods |
 | `src/app` | Pages and server actions. The addresses are German: `plan`, `einkauf`, `rezepte`, `vorrat` |
 | `src/ui`, `src/forms`, `src/client` | Shared components, forms, and hooks for the browser |
-| `src/messages`, `src/i18n` | All texts in three languages, and how they are filled in |
+| `src/messages`, `src/i18n` | All texts in five languages, and how they are filled in |
 | `src/proxy.ts` | Runs before every page: renews sessions, refuses foreign forms, sets the content policy |
 | `drizzle` | Migrations as SQL |
 | `data` | The foods that the app ships, and the decisions made by hand about them |
@@ -681,8 +681,8 @@ The foods come from the [Swiss Food Composition Database](https://naehrwertdaten
    - another word for a food that is there: `data/food-words.json`,
    - a spice, or a variety with the values of another food: `data/own-foods.json`, with the next free number below 0,
    - what one piece weighs: `data/portions.json`,
-   - words for it in English and Spanish: `data/translations.json`,
-   - its English and Spanish name: `data/food-names.json`. Every food needs one.
+   - words for it in the other languages: `data/translations.json`,
+   - its name in the other languages: `data/food-names.json`. Every food needs one in each of them.
 2. Run `npm run foods:build -- data/source/swiss-foods-7.1.xlsx`. It writes `data/foods.json`, which is never changed by hand.
 3. Run `npx vitest run tests/unit/build-foods.test.ts`. It fails if a word could mean two foods, or if the file was not built again.
 4. Run `npm run db:prepare` to load the foods into your database.
@@ -699,7 +699,7 @@ This builds the app, lets an invented household live in it on a fixed day, and w
 
 - Open an issue before a large change. Report security problems [in private](SECURITY.md) instead.
 - A change comes with a test that fails without it, and all tests above pass.
-- Every text is there in three languages. Code and comments are in English, and a comment says why, not what.
+- Every text is there in five languages. Code and comments are in English, and a comment says why, not what.
 - New dependencies need a good reason. Versions are exact.
 - Commits are small, with a message such as `fix(list): keep ticked items when the plan changes`.
 
