@@ -8,9 +8,10 @@ import { secretsIn, serverLog } from "./server-log";
 
 /** Runs the built app with an empty database of its own. At the end, nothing secret may be in what it has written. */
 export default async function globalSetup() {
-  // `next build` leaves these out of the standalone folder, see the Dockerfile.
-  await cp(".next/static", `${BUILT_APP}/.next/static`, { recursive: true });
-  await cp("public", `${BUILT_APP}/public`, { recursive: true });
+  // `next build` leaves these out of the standalone folder, which it always empties, see the Dockerfile. What another run
+  // has put there stays: copied again, it would be gone for an instant, while the app of that run needs it.
+  await cp(".next/static", `${BUILT_APP}/.next/static`, { recursive: true, force: false });
+  await cp("public", `${BUILT_APP}/public`, { recursive: true, force: false });
   const database = await createTestDatabase();
   // For the tests, which look into the database and the files as well.
   process.env.DATABASE_URL = database.url;
