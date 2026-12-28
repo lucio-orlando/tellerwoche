@@ -1,5 +1,6 @@
 import { FILLED, FRACTIONS, SIGNS } from "./ingredient-line";
 import { MEASURE, MEASURE_OF_WORDS, measureOf } from "./measures";
+import { numbersInWords } from "./step-amounts";
 import type { Unit } from "./units";
 
 // Whether a translation can stand in for its original, as far as a machine can tell. With another amount a dish is
@@ -15,13 +16,30 @@ type Amount = { value: number; measure: string };
  */
 export function isFaithful(original: string, translated: string): boolean {
   if (!translated.trim() || translated.length > maxLength(original)) return false;
+  // Only the French put a space into a number. In the original, "1 200 g" can be a pack of 200 g.
+  const [originals, translations] = [readingsOf(original, NO_BREAK_SPACE), readingsOf(translated, /[ \u00a0\u202f]/)];
+  return originals.some((one) => translations.some((other) => saysTheSame(one, other)));
+}
+
+const NO_BREAK_SPACE = /[\u00a0\u202f]/;
+const CUBIC_CENTIMETRES = /(?<=\d ?)c\.? ?c(?!\p{L})/giu;
+
+/** What a text can mean: "5 cc" are spoons for coffee or millilitres, and "1 200 g" can be one number. */
+function readingsOf(text: string, space: RegExp): string[] {
+  const joined = text.replace(new RegExp(String.raw`(?<![\d.,])(\d{1,3})(?:${space.source})(?=\d{3}(?!\d))`, "gu"), "$1");
+  return [...new Set([text, joined].flatMap((one) => [one, one.replace(CUBIC_CENTIMETRES, "ml")]))];
+}
+
+function saysTheSame(original: string, translated: string): boolean {
   const [from, to] = [amountsIn(original), amountsIn(translated)];
-  const measuresOf = (amounts: Amount[], value: number) => amounts.filter((amount) => amount.value === value).map(({ measure }) => measure);
+  const [here, there] = [from, to].map((amounts) => Map.groupBy(amounts, ({ value }) => value)) as [Map<number, Amount[]>, Map<number, Amount[]>];
+  const measuresOf = (amounts: Amount[] = []) => amounts.map(({ measure }) => measure);
   return (
     isSame(from.map(({ value }) => `${value}`).sort(), to.map(({ value }) => `${value}`).sort()) &&
     isSame(exactIn(from), exactIn(to)) &&
-    !from.some(({ value }) => areOthers(measuresOf(from, value), measuresOf(to, value))) &&
-    !areOthers(measuresIn(original, from), measuresIn(translated, to))
+    ![...here].some(([value, amounts]) => areOthers(measuresOf(amounts), measuresOf(there.get(value)))) &&
+    !areOthers(measuresIn(original, from), measuresIn(translated, to)) &&
+    !areOthers(numbersInWords(original), numbersInWords(translated))
   );
 }
 
@@ -30,9 +48,9 @@ const maxLength = (original: string) => 3 * original.length + 40;
 
 const isSame = (a: string[], b: string[]) => a.length === b.length && a.every((value, i) => value === b[i]);
 
-/** Whether each has a measure that the other has not. If only one has more, it says something in other words. */
-const areOthers = (a: string[], b: string[]) => hasMore(a, b) && hasMore(b, a);
-const hasMore = (a: string[], b: string[]) => a.some((measure) => measure && !b.includes(measure));
+/** Whether each has a measure or a number that the other has not. If only one has more, it says something in other words. */
+const areOthers = <T extends string | number>(a: T[], b: T[]) => hasMore(new Set(a), new Set(b)) && hasMore(new Set(b), new Set(a));
+const hasMore = <T>(a: Set<T>, b: Set<T>) => [...a].some((one) => one && !b.has(one));
 
 // ---- Numbers
 
@@ -87,7 +105,7 @@ const WORDS = namesOf({
   inch: "zoll inch inches pulgada pulgadas pouce pouces pollice pollici",
 });
 /** Those that only mean it right after a number. */
-const SHORT = namesOf({ s: "s sec secs sek seg", min: "min mins", h: "h hr hrs std" });
+const SHORT = namesOf({ s: "s sec secs sek seg", min: "min mins mn", h: "h hr hrs std" });
 
 const AFTER = new RegExp(String.raw`^(?: ${FILLED})?( ?[°º]|['’′](?!\p{L}))? ?(?:(${MEASURE})(\.?)(?: (${MEASURE}))?)?`, "iu");
 /** An oven of a home does not reach so many degrees Celsius. */
@@ -116,6 +134,7 @@ function heatOf(value: number, word: string): string {
 function measureCalled(word: string, hasStop: boolean, value: number): string {
   const measure = measureOf(word, hasStop, value);
   if (measure?.unit && EXACT.has(measure.unit)) return `${measure.unit} ${measure.factor}`;
+  if (measure?.unit === "prise") return "pinch";
   return SHORT.get(word.toLowerCase()) ?? WORDS.get(word.toLowerCase()) ?? "";
 }
 
@@ -133,5 +152,7 @@ const measuresIn = (text: string, amounts: Amount[]): string[] =>
   [
     ...amounts.map(({ measure }) => measure),
     ...(text.toLowerCase().match(/\p{L}+/gu) ?? []).map((word) => WORDS.get(word) ?? ""),
+    // Not "el", which is "the" in Spanish.
+    ...(text.match(/(?<!\p{L})[ET]L(?!\p{L})/gu) ?? []).map((spoon) => measureCalled(spoon, false, 1)),
     ...(text.match(MEASURE_OF_WORDS) ?? []).map((words) => measureCalled(words, false, 1)),
   ];

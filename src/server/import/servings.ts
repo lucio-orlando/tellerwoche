@@ -57,12 +57,20 @@ const STATED = new RegExp(
 const JUDGED = String.raw`[^.,;:!?]{0,40}?(?<!\p{L})(?:zu ?(?:viel|wenig|gross|klein|knapp)|genug|too (?:much|little|big|small)|enough|plenty|demasiad\p{L}|(?:muy|más bien) poc[oa]|suficiente|de sobra|trop|assez|suffisant|tropp[oaie]|abbastanza|sufficient[ei])`;
 /** "8 Personen haben das gekocht" says something else, but nobody cooks "für 4 Personen" by chance. */
 const FOR_PEOPLE = new RegExp(String.raw`(?<!\p{L})(?:${FOR}) (?:ca\.? )?${NUMBERS}${PEOPLE}(?!\p{L}|${JUDGED})`, "giu");
+/** "Per 2 servings" and "pour 4 portions into" are English, where they say something else than in Italian and French. */
+const ENGLISH = /^per \S+ (?:serving|people|portion|persons?(?!\p{L}))|^pour .*(?: (?:of|in|into|onto|over)(?!\p{L}))$/iu;
+/** What stands beside "pour 1 portion" then is about one serving, however many the recipe has. */
+const VALUES = /kcal|kj(?!\p{L})|kalor|calor|nutri|nährwert|valeurs|valor[ie]/iu;
 
 /** All servings that a text states, line by line. A number alone is as likely a rating or a time. */
 export function statedServings(lines: string[]): number[] {
   const stated = lines.flatMap((line) => {
     const text = line.slice(0, 200);
-    return STATED.test(text) ? [text.replace(/[ .:)]+$/, "")] : (text.match(FOR_PEOPLE) ?? []);
+    if (STATED.test(text)) return [text.replace(/[ .:)]+$/, "")];
+    const isOfOne = (words: string) => VALUES.test(text) && parseServings(words) === 1;
+    return [...text.matchAll(FOR_PEOPLE)]
+      .filter(({ 0: words, index }) => !ENGLISH.test(words + /^(?: \p{L}+)?/u.exec(text.slice(index + words.length))![0]) && !isOfOne(words))
+      .map(([words]) => words);
   });
   return stated.map(parseServings).filter((count) => count !== null);
 }

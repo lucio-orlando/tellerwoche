@@ -4,7 +4,7 @@ import { isFaithful } from "@/domain/faithful";
 import { readLine } from "@/domain/ingredient-line";
 import { splitAmount } from "@/domain/split-amount";
 import { mentionsAmounts } from "@/domain/step-amounts";
-import { linesOfStep } from "@/domain/step-lines";
+import { linesOfSteps } from "@/domain/step-lines";
 import { isSameWord, saysMore } from "@/domain/wording";
 import { readPlainText } from "@/server/import/plain-text";
 import { parseServings, statedServings } from "@/server/import/servings";
@@ -25,6 +25,12 @@ describe("the servings", () => {
   test.each([
     ["Pour 4 personnes", [4]], ["Recette pour 4 personnes, toute simple.", [4]], ["Per 4 persone", [4]], ["Ricetta per 4 persone, facilissima.", [4]],
     ["Pour 2 personnes c’est trop", []], ["Largement assez : pour 2 personnes c’était bien assez", []], ["Per 2 persone è troppo", []], ["per 6 persone è più che abbastanza", []],
+    // The values are about one serving, and the recipe is about more.
+    ["Valeurs nutritionnelles pour 1 portion", []], ["Valori nutrizionali per 1 porzione", []], ["Pour 1 personne : 450 kcal", []], ["350 kcal per 1 serving", []],
+    ["Nutrition per 1 serving: 350 kcal", []], ["Nährwerte für 1 Portion: 350 kcal", []], ["Für 4 Personen, 350 kcal pro Portion", [4]],
+    ["Pour 4 personnes, 350 kcal par portion", [4]], ["Une recette pour 1 personne, toute simple.", [1]],
+    // "Pour" and "per" are English words as well.
+    ["Pour 4 portions of batter into the pan and enjoy.", []], ["Cost per 2 servings: $4", []],
     ["8 personnes ont cuisiné cette recette", []], ["Prêt en 35 minutes", []], ["Pronto in 35 minuti", []],
   ])("that %j states are %j", (line, counts) => expect(statedServings([line])).toEqual(counts));
 });
@@ -42,6 +48,18 @@ describe("a pasted recipe", () => {
 
   test.each(["Préparation", "Étapes", "Etapes de préparation", "Réalisation", "Marche à suivre", "Méthode", "Preparazione", "Procedimento", "Istruzioni", "Svolgimento", "Passaggi", "Come si prepara"])(
     "has its steps below %j", (heading) => expect(readPlainText(`Tarte\nIngrédients\n1 œuf\n${heading}\nCuire.`)?.steps).toEqual(["Cuire."]),
+  );
+
+  test.each([["French", "Préparation : 20 min", "Ingrédients"], ["Italian", "Preparazione: 20 min", "Ingredienti"], ["German", "Zubereitung: 20 min", "Zutaten"]])(
+    "in %s, a time above the ingredients is no title of the steps", (_name, time, title) => {
+      expect(readPlainText(`Tarte\n${time}\n${title}\n1 œuf\n200 g de farine\n${time.split(/ ?:/)[0]}\nCuire.\nServir.`)).toMatchObject({
+        ingredientLines: ["1 œuf", "200 g de farine"], steps: ["Cuire.", "Servir."],
+      });
+      expect(readPlainText(`Tarte\n${time}\n${title}\n1 œuf\n200 g de farine\n1. Cuire.\n2. Servir.`)).toMatchObject({
+        ingredientLines: ["1 œuf", "200 g de farine"], steps: ["Cuire.", "Servir."],
+      });
+      expect(readPlainText(`Tarte\n${title}\n1 œuf\n${time}\nCuire.`)).toMatchObject({ ingredientLines: ["1 œuf"], steps: ["Cuire."] });
+    },
   );
 
   test("without headings, facts are no ingredients", () => {
@@ -69,7 +87,7 @@ describe("steps", () => {
   ])("%j names none", (step) => expect(mentionsAmounts(step)).toBe(false));
 
   const named = (step: string, ...lines: string[]) => {
-    const ids = linesOfStep(step, lines.map((text) => ({ id: text, text, food: null })));
+    const ids = linesOfSteps([step], lines.map((text) => ({ id: text, text, food: null })))[0]!;
     return lines.filter((line) => ids.has(line));
   };
   test("name their ingredients", () => {

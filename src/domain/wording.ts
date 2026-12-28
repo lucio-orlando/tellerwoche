@@ -9,8 +9,8 @@ const JOINTS = new Set("bis oder to or a o of de ou d du des di del dell".split(
 const PLURALS = ["", "n", "en", "e", "er", "s", "x"];
 /** Italian words change their end: "cipolla, cipolle", "pomodoro, pomodori", "zucca, zucche". */
 const ITALIAN_PLURALS = [["cia", "ce"], ["gia", "ge"], ["ca", "che"], ["ga", "ghe"], ["co", "chi"], ["go", "ghi"], ["io", "i"], ["a", "e"], ["o", "i"], ["e", "i"]] as const;
-/** Two foods, and no plural of each other. */
-const NO_PLURALS = new Set(["paste"]);
+/** Foods of their own, and no plural of "pasta", "latta", "sala" and "panna". */
+const NO_PLURALS = new Set(["paste", "latte", "sale", "panne"]);
 
 /** Whether a line says anything beside an amount and `food`, such as "in Ringen" or "ca.". In doubt, it does. */
 export function saysMore(line: string, food: string): boolean {
@@ -65,6 +65,8 @@ export const isSameWord = (a: string, b: string) => isFormOf(a, b) || isFormOf(b
 /** Not "Eis" of "Ei". */
 const isFormOf = (form: string, word: string) =>
   PLURALS.some((ending) => form === word + ending && (ending !== "s" || word.length > 2)) || isItalianPlural(form, word) || (form === "uova" && word === "uovo");
-/** Shorter words are too alike. */
-const isItalianPlural = (form: string, word: string) =>
-  word.length > 3 && !NO_PLURALS.has(form) && ITALIAN_PLURALS.some(([one, many]) => word.endsWith(one) && form === word.slice(0, -one.length) + many);
+/** Shorter words are too alike. Only the first ending that fits counts: "pesca" becomes "pesche", and "pesce" is fish. */
+function isItalianPlural(form: string, word: string): boolean {
+  const [one, many] = ITALIAN_PLURALS.find(([one]) => word.endsWith(one)) ?? [];
+  return one !== undefined && word.length > 3 && !NO_PLURALS.has(form) && form === word.slice(0, -one.length) + many;
+}

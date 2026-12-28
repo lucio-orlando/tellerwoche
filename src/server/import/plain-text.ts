@@ -29,7 +29,7 @@ const MIN_SENTENCE = 30;
 export function readPlainText(text: string): RawRecipe | null {
   const lines = tidyLines(text).map(undecorated).filter(Boolean);
   const heading = findHeading(lines, INGREDIENTS_HEADING);
-  const stepsHeading = findHeading(lines, STEPS_HEADING);
+  const stepsHeading = findStepsHeading(lines, heading);
   // "Für 4 Personen" often stands between the heading and the list.
   const below = lines[heading + 1] ?? "";
   const isServings = heading >= 0 && statedServings([below]).length > 0;
@@ -68,6 +68,15 @@ const undecorated = (line: string) =>
 
 const findHeading = (lines: string[], heading: RegExp) =>
   lines.findIndex((line) => line.length <= MAX_HEADING && heading.test(line));
+
+/** "Préparation : 20 min" above the ingredients is a time. Below them, it can be the title as well. */
+function findStepsHeading(lines: string[], ingredientsHeading: number): number {
+  const isTime = (line: string) => /\d/.test(line);
+  const title = findHeading(lines.map((line) => (isTime(line) ? "" : line)), STEPS_HEADING);
+  if (title >= 0) return title;
+  const below = findHeading(lines.slice(ingredientsHeading + 1), STEPS_HEADING);
+  return ingredientsHeading >= 0 && below >= 0 ? ingredientsHeading + 1 + below : -1;
+}
 
 /** Lines that also start with a number: "4.8", "35 Minuten", "350 kcal", "4 Personen", "128 Bewertungen". */
 const FACT =
