@@ -13,13 +13,16 @@ export const VIEWS = [
   { name: "a page of 260 pixels", width: 260, height: 600, text: 100 },
 ];
 
-/** Controls and texts whose edges lie outside the view, or outside what holds them. A plate of the week may, as it says nothing. */
+/**
+ * Controls and texts whose edges lie outside the view, or outside what holds them. A plate of the week may, as it says
+ * nothing, and so may what somebody reaches by moving a row that scrolls sideways.
+ */
 const cutOff = (page: Page, scope: string) =>
   page.evaluate((selector) => {
     const box = document.querySelector(selector)!.getBoundingClientRect();
     const [left, right] = [Math.max(0, box.left), Math.min(document.documentElement.clientWidth, box.right)];
     return [...document.querySelectorAll(`${selector} :is(button, a, input:not([type=radio], [aria-hidden]), label, span, h1, h2, h3, p)`)]
-      .filter((element) => !element.closest("[data-week] :is(.bg-plate, span:has(> .bg-plate:only-child))"))
+      .filter((element) => !element.closest(".overflow-x-auto, [data-week] :is(.bg-plate, span:has(> .bg-plate:only-child))"))
       .map((element) => ({ element, rect: element.getBoundingClientRect() }))
       .filter(({ element, rect }) => !element.closest(".sr-only, [class*=not-focus-within]") && rect.width > 1 && (rect.left < left - 1 || rect.right > right + 1))
       .map(({ element }) => element.outerHTML.slice(0, 120));
@@ -40,6 +43,8 @@ export async function lookThrough(page: Page, { width, height, text }: (typeof V
 export async function isInside(page: Page, scope: string) {
   // A dialog may still be about to open.
   await expect(page.locator(scope).first()).toBeAttached();
+  // What the server sends later is hidden until it is complete, and nothing hidden sticks out.
+  await expect(page.locator("[hidden][id^='S:']")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   expect(await cutOff(page, scope)).toEqual([]);
 }
