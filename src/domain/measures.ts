@@ -30,7 +30,7 @@ const UNIT_WORDS = new Map<string, Unit>([
   ...words("ml", "ml mls milliliter millilitre millilitres milliliters mililitro mililitros millilitro millilitri"),
   ...words("dl", "dl deziliter decilitre decilitres décilitre décilitres decilitro decilitros decilitri"),
   ...words("l", "l lt ltr liter litre litres liters litro litros litri"),
-  ...words("el", "el essl esslöffel esslöffeln esslöffeli tbsp tbsps tbs tbl tblsp tablespoon tablespoons cucharada cucharadas cda cdas cs cucchiaio cucchiai"),
+  ...words("el", "el essl esslöffel esslöffeln esslöffeli tbsp tbsps tbs tbl tblsp tablespoon tablespoons cucharada cucharadas cda cdas cs cucchiaio cucchiai cucch"),
   ...words("tl", "tl teel teelöffel teelöffeln teelöffeli kaffeelöffel kaffeelöffeli kaffeel tsp tsps teaspoon teaspoons cucharadita cucharaditas cdta cdtas cdita cditas cucchiaino cucchiaini"),
   // The tip of a knife holds about as much as three fingers do.
   ...words("prise", "prise prisen pr msp messerspitze messerspitzen pinch pinches pizca pizcas pincée pincées pizzico pizzichi presa prese"),
@@ -60,22 +60,22 @@ const CONVERTED = new Map<string, readonly [Unit, number]>([
 /** Without a word for what it is for, nobody knows its size. */
 const SOME_SPOON = new Set("cuillère cuillères cuillerée cuillerées".split(" "));
 /** They differ from country to country. */
-const CUPS = new Set("cup cups tasse tassen tasses taza tazas tazza tazze".split(" "));
+const CUPS = new Set("cup cups tasse tassen tasses taza tazas tazza tazze tazzina tazzine verre verres vaso vasos bicchiere bicchieri".split(" "));
 /** Measures without a unit of ours. "2 slices" of ham would otherwise be two pieces. */
 const OTHER = new Set(
   (`${JARS} ` +
     "pint pints quart quarts stick sticks dessertspoon dessertspoons knob dash splash drizzle handful " +
     "handfuls slice slices sprig sprigs stalk stalks head heads bulb bulbs leaf leaves cube cubes dozen box boxes bag bags " +
     "bottle bottles inch " +
-    "vaso vasos copa copas puñado puñados rebanada rebanadas loncha lonchas rodaja rodajas rama " +
+    "copa copas puñado puñados rebanada rebanadas loncha lonchas rodaja rodajas rama " +
     "ramas ramita ramitas hoja hojas chorro chorrito cabeza cabezas docena libra libras cm mm " +
     "becher schale schalen handvoll scheibe scheiben tranche tranchen zweig zweige zweiglein " +
     "blatt blätter stange stangen stängel stengel tropfen schuss spritzer würfel knolle knollen kopf köpfe kugel kugeln " +
     "flasche flaschen riegel rippe rippen dutzend gutsch bogen " +
-    "verre verres pot pots tranches feuille feuilles branche branches brin brins tige tiges poignée poignées goutte gouttes " +
-    "bouteille bouteilles tête têtes rondelle rondelles douzaine dizaine boule boules " +
-    "bicchiere bicchieri vasetto vasetti fetta fette foglia foglie rametto rametti gambo gambi manciata manciate ciuffo " +
-    "ciuffi goccia gocce bottiglia bottiglie testa cubetto cubetti panetto panetti dozzina decina paio").split(" "),
+    "pot pots tranches feuille feuilles branche branches brin brins tige tiges poignée poignées goutte gouttes " +
+    "bouteille bouteilles tête têtes rondelle rondelles douzaine dizaine quinzaine vingtaine trentaine quarantaine cinquantaine centaine boule boules " +
+    "vasetto vasetti fetta fette foglia foglie rametto rametti gambo gambi manciata manciate ciuffo " +
+    "ciuffi goccia gocce bottiglia bottiglie testa cubetto cubetti panetto panetti dozzina decina quindicina ventina trentina cinquantina centinaio costa coste paio").split(" "),
 );
 
 /** Pieces of a food by another name, for foods whose usual weight is that of such a piece. */
@@ -87,13 +87,25 @@ const PIECES = new Map<string, RegExp>([
 ]);
 
 /** Measures of several words, in patterns that ignore case. */
-const TABLESPOON = String.raw`c(?:uill?(?:[eè]r(?:es?|[ée]es?))?)?\.? ?[aà]\.? ?s(?:oupe)?|c\.s|cucchiaio? d[ai] (?:tavola|minestra)`;
-const TEASPOON = String.raw`c(?:uill?(?:[eè]r(?:es?|[ée]es?))?)?\.? ?[aà]\.? ?(?:c(?:af[ée])?|th[ée])|c\.c|cucchiain[oi] d[ai] (?:t[eèé]|caff[eèé])|cucchiaio? d[ai] (?:t[eèé]|caff[eèé])`;
+const SPOON = String.raw`c(?:uill?i?(?:[eèé]r(?:es?|[ée]es?))?)?\.?[ -]?[aà]\.?[ -]?`;
+const TABLESPOON = String.raw`${SPOON}s(?:oupe)?|c\. ?s|cucchiaio? d[ai] (?:tavola|minestra)`;
+const TEASPOON = String.raw`${SPOON}(?:c(?:af[ée]s?)?|th[ée])|cucchiain[oi] d[ai] (?:t[eèé]|caff[eèé])|cucchiaio? d[ai] (?:t[eèé]|caff[eèé])|cucch\.(?:ino|ini|ni)`;
+/** Spoons for coffee, or cubic centimetres. */
+const CC = String.raw`c\. ?c|cc`;
 const KNIFE_TIP = String.raw`pointes? de couteau|punt[ae] di coltello`;
+/**
+ * Words that are a measure, but not here: a cheese that is called a monk's head, herbs in a bundle, the florets of
+ * broccoli, the wedges of an apple, vanilla pods, and in Spanish a piece of meat.
+ */
+const NO_MEASURE = [
+  "t[eê]tes? de moine", "bouquets? garnis?", "bouquets? de (?:brocolis?|choux?)", "gousses? de vanille", "doses? d[e’']",
+  "spicchio? d[i’'] ?(?:mel[ae]|limon[ei]|aranci[ae]|arance|lime|per[ae]|mandarin[oi])", "pres[ae](?! di(?!\\p{L}))",
+].join("|");
+const ANY_WORD = String.raw`(?!(?:${NO_MEASURE})(?!\p{L}))\p{L}+`;
 /** One measure after an amount, without its full stop. All other words are taken one by one. */
-export const MEASURE = String.raw`(?:${TABLESPOON}|${TEASPOON}|${KNIFE_TIP})(?!\p{L})|\p{L}+`;
+export const MEASURE = String.raw`(?:${TABLESPOON}|${TEASPOON}|${CC}|${KNIFE_TIP})(?!\p{L})|${ANY_WORD}`;
 /** The same wherever they stand in a line. */
-export const MEASURE_OF_WORDS = new RegExp(String.raw`(?<!\p{L})(?:${TABLESPOON}|${TEASPOON}|${KNIFE_TIP})(?!\p{L})`, "giu");
+export const MEASURE_OF_WORDS = new RegExp(String.raw`(?<!\p{L})(?:${TABLESPOON}|${TEASPOON}|${CC}|${KNIFE_TIP})(?!\p{L})`, "giu");
 const SEVERAL_WORDS = ([["el", TABLESPOON], ["tl", TEASPOON], ["prise", KNIFE_TIP]] as const).map(
   ([unit, words]) => [unit, new RegExp(`^(?:${words})$`, "iu")] as const,
 );
@@ -107,7 +119,7 @@ export function measureOf(word: string, hasStop: boolean, amount: number): Measu
   // "2 KL Zucker" are spoons for coffee, and "1 kl. Zwiebel" is a small one.
   if (word === "KL") return { unit: "tl", factor: 1, clear: false };
   // "2 cc de sel" are spoons for coffee, and "100 cc" are millilitres.
-  if (known === "cc") return amount < 10 ? { unit: "tl", factor: 1, clear: false } : { unit: "ml", factor: 1, clear: true };
+  if (/^c\.? ?c$/.test(known)) return amount < 10 ? { unit: "tl", factor: 1, clear: false } : { unit: "ml", factor: 1, clear: true };
   if (SOME_SPOON.has(known)) return { unit: "el", factor: 1, clear: false };
   const unit = UNIT_WORDS.get(known);
   if (unit) return { unit, factor: 1, clear: true, isContainer: isContainer(known) };
@@ -124,5 +136,8 @@ function gramsOrBig(hasStop: boolean, amount: number): Measure | undefined {
 }
 
 /** For a line that starts with the measure, as in "Prise Salz". Short words can mean anything else. */
-export const isMeasureWord = (word: string) =>
-  word.length > 3 && [UNIT_WORDS, CONVERTED, CUPS, OTHER].some((known) => known.has(word.toLowerCase()));
+export function startsWithMeasure(text: string): boolean {
+  const [word = ""] = START.exec(text) ?? [];
+  return word.length > 3 && [UNIT_WORDS, CONVERTED, CUPS, OTHER].some((known) => known.has(word.toLowerCase()));
+}
+const START = new RegExp(`^${ANY_WORD}`, "iu");

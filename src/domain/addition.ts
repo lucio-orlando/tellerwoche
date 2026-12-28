@@ -1,6 +1,7 @@
 import { kindsOf } from "./line-words";
 
-const EXTRA = String.raw`mehr|more|m[aá]s|plus|più|encore|en plus|supplémentaires?|altr[aoei]|zusätzlich\p{L}*|additional|adicional|extra(?! (?:virgin|virgen|vergine|nativ))`;
+/** In Italian, "e more" are blackberries. */
+const EXTRA = String.raw`mehr|(?<!(?<!\p{L})e )more|m[aá]s|plus|più|encore|en plus|supplémentaires?|altr[aoei]|zusätzlich\p{L}*|additional|adicional|extra(?! (?:virgin|virgen|vergine|nativ))`;
 const SOME = "etwas|wenig|bisschen|some|little|bit|poco|algo|peu|po[’']?";
 /** "plus etwas mehr", and which word follows. */
 const ADDED = new RegExp(
@@ -23,10 +24,11 @@ export function readAddition(line: string): { own: string; named: string } {
   const text = line.normalize("NFC");
   for (const { index, 0: { length }, 1: plus, 2: words = "", 3: next } of text.matchAll(ADDED)) {
     const [before, after] = [text.slice(0, index), text.slice(index + length)];
-    const again = next ? namedAgain(after, before) : "";
-    const isSome = SAYS_SOME.test(words);
-    const isAdded = SAYS_EXTRA.test(words) || (plus ? isSome || again : isSome && again);
-    if (!isAdded || !NUMBER.test(before) || NUMBER.test(after)) continue;
+    if (!NUMBER.test(before) || NUMBER.test(after)) continue;
+    const [isExtra, isSome] = [SAYS_EXTRA, SAYS_SOME].map((said) => said.test(words));
+    // To compare the names takes long, so only where it decides something.
+    const again = next && (isExtra || isSome || plus) ? namedAgain(after, before) : "";
+    if (!isExtra && !(plus ? isSome || again : isSome && again)) continue;
     const end = after.search(/[,;:()[\]]/);
     return { own: before + (end < 0 ? "" : after.slice(end)), named: `${before}, ${after.slice(again.length)}` };
   }

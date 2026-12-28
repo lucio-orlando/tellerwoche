@@ -1,6 +1,6 @@
 import { readAddition } from "./addition";
 import { withoutUmlauts, wordingOf } from "./food-words";
-import { AT_ROOM_TEMPERATURE, EATEN_PARTS, isIn, isPrepared, isSmallWord, KINDS_OF_PARTS, PLACES, setOf, SHAPES } from "./line-words";
+import { AT_ROOM_TEMPERATURE, EATEN_PARTS, isIn, isPrepared, isSmallWord, KINDS_OF_PARTS, leads, PLACES, setOf, SHAPES } from "./line-words";
 
 // What a line says beside its food and its amount, and what can make either mean something else. Whether it
 // does depends on the food, see doubts.ts. A word that is in no list here or in line-words.ts belongs to the
@@ -17,9 +17,9 @@ export type Purpose = "frying" | "other";
 const LEADS_TO_PURPOSE = setOf(
   "zum zur z für fürs f for to para needed required necesario heiss hot caliente pour per nécessaire necessario bouillant bollente chaud caldo",
 );
-/** Only for a better suggestion. "el pan" is bread. */
+/** Leads to a question if the food is a fat, see doubts.ts. "El pan" is bread, and "beurre fondu" is melted, but not "pour fondue". */
 const FRYING = new RegExp(
-  String.raw`frit+ier|frit+eu|fritur|ausback|rausback|schwimmend|brat|pfanne|fry|fried|sofre|(?:^| )(?:frei[rd]|frit[ao]s?(?: |$)|wok|fondu|skillet|sarten)|(?<!(?:^| )el)(?:^| )pan(?: |$)|(?:^| )(?:frire|pol(?:e|es|er|on)|rissol\S*|saute?r?|revenir|saltare|rosolare)(?: |$)|padell|frigg|frittur|fritt[aoei]`,
+  String.raw`frit+ier|frit+eu|fritur|ausback|rausback|schwimmend|brat|pfanne|fry|fried|sofre|(?:^| )(?:frei[rd]|frit[ao]s?(?: |$)|wok|skillet|sarten)|(?<!(?:^| )el)(?:^| )pan(?: |$)|(?:^| )(?:frire|pol(?:e|es|er|on)|rissol\S*|saute?r?|revenir|saltare|rosolare)(?: |$)|padell|frigg|frittur|fritt[aoei]|(?:^| )(?:fur|pour|for|per|para) (?:\S+ )?fondu(?: |$)`,
 );
 /** Rice for that was cooked before. What only goes into a pan or a wok can be dry. */
 const FRIED = /(?:^| )(?:(?:zum|z) braten|for (?:pan )?frying|to (?:pan )?fry|para freir|(?:pour|a) (?:frire|sauter)|(?:per|da) (?:friggere|saltare))(?: |$)/;
@@ -34,7 +34,7 @@ export function purposeOf(line: string): Purpose | null {
   if (frying) return MORE.test(text.slice(0, frying.index + 1)) ? "other" : "frying";
   const isOpen = parts.some((words) => {
     if (words.some((word) => isIn(PLACES, word))) return true;
-    const start = words.findIndex((word, index) => isIn(LEADS_TO_PURPOSE, word) && !NO_PURPOSE.test(`${word} ${words[index + 1]}`));
+    const start = words.findIndex((word, index) => isIn(LEADS_TO_PURPOSE, word) && !leads(words, index) && !NO_PURPOSE.test(`${word} ${words[index + 1]}`));
     return start >= 0 && !isEatenPart(words.slice(start + 1));
   });
   return isOpen ? "other" : null;
@@ -92,7 +92,7 @@ const RINSED = [
 const withoutRinsing = (words: string[]) => RINSED.reduce((text, rinsed) => text.replace(rinsed, " "), words.join(" ")).split(" ");
 
 export function stateOf(line: string): State | null {
-  const words = partsOf(line).flatMap(withoutRinsing);
+  const words = partsOf(line).map((part) => part.filter((_word, index) => !leads(part, index))).flatMap(withoutRinsing);
   if (words.some((word) => isIn(SERVED, word))) return "served";
   if (words.some((word) => isIn(PULLED, word))) return "pulled";
   const isBroken = words.some((word) => isIn(BROKEN, word));

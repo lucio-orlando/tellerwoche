@@ -1,4 +1,5 @@
 import { plainWords, withoutUmlauts } from "./food-words";
+import { measureOf } from "./measures";
 
 // Which words of an ingredient line matter. A word that is missing in these lists costs one question.
 // One that does not belong here can hide a wrong value: "gekocht", "ohne" and "Öl" tell of another food.
@@ -93,8 +94,8 @@ const PARTS = new Set([
 const WHITE_FLOUR = /^typ(?:00?|45|55|65|400|405|550|630|720|812)$/;
 const ENDINGS = ["", "e", "er", "es", "en", "em"];
 
-/** They never have an ending: "pere" are pears in Italian, and no "per". */
-const UNCHANGING = setOf("per pour sur les des peu plus env");
+/** They never have an ending: "pere" are pears in Italian, and no "per", and "farine bise" is a darker flour in French. */
+const UNCHANGING = setOf("per pour sur les des peu plus env bis");
 
 export function isIn(words: Set<string>, word: string): boolean {
   const plain = withoutUmlauts(word);
@@ -113,24 +114,67 @@ export const isPrepared = (word: string) => isIn(PREPARED, word);
 export type WordKind = "small" | "prepared" | "telling";
 
 /** Foods with a small word in their name, such as green peas. */
-const NAMED_SMALL = setOf("petitpois petitspois petitsuisse petitssuisses petitepeautre petitbeurre petitsbeurre petitsale petitlait petitpain petitspains");
+const NAMED_SMALL = setOf(
+  `petitpois petitspois petitsuisse petitssuisses petitepeautre petitbeurre petitsbeurre petitsbeurres petitsale petitlait petitpain petitspains
+   petitsfruits piccolifrutti grandmarnier`,
+);
+/** Foods that the second word makes what they are. Melted cheese is processed cheese, and "pain bis" is a kind of bread. */
+const NAMED_BY_SECOND = setOf(
+  "steakhaché steakshachés viandehachée fromagefondu formaggiofuso formaggifusi pâtemolle pastamolle painbis painsbis farinebis cheesefondue",
+);
+/** Words that are a food where they lead, and a remark where they follow one: "caldo de pollo" is broth, "latte caldo" is hot. */
+const FOOD_WHERE_IT_LEADS = setOf("caldo rape émincé émincés haché fusi affettato affettati fondue");
+/** English has "the" and "more", French has "thé", and Italian "more", which are blackberries. */
+const TEA = /^thés?$/iu;
+const BEFORE_BLACKBERRIES = setOf("di e le con");
+
+/**
+ * Whether such a word leads here. It then starts its part of the line, or follows an amount or "de", and more is said
+ * about it. Without its accent, "râpé" looks like the monkfish, but nothing is said about that word.
+ */
+export function leads(words: string[], index: number): boolean {
+  const [before, word, after] = [words[index - 1], words[index]!, words[index + 1]].map((one) => one && inPlainLetters(one));
+  if (!FOOD_WHERE_IT_LEADS.has(word!)) return false;
+  const isMore = after !== undefined && (/^d[ei]?$/.test(after) || !(isSmallWord(after) || isIn(PREPOSITIONS, after) || isPrepared(after)));
+  if (before === undefined) return isMore;
+  const isNamed = /^(?:d[ei]?|con|y)$/.test(before);
+  return isNamed || (isMore && (/^\d/.test(before) || measureOf(before, false, 1) !== undefined));
+}
 
 /** The kinds of words that follow each other, as in "Zwiebeln in feinen Ringen". */
 export function kindsOf(words: string[]): WordKind[] {
   let [isInPhrase, isPurpose] = [false, false];
   return words.map((written, index) => {
     const word = plainWords(written).join("");
-    if (NAMED_SMALL.has(inPlainLetters(`${word}${words[index + 1] ?? ""}`))) return "telling";
+    if (isNamed(words, index)) {
+      isInPhrase = false;
+      return "telling";
+    }
     if (isIn(PREPOSITIONS, word)) [isInPhrase, isPurpose] = [true, isIn(PURPOSE, word)];
-    else if (isInPhrase && (AFTER_PREPOSITION.some((names) => isIn(names, word)) || (isPurpose && isIn(PARTS, word)))) return "small";
+    else if (isInPhrase && (AFTER_PREPOSITION.some((names) => isIn(names, word)) || (isPurpose && isPartOfDish(word, words[index + 1])))) return "small";
     else if (isPrepared(word) || WHITE_FLOUR.test(word)) return "prepared";
-    else if (word && !isSmallWord(word)) {
+    // What follows an article with an apostrophe is a name: "Vacherin Mont d’Or".
+    else if (word && (!isSmallWord(word) || /^d[’']$/iu.test(words[index - 1] ?? ""))) {
       isInPhrase = false;
       return "telling";
     }
     return "small";
   });
 }
+
+/** Whether a word belongs to a name, though it is in one of the lists. */
+function isNamed(words: string[], index: number): boolean {
+  const [before = "", written = "", after = ""] = [words[index - 1], words[index], words[index + 1]];
+  const word = inPlainLetters(written);
+  if (NAMED_SMALL.has(word + inPlainLetters(after)) || NAMED_BY_SECOND.has(inPlainLetters(before) + word)) return true;
+  if (TEA.test(written.normalize("NFC")) || leads(words, index)) return true;
+  if (word === "more") return BEFORE_BLACKBERRIES.has(inPlainLetters(before));
+  // Indian lentils, and "from the" in Italian, where something has to follow.
+  return word === "dal" && before !== "" && after === "";
+}
+
+/** Pasta is a dish, but "pasta frolla" is a dough. */
+const isPartOfDish = (word: string, after = "") => isIn(PARTS, word) && (word !== "pasta" || isIn(PARTS, inPlainLetters(after)));
 
 /** Lines consisting only of these need no food: "1 Bogen Backpapier", "baking paper". */
 const NO_FOOD = setOf(
@@ -141,10 +185,10 @@ const NO_FOOD = setOf(
    baking parchment greaseproof paper foil aluminium aluminum cling film plastic wrap kitchen twine string toothpick
    toothpicks skewer skewers wooden muffin cases
    papel horno vegetal aluminio film hilo cocina palillos
-   papier cuisson sulfurisé alimentaire alu cuisine ficelle essuietout curedents
-   carta forno pellicola trasparente alluminio stagnola spago stuzzicadenti pirottini`,
+   papier cuisson sulfurisé absorbant alimentaire étirable alu cuisine ficelle essuie tout cure dents
+   carta forno assorbente pellicola trasparente alimenti alluminio stagnola spago cucina stuzzicadenti pirottini`,
 );
-const FOR_SOMETHING = /^(?:für|for|para|pour|per)(?: (?:den|die|das|the|el|la|los|las|le|les|il|lo|i|gli))? (?:l[’'])?\p{L}+ ?:?$/iu;
+const FOR_SOMETHING = /^(?:für|for|para|pour|per)(?: (?:den|die|das|the|el|la|los|las|le|les|il|lo|i|gli))? (?:l[’'])?\p{L}+(?: ?:|(?: \p{L}+){1,2} ?:)?$/iu;
 
 /** Baking paper, a title such as "Für die Sauce", and little else. All other lines may hold food. */
 export function isNoFood(line: string): boolean {
