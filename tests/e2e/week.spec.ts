@@ -219,9 +219,9 @@ test("a week with sixty meals stays small", async ({ page }) => {
   // The columns show all of them at once.
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByRole("region").getByRole("button", { name: /Banane/ })).toHaveCount(12);
-  const response = await page.request.get(weekUrl);
-  // Of the page itself, before it is compressed to about a tenth.
-  expect((await response.body()).length).toBeLessThan(250_000);
+  const response = await page.request.get(weekUrl, { headers: { "Accept-Language": "fr-CH" } });
+  // Of the page itself, before it is compressed to about a seventh. French is the longest.
+  expect((await response.body()).length).toBeLessThan(260_000);
 });
 
 test.describe("the bands of the days", () => {

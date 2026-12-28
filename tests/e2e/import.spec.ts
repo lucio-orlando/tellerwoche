@@ -99,7 +99,7 @@ test("the recipe says every line once, and what does not count", async ({ page }
   await page.goto(`/rezepte/${id}`);
   const line = (text: string) => page.getByRole("listitem").filter({ hasText: text });
   await expect(line("500 g Lauch, in Ringen")).toHaveText("500 g Lauch, in Ringen");
-  await expect(line("2 dl Rahm")).toHaveText(/^2 dl Rahm\d+ g$/);
+  await expect(line("2 dl Rahm")).toHaveText(/^2 dl Rahm\d+\sg$/);
   await expect(line("Salz")).toHaveText(`Salz${t.review.noAmountText}`);
   await expect(line("Backpapier")).toHaveText(`Backpapier${t.review.ignored}`);
 });
@@ -163,11 +163,11 @@ test("a weight counts for what was weighed, and an unusual one is asked about on
   await weight.fill("60000");
   const save = page.getByRole("button", { name: t.review.save });
   await save.click();
-  await expect(weight).toHaveAccessibleDescription(/Dann wiegt 1 Packung 30’000 g/);
+  await expect(weight).toHaveAccessibleDescription(/Dann wiegt 1 Packung 30’000\sg/);
   // Another slip is a new question.
   await weight.fill("50000");
   await save.click();
-  await expect(weight).toHaveAccessibleDescription(/Dann wiegt 1 Packung 25’000 g/);
+  await expect(weight).toHaveAccessibleDescription(/Dann wiegt 1 Packung 25’000\sg/);
   await save.click();
   await expect(page.getByRole("heading", { name: t.review.allDone })).toBeVisible();
   expect((await getRecipe(kitchen.ctx, id)).ingredients[0]!.grams).toBeCloseTo(50000);
@@ -267,6 +267,20 @@ test("lines can be added, postponed and removed", async ({ page }) => {
   const { ingredients } = await getRecipe(kitchen.ctx, id);
   expect(ingredients.map(({ originalLine }) => originalLine)).not.toContain("1 Packung Petersilie");
   expect(ingredients.at(-1)).toMatchObject({ originalLine: "3 EL Olivenöl", status: "ok", isMissing: false });
+});
+
+test("the search for a food says that it is loading, and that no answer came", async ({ page }) => {
+  await page.goto(`/rezepte/${await importRecipe(kitchen.ctx, { ...LEEK_PIE, lines: { "2 EL Zauberpulver": LEEK_PIE.lines["2 EL Zauberpulver"] } })}/pruefen`);
+  await page.route(/\/rezepte\/lebensmittel/, () => {});
+  const field = page.getByRole("combobox", { name: t.review.food });
+  await field.fill("mehl");
+  await expect(page.getByRole("status").filter({ hasText: t.loading })).toBeVisible();
+  await expect(page.getByText(t.review.searchFailed)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(t.loading)).toHaveCount(0);
+  // The next letter asks again.
+  await page.unroute(/\/rezepte\/lebensmittel/);
+  await field.fill("mehl ty");
+  await expect(page.getByRole("option", { name: /^Mehl/ }).first()).toBeVisible();
 });
 
 test("a recipe is written by hand, changed, archived and brought back", async ({ page }) => {
