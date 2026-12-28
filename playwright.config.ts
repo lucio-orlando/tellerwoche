@@ -8,6 +8,8 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL: APP_URL,
+    // Otherwise a click on something that never comes waits until the whole test is over, which is up to 15 minutes.
+    actionTimeout: 30_000,
     // Phone size: the app is used on phones first.
     viewport: { width: 390, height: 844 },
     isMobile: true,
