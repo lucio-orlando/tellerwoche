@@ -4,6 +4,7 @@ import { CircleAlert } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useLookAgain } from "@/client/use-look-again";
 import { useI18n } from "@/i18n/client";
+import { colon } from "@/i18n/format";
 import { NOTE, NOTE_REGION } from "@/ui/notes";
 import { noteLinkClass } from "@/ui/text-link";
 import { useShoppingStore } from "../einkauf/shopping-provider";
@@ -14,7 +15,7 @@ import { canPass, isLost, needsLogin } from "./stock-store";
 /** One of the `Notes`: says of which foods something is not saved, or may not be, until somebody has dealt with them. */
 export function StockNote() {
   const i18n = useI18n();
-  const { t } = i18n;
+  const { t, locale } = i18n;
   const lookAgain = useLookAgain();
   const { failures: all, retry, dismiss } = useStock();
   const shopping = useShoppingStore();
@@ -38,7 +39,7 @@ export function StockNote() {
                 <strong className="font-semibold">
                   {group.map(({ food }) => food.name).join(", ")}
                 </strong>
-                : {text}
+                {`${colon(locale)}${text}`}
               </span>
             </p>
           ))}

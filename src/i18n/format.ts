@@ -44,6 +44,10 @@ export function formatNumber(value: number, locale: Locale, options?: Intl.Numbe
   return new Intl.NumberFormat(INTL_TAGS[locale], options).format(value).replaceAll("'", "’");
 }
 
+/** What stands between a word and what it is about: "Reis: 200 g". French has a space before it as well. */
+export const colon = (locale: Locale): string => (locale === "fr" ? "\u00a0: " : ": ");
+export const labelled = (label: string, text: string, locale: Locale): string => `${label}${colon(locale)}${text}`;
+
 /** Replaces placeholders such as {name} in a message. */
 export function fill(message: string, values: Record<string, string | number>): string {
   return message.replace(/\{(\w+)\}/g, (placeholder, name: string) => String(values[name] ?? placeholder));

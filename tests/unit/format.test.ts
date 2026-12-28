@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { formatDays, fill, formatDate, formatNumber, plural } from "@/i18n/format";
+import { formatDays, fill, formatDate, formatNumber, labelled, plural } from "@/i18n/format";
+import { LOCALES } from "@/i18n/locale";
 
 test("fills placeholders", () => {
   expect(fill("{name} isst {share} % mit {name}", { name: "Anna", share: 60 })).toBe("Anna isst 60 % mit Anna");
@@ -78,4 +79,8 @@ test("days of a week name the month once, and never the year", () => {
   // Italian would get "01–07".
   expect(formatDays(noon("2027-02-01"), noon("2027-02-07"), "it", "long")).toBe("1–7 febbraio");
   expect(formatDays(noon("2026-12-28"), noon("2027-01-03"), "it", "short")).toBe("28\u00a0dic – 3\u00a0gen");
+});
+
+test("a word stands before what it is about, in French with a space before the colon", () => {
+  expect(LOCALES.map((locale) => labelled("Reis", "200 g", locale))).toEqual(["Reis: 200 g", "Reis: 200 g", "Reis: 200 g", "Reis\u00a0: 200 g", "Reis: 200 g"]);
 });

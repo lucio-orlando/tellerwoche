@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { dateOf } from "@/domain/dates";
 import { type I18n, useI18n } from "@/i18n/client";
-import { fill, formatDate } from "@/i18n/format";
+import { fill, formatDate, labelled } from "@/i18n/format";
 import type { PantryChange, PantryDetails, Undo } from "@/server/pantry";
 import { Button } from "@/ui/button";
 import { FormMessage } from "@/ui/form-message";
@@ -120,7 +120,7 @@ function whatText({ reason, mode, grams, state, meal, undo }: PantryChange, food
   // A food that is planned by itself is not cooked for any dish.
   const isAlone = meal?.title === food.name;
   const name = undo === "mealDeleted" ? t.stock.deletedMeal : isAlone ? t.stock.eaten : t.stock.reasons[reason];
-  return `${name}: ${sign}${said}`;
+  return labelled(name, `${sign}${said}`, i18n.locale);
 }
 
 /** The day of the meal, or else the moment of the change. */

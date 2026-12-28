@@ -1,5 +1,6 @@
 import { addDays } from "@/domain/dates";
 import type { I18n } from "@/i18n/client";
+import { colon } from "@/i18n/format";
 import type { NextDay } from "@/server/recipe-days";
 import { DayTag } from "@/ui/day-tag";
 
@@ -10,10 +11,10 @@ export type Plan = { today: string; days: Map<string, NextDay> };
 export const needsDate = (date: string, today: string) => date > addDays(today, 6);
 
 /** The next day of a recipe. */
-export function PlannedTag({ day: { date }, today, i18n: { t } }: { day: NextDay; today: string; i18n: I18n }) {
+export function PlannedTag({ day: { date }, today, i18n: { t, locale } }: { day: NextDay; today: string; i18n: I18n }) {
   return (
     <>
-      <span className="sr-only">{t.plan.planned}: </span>
+      <span className="sr-only">{`${t.plan.planned}${colon(locale)}`}</span>
       <DayTag date={date} today={today} withDate={needsDate(date, today)} />
     </>
   );

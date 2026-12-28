@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { z } from "zod";
 import { todayInZurich } from "@/domain/dates";
-import { fill } from "@/i18n/format";
+import { fill, labelled } from "@/i18n/format";
 import { requireMember } from "@/server/ctx";
 import { getI18n } from "@/server/i18n";
 import { searchText } from "@/server/input";
@@ -23,9 +23,9 @@ import { RecipesHeader } from "./recipes-header";
 type Props = { searchParams: Promise<unknown> };
 
 export async function generateMetadata({ searchParams }: Props) {
-  const { t } = await getI18n();
+  const { t, locale } = await getI18n();
   const { nach: category } = query.parse(await searchParams);
-  return { title: category ? `${t.recipes.title}: ${t.categories.by[category]}` : t.recipes.title };
+  return { title: category ? labelled(t.recipes.title, t.categories.by[category], locale) : t.recipes.title };
 }
 
 const query = z.object({

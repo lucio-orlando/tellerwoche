@@ -2,7 +2,7 @@ import { CircleDashed, ListChecks } from "lucide-react";
 import Link from "next/link";
 import { splitAmount } from "@/domain/split-amount";
 import type { I18n } from "@/i18n/client";
-import { plural } from "@/i18n/format";
+import { colon, plural } from "@/i18n/format";
 import type { RecipeView } from "@/server/recipes";
 import { buttonClass } from "@/ui/button";
 import { addedAmount } from "../added-amount";
@@ -75,7 +75,7 @@ function Aside({ line, i18n }: LineProps) {
         <span className="flex gap-1.5 text-sm text-muted">
           <CircleDashed className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0">
-            {line.uncertain && `${t.review.suggestion}: `}
+            {line.uncertain && `${t.review.suggestion}${colon(i18n.locale)}`}
             {lineText(line, i18n)}
           </span>
         </span>

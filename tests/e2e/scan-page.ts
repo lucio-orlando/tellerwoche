@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { fill } from "@/i18n/format";
 import type { Messages } from "@/messages";
 import type { MemberCtx } from "@/server/ctx";
 import { db } from "./db";
@@ -53,7 +54,7 @@ export function scanPage(page: Page, t: Messages) {
       await page.keyboard.press("Enter");
     },
     /** A button of one line, whose name says which. */
-    button: (action: string, name: string) => page.getByRole("button", { name: `${action}: ${name}`, exact: true }),
+    button: (action: string, name: string) => page.getByRole("button", { name: fill(t.scan.act, { action, name }), exact: true }),
     open: async () => {
       await page.goto("/scannen");
       await expect(page.getByRole("heading", { level: 1, name: t.scan.title })).toBeVisible();

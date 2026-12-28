@@ -2,7 +2,7 @@
 
 import { type ReactNode, useId, useState } from "react";
 import { useI18n } from "@/i18n/client";
-import { fill } from "@/i18n/format";
+import { fill, labelled } from "@/i18n/format";
 import { checkboxClass } from "@/ui/checkbox";
 import { type Steps, Stepper } from "@/ui/stepper";
 import { nameOf } from "./texts";
@@ -43,7 +43,7 @@ export function EaterRows({ rows, onToggle, isPast, aside, children }: EaterRows
   return (
     <div role="group" aria-labelledby={id}>
       <p role="status" className="sr-only">
-        {changed && `${nameOf(changed.person, i18n)}: ${changed.portion}`}
+        {changed?.portion && labelled(nameOf(changed.person, i18n), changed.portion, i18n.locale)}
       </p>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 @min-[22rem]:-my-1.5">
         <h3 id={id} className="text-sm font-bold text-muted">

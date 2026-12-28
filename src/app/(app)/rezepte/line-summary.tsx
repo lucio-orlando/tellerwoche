@@ -1,6 +1,6 @@
 import { CircleCheck, CircleDashed } from "lucide-react";
 import type { I18n } from "@/i18n/client";
-import { fill } from "@/i18n/format";
+import { colon, fill } from "@/i18n/format";
 import type { IngredientView } from "@/server/recipes";
 import { isOpen, lineText } from "./line-text";
 
@@ -16,7 +16,7 @@ export function LineSummary({ line, i18n }: LineProps) {
       <span className="min-w-0 grow">
         <span className="block font-medium">{line.originalLine}</span>
         <span className="block text-sm text-muted">
-          {line.uncertain && `${t.review.suggestion}: `}
+          {line.uncertain && `${t.review.suggestion}${colon(i18n.locale)}`}
           {lineText(line, i18n)}
         </span>
         <Remarks line={line} i18n={i18n} />
