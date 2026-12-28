@@ -264,7 +264,7 @@ describe("names in the other languages", () => {
   test("come with the food, and find it with and without accents", () => {
     const [food, other] = withNames([peach]);
     expect(food).toMatchObject({ name: "Pfirsich", names: { en: "Peach", es: "Melocotón", fr: "Pêche", it: "Pesca" } });
-    expect(food!.terms).toEqual({ pfirsich: "same", peach: "name", melocoton: "name", peche: "name", pesca: "name" });
+    expect(food!.terms).toEqual({ pfirsich: "same", peach: "name", melocoton: "name", peche: "name", peches: "name", pesca: "name", pesche: "name" });
     expect(other).not.toHaveProperty("names");
   });
 
@@ -272,7 +272,18 @@ describe("names in the other languages", () => {
     const ham: FoodNames = { food: 2, source: "Schinken, roh", en: "Ham", es: "Pfirsich", fr: "Jambon", it: "Prosciutto" };
     const [food, other] = withNames([peach, ham], { 1: { source: "Pfirsich, roh", suggest: ["peach"] } });
     expect(food!.terms).toMatchObject({ pfirsich: "same", peach: "suggest" });
-    expect(other!.terms).toEqual({ schinken: "same", ham: "name", pfirsich: "search", jambon: "name", prosciutto: "name" });
+    expect(other!.terms).toEqual({ schinken: "same", ham: "name", pfirsich: "search", jambon: "name", jambons: "name", prosciutto: "name", prosciutti: "name" });
+  });
+
+  test("in the plural never take a word away from another food", () => {
+    const fish: FoodNames = { food: 3, source: "Fisch, roh", en: "Fish", es: "Pescado", fr: "Poisson", it: "Pesche" };
+    expect(withNames([peach, fish]).map(({ terms }) => terms["pesche"])).toEqual(["search", undefined, "name"]);
+  });
+
+  test("in the plural are only offered if the singular is", () => {
+    const [food] = withNames([peach], { 1: { source: "Pfirsich, roh", search: ["pesca"] } });
+    expect(food!.terms).toMatchObject({ pesca: "search", peches: "name" });
+    expect(food!.terms).not.toHaveProperty("pesche");
   });
 
   test("only find a food while typing if they look the same for two", () => {

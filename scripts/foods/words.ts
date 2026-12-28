@@ -2,6 +2,7 @@ import type { TERM_USES } from "@/db/schema/foods";
 import { formsOf, termOf, withoutUmlauts } from "@/domain/food-words";
 import { OTHER_LOCALES, type OtherLocale } from "@/i18n/locale";
 import { SPICE_CATEGORY } from "./own-foods";
+import { pluralOf } from "./plurals";
 import type { SourceFood } from "./read-source";
 
 /** What people decided about single foods, see data/food-words.json. */
@@ -130,12 +131,18 @@ function addPlainSpellings(terms: Map<number, Terms>) {
   }
 }
 
-/** What a food is called in the other languages of the app. Whatever a word means already comes first. */
+/** What a food is called in the other languages of the app, and what several of it are. Whatever a word means already comes first. */
 export function addNames(terms: Map<number, Terms>, names: ({ food: number } & Record<OtherLocale, string>)[]) {
+  const words = names.flatMap(({ food, ...own }) => OTHER_LOCALES.map((locale) => ({ food, word: own[locale], plural: pluralOf(own[locale], locale) })));
+  addWords(terms, words);
+  // If one of them could be another food as well, so could several.
+  const isOffered = ({ food, word }: { food: number; word: string }) => terms.get(food)![termOf(word)] !== "search";
+  addWords(terms, words.filter(isOffered).flatMap(({ food, plural }) => (plural ? { food, word: plural } : [])));
+}
+
+function addWords(terms: Map<number, Terms>, words: { food: number; word: string }[]) {
   const taken = new Set([...terms.values()].flatMap(offered));
-  const claims = names.flatMap(({ food, ...own }) =>
-    OTHER_LOCALES.map((locale) => termOf(own[locale])).flatMap((term) => [term, withoutUmlauts(term)].map((spelling) => ({ food, term: spelling }))),
-  );
+  const claims = words.flatMap(({ food, word }) => [termOf(word), withoutUmlauts(termOf(word))].map((term) => ({ food, term })));
   for (const [term, sharing] of groupBy(claims, (claim) => claim.term)) {
     const foods = new Set(sharing.map(({ food }) => food));
     for (const food of foods) terms.get(food)![term] ??= foods.size === 1 && !taken.has(term) ? "name" : "search";
