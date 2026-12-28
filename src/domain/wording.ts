@@ -1,5 +1,6 @@
 import { withoutUmlauts, wordingOf } from "./food-words";
 import { DIGITS, readLine } from "./ingredient-line";
+import { italianPluralOf } from "./italian-plural";
 import { MEASURE_OF_WORDS, measureOf } from "./measures";
 
 // What the wording of an ingredient line adds to its amount and its food, for whoever cooks from it.
@@ -7,10 +8,8 @@ import { MEASURE_OF_WORDS, measureOf } from "./measures";
 /** Between two numbers, or between a measure and its food. */
 const JOINTS = new Set("bis oder to or a o of de ou d du des di del dell".split(" "));
 const PLURALS = ["", "n", "en", "e", "er", "s", "x"];
-/** Italian words change their end: "cipolla, cipolle", "pomodoro, pomodori", "zucca, zucche". */
-const ITALIAN_PLURALS = [["cia", "ce"], ["gia", "ge"], ["ca", "che"], ["ga", "ghe"], ["co", "chi"], ["go", "ghi"], ["io", "i"], ["a", "e"], ["o", "i"], ["e", "i"]] as const;
-/** Foods of their own, and no plural of "pasta", "latta", "sala" and "panna". */
-const NO_PLURALS = new Set(["paste", "latte", "sale", "panne"]);
+/** Foods of their own, and no plural of "latta", "sala" and "panna". */
+const NO_PLURALS = new Set(["latte", "sale", "panne"]);
 
 /** Whether a line says anything beside an amount and `food`, such as "in Ringen" or "ca.". In doubt, it does. */
 export function saysMore(line: string, food: string): boolean {
@@ -64,9 +63,7 @@ function isSameName(a: string, b: string): boolean {
 export const isSameWord = (a: string, b: string) => isFormOf(a, b) || isFormOf(b, a);
 /** Not "Eis" of "Ei". */
 const isFormOf = (form: string, word: string) =>
-  PLURALS.some((ending) => form === word + ending && (ending !== "s" || word.length > 2)) || isItalianPlural(form, word) || (form === "uova" && word === "uovo");
-/** Shorter words are too alike. Only the first ending that fits counts: "pesca" becomes "pesche", and "pesce" is fish. */
-function isItalianPlural(form: string, word: string): boolean {
-  const [one, many] = ITALIAN_PLURALS.find(([one]) => word.endsWith(one)) ?? [];
-  return one !== undefined && word.length > 3 && !NO_PLURALS.has(form) && form === word.slice(0, -one.length) + many;
-}
+  PLURALS.some((ending) => form === word + ending && (ending !== "s" || word.length > 2)) || isItalianPlural(form, word);
+/** Shorter words are too alike. To compare them, any "e" can become an "i": "pane, pani". */
+const isItalianPlural = (form: string, word: string) =>
+  word.length > 3 && !NO_PLURALS.has(form) && (form === italianPluralOf(word) || (word.endsWith("e") && form === `${word.slice(0, -1)}i`));

@@ -1,5 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { fullNameOf, pieceNames, saysMore } from "@/domain/wording";
+import { fullNameOf, isSameWord, pieceNames, saysMore } from "@/domain/wording";
+
+describe("one and several in Italian", () => {
+  test.each([
+    ["pesca", "pesche"], ["pesce", "pesci"], ["arancia", "arance"], ["ciliegia", "ciliegie"], ["uovo", "uova"], ["pane", "pani"], ["noce", "noci"], ["asparago", "asparagi"],
+  ])("%s and %s are the same", (one, many) => expect([isSameWord(one, many), isSameWord(many, one)]).toEqual([true, true]));
+  test.each([["pesca", "pesce"], ["sala", "sale"], ["latta", "latte"], ["panna", "panne"], ["pasta", "paste"]])("%s and %s are not", (one, other) => {
+    expect([isSameWord(one, other), isSameWord(other, one)]).toEqual([false, false]);
+  });
+});
 
 describe("whether a line says more than its amount and its food", () => {
   test.each([
