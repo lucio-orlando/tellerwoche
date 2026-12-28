@@ -14,7 +14,7 @@ async function setUp(page: Page, t: Messages, setupToken: string) {
   await page.getByLabel(t.fields.name, { exact: true }).fill(admin.name);
   await page.getByLabel(t.fields.email).fill(admin.email);
   await page.getByLabel(t.fields.password, { exact: true }).fill(admin.password);
-  await page.getByRole("button", { name: t.setup.submit }).click();
+  await page.getByRole("button", { name: t.setup.submit, exact: true }).click();
 }
 
 // The first test creates the household that the others use.

@@ -3,7 +3,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { addDays, todayInZurich } from "@/domain/dates";
-import { plural } from "@/i18n/format";
+import { amountText } from "@/i18n/amount";
+import { fill, plural } from "@/i18n/format";
 import type { Locale } from "@/i18n/locale";
 import { messages } from "@/messages";
 import { saveMeal } from "@/server/plan";
@@ -241,7 +242,7 @@ test("the review looks right from the first question to the end", async ({ brows
 test("what the app is not sure about looks right", async ({ browser }) => {
   await everywhere(browser, async (visit) => {
     const { page, t, check } = visit;
-    await signedIn(visit);
+    const locale = await signedIn(visit);
     await db`truncate recipe, food_name cascade`;
     await db`delete from food_portion where household_id is not null`;
     const butter = { ...LEEK_PIE.lines["2 dl Rahm"], quantity: { min: 100, max: 100 }, unit: "g", foodName: "Butter", note: "und 200 g Zucker" } as const;
@@ -260,7 +261,8 @@ test("what the app is not sure about looks right", async ({ browser }) => {
     await check("review-note");
     await page.getByRole("button", { name: t.review.accept }).click();
     await expect(page.getByRole("heading", { name: "1 Packung Petersilie", level: 2 })).toBeFocused();
-    const weight = page.getByRole("textbox", { name: / g\?$/ });
+    const packet = amountText({ min: 1, max: 1 }, "packung", { locale, t });
+    const weight = page.getByRole("textbox", { name: fill(t.review.weightOf.one, { amount: packet }) });
     await weight.fill("6000");
     await page.getByRole("button", { name: t.review.save }).click();
     await expect(weight).toBeFocused();
@@ -292,9 +294,9 @@ test("60 lines on a phone: every answer brings the next line to the same place",
   const lines = Object.fromEntries(
     Array.from({ length: 60 }, (_, index) => [`${index + 1} g Hackfleisch, Beutel ${index}`, { ...LEEK_PIE.lines["300 g Hackfleisch"] }]),
   );
-  const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, lines });
   await everywhere(browser, async (visit) => {
     const { page, t, check } = visit;
+    const id = await importRecipe(kitchen.ctx, { ...LEEK_PIE, lines });
     await signedIn(visit);
     await page.goto(`/rezepte/${id}/pruefen`);
     const accept = page.getByRole("button", { name: t.review.accept });
