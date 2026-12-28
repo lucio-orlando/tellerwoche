@@ -280,6 +280,16 @@ describe("names in the other languages", () => {
     expect(withNames([peach, fish]).map(({ terms }) => terms["pesche"])).toEqual(["search", undefined, "name"]);
   });
 
+  test("never take the plural of a word that is there already", () => {
+    // "Champignons" are one kind of mushroom in German, and all of them in French.
+    const fish: FoodNames = { food: 3, source: "Fisch, roh", en: "Fish", es: "Pescado", fr: "Schinken", it: "Pesci" };
+    const ham: FoodNames = { food: 2, source: "Schinken, roh", en: "Ham", es: "Jamón", fr: "Jambon", it: "Prosciutto" };
+    const decided = { 2: { source: "Schinken, roh", same: ["jambon"] }, 3: { source: "Fisch, roh", suggest: ["pescado"] } };
+    const [, own, other] = withNames([ham, { ...fish, fr: "Schinkens" }, { ...peach, es: "Pescados" }], decided);
+    expect(own!.terms).toMatchObject({ schinken: "same", schinkens: "same", jambon: "same", jambons: "same" });
+    expect(other!.terms).toMatchObject({ schinkens: "search", pescado: "suggest", pescados: "suggest" });
+  });
+
   test("in the plural are only offered if the singular is", () => {
     const [food] = withNames([peach], { 1: { source: "Pfirsich, roh", search: ["pesca"] } });
     expect(food!.terms).toMatchObject({ pesca: "search", peches: "name" });

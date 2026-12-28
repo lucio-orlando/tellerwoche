@@ -141,11 +141,14 @@ export function addNames(terms: Map<number, Terms>, names: ({ food: number } & R
 }
 
 function addWords(terms: Map<number, Terms>, words: { food: number; word: string }[]) {
-  const taken = new Set([...terms.values()].flatMap(offered));
+  const known = new Map([...terms].flatMap(([food, own]) => offered(own).map((term) => [term, { food, use: own[term]! }] as const)));
   const claims = words.flatMap(({ food, word }) => [termOf(word), withoutUmlauts(termOf(word))].map((term) => ({ food, term })));
   for (const [term, sharing] of groupBy(claims, (claim) => claim.term)) {
     const foods = new Set(sharing.map(({ food }) => food));
-    for (const food of foods) terms.get(food)![term] ??= foods.size === 1 && !taken.has(term) ? "name" : "search";
+    // The search finds the word itself before its singular, so the plural has to mean the same: "Champignons" as "Champignon".
+    const meant = known.get(term) ?? formsOf(term).flatMap((form) => known.get(form) ?? [])[0];
+    if (meant) terms.get(meant.food)![term] ??= meant.use;
+    for (const food of foods) terms.get(food)![term] ??= foods.size === 1 && !meant ? "name" : "search";
   }
 }
 
