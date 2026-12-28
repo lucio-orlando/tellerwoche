@@ -10,7 +10,7 @@ const MAX_WORD_LENGTH = 40;
 /** Foods are bought raw, so the source's word for that says nothing new. */
 const IMPLIED = ["roh"];
 
-const NOT_COOKED = /(?<!\p{L})(?:(?:(?:noch )?nicht |un)gekocht(?:e[mnrs]?)?|not (?:yet )?cooked|uncooked|to be cooked|sin (?:cocer|cocinar))(?!\p{L})/giu;
+const NOT_COOKED = /(?<!\p{L})(?:(?:(?:noch )?nicht |un)gekocht(?:e[mnrs]?)?|not (?:yet )?cooked|uncooked|to be cooked|sin (?:cocer|cocinar)|non (?:cuite?s?|cott[aeio]))(?!\p{L})/giu;
 /** "Reis, ungekocht" is raw. Its words alone would tell of cooked rice. */
 export const withRaw = (text: string) => text.replace(NOT_COOKED, "roh");
 
@@ -61,6 +61,7 @@ function allWords(text: string): string[] {
     .replace(/\p{Cf}/gu, "")
     .toLowerCase()
     .replaceAll("ß", "ss")
+    .replaceAll("œ", "oe")
     .replace(/[^\x00-\x7fäöü]/g, (letter) => letter.normalize("NFD").replace(/\p{M}/gu, ""))
     .split(/[^\p{L}\p{N}]/u)
     .filter(Boolean);
@@ -89,7 +90,7 @@ const DISH = /(?:sauce|sosse|suppe|dressing|dip|marinade|paste|risotto|kuchen|wu
 const SPICE_DISH = /(?:.(?:curry|chill?i)s?|(?:reh|hirsch|hasen?|kaninchen|g[aäe]ms|wild(?:schwein|sau)?|rinds|schweins|kalbs|lamm)pfeffer)$/;
 
 /** What follows them is only added or missing: "Gurken mit Dill" are cucumbers, and so are "Gurken ohne Salz". */
-const COMPANIONS = new Set(["mit", "ohne", "with", "without", "con", "sin"]);
+const COMPANIONS = new Set(["mit", "ohne", "with", "without", "con", "sin", "avec", "sans", "senza"]);
 
 const COMPANY = new RegExp(String.raw`(?<!\p{L})(?:${[...COMPANIONS].join("|")})(?!\p{L})[^,;()]*`, "giu");
 

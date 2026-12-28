@@ -13,6 +13,11 @@ describe("words", () => {
     expect(plainWords("Ru\u0308ebli Voll\u00adrahm")).toEqual(["rüebli", "vollrahm"]);
   });
 
+  test("are the same for whoever has no key for the French letters", () => {
+    expect(plainWords("Œufs, bœuf")).toEqual(plainWords("Oeufs, boeuf"));
+    expect(plainWords("huile d’olive")).toEqual(plainWords("huile d'olive"));
+  });
+
   test("never hold anything that means something in a search pattern", () => {
     expect(plainWords("50%_'\\\"; drop")).toEqual(["50", "drop"]);
     expect(plainWords("…–%%% \u0000")).toEqual([]);
@@ -104,6 +109,17 @@ describe("candidates", () => {
     ["Nuesslisalat", "Nüsslisalat"], ["Nusslisalat", "Nüsslisalat"], ["Sossen-Pulver", "Sossen-Pulver"],
   ])("%s and %s meet in the spelling without umlauts", (typed, stored) => {
     expect(wholes(typed)).toContain(withoutUmlauts(termOf(stored)));
+  });
+
+  test.each([
+    ["yaourt avec miel", "yaourt"], ["yaourt sans sucre", "yaourt"], ["yogurt senza zucchero", "yogurt"],
+  ])("%s is above all %s, whatever is added or missing", (name, main) => {
+    expect(parts(name)).toContain(main);
+    expect(parts(name)).not.toContain(name.split(" ").at(-1));
+  });
+
+  test.each(["riz non cuit", "pâtes non cuites", "riso non cotto", "lenticchie non cotte", "fagioli non cotti"])("%s is raw", (name) => {
+    expect(saysRaw(name)).toBe(true);
   });
 
   test("nothing comes from nothing", () => {
