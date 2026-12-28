@@ -22,6 +22,8 @@ export const food = pgTable(
     /** In the other languages of the app. Empty for a food that a household has typed in. */
     nameEn: text("name_en"),
     nameEs: text("name_es"),
+    nameFr: text("name_fr"),
+    nameIt: text("name_it"),
     /** The full name in the Swiss database, which says how the food was measured. */
     sourceName: text("source_name"),
     section: text("section", { enum: SECTIONS }).notNull(),

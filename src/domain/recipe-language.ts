@@ -5,7 +5,7 @@ import { type Locale, LOCALES } from "@/i18n/locale";
 const setOf = (words: string) => new Set(words.split(/\s+/));
 
 /** The last ones are not languages of the app, but look much like one that is. */
-type Known = Locale | "fr" | "it" | "pt" | "nl";
+type Known = Locale | "pt" | "nl";
 
 /** Words that hardly any recipe does without. Several languages can have the same one. */
 const WORDS: Record<Known, Set<string>> = {

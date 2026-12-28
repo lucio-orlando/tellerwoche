@@ -44,10 +44,17 @@ test("German uses ss instead of the sharp s", () => {
   expect(JSON.stringify(messages["de-CH"])).not.toMatch(/[ßẞ]/);
 });
 
+test("French has the spaces of its punctuation, and they never end a line", () => {
+  const texts = [...textsOf(messages.fr)].filter(([, text]) => /\S[:;?!»]| [:;?!»]|«\S|« /u.test(text.replace(/https?:/g, "")));
+  expect(texts).toEqual([]);
+});
+
 test.each([
   ["de-CH", /zurück(zu)?nehm|zurückgenommen|nimmst du \S+ zurück/i],
   ["en", /\b(take|taken|took|taking) (it |this |that )?back\b/i],
   ["es", /revertir|anular/i],
+  ["fr", /défaire|revenir en arrière/i],
+  ["it", /disfa|ripristina la modifica/i],
 ] as const)("%s has one word for undoing, on every button and in every sentence", (locale, others) => {
   const { scan, stock, weight, takeOver } = messages[locale];
   expect(new Set([scan.takeBack, stock.undo, weight.undo, takeOver.undo]).size).toBe(1);
@@ -56,13 +63,15 @@ test.each([
 
 test.each(LOCALES)("%s sends people to the group of the list that is on the screen", (locale) => {
   const { refusals, settled } = messages[locale].shopping;
-  expect(refusals.list_closed).toMatch(new RegExp(`[«“]${settled}[»”]`));
+  expect(refusals.list_closed).toMatch(new RegExp(`[«“]\\s?${settled}\\s?[»”]`));
 });
 
 test.each([
   ["de-CH", /Wer die App betreibt oder \S+ Login zurücksetzt, könnte /],
   ["en", /whoever runs the app or resets \S+ account could /],
   ["es", /quien administra la app o restablece \S+ cuenta podría /],
+  ["fr", /la personne qui gère l’app ou réinitialise \S+ compte pourrait /],
+  ["it", /chi gestisce l’app o reimposta (il tuo |l’)account potrebbe /],
 ] as const)("whoever hides their goals learns who could see them all the same, at the first choice as well (%s)", (locale, words) => {
   const { goals, welcome } = messages[locale];
   expect(goals.notSecret).toMatch(words);

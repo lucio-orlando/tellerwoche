@@ -397,6 +397,8 @@ const NAMES = {
   "de-CH": STORED_NAME,
   en: sql<string>`coalesce(${foodPref.displayName}, ${food.nameEn}, ${food.name})`,
   es: sql<string>`coalesce(${foodPref.displayName}, ${food.nameEs}, ${food.name})`,
+  fr: sql<string>`coalesce(${foodPref.displayName}, ${food.nameFr}, ${food.name})`,
+  it: sql<string>`coalesce(${foodPref.displayName}, ${food.nameIt}, ${food.name})`,
 } satisfies Record<Locale, SQL<string>>;
 /** For a query with the food and the preferences of the household. */
 export const nameFor = ({ language }: MemberCtx): SQL<string> => NAMES[language];

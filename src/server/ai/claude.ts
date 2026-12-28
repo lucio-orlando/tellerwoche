@@ -64,6 +64,8 @@ const LANGUAGES: Record<Locale, string> = {
   "de-CH": `de: German as people write it in Switzerland, with "ss" instead of "ß" and Swiss names of foods, such as "Rahm", "Poulet" and "Rüebli". Steps in the infinitive: "Die Zwiebeln hacken."`,
   en: `en: British English, such as "courgette" and "double cream". Steps in the imperative: "Chop the onions."`,
   es: `es: Spanish as people write it in Spain, such as "patata" and "nata". Steps in the infinitive: "Picar las cebollas."`,
+  fr: `fr: French as people write it in Switzerland and France, such as "courgette" and "crème". Steps in the infinitive: "Hacher les oignons."`,
+  it: `it: Italian, such as "zucchina" and "panna". Steps in the infinitive: "Tritare le cipolle."`,
 };
 
 const translateInto = (languages: Locale[]) => `You translate recipes for the members of a household who read different languages.
@@ -75,7 +77,7 @@ ${languages.map((language) => `- ${LANGUAGES[language]}`).join("\n")}
 
 People cook with your translation, so amounts matter most:
 - Keep every number exactly as it is written, with the same digits, fractions and ranges. A number that is a word stays a word. Never convert, round, add or leave out an amount, a temperature or a time.
-- Keep the measures: g, kg, ml, cl, dl, l, oz, lb, °C and °F stay the same. EL is tbsp and cucharada, TL is tsp and cucharadita. Never replace one by another.
+- Keep the measures: g, kg, ml, cl, dl, l, oz, lb, °C and °F stay the same. EL is tbsp, cucharada, c. à s. and cucchiaio, TL is tsp, cucharadita, c. à c. and cucchiaino. Never replace one by another.
 - Write an ingredient line the way recipes in that language do, with the amount first.
 Answer with one entry per text and repeat its index exactly. Translate each text for itself: never merge, explain or shorten. A name that people use in every language, such as "Paella" or "Älplermagronen", stays. A text that is already in the language stays as it is.`;
 

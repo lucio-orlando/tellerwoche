@@ -6,7 +6,7 @@ import { APP_URL } from "./app";
 import { db } from "./db";
 import { failOnViolations } from "./policy";
 
-const BROWSER_LANGUAGES: Record<Locale, string> = { "de-CH": "de-DE", en: "en-US", es: "es-MX" };
+const BROWSER_LANGUAGES: Record<Locale, string> = { "de-CH": "de-DE", en: "en-US", es: "es-MX", fr: "fr-CH", it: "it-CH" };
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } };
 
 export type Visit = { page: Page; t: Messages; check: (name: string) => Promise<void> };

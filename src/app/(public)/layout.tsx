@@ -11,7 +11,7 @@ import { dayProps } from "@/ui/day";
 import { FormMessage } from "@/ui/form-message";
 import { Plate } from "@/ui/plate";
 
-const REGIONS: Record<Locale, string> = { "de-CH": "de_CH", en: "en_US", es: "es_ES" };
+const REGIONS: Record<Locale, string> = { "de-CH": "de_CH", en: "en_US", es: "es_ES", fr: "fr_FR", it: "it_IT" };
 
 /**
  * What a chat shows beside a link, such as that of an invitation. Only these pages are open to everybody, so only they

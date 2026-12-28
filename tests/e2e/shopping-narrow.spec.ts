@@ -13,7 +13,7 @@ const t = messages["de-CH"];
 const texts = t.shopping;
 const LARGE_AND_NARROW = { name: "a very small phone with text at 200 %", width: 320, height: 640, text: 200 };
 
-for (const [locale, language] of [["en-GB", "en"], ["es-ES", "es"]] as const) {
+for (const [locale, language] of [["en-GB", "en"], ["es-ES", "es"], ["fr-FR", "fr"], ["it-IT", "it"]] as const) {
   test.describe(language, () => {
     test.use({ locale });
     test("an amount stands beside its food on a very small phone", async ({ page }) => {

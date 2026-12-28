@@ -2,15 +2,18 @@ import { TIME_ZONE } from "@/domain/dates";
 import type { Locale } from "./locale";
 
 // Plain "en" would write dates the American way.
-const INTL_TAGS: Record<Locale, string> = { "de-CH": "de-CH", en: "en-GB", es: "es" };
+const INTL_TAGS: Record<Locale, string> = { "de-CH": "de-CH", en: "en-GB", es: "es", fr: "fr", it: "it" };
 
 const NUMERIC_DATE = { day: "2-digit", month: "2-digit", year: "numeric" } as const;
 
 export function formatDate(date: Date, locale: Locale, options: Intl.DateTimeFormatOptions = NUMERIC_DATE): string {
   const text = new Intl.DateTimeFormat(INTL_TAGS[locale], { ...options, timeZone: TIME_ZONE }).format(date);
   // The number of a day stays beside its month, as in "3. Januar" and "3 de enero".
-  return text.replace(/\b\d{1,2}\.?( de)? (?=\p{L})/gu, (day) => day.replaceAll(" ", "\u00a0"));
+  return asSpoken(text, locale).replace(/\b\d{1,2}(?:er|\.)?( de)? (?=\p{L})/gu, (day) => day.replaceAll(" ", "\u00a0"));
 }
+
+/** The first day of a month has a number of its own in French, which no browser knows: "1er janvier". */
+const asSpoken = (text: string, locale: Locale) => (locale === "fr" ? text.replace(/(?<![\d:])1(?=(?:–\d+)? \p{L})/u, "1er") : text);
 
 /** The day of the week as it stands on its own, such as "Mo". Languages with small letters for it get a capital one. */
 export function formatShortDay(date: Date, locale: Locale): string {
@@ -22,7 +25,11 @@ export function formatShortDay(date: Date, locale: Locale): string {
 export function formatDays(from: Date, to: Date, locale: Locale, month: "long" | "short"): string {
   const options = { day: "numeric", month } as const;
   // Both days belong to the month, so a narrow line ends before it and not after the first one.
-  if (from.getUTCMonth() === to.getUTCMonth()) return new Intl.DateTimeFormat(INTL_TAGS[locale], { ...options, timeZone: TIME_ZONE }).formatRange(from, to);
+  if (from.getUTCMonth() === to.getUTCMonth()) {
+    const text = new Intl.DateTimeFormat(INTL_TAGS[locale], { ...options, timeZone: TIME_ZONE }).formatRange(from, to);
+    // Italian writes "01–07" here, though not for a single day.
+    return asSpoken(text.replace(/\b0(?=\d\b)/g, ""), locale);
+  }
   return `${formatDate(from, locale, options)} – ${formatDate(to, locale, options)}`;
 }
 

@@ -1,5 +1,6 @@
 import type { TERM_USES } from "@/db/schema/foods";
 import { formsOf, termOf, withoutUmlauts } from "@/domain/food-words";
+import { OTHER_LOCALES, type OtherLocale } from "@/i18n/locale";
 import { SPICE_CATEGORY } from "./own-foods";
 import type { SourceFood } from "./read-source";
 
@@ -130,10 +131,10 @@ function addPlainSpellings(terms: Map<number, Terms>) {
 }
 
 /** What a food is called in the other languages of the app. Whatever a word means already comes first. */
-export function addNames(terms: Map<number, Terms>, names: { food: number; en: string; es: string }[]) {
+export function addNames(terms: Map<number, Terms>, names: ({ food: number } & Record<OtherLocale, string>)[]) {
   const taken = new Set([...terms.values()].flatMap(offered));
-  const claims = names.flatMap(({ food, en, es }) =>
-    [en, es].map(termOf).flatMap((term) => [term, withoutUmlauts(term)].map((spelling) => ({ food, term: spelling }))),
+  const claims = names.flatMap(({ food, ...own }) =>
+    OTHER_LOCALES.map((locale) => termOf(own[locale])).flatMap((term) => [term, withoutUmlauts(term)].map((spelling) => ({ food, term: spelling }))),
   );
   for (const [term, sharing] of groupBy(claims, (claim) => claim.term)) {
     const foods = new Set(sharing.map(({ food }) => food));
