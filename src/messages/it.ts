@@ -223,7 +223,7 @@ export const it: Messages = {
     haveAt: "C’è ancora, {when}",
     list: "Questa lista",
     lastDay: "Ultimo giorno",
-    changeLastDay: "Cambia l’ultimo giorno",
+    changeLastDay: "Modifica l’ultimo giorno",
     newList: "Nuova lista",
     earlier: "Liste precedenti",
     uncovered: "Non ancora sulla lista",

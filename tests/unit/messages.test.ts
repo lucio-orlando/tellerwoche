@@ -49,6 +49,13 @@ test("French has the spaces of its punctuation, and they never end a line", () =
   expect(texts).toEqual([]);
 });
 
+// Whoever controls the app by voice says the word that they see.
+test.each(LOCALES)("%s has the visible word of a button in its spoken name", (locale) => {
+  const { cooking, devices, review, shopping, stock } = messages[locale];
+  const buttons = [[review.change, shopping.changeLastDay], [cooking.title, cooking.of], [stock.undo, stock.undoOf], [devices.end, devices.endOf]] as const;
+  for (const [seen, spoken] of buttons) expect(spoken.toLowerCase()).toContain(seen.toLowerCase());
+});
+
 test.each([
   ["de-CH", /zurück(zu)?nehm|zurückgenommen|nimmst du \S+ zurück/i],
   ["en", /\b(take|taken|took|taking) (it |this |that )?back\b/i],
