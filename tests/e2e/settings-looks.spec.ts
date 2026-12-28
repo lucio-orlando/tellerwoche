@@ -1,5 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { fill } from "@/i18n/format";
+import { LOCALES } from "@/i18n/locale";
 import { messages } from "@/messages";
 import { createFood } from "@/server/foods";
 import { member } from "./app";
@@ -211,7 +212,8 @@ test("the languages are rows like all others, with nothing around them, and the 
     const width = (await page.locator("main li a").first().boundingBox())!.width;
     await page.goto("/einstellungen/profil");
     const rows = page.locator("main label").filter({ has: page.getByRole("radio") });
-    await expect(rows).toHaveCount(4);
+    // And one more, for the language of the device.
+    await expect(rows).toHaveCount(LOCALES.length + 1);
     for (const row of await rows.all()) {
       const box = (await row.boundingBox())!;
       expect(box.width).toBe(width);
