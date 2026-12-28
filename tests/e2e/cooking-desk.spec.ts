@@ -10,7 +10,11 @@ import { createKitchen } from "./recipes";
 
 // Cooking on a computer or a tablet on its side: the step in the middle, what is around it, and what it needs beside it.
 
-test.use({ locale: "de-CH", viewport: { width: 1440, height: 820 }, isMobile: false, hasTouch: false });
+test.use({
+  locale: "de-CH", viewport: { width: 1440, height: 820 }, isMobile: false, hasTouch: false,
+  // What a key scrolls takes a moment to get there, as on most computers, also where the system has switched that off.
+  launchOptions: { args: ["--font-render-hinting=none", "--enable-smooth-scrolling"] },
+});
 
 const t = messages["de-CH"];
 
@@ -99,6 +103,22 @@ test("what stands beside a step starts at its top, and the keys can scroll all o
   await next(page).click();
   await expect(page.getByRole("group", { name: t.cooking.forStep })).toContainText("Garam Masala");
   expect(await scrolled()).toBe(0);
+});
+
+test("what still scrolls when the next step comes does not go on beside that step", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 500 });
+  await page.goto(`/plan/${meal}/kochen`);
+  await beside(page).focus();
+  // In the page itself, since a click from here can come when the scroll is over.
+  await next(page).evaluate((button) => {
+    const aside = document.querySelector("aside")!;
+    aside.addEventListener("scroll", () => (button as HTMLElement).click(), { once: true });
+  });
+  await page.keyboard.press("End");
+  await expect(group(page, t.cooking.forStep)).toHaveCount(2);
+  // Longer than such a scroll takes.
+  await page.waitForTimeout(500);
+  expect(await beside(page).evaluate((aside) => aside.scrollTop)).toBe(0);
 });
 
 test("a step that names nothing has all of them in one list", async ({ page }) => {
