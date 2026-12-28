@@ -5,6 +5,7 @@ import type { FoodData } from "@/db/seed-foods";
 import { candidatesOf, termOf } from "@/domain/food-words";
 import { type Line, sumLines } from "@/domain/nutrition";
 import { toGrams, type Unit } from "@/domain/units";
+import { OTHER_LOCALES } from "@/i18n/locale";
 import { convertFoods, type FoodNames, type Piece, print, type Translation } from "../../scripts/foods/convert";
 import type { OwnFoods } from "../../scripts/foods/own-foods";
 import type { Cell } from "../../scripts/foods/read-source";
@@ -243,35 +244,39 @@ test("what is sold in cans is the same with the word for it, and so is what coun
 test("translations are added to the other words of a food, also of our own ones", () => {
   const rows = sheet({ id: 1, name: "Zwiebel, roh" });
   const own = { spices: [{ id: -1, name: "Pfeffer", same: ["Pfefferkorn"] }], varieties: [] };
-  const onion: Translation = { food: 1, source: "Zwiebel, roh", en: ["onion"], es: ["cebolla"], suggest: ["scallion"] };
+  const onion: Translation = {
+    food: 1, source: "Zwiebel, roh", en: ["onion"], es: ["cebolla"], fr: ["oignon"], it: ["cipolla", "cipolle"], suggest: ["scallion"],
+  };
   const translations: Translation[] = [onion, { food: -1, source: "Pfeffer", es: ["pimienta"] }];
   const [food, spice] = convertFoods(rows, { 1: { source: "Zwiebel, roh", same: ["Bölle"] } }, [], own, translations).data.foods;
-  expect(food!.terms).toMatchObject({ zwiebel: "same", bölle: "same", onion: "same", cebolla: "same", scallion: "suggest" });
+  expect(food!.terms).toMatchObject({
+    zwiebel: "same", bölle: "same", onion: "same", cebolla: "same", oignon: "same", cipolla: "same", cipolle: "same", scallion: "suggest",
+  });
   expect(spice!.terms).toMatchObject({ pfefferkorn: "same", pimienta: "same" });
   expect(() => convertFoods(rows, {}, [], own, [{ ...onion, source: "Lauch, roh" }])).toThrow('Not in the source: 1 "Lauch, roh"');
 });
 
 describe("names in the other languages", () => {
   const rows = sheet({ id: 1, name: "Pfirsich, roh" }, { id: 2, name: "Schinken, roh" }, { id: 3, name: "Fisch, roh" });
-  const peach: FoodNames = { food: 1, source: "Pfirsich, roh", en: "Peach", es: "Melocotón" };
+  const peach: FoodNames = { food: 1, source: "Pfirsich, roh", en: "Peach", es: "Melocotón", fr: "Pêche", it: "Pesca" };
   const withNames = (names: FoodNames[], decisions: Decisions = {}) => convertFoods(rows, decisions, [], undefined, [], [], names).data.foods;
 
   test("come with the food, and find it with and without accents", () => {
     const [food, other] = withNames([peach]);
-    expect(food).toMatchObject({ name: "Pfirsich", names: { en: "Peach", es: "Melocotón" } });
-    expect(food!.terms).toEqual({ pfirsich: "same", peach: "name", melocoton: "name" });
+    expect(food).toMatchObject({ name: "Pfirsich", names: { en: "Peach", es: "Melocotón", fr: "Pêche", it: "Pesca" } });
+    expect(food!.terms).toEqual({ pfirsich: "same", peach: "name", melocoton: "name", peche: "name", pesca: "name" });
     expect(other).not.toHaveProperty("names");
   });
 
   test("never take a word away that is there already", () => {
-    const ham: FoodNames = { food: 2, source: "Schinken, roh", en: "Ham", es: "Pfirsich" };
+    const ham: FoodNames = { food: 2, source: "Schinken, roh", en: "Ham", es: "Pfirsich", fr: "Jambon", it: "Prosciutto" };
     const [food, other] = withNames([peach, ham], { 1: { source: "Pfirsich, roh", suggest: ["peach"] } });
     expect(food!.terms).toMatchObject({ pfirsich: "same", peach: "suggest" });
-    expect(other!.terms).toEqual({ schinken: "same", ham: "name", pfirsich: "search" });
+    expect(other!.terms).toEqual({ schinken: "same", ham: "name", pfirsich: "search", jambon: "name", prosciutto: "name" });
   });
 
   test("only find a food while typing if they look the same for two", () => {
-    const fish: FoodNames = { food: 3, source: "Fisch, roh", en: "Peach, raw", es: "Peach (roh)" };
+    const fish: FoodNames = { food: 3, source: "Fisch, roh", en: "Peach, raw", es: "Peach (roh)", fr: "Poisson", it: "Pesce" };
     expect(withNames([peach, fish]).map(({ terms }) => terms["peach"])).toEqual(["search", undefined, "search"]);
   });
 
@@ -384,8 +389,8 @@ describe("the data that the app ships", () => {
   test("has a name for everything in each language, which nobody can mix up either", async () => {
     const names = (await readData("food-names")) as FoodNames[];
     expect(names.map(({ food }) => food)).toEqual(data.foods.map(({ id }) => id));
-    for (const { food, en, es } of names) expect(data.foods.find(({ id }) => id === food)!.names).toEqual({ en, es });
-    for (const language of ["en", "es"] as const) {
+    for (const { food, source: _source, ...own } of names) expect(data.foods.find(({ id }) => id === food)!.names).toEqual(own);
+    for (const language of OTHER_LOCALES) {
       const all = names.map((food) => food[language]);
       expect(new Set(all.map((name) => name.toLowerCase())).size).toBe(all.length);
       for (const name of all) {
@@ -399,8 +404,7 @@ describe("the data that the app ships", () => {
   test("says the same numbers in each language", () => {
     const numbersIn = (name: string) => (name.match(/\d+(?:[.,]\d+)?/g) ?? []).map((number) => number.replace(",", "."));
     for (const { name, names } of data.foods) {
-      expect(numbersIn(names!.en), name).toEqual(numbersIn(name));
-      expect(numbersIn(names!.es), name).toEqual(numbersIn(name));
+      for (const language of OTHER_LOCALES) expect(numbersIn(names![language]), name).toEqual(numbersIn(name));
     }
   });
 
@@ -430,8 +434,8 @@ describe("the data that the app ships", () => {
         }
       }
     }
-    for (const { food, en = [], es = [], suggest = [] } of translations as Translation[]) {
-      for (const word of [...en, ...es]) expect(foods.get(food)!.terms[termOf(word)], word).toBe("same");
+    for (const { food, suggest = [], ...own } of translations as Translation[]) {
+      for (const word of OTHER_LOCALES.flatMap((locale) => own[locale] ?? [])) expect(foods.get(food)!.terms[termOf(word)], word).toBe("same");
       for (const word of suggest) expect(foods.get(food)!.terms[termOf(word)], word).toBe("suggest");
     }
     for (const { food, unit, grams, basis } of pieces as Piece[]) {
