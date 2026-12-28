@@ -4,9 +4,9 @@ import { cut } from "./html";
 import { INGREDIENTS, MAX_TITLE, type RawRecipe, STEPS } from "./json-ld";
 import { parseServings, statedServings } from "./servings";
 
-const INGREDIENTS_HEADING = /^(?:zutaten|ingredients|ingredientes)\b/i;
+const INGREDIENTS_HEADING = /^(?:zutaten|ingr[eé]dients|ingredientes|ingredienti)\b/i;
 const STEPS_HEADING =
-  /^(?:zubereitung|anleitung|schritte|so geht|method|directions|instructions|preparation|steps|preparaci[oó]n|elaboraci[oó]n|instrucciones|pasos)/i;
+  /^(?:zubereitung|anleitung|schritte|so geht|method|directions|instructions|preparation|steps|preparaci[oó]n|elaboraci[oó]n|instrucciones|pasos|pr[eé]paration|[eé]tapes|r[eé]alisation|marche à suivre|m[eé]thode|preparazione|procedimento|istruzioni|svolgimento|passaggi|come si prepara)/i;
 /** Longer lines are sentences that only start with the same word. */
 const MAX_HEADING = 40;
 export const BULLET = /^[-–•*·▢□☐✓]\s*/;
@@ -71,7 +71,7 @@ const findHeading = (lines: string[], heading: RegExp) =>
 
 /** Lines that also start with a number: "4.8", "35 Minuten", "350 kcal", "4 Personen", "128 Bewertungen". */
 const FACT =
-  /^[^\p{L}]*(?:$|min|std|stund|hours?|h |sek|sec|tage?|days?|kcal|kj|kalor|calor|person|port|raci|comensal|people|serving|bewert|stern|star|review|rating|komment|comment|valorac|opini|grad)/iu;
+  /^[^\p{L}]*(?:$|min|std|stund|hours?|h |sek|sec|tage?|days?|kcal|kj|kalor|calor|person|port|raci|comensal|people|serving|bewert|stern|star|review|rating|komment|comment|valorac|opini|grad|heure|jours?\b|ore?\b|ora\b|giorn|porz|avis|étoile|stell|voti|recension|convive)/iu;
 
 /** Whether a line looks like an ingredient, also without a heading above it. */
 export const isIngredient = (line: string) =>

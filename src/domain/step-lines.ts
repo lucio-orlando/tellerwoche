@@ -7,7 +7,7 @@ import { isSameWord } from "./wording";
 
 type NamedLine = { id: string; text: string; food: string | null };
 
-const EVERYTHING = /(?<!\p{L})(?:alle|sämtliche|all(?: of)?(?: the)?|tod[ao]s l[ao]s) (?:zutaten|ingredients|ingredientes)(?!\p{L})/iu;
+const EVERYTHING = /(?<!\p{L})(?:alle|sämtliche|all(?: of)?(?: the)?|tod[ao]s l[ao]s|tous les|tutti gli) (?:zutaten|ingr[eé]dients|ingredientes|ingredienti)(?!\p{L})/iu;
 /** Shorter words are the beginning or the end of many others. */
 const MIN_PART = 4;
 /** What is made of eggs, as "ei" is too short for a part. */

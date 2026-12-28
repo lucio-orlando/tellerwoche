@@ -1,5 +1,5 @@
 import { FILLED, FRACTIONS, SIGNS } from "./ingredient-line";
-import { measureOf } from "./measures";
+import { MEASURE, MEASURE_OF_WORDS, measureOf } from "./measures";
 import type { Unit } from "./units";
 
 // Whether a translation can stand in for its original, as far as a machine can tell. With another amount a dish is
@@ -71,25 +71,25 @@ const namesOf = (names: Record<string, string>) =>
 
 /** Measures that also count without a number in digits, as in "two teaspoons". Only words that hardly mean anything else. */
 const WORDS = namesOf({
-  s: "sekunde sekunden second seconds segundo segundos",
-  min: "minute minuten minutes minuto minutos",
-  h: "stunde stunden hour hours hora horas",
-  d: "tag tage tagen day days día días dia dias",
-  week: "woche wochen week weeks semana semanas",
-  month: "monat monate monaten month months mes meses",
+  s: "sekunde sekunden second seconds segundo segundos seconde secondes secondo secondi",
+  min: "minute minuten minutes minuto minutos minuti",
+  h: "stunde stunden hour hours hora horas heure heures ora ore",
+  d: "tag tage tagen day days día días dia dias jour jours giorno giorni",
+  week: "woche wochen week weeks semana semanas semaine semaines settimana settimane",
+  month: "monat monate monaten month months mes meses mois mese mesi",
   "°C": "celsius",
   "°F": "fahrenheit",
-  "el 1": "esslöffel tablespoon tablespoons cucharada cucharadas",
-  "tl 1": "teelöffel teaspoon teaspoons cucharadita cucharaditas",
-  cup: "tasse tassen cup cups taza tazas",
-  pinch: "prise prisen pinch pinches pizca pizcas",
-  cm: "cm zentimeter centimetre centimetres centimeter centimeters centímetro centímetros",
-  inch: "zoll inch inches pulgada pulgadas",
+  "el 1": "esslöffel tablespoon tablespoons cucharada cucharadas cucchiaio cucchiai",
+  "tl 1": "teelöffel teaspoon teaspoons cucharadita cucharaditas cucchiaino cucchiaini",
+  cup: "tasse tassen cup cups tasses taza tazas tazza tazze",
+  pinch: "prise prisen pinch pinches pizca pizcas pincée pincées pizzico pizzichi",
+  cm: "cm zentimeter centimetre centimetres centimeter centimeters centímetro centímetros centimètre centimètres centimetro centimetri",
+  inch: "zoll inch inches pulgada pulgadas pouce pouces pollice pollici",
 });
 /** Those that only mean it right after a number. */
 const SHORT = namesOf({ s: "s sec secs sek seg", min: "min mins", h: "h hr hrs std" });
 
-const AFTER = new RegExp(String.raw`^(?: ${FILLED})?( ?[°º]|['’′](?!\p{L}))? ?(?:(\p{L}+)(\.?)(?: (\p{L}+))?)?`, "iu");
+const AFTER = new RegExp(String.raw`^(?: ${FILLED})?( ?[°º]|['’′](?!\p{L}))? ?(?:(${MEASURE})(\.?)(?: (${MEASURE}))?)?`, "iu");
 /** An oven of a home does not reach so many degrees Celsius. */
 const SURELY_FAHRENHEIT = 320;
 /** Below, "2 C" are cups. */
@@ -99,7 +99,7 @@ function measureAfter(value: number, after: string): string {
   const [, sign, first = "", stop, second = ""] = AFTER.exec(after)!;
   if (sign && !/[°º]/.test(sign)) return "min";
   if (sign) return heatOf(value, first);
-  if (/^(?:grad|grados?|degrees?)$/i.test(first)) return heatOf(value, second) || (/^g/i.test(first) ? "°C" : "");
+  if (/^(?:grad|grados?|gradi|degrees?|degrés?)$/i.test(first)) return heatOf(value, second) || (/^(?:g|degré)/i.test(first) ? "°C" : "");
   if (/^[CF]$/.test(first) && value >= MIN_HEAT) return `°${first}`;
   // "5 more minutes" and "1 scant tbsp". So far away, a short word can be anything, such as "el" in Spanish.
   const isClear = second.length > 2 || /^[ET]L$/.test(second);
@@ -130,4 +130,8 @@ function exactIn(amounts: Amount[]): string[] {
 
 /** All that a text names, with a number or without. */
 const measuresIn = (text: string, amounts: Amount[]): string[] =>
-  [...amounts.map(({ measure }) => measure), ...(text.toLowerCase().match(/\p{L}+/gu) ?? []).map((word) => WORDS.get(word) ?? "")];
+  [
+    ...amounts.map(({ measure }) => measure),
+    ...(text.toLowerCase().match(/\p{L}+/gu) ?? []).map((word) => WORDS.get(word) ?? ""),
+    ...(text.match(MEASURE_OF_WORDS) ?? []).map((words) => measureCalled(words, false, 1)),
+  ];

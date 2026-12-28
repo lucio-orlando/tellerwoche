@@ -1,11 +1,11 @@
 import { AMOUNT, COUNTED, readAmount } from "./ingredient-line";
-import { measureOf } from "./measures";
+import { MEASURE, measureOf } from "./measures";
 
-const START = new RegExp(String.raw`^(${AMOUNT})(?: ?(\p{L}+)(\.?))?`, "iu");
+const START = new RegExp(String.raw`^(${AMOUNT})(?: ?(${MEASURE})(\.?))?`, "iu");
 const WORD_NEXT = /^ \p{L}/u;
 const ANYTHING_NEXT = /^ +\S/;
 const SIGN = String.raw`[-–—/+=&,;:]|[x×](?!\p{L})`;
-const WORD = String.raw`(?:bis|und|oder|plus|to|and|or|y)(?![\p{L}-])`;
+const WORD = String.raw`(?:bis|und|oder|plus|to|and|or|y|et|ou|e)(?![\p{L}-])`;
 /** In Spanish, "a ras" is how full a spoon is, and "o al gusto" is no amount either. */
 const SHORT_WORD = String.raw`[oa] (?:${AMOUNT}|(?:${COUNTED})(?!\p{L}))`;
 /** The amount is not over yet: "2 x 250 g", "500 g / 1 Packung", "1 kg und 200 g", "1 taza y media". */

@@ -79,10 +79,10 @@ export const EATEN_PARTS = setOf(
    crumble glasur dough pastry crust batter cake filling base icing frosting buttercream glaze
    salsa masa bizcocho relleno crema cobertura
    pâte garniture farce glaçage crumble appareil fond nappage génoise vinaigrette
-   impasto ripieno glassa farcitura sugo condimento frolla besciamella`,
+   impasto ripieno glassa farcitura sugo condimento frolla sfoglia brisée besciamella`,
 );
 /** They tell which one it is: "pie crust", "masa quebrada". */
-export const KINDS_OF_PARTS = setOf("pie shortcrust quebrada brisée sablée feuilletée tarte sfoglia");
+export const KINDS_OF_PARTS = setOf("pie shortcrust quebrada sablée feuilletée tarte pasta");
 /** Parts of a dish. They are harmless as a purpose only, and titles of a part of the list with a colon: "Teig:" */
 const PARTS = new Set([
   ...EATEN_PARTS,

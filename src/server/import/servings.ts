@@ -3,14 +3,14 @@ import { cut, textLines } from "./html";
 const MAX_WRITTEN = 100;
 
 /** Numbers and all that can join them, so that no part of "1'000", "1 1/2" or "30 x 40" passes for a whole. */
-const NUMBERS = String.raw`\d+(?:(?: ?(?:[-‐-―−/x×]|bis|oder|to|or|a|à|o) ?|[ .,'’])\d+)*`;
-const PERSONS = "pers|portion|port\\b|serving|people|gäste|raci|porci|comensal|erwachsene|adult|kind\\b|kinder|child|kids?\\b|niñ";
-const PIECES = "stück|stueck|stk|scheibe|piece|slice|unidad|pieza";
+const NUMBERS = String.raw`\d+(?:(?: ?(?:[-‐-―−/x×]|bis|oder|to|or|ou|a|à|o) ?|[ .,'’])\d+)*`;
+const PERSONS = "pers|portion|port\\b|serving|people|gäste|raci|porci|comensal|porzion|convive|commensal|erwachsene|adult|enfant|bambin|kind\\b|kinder|child|kids?\\b|niñ";
+const PIECES = "stück|stueck|stk|scheibe|piece|slice|unidad|pieza|pièce|pezz|tranche|fett[ae]|parts?\\b";
 /** Before "Portionen", these tell the size of one, or that the number is for each, or for a dozen. */
 const NO_ADJECTIVE = [
   "(?:[kmcd]?[glm]|gr|oz|lbs?|min|kcal|kj|pro|per|por|je|x) ",
   String.raw`\p{L}*(?:gram|met(?:er|re|ro)|lit(?:er|re|ro))`,
-  "ounce|pound|cup|inch|minut|stund|hour|kalorie|calorie|dutzend|dozen|docena",
+  "ounce|pound|cup|inch|minut|stund|hour|kalorie|calorie|dutzend|dozen|docena|heure|or[ae]\\b|douzaine|dozzin|tass|tazz",
 ].join("|");
 /**
  * One word may stand between, as in "4 kleine Portionen". In "2 loaves serving 8", "serving" is a verb,
@@ -21,7 +21,7 @@ const COUNTED = new RegExp(
   String.raw`(?<![\d½¼¾])(${NUMBERS})(?: ?(?:(${PERSONS})|${PIECES})| ${DESCRIBED})`,
   "giu",
 );
-const LEADS = "für|ca|circa|etwa|ergibt|reicht|menge|zutaten|serves|makes|yields?|for|about|para|rinde|rendimiento";
+const LEADS = "für|ca|circa|etwa|ergibt|reicht|menge|zutaten|serves|makes|yields?|for|about|para|rinde|rendimiento|pour|environ|quantité|per|dosi|quantità|ingrédients|ingredienti";
 /** Nothing but the number, as in "Für 4", "Serves 6" or "Portionen: 4". */
 const BARE = new RegExp(String.raw`^(?:(?:${LEADS}|(?:${PERSONS})\p{L}*)[ .:]+)*(${NUMBERS})$`, "iu");
 
@@ -47,14 +47,14 @@ export function parseServings(value: unknown): number | null {
 }
 
 const PEOPLE = String.raw`(?: ?(?:${PERSONS})\p{L}*| ${DESCRIBED})`;
-const FOR = "für|for|para|serves|feeds|sirve";
+const FOR = "für|for|para|pour|per|serves|feeds|sirve";
 /** All that a line says is for how many it is, as in "Für 4", "Serves 6", "4 Portionen" or "Portionen: 4". */
 const STATED = new RegExp(
   String.raw`^(?:(?:${LEADS})[ .:(]+)*(?:(?:${FOR}|(?:${PERSONS})\p{L}*)[ :]+(?:ca\.? )?${NUMBERS}(?:${PEOPLE})?|${NUMBERS}${PEOPLE})[ .:)]*$`,
   "iu",
 );
 /** As in the comment "Für 2 Personen zu viel". */
-const JUDGED = String.raw`[^.,;:!?]{0,40}?(?<!\p{L})(?:zu ?(?:viel|wenig|gross|klein|knapp)|genug|too (?:much|little|big|small)|enough|plenty|demasiad\p{L}|(?:muy|más bien) poc[oa]|suficiente|de sobra)`;
+const JUDGED = String.raw`[^.,;:!?]{0,40}?(?<!\p{L})(?:zu ?(?:viel|wenig|gross|klein|knapp)|genug|too (?:much|little|big|small)|enough|plenty|demasiad\p{L}|(?:muy|más bien) poc[oa]|suficiente|de sobra|trop|assez|suffisant|tropp[oaie]|abbastanza|sufficient[ei])`;
 /** "8 Personen haben das gekocht" says something else, but nobody cooks "für 4 Personen" by chance. */
 const FOR_PEOPLE = new RegExp(String.raw`(?<!\p{L})(?:${FOR}) (?:ca\.? )?${NUMBERS}${PEOPLE}(?!\p{L}|${JUDGED})`, "giu");
 

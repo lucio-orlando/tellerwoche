@@ -1,12 +1,16 @@
 import { withoutUmlauts, wordingOf } from "./food-words";
 import { DIGITS, readLine } from "./ingredient-line";
-import { measureOf } from "./measures";
+import { MEASURE_OF_WORDS, measureOf } from "./measures";
 
 // What the wording of an ingredient line adds to its amount and its food, for whoever cooks from it.
 
 /** Between two numbers, or between a measure and its food. */
-const JOINTS = new Set("bis oder to or a o of de".split(" "));
-const PLURALS = ["", "n", "en", "e", "er", "s"];
+const JOINTS = new Set("bis oder to or a o of de ou d du des di del dell".split(" "));
+const PLURALS = ["", "n", "en", "e", "er", "s", "x"];
+/** Italian words change their end: "cipolla, cipolle", "pomodoro, pomodori", "zucca, zucche". */
+const ITALIAN_PLURALS = [["cia", "ce"], ["gia", "ge"], ["ca", "che"], ["ga", "ghe"], ["co", "chi"], ["go", "ghi"], ["io", "i"], ["a", "e"], ["o", "i"], ["e", "i"]] as const;
+/** Two foods, and no plural of each other. */
+const NO_PLURALS = new Set(["paste"]);
 
 /** Whether a line says anything beside an amount and `food`, such as "in Ringen" or "ca.". In doubt, it does. */
 export function saysMore(line: string, food: string): boolean {
@@ -14,7 +18,8 @@ export function saysMore(line: string, food: string): boolean {
   const { wording } = readLine(line);
   // A second amount, or a number that is none, as in "Typ 550".
   if (wording.split("|").length > 2 || /\d/.test(wording)) return true;
-  const words = plainWordsOf(line);
+  // One word for "c. à s.", so that nothing of it is taken for a word of its own.
+  const words = plainWordsOf(line.replace(MEASURE_OF_WORDS, "el"));
   return words.some((word, index) => !(isOfAmount(word, words[index - 1]) || names.some((name) => isSameWord(withoutUmlauts(word), name))));
 }
 
@@ -58,4 +63,8 @@ function isSameName(a: string, b: string): boolean {
 /** Whether one is the plural of the other. Both are without umlauts. */
 export const isSameWord = (a: string, b: string) => isFormOf(a, b) || isFormOf(b, a);
 /** Not "Eis" of "Ei". */
-const isFormOf = (form: string, word: string) => PLURALS.some((ending) => form === word + ending && (ending !== "s" || word.length > 2));
+const isFormOf = (form: string, word: string) =>
+  PLURALS.some((ending) => form === word + ending && (ending !== "s" || word.length > 2)) || isItalianPlural(form, word) || (form === "uova" && word === "uovo");
+/** Shorter words are too alike. */
+const isItalianPlural = (form: string, word: string) =>
+  word.length > 3 && !NO_PLURALS.has(form) && ITALIAN_PLURALS.some(([one, many]) => word.endsWith(one) && form === word.slice(0, -one.length) + many);

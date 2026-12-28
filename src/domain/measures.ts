@@ -92,6 +92,8 @@ const TEASPOON = String.raw`c(?:uill?(?:[eè]r(?:es?|[ée]es?))?)?\.? ?[aà]\.? 
 const KNIFE_TIP = String.raw`pointes? de couteau|punt[ae] di coltello`;
 /** One measure after an amount, without its full stop. All other words are taken one by one. */
 export const MEASURE = String.raw`(?:${TABLESPOON}|${TEASPOON}|${KNIFE_TIP})(?!\p{L})|\p{L}+`;
+/** The same wherever they stand in a line. */
+export const MEASURE_OF_WORDS = new RegExp(String.raw`(?<!\p{L})(?:${TABLESPOON}|${TEASPOON}|${KNIFE_TIP})(?!\p{L})`, "giu");
 const SEVERAL_WORDS = ([["el", TABLESPOON], ["tl", TEASPOON], ["prise", KNIFE_TIP]] as const).map(
   ([unit, words]) => [unit, new RegExp(`^(?:${words})$`, "iu")] as const,
 );

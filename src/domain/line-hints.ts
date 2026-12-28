@@ -19,7 +19,7 @@ const LEADS_TO_PURPOSE = setOf(
 );
 /** Only for a better suggestion. "el pan" is bread. */
 const FRYING = new RegExp(
-  String.raw`frit+ier|frit+eu|fritur|ausback|rausback|schwimmend|brat|pfanne|fry|fried|sofre|(?:^| )(?:frei[rd]|frit[ao]s?(?: |$)|wok|fondu|skillet|sarten)|(?<!(?:^| )el)(?:^| )pan(?: |$)|(?:^| )(?:frire|pol(?:e|es|er|on)|rissol\S*|saute?r?|saltare|rosolare)(?: |$)|padell|frigg|frittur|fritt[aoei]`,
+  String.raw`frit+ier|frit+eu|fritur|ausback|rausback|schwimmend|brat|pfanne|fry|fried|sofre|(?:^| )(?:frei[rd]|frit[ao]s?(?: |$)|wok|fondu|skillet|sarten)|(?<!(?:^| )el)(?:^| )pan(?: |$)|(?:^| )(?:frire|pol(?:e|es|er|on)|rissol\S*|saute?r?|revenir|saltare|rosolare)(?: |$)|padell|frigg|frittur|fritt[aoei]`,
 );
 /** Rice for that was cooked before. What only goes into a pan or a wok can be dry. */
 const FRIED = /(?:^| )(?:(?:zum|z) braten|for (?:pan )?frying|to (?:pan )?fry|para freir|(?:pour|a) (?:frire|sauter)|(?:per|da) (?:friggere|saltare))(?: |$)/;
