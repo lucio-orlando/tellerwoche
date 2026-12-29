@@ -11,6 +11,20 @@ A self-hosted meal planner for one household: plan the week, and the app works o
 
 It runs in Docker on a server at home and is meant to be reached over the internet with HTTPS. The interface speaks German, English, Spanish, French and Italian, and each person chooses. The pictures show the German one.
 
+## Try it
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/) and [Git](https://git-scm.com/downloads), and nothing else:
+
+```sh
+git clone https://github.com/lucio-orlando/tellerwoche.git
+cd tellerwoche
+./setup.sh
+```
+
+On Windows, run this in Git Bash, which comes with Git, with `bash setup.sh` as the last line. Answer `1` for this computer. The script loads the app, starts it, and shows the address where you create the first account.
+
+Then it can only be reached from this computer. For phones, it needs [a server with an address of its own](#first-start).
+
 ## What it does
 
 | | | |
@@ -62,7 +76,7 @@ The code, the tests and this documentation were written with [Claude Code](https
 
 ## Contents
 
-- **Run it:** [What you need](#what-you-need) · [First start](#first-start) · [Reaching the app](#reaching-the-app) · [On the Home Screen](#on-the-home-screen) · [Scanning packages](#scanning-packages) · [AI for recipes](#ai-for-recipes-optional) · [Alerts by email](#alerts-by-email-optional) · [Updating](#updating) · [Backups](#backups) · [After a break-in](#after-a-break-in) · [Limits when signing in](#limits-when-signing-in) · [An administrator cannot sign in](#an-administrator-cannot-sign-in)
+- **Run it:** [Try it](#try-it) · [What you need](#what-you-need) · [First start](#first-start) · [Reaching the app](#reaching-the-app) · [On the Home Screen](#on-the-home-screen) · [Scanning packages](#scanning-packages) · [AI for recipes](#ai-for-recipes-optional) · [Alerts by email](#alerts-by-email-optional) · [Updating](#updating) · [Backups](#backups) · [After a break-in](#after-a-break-in) · [Limits when signing in](#limits-when-signing-in) · [An administrator cannot sign in](#an-administrator-cannot-sign-in)
 - **Change it:** [Development](#development) · [Architecture](docs/architecture.md) · [Security](SECURITY.md)
 - [License](#license)
 
@@ -70,7 +84,10 @@ The next sections are the guide for whoever runs the server.
 
 ## What you need
 
-- A server with Docker Engine 28 or newer and Docker Compose 2.33.1 or newer.
+This is for a server. On a computer of your own, Docker is enough, see [Try it](#try-it).
+
+- A server with Docker Engine 28 or newer and Docker Compose 2.33.1 or newer. The packages of many Linux distributions are older, those [of Docker itself](https://docs.docker.com/engine/install/) are not. Its processor can be of the usual kind (amd64) or arm64, such as a Raspberry Pi with a 64-bit system.
+- About 200 MB of free memory, and more while several people use it at once. Only to [build the image yourself](#updating) takes 1.5 GB.
 - A domain or subdomain, for example `essen.example.ch`. The app needs an address of its own, without a path behind it.
 - One way for visitors to reach it: a reverse proxy you already run, the included Caddy, or a tunnel.
 - Outgoing connections for the app: DNS, and ports 80 and 443 to import recipes, for the optional [AI](#ai-for-recipes-optional), and to [look up new barcodes](#scanning-packages) at `world.openfoodfacts.org`. For the optional [alerts](#alerts-by-email-optional), also the port of your mail server.
@@ -78,46 +95,61 @@ The next sections are the guide for whoever runs the server.
 
 ## First start
 
-1. Get the code and create the folder for backups. It must belong to user 1000, as which the app runs:
+1. Get the code and start the script:
 
    ```sh
-   git clone <address of this repository> tellerwoche
+   git clone https://github.com/lucio-orlando/tellerwoche.git
    cd tellerwoche
+   ./setup.sh
+   ```
+
+   It asks where the app will run, for its address, and [how visitors reach it](#reaching-the-app). Then it writes `.env` with secrets of its own, creates the folder and the key for the [backups](#backups), and starts everything. If it stops, for example because Docker is too old, it says why. You can run it again at any time: it never changes an `.env` that is there already.
+
+2. Save the private key for the backups in your password manager when the script shows it. It is shown only this once, and without it, nobody can open a backup.
+
+3. If the script says so, connect your proxy or tunnel, see [Reaching the app](#reaching-the-app).
+
+4. Open the address that the script shows, enter the setup code, and create the first administrator. The page closes for good afterwards, and you can delete the line with `SETUP_TOKEN` from `.env`.
+
+5. Sign in. The app now asks you to connect an authenticator app on your phone, and lets nobody in without it. Save the ten recovery codes that it shows at the end: they are the way in without the phone. Then invite the others under Settings → People. Settings is the round button with your first letter. On `http://localhost`, where nobody else gets in, the phone is optional.
+
+   If every code is said to be wrong, compare the clock of the server with that of the phone. They may be half a minute apart, not more: `date` shows it, and `timedatectl` whether the server sets its clock by itself.
+
+6. Save a copy of `.env` in your password manager. Backups do not contain it, and without `AUTH_SECRET` no code from a phone works after a restore.
+
+### Without the script
+
+It does nothing that you cannot do yourself:
+
+1. Create the folder for backups. On Linux, it must belong to user 1000, as which the app runs:
+
+   ```sh
    mkdir -m 700 backups
    sudo chown 1000:1000 backups
    cp .env.example .env
    chmod 600 .env
    ```
 
-2. Fill in `.env`. Create `POSTGRES_PASSWORD`, `AUTH_SECRET` and `SETUP_TOKEN` with `openssl rand -hex 32`, one value each. `APP_URL` is the public address, such as `https://essen.example.ch`.
+2. Fill in `.env`. Create `POSTGRES_PASSWORD`, `AUTH_SECRET` and `SETUP_TOKEN` with `openssl rand -hex 32`, one value each. `APP_URL` is the public address, such as `https://essen.example.ch`. For the other settings, see [Reaching the app](#reaching-the-app) and the next section.
 
-3. Decide [how visitors reach the app](#reaching-the-app) and set `TRUSTED_PROXIES` accordingly.
-
-4. Create the key for the [backups](#backups):
-
-   ```sh
-   docker compose build
-   docker run --rm --log-driver none --network none tellerwoche-app age-keygen
-   ```
-
-   The line that starts with `AGE-SECRET-KEY-1` is the private key. Save it in your password manager now: it is shown only this once, and without it, nobody can open a backup. Enter the public key, which starts with `age1`, as `BACKUP_PUBLIC_KEY` in `.env`. It can only lock backups, so the server never needs the private one. The command keeps nothing, also not in the log of Docker. If you would rather not see the key on the server at all, run `age-keygen` on your own computer, after installing [age](https://age-encryption.org) there.
-
-5. Start it:
+3. Start it:
 
    ```sh
    docker compose up -d
    docker compose ps
    ```
 
-   `app`, `db` and `backup` should become healthy. A service called `prepare` runs before the app: it creates the tables, loads the foods and ends.
+   `app`, `db` and `backup` should become healthy. A service called `prepare` runs before the app: it creates the tables, loads the foods and ends. Go on with step 4 above. The setup code is the value of `SETUP_TOKEN`.
 
-6. Open `/setup` at your address, enter the value of `SETUP_TOKEN` as the setup code, and create the first administrator. The page closes for good afterwards, and you can delete the line with `SETUP_TOKEN` from `.env`.
+### A key for the backups
 
-7. Sign in. The app now asks you to connect an authenticator app on your phone, and lets nobody in without it. Save the ten recovery codes that it shows at the end: they are the way in without the phone. Then invite the others under Settings → People. Settings is the round button with your first letter. On `http://localhost`, where nobody else gets in, the phone is optional.
+The script creates one on a server. To do it by hand, or later:
 
-   If every code is said to be wrong, compare the clock of the server with that of the phone. They may be half a minute apart, not more: `date` shows it, and `timedatectl` whether the server sets its clock by itself.
+```sh
+docker run --rm --log-driver none --network none ghcr.io/lucio-orlando/tellerwoche age-keygen
+```
 
-8. Save a copy of `.env` in your password manager. Backups do not contain it, and without `AUTH_SECRET` no code from a phone works after a restore.
+The line that starts with `AGE-SECRET-KEY-1` is the private key. Save it in your password manager now: it is shown only this once, and without it, nobody can open a backup. Enter the public key, which starts with `age1`, as `BACKUP_PUBLIC_KEY` in `.env`, and run `docker compose up -d`. It can only lock backups, so the server never needs the private one. The command keeps nothing, also not in the log of Docker. If you would rather not see the key on the server at all, answer `skip` when the script shows one, and run `age-keygen` on your own computer, after installing [age](https://age-encryption.org) there.
 
 ## Reaching the app
 
@@ -200,8 +232,7 @@ For a server without a proxy. Caddy gets the certificate by itself and renews it
 
 1. Point the domain to your home address, with an `A` record for IPv4 and an `AAAA` record for IPv6 if you have it. If the address changes, use dynamic DNS.
 2. Forward ports 80 and 443 (TCP, and 443 also UDP) from the router to the server.
-3. In `.env`, set `TRUSTED_PROXIES=172.16.0.0/12`, and `COMPOSE_PROFILES=caddy` so that every command below includes Caddy.
-4. Run `docker compose up -d --build`. The same without the setting is `docker compose --profile caddy up -d --build`.
+3. Run `./setup.sh` and choose the included Caddy. If there is an `.env` already, set `TRUSTED_PROXIES=172.16.0.0/12` and `COMPOSE_PROFILES=caddy` there, and run `docker compose up -d`.
 
 The certificate appears within a minute. If not, `docker compose logs caddy` has the reason.
 
@@ -394,18 +425,21 @@ If the mail server does not answer, the app tries again for two days. Administra
 
 ```sh
 git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+GitHub builds the image from this repository, and only once all [checks](#tests) have passed, so it can be there up to an hour after the code. If you change something yourself, or would rather not use a ready-made image, build it from your folder: `docker compose up -d --build` takes the place of the last two lines.
 
 If the update changes the database, `prepare` makes a backup first. Without a good backup, nothing is changed and the app does not start; `docker compose logs prepare` has the reason. The same happens if the change itself fails: the database stays as it was. A restart does not get around this: the app checks before each start that its database is up to date.
 
-**From a version without the required phone:** after the update, everybody who has no authenticator app connected yet is led to that step, also on devices that are signed in, and may have to enter their password. Do it at home, and not in the shop. Set `BACKUP_PUBLIC_KEY` as well, as in step 4 of [First start](#first-start).
+**From a version without the required phone:** after the update, everybody who has no authenticator app connected yet is led to that step, also on devices that are signed in, and may have to enter their password. Do it at home, and not in the shop. Set [`BACKUP_PUBLIC_KEY`](#a-key-for-the-backups) as well.
 
 This also brings the security updates for the parts underneath. The images of Node.js, PostgreSQL and Caddy are fixed by their digest, so that nobody can exchange them unnoticed, and Dependabot proposes the new digests every week. In a copy of your own without Dependabot, renew them yourself: `docker buildx imagetools inspect postgres:17` shows the current one at the top. Replace it in `compose.yaml` and `compose.test.yaml`, do the same for `caddy:2`, and for `node:24-trixie-slim` in the `Dockerfile`.
 
 Every update leaves the previous image behind, about 500 MB. `docker image prune` removes images that nothing uses any more, also those of other projects.
 
-To go back to an older version after its database has been updated, check out that version, run `docker compose build`, and [restore](#restoring) the backup made just before the update.
+To go back to an older version after its database has been updated, check out that version, set `APP_IMAGE=ghcr.io/lucio-orlando/tellerwoche:` in `.env` with what `git rev-parse HEAD` says at the end, and [restore](#restoring) the backup made just before the update. Empty `APP_IMAGE` again before the next update.
 
 ## Backups
 
@@ -424,7 +458,7 @@ docker compose exec backup scripts/backup.sh   # make one now
 
 **A backup contains everything:** names, emails, goals, weights, plans, password hashes and the encrypted two-factor secrets. It is therefore encrypted with [age](https://age-encryption.org) for `BACKUP_PUBLIC_KEY`. Whoever gets hold of a file, also on another device, can do nothing with it without the private key, and that is not on the server.
 
-- **Without `BACKUP_PUBLIC_KEY`,** backups are still made, but everybody who gets hold of the file can read them. Their names end in `.tar.gz`, and the settings show a warning. To encrypt from now on, create a key as in step 4 of [First start](#first-start), run `docker compose up -d` and make a backup. Older ones stay readable until they are deleted after 14 days, or until you delete them, together with their copies.
+- **Without `BACKUP_PUBLIC_KEY`,** backups are still made, but everybody who gets hold of the file can read them. Their names end in `.tar.gz`, and the settings show a warning. To encrypt from now on, create [a key](#a-key-for-the-backups) and make a backup. Older ones stay readable until they are deleted after 14 days, or until you delete them, together with their copies.
 - **If the private key is lost,** nobody can open the backups that were made for it, not even you. The running app is not affected. Create a new key at once, and make a backup.
 - **A new key** only counts for new backups. Keep the old private key as long as there are backups for it.
 
@@ -465,9 +499,10 @@ If the current data might still be needed, make a backup of it first. Restore on
 
 ### On a new server
 
-1. Follow steps 1 and 2 of [First start](#first-start), but use your saved `.env`. `AUTH_SECRET` must be the same.
-2. Copy the backup into the folder with `sudo cp backup-20270115-030000.tar.gz.age backups/`, and run `sudo chown -R 1000:1000 backups`.
-3. Run `docker compose build`, then the restore and `docker compose up -d` as above.
+1. Get the code, but do not run the script yet. Put your saved `.env` into the folder first. `AUTH_SECRET` must be the same.
+2. Run `./setup.sh`. With an `.env`, it asks nothing and starts the app, still without your data.
+3. Copy the backup into the folder with `sudo cp backup-20270115-030000.tar.gz.age backups/`, and run `sudo chown -R 1000:1000 backups`.
+4. Restore it as above, from `docker compose stop app backup` on.
 
 If `AUTH_SECRET` is lost, no code from a phone works any more. Help the first administrator with `--disable-two-factor`, as described [below](#an-administrator-cannot-sign-in). They can then help the others.
 
@@ -509,7 +544,7 @@ Then also replace every other secret that was on the server: SSH keys, the token
 
    ```sh
    git pull
-   docker compose build
+   docker compose pull
    docker compose down
    docker volume rm tellerwoche_db tellerwoche_data
    docker compose run --rm restore                                    # lists the backups
@@ -590,7 +625,7 @@ How the parts work together, and why, is in [docs/architecture.md](docs/architec
 1. Get the code, and start a database that keeps its data in a volume:
 
    ```sh
-   git clone <address of this repository> tellerwoche
+   git clone https://github.com/lucio-orlando/tellerwoche.git
    cd tellerwoche
    docker run -d --name tellerwoche-dev -e POSTGRES_PASSWORD=dev -p 127.0.0.1:5433:5432 \
      -v tellerwoche-dev:/var/lib/postgresql/data postgres:17
@@ -632,7 +667,7 @@ Run `npm run db:prepare` again whenever there are new migrations or foods. It ma
 | `npm run test:e2e` | Builds the app and uses it in a browser: every screen, a whole week with two phones, accessibility | 75 minutes |
 | `npm run test:year` | A household plans, shops and eats for 52 weeks: how often the list misses something or asks for too much | 7 minutes |
 
-The times are from a laptop with 14 cores that was also busy with other things, with 2 processes for `test:int`. The browser tests run one after the other. GitHub runs the first three for every pull request, the browser tests in six parts at the same time, and also builds the image and restores a backup with it (`scripts/test-restore.sh`).
+The times are from a laptop with 14 cores that was also busy with other things, with 2 processes for `test:int`. The browser tests run one after the other. GitHub runs the first three for every pull request, the browser tests in six parts at the same time, and also builds the image, restores a backup with it (`scripts/test-restore.sh`), and goes through the first start in a new copy of the repository, for a computer and for a server (`scripts/test-setup.sh`). When all of that has passed on the main branch, it publishes the image.
 
 - All but the first start a throwaway PostgreSQL from `compose.test.yaml` in memory. It stays on for the next run. To stop it: `docker compose -f compose.test.yaml down`.
 - Run the simulated year before and after you change a rule for the stock or the list, and compare the figures it prints. `YEAR_WEEKS=4` makes it short, and with `YEAR_SEED=2` other things happen by chance.
