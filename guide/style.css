@@ -1,4 +1,4 @@
-/* The colours stand in src/app/globals.css: scripts/build-guide.ts puts them in front of this file. As in the app,
+/* The colours stand in src/app/globals.css: build.ts puts them in front of this file. As in the app,
    everything is neutral, and a strong colour means a day. Here, each chapter has one. */
 @font-face {
   font-family: Gabarito;
@@ -13,6 +13,9 @@
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+/* Whatever is jumped to or has the focus stands clear of the bar. For the whole page, a press in the bar itself would scroll it. */
+html:has(.bar) main :is([id], a, button, input) { scroll-margin-top: 5rem; }
+html:has(.bar) main .ways input { scroll-margin-top: 18rem; }
 body { background: var(--ground); color: var(--ink); font: 400 1.0625rem/1.5 Gabarito, system-ui, sans-serif; overflow-wrap: break-word; }
 h1, h2, h3, h4 { font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
 a { color: inherit; text-underline-offset: 0.18em; }
@@ -22,6 +25,7 @@ code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; fo
 pre code { font-size: 1em; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; }
+kbd { padding: 0.125rem 0.4375rem; border-radius: 0.375rem; background: var(--quiet); font: inherit; font-size: 0.875em; font-weight: 700; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .edge { padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right)); }
@@ -36,8 +40,14 @@ button { cursor: pointer; border: 0; }
 .home span { color: var(--muted); letter-spacing: 0; }
 .home svg { width: 2rem; height: 2rem; }
 .pill { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.125rem; border-radius: 999px; background: var(--quiet); font-weight: 700; font-size: 0.9375rem; text-decoration: none; white-space: nowrap; }
-.round { width: 2.75rem; padding: 0; }
+.round { flex: none; width: 2.75rem; padding: 0; }
 .round svg { width: 1.25rem; height: 1.25rem; }
+.ask { gap: 0.5rem; }
+.ask svg, .lens svg, .finder form svg, .field svg { width: 1.25rem; height: 1.25rem; flex: none; }
+.ask kbd { background: var(--ground); }
+.skip { position: absolute; z-index: 9; left: 1rem; top: 0.75rem; translate: 0 -5rem; background: var(--ink); color: var(--ground); }
+.skip:focus { translate: none; }
+main:focus { outline: 0; }
 
 .plate { position: relative; display: block; border-radius: 50%; background: var(--plate); box-shadow: 0 2px 5px #2a1f3a26; aspect-ratio: 1; }
 .plate img { position: absolute; inset: 12%; width: 76%; height: 76%; border-radius: 50%; }
@@ -54,19 +64,23 @@ button { cursor: pointer; border: 0; }
 .chapter li small { display: none; }
 .chapter:not(.open) { padding: 0.875rem 6rem 0.875rem 1rem; }
 .chapter:not(.open) li { display: inline; }
+/* Above the link to the whole chapter. */
+.chapter li a { position: relative; z-index: 1; text-decoration: none; }
+.chapter li a:hover { text-decoration: underline; }
 .chapter:not(.open) li + li::before { content: ", "; }
 .chapter:not(.open) .plate { position: absolute; width: 6.5rem; right: -1.5rem; top: 50%; translate: 0 -50%; }
-.chapter.open { padding: 1.75rem 1rem 13rem; }
+.chapter.open { padding: 1.75rem 1rem 7.5rem; }
 .chapter.open h1 { font-size: clamp(2.5rem, 11vw, 3.25rem); line-height: 0.98; }
 .chapter.open .lead { margin-top: 1rem; max-width: 34rem; font-size: 1.1875rem; line-height: 1.4; text-wrap: pretty; }
-.chapter.open .plate { position: absolute; width: 21rem; left: 50%; bottom: -10rem; translate: -50% 0; }
+.chapter.open .plate { position: absolute; width: 21rem; left: 50%; bottom: -14.5rem; translate: -50% 0; }
 
 .start { position: relative; z-index: 1; margin-top: 1.75rem; max-width: 41rem; }
 .start .after { margin-top: 0.75rem; font-size: 0.9375rem; }
 .segments { display: inline-flex; padding: 0.25rem; border-radius: 999px; background: var(--shade, var(--quiet)); }
 .segments button { min-height: 2.5rem; padding: 0 1rem; border-radius: 999px; background: none; font-weight: 700; font-size: 0.9375rem; }
 .segments [aria-pressed="true"] { background: var(--on-day, var(--ink)); color: var(--day, var(--ground)); }
-.start .commands { padding: 1.125rem 1.125rem 4.25rem; background: var(--shade); }
+/* The last line is short enough to stand beside the button. */
+.start .commands { padding: 1.125rem 1.125rem 1.75rem; background: var(--shade); }
 .start .commands pre { padding: 0; font-size: 0.8125em; line-height: 1.75; }
 .start .commands .pill { top: auto; right: 0.75rem; bottom: 0.75rem; background: var(--on-day); color: var(--day); }
 .whole { white-space: nowrap; }
@@ -104,16 +118,53 @@ button { cursor: pointer; border: 0; }
 .strip strong { display: block; margin-bottom: 0.25rem; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.01em; }
 
 /* ---- Every other page ---- */
-.days { display: none; }
-.days a { display: flex; align-items: center; min-height: 3.5rem; padding: 0.5rem 0.875rem; font-weight: 700; font-size: 0.9375rem; line-height: 1.15; text-decoration: none; }
-.days a[aria-current] { font-weight: 800; }
-.days a:not([aria-current]):hover { text-decoration: underline; }
-.days a:focus-visible, .chapters :focus-visible { outline-offset: -6px; }
-.chapters summary { display: flex; align-items: center; justify-content: space-between; min-height: 3.25rem; padding: 0 1rem; background: var(--day); color: var(--on-day); font-weight: 800; list-style: none; cursor: pointer; }
-.chapters summary::-webkit-details-marker { display: none; }
-.chapters summary svg { width: 1.25rem; transition: rotate 0.2s; }
-.chapters[open] summary svg { rotate: 180deg; }
-.chapters nav a { display: flex; align-items: center; min-height: 3rem; padding: 0 1rem; font-weight: 700; text-decoration: none; }
+/* The bar stays at the top. The chapters stand in it from a tablet on, and in its menu on a phone. */
+.bar { position: sticky; top: 0; z-index: 5; display: flex; }
+.days { flex: 1; min-width: 0; }
+.days > a { display: none; align-items: center; min-height: 3.75rem; padding: 0.5rem 0.875rem; font-weight: 700; font-size: 0.9375rem; line-height: 1.15; text-decoration: none; }
+.days > a:hover, .menu a:hover { text-decoration: underline; }
+.bar :focus-visible { outline-offset: -6px; }
+.here summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.75rem; padding: 0.375rem 1rem; line-height: 1.2; list-style: none; cursor: pointer; }
+.here summary::-webkit-details-marker { display: none; }
+.here summary span { min-width: 0; }
+.here small, .here b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.here small { font-size: 0.875rem; }
+.here b { font-size: 1.125rem; font-weight: 800; letter-spacing: -0.01em; }
+.here svg { flex: none; width: 1.25rem; transition: rotate 0.2s; }
+.here[open] svg { rotate: 180deg; }
+.menu { position: absolute; left: 0; right: 0; top: 100%; max-height: calc(100dvh - 3.75rem); overflow-y: auto; overscroll-behavior: contain; padding-block: 0.25rem 0.75rem; background: var(--day); box-shadow: 0 1rem 1.5rem -0.5rem #17151a59; }
+.menu p { padding: 0.5rem 1rem 0.25rem; font-size: 0.875rem; }
+.menu ul { padding: 0; list-style: none; }
+.menu a { display: flex; align-items: center; min-height: 2.75rem; padding: 0.25rem 1rem; font-weight: 700; line-height: 1.2; text-decoration: none; }
+.menu li a[aria-current] { background: var(--shade); }
+.lens { flex: none; width: 3.75rem; background: none; }
+.bar:not(.stuck) .lens { display: none; }
+.lens svg { display: block; margin: auto; }
+
+/* What can be found: the title, what it belongs to, and the chapter as a tag in its colour. */
+.places { display: grid; padding: 0; list-style: none; }
+.places a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.125rem 1rem; min-height: 3.25rem; padding-block: 0.625rem; border-top: 1px solid var(--line); line-height: 1.3; text-decoration: none; }
+.places strong { font-weight: 700; }
+.places a:hover strong { text-decoration: underline; }
+.places .what small { margin-left: 0.5rem; color: var(--muted); font-size: 0.9375rem; }
+.places .excerpt { grid-column: 1 / -1; color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
+.tag { padding: 0.125rem 0.5rem; border-radius: 0.375rem; font-size: 0.875rem; font-weight: 700; }
+mark { background: none; color: var(--ink); font-weight: 700; }
+
+.finder { width: min(44rem, 100% - 2rem); max-width: none; max-height: min(42rem, 100dvh - 6rem); margin: 4.5rem auto auto; padding: 0; border: 0; border-radius: 1.25rem; background: var(--ground); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 1.5rem 4rem #17151a66; }
+.finder::backdrop { background: #17151a80; }
+.finder form { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0.75rem 0.75rem 1.25rem; background: var(--ground); border-bottom: 1px solid var(--line); }
+.finder form svg { color: var(--muted); }
+.finder input { flex: 1; min-width: 0; min-height: 2.75rem; padding: 0; border: 0; background: none; font-size: 1.1875rem; outline: 0; appearance: none; }
+.finder input::placeholder { color: var(--muted); opacity: 1; }
+.finder input::-webkit-search-cancel-button { display: none; }
+.finder form:has(input:focus-visible) { border-bottom-color: var(--ink); box-shadow: 0 1px var(--ink); }
+.finder [role="status"]:not(:empty) { padding: 1.5rem 1.25rem; }
+.finder .places a { padding-inline: 1.25rem; }
+.finder .places li:first-child a { border-top: 0; }
+.finder .places a:is(:hover, :focus-visible) { background: var(--quiet); }
+.finder .places a:focus-visible { outline-offset: -3px; }
+.often > p { padding: 1rem 1.25rem 0.25rem; color: var(--muted); font-size: 0.9375rem; }
 
 .head { position: relative; overflow: hidden; padding-block: 1.5rem 2rem; --shade: color-mix(in srgb, #17151a 16%, var(--bright)); }
 .head h1 { font-size: clamp(2.5rem, 7vw, 4.25rem); line-height: 1; }
@@ -123,13 +174,12 @@ button { cursor: pointer; border: 0; }
 .jump { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.5rem; }
 .jump a { background: var(--shade); }
 .jump a:hover { background: var(--on-day); color: var(--day); }
-.search { position: relative; margin-top: 1.5rem; max-width: 30rem; }
-.search svg { position: absolute; left: 1.125rem; top: 50%; width: 1.25rem; translate: 0 -50%; color: var(--muted); }
-.search input { width: 100%; min-height: 3.25rem; padding: 0 1.25rem 0 3rem; border: 0; border-radius: 999px; background: var(--ground); color: var(--ink); }
-.search input::placeholder { color: var(--muted); opacity: 1; }
-.search + * { margin-top: 1rem; }
+/* Looks like the field that it opens. */
+.field { display: flex; align-items: center; gap: 0.75rem; width: 100%; max-width: 30rem; min-height: 3.25rem; padding: 0 1.25rem; border-radius: 999px; background: var(--quiet); color: var(--muted); text-align: left; }
+.head .field { margin-top: 1.5rem; background: var(--ground); }
+.field + * { margin-top: 1rem; }
 
-.part { display: grid; gap: 1.25rem; padding-block: 2.5rem; scroll-margin-top: 0.5rem; }
+.part { display: grid; gap: 1.25rem; padding-block: 2.5rem; }
 .about p { margin-top: 0.5rem; max-width: 26rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.45; }
 .text { min-width: 0; }
 .text > * + *, .rows > li > * + *, .steps > li > * + *, .steps [data-for] > * + *, .steps [data-way] > * + *, .rows div:not(.commands, .line) > * + *, .beside > div > * + * { margin-top: 0.875rem; }
@@ -144,7 +194,7 @@ button { cursor: pointer; border: 0; }
 
 /* Rows with a line between them, as in the app. */
 .rows { padding: 0; list-style: none; }
-.rows > li { padding-block: 1.25rem; border-top: 1px solid var(--line); scroll-margin-top: 0.5rem; }
+.rows > li { padding-block: 1.25rem; border-top: 1px solid var(--line); }
 .rows > li:first-child { padding-top: 0.25rem; border-top: 0; }
 .text > * + .rows > li:first-child { padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .text .rows h3 { margin-top: 0; }
@@ -156,6 +206,9 @@ button { cursor: pointer; border: 0; }
 .steps > li::before { content: counter(step); position: absolute; left: 0; top: -0.1875rem; display: grid; place-items: center; width: 2.125rem; height: 2.125rem; border-radius: 0.375rem; background: var(--ink); color: var(--ground); font-weight: 800; }
 .steps > li > h3, .steps > li > h4 { margin-top: 0; font-size: 1.25rem; }
 
+/* Whoever comes from a link or the search sees at once what is meant. */
+.text :is(h3, h4):target, .setting:target h3 { width: fit-content; background: var(--quiet); box-shadow: 0 0 0 0.375rem var(--quiet); }
+
 /* Commands, with a button to take them along. */
 .commands { position: relative; margin-top: 0.75rem; border-radius: 0.875rem; background: var(--quiet); max-width: 56rem; }
 .commands pre { padding: 1rem 5.75rem 1rem 1.125rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
@@ -164,6 +217,7 @@ button { cursor: pointer; border: 0; }
 .commands .pill:hover, .line .pill:hover { background: var(--ground); }
 .start .commands .pill:hover { background: var(--on-day); }
 /* To be replaced by something of one's own. */
+.example { margin-top: 0.375rem !important; color: var(--muted); font-size: 0.9375rem; }
 var { font-style: normal; text-decoration: underline dotted; text-underline-offset: 0.25em; }
 
 table { width: 100%; max-width: 46rem; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.4; }
@@ -190,7 +244,7 @@ th { color: var(--muted); font-weight: 700; }
 .setting h3 a { text-decoration: none; }
 .setting h3 a:hover { text-decoration: underline; }
 .setting header span { color: var(--muted); font-size: 0.9375rem; }
-.setting header .tag { padding: 0.125rem 0.5rem; border-radius: 0.375rem; color: var(--on-day); font-size: 0.875rem; font-weight: 700; }
+.setting header .tag { color: var(--on-day); font-size: 0.875rem; }
 .setting header + p { margin-top: 0.25rem; }
 .setting .empty { margin-top: 0.25rem; color: var(--muted); font-size: 0.9375rem; }
 .setting > div + div:empty { display: none; }
@@ -198,7 +252,6 @@ th { color: var(--muted); font-weight: 700; }
 .setting .empty + .line { margin-top: 0.25rem; }
 .line code { flex: 1; min-width: 0; padding: 0.5rem 0 !important; background: none !important; overflow-wrap: anywhere; line-height: 1.4; }
 .line .pill { background: none; }
-.none { padding-block: 4rem; font-size: 1.25rem; }
 
 /* What comes next, as a band in its colour. */
 .next { position: relative; display: block; overflow: hidden; margin-top: 2rem; padding-block: 1.25rem; padding-right: 9rem; text-decoration: none; }
@@ -211,11 +264,19 @@ th { color: var(--muted); font-weight: 700; }
 
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; padding-block: 1.5rem 2.5rem; color: var(--muted); font-size: 0.9375rem; }
 
+@media (max-width: 24.99rem) {
+  .home span { display: none; }
+}
 @media (max-width: 22rem) {
+  .ask { width: 2.75rem; padding: 0; }
+  .ask span { display: none; }
   .commands .whole { white-space: normal; }
 }
 @media (max-width: 39.99rem) {
-  .top .source { display: none; }
+  .top .source, .ask kbd, .keys { display: none; }
+  .top { gap: 0.5rem; }
+  .home { font-size: 1.125rem; }
+  .ask { padding: 0 0.875rem; }
   :root .wide-picture img:not(.narrow) { display: none !important; }
   .several pre { padding: 1rem 1.125rem 3.25rem; }
   .several .pill { top: auto; bottom: 0.375rem; }
@@ -229,15 +290,18 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.
   .edge { padding-inline: 1.75rem; }
   .strip { grid-auto-columns: minmax(0, 1fr); margin-inline: 0; padding-inline: 0; overflow: visible; }
   .days { display: flex; }
-  .days a { flex: 1 1 0; min-width: 0; }
-  .days a[aria-current] { flex-grow: 2.4; padding-left: 1.75rem; }
-  .chapters { display: none; }
+  .days > a { display: flex; flex: 1 1 0; min-width: 0; }
+  .here { flex: 2.4 1 0; position: relative; }
+  .here summary { padding-left: 1.75rem; }
+  .menu { right: auto; min-width: 100%; }
+  .others { display: none; }
   .head { padding-right: 24rem; }
   /* Clear of the plate, which reaches a little further. */
   .jump { margin-right: 3.5rem; }
   .head .plate { display: block; position: absolute; width: 24rem; right: 1.75rem; bottom: -8rem; }
   .part { grid-template-columns: 17rem minmax(0, 1fr); gap: 3rem; }
-  .about { position: sticky; top: 1.5rem; align-self: start; }
+  .about { position: sticky; top: 5rem; align-self: start; }
+  .questions .places { grid-template-columns: 1fr 1fr; column-gap: 3rem; }
   .leaves-out .rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3rem; }
   .leaves-out .rows > li:nth-child(2) { padding-top: 0.25rem; border-top: 0; }
 }

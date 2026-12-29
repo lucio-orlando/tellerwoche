@@ -4,15 +4,18 @@ import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import sharp from "sharp";
 import { CHAPTERS, colours, makePages } from "./pages";
+import { placesOf } from "./places";
 import { drawDish } from "../tests/e2e/dishes";
 
 const FOLDER = "dist/guide";
 
 await rm(FOLDER, { recursive: true, force: true });
 await mkdir(join(FOLDER, "plates"), { recursive: true });
-for (const [file, html] of makePages()) await writeFile(join(FOLDER, file), html);
+const pages = makePages();
+for (const [file, html] of pages) await writeFile(join(FOLDER, file), html);
+await writeFile(join(FOLDER, "places.json"), JSON.stringify(placesOf(pages)));
 await writeFile(join(FOLDER, "style.css"), colours() + (await readFile("guide/style.css", "utf8")));
-for (const file of ["guide.js", "gabarito.woff2", "gabarito-license.txt"]) await copyFile(join("guide", file), join(FOLDER, file));
+for (const file of ["guide.js", "search.js", "find.js", "gabarito.woff2", "gabarito-license.txt"]) await copyFile(join("guide", file), join(FOLDER, file));
 await copyFile("src/app/icon.svg", join(FOLDER, "icon.svg"));
 await copyFile("public/icons/preview.png", join(FOLDER, "share.png"));
 await cp("docs/images", join(FOLDER, "images"), { recursive: true });

@@ -45,39 +45,54 @@ function chooseSystem(system) {
 
 /** How visitors reach the server: only the steps for this way stay. */
 function chooseWay(way) {
+  const input = document.querySelector(`input[name="way"][value="${way}"]`);
+  if (!input) return;
+  input.checked = true;
   for (const part of document.querySelectorAll("[data-way]")) part.hidden = !part.dataset.way.split(" ").includes(way);
-  document.querySelector(`input[name="way"][value="${way}"]`).checked = true;
+  document.querySelector("[data-way-name]").textContent = input.labels[0].querySelector("strong").textContent;
+  kept.set("way", way);
 }
 
-/** Leaves only the settings in which the words stand, or those of a group that is called so. */
-function search(field) {
-  const wanted = field.value.trim().toLowerCase();
-  const says = (element) => element.textContent.toLowerCase().includes(wanted);
-  let found = 0;
-  for (const group of document.querySelectorAll(".part")) {
-    const rows = [...group.querySelectorAll(".setting")];
-    const isWhole = says(group.querySelector("h2"));
-    for (const row of rows) row.hidden = !isWhole && !says(row);
-    group.hidden = rows.length ? rows.every((row) => row.hidden) : !says(group);
-    if (!group.hidden) found++;
-  }
-  const none = document.getElementById("none");
-  none.hidden = found > 0;
-  none.querySelector("span").textContent = field.value.trim();
-}
-
-/** An address can point to something that a choice or a search has put away. */
+/** An address can point to a choice, or to something that a choice has put away. */
 function showTarget() {
   const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
   if (!target) return;
-  const field = document.getElementById("search");
-  if (field?.value && target.closest("[hidden]")) {
-    field.value = "";
-    search(field);
-  }
-  const way = target.closest("[data-way]") ?? target;
-  if (way.dataset.way && way.hidden) chooseWay(way.dataset.way.split(" ")[0]);
+  if (target.name === "way") chooseWay(target.value);
+  if (target.dataset.system) chooseSystem(target.dataset.system);
+  const way = target.closest("[data-way]");
+  if (way?.hidden) chooseWay(way.dataset.way.split(" ")[0]);
   target.scrollIntoView();
+}
+
+/** The bar at the top says which section is being read, and holds the search once the one above is out of sight. */
+function followReading(bar) {
+  const menu = bar.querySelector("details");
+  const now = menu.querySelector("[data-now]");
+  const links = [...menu.querySelectorAll('a[href^="#"]')];
+  const sections = links.map((link) => document.getElementById(link.hash.slice(1)));
+  const start = now.textContent;
+  const follow = () => {
+    const { top, bottom } = bar.getBoundingClientRect();
+    bar.classList.toggle("stuck", top <= 0);
+    const isAtEnd = innerHeight + scrollY >= root.scrollHeight - 2;
+    // At the end of a page, a short section never gets up to the bar.
+    const current = isAtEnd && scrollY > 0 ? sections.length - 1 : sections.findLastIndex((section) => section.getBoundingClientRect().top < bottom + 48);
+    now.textContent = links[current]?.textContent ?? start;
+    for (const [index, link] of links.entries()) index === current ? link.setAttribute("aria-current", "true") : link.removeAttribute("aria-current");
+  };
+  addEventListener("scroll", follow, { passive: true });
+  addEventListener("resize", follow);
+  follow();
+
+  const close = () => (menu.open = false);
+  menu.addEventListener("click", (event) => event.target.closest("a") && close());
+  document.addEventListener("click", (event) => menu.contains(event.target) || close());
+  menu.addEventListener("focusout", (event) => event.relatedTarget && !menu.contains(event.relatedTarget) && close());
+  menu.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !menu.open) return;
+    close();
+    menu.querySelector("summary").focus();
+  });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -88,15 +103,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const ways = document.getElementById("ways");
   if (ways) {
-    ways.hidden = false;
+    for (const part of [ways, document.querySelector(".for")]) part.hidden = false;
     for (const input of ways.querySelectorAll("input")) input.addEventListener("change", () => chooseWay(input.value));
+    const before = kept.get("way");
     chooseWay("caddy");
+    if (before) chooseWay(before);
   }
-  const field = document.getElementById("search");
-  if (field) {
-    field.closest("[hidden]").hidden = false;
-    field.addEventListener("input", () => search(field));
-  }
+  const bar = document.querySelector(".bar");
+  if (bar) followReading(bar);
   addEventListener("hashchange", showTarget);
   showTarget();
 });

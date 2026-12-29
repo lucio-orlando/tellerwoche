@@ -133,6 +133,8 @@ python3 -m http.server --bind 127.0.0.1 --directory dist/guide
 
 The first command writes it to `dist/guide`, and the second one shows it at `http://localhost:8000`. The colours come from the style sheet of the app and the pictures from `docs/images`. A unit test fails if a setting is missing, or if a link into the guide leads nowhere, also one from a script or from the app.
 
+The search finds every section, every heading in it and every setting by itself. If people call something differently, add their words with `words="…"` to the `<part>` or `<h3>`, or with `words` to the setting, and what they type with the place it should lead to in `tests/unit/guide-search.test.ts`. `QUESTIONS` in `guide/pages.ts` is the list on the start page, which the search shows as well before anybody has typed.
+
 ## Updates in a copy of your own
 
 The images of Node.js, PostgreSQL and Caddy are fixed by their digest, so that nobody can exchange them unnoticed, and Dependabot proposes the new digests every week. In a copy without Dependabot, renew them yourself: `docker buildx imagetools inspect postgres:17` shows the current one at the top. Replace it in `compose.yaml` and `compose.test.yaml`, do the same for `caddy:2`, and for `node:24-trixie-slim` in the `Dockerfile`.

@@ -1,26 +1,39 @@
-<lead><p>They are all in the file <code>.env</code> in the folder of the app. The script fills in what is needed, so most people never open it. After a change, run <code>docker compose up -d</code>. A restart is not enough.</p>
-<div class="search" hidden><label class="hidden" for="search">Search the settings</label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="search" type="search" placeholder="Search, such as port or key" autocomplete="off"></div></lead>
+<lead><p>They are all in the file <code>.env</code> in the folder of the app. The script fills in what is needed, so most people never open it.</p>
+<button type="button" class="field" data-find hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search, such as port or key</button></lead>
+
+<part id="open" title="Changing a setting" jump="How to change one" words="edit open file env nano hidden">
+<ol class="steps">
+<li><h3 id="open-file">Open the file</h3><p>In the terminal, or in Git Bash on Windows. As its name begins with a dot, the Finder and <code>ls</code> do not show it.</p>
+<pre>cd tellerwoche
+nano .env</pre></li>
+<li><h3 id="change-file">Change it and save it</h3><p>One setting is one line: the name, <code>=</code> and the value, without spaces around it. In nano, <kbd>Ctrl</kbd> <kbd>O</kbd> and Enter save the file, and <kbd>Ctrl</kbd> <kbd>X</kbd> closes it.</p></li>
+<li><h3 id="apply">Apply it</h3><p>A restart is not enough:</p>
+<pre>docker compose up -d</pre></li>
+</ol>
+</part>
 
 <settings></settings>
-
-<p class="none edge" id="none" role="status" hidden>Nothing here has “<span></span>” in it.</p>
 
 <part id="wrong" title="If one is wrong" jump="If one is wrong">
 <p>Then the app does not start, and says which setting it is and why. The value itself is never shown.</p>
 <pre>docker compose logs app</pre>
 </part>
 
-<part id="ai-key" title="A key with a limit" jump="Get an AI key" note="So that nobody can spend more than you want, even with your server in their hands.">
-<p><strong>What is sent:</strong> the text of the recipe page, or only its ingredients if the page has them in a readable form. The text can include the comments below the recipe. Text that somebody pastes is sent as it is, and of a recipe written by hand, the ingredients. For translations, titles, ingredients and steps are sent too. The app never adds names of your household, plans, goals or weights.</p>
-<p><strong>What it can cost:</strong> before each request, the app reserves the most it can cost, and corrects this to the real cost afterwards. When a limit is reached, imports go on without AI. Administrators see the cost of the month under Settings → AI for recipes.</p>
-<p><strong>How well it reads:</strong> that has not been measured yet, so look through a recipe after the import.</p>
+<part id="ai-key" title="The AI, its cost and its key" jump="AI cost and key" note="So that nobody can spend more than you want, even with your server in their hands.">
+<h3 id="ai-cost" words="price money budget expensive dollars costs">What it can cost</h3>
+<p>At most 2 US dollars a month for the whole household. You can <a href="#AI_MONTHLY_LIMIT_USD">lower that</a>. Before each request, the app reserves the most it can cost, and corrects this to the real cost afterwards. When the limit is reached, imports go on without AI. Administrators see the cost of the month under Settings → AI for recipes. A translation costs <a href="#the-cost">far less than a cent</a>.</p>
+<h3 id="ai-sent" words="privacy data anthropic">What is sent</h3>
+<p>The text of the recipe page, or only its ingredients if the page has them in a readable form. The text can include the comments below the recipe. Text that somebody pastes is sent as it is, and of a recipe written by hand, the ingredients. For translations, titles, ingredients and steps are sent too. The app never adds names of your household, plans, goals or weights.</p>
+<h3>How well it reads</h3>
+<p>That has not been measured yet, so look through a recipe after the import.</p>
+<h3>Why a limit at Anthropic as well</h3>
 <p>Whoever controls your server can read the key and use it without the app. Only a limit at Anthropic holds then:</p>
 <table><thead><tr><th scope="col">Somebody has</th><th scope="col">The limit in the app</th><th scope="col">The limit at Anthropic</th></tr></thead><tbody>
 <tr><td>the login of a person</td><td>holds</td><td>holds</td></tr>
 <tr><td>access to the database</td><td>does not hold, as the count can be changed</td><td>holds</td></tr>
 <tr><td>control of the server</td><td>does not hold, as the key works elsewhere too</td><td>holds</td></tr></tbody></table>
-<h3>In the Claude Console</h3>
-<p>As an administrator of your organization there:</p>
+<h3 words="create key get claude console api">How to get a key</h3>
+<p>In the Claude Console, as an administrator of your organization there:</p>
 <ol class="steps">
 <li><h4>Create a workspace</h4><p>Only for this app, under <a href="https://platform.claude.com/settings/workspaces">Workspaces</a>. Do not use the default workspace.</p></li>
 <li><h4>Set the limit</h4><p>Under <a href="https://platform.claude.com/spending/spend-limits">Spend limits</a>, choose the workspace under <em>Workspace limits</em> and set a <em>Monthly spend limit</em> of USD 5. Add an email notification at USD 2. Anthropic does not document how exactly the limit is kept, so a little more may be spent.</p></li>
@@ -32,7 +45,7 @@
 <li><em>Linked account</em>: the service account. A key linked to yourself also works, but acts in your name and stops when you leave the organization. Do not choose <em>Not linked</em>, the old kind of key.</li>
 <li><em>Expires</em>: <em>Never</em>, as the key stays on your server and you replace it by hand. This cannot be changed later.</li>
 </ul></li>
-<li><h4>Write it into <code>.env</code></h4><p>As <code>ANTHROPIC_API_KEY</code>. The key is shown only once. Then take it over:</p>
+<li><h4>Write it into <code>.env</code></h4><p>As <code>ANTHROPIC_API_KEY</code>. The key is shown only once. Then apply it:</p>
 <pre>docker compose up -d</pre></li>
 </ol>
 <p>With a fixed public IP address, you can also allow only your own addresses, under <a href="https://platform.claude.com/settings/security">Security</a> → <em>IP allowlist</em> (beta). The list counts for the whole organization, and for people who use the Console as well. Keep <em>Allow admins to access this settings page from any IP address</em> on, or you can lock yourself out.</p>
@@ -44,7 +57,7 @@
 <ul class="rows">
 <li><h3>New and changed recipes</h3><p>They are translated by themselves: new ones at once, and changed ones about a minute later, when only the texts that are new are sent. These requests count for the person who made the change.</p></li>
 <li><h3>All other recipes</h3><p>They wait for a button on the same page, such as “Translate 42 recipes”. It shows about what this will cost, and translates only what is missing. These requests count for the monthly limit, and not for the day of a person.</p></li>
-<li><h3>The cost</h3><p>With Haiku, about 0.1 to 0.2 US cents for a usual recipe and language. Two languages at once cost less than twice as much.</p></li>
+<li><h3 id="the-cost">The cost</h3><p>With Haiku, about 0.1 to 0.2 US cents for a usual recipe and language. Two languages at once cost less than twice as much.</p></li>
 <li><h3>The original</h3><p>It is always kept. People change the original, never the translation, and a button shows it. The app compares all numbers and measures of a translation with the original. If they differ, it shows the original of that text instead.</p></li>
 <li><h3>Which language is it?</h3><p>The app tells by the small words of a recipe, which costs nothing. If that is not clear, as in a very short recipe or a Portuguese one, it is translated into all chosen languages.</p></li>
 </ul>
@@ -69,7 +82,8 @@
 </ul>
 <p>They go to the address with which somebody signs in, and say what happened, when and on what kind of device, in the language of that person. They contain no names, no address of a visitor, nothing about plans or goals, and never a link. <strong>So a mail with a link is not from the app.</strong></p>
 <p>The connection is always encrypted. If the mail server cannot do that, nothing is sent. Whoever controls your server can read this password, so take a mailbox or an access that is only for the app, if your provider offers that.</p>
-<p>To try it, after <code>docker compose up -d</code>:</p>
+<h3 id="try-mail" words="test">Try it</h3>
+<p>After <code>docker compose up -d</code>, with your own email:</p>
 <pre>docker compose exec app node test-mail.mjs <var>anna@example.ch</var></pre>
 <p>If the mail server does not answer, the app tries again for two days. Administrators see under Settings whether alerts are on and whether one could not be sent. <code>docker compose logs app</code> has the reason. The same thing causes at most ten mails a day for each person, and some things fewer.</p>
 </part>
