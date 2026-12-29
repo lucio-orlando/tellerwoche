@@ -14,7 +14,7 @@ const permissions = ["camera=(self)", ...UNUSED.map((feature) => `${feature}=()`
 // For pages, routes, static files and their errors. Two kinds of answers go out before Next.js looks at this,
 // both plain text: redirects such as /login/ to /login, and the error 500 for a malformed address below a
 // folder in brackets, such as /einladung/%E0%A4%A. HSTS is missing here on purpose: it applies to the whole
-// host name, so whoever runs the reverse proxy decides, see the README.
+// host name, so whoever runs the reverse proxy decides, see guide/pages/server.html.
 const everywhere = [
   // For what is no page. Pages get a policy of their own from src/proxy.ts, which takes the place of this one.
   // If that were ever missing, the page would not work, but it would not be unprotected either.

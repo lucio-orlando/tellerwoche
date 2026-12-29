@@ -139,10 +139,10 @@ describe("on a server", () => {
     expect(said).toContain("http://127.0.0.1:34567");
   });
 
-  test("reached in another way, which the README explains", async () => {
+  test("reached in another way, which the guide explains", async () => {
     const { said } = await setUp(["2", "essen.example.ch", "3", "saved"]);
     expect(settings()).toMatchObject({ TRUSTED_PROXIES: "", COMPOSE_PROFILES: "" });
-    expect(said).toContain('"Reaching the app" in the README');
+    expect(said).toContain('https://lucio-orlando.github.io/tellerwoche/server.html#steps');
   });
 
   test("an address that cannot work is asked for again", async () => {

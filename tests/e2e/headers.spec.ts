@@ -74,7 +74,7 @@ for (const { what, path, status, policy, ask: how, more } of ANSWERS) {
     expect(answer.headers).toMatchObject({ ...EVERYWHERE, ...more });
     expect(answer.headers["content-security-policy"]).toEqual(typeof policy === "string" ? policy : expect.stringMatching(policy));
     expect(answer.headers).not.toHaveProperty("x-powered-by");
-    // The reverse proxy sends it, see the README. Twice would be against the standard.
+    // The reverse proxy sends it, see the guide. Twice would be against the standard.
     expect(answer.headers).not.toHaveProperty("strict-transport-security");
   });
 }

@@ -1,6 +1,6 @@
 # Architecture
 
-For developers who want to change something. How to start and test is in the [README](../README.md#development).
+For developers who want to change something. How to start and test is in [development.md](development.md).
 
 ## The parts
 
@@ -93,7 +93,7 @@ If you write a new change, start with `changeList` as soon as the list could dep
 - **A code from the phone** is required on a server, which means as soon as `APP_URL` begins with `https:`. There are 10 recovery codes. Its secret is encrypted with a key made from `AUTH_SECRET`. The one of a new phone waits beside the old one until its first code ([two-factor.ts](../src/server/two-factor.ts)).
 - **Without that code, a login is no member** ([ctx.ts](../src/server/ctx.ts)). `requireMember`, `currentMember` and `memberOfPage` know nothing of it, so every page, action and route is closed by default. Only what sets up the phone asks for `requireLogin` or `loginOfPage`, and [second-step.test.ts](../tests/integration/second-step.test.ts) lists these files.
 - **Sensitive changes** ask for the password again, and for a code if that is on, unless somebody has just done so within 5 minutes ([confirmation.ts](../src/server/confirmation.ts)).
-- **Wrong attempts are limited** per address and login, but a known browser has a count of its own. So a stranger cannot lock anybody out ([rate-limit.ts](../src/server/rate-limit.ts), and the [table in the README](../README.md#limits-when-signing-in)).
+- **Wrong attempts are limited** per address and login, but a known browser has a count of its own. So a stranger cannot lock anybody out ([rate-limit.ts](../src/server/rate-limit.ts), and the [table in the guide](https://lucio-orlando.github.io/tellerwoche/safety.html#limits)).
 
 **Alerts by email start where the event is noted** ([security-events.ts](../src/server/security-events.ts)). The same transaction leaves the event and the mail in the database, so no mail tells of something that did not happen and none is forgotten, and nobody waits for a mail server while signing in. [loop.ts](../src/server/mail/loop.ts) sends what is due. The right password without its code becomes a mail only when the time for the code is over.
 
@@ -156,7 +156,7 @@ This sets `data-day`, from 0 for Monday to 6 for Sunday. Today also gets `data-t
 | Decision | Why | Price |
 |---|---|---|
 | No offline mode | Two people change one list, and the server is the only truth. No data stays on a phone | Without reception, the list cannot be opened. If it is open, ticks wait and are sent later |
-| Own sign-in | No second service to run, update and restore. Devices, limits and recovery work as a household needs them | We are responsible for it. That is why it has so many tests, and a [guide for a break-in](../README.md#after-a-break-in) |
+| Own sign-in | No second service to run, update and restore. Devices, limits and recovery work as a household needs them | We are responsible for it. That is why it has so many tests, and a [guide for a break-in](https://lucio-orlando.github.io/tellerwoche/safety.html#break-in) |
 | Spices have 0 calories | A pinch adds almost nothing, and nobody weighs it | A dish with much paprika or cinnamon is a little too low |
 | Fruit, milk and oil only "there", "low" or "out" | Nobody writes down each apple | Nobody can see how much is left, so the list can only guess |
 | The list covers everything from today to its last day | One rule that people can predict | Whoever shops twice a week has to choose the last day |

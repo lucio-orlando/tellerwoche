@@ -39,7 +39,7 @@ const NO_PASSWORD =
 
 /**
  * Without a hash, or with one that cannot be read, it takes as long and fails, so the time does not reveal which emails
- * exist. After a break-in, the README replaces all hashes with something unreadable.
+ * exist. After a break-in, the guide replaces all hashes with something unreadable.
  */
 export async function verifyPassword(passwordHash: string | undefined, password: string): Promise<boolean> {
   return inTurn(async () => {

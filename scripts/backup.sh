@@ -36,10 +36,10 @@ encrypt() {
 public_key=${BACKUP_PUBLIC_KEY:-}
 # Without its value, as somebody could have taken the private key by mistake.
 [[ -z $public_key || $public_key =~ ^age1[02-9ac-hj-np-z]{58}$ ]] ||
-  fail "BACKUP_PUBLIC_KEY is not a public key. It starts with age1 and has 62 characters, see \"Backups\" in the README."
+  fail "BACKUP_PUBLIC_KEY is not a public key. It starts with age1 and has 62 characters, see https://lucio-orlando.github.io/tellerwoche/backups.html#key"
 
 [[ -d $BACKUP_DIR && -w $BACKUP_DIR && -x $BACKUP_DIR ]] ||
-  fail "the backup folder is not writable for user $(id -u), see \"Backups\" in the README."
+  fail "the backup folder is not writable for user $(id -u), see https://lucio-orlando.github.io/tellerwoche/settings.html#BACKUP_DIR"
 # Impossible on some network drives.
 chmod 700 "$BACKUP_DIR" 2>/dev/null || echo "Warning: cannot close the backup folder to others." >&2
 
@@ -96,4 +96,4 @@ done
 
 echo "Backup written: ${backup##*/}"
 [[ $public_key ]] ||
-  echo "Warning: it is not encrypted, as BACKUP_PUBLIC_KEY is not set. See \"Backups\" in the README." >&2
+  echo "Warning: it is not encrypted, as BACKUP_PUBLIC_KEY is not set. See https://lucio-orlando.github.io/tellerwoche/backups.html#key" >&2

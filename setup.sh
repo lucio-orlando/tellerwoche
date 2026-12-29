@@ -145,7 +145,7 @@ Save it in your password manager now. It is shown only this once and kept nowher
       saved) return ;;
       skip)
         public_key=''
-        say "Without a key, everybody who gets hold of a backup can read it. The README says how to add one later."
+        say "Without a key, everybody who gets hold of a backup can read it. How to add one later: https://lucio-orlando.github.io/tellerwoche/backups.html#key"
         return
         ;;
     esac
@@ -159,7 +159,7 @@ prepare_backup_folder() {
   # The app runs as user 1000, on Linux often another one than whoever runs this script.
   "${in_container[@]}" backup test -w /backups </dev/null 2>/dev/null || {
     [[ $folder == ./backups ]] ||
-      fail "The folder for backups, $folder, is missing or not writable for user 1000. See \"Backups\" in the README."
+      fail "The folder for backups, $folder, is missing or not writable for user 1000. See https://lucio-orlando.github.io/tellerwoche/settings.html#BACKUP_DIR"
     "${in_container[@]}" --user 0 --cap-add CHOWN backup chown node:node /backups </dev/null
   }
 }
@@ -213,9 +213,9 @@ say "Tellerwoche is running. Create the first account here:
   Address     $app_url/setup
   Setup code  $setup_token"
 case $where${proxy:-} in
-  1) say "It can only be reached from this computer. For phones, see \"Reaching the app\" in the README." ;;
+  1) say "It can only be reached from this computer. For phones, see https://lucio-orlando.github.io/tellerwoche/server.html" ;;
   21) say "The certificate can take a minute. If the page does not open: docker compose logs caddy" ;;
   22) say "Point your proxy or tunnel to http://127.0.0.1:$app_port first." ;;
-  23) say "What is in front of the app still has to be connected, see \"Reaching the app\" in the README." ;;
+  23) say "What is in front of the app still has to be connected, see https://lucio-orlando.github.io/tellerwoche/server.html#steps" ;;
 esac
 [[ $where == 1 ]] || say "Save a copy of .env in your password manager as well. No backup contains it."

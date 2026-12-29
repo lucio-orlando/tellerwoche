@@ -116,7 +116,7 @@ mkdir -m 777 "$BACKUP_DIR"
 mkdir -m 555 "$work/closed"
 docker compose build --quiet
 
-# The command from the README. Its output is all there is of the private key.
+# The command from the guide. Its output is all there is of the private key.
 new_key() { docker run --rm --log-driver none --network none "$APP_IMAGE" age-keygen 2>/dev/null; }
 key_file=$(new_key)
 PRIVATE_KEY=$(tail -1 <<<"$key_file")
