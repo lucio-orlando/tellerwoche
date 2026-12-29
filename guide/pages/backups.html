@@ -1,0 +1,107 @@
+<lead><p>An update takes three commands. A backup is made every night, and one more before every update that changes the database. All commands belong into the folder of the app.</p></lead>
+
+<part id="updating" title="Updating">
+<pre>git pull
+docker compose pull
+docker compose up -d</pre>
+<p>GitHub builds the app from its source code once all checks have passed, so it can be there up to an hour after the code.</p>
+<p>If the update changes the database, a backup is made first. Without a good one, nothing is changed and the app does not start. The same happens if the change itself fails: the database stays as it was. The reason is here:</p>
+<pre>docker compose logs prepare</pre>
+<ul class="rows">
+<li><h3>From a version without the required phone</h3><p>After the update, everybody who has no app for codes connected yet is led to that step, also on devices that are signed in, and may have to enter their password. Do it at home, and not in the shop.</p></li>
+<li><h3>Room on the disk</h3><p>Every update leaves the previous version behind, about 500 MB. This removes everything that no container uses any more, also of other projects:</p>
+<pre>docker image prune</pre></li>
+<li><h3>Security updates</h3><p>They come along for the parts underneath as well: Node.js, PostgreSQL and Caddy. If you run a changed copy of the code, you <a href="https://github.com/lucio-orlando/tellerwoche/blob/main/docs/development.md#updates-in-a-copy-of-your-own">renew them yourself</a>.</p></li>
+</ul>
+</part>
+
+<part id="own-image" title="Building it yourself" jump="Building it yourself">
+<p>If you change something, or would rather not use what GitHub has built, this takes the place of the last two commands. It needs about 1.5 GB of free memory:</p>
+<pre>docker compose up -d --build</pre>
+</part>
+
+<part id="older" title="Back to an older version" jump="An older version">
+<p>Only needed if a new version does not work for you. If the update has changed the database, it takes the backup from just before the update along.</p>
+<ol class="steps">
+<li><h3>Get the code of that version</h3><p>This lists the latest ones, each with a number in front, and then goes back to one of them:</p>
+<pre>git log --oneline
+git checkout <var>1a2b3c4d</var></pre></li>
+<li><h3>Name the same version in the settings</h3><p>This command shows the line for <code>.env</code>:</p>
+<pre>echo "APP_IMAGE=ghcr.io/lucio-orlando/tellerwoche:$(git rev-parse HEAD)"</pre></li>
+<li><h3>Restore the backup</h3><p>The one from just before the update, as described <a href="#restoring">below</a>.</p></li>
+</ol>
+<p>Before the next update, empty <code>APP_IMAGE</code> again and enter <code>git checkout main</code>.</p>
+</part>
+
+<part id="backups" title="Backups" note="Every night at three, Zurich time.">
+<p>Each file in the folder <code>backups</code> holds the database and all pictures. If the server was off, the backup follows as soon as it runs again. Backups older than 14 days are deleted, but the newest 14 always stay, whatever their age.</p>
+<p>Every backup is read back completely before it counts. If one fails, the app tries again every hour. Administrators see the time of the last good one in the settings, with a warning once it is more than two days old, and get <a href="settings.html#alerts">a mail</a> if alerts are on.</p>
+<ul class="rows">
+<li><h3>Make one now</h3><pre>docker compose exec backup scripts/backup.sh</pre></li>
+<li><h3>Is everything fine?</h3><p>“Unhealthy” means that there was no good backup for 26 hours. The log says why.</p>
+<pre>docker compose ps backup
+docker compose logs backup</pre></li>
+<li><h3>The disk is full</h3><p>The backup then fails, leaves nothing unfinished behind, and keeps all older ones. Make room, or move old backups to another device. The next attempt follows within the hour. If the database has stopped as well, this starts it again:</p>
+<pre>docker compose up -d</pre></li>
+</ul>
+</part>
+
+<part id="key" title="A key for the backups" jump="The key" note="A backup contains everything: names, emails, goals, weights, plans and password hashes.">
+<p>So it is locked with <a href="https://age-encryption.org">age</a>. The public key can only lock and is on the server. The private key opens the backups and belongs in your password manager. Whoever gets hold of a file can do nothing with it without the private key.</p>
+<p>On a server, the script makes both. By hand, or later:</p>
+<pre>docker run --rm --log-driver none --network none ghcr.io/lucio-orlando/tellerwoche age-keygen</pre>
+<ol class="steps">
+<li><h3>Save the private key</h3><p>It is the line that starts with <code>AGE-SECRET-KEY-1</code>, and is shown only this once. Neither Docker nor the app keeps it.</p></li>
+<li><h3>Enter the public key</h3><p>It starts with <code>age1</code>. Write it into <code>.env</code> as <a href="settings.html#BACKUP_PUBLIC_KEY">BACKUP_PUBLIC_KEY</a>, and take it over:</p>
+<pre>docker compose up -d</pre></li>
+<li><h3>Make a backup and try the key</h3><p>With <a href="#try">the command to try it</a>. Only this shows that the key in your password manager is the right one.</p></li>
+</ol>
+<ul class="rows">
+<li><h3>Without a key</h3><p>Backups are still made, but everybody who gets hold of one can read it, and the settings show a warning. The names of these files end in <code>.tar.gz</code>, those of locked ones in <code>.tar.gz.age</code>. Older ones stay readable until they are deleted, together with their copies.</p></li>
+<li><h3>The private key is lost</h3><p>Nobody can open the backups that were made for it, not even you. The running app is not affected. Make a new key at once, and then a backup.</p></li>
+<li><h3>A new key</h3><p>It counts only for new backups. Keep the old private key as long as there are backups for it.</p></li>
+<li><h3>Not on the server at all</h3><p>If you would rather not see the private key on the server, answer <code>skip</code> when the script shows one, install <a href="https://age-encryption.org">age</a> on your own computer and run <code>age-keygen</code> there.</p></li>
+</ul>
+</part>
+
+<part id="copies" title="Copies on another device" jump="Copies">
+<p>A backup on the same disk does not help if the disk breaks. Fetch the backups regularly from another device, for example every night:</p>
+<pre>rsync -a --include='backup-*.tar.gz*' --exclude='*' <var>user@server:tellerwoche/backups/</var> tellerwoche-backups/</pre>
+<p>The user on the server must be allowed to read the folder, so on Linux it has to be user 1000 or root. The command never deletes copies, so clean up old ones yourself.</p>
+<p>Fetching is safer than sending: whoever breaks into the server cannot delete the copies. Keep the private key and the copy of <code>.env</code> somewhere else than the backups.</p>
+</part>
+
+<part id="restoring" title="Restoring" note="It replaces the database and all pictures. Whatever was entered after the backup is lost.">
+<ol class="steps">
+<li><h3>Stop the app and choose a backup</h3><p>The second command lists them:</p>
+<pre>docker compose stop app backup
+docker compose run --rm restore</pre></li>
+<li><h3>Restore it</h3><p>With the name from the list. It asks before it changes anything, and asks for the private key. Paste it from your password manager: it is neither shown nor saved.</p>
+<pre>docker compose run --rm restore <var>backup-20270115-030000.tar.gz.age</var></pre></li>
+<li><h3>Start the app</h3>
+<pre>docker compose up -d</pre></li>
+<li><h3>Look through the accounts</h3><p>They go back in time as well. The passwords from the time of the backup are valid again, and so are recovery codes used since then and accounts removed since then. The phone that was connected then is the right one again. Open Settings → People, remove accounts that should be gone, and ask everybody to renew what they have changed since, above all a password that somebody else had learned.</p></li>
+</ol>
+<p>Everybody has to sign in again, and open invitations and password links stop working. If the data of today might still be needed, make a backup of it first.</p>
+<h3 id="try">Try it without changing anything</h3>
+<p>This shows whether a backup and your key fit together, also while the app runs. Do it once after the first backup, and then now and again:</p>
+<pre>docker compose run --rm restore --check <var>backup-20270115-030000.tar.gz.age</var></pre>
+<h3>If something goes wrong</h3>
+<p>The backup is checked first, and the data of today stays as it is until everything is ready. A backup from an older version is brought up to date at the next start. One from a newer version is refused until you update the app. If a restore is interrupted, for example by a power failure, the app does not start until <code>docker compose run --rm restore</code> has finished or undone it.</p>
+<p><strong>Restore only backups that you made yourself.</strong> A foreign file brings its own accounts, and can contain commands that run in your database.</p>
+</part>
+
+<part id="new-server" title="Moving to a new server" jump="A new server">
+<ol class="steps">
+<li><h3>Get the code, and your settings first</h3><p>Do not run the script yet. Put your saved <code>.env</code> into the folder: <code>AUTH_SECRET</code> must be the same.</p>
+<pre>git clone https://github.com/lucio-orlando/tellerwoche.git
+cd tellerwoche</pre></li>
+<li><h3>Start the app</h3><p>With an <code>.env</code>, the script asks nothing. The app then runs, still without your data.</p>
+<pre>./setup.sh</pre></li>
+<li><h3>Bring the backup along</h3>
+<pre>sudo cp <var>backup-20270115-030000.tar.gz.age</var> backups/
+sudo chown -R 1000:1000 backups</pre></li>
+<li><h3>Restore it</h3><p>As described <a href="#restoring">above</a>.</p></li>
+</ol>
+<p>If <code>AUTH_SECRET</code> is lost, no code from a phone works any more. An administrator gets in with <a href="safety.html#locked-out">a command on the server</a>, and can then help the others.</p>
+</part>

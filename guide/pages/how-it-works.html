@@ -1,0 +1,81 @@
+<lead><p>You plan what you eat. From that, the app knows what to buy, how much everybody gets, and what is left at home. The pictures show an invented household: Anna, Beat and Mia, on a Thursday in January.</p></lead>
+
+<part id="week" title="The week" note="Every day has a colour, and what is planned for it keeps that colour everywhere.">
+<div class="wide-picture"><img class="in-light" src="images/week-wide-light.webp" width="2040" height="1350" alt="The week from Monday to Sunday as seven columns, each in its own colour. Every day has its meals and, below them, how much of their calorie goal each person reaches. Today is wider, with a button to cook and the dish on a large plate."><img class="in-dark" src="images/week-wide-dark.webp" width="2040" height="1350" loading="lazy" alt="The same week in dark colours, as it looks at night."></div>
+<p>On a computer, the week is seven columns. On a phone, it is seven bands, and a tap opens a day. The round button with the plus adds a meal:</p>
+<ul class="rows">
+<li><h3>A recipe</h3><p>You choose who eats, how many servings you cook, and whether there are guests.</p></li>
+<li><h3>What is left over</h3><p>Servings that remain from another day become a lunch, for example.</p></li>
+<li><h3>A single food</h3><p>Such as a banana, with an amount for each person.</p></li>
+<li><h3>A note</h3><p>Such as “Mia eats at Lena’s”. It has no nutrition values.</p></li>
+</ul>
+<p>With “Copy last week”, a week that went well is planned again in one go. What was different in the end can be corrected afterwards: cooked, eaten or skipped.</p>
+</part>
+
+<part id="portions" title="Portions" note="One dish, and a share for each.">
+<div class="beside"><img src="images/portions.webp" width="780" height="1688" loading="lazy" alt="A planned dinner in the colour of its day. A bar shows how the 4 servings are divided: 1 for Anna, 1.2 for Beat, 0.8 for Mia, and 1 is left over. Below are the calories of each person, with buttons for less and more.">
+<div>
+<p>Whoever has a calorie goal gets a share that fits it. The buttons beside each name change it by hand, and more for one person then means less for the others.</p>
+<p>For each person and day, the app adds up calories, protein, fat and carbohydrates, and shows how far that is from their goals. A goal is up to you: the app suggests none.</p>
+<p>The values come from the Swiss Food Composition Database. If a food has none, the app says so and does not guess. Spices such as pepper and cinnamon count as 0.</p>
+</div></div>
+</part>
+
+<part id="recipes" title="Recipes" note="From a link, from a text, or written by hand.">
+<div class="beside"><img src="images/recipe.webp" width="780" height="1688" loading="lazy" alt="A recipe in the colour of the day it is planned for, with a picture of the dish, its calories, protein, fat and carbohydrates per serving, and the ingredients.">
+<div>
+<p>Paste the address of a recipe page. The app reads the ingredients and the steps, and matches each ingredient with a food. What it is not sure about, it asks.</p>
+<h3>Which one has the most protein?</h3>
+<p>The recipes can be ranked: by protein, fibre or vegetables, or by the least saturated fat or calories. Each is a list of its own, with the value of every recipe. There is no overall health score, as one number would hide what it is made of. A recipe with a missing value has no place, and the app says why.</p>
+<h3>In your language</h3>
+<p>The app and its foods speak German, English, Spanish, French and Italian, and everybody chooses for themselves. With <a href="settings.html#translating">a key for the AI</a>, the recipes are translated as well. The original stays one tap away.</p>
+</div></div>
+</part>
+
+<part id="shopping" title="The shopping list" jump="Shopping" note="What the plan needs and the kitchen does not have.">
+<div class="beside"><img src="images/shopping.webp" width="780" height="1688" loading="lazy" alt="The shopping list by shop section. A line for a planned meal says how much to buy and, in their colours, which days need it. At the top, each of these days has a button.">
+<div>
+<p>For a new list, the app asks two things: how long it should last, and whether you still have a few foods that it cannot be certain about.</p>
+<p>From then on, the list follows. Whoever changes the plan, a recipe or the stock changes it for everybody. Two people in the shop see what the other has ticked.</p>
+<p>The coloured tags say which days need something. A tap on a day at the top shows only what is for that day. Your own notes, such as baking paper, have a place there as well.</p>
+<p>If the connection fails in the shop, keep the app open. Your ticks wait and are sent later.</p>
+</div></div>
+</part>
+
+<part id="cooking" title="Cooking" note="One step at a time, readable from the stove.">
+<div class="beside"><img src="images/cooking.webp" width="780" height="1688" loading="lazy" alt="Cooking mode in the colour of the day. Step 4 of 5 fills the screen in large type, with a bar for each step and buttons for back, ingredients and next.">
+<div>
+<p>Each step fills the screen in large type, with the amounts for the servings that you really cook. The screen stays on.</p>
+<p>On a computer or a tablet, the ingredients, all steps and what comes next stand beside it, and the arrow keys turn the page.</p>
+<p>At the end, the app says how many grams go on each plate.</p>
+</div></div>
+</part>
+
+<part id="stock" title="The stock" jump="Stock" note="Without bookkeeping.">
+<div class="beside"><img src="images/stock.webp" width="780" height="1688" loading="lazy" alt="The stock at home. What is low comes first, then everything by shop section. Some foods have an amount, others only say whether they are there, low or out.">
+<div>
+<p>Meals take their ingredients off by themselves. Fruit, milk or oil are only there, low or out, so nobody has to count apples. What is low comes first.</p>
+<p>All amounts are estimates. If one is too old to be trusted, the app asks before it makes the next list.</p>
+<h3 id="scanning">Scanning packets</h3>
+<p>In the stock and on the shopping list, a button opens the camera and reads barcodes. Browsers only allow that for an address with https. Without it, or without a camera, you type the number below the barcode.</p>
+<p>The pictures stay on the phone. For a barcode that your household has not scanned before, the server asks <a href="https://openfoodfacts.org">Open Food Facts</a>, a public database, what it stands for. After that, the app knows the product.</p>
+</div></div>
+</part>
+
+<part id="people" title="The people" jump="People" note="Everybody who eats with you, with or without an account.">
+<ul class="rows">
+<li><h3>Invite somebody</h3><p>Under Settings → People, an administrator creates a link and passes it on. It is valid for 7 days and works once. The settings are behind the round button with your first letter.</p></li>
+<li><h3>Children</h3><p>Somebody without an account still gets portions. They can have an account later.</p></li>
+<li><h3>Goals</h3><p>The app shows your goals and daily totals to the others only if you allow it. A hidden calorie goal can still be guessed from your portions.</p></li>
+<li><h3>Weight</h3><p>In the app, nobody sees your weight but you, not even an administrator. Both have <a href="safety.html#administrators">limits</a>, as whoever runs the server can read its database.</p></li>
+</ul>
+</part>
+
+<part id="outside" title="What leaves your server" jump="Privacy" note="No advertising, no tracking, no account with anybody else.">
+<ul class="rows">
+<li><h3>For a recipe from a link</h3><p>The server opens the page that you have entered.</p></li>
+<li><h3>For a new barcode</h3><p>Open Food Facts gets the number, and the name and version of this app. It also sees the public address of your server, as every website does. To prevent these requests, block <code>world.openfoodfacts.org</code> in your router or DNS server. You then say yourself what a new packet is, and everything else keeps working. The data comes under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>.</p></li>
+<li><h3>With a key for the AI</h3><p>Anthropic gets the text of recipes, and <a href="settings.html#ai-key">nothing about you</a>.</p></li>
+<li><h3>With alerts by email</h3><p>They go through <a href="settings.html#alerts">a mail server that you choose</a>.</p></li>
+</ul>
+</part>

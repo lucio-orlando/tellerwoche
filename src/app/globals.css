@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "../../guide";
 
 /*
  * Colour days: everything is neutral, and a strong colour always means a day. Each value stands here once, with

@@ -1,0 +1,93 @@
+<lead><p>Everybody signs in with a password and a code from their phone. This page is for the days on which that does not work, and for the one on which somebody got in who should not have.</p></lead>
+
+<part id="lost-phone" title="A lost phone" note="Ask in person whether the request really comes from this person.">
+<ul class="rows">
+<li><h3>You still have a recovery code</h3><p>Enter it in place of the code from the phone. Then connect the new phone under Settings → Two-factor sign-in.</p></li>
+<li><h3>You still have the old phone</h3><p>Connect the new one in the same place. Until you enter its first code, the old one stays valid.</p></li>
+<li><h3>Neither of them</h3><p>An administrator opens Settings → People, chooses the person, and turns off two-factor sign-in there. The person is signed out everywhere, and connects a new phone at the next sign-in. Until then, the password alone is enough, so do it right away.</p></li>
+</ul>
+</part>
+
+<part id="forgotten" title="A forgotten password" jump="A new password">
+<p>An administrator creates a link under Settings → People. It sets a new password, once and within 24 hours. The old password no longer works then, and all devices of this person are signed out.</p>
+</part>
+
+<part id="locked-out" title="An administrator cannot sign in" jump="Locked out" note="If there is no other administrator who could help.">
+<p>On the server, this prints a link for a new password, valid once and for 24 hours:</p>
+<pre>docker compose exec app node reset-admin.mjs <var>anna@example.ch</var></pre>
+<p>If the phone and the recovery codes are both lost, this also forgets the phone and signs out all devices of this person. At the next sign-in, the app asks to connect a new one:</p>
+<pre>docker compose exec app node reset-admin.mjs <var>anna@example.ch</var> --disable-two-factor</pre>
+<p>Leave the addition out if only too many wrong codes were entered: a new password starts their count anew.</p>
+</part>
+
+<part id="limits" title="Too many wrong attempts" jump="Limits" note="Guessing has to be slow, without strangers being able to lock out the household.">
+<table><thead><tr><th scope="col">From</th><th scope="col">Passwords</th><th scope="col">Codes, once the password is right</th></tr></thead><tbody>
+<tr><td>a browser that has signed in to this login before</td><td>10 in 15 minutes of its own, and then those of all others</td><td>10 in 15 minutes and 30 in 24 hours of its own, and then those of all others</td></tr>
+<tr><td>all other browsers</td><td>10 in 15 minutes per email and address, 30 per address, 100 per email from anywhere</td><td>10 in 15 minutes and 30 in 24 hours per login, from anywhere</td></tr></tbody></table>
+<p>With IPv6, a whole line (<code>/48</code>) also has a limit of its own, 60 attempts and 20 per email, as one line has countless addresses. Recovery codes count like codes from the phone.</p>
+<h3>If codes are blocked for a day</h3>
+<p>Then somebody has probably guessed 30 times with the right password. The person can still</p>
+<ul>
+<li>sign in on a browser that is known,</li>
+<li>set a new password on a device that is still signed in, or with a link from an administrator, which starts the count anew,</li>
+<li>as an administrator whom nobody else can help, use <a href="#locked-out">the command on the server</a>.</li>
+</ul>
+<p>Long before that, after 10 wrong codes in 24 hours, the app tells this person that somebody seems to know the password. In a browser that is known it takes 30, as a wrong clock is more likely there. <strong>Do not turn two-factor sign-in off then:</strong> it is what still keeps the other person out.</p>
+<h3>When a browser is known</h3>
+<p>Once somebody has signed in there completely. It keeps a cookie for a year that says only this. The cookie signs nobody in and replaces neither password nor code. Whoever copies it can use up the attempts that this one browser has of its own. A new password, or a new phone for the codes, makes all earlier cookies worthless.</p>
+<h3>Where to see it</h3>
+<p>Settings → Activity lists blocked attempts, and also when a signed-in device suddenly uses another browser or system. That can be a stolen cookie. In the log of the app, the same error stands at most five times an hour, so that nobody can push out the lines that matter.</p>
+</part>
+
+<part id="administrators" title="What administrators can do" jump="Administrators" note="Give these rights only to people whom everybody trusts.">
+<p><strong>An administrator can get into any account of the household.</strong> Whoever creates a link for a new password can also open it and sign in as that person, once they have turned off two-factor sign-in there. They would then see what the app shows to nobody else, such as hidden goals and weights.</p>
+<p>The person learns of it:</p>
+<ul>
+<li>Their old password no longer works, and all their devices are signed out.</li>
+<li>After the next sign-in, the app says who created the link and when, until somebody presses “Got it” or changes the password. That can also be the administrator, if they sign in first.</li>
+<li>For 90 days, all of it is listed under Settings → Activity, for the person and for all administrators. Nobody can remove it there.</li>
+</ul>
+<p>Whoever runs the server can read its database and, without <a href="backups.html#key">a key</a>, the backups.</p>
+</part>
+
+<part id="break-in" title="After a break-in" jump="A break-in" note="Somebody was in the app, or you suspect it.">
+<ul class="rows">
+<li><h3>Only a password became known</h3><p>If that person is no administrator, it is enough that they change it under Settings → Change password. This signs out their other devices. The same is enough for an administrator with two-factor sign-in, if Settings → Activity shows nothing that nobody can explain, above all no sign-in.</p></li>
+<li><h3>Somebody was in the app</h3><p>Take all steps below, in this order.</p></li>
+<li><h3>Somebody may have controlled the server itself</h3><p>Then nothing on it can be trusted any more. Do steps 1 to 3, set the server up from scratch, and go on with step 4 there, with a new copy of the code. <a href="backups.html#new-server">Moving to a new server</a> says how the backup gets there. Prefer <a href="backups.html#copies">a copy on another device</a>, which nobody on the server could change.</p><p>Then replace every other secret that was on the server as well: SSH keys, the token of the tunnel, the access to your DNS, and the key of the proxy’s certificate, which you should have revoked. If you restored a backup while somebody may have been watching, make a new key for the backups, too.</p></li>
+</ul>
+<ol class="steps">
+<li><h3>Stop the app, and keep what is there</h3><p>From now on, nobody gets in. The copy keeps old backups from being cleaned up, and the new backup holds the state of today, with its traces.</p>
+<pre>docker compose stop app
+sudo cp -a backups ../tellerwoche-backups
+docker compose exec backup scripts/backup.sh
+docker compose logs --timestamps &gt; ../tellerwoche-logs.txt</pre></li>
+<li><h3>Delete the key for the AI</h3><p>If you use it, under <a href="https://platform.claude.com/keys/api-keys">API keys</a> in the Claude Console. Until then, whoever has it can spend up to the limit there.</p></li>
+<li><h3>Find out when it began</h3><p>This lists what happened around the accounts in the last 90 days. Look for sign-ins, links and administrators that nobody can explain. Whoever got into the app itself could also change this list.</p>
+<pre>docker compose exec db psql -U meal -P pager=off -c "select e.created_at, e.type, p.name, e.address
+  from security_event e left join person p on p.id = e.person_id order by e.created_at"</pre></li>
+<li><h3>Replace the secrets</h3><p>In <code>.env</code>, enter a new value each for <code>AUTH_SECRET</code> and <code>POSTGRES_PASSWORD</code>:</p>
+<pre>openssl rand -hex 32</pre>
+<p>Leave <code>AUTH_SECRET_PREVIOUS</code> and <code>ANTHROPIC_API_KEY</code> empty, and delete the line with <code>SETUP_TOKEN</code>. If there is an <code>SMTP_URL</code>, change that password at your mail provider and enter the new one.</p>
+<p>The new <code>AUTH_SECRET</code> signs everybody out, and makes all apps for codes and all recovery codes useless. With the old value in <code>AUTH_SECRET_PREVIOUS</code>, stolen sessions would go on working.</p></li>
+<li><h3>Restore a backup into an empty database</h3><p>Choose the last backup from before the break-in. If you do not know when that was, take the one from step 1: nothing is lost then, but whatever the intruder changed is still there. <strong>If somebody may have reached the database itself or the server, use only a backup from before,</strong> as a later one can contain hidden commands that go on working.</p>
+<pre>git pull
+docker compose pull
+docker compose down
+docker volume rm tellerwoche_db tellerwoche_data
+docker compose run --rm restore</pre>
+<p>The last command lists the backups. Restore one, and then make all old passwords useless:</p>
+<pre>docker compose run --rm restore <var>backup-20270115-030000.tar.gz.age</var>
+docker compose exec db psql -U meal -c "update \"user\" set password_hash = 'none'"</pre></li>
+<li><h3>Give everybody a new password and a new second step</h3><p>Start the app, and create a link for yourself:</p>
+<pre>docker compose up -d
+docker compose exec app node reset-admin.mjs <var>anna@example.ch</var> --disable-two-factor</pre>
+<p>Open it, set a password, sign in and connect your phone again. Then go through Settings → People. Remove accounts that nobody knows, and admin rights that somebody should not have. For everybody else, turn off two-factor sign-in, so that they connect their phone again as well, and create a link for a new password. Whoever used the old password elsewhere has to change it there, too.</p></li>
+<li><h3>Keep an eye on it</h3><p>Look at Settings → Activity again in the next days. Only now create a new <a href="settings.html#ai-key">key for the AI</a>, and save the new <code>.env</code> in your password manager. Delete the copies from step 1 once you no longer need them, as they contain everything.</p></li>
+</ol>
+<p>Nothing can be called back that somebody has read: names, emails, goals, weights, plans and password hashes, also from every backup that they could reach and that was not locked. The app itself cannot open the backups, so somebody who was only in there has seen the data of that day, and not what was deleted before.</p>
+</part>
+
+<part id="report" title="A flaw in the app itself" jump="Report a flaw">
+<p>Please do not write about it in public first. <a href="https://github.com/lucio-orlando/tellerwoche/blob/main/SECURITY.md">How to report it in private</a>.</p>
+</part>

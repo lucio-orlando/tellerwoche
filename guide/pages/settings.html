@@ -1,0 +1,74 @@
+<lead><p>They are all in the file <code>.env</code> in the folder of the app. The script fills in what is needed, so most people never open it. After a change, run <code>docker compose up -d</code>. A restart is not enough.</p>
+<div class="search" hidden><label class="hidden" for="search">Search the settings</label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="search" type="search" placeholder="Search, such as port or key" autocomplete="off"></div></lead>
+
+<settings></settings>
+
+<p class="none edge" id="none" role="status" hidden>Nothing here has “<span></span>” in it.</p>
+
+<part id="wrong" title="If one is wrong" jump="If one is wrong">
+<p>Then the app does not start, and says which setting it is and why. The value itself is never shown.</p>
+<pre>docker compose logs app</pre>
+</part>
+
+<part id="ai-key" title="A key with a limit" jump="Get an AI key" note="So that nobody can spend more than you want, even with your server in their hands.">
+<p><strong>What is sent:</strong> the text of the recipe page, or only its ingredients if the page has them in a readable form. The text can include the comments below the recipe. Text that somebody pastes is sent as it is, and of a recipe written by hand, the ingredients. For translations, titles, ingredients and steps are sent too. The app never adds names of your household, plans, goals or weights.</p>
+<p><strong>What it can cost:</strong> before each request, the app reserves the most it can cost, and corrects this to the real cost afterwards. When a limit is reached, imports go on without AI. Administrators see the cost of the month under Settings → AI for recipes.</p>
+<p>Whoever controls your server can read the key and use it without the app. Only a limit at Anthropic holds then:</p>
+<table><thead><tr><th scope="col">Somebody has</th><th scope="col">The limit in the app</th><th scope="col">The limit at Anthropic</th></tr></thead><tbody>
+<tr><td>the login of a person</td><td>holds</td><td>holds</td></tr>
+<tr><td>access to the database</td><td>does not hold, as the count can be changed</td><td>holds</td></tr>
+<tr><td>control of the server</td><td>does not hold, as the key works elsewhere too</td><td>holds</td></tr></tbody></table>
+<h3>In the Claude Console</h3>
+<p>As an administrator of your organization there:</p>
+<ol class="steps">
+<li><h4>Create a workspace</h4><p>Only for this app, under <a href="https://platform.claude.com/settings/workspaces">Workspaces</a>. Do not use the default workspace.</p></li>
+<li><h4>Set the limit</h4><p>Under <a href="https://platform.claude.com/spending/spend-limits">Spend limits</a>, choose the workspace under <em>Workspace limits</em> and set a <em>Monthly spend limit</em> of USD 5. Add an email notification at USD 2. Anthropic does not document how exactly the limit is kept, so a little more may be spent.</p></li>
+<li><h4>Turn off new credit</h4><p>Under <a href="https://platform.claude.com/spending/billing">Billing</a> → <em>Manage auto-reload</em>, check that it is off. Then no new credit is bought by itself.</p></li>
+<li><h4>Create a service account</h4><p>Under <a href="https://platform.claude.com/keys/service-accounts">Service accounts</a>, create one for this app and add it to the new workspace. If you are asked for a role, it needs one that may use the API, such as <em>Workspace Developer</em>.</p></li>
+<li><h4>Create the key</h4><p>Under <a href="https://platform.claude.com/keys/api-keys">API keys</a>:</p>
+<ul>
+<li><em>Scope</em>: the new workspace, never the whole organization. This is what limits the key.</li>
+<li><em>Linked account</em>: the service account. A key linked to yourself also works, but acts in your name and stops when you leave the organization. Do not choose <em>Not linked</em>, the old kind of key.</li>
+<li><em>Expires</em>: <em>Never</em>, as the key stays on your server and you replace it by hand. This cannot be changed later.</li>
+</ul></li>
+<li><h4>Write it into <code>.env</code></h4><p>The key is shown only once. Then take it over:</p>
+<pre>docker compose up -d</pre></li>
+</ol>
+<p>With a fixed public IP address, you can also allow only your own addresses, under <a href="https://platform.claude.com/settings/security">Security</a> → <em>IP allowlist</em> (beta). The list counts for the whole organization, and for people who use the Console as well. Keep <em>Allow admins to access this settings page from any IP address</em> on, or you can lock yourself out.</p>
+<p><strong>If the key may have leaked, delete it at once</strong> under <a href="https://platform.claude.com/keys/api-keys">API keys</a>. Until then, whoever has it can spend up to the limit of the workspace, again every month.</p>
+</part>
+
+<part id="translating" title="Translated recipes" jump="Translating">
+<p>Under Settings → AI for recipes, an administrator chooses the languages that your household needs. With German and Spanish, a German recipe is translated only into Spanish, and an English one into both. Nothing is translated until a language is chosen.</p>
+<ul class="rows">
+<li><h3>New and changed recipes</h3><p>They are translated by themselves, about a minute later. After a change, only the texts that are new are sent. These requests count for the person who made the change.</p></li>
+<li><h3>All other recipes</h3><p>They wait for a button on the same page, such as “Translate 42 recipes”. It shows about what this will cost, and translates only what is missing. These requests count for the monthly limit, and not for the day of a person.</p></li>
+<li><h3>The cost</h3><p>With Haiku, about 0.1 to 0.2 US cents for a usual recipe and language. Two languages at once cost less than twice as much.</p></li>
+<li><h3>The original</h3><p>It is always kept. People change the original, never the translation, and a button shows it. The app compares all numbers and measures of a translation with the original. If they differ, it shows the original of that text instead.</p></li>
+<li><h3>Which language is it?</h3><p>The app tells by the small words of a recipe, which costs nothing. If that is not clear, as in a very short recipe or a Portuguese one, it is translated into all chosen languages.</p></li>
+</ul>
+<p>A language that is switched off keeps what has been translated already. Foods have their names in all five languages without any AI.</p>
+</part>
+
+<part id="ai-errors" title="If the AI does not answer" jump="AI errors">
+<p>The log has a line with the reason:</p>
+<pre>docker compose logs app</pre>
+<table><thead><tr><th scope="col">Reason</th><th scope="col">Meaning</th></tr></thead><tbody>
+<tr><td><code>400 invalid_request_error</code></td><td>The limit of the workspace may be reached. A faulty request looks the same, so compare the cost in the Console with the limit.</td></tr>
+<tr><td><code>401</code></td><td>The key is wrong, or was deleted.</td></tr>
+<tr><td><code>403</code></td><td>The service account has no role that may use the API, or the address of the server is not on the IP allowlist.</td></tr></tbody></table>
+<p>Restoring an older backup also brings back the cost counted at that time, so the app may spend more than its limit in that month. The limit at Anthropic is not affected.</p>
+</part>
+
+<part id="alerts" title="Which mails there are" jump="The mails" note="Without a mail server, people find the same under Settings → Activity. Only one thing is missing there: that somebody has entered the right password and then no code at all.">
+<ul class="rows">
+<li><h3>About signing in</h3><p>To the person: a sign-in from a browser that is not known, the right password without the code, many wrong codes, a recovery code that was used, or a signed-in device that was copied or has changed its browser.</p></li>
+<li><h3>About the account</h3><p>To the person: a new password, a link for one, two-factor sign-in turned on or off or moved to a new phone, and new recovery codes.</p></li>
+<li><h3>About the household</h3><p>To all administrators: an invitation that was used, somebody with new admin rights, and no good backup for two days.</p></li>
+</ul>
+<p>They go to the address with which somebody signs in, and say what happened, when and on what kind of device, in the language of that person. They contain no names, no address of a visitor, nothing about plans or goals, and never a link. <strong>So a mail with a link is not from the app.</strong></p>
+<p>The connection is always encrypted. If the mail server cannot do that, nothing is sent. Whoever controls your server can read this password, so take a mailbox or an access that is only for the app, if your provider offers that.</p>
+<p>To try it, after <code>docker compose up -d</code>:</p>
+<pre>docker compose exec app node test-mail.mjs <var>anna@example.ch</var></pre>
+<p>If the mail server does not answer, the app tries again for two days. Administrators see under Settings whether alerts are on and whether one could not be sent. The same thing causes at most ten mails a day for each person, and some things fewer.</p>
+</part>

@@ -1,0 +1,190 @@
+<lead><p>For everybody in the household and their phones, the app needs a server that is always on, and an address with https. Choose how visitors reach your server, and this page shows only the steps for that.</p></lead>
+
+<part id="need" title="What you need">
+<ul class="rows">
+<li><h3>A server with Docker</h3><p>Docker Engine 28 and Docker Compose 2.33.1 or newer. The packages of many Linux distributions are older, those <a href="https://docs.docker.com/engine/install/">of Docker itself</a> are not. Both kinds of processor work: the usual one (amd64), and arm64, such as a Raspberry Pi with a 64-bit system.</p></li>
+<li><h3>Some memory</h3><p>About 200 MB, and more while several people use it at once. Only to build the app yourself takes 1.5 GB.</p></li>
+<li><h3>An address of its own</h3><p>A domain or subdomain, such as <code>essen.example.ch</code>, without a path behind it. An IP address is not enough.</p></li>
+<li><h3>A phone for everybody who signs in</h3><p>With an app that shows codes. On an iPhone, the Passwords app can do that. On Android, Google Authenticator is one that can.</p></li>
+<li><h3>Connections to the outside</h3><p>DNS, and the ports 80 and 443 to import recipes, for <a href="how-it-works.html#scanning">new barcodes</a> and for the AI. For alerts by email, also the port of your mail server.</p></li>
+</ul>
+</part>
+
+<part id="way" title="How do visitors get there?" jump="Your way in" note="The app itself answers only on the server and without https. Something in front of it takes care of that.">
+<fieldset class="ways" id="ways" hidden><legend class="hidden">What is in front of the app?</legend>
+<label><input type="radio" name="way" value="caddy" checked><span><strong>Nothing yet</strong>The app brings Caddy along, which takes care of https.</span></label>
+<label><input type="radio" name="way" value="proxy"><span><strong>A proxy on this server</strong>Such as nginx or Apache, outside of Docker.</span></label>
+<label><input type="radio" name="way" value="docker"><span><strong>A proxy in Docker</strong>Such as Traefik, or nginx in a container.</span></label>
+<label><input type="radio" name="way" value="machine"><span><strong>A proxy on another machine</strong>It reaches this server through your home network.</span></label>
+<label><input type="radio" name="way" value="tunnel"><span><strong>A tunnel</strong>Such as Cloudflare Tunnel. It needs no open ports.</span></label>
+</fieldset>
+</part>
+
+<part id="steps" title="Step by step" jump="Steps">
+<ol class="steps">
+<li><h3>Lead the address to your server</h3>
+<div data-way="caddy"><p>Point the domain to your home address, with an <code>A</code> record for IPv4, and an <code>AAAA</code> record for IPv6 if you have it. If your home address changes now and then, use dynamic DNS. In the router, forward the ports 80 and 443 to the server: TCP, and 443 also UDP.</p></div>
+<div data-way="proxy docker machine"><p>Point the domain to where your proxy is reached, and let it get a certificate for this name, as for your other services.</p></div>
+<div data-way="tunnel"><p>Give the tunnel the name, such as <code>essen.example.ch</code>. It works even if your provider gives you no public address. Its provider ends https and can therefore read everything, including passwords.</p></div></li>
+
+<li><h3>Get the app and start the script</h3>
+<pre>git clone https://github.com/lucio-orlando/tellerwoche.git
+cd tellerwoche
+./setup.sh</pre>
+<p>Answer <code>2</code> for a server, then enter your address.
+<span data-way="caddy">To the question what is in front of the app, answer <code>1</code>.</span>
+<span data-way="proxy tunnel">To the question what is in front of the app, answer <code>2</code>.</span>
+<span data-way="docker machine">To the question what is in front of the app, answer <code>3</code>.</span>
+The script writes the settings with secrets of its own, loads the app and starts it. If it stops, for example because Docker is too old, it says why. You can run it again at any time.</p></li>
+
+<li><h3>Save the key for the backups</h3>
+<p>The script shows it only this once. Save it in your password manager: without it, nobody can open <a href="backups.html#key">a backup</a>.</p></li>
+
+<li><h3>Connect what is in front of it</h3>
+<div data-way="caddy"><p>There is nothing to do. The certificate appears within a minute. If not, this has the reason:</p>
+<pre>docker compose logs caddy</pre></div>
+<div data-way="proxy"><p>Point the proxy to <code>http://127.0.0.1:3000</code>, or to the port that the script has shown. For nginx:</p>
+<pre>location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    # Only in the server block for https, see "The header for https" below.
+    add_header Strict-Transport-Security "max-age=31536000" always;
+}</pre></div>
+<div data-way="docker"><p>In a container, <code>127.0.0.1</code> is the container itself. So let the app join the network of your proxy. Compose reads this file by itself, <code>compose.override.yaml</code>:</p>
+<pre>services:
+  app:
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: <var>name-of-the-proxy-network</var></pre>
+<p>In <code>.env</code>, say that addresses in Docker belong to the proxy:</p>
+<pre>TRUSTED_PROXIES=172.16.0.0/12</pre>
+<p>Then point the proxy to <code>http://tellerwoche-app-1:3000</code> and take over the settings:</p>
+<pre>docker compose up -d</pre></div>
+<div data-way="machine"><p>In <code>.env</code>, let the app answer at the address of this server in the home network, and name the one of the proxy:</p>
+<pre>APP_BIND=<var>192.168.1.20</var>
+TRUSTED_PROXIES=<var>192.168.1.10</var></pre>
+<p>Take over the settings, and point the proxy to that address and port 3000:</p>
+<pre>docker compose up -d</pre>
+<p>Now everybody in the home network could go past the proxy. Let <a href="#firewall">the firewall</a> admit only the proxy. The ports of Docker bypass <code>ufw</code>, so test it from a third device.</p></div>
+<div data-way="tunnel"><p>Run <code>cloudflared</code> on the server and point it to <code>http://localhost:3000</code>, or to the port that the script has shown. The redirect from http to https is a setting at the provider of the tunnel, and so is <a href="#headers">the header for https</a>.</p></div></li>
+
+<li><h3>Create the first account</h3>
+<p>Open the address that the script shows and enter the setup code. The first account belongs to an administrator, and the page closes for good afterwards.</p>
+<p>Then connect the app for codes on your phone. Nobody gets in without it. At the end, the app shows ten recovery codes: save them, as they are the way in without the phone.</p>
+<p>If every code is said to be wrong, compare the clock of the server with that of the phone. They may be half a minute apart, not more. <code>date</code> shows the time, and <code>timedatectl</code> whether the server sets its clock by itself.</p></li>
+
+<li><h3>Save the settings as well</h3>
+<p>Put a copy of the file <code>.env</code> in your password manager. No backup contains it, and without it no code from a phone works after <a href="backups.html#restoring">a restore</a>.</p></li>
+
+<li><h3>Check it from the outside</h3>
+<p>Sign in on a phone over mobile data, and open Settings → Activity. It should show the public address of the phone, and not one that starts with <code>172.</code> or <code>192.168.</code> Then invite the others under Settings → People.</p></li>
+</ol>
+</part>
+
+<part id="phone" title="On the phone" note="The app opens from the Home Screen like any other.">
+<ul class="rows">
+<li><h3>iPhone</h3><p>In Safari: Share, then “Add to Home Screen”.</p></li>
+<li><h3>Android</h3><p>In Chrome: the menu, then “Add to Home screen” or “Install”.</p></li>
+</ul>
+<p>It still needs a connection to your server.</p>
+</part>
+
+<part id="proxies" title="What the proxy has to do" jump="Proxy" note="The included Caddy does all of this.">
+<ul class="rows">
+<li><h3>Pass on the original name</h3><p>In the header <code>Host</code>. The app must always be opened at exactly the address in <a href="settings.html#APP_URL">APP_URL</a>. At any other, such as the same name with <code>www.</code>, the pages appear, but every form is refused. The log then names both addresses.</p></li>
+<li><h3>Say who visits</h3><p>By adding the address of the visitor to <code>X-Forwarded-For</code>, or by replacing the header with it. The app believes it only from the addresses in <a href="settings.html#TRUSTED_PROXIES">TRUSTED_PROXIES</a>, as anybody could write that header otherwise. It reads the header from the right, skips these addresses, and takes the first other one as the visitor.</p>
+<table><thead><tr><th scope="col">The proxy runs</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><td>on the same server, outside of Docker</td><td><code>127.0.0.1</code></td></tr>
+<tr><td>in Docker, like the included Caddy</td><td><code>172.16.0.0/12</code></td></tr>
+<tr><td>on another machine</td><td>its address</td></tr></tbody></table>
+<p>Without the setting, all visitors share <a href="safety.html#limits">the same limits</a> when signing in, except in browsers that are known.</p></li>
+<li><h3>Be the only way to the app</h3><p>Whoever gets past the proxy can invent addresses, and so get around the limits. Leave <a href="settings.html#APP_BIND">APP_BIND</a> as it is if you can.</p></li>
+<li><h3>Lead from http to https</h3><p>And tell browsers to stay there, see the next section.</p></li>
+<li><h3>Keep links out of the log</h3><p>Invitations and links for a new password carry their secret in the address, as <code>/einladung/…</code> and <code>/passwort/…</code>. They work once and for a limited time, but until then whoever reads the log can use them. Turn the access log off for these two paths, or hide the last part. The <a href="https://github.com/lucio-orlando/tellerwoche/blob/main/Caddyfile">Caddyfile</a> shows how Caddy does it. Its error messages contain the address as well.</p></li>
+</ul>
+</part>
+
+<part id="headers" title="The header for https" jump="Headers">
+<p>With <code>Strict-Transport-Security</code>, browsers use only https for this address, so that nobody on the way can show a false login. It counts for the whole name and all its ports, for as long as it says, and cannot be taken back before. Only you know whether something else on that name still needs http. If not, let the proxy send:</p>
+<pre>Strict-Transport-Security: max-age=31536000</pre>
+<p>To check it, look for the header in the answer to:</p>
+<pre>curl -sI https://<var>essen.example.ch</var>/login</pre>
+<p>All other headers come from the app, among them a policy for its content that differs each time. Let them through as they are: a second policy can stop the app from working, and one in place of it takes the protection away. Also turn off everything in the proxy or tunnel that adds scripts to pages.</p>
+</part>
+
+<part id="firewall" title="Firewall rules" jump="Firewall" note="Optional, for a server at home.">
+<p>Two things can only be done by a firewall on the server:</p>
+<ul class="rows">
+<li><h3>Keep the app away from the home network</h3><p>To import a recipe, the app opens an address that somebody has typed in. It refuses private addresses itself, but it cannot know the public address of your router, and some routers show their login page there to devices at home. The rules close that gap, and would also hold back an intruder in the app.</p></li>
+<li><h3>Admit only the proxy</h3><p>If it runs on another machine.</p></li>
+</ul>
+<p><strong>These rules have not been tested on a real Linux server.</strong> Check them as described below. They are for the usual iptables rules of Docker. Save this as <code>/usr/local/sbin/tellerwoche-firewall</code>, set the values at the top, and make it executable with <code>sudo chmod 755</code>:</p>
+<pre>#!/bin/sh
+set -eu
+dns=<var>192.168.1.1</var>       # the DNS server in the home network, often the router
+public=<var>203.0.113.7</var>    # the public address of the router
+proxy=                # the address of the proxy, only if it is another machine
+port=3000             # APP_PORT
+# The network card to the home network: the one with the default route.
+lan=$(ip route show default | awk '{ print $5; exit }')
+
+bridge=br-$(docker network inspect -f '{{slice .Id 0 12}}' tellerwoche_default)
+iptables -N TELLERWOCHE 2&gt;/dev/null || iptables -F TELLERWOCHE
+
+# Answers may always pass.
+iptables -A TELLERWOCHE -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+if [ -n "$proxy" ]; then
+  iptables -A TELLERWOCHE -i "$lan" ! -s "$proxy" -p tcp -m conntrack --ctorigdstport "$port" -j DROP
+fi
+for protocol in udp tcp; do
+  iptables -A TELLERWOCHE -i "$bridge" -d "$dns" -p "$protocol" --dport 53 -j RETURN
+done
+for target in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 "$public"; do
+  iptables -A TELLERWOCHE -i "$bridge" ! -o "$bridge" -d "$target" -j REJECT
+done
+
+iptables -C DOCKER-USER -j TELLERWOCHE 2&gt;/dev/null || iptables -I DOCKER-USER -j TELLERWOCHE</pre>
+<p>The rules are lost when the server restarts. To load them each time, save this as <code>/etc/systemd/system/tellerwoche-firewall.service</code>:</p>
+<pre>[Unit]
+Description=Firewall rules for Tellerwoche
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tellerwoche-firewall
+
+[Install]
+WantedBy=multi-user.target</pre>
+<p>Then turn it on:</p>
+<pre>sudo systemctl enable --now tellerwoche-firewall</pre>
+<h3>Check the rules</h3>
+<p>The first command has to fail, and the second one has to print 200:</p>
+<pre>docker compose exec app node -e "fetch('http://<var>192.168.1.1</var>', { signal: AbortSignal.timeout(5000) }).then((r) =&gt; console.log(r.status))"
+docker compose exec app node -e "fetch('https://example.com').then((r) =&gt; console.log(r.status))"</pre>
+<p>With a proxy on another machine, also check from a third device that this gets no answer:</p>
+<pre>curl http://<var>192.168.1.20</var>:3000</pre>
+<p>Run the script again after <code>docker compose down</code>, as the next start creates a new network, and whenever the public address changes. The rules do not cover services on the server itself, nor the way through the network of a proxy that the app has joined.</p>
+</part>
+
+<part id="by-hand" title="Without the script" jump="By hand" note="It does nothing that you cannot do yourself.">
+<ol class="steps">
+<li><h3>Create the folder and the settings</h3><p>On Linux, the folder must belong to user 1000, as which the app runs:</p>
+<pre>mkdir -m 700 backups
+sudo chown 1000:1000 backups
+cp .env.example .env
+chmod 600 .env</pre></li>
+<li><h3>Fill in the settings</h3><p><a href="settings.html#needed">The first four</a> are needed. Take one new value for each secret:</p>
+<pre>openssl rand -hex 32</pre>
+<p>For the others, see <a href="#way">your way in</a> and <a href="backups.html#key">a key for the backups</a>.</p></li>
+<li><h3>Start it</h3>
+<pre>docker compose up -d
+docker compose ps</pre>
+<p><code>app</code>, <code>db</code> and <code>backup</code> should become healthy. A service called <code>prepare</code> runs before the app: it creates the tables, loads the foods and ends. Then create the first account at <code>/setup</code>, with the value of <code>SETUP_TOKEN</code> as the setup code.</p></li>
+</ol>
+</part>
