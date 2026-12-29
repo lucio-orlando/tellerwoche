@@ -23,7 +23,7 @@ const GROUPS: Group[] = [
     id: "needed", title: "Needed", text: "The script fills these in. Keep a copy of the whole file in your password manager.",
     settings: [
       {
-        name: "APP_URL", by: "script", words: "domain address url www", example: "https://essen.example.ch",
+        name: "APP_URL", by: "script", words: "change domain address url www", example: "https://essen.example.ch",
         text: "The address at which people open the app. It needs https, except on <code>localhost</code>, and has no path at the end. Forms work at exactly this address and at no other, not even with or without <code>www</code>.",
       },
       { name: "POSTGRES_PASSWORD", by: "script", command: SECRET, text: "The password of the database, in letters and digits. A new value here does not change the password of a database that exists already." },

@@ -8,7 +8,7 @@ docker compose logs app</pre>
 <p>More about <a href="computer.html#problems">the first start</a>, <a href="settings.html#wrong">a wrong setting</a> and <a href="backups.html#updating">an update that failed</a>.</p></li>
 <li><h3 words="forms saving login refused origin">Every form is refused</h3><p>The address in the browser has to be exactly the one in <a href="settings.html#APP_URL">APP_URL</a>. <code>127.0.0.1</code> is not <code>localhost</code>, <code>www.example.ch</code> is not <code>example.ch</code>, and the port counts as well. If they are the same, your proxy does not <a href="server.html#proxies">pass on the original name</a>. <code>docker compose logs app</code> names both addresses.</p></li>
 <li><h3 words="clock time 2fa authenticator incorrect">Every code from the phone is wrong</h3><p>Compare the clock of the server with that of the phone. They may be half a minute apart, not more. On the server, <code>date</code> shows the time, and <code>timedatectl</code> whether the clock is set by itself.</p></li>
-<li><h3 words="https unreachable ports router dns">There is no certificate</h3><p>With the included Caddy, <code>docker compose logs caddy</code> says why. Mostly, the domain does not point to your server yet, or the router does not forward <a href="server.html#steps">the ports 80 and 443</a>.</p></li>
+<li><h3 words="https ssl tls unreachable ports router dns">There is no certificate</h3><p>With the included Caddy, <code>docker compose logs caddy</code> says why. Mostly, the domain does not point to your server yet, or the router does not forward <a href="server.html#steps">the ports 80 and 443</a>.</p></li>
 <li><h3 words="unhealthy status">The backup is unhealthy</h3><p>There was no good one for 26 hours. <code>docker compose logs backup</code> says why. Often, <a href="backups.html#the-disk-is-full">the disk is full</a>.</p></li>
 <li><h3 words="import claude key">Recipes come in without the AI</h3><p>A limit may be reached, or the key is wrong. <a href="settings.html#ai-errors">What the log says about it</a>.</p></li>
 <li><h3 words="email smtp alerts">No mails arrive</h3><p>Send one to yourself <a href="settings.html#try-mail">to try it</a>. The reason is in <code>docker compose logs app</code>.</p></li>
@@ -55,7 +55,7 @@ docker compose logs app</pre>
 <p>Settings → Activity lists blocked attempts, and also when a signed-in device suddenly uses another browser or system. That can be a stolen cookie. In the log of the app, the same error stands at most five times an hour, so that nobody can push out the lines that matter.</p>
 </part>
 
-<part id="administrators" title="What administrators can do" jump="Administrators" note="Give these rights only to people whom everybody trusts.">
+<part id="administrators" title="What administrators can do" jump="Administrators" words="admin rights" note="Give these rights only to people whom everybody trusts.">
 <p><strong>An administrator can get into any account of the household.</strong> Whoever creates a link for a new password can also open it and sign in as that person, once they have turned off two-factor sign-in there. They would then see what the app shows to nobody else, such as hidden goals and weights.</p>
 <p>The person learns of it:</p>
 <ul>

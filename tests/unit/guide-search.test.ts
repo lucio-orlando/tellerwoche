@@ -45,6 +45,18 @@ describe("what people look for comes first", () => {
     ["hacked", "safety.html#break-in"],
     ["rsync", "backups.html#copies"],
     ["Zürich", "backups.html#backups"],
+    ["ssl", "safety.html#there-is-no-certificate"],
+    ["leftovers", "how-it-works.html#what-is-left-over"],
+    ["kids", "how-it-works.html#children"],
+    ["change domain", "settings.html#APP_URL"],
+    ["delete account", "how-it-works.html#remove-somebody"],
+    ["dark mode", "how-it-works.html#light-or-dark"],
+    ["password", "safety.html#forgotten"],
+    ["admin", "safety.html#administrators"],
+    ["disk broke", "backups.html#new-server"],
+    ["only administrator", "safety.html#locked-out"],
+    ["code is wrong", "safety.html#every-code-from-the-phone-is-wrong"],
+    ["budget", "settings.html#AI_MONTHLY_LIMIT_USD"],
   ])("%s", (typed, wanted) => {
     expect(addressesFor(typed).slice(0, 3)).toContain(wanted);
   });
