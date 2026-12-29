@@ -7,6 +7,9 @@
   src: url("gabarito.woff2") format("woff2");
 }
 
+/* Unlike the app, the guide does not follow the device: it is light until somebody switches it. */
+:root:not([data-theme="dark"]) { color-scheme: light; }
+
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
@@ -242,10 +245,6 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.
   .ways { grid-template-columns: repeat(3, 1fr); }
   .setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 27rem); column-gap: 3rem; align-items: start; }
   .setting > * + * { margin-top: 0 !important; }
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .in-light { display: none !important; }
-  :root:not([data-theme="light"]) .in-dark { display: block !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; scroll-behavior: auto !important; }

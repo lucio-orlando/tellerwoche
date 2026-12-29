@@ -1,20 +1,28 @@
-// Before anything is drawn: light or dark, if somebody has chosen it here before.
+/** What somebody has chosen stays for the next page and the next visit. Without storage, it counts for this page only. */
+const kept = {
+  get(name) {
+    try {
+      return localStorage.getItem(name);
+    } catch {
+      return null;
+    }
+  },
+  set(name, value) {
+    try {
+      localStorage.setItem(name, value);
+    } catch {
+      // Then not.
+    }
+  },
+};
+
+// The guide is light, unless somebody has chosen dark here before. This comes before anything is drawn.
 const root = document.documentElement;
-try {
-  const kept = localStorage.getItem("theme");
-  if (kept) root.dataset.theme = kept;
-} catch {
-  // Without storage, it follows the device.
-}
+if (kept.get("theme") === "dark") root.dataset.theme = "dark";
 
 function switchTheme() {
-  const isDark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-  root.dataset.theme = isDark ? "light" : "dark";
-  try {
-    localStorage.setItem("theme", root.dataset.theme);
-  } catch {
-    // It then counts for this page only.
-  }
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  kept.set("theme", root.dataset.theme);
 }
 
 async function copy(button) {
