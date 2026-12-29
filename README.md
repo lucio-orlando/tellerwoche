@@ -4,14 +4,16 @@
 
 A self-hosted meal planner for one household: plan the week, and the app works out the shopping list, what is left at home and what everybody eats.
 
+### [Read the guide →](https://lucio-orlando.github.io/tellerwoche/)
+
+[How it works](https://lucio-orlando.github.io/tellerwoche/how-it-works.html) · [On your computer](https://lucio-orlando.github.io/tellerwoche/computer.html) · [On a server](https://lucio-orlando.github.io/tellerwoche/server.html) · [Settings](https://lucio-orlando.github.io/tellerwoche/settings.html) · [Updates and backups](https://lucio-orlando.github.io/tellerwoche/backups.html) · [Safety and help](https://lucio-orlando.github.io/tellerwoche/safety.html)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/week-wide-dark.webp">
   <img src="docs/images/week-wide-light.webp" alt="The week from Monday to Sunday as seven columns, each in its own colour. Every day has its meals and, below them, how much of their calorie goal Anna, Beat and Mia reach. Today is wider, with a button to cook and the dish on a large plate.">
 </picture>
 
 It runs in Docker, on your own computer or on a server that your phones reach over the internet. The interface speaks German, English, Spanish, French and Italian, and each person chooses.
-
-**[The guide](https://lucio-orlando.github.io/tellerwoche/)** shows how it works, how to run it, and what can be configured.
 
 ## Try it
 
@@ -27,7 +29,9 @@ On Windows, run this in Git Bash, which comes with Git, with `bash setup.sh` as 
 
 Then only this computer can reach it. For phones, it needs [a server with an address of its own](https://lucio-orlando.github.io/tellerwoche/server.html).
 
-## In the guide
+## The guide
+
+[The guide](https://lucio-orlando.github.io/tellerwoche/) explains how the app works, how to run it, and everything that can be configured. It has a search, and a list of [what to do if something does not work](https://lucio-orlando.github.io/tellerwoche/safety.html#trouble).
 
 | | |
 |---|---|
