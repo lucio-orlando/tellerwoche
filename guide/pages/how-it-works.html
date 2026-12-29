@@ -25,20 +25,21 @@
 <div class="beside"><img src="images/recipe.webp" width="780" height="1688" loading="lazy" alt="A recipe in the colour of the day it is planned for, with a picture of the dish, its calories, protein, fat and carbohydrates per serving, and the ingredients.">
 <div>
 <p>Paste the address of a recipe page. The app reads the ingredients and the steps, and matches each ingredient with a food. What it is not sure about, it asks.</p>
-<h3>Which one has the most protein?</h3>
+<h3 words="ranking rank score healthy">Which one has the most protein?</h3>
 <p>The recipes can be ranked: by protein, fibre or vegetables, or by the least saturated fat or calories. Each is a list of its own, with the value of every recipe. There is no overall health score, as one number would hide what it is made of. A recipe with a missing value has no place, and the app says why.</p>
-<h3>In your language</h3>
+<h3 words="languages german english spanish french italian">In your language</h3>
 <p>The app and its foods speak German, English, Spanish, French and Italian, and everybody chooses for themselves. With <a href="settings.html#translating">a key for the AI</a>, the recipes are translated as well. The original stays one tap away.</p>
 </div></div>
 </part>
 
-<part id="shopping" title="The shopping list" jump="Shopping" note="What the plan needs and the kitchen does not have.">
+<part id="shopping" title="The shopping list" jump="Shopping" words="supermarket shop buy" note="What the plan needs and the kitchen does not have.">
 <div class="beside"><img src="images/shopping.webp" width="780" height="1688" loading="lazy" alt="The shopping list by shop section. A line for a planned meal says how much to buy and, in their colours, which days need it. At the top, each of these days has a button.">
 <div>
 <p>For a new list, the app asks two things: how long it should last, and whether you still have a few foods that it cannot be certain about.</p>
 <p>From then on, the list follows. Whoever changes the plan, a recipe or the stock changes it for everybody. Two people in the shop see what the other has ticked.</p>
 <p>The coloured tags say which days need something. A tap on a day at the top shows only what is for that day. Your own notes, such as baking paper, have a place there as well.</p>
-<p>If the connection fails in the shop, keep the app open. Your ticks wait and are sent later.</p>
+<h3 id="without-reception" words="offline supermarket connection internet signal">Without reception</h3>
+<p>The list cannot be opened then, so open it before you go into the shop. If the connection fails afterwards, keep the app open: your ticks wait and are sent later.</p>
 </div></div>
 </part>
 
@@ -56,7 +57,7 @@
 <div>
 <p>Meals take their ingredients off by themselves. Fruit, milk or oil are only there, low or out, so nobody has to count apples. What is low comes first.</p>
 <p>All amounts are estimates. If one is too old to be trusted, the app asks before it makes the next list.</p>
-<h3 id="scanning">Scanning packets</h3>
+<h3 id="scanning" words="barcode camera scanner">Scanning packets</h3>
 <p>In the stock and on the shopping list, a button opens the camera and reads barcodes. Browsers only allow that for an address with https. Without it, or without a camera, you type the number below the barcode.</p>
 <p>The pictures stay on the phone. For a barcode that your household has not scanned before, the server asks <a href="https://openfoodfacts.org">Open Food Facts</a>, a public database, what it stands for. After that, the app knows the product.</p>
 </div></div>
@@ -64,14 +65,14 @@
 
 <part id="people" title="The people" jump="People" note="Everybody who eats with you, with or without an account.">
 <ul class="rows">
-<li><h3>Invite somebody</h3><p>Under Settings → People, an administrator creates a link and passes it on. It is valid for 7 days and works once. The settings are behind the round button with your first letter.</p></li>
+<li><h3 words="partner person account add user">Invite somebody</h3><p>Under Settings → People, an administrator creates a link and passes it on. It is valid for 7 days and works once. The settings are behind the round button with your first letter.</p></li>
 <li><h3>Children</h3><p>Somebody without an account still gets portions. They can have an account later.</p></li>
 <li><h3>Goals</h3><p>The app shows your goals and daily totals to the others only if you allow it. A hidden calorie goal can still be guessed from your portions.</p></li>
 <li><h3>Weight</h3><p>In the app, nobody sees your weight but you, not even an administrator. Both have <a href="safety.html#administrators">limits</a>, as whoever runs the server can read its database.</p></li>
 </ul>
 </part>
 
-<part id="outside" title="What leaves your server" jump="Privacy" note="No advertising, no tracking, no account with anybody else.">
+<part id="outside" title="What leaves your server" jump="Privacy" words="privacy data tracking" note="No advertising, no tracking, no account with anybody else.">
 <ul class="rows">
 <li><h3>For a recipe from a link</h3><p>The server opens the page that you have entered.</p></li>
 <li><h3>For a new barcode</h3><p>Open Food Facts gets the number, and the name and version of this app. It also sees the public address of your server, as every website does. To prevent these requests, block <code>world.openfoodfacts.org</code> in your router or DNS server. You then say yourself what a new packet is, and everything else keeps working. The data comes under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>.</p></li>

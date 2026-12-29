@@ -12,19 +12,20 @@
 
 <part id="way" title="How do visitors get there?" jump="Your way in" note="The app itself answers only on the server and without https. Something in front of it takes care of that.">
 <fieldset class="ways" id="ways" hidden><legend class="hidden">What is in front of the app?</legend>
-<label><input type="radio" name="way" value="caddy" checked><span><strong>Nothing yet</strong>The app brings Caddy along, which takes care of https.</span></label>
-<label><input type="radio" name="way" value="proxy"><span><strong>A proxy on this server</strong>Such as nginx or Apache, outside of Docker.</span></label>
-<label><input type="radio" name="way" value="docker"><span><strong>A proxy in Docker</strong>Such as Traefik, or nginx in a container.</span></label>
-<label><input type="radio" name="way" value="machine"><span><strong>A proxy on another machine</strong>It reaches this server through your home network.</span></label>
-<label><input type="radio" name="way" value="tunnel"><span><strong>A tunnel</strong>Such as Cloudflare Tunnel. It needs no open ports.</span></label>
+<label><input type="radio" name="way" value="caddy" id="way-caddy" checked><span><strong>Nothing yet</strong>The app brings Caddy along, which takes care of https. Not sure? Take this one.</span></label>
+<label><input type="radio" name="way" value="proxy" id="way-proxy"><span><strong>A proxy on this server</strong>Such as nginx or Apache, outside of Docker.</span></label>
+<label><input type="radio" name="way" value="docker" id="way-docker"><span><strong>A proxy in Docker</strong>Such as Traefik, or nginx in a container.</span></label>
+<label><input type="radio" name="way" value="machine" id="way-machine"><span><strong>A proxy on another machine</strong>It reaches this server through your home network.</span></label>
+<label><input type="radio" name="way" value="tunnel" id="way-tunnel"><span><strong>A tunnel</strong>Such as Cloudflare Tunnel. It needs no open ports.</span></label>
 </fieldset>
 </part>
 
 <part id="steps" title="Step by step" jump="Steps">
+<p class="for" hidden>These steps are for “<strong data-way-name></strong>”. <a href="#way">Choose something else</a></p>
 <ol class="steps">
-<li><h3>Lead the address to your server</h3>
-<div data-way="caddy"><p>Point the domain to your home address, with an <code>A</code> record for IPv4, and an <code>AAAA</code> record for IPv6 if you have it. If your home address changes now and then, use dynamic DNS. In the router, forward the ports 80 and 443 to the server: TCP, and 443 also UDP.</p></div>
-<div data-way="proxy docker machine"><p>Point the domain to where your proxy is reached, and let it get a certificate for this name, as for your other services.</p></div>
+<li><h3 id="domain" words="dns domain router ports forward dyndns">Point your domain to your server</h3>
+<div data-way="caddy"><p>Point it to your home address, with an <code>A</code> record for IPv4, and an <code>AAAA</code> record for IPv6 if you have it. If your home address changes now and then, use dynamic DNS. In the router, forward the ports 80 and 443 to the server: TCP, and 443 also UDP.</p></div>
+<div data-way="proxy docker machine"><p>Point it to where your proxy is reached, and let it get a certificate for this name, as for your other services.</p></div>
 <div data-way="tunnel"><p>Give the tunnel the name, such as <code>essen.example.ch</code>. It works even if your provider gives you no public address. Its provider ends https and can therefore read everything, including passwords.</p></div></li>
 
 <li><h3>Get the app and start the script</h3>
@@ -64,13 +65,13 @@ networks:
     name: <var>name-of-the-proxy-network</var></pre>
 <p>In <code>.env</code>, say that addresses in Docker belong to the proxy:</p>
 <pre>TRUSTED_PROXIES=172.16.0.0/12</pre>
-<p>Then point the proxy to <code>http://tellerwoche-app-1:3000</code> and take over the settings:</p>
+<p>Then point the proxy to <code>http://tellerwoche-app-1:3000</code>. With Traefik, add your usual labels to <code>app</code> in the same file, with the port 3000. As the app is in several networks, it also needs the label <code>traefik.docker.network</code> with the name of yours. Apply the settings:</p>
 <pre>docker compose up -d</pre>
 <p>The proxy has to pass on the original name and the address of the visitor. <a href="#proxies">What it has to do</a>.</p></div>
 <div data-way="machine"><p>In <code>.env</code>, let the app answer at the address of this server in the home network, and name the one of the proxy:</p>
 <pre>APP_BIND=<var>192.168.1.20</var>
 TRUSTED_PROXIES=<var>192.168.1.10</var></pre>
-<p>Take over the settings, and point the proxy to that address and the port in <code>APP_PORT</code>, usually 3000:</p>
+<p>Apply the settings, and point the proxy to that address and the port in <code>APP_PORT</code>, usually 3000:</p>
 <pre>docker compose up -d</pre>
 <p>The proxy has to pass on the original name and the address of the visitor. <a href="#proxies">What it has to do</a>.</p>
 <p>Now everybody in the home network could go past the proxy. Let <a href="#firewall">the firewall</a> admit only the proxy. The ports of Docker bypass <code>ufw</code>, so test it from a third device.</p></div>
@@ -89,15 +90,15 @@ TRUSTED_PROXIES=<var>192.168.1.10</var></pre>
 </ol>
 </part>
 
-<part id="phone" title="On the phone" note="The app opens from the Home Screen like any other.">
+<part id="phone" title="On the phone" words="home screen install icon app store" note="The app opens from the Home Screen like any other.">
 <ul class="rows">
-<li><h3>iPhone</h3><p>In Safari: Share, then “Add to Home Screen”.</p></li>
-<li><h3>Android</h3><p>In Chrome: the menu, then “Add to Home screen” or “Install”.</p></li>
+<li><h3 words="ios safari ipad">iPhone</h3><p>In Safari: Share, then “Add to Home Screen”.</p></li>
+<li><h3 words="chrome samsung">Android</h3><p>In Chrome: the menu, then “Add to Home screen” or “Install”.</p></li>
 </ul>
 <p>It still needs a connection to your server.</p>
 </part>
 
-<part id="proxies" title="What the proxy has to do" jump="Proxy" note="The included Caddy does all of this.">
+<part id="proxies" title="What the proxy has to do" jump="Proxy" words="reverse headers host forwarded" note="The included Caddy does all of this.">
 <ul class="rows">
 <li><h3>Pass on the original name</h3><p>In the header <code>Host</code>. The app must always be opened at exactly the address in <a href="settings.html#APP_URL">APP_URL</a>. At any other, such as the same name with <code>www.</code>, the pages appear, but every form is refused. The log then names both addresses.</p></li>
 <li><h3>Say who visits</h3><p>By adding the address of the visitor to <code>X-Forwarded-For</code>, or by replacing the header with it. The app believes it only from the addresses in <a href="settings.html#TRUSTED_PROXIES">TRUSTED_PROXIES</a>, as anybody could write that header otherwise. It reads the header from the right, skips these addresses, and takes the first other one as the visitor.</p>
@@ -112,7 +113,7 @@ TRUSTED_PROXIES=<var>192.168.1.10</var></pre>
 </ul>
 </part>
 
-<part id="headers" title="The header for https" jump="Headers">
+<part id="headers" title="The header for https" jump="Headers" words="hsts strict transport security csp">
 <p>With <code>Strict-Transport-Security</code>, browsers use only https for this address, so that nobody on the way can show a false login. It counts for the whole name and all its ports, for as long as it says, and cannot be taken back before. Only you know whether something else on that name still needs http.</p>
 <p>The included Caddy sends it, for a year. If something else needs http, take that line out of the <code>Caddyfile</code> before the first start. Any other proxy sends it only if you tell it to:</p>
 <pre>Strict-Transport-Security: max-age=31536000</pre>
@@ -121,7 +122,7 @@ TRUSTED_PROXIES=<var>192.168.1.10</var></pre>
 <p>All other headers come from the app, among them a policy for its content that differs each time. Let them through as they are: a second policy can stop the app from working, and one in place of it takes the protection away. Also turn off everything in the proxy or tunnel that adds scripts to pages.</p>
 </part>
 
-<part id="firewall" title="Firewall rules" jump="Firewall" note="Optional, for a server at home.">
+<part id="firewall" title="Firewall rules" jump="Firewall" words="iptables ufw" note="Optional, for a server at home.">
 <p>Two things can only be done by a firewall on the server:</p>
 <ul class="rows">
 <li><h3>Keep the app away from the home network</h3><p>To import a recipe, the app opens an address that somebody has typed in. It refuses private addresses itself, but it cannot know the public address of your router, and some routers show their login page there to devices at home. The rules close that gap, and would also hold back an intruder in the app.</p></li>

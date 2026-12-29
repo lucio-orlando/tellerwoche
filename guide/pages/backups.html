@@ -1,6 +1,6 @@
-<lead><p>An update takes three commands. A backup is made every night, and one more before every update that changes the database. All commands belong into the folder of the app.</p></lead>
+<lead><p>An update takes three commands. A backup is made every night, and one more before every update that changes the database. All commands belong into the folder of the app, so enter <code>cd tellerwoche</code> first.</p></lead>
 
-<part id="updating" title="Updating">
+<part id="updating" title="Updating" words="upgrade update new version latest">
 <pre>git pull
 docker compose pull
 docker compose up -d</pre>
@@ -20,7 +20,7 @@ docker compose up -d</pre>
 <pre>docker compose up -d --build</pre>
 </part>
 
-<part id="older" title="Back to an older version" jump="An older version">
+<part id="older" title="Back to an older version" words="downgrade rollback" jump="An older version">
 <p>Only needed if a new version does not work for you. If the update has changed the database, the older version needs the backup from just before it.</p>
 <ol class="steps">
 <li><h3>Get the code of that version</h3><p>This lists the latest ones, each with a number in front, and then goes back to one of them. <a href="https://github.com/lucio-orlando/tellerwoche/pkgs/container/tellerwoche">Some are ready at GitHub</a>. Your server builds any other one itself, which needs 1.5 GB of memory:</p>
@@ -41,7 +41,7 @@ git checkout <var>1a2b3c4d</var></pre></li>
 <p>Every backup is read back completely before it counts. If one fails, the app tries again every hour. Administrators see the time of the last good one in the settings, with a warning once it is more than two days old, and get <a href="settings.html#alerts">a mail</a> if alerts are on.</p>
 <ul class="rows">
 <li><h3>Make one now</h3><pre>docker compose exec backup scripts/backup.sh</pre></li>
-<li><h3>Is everything fine?</h3><p>“Unhealthy” means that there was no good backup for 26 hours. The log says why.</p>
+<li><h3 words="unhealthy status check">Is everything fine?</h3><p>“Unhealthy” means that there was no good backup for 26 hours. The log says why.</p>
 <pre>docker compose ps backup
 docker compose logs backup</pre></li>
 <li><h3>The disk is full</h3><p>The backup then fails, leaves nothing unfinished behind, and keeps all older ones. <a href="#room">Make room</a>, or move old backups to another device. The next attempt follows within the hour. If the database has stopped as well, this starts it again:</p>
@@ -55,7 +55,7 @@ docker compose logs backup</pre></li>
 <pre>docker run --rm --log-driver none --network none ghcr.io/lucio-orlando/tellerwoche age-keygen</pre>
 <ol class="steps">
 <li><h3>Save the private key</h3><p>It is the line that starts with <code>AGE-SECRET-KEY-1</code>, and is shown only this once. Neither Docker nor the app keeps it.</p></li>
-<li><h3>Enter the public key</h3><p>It starts with <code>age1</code>. Write it into <code>.env</code> as <a href="settings.html#BACKUP_PUBLIC_KEY">BACKUP_PUBLIC_KEY</a>, and take it over:</p>
+<li><h3>Enter the public key</h3><p>It starts with <code>age1</code>. Write it into <code>.env</code> as <a href="settings.html#BACKUP_PUBLIC_KEY">BACKUP_PUBLIC_KEY</a>, and apply it:</p>
 <pre>docker compose up -d</pre></li>
 <li><h3>Make a backup and try the key</h3><p>With <a href="#try">the command to try it</a>. Only this shows that the key in your password manager is the right one.</p></li>
 </ol>
@@ -67,14 +67,14 @@ docker compose logs backup</pre></li>
 </ul>
 </part>
 
-<part id="copies" title="Copies on another device" jump="Copies">
+<part id="copies" title="Copies on another device" jump="Copies" words="offsite nas rsync">
 <p>A backup on the same disk does not help if the disk breaks. Fetch the backups regularly from another device, for example every night:</p>
 <pre>rsync -a --include='backup-*.tar.gz*' --exclude='*' <var>user@server:tellerwoche/backups/</var> tellerwoche-backups/</pre>
 <p>The user on the server must be allowed to read the folder, so on Linux it has to be user 1000 or root. The command never deletes copies, so clean up old ones yourself.</p>
 <p>Fetching is safer than sending: whoever breaks into the server cannot delete the copies. Keep the private key and the copy of <code>.env</code> somewhere else than the backups.</p>
 </part>
 
-<part id="restoring" title="Restoring" note="It replaces the database and all pictures. Whatever was entered after the backup is lost.">
+<part id="restoring" title="Restoring" words="restore recover get data back lost deleted undo" note="It replaces the database and all pictures. Whatever was entered after the backup is lost.">
 <ol class="steps">
 <li><h3>Keep the data of today</h3><p>Only if you might still need it. After the next step, this command does not work any more:</p>
 <pre>docker compose exec backup scripts/backup.sh</pre></li>
@@ -96,21 +96,29 @@ docker compose run --rm restore</pre></li>
 <p><strong>Restore only backups that you made yourself.</strong> A foreign file brings its own accounts, and can contain commands that run in your database.</p>
 </part>
 
-<part id="new-server" title="Moving to a new server" jump="A new server">
+<part id="new-server" title="A new server, or a broken disk" jump="A new server" words="disk broke broken crashed died move moving migrate">
+<p>You need three things: a backup from <a href="#copies">another device</a>, your saved file <code>.env</code>, and the private key of the backups.</p>
 <ol class="steps">
-<li><h3>Stop the old server</h3><p>If it still runs, make a last backup there, so that nothing is lost, and copy it to the new one:</p>
+<li><h3>If the old server still runs, stop the app there</h3><p>Make a last backup, so that nothing is lost, and <a href="#copies">copy it to your device</a>:</p>
 <pre>docker compose stop app
 docker compose exec backup scripts/backup.sh</pre></li>
-<li><h3>Get the code, and your settings first</h3><p>Do not run the script yet. On the new server, put your saved <code>.env</code> into the folder: <code>AUTH_SECRET</code> must be the same.</p>
+<li><h3>Get the code</h3><p>On the new server, which needs <a href="server.html#need">Docker</a>. Do not run the script yet:</p>
 <pre>git clone https://github.com/lucio-orlando/tellerwoche.git
 cd tellerwoche</pre></li>
-<li><h3>Start the app</h3><p>With an <code>.env</code>, the script asks nothing. The app then runs, still without your data. If you have deleted the line with <code>SETUP_TOKEN</code>, add it again first, with a new value from <code>openssl rand -hex 32</code>: without data, the app does not start without it.</p>
-<pre>./setup.sh</pre></li>
-<li><h3>Bring the backup along</h3>
-<pre>sudo cp <var>backup-20270115-030000.tar.gz.age</var> backups/
+<li><h3>Bring your settings and the backup along</h3><p>From the device on which you have both. <code>AUTH_SECRET</code> must be the same as before, so take the old <code>.env</code> and do not make a new one:</p>
+<pre>scp .env <var>backup-20270115-030000.tar.gz.age</var> <var>user@server:tellerwoche/</var></pre>
+<p>If you have deleted the line with <code>SETUP_TOKEN</code>, add it again, with a new value from <code>openssl rand -hex 32</code>: as long as the app has no data, it does not start without it.</p></li>
+<li><h3>Start the app</h3><p>On the new server. With an <code>.env</code>, the script asks nothing. The app then runs, still without your data:</p>
+<pre>chmod 600 .env
+./setup.sh</pre></li>
+<li><h3>Put the backup into its folder</h3>
+<pre>sudo mv <var>backup-20270115-030000.tar.gz.age</var> backups/
 sudo chown -R 1000:1000 backups</pre></li>
-<li><h3>Restore it</h3><p>As described <a href="#restoring">above</a>.</p></li>
-<li><h3>Lead your address to the new server</h3><p>As in <a href="server.html#steps">the first step there</a>. The included Caddy gets its certificate only then.</p></li>
+<li><h3>Restore it</h3><p>It asks for the private key. What else to know is <a href="#restoring">above</a>:</p>
+<pre>docker compose stop app backup
+docker compose run --rm restore <var>backup-20270115-030000.tar.gz.age</var>
+docker compose up -d</pre></li>
+<li><h3>Point your domain to the new server</h3><p>As in <a href="server.html#steps">the first step there</a>. The included Caddy gets its certificate only then.</p></li>
 </ol>
 <p>If <code>AUTH_SECRET</code> is lost, no code from a phone works any more. An administrator gets in with <a href="safety.html#locked-out">the command on the server</a> that ends in <code>--disable-two-factor</code>, and can then help the others.</p>
 </part>

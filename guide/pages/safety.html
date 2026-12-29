@@ -1,18 +1,34 @@
-<lead><p>Everybody signs in with a password and a code from their phone. This page is for the days on which that does not work, and for the one on which somebody got in who should not have.</p></lead>
+<lead><p>For the days on which something does not work, somebody cannot sign in, or somebody got in who should not have.</p></lead>
 
-<part id="lost-phone" title="A lost phone" note="Ask in person whether the request really comes from this person.">
+<part id="trouble" title="Something does not work" jump="Problems" words="problem error help trouble broken" note="What you see, and what to do about it.">
 <ul class="rows">
-<li><h3>You still have a recovery code</h3><p>Enter it in place of the code from the phone. Then connect the new phone under Settings → Two-factor sign-in.</p></li>
-<li><h3>You still have the old phone</h3><p>Connect the new one in the same place. Until you enter its first code, the old one stays valid.</p></li>
-<li><h3>Neither of them</h3><p>An administrator opens Settings → People, chooses the person, and turns off two-factor sign-in there. The person is signed out everywhere, and connects a new phone at the next sign-in. Until then, the password alone is enough, so do it right away.</p></li>
+<li><h3 words="crash starting stopped logs">The app does not start</h3><p>One of these two says why, for example which setting is wrong:</p>
+<pre>docker compose logs prepare
+docker compose logs app</pre>
+<p>More about <a href="computer.html#problems">the first start</a>, <a href="settings.html#wrong">a wrong setting</a> and <a href="backups.html#updating">an update that failed</a>.</p></li>
+<li><h3 words="forms saving login refused origin">Every form is refused</h3><p>The address in the browser has to be exactly the one in <a href="settings.html#APP_URL">APP_URL</a>. <code>127.0.0.1</code> is not <code>localhost</code>, <code>www.example.ch</code> is not <code>example.ch</code>, and the port counts as well. If they are the same, your proxy does not <a href="server.html#proxies">pass on the original name</a>. <code>docker compose logs app</code> names both addresses.</p></li>
+<li><h3 words="clock time 2fa authenticator incorrect">Every code from the phone is wrong</h3><p>Compare the clock of the server with that of the phone. They may be half a minute apart, not more. On the server, <code>date</code> shows the time, and <code>timedatectl</code> whether the clock is set by itself.</p></li>
+<li><h3 words="https unreachable ports router dns">There is no certificate</h3><p>With the included Caddy, <code>docker compose logs caddy</code> says why. Mostly, the domain does not point to your server yet, or the router does not forward <a href="server.html#steps">the ports 80 and 443</a>.</p></li>
+<li><h3 words="unhealthy status">The backup is unhealthy</h3><p>There was no good one for 26 hours. <code>docker compose logs backup</code> says why. Often, <a href="backups.html#the-disk-is-full">the disk is full</a>.</p></li>
+<li><h3 words="import claude key">Recipes come in without the AI</h3><p>A limit may be reached, or the key is wrong. <a href="settings.html#ai-errors">What the log says about it</a>.</p></li>
+<li><h3 words="email smtp alerts">No mails arrive</h3><p>Send one to yourself <a href="settings.html#try-mail">to try it</a>. The reason is in <code>docker compose logs app</code>.</p></li>
+<li><h3 words="proxy ip limits activity">All visitors have the same address</h3><p>If the addresses under Settings → Activity start with <code>172.</code> or <code>192.168.</code>, the app does not know your proxy. Everybody then shares one limit for wrong passwords. <a href="server.html#proxies">Tell it which one it is</a>.</p></li>
 </ul>
 </part>
 
-<part id="forgotten" title="A forgotten password" jump="A new password">
-<p>An administrator creates a link under Settings → People. It sets a new password, once and within 24 hours. The old password no longer works then, and all devices of this person are signed out.</p>
+<part id="lost-phone" title="A lost phone" words="2fa mfa two factor authenticator codes gone stolen new" note="Ask in person whether the request really comes from this person.">
+<ul class="rows">
+<li><h3>You still have a recovery code</h3><p>Enter it in place of the code from the phone. Then connect the new phone under Settings → Two-factor sign-in.</p></li>
+<li><h3>You still have the old phone</h3><p>Connect the new one in the same place. Until you enter its first code, the old one stays valid.</p></li>
+<li><h3>Neither of them</h3><p>If you are the only administrator, take <a href="#locked-out">the command on the server</a>. Otherwise, an administrator opens Settings → People, chooses the person, and turns off two-factor sign-in there. The person is signed out everywhere, and connects a new phone at the next sign-in. Until then, the password alone is enough, so do it right away.</p></li>
+</ul>
 </part>
 
-<part id="locked-out" title="An administrator cannot sign in" jump="Locked out" note="If there is no other administrator who could help.">
+<part id="forgotten" title="A forgotten password" jump="A new password" words="forgot reset change lost">
+<p>If you are the only administrator, take <a href="#locked-out">the command on the server</a>. Otherwise, an administrator creates a link under Settings → People. It sets a new password, once and within 24 hours. The old password no longer works then, and all devices of this person are signed out.</p>
+</part>
+
+<part id="locked-out" title="An administrator cannot sign in" jump="Only administrator" words="only administrator admin locked out reset" note="If there is no other administrator who could help.">
 <p>On the server, this prints a link for a new password, valid once and for 24 hours:</p>
 <pre>docker compose exec app node reset-admin.mjs <var>anna@example.ch</var></pre>
 <p>If the phone and the recovery codes are both lost, this also forgets the phone and signs out all devices of this person. At the next sign-in, the app asks to connect a new one. Until then, the password alone is enough, so do it right away:</p>
@@ -20,7 +36,7 @@
 <p>Leave the addition out if only too many wrong codes were entered: a new password starts their count anew.</p>
 </part>
 
-<part id="limits" title="Too many wrong attempts" jump="Limits" note="Guessing has to be slow, without strangers being able to lock out the household.">
+<part id="limits" title="Too many wrong attempts" jump="Too many attempts" words="blocked rate limit locked" note="Guessing has to be slow, without strangers being able to lock out the household.">
 <table><thead><tr><th scope="col">From</th><th scope="col">Passwords</th><th scope="col">Codes, once the password is right</th></tr></thead><tbody>
 <tr><td>a browser that has signed in to this login before</td><td>10 in 15 minutes of its own, and then those of all others</td><td>10 in 15 minutes and 30 in 24 hours of its own, and then those of all others</td></tr>
 <tr><td>all other browsers</td><td>10 in 15 minutes per email and address, 30 per address, 100 per email from anywhere</td><td>10 in 15 minutes and 30 in 24 hours per login, from anywhere</td></tr></tbody></table>
@@ -50,11 +66,11 @@
 <p>Whoever runs the server can read its database and, without <a href="backups.html#key">a key</a>, the backups.</p>
 </part>
 
-<part id="break-in" title="After a break-in" jump="A break-in" note="Somebody was in the app, or you suspect it.">
+<part id="break-in" title="After a break-in" jump="A break-in" words="hacked hacker attack intruder stolen" note="Somebody was in the app, or you suspect it.">
 <ul class="rows">
 <li><h3>Only a password became known</h3><p>If that person is no administrator, it is enough that they change it under Settings → Change password. This signs out their other devices. The same is enough for an administrator with two-factor sign-in, if Settings → Activity shows nothing that nobody can explain, above all no sign-in.</p></li>
 <li><h3>Somebody was in the app</h3><p>Take all steps below, in this order.</p></li>
-<li><h3>Somebody may have controlled the server itself</h3><p>Then nothing on it can be trusted any more. Do steps 1 to 3, set the server up from scratch, and go on with step 4 there, with a new copy of the code. <a href="backups.html#new-server">Moving to a new server</a> says how the backup gets there, but <code>AUTH_SECRET</code> gets a new value in step 4, and not the old one. If Docker says in step 5 that there is no such volume, that is fine. Prefer <a href="backups.html#copies">a copy on another device</a>, which nobody on the server could change.</p><p>Then replace every other secret that was on the server as well: SSH keys, the token of the tunnel, the access to your DNS, and the key of the proxy’s certificate, which you should have revoked. If you restored a backup while somebody may have been watching, make a new key for the backups, too, and delete the copies that the old one opens once you no longer need them.</p></li>
+<li><h3>Somebody may have controlled the server itself</h3><p>Then nothing on it can be trusted any more. Do steps 1 to 3, set the server up from scratch, and go on with step 4 there, with a new copy of the code. <a href="backups.html#new-server">A new server</a> says how the backup gets there, but <code>AUTH_SECRET</code> gets a new value in step 4, and not the old one. If Docker says in step 5 that there is no such volume, that is fine. Prefer <a href="backups.html#copies">a copy on another device</a>, which nobody on the server could change.</p><p>Then replace every other secret that was on the server as well: SSH keys, the token of the tunnel, the access to your DNS, and the key of the proxy’s certificate, which you should have revoked. If you restored a backup while somebody may have been watching, make a new key for the backups, too, and delete the copies that the old one opens once you no longer need them.</p></li>
 </ul>
 <ol class="steps">
 <li><h3>Stop the app, and keep what is there</h3><p>From now on, nobody gets in. The copy keeps old backups from being cleaned up, and the new backup holds the state of today, with its traces.</p>
@@ -88,6 +104,6 @@ docker compose exec app node reset-admin.mjs <var>anna@example.ch</var> --disabl
 <p>Nothing can be called back that somebody has read: names, emails, goals, weights, plans and password hashes, also from every backup that they could reach and that was not locked. The app itself cannot open the backups, so somebody who was only in there has seen the data of that day, and not what was deleted before.</p>
 </part>
 
-<part id="report" title="A flaw in the app itself" jump="Report a flaw">
+<part id="report" title="A flaw in the app itself" jump="Report a flaw" words="vulnerability security bug">
 <p>Please do not write about it in public first. <a href="https://github.com/lucio-orlando/tellerwoche/blob/main/SECURITY.md">How to report it in private</a>.</p>
 </part>

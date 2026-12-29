@@ -8,8 +8,8 @@
 </ul>
 </part>
 
-<part id="start" title="Start it" note="The first time takes a few minutes, as the app has to be loaded.">
-<div class="segments" role="group" aria-label="Your computer"><button type="button" aria-pressed="true" data-system="mac">Mac and Linux</button><button type="button" aria-pressed="false" data-system="windows">Windows</button></div>
+<part id="start" title="Start it" words="install installation mac linux" note="The first time takes a few minutes, as the app has to be loaded.">
+<div class="segments" role="group" aria-label="Your computer"><button type="button" aria-pressed="true" data-system="mac">Mac and Linux</button><button type="button" aria-pressed="false" data-system="windows" id="windows">Windows</button></div>
 <ol class="steps">
 <li><h3>Start Docker</h3><p>Open Docker Desktop and wait until it says that it is running. On Linux, Docker usually runs already.</p></li>
 <li><h3>Enter three commands</h3>
@@ -32,7 +32,7 @@ bash setup.sh</pre></div></li>
 <p>Then start with a recipe. <a href="how-it-works.html">How it works</a> shows the rest.</p>
 </part>
 
-<part id="daily" title="Stop and start" note="In the folder tellerwoche.">
+<part id="daily" title="Stop and start" note="In the folder of the app: cd tellerwoche">
 <p>The app starts together with Docker, also after the computer was off. To stop it until you want it again:</p>
 <pre>docker compose stop</pre>
 <p>And to start it:</p>
@@ -40,7 +40,7 @@ bash setup.sh</pre></div></li>
 <p>Your data stays in both cases. <a href="backups.html">Updates and backups</a> work as on a server.</p>
 </part>
 
-<part id="problems" title="If it does not work" jump="Problems">
+<part id="problems" title="If the first start does not work" jump="Problems">
 <ul class="rows">
 <li><h3>“Docker does not answer”</h3><p>Docker is not running. Start it, wait a moment, and run the script again. If it says “permission denied” on Linux, run the script with <code>sudo</code>, and later all commands that begin with <code>docker</code> as well.</p></li>
 <li><h3>The page appears, but every form is refused</h3><p>Open the app at exactly the address that the script has shown. <code>127.0.0.1</code> is not the same as <code>localhost</code> here.</p></li>
@@ -52,7 +52,7 @@ bash setup.sh</pre></div></li>
 </ul>
 </part>
 
-<part id="remove" title="Remove it">
+<part id="remove" title="Remove it" words="uninstall delete">
 <p><strong>This deletes everything that you have entered,</strong> and cannot be undone. Only the backups stay for now, in the folder <code>backups</code>. If you want to keep them, move that folder somewhere else first.</p>
 <pre>docker compose down --volumes
 docker image rm ghcr.io/lucio-orlando/tellerwoche</pre>
