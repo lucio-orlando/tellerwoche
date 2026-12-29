@@ -6,7 +6,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-export COMPOSE_PROJECT_NAME="tellerwoche-restore-test-$$"
+export COMPOSE_PROJECT_NAME="tellerwoche-restore-test-$$" APP_IMAGE="tellerwoche-restore-test-$$"
 # The space is on purpose.
 work=$(mktemp -d "${TMPDIR:-/tmp}/tellerwoche restore.XXXXXX")
 export BACKUP_DIR="$work/backups"
@@ -26,7 +26,7 @@ cleanup() {
   # The files belong to the user of the container, which is not always the one of this script.
   docker compose run --rm --no-deps -T backup find /backups -mindepth 1 -delete >/dev/null 2>&1 || true
   docker compose down --volumes --remove-orphans >/dev/null 2>&1 || true
-  docker image rm "$COMPOSE_PROJECT_NAME-app" >/dev/null 2>&1 || true
+  docker image rm "$APP_IMAGE" >/dev/null 2>&1 || true
   docker volume rm "${COMPOSE_PROJECT_NAME}_full" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
@@ -117,7 +117,7 @@ mkdir -m 555 "$work/closed"
 docker compose build --quiet
 
 # The command from the README. Its output is all there is of the private key.
-new_key() { docker run --rm --log-driver none --network none "$COMPOSE_PROJECT_NAME-app" age-keygen 2>/dev/null; }
+new_key() { docker run --rm --log-driver none --network none "$APP_IMAGE" age-keygen 2>/dev/null; }
 key_file=$(new_key)
 PRIVATE_KEY=$(tail -1 <<<"$key_file")
 BACKUP_PUBLIC_KEY=$(sed -n 's/^# public key: //p' <<<"$key_file")

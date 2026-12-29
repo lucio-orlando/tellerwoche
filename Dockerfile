@@ -15,6 +15,8 @@ COPY . .
 RUN npm run build && npm run build:commands
 
 FROM base AS runner
+# Connects the image on GitHub with this repository.
+LABEL org.opencontainers.image.source=https://github.com/lucio-orlando/tellerwoche org.opencontainers.image.licenses=MIT
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 RUN apt-get update && apt-get install -y --no-install-recommends age postgresql-client-17 && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/.next/standalone ./

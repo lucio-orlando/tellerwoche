@@ -18,11 +18,12 @@ x-hardening: &hardening
       max-size: 10m
       max-file: "3"
 
-# One image for all of its services, so that an update never leaves one of them behind.
+# One image for all of its services, so that an update never leaves one of them behind. GitHub builds it once all
+# checks have passed. If it cannot be loaded, or with --build, it is built from this folder instead.
 x-image: &image
   <<: *hardening
   build: .
-  image: ${COMPOSE_PROJECT_NAME}-app
+  image: ${APP_IMAGE:-ghcr.io/lucio-orlando/tellerwoche:latest}
   init: true
   mem_limit: 512m
   pids_limit: 100
