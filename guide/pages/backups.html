@@ -9,7 +9,7 @@ docker compose up -d</pre>
 <pre>docker compose logs prepare</pre>
 <ul class="rows">
 <li><h3>From a version without the required phone</h3><p>After the update, everybody who has no app for codes connected yet is led to that step, also on devices that are signed in, and may have to enter their password. Do it at home, and not in the shop.</p></li>
-<li><h3>Room on the disk</h3><p>Every update leaves the previous version behind, about 500 MB. This removes everything that no container uses any more, also of other projects:</p>
+<li><h3 id="room">Room on the disk</h3><p>Every update leaves the previous version behind, about 500 MB. This removes old versions that nothing uses any more, also those of other projects. Your data stays:</p>
 <pre>docker image prune</pre></li>
 <li><h3>Security updates</h3><p>They come along for the parts underneath as well: Node.js, PostgreSQL and Caddy. If you run a changed copy of the code, you <a href="https://github.com/lucio-orlando/tellerwoche/blob/main/docs/development.md#updates-in-a-copy-of-your-own">renew them yourself</a>.</p></li>
 </ul>
@@ -21,14 +21,17 @@ docker compose up -d</pre>
 </part>
 
 <part id="older" title="Back to an older version" jump="An older version">
-<p>Only needed if a new version does not work for you. If the update has changed the database, it takes the backup from just before the update along.</p>
+<p>Only needed if a new version does not work for you. If the update has changed the database, the older version needs the backup from just before it.</p>
 <ol class="steps">
-<li><h3>Get the code of that version</h3><p>This lists the latest ones, each with a number in front, and then goes back to one of them:</p>
+<li><h3>Get the code of that version</h3><p>This lists the latest ones, each with a number in front, and then goes back to one of them. <a href="https://github.com/lucio-orlando/tellerwoche/pkgs/container/tellerwoche">Some are ready at GitHub</a>. Your server builds any other one itself, which needs 1.5 GB of memory:</p>
 <pre>git log --oneline
 git checkout <var>1a2b3c4d</var></pre></li>
 <li><h3>Name the same version in the settings</h3><p>This command shows the line for <code>.env</code>:</p>
 <pre>echo "APP_IMAGE=ghcr.io/lucio-orlando/tellerwoche:$(git rev-parse HEAD)"</pre></li>
-<li><h3>Restore the backup</h3><p>The one from just before the update, as described <a href="#restoring">below</a>.</p></li>
+<li><h3>Look for a backup from the minute of the update</h3><p>There is one only if the update has changed the database. This lists them:</p>
+<pre>docker compose run --rm restore</pre></li>
+<li><h3>Restore it, or just start the app</h3><p>If there is such a backup, <a href="#restoring">restore it</a>: whatever was entered since then is lost. If there is none, nothing is lost, and this is enough:</p>
+<pre>docker compose up -d</pre></li>
 </ol>
 <p>Before the next update, empty <code>APP_IMAGE</code> again and enter <code>git checkout main</code>.</p>
 </part>
@@ -41,7 +44,7 @@ git checkout <var>1a2b3c4d</var></pre></li>
 <li><h3>Is everything fine?</h3><p>“Unhealthy” means that there was no good backup for 26 hours. The log says why.</p>
 <pre>docker compose ps backup
 docker compose logs backup</pre></li>
-<li><h3>The disk is full</h3><p>The backup then fails, leaves nothing unfinished behind, and keeps all older ones. Make room, or move old backups to another device. The next attempt follows within the hour. If the database has stopped as well, this starts it again:</p>
+<li><h3>The disk is full</h3><p>The backup then fails, leaves nothing unfinished behind, and keeps all older ones. <a href="#room">Make room</a>, or move old backups to another device. The next attempt follows within the hour. If the database has stopped as well, this starts it again:</p>
 <pre>docker compose up -d</pre></li>
 </ul>
 </part>
@@ -73,6 +76,8 @@ docker compose logs backup</pre></li>
 
 <part id="restoring" title="Restoring" note="It replaces the database and all pictures. Whatever was entered after the backup is lost.">
 <ol class="steps">
+<li><h3>Keep the data of today</h3><p>Only if you might still need it. After the next step, this command does not work any more:</p>
+<pre>docker compose exec backup scripts/backup.sh</pre></li>
 <li><h3>Stop the app and choose a backup</h3><p>The second command lists them:</p>
 <pre>docker compose stop app backup
 docker compose run --rm restore</pre></li>
@@ -80,9 +85,9 @@ docker compose run --rm restore</pre></li>
 <pre>docker compose run --rm restore <var>backup-20270115-030000.tar.gz.age</var></pre></li>
 <li><h3>Start the app</h3>
 <pre>docker compose up -d</pre></li>
-<li><h3>Look through the accounts</h3><p>They go back in time as well. The passwords from the time of the backup are valid again, and so are recovery codes used since then and accounts removed since then. The phone that was connected then is the right one again. Open Settings → People, remove accounts that should be gone, and ask everybody to renew what they have changed since, above all a password that somebody else had learned.</p></li>
+<li><h3>Look through the accounts</h3><p>They go back in time as well. The passwords from the time of the backup are valid again, and so are recovery codes used since then and accounts removed since then. Weight entries deleted since then are back, too. The phone that was connected then is the right one again. Open Settings → People, remove accounts that should be gone, and ask everybody to renew what they have changed since, above all a password that somebody else had learned.</p></li>
 </ol>
-<p>Everybody has to sign in again, and open invitations and password links stop working. If the data of today might still be needed, make a backup of it first.</p>
+<p>Everybody has to sign in again, and open invitations and password links stop working.</p>
 <h3 id="try">Try it without changing anything</h3>
 <p>This shows whether a backup and your key fit together, also while the app runs. Do it once after the first backup, and then now and again:</p>
 <pre>docker compose run --rm restore --check <var>backup-20270115-030000.tar.gz.age</var></pre>
@@ -93,15 +98,19 @@ docker compose run --rm restore</pre></li>
 
 <part id="new-server" title="Moving to a new server" jump="A new server">
 <ol class="steps">
-<li><h3>Get the code, and your settings first</h3><p>Do not run the script yet. Put your saved <code>.env</code> into the folder: <code>AUTH_SECRET</code> must be the same.</p>
+<li><h3>Stop the old server</h3><p>If it still runs, make a last backup there, so that nothing is lost, and copy it to the new one:</p>
+<pre>docker compose stop app
+docker compose exec backup scripts/backup.sh</pre></li>
+<li><h3>Get the code, and your settings first</h3><p>Do not run the script yet. On the new server, put your saved <code>.env</code> into the folder: <code>AUTH_SECRET</code> must be the same.</p>
 <pre>git clone https://github.com/lucio-orlando/tellerwoche.git
 cd tellerwoche</pre></li>
-<li><h3>Start the app</h3><p>With an <code>.env</code>, the script asks nothing. The app then runs, still without your data.</p>
+<li><h3>Start the app</h3><p>With an <code>.env</code>, the script asks nothing. The app then runs, still without your data. If you have deleted the line with <code>SETUP_TOKEN</code>, add it again first, with a new value from <code>openssl rand -hex 32</code>: without data, the app does not start without it.</p>
 <pre>./setup.sh</pre></li>
 <li><h3>Bring the backup along</h3>
 <pre>sudo cp <var>backup-20270115-030000.tar.gz.age</var> backups/
 sudo chown -R 1000:1000 backups</pre></li>
 <li><h3>Restore it</h3><p>As described <a href="#restoring">above</a>.</p></li>
+<li><h3>Lead your address to the new server</h3><p>As in <a href="server.html#steps">the first step there</a>. The included Caddy gets its certificate only then.</p></li>
 </ol>
-<p>If <code>AUTH_SECRET</code> is lost, no code from a phone works any more. An administrator gets in with <a href="safety.html#locked-out">a command on the server</a>, and can then help the others.</p>
+<p>If <code>AUTH_SECRET</code> is lost, no code from a phone works any more. An administrator gets in with <a href="safety.html#locked-out">the command on the server</a> that ends in <code>--disable-two-factor</code>, and can then help the others.</p>
 </part>

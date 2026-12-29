@@ -4,7 +4,7 @@
 <ul class="rows">
 <li><h3>Docker</h3><p>On a Mac or Windows, <a href="https://docs.docker.com/get-started/get-docker/">Docker Desktop</a>. On Linux, Docker Engine 28 and Docker Compose 2.33.1 or newer. The packages of many distributions are older, those <a href="https://docs.docker.com/engine/install/">of Docker itself</a> are not.</p></li>
 <li><h3>Git</h3><p>It is on most Macs and Linux computers already. For Windows, <a href="https://git-scm.com/downloads">Git</a> brings Git Bash along, the window for the commands on this page.</p></li>
-<li><h3>Some room</h3><p>About 500 MB on the disk for the app, and 200 MB of memory while it runs.</p></li>
+<li><h3>Some room</h3><p>About 1.5 GB on the disk for the app and its database, and 200 MB of memory while it runs.</p></li>
 </ul>
 </part>
 
@@ -42,18 +42,19 @@ bash setup.sh</pre></div></li>
 
 <part id="problems" title="If it does not work" jump="Problems">
 <ul class="rows">
-<li><h3>“Docker does not answer”</h3><p>Docker is not running. Start it, wait a moment, and run the script again. If it says “permission denied” on Linux, run the script with <code>sudo</code>.</p></li>
+<li><h3>“Docker does not answer”</h3><p>Docker is not running. Start it, wait a moment, and run the script again. If it says “permission denied” on Linux, run the script with <code>sudo</code>, and later all commands that begin with <code>docker</code> as well.</p></li>
 <li><h3>The page appears, but every form is refused</h3><p>Open the app at exactly the address that the script has shown. <code>127.0.0.1</code> is not the same as <code>localhost</code> here.</p></li>
 <li><h3>The setup code is gone</h3><p>It is the value of <code>SETUP_TOKEN</code> in the file <code>.env</code>, in the folder of the app.</p></li>
-<li><h3>“There is a database of Tellerwoche here already”</h3><p>The app was here before, and its file <code>.env</code> is missing. Only this file can open the database. Put it back, or <a href="#remove">remove everything</a> and start over.</p></li>
+<li><h3>“There is a database of Tellerwoche here already”</h3><p>The app was here before, and its file <code>.env</code> is missing. Only this file can open the database, so put it back. To start over instead, this deletes the old database, with everything in it:</p>
+<pre>APP_URL=x AUTH_SECRET=x POSTGRES_PASSWORD=x docker compose down --volumes</pre></li>
 <li><h3>The script has stopped</h3><p>It says why. You can run it again at any time, and it never changes a file <code>.env</code> that is there already. The app writes its own reasons here:</p>
 <pre>docker compose logs app</pre></li>
 </ul>
 </part>
 
 <part id="remove" title="Remove it">
-<p><strong>This deletes everything that you have entered,</strong> and cannot be undone. Only the backups in the folder <code>backups</code> stay.</p>
+<p><strong>This deletes everything that you have entered,</strong> and cannot be undone. Only the backups stay for now, in the folder <code>backups</code>. If you want to keep them, move that folder somewhere else first.</p>
 <pre>docker compose down --volumes
 docker image rm ghcr.io/lucio-orlando/tellerwoche</pre>
-<p>Afterwards, delete the folder <code>tellerwoche</code>.</p>
+<p>Afterwards, delete the folder <code>tellerwoche</code>, and with it the backups that are still in there.</p>
 </part>

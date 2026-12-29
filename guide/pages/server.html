@@ -3,7 +3,7 @@
 <part id="need" title="What you need">
 <ul class="rows">
 <li><h3>A server with Docker</h3><p>Docker Engine 28 and Docker Compose 2.33.1 or newer. The packages of many Linux distributions are older, those <a href="https://docs.docker.com/engine/install/">of Docker itself</a> are not. Both kinds of processor work: the usual one (amd64), and arm64, such as a Raspberry Pi with a 64-bit system.</p></li>
-<li><h3>Some memory</h3><p>About 200 MB, and more while several people use it at once. Only to build the app yourself takes 1.5 GB.</p></li>
+<li><h3>Some room</h3><p>About 1.5 GB on the disk for the app and its database, and 200 MB of memory, or more while several people use it at once. Only to build the app yourself takes 1.5 GB of memory.</p></li>
 <li><h3>An address of its own</h3><p>A domain or subdomain, such as <code>essen.example.ch</code>, without a path behind it. An IP address is not enough.</p></li>
 <li><h3>A phone for everybody who signs in</h3><p>With an app that shows codes. On an iPhone, the Passwords app can do that. On Android, Google Authenticator is one that can.</p></li>
 <li><h3>Connections to the outside</h3><p>DNS, and the ports 80 and 443 to import recipes, for <a href="how-it-works.html#scanning">new barcodes</a> and for the AI. For alerts by email, also the port of your mail server.</p></li>
@@ -35,10 +35,11 @@ cd tellerwoche
 <span data-way="caddy">To the question what is in front of the app, answer <code>1</code>.</span>
 <span data-way="proxy tunnel">To the question what is in front of the app, answer <code>2</code>.</span>
 <span data-way="docker machine">To the question what is in front of the app, answer <code>3</code>.</span>
-The script writes the settings with secrets of its own, loads the app and starts it. If it stops, for example because Docker is too old, it says why. You can run it again at any time.</p></li>
+The script writes the settings with secrets of its own, loads the app and starts it. If it stops, for example because Docker is too old, it says why. You can run it again at any time.</p>
+<p>If there is an <code>.env</code> already, for example because you have tried the app on this machine, the script asks nothing and leaves it as it is. Then change the settings in it yourself, as under <a href="#by-hand">Without the script</a>.</p></li>
 
 <li><h3>Save the key for the backups</h3>
-<p>The script shows it only this once. Save it in your password manager: without it, nobody can open <a href="backups.html#key">a backup</a>.</p></li>
+<p>In between, the script shows a key and waits. Save the key in your password manager, then type <code>saved</code>. It is shown only this once, and without it nobody can open <a href="backups.html#key">a backup</a>.</p></li>
 
 <li><h3>Connect what is in front of it</h3>
 <div data-way="caddy"><p>There is nothing to do. The certificate appears within a minute. If not, this has the reason:</p>
@@ -51,7 +52,7 @@ The script writes the settings with secrets of its own, loads the app and starts
     # Only in the server block for https, see "The header for https" below.
     add_header Strict-Transport-Security "max-age=31536000" always;
 }</pre></div>
-<div data-way="docker"><p>In a container, <code>127.0.0.1</code> is the container itself. So let the app join the network of your proxy. Compose reads this file by itself, <code>compose.override.yaml</code>:</p>
+<div data-way="docker"><p>In a container, <code>127.0.0.1</code> is the container itself. So let the app join the network of your proxy. Save this as <code>compose.override.yaml</code> in the folder of the app. Docker Compose reads it by itself:</p>
 <pre>services:
   app:
     networks:
@@ -64,12 +65,14 @@ networks:
 <p>In <code>.env</code>, say that addresses in Docker belong to the proxy:</p>
 <pre>TRUSTED_PROXIES=172.16.0.0/12</pre>
 <p>Then point the proxy to <code>http://tellerwoche-app-1:3000</code> and take over the settings:</p>
-<pre>docker compose up -d</pre></div>
+<pre>docker compose up -d</pre>
+<p>The proxy has to pass on the original name and the address of the visitor. <a href="#proxies">What it has to do</a>.</p></div>
 <div data-way="machine"><p>In <code>.env</code>, let the app answer at the address of this server in the home network, and name the one of the proxy:</p>
 <pre>APP_BIND=<var>192.168.1.20</var>
 TRUSTED_PROXIES=<var>192.168.1.10</var></pre>
-<p>Take over the settings, and point the proxy to that address and port 3000:</p>
+<p>Take over the settings, and point the proxy to that address and the port in <code>APP_PORT</code>, usually 3000:</p>
 <pre>docker compose up -d</pre>
+<p>The proxy has to pass on the original name and the address of the visitor. <a href="#proxies">What it has to do</a>.</p>
 <p>Now everybody in the home network could go past the proxy. Let <a href="#firewall">the firewall</a> admit only the proxy. The ports of Docker bypass <code>ufw</code>, so test it from a third device.</p></div>
 <div data-way="tunnel"><p>Run <code>cloudflared</code> on the server and point it to <code>http://localhost:3000</code>, or to the port that the script has shown. The redirect from http to https is a setting at the provider of the tunnel, and so is <a href="#headers">the header for https</a>.</p></div></li>
 
@@ -110,7 +113,8 @@ TRUSTED_PROXIES=<var>192.168.1.10</var></pre>
 </part>
 
 <part id="headers" title="The header for https" jump="Headers">
-<p>With <code>Strict-Transport-Security</code>, browsers use only https for this address, so that nobody on the way can show a false login. It counts for the whole name and all its ports, for as long as it says, and cannot be taken back before. Only you know whether something else on that name still needs http. If not, let the proxy send:</p>
+<p>With <code>Strict-Transport-Security</code>, browsers use only https for this address, so that nobody on the way can show a false login. It counts for the whole name and all its ports, for as long as it says, and cannot be taken back before. Only you know whether something else on that name still needs http.</p>
+<p>The included Caddy sends it, for a year. If something else needs http, take that line out of the <code>Caddyfile</code> before the first start. Any other proxy sends it only if you tell it to:</p>
 <pre>Strict-Transport-Security: max-age=31536000</pre>
 <p>To check it, look for the header in the answer to:</p>
 <pre>curl -sI https://<var>essen.example.ch</var>/login</pre>
@@ -181,7 +185,13 @@ cp .env.example .env
 chmod 600 .env</pre></li>
 <li><h3>Fill in the settings</h3><p><a href="settings.html#needed">The first four</a> are needed. Take one new value for each secret:</p>
 <pre>openssl rand -hex 32</pre>
-<p>For the others, see <a href="#way">your way in</a> and <a href="backups.html#key">a key for the backups</a>.</p></li>
+<p>What else you need depends on what is in front of the app:</p>
+<ul>
+<li>for the included Caddy, <code>COMPOSE_PROFILES=caddy</code> and <code>TRUSTED_PROXIES=172.16.0.0/12</code>,</li>
+<li>for a proxy or a tunnel on this server, outside of Docker, <code>TRUSTED_PROXIES=127.0.0.1</code>,</li>
+<li>for a proxy in Docker or on another machine, what <a href="#way">your way in</a> says.</li>
+</ul>
+<p>For the backups, make <a href="backups.html#key">a key</a>.</p></li>
 <li><h3>Start it</h3>
 <pre>docker compose up -d
 docker compose ps</pre>

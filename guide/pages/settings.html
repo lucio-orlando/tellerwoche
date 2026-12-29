@@ -13,6 +13,7 @@
 <part id="ai-key" title="A key with a limit" jump="Get an AI key" note="So that nobody can spend more than you want, even with your server in their hands.">
 <p><strong>What is sent:</strong> the text of the recipe page, or only its ingredients if the page has them in a readable form. The text can include the comments below the recipe. Text that somebody pastes is sent as it is, and of a recipe written by hand, the ingredients. For translations, titles, ingredients and steps are sent too. The app never adds names of your household, plans, goals or weights.</p>
 <p><strong>What it can cost:</strong> before each request, the app reserves the most it can cost, and corrects this to the real cost afterwards. When a limit is reached, imports go on without AI. Administrators see the cost of the month under Settings → AI for recipes.</p>
+<p><strong>How well it reads:</strong> that has not been measured yet, so look through a recipe after the import.</p>
 <p>Whoever controls your server can read the key and use it without the app. Only a limit at Anthropic holds then:</p>
 <table><thead><tr><th scope="col">Somebody has</th><th scope="col">The limit in the app</th><th scope="col">The limit at Anthropic</th></tr></thead><tbody>
 <tr><td>the login of a person</td><td>holds</td><td>holds</td></tr>
@@ -31,7 +32,7 @@
 <li><em>Linked account</em>: the service account. A key linked to yourself also works, but acts in your name and stops when you leave the organization. Do not choose <em>Not linked</em>, the old kind of key.</li>
 <li><em>Expires</em>: <em>Never</em>, as the key stays on your server and you replace it by hand. This cannot be changed later.</li>
 </ul></li>
-<li><h4>Write it into <code>.env</code></h4><p>The key is shown only once. Then take it over:</p>
+<li><h4>Write it into <code>.env</code></h4><p>As <code>ANTHROPIC_API_KEY</code>. The key is shown only once. Then take it over:</p>
 <pre>docker compose up -d</pre></li>
 </ol>
 <p>With a fixed public IP address, you can also allow only your own addresses, under <a href="https://platform.claude.com/settings/security">Security</a> → <em>IP allowlist</em> (beta). The list counts for the whole organization, and for people who use the Console as well. Keep <em>Allow admins to access this settings page from any IP address</em> on, or you can lock yourself out.</p>
@@ -41,7 +42,7 @@
 <part id="translating" title="Translated recipes" jump="Translating">
 <p>Under Settings → AI for recipes, an administrator chooses the languages that your household needs. With German and Spanish, a German recipe is translated only into Spanish, and an English one into both. Nothing is translated until a language is chosen.</p>
 <ul class="rows">
-<li><h3>New and changed recipes</h3><p>They are translated by themselves, about a minute later. After a change, only the texts that are new are sent. These requests count for the person who made the change.</p></li>
+<li><h3>New and changed recipes</h3><p>They are translated by themselves: new ones at once, and changed ones about a minute later, when only the texts that are new are sent. These requests count for the person who made the change.</p></li>
 <li><h3>All other recipes</h3><p>They wait for a button on the same page, such as “Translate 42 recipes”. It shows about what this will cost, and translates only what is missing. These requests count for the monthly limit, and not for the day of a person.</p></li>
 <li><h3>The cost</h3><p>With Haiku, about 0.1 to 0.2 US cents for a usual recipe and language. Two languages at once cost less than twice as much.</p></li>
 <li><h3>The original</h3><p>It is always kept. People change the original, never the translation, and a button shows it. The app compares all numbers and measures of a translation with the original. If they differ, it shows the original of that text instead.</p></li>
@@ -60,7 +61,7 @@
 <p>Restoring an older backup also brings back the cost counted at that time, so the app may spend more than its limit in that month. The limit at Anthropic is not affected.</p>
 </part>
 
-<part id="alerts" title="Which mails there are" jump="The mails" note="Without a mail server, people find the same under Settings → Activity. Only one thing is missing there: that somebody has entered the right password and then no code at all.">
+<part id="alerts" title="Which mails there are" jump="The mails" note="Without a mail server, people find the same under Settings → Activity, and a missing backup under Settings. Only one thing is shown nowhere then: that somebody has entered the right password and then no code at all.">
 <ul class="rows">
 <li><h3>About signing in</h3><p>To the person: a sign-in from a browser that is not known, the right password without the code, many wrong codes, a recovery code that was used, or a signed-in device that was copied or has changed its browser.</p></li>
 <li><h3>About the account</h3><p>To the person: a new password, a link for one, two-factor sign-in turned on or off or moved to a new phone, and new recovery codes.</p></li>
@@ -70,5 +71,5 @@
 <p>The connection is always encrypted. If the mail server cannot do that, nothing is sent. Whoever controls your server can read this password, so take a mailbox or an access that is only for the app, if your provider offers that.</p>
 <p>To try it, after <code>docker compose up -d</code>:</p>
 <pre>docker compose exec app node test-mail.mjs <var>anna@example.ch</var></pre>
-<p>If the mail server does not answer, the app tries again for two days. Administrators see under Settings whether alerts are on and whether one could not be sent. The same thing causes at most ten mails a day for each person, and some things fewer.</p>
+<p>If the mail server does not answer, the app tries again for two days. Administrators see under Settings whether alerts are on and whether one could not be sent. <code>docker compose logs app</code> has the reason. The same thing causes at most ten mails a day for each person, and some things fewer.</p>
 </part>

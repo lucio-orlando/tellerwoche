@@ -25,7 +25,7 @@ const GROUPS: Group[] = [
         text: "The address at which people open the app. It needs https, except on <code>localhost</code>, and has no path at the end. Forms work at exactly this address and at no other, not even with or without <code>www</code>.",
       },
       { name: "POSTGRES_PASSWORD", by: "script", command: SECRET, text: "The password of the database, in letters and digits. A new value here does not change the password of a database that exists already." },
-      { name: "AUTH_SECRET", by: "script", command: SECRET, text: "Signs the sessions and protects the codes that a phone shows for signing in. Without it, none of them works after a restore." },
+      { name: "AUTH_SECRET", by: "script", command: SECRET, text: "Signs the sessions and protects the codes that a phone shows for signing in. Without it, none of them works after a restore. If you replace it later, put the old value into <code>AUTH_SECRET_PREVIOUS</code>, or nobody gets in with a code any more." },
       { name: "SETUP_TOKEN", by: "script", command: SECRET, text: "The setup code for the first account. You can delete the line once that account exists." },
     ],
   },
@@ -35,7 +35,7 @@ const GROUPS: Group[] = [
       { name: "COMPOSE_PROFILES", by: "script on a server", example: "caddy", empty: "no Caddy, so something else leads visitors to the app", text: "Starts the included Caddy as well, which gets a certificate and takes care of https. It needs the ports 80 and 443." },
       {
         name: "TRUSTED_PROXIES", by: "script on a server", example: "172.16.0.0/12", empty: "all visitors share one limit",
-        text: 'The addresses of the proxy in front of the app, separated by commas. Only with them can the app tell its visitors apart, and limit wrong passwords for each. <a href="server.html#proxies">Which value fits</a>',
+        text: 'The addresses of the proxy in front of the app, separated by commas. Only with them can the app tell its visitors apart, and limit wrong passwords for each. With a proxy in Docker or on another machine, you enter it yourself. <a href="server.html#proxies">Which value fits</a>',
       },
       { name: "APP_PORT", by: "script", example: "3000", empty: "3000", text: "The port at which the app listens on the server." },
       { name: "APP_BIND", example: "127.0.0.1", empty: "127.0.0.1, only the server itself", text: "The address at which it listens. With any other than <code>127.0.0.1</code>, others can reach the app past the proxy." },
@@ -45,7 +45,7 @@ const GROUPS: Group[] = [
     id: "backups", title: "Backups", text: 'The app makes one every night at three. <a href="backups.html#backups">More about backups</a>',
     settings: [
       { name: "BACKUP_PUBLIC_KEY", by: "script on a server", example: "age1…", empty: "whoever gets hold of a backup can read it", text: 'Locks the backups. Only the private key in your password manager opens them, and the server never has that one. <a href="backups.html#key">How to make a key</a>' },
-      { name: "BACKUP_DIR", example: "/mnt/disk/tellerwoche", empty: "the folder <code>backups</code> beside the app", text: "The folder for the backups. It must exist, and on Linux belong to user 1000." },
+      { name: "BACKUP_DIR", example: "/mnt/disk/tellerwoche", empty: "<code>backups</code> in the folder of the app", text: "The folder for the backups. It must exist, and on Linux belong to user 1000." },
     ],
   },
   {
@@ -70,7 +70,7 @@ const GROUPS: Group[] = [
   {
     id: "rare", title: "Rarely needed", text: "For a day on which something has to change.",
     settings: [
-      { name: "AUTH_SECRET_PREVIOUS", empty: "old recovery codes stop working", text: "The old <code>AUTH_SECRET</code> after you have replaced it. Keep it until everybody has signed in once and renewed their recovery codes. After a break-in, leave it empty." },
+      { name: "AUTH_SECRET_PREVIOUS", empty: "nothing happens, unless you have replaced <code>AUTH_SECRET</code>. Then no code from a phone and no recovery code works any more", text: "The old <code>AUTH_SECRET</code> after you have replaced it. Keep it until everybody has signed in once and renewed their recovery codes. After a break-in, leave it empty." },
       { name: "APP_IMAGE", example: "ghcr.io/lucio-orlando/tellerwoche:latest", empty: "the newest version", text: 'Another version of the app, for example <a href="backups.html#older">an older one</a>.' },
     ],
   },
