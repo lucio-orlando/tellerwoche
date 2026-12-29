@@ -216,6 +216,6 @@ case $where${proxy:-} in
   1) say "It can only be reached from this computer. For phones, see https://lucio-orlando.github.io/tellerwoche/server.html" ;;
   21) say "The certificate can take a minute. If the page does not open: docker compose logs caddy" ;;
   22) say "Point your proxy or tunnel to http://127.0.0.1:$app_port first." ;;
-  23) say "What is in front of the app still has to be connected, see https://lucio-orlando.github.io/tellerwoche/server.html#steps" ;;
+  23) say "What is in front of the app still has to be connected, see https://lucio-orlando.github.io/tellerwoche/server.html#way" ;;
 esac
 [[ $where == 1 ]] || say "Save a copy of .env in your password manager as well. No backup contains it."

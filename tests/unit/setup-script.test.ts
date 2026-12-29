@@ -142,7 +142,7 @@ describe("on a server", () => {
   test("reached in another way, which the guide explains", async () => {
     const { said } = await setUp(["2", "essen.example.ch", "3", "saved"]);
     expect(settings()).toMatchObject({ TRUSTED_PROXIES: "", COMPOSE_PROFILES: "" });
-    expect(said).toContain('https://lucio-orlando.github.io/tellerwoche/server.html#steps');
+    expect(said).toContain('https://lucio-orlando.github.io/tellerwoche/server.html#way');
   });
 
   test("an address that cannot work is asked for again", async () => {
