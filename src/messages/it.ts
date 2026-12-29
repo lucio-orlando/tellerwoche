@@ -399,12 +399,13 @@ export const it: Messages = {
       noneWarning: "Ancora nessun backup. Controlla sul server.",
       notEncrypted: "Non cifrato",
       notEncryptedWarning:
-        "I backup non sono cifrati. Chi ne ottiene uno può leggere tutto. Il README spiega come cambiarlo.",
+        "I backup non sono cifrati. Chi ne ottiene uno può leggere tutto.",
+      encryptHelp: "Come cambiarlo",
     },
     mail: {
       title: "Avvisi per e-mail",
       on: "Attivi",
-      off: "Non attivi. Il README spiega come attivarli.",
+      off: "Non attivi. La guida spiega come attivarli.",
       failing: "Non è stato possibile inviare un’e-mail. Il registro del server dice perché.",
     },
   },

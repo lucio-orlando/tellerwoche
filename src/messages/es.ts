@@ -401,12 +401,13 @@ export const es: Messages = {
       noneWarning: "Aún no hay ninguna copia de seguridad. Compruébalo en el servidor.",
       notEncrypted: "Sin cifrar",
       notEncryptedWarning:
-        "Las copias de seguridad no están cifradas. Quien consiga una puede leerlo todo. En el README se explica cómo cambiarlo.",
+        "Las copias de seguridad no están cifradas. Quien consiga una puede leerlo todo.",
+      encryptHelp: "Cómo cambiarlo",
     },
     mail: {
       title: "Avisos por correo",
       on: "Activados",
-      off: "Desactivados. En el README se explica cómo activarlos.",
+      off: "Desactivados. En la guía se explica cómo activarlos.",
       failing: "No se pudo enviar un correo. En el registro del servidor se indica por qué.",
     },
   },

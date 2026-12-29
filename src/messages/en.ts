@@ -401,12 +401,13 @@ export const en: Messages = {
       noneWarning: "No backup yet. Have a look on the server.",
       notEncrypted: "Not encrypted",
       notEncryptedWarning:
-        "The backups aren’t encrypted. Anyone who gets hold of one can read everything. The README explains how to change that.",
+        "The backups aren’t encrypted. Anyone who gets hold of one can read everything.",
+      encryptHelp: "How to change that",
     },
     mail: {
       title: "Alerts by email",
       on: "On",
-      off: "Off. The README explains how to turn them on.",
+      off: "Off. The guide shows how to turn them on.",
       failing: "An email couldn’t be sent. The log on the server says why.",
     },
   },

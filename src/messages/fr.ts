@@ -399,12 +399,13 @@ export const fr: Messages = {
       noneWarning: "Pas encore de sauvegarde. Regarde sur le serveur.",
       notEncrypted: "Non chiffrée",
       notEncryptedWarning:
-        "Les sauvegardes ne sont pas chiffrées. Toute personne qui en obtient une peut tout lire. Le README explique comment changer cela.",
+        "Les sauvegardes ne sont pas chiffrées. Toute personne qui en obtient une peut tout lire.",
+      encryptHelp: "Comment changer cela",
     },
     mail: {
       title: "Alertes par e-mail",
       on: "Activées",
-      off: "Désactivées. Le README explique comment les activer.",
+      off: "Désactivées. Le guide explique comment les activer.",
       failing: "Un e-mail n’a pas pu être envoyé. Le journal du serveur dit pourquoi.",
     },
   },

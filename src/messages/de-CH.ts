@@ -430,13 +430,15 @@ export const deCH = {
       noneWarning: "Noch kein Backup. Schau auf dem Server nach.",
       notEncrypted: "Nicht verschlüsselt",
       notEncryptedWarning:
-        "Die Backups sind nicht verschlüsselt. Wer eines in die Hände bekommt, kann alles lesen. Im README steht, wie du das änderst.",
+        "Die Backups sind nicht verschlüsselt. Wer eines in die Hände bekommt, kann alles lesen.",
+      /** Leads to the guide. */
+      encryptHelp: "So änderst du das",
     },
     /** For administrators. By the state of src/server/mail/state.ts. */
     mail: {
       title: "Warnungen per Mail",
       on: "Eingeschaltet",
-      off: "Ausgeschaltet. Im README steht, wie du sie einschaltest.",
+      off: "Ausgeschaltet. Die Anleitung zeigt, wie du sie einschaltest.",
       failing: "Eine Mail konnte nicht verschickt werden. Im Protokoll auf dem Server steht, warum.",
     },
   },

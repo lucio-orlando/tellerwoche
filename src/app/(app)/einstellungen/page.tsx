@@ -5,6 +5,7 @@ import { backupStatus } from "@/domain/backup-schedule";
 import { FOOD_SOURCE } from "@/domain/food-source";
 import { env, isOnServer } from "@/env";
 import { DoneMessage } from "@/forms/done-message";
+import { GUIDE_URL } from "@/guide-url";
 import type { I18n } from "@/i18n/client";
 import { fill, formatList } from "@/i18n/format";
 import { readSharedLastBackup } from "@/last-backup";
@@ -87,6 +88,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <ListRow href="/einstellungen/aktivitaet" icon={History} title={t.activity.title} />
               {mails && (
                 <ListRow
+                  href={mails === "off" ? `${GUIDE_URL}settings.html#mail` : undefined}
                   icon={mails === "failing" ? MailWarning : Mail}
                   title={t.settings.mail.title}
                   text={t.settings.mail[mails]}

@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { BackupRow, BackupWarning } from "@/app/(app)/einstellungen/backup";
 import type { BackupStatus } from "@/domain/backup-schedule";
+import { GUIDE_URL } from "@/guide-url";
 import { messages } from "@/messages";
 
 const i18n = { locale: "en", t: messages.en } as const;
@@ -20,6 +21,7 @@ describe("whether backups are encrypted", () => {
 
   test("on a server, readable backups are worth a warning", () => {
     expect(warning({ isEncrypted: false, isOnServer: true })).toContain(texts.notEncryptedWarning);
+    expect(warning({ isEncrypted: false, isOnServer: true })).toMatch(new RegExp(`<a [^>]*href="${GUIDE_URL}backups.html#key"[^>]*>${texts.encryptHelp}</a>`));
     expect(warning({ isEncrypted: false, isOnServer: false })).toBe("");
     expect(warning({ isEncrypted: true, isOnServer: true })).toBe("");
   });

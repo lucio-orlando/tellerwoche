@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { GUIDE_URL } from "@/guide-url";
 import { messages } from "@/messages";
 import { openMailbox } from "../mailbox";
 import { admin, besideApp, member } from "./app";
@@ -33,6 +34,7 @@ test("without a mail server, administrators see that nobody is told", async ({ p
   await expect(page).toHaveURL("/");
   await page.goto("/einstellungen");
   await expect(row(page)).toContainText(texts.off);
+  await expect(row(page).getByRole("link")).toHaveAttribute("href", `${GUIDE_URL}settings.html#mail`);
 });
 
 test("the app sends mails by itself, and says so if one is not taken", async ({ browser }) => {
