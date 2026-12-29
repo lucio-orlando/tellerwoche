@@ -100,11 +100,32 @@ jobs:
           persist-credentials: false
       - run: scripts/test-setup.sh
 
+  # The website about how to run and use the app. It needs neither the app nor a database.
+  guide:
+    name: Guide
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:guide
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist/guide
+          retention-days: 5
+
   # From here on only for the main branch, and only once all checks have passed.
   image:
     name: Image for ${{ matrix.processor }}
     if: github.repository == 'lucio-orlando/tellerwoche' && github.ref == 'refs/heads/main'
-    needs: [test, browser, restore, setup]
+    needs: [test, browser, restore, setup, guide]
     runs-on: ${{ matrix.processor == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     permissions:
@@ -143,3 +164,20 @@ jobs:
       - run: |
           docker buildx imagetools create --tag "$IMAGE:latest" --tag "$IMAGE:$GITHUB_SHA" \
             "$IMAGE:$GITHUB_SHA-amd64" "$IMAGE:$GITHUB_SHA-arm64"
+
+  # After the image, as it explains how to run that one. In the settings of the repository, Pages has to take its source
+  # from GitHub Actions.
+  publish-guide:
+    name: Publish the guide
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
