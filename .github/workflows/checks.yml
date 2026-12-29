@@ -6,7 +6,7 @@ on:
       - main
   pull_request:
 
-# Pull requests come from strangers: nothing here needs a secret or may write.
+# Pull requests come from strangers: nothing that runs for them needs a secret or may write.
 permissions:
   contents: read
 
@@ -83,3 +83,63 @@ jobs:
           persist-credentials: false
       # Builds the image itself. As root, because the backups belong to the user of the container.
       - run: sudo scripts/test-restore.sh
+
+  # The image and setup.sh in a new copy of the repository, on both kinds of processor that it is published for.
+  setup:
+    name: First start on ${{ matrix.processor }}
+    # Each on a machine of its own kind, as imitating the other one takes far longer.
+    runs-on: ${{ matrix.processor == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        processor: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/test-setup.sh
+
+  # From here on only for the main branch, and only once all checks have passed.
+  image:
+    name: Image for ${{ matrix.processor }}
+    if: github.repository == 'lucio-orlando/tellerwoche' && github.ref == 'refs/heads/main'
+    needs: [test, browser, restore, setup]
+    runs-on: ${{ matrix.processor == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        processor: [amd64, arm64]
+    env:
+      IMAGE: ghcr.io/lucio-orlando/tellerwoche:${{ github.sha }}-${{ matrix.processor }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag "$IMAGE" .
+      - run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+        env:
+          TOKEN: ${{ github.token }}
+      - run: docker push "$IMAGE"
+
+  # Both at once under one name, so that nobody gets the new version for one processor and the old one for the other.
+  publish:
+    name: Publish the image
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    env:
+      IMAGE: ghcr.io/lucio-orlando/tellerwoche
+    steps:
+      - run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+        env:
+          TOKEN: ${{ github.token }}
+      # Also under the commit, for whoever wants to go back to an older version.
+      - run: |
+          docker buildx imagetools create --tag "$IMAGE:latest" --tag "$IMAGE:$GITHUB_SHA" \
+            "$IMAGE:$GITHUB_SHA-amd64" "$IMAGE:$GITHUB_SHA-arm64"
