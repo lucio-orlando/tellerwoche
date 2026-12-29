@@ -230,6 +230,8 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.
   .days a[aria-current] { flex-grow: 2.4; padding-left: 1.75rem; }
   .chapters { display: none; }
   .head { padding-right: 24rem; }
+  /* Clear of the plate, which reaches a little further. */
+  .jump { margin-right: 3.5rem; }
   .head .plate { display: block; position: absolute; width: 24rem; right: 1.75rem; bottom: -8rem; }
   .part { grid-template-columns: 17rem minmax(0, 1fr); gap: 3rem; }
   .about { position: sticky; top: 1.5rem; align-self: start; }

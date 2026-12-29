@@ -27,6 +27,21 @@ const test = base.extend<{ page: Page }>({
 
 const widthOf = (page: Page) => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
 
+/** What of the head of a page lies on the round plate beside it. */
+const onPlateOf = (page: Page) =>
+  page.evaluate(() => {
+    const plate = document.querySelector(".head .plate")?.getBoundingClientRect();
+    if (!plate?.width) return [];
+    const [x, y] = [plate.x + plate.width / 2, plate.y + plate.height / 2];
+    return [...document.querySelectorAll(".head .jump a, .head input")]
+      .filter((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        const nearest = Math.hypot(x - Math.min(Math.max(x, left), right), y - Math.min(Math.max(y, top), bottom));
+        return nearest < plate.width / 2;
+      })
+      .map((element) => element.textContent);
+  });
+
 for (const { file, title } of CHAPTERS) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`${title} can be read by everybody, ${colorScheme}`, async ({ page }) => {
@@ -43,6 +58,7 @@ for (const { file, title } of CHAPTERS) {
       await page.setViewportSize({ width, height: 800 });
       const [needed, there] = await widthOf(page);
       expect(needed, `at ${width}`).toBe(there);
+      expect(await onPlateOf(page), `at ${width}`).toEqual([]);
     }
   });
 }
