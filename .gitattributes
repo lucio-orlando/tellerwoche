@@ -1,0 +1,2 @@
+# Git for Windows would write CRLF, and the shell scripts then fail in the container.
+* text=auto eol=lf
