@@ -65,6 +65,8 @@ The times are from a laptop with 14 cores that was also busy with other things, 
 - For two working copies at the same time, give the second one other ports and another project: `COMPOSE_PROJECT_NAME=tellerwoche-test-2 TEST_DB_PORT=54330 E2E_PORT=3200 npm run test:e2e`. The browser tests also use the three ports after `E2E_PORT`.
 - No test needs a key or the internet. Recipe pages, Open Food Facts and the AI are played by the tests.
 
+To see how well the AI reads ingredients and what that costs, put a key into `.env` and run `npm run ai:try`. This sends one request with 20 sample lines, which the limits of the app do not count. No accuracy has been measured yet.
+
 ## Where things are
 
 | Folder | |
