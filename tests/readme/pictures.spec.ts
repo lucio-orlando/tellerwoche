@@ -10,13 +10,13 @@ import { startWeek, WEEK_URL } from "../e2e/pretended-week";
 import { createKitchen } from "../e2e/recipes";
 import { planWeek, shop } from "./household";
 
-// Takes the pictures of the README and writes them to docs/images: npm run pictures
+// Takes the pictures of the README and the guide, and writes them to docs/images: npm run pictures
 // It is always the same Thursday, so that a picture only changes when the app does.
 
 const TODAY = "2027-01-14";
 const NOW = `${TODAY}T17:20:00+01:00`;
 const FOLDER = "docs/images";
-const t = messages["de-CH"];
+const t = messages.en;
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const WIDE = { viewport: { width: 1360, height: 900 }, deviceScaleFactor: 1.5, isMobile: false, hasTouch: false };
 
@@ -44,7 +44,7 @@ test.afterAll(() => world?.stop());
 
 /** Anna's browser, signed in and with the week open. */
 async function open(browser: Browser, options: BrowserContextOptions): Promise<Page> {
-  const context = await browser.newContext({ baseURL: WEEK_URL, locale: "de-CH", reducedMotion: "reduce", ...options });
+  const context = await browser.newContext({ baseURL: WEEK_URL, locale: "en-GB", reducedMotion: "reduce", ...options });
   await context.clock.setSystemTime(NOW);
   const page = await context.newPage();
   await signIn({ page, t });
@@ -78,7 +78,7 @@ test("the screens on a phone", async ({ browser }) => {
   const page = await open(browser, { ...PHONE, colorScheme: "light" });
   await take(page, "week");
 
-  await page.getByRole("button", { name: /Älplermagronen/ }).first().click();
+  await page.getByRole("button", { name: /Alpine macaroni/ }).first().click();
   await expect(page.getByRole("dialog").getByRole("checkbox", { name: "Anna" })).toBeChecked();
   await take(page, "portions");
 
@@ -91,7 +91,7 @@ test("the screens on a phone", async ({ browser }) => {
   await take(page, "cooking");
 
   await page.goto("/einkauf");
-  await expect(page.getByRole("checkbox", { name: /^Karotte/ })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /^Carrot/ })).toBeVisible();
   await take(page, "shopping");
 
   await page.goto("/vorrat");
