@@ -180,7 +180,7 @@ th { color: var(--muted); font-weight: 700; }
 :root[data-theme="dark"] .in-light { display: none !important; }
 :root[data-theme="dark"] .in-dark { display: block !important; }
 .beside { display: grid; gap: 1.5rem; }
-.beside > img { width: min(100%, 16.5rem); }
+.beside > img, .wide-picture .narrow { width: min(100%, 16.5rem); }
 
 .setting header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
 .setting h3 { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 1.0625rem; font-weight: 700; letter-spacing: 0; overflow-wrap: anywhere; }
@@ -213,10 +213,12 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.
 }
 @media (max-width: 39.99rem) {
   .top .source { display: none; }
+  :root .wide-picture img:not(.narrow) { display: none !important; }
   .several pre { padding: 1rem 1.125rem 3.25rem; }
   .several .pill { top: auto; bottom: 0.375rem; }
 }
 @media (min-width: 40rem) {
+  .wide-picture .narrow { display: none; }
   .ways { grid-template-columns: 1fr 1fr; }
   .beside { grid-template-columns: 16.5rem minmax(0, 1fr); gap: 2.5rem; }
 }

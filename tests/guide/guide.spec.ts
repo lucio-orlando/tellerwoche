@@ -95,6 +95,7 @@ test("the settings can be searched, and a link still finds one that the search h
 });
 
 test("light or dark stays as chosen on the next page", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto(`${GUIDE_URL}how-it-works.html`);
   await expect(page.locator(".in-light")).toBeVisible();
