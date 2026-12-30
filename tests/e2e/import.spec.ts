@@ -394,6 +394,7 @@ test.describe("links", () => {
     await page.getByRole("link", { name: t.review.back }).click();
     const image = page.locator("main img");
     await expect(image).toBeVisible();
-    expect(await image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(100);
+    // Its place is there before the picture itself.
+    await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(100);
   });
 });
