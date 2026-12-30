@@ -169,11 +169,14 @@ test("so does what is said about ticks that are not saved", async ({ browser }) 
     await page.route(API, gets((route) => route.abort()));
     await startList(kitchen.ctx);
     await tick(kitchen.ctx, "Kürbis", "bought", 100);
+    // With the first answer, the new list is there, and a tap would mean what stands on that one.
+    const { promise: areTapped, resolve: release } = Promise.withResolvers<void>();
     await page.route(API, posts(async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await areTapped;
       await route.fallback();
     }));
     for (const name of ["Kürbis", "Broccoli", "Broccoli"]) await line(page, foodIn(t, name)).click();
+    release();
     await expect(page.getByText(t.shopping.refusals.not_needed)).toBeVisible();
     await expect(page.getByText(t.shopping.refusals.list_closed)).toBeVisible();
     await expect(line(page, foodIn(t, "Kürbis"))).toHaveCount(2);
