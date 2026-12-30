@@ -10,7 +10,7 @@ import { codeInput, emailInput, typedPasswordInput } from "./credentials";
 import { describeError, InvalidCodeError } from "./errors";
 import { sha256 } from "./hash";
 import { knownDevice, rememberDevice } from "./known-devices";
-import { lockUser } from "./locks";
+import { type LockedUser, lockUser } from "./locks";
 import { queueMail } from "./mail/queue";
 import { hashPassword, needsRehash, verifyPassword } from "./password";
 import { notePasswordKnown } from "./password-notice";
@@ -68,7 +68,7 @@ export async function login(
     // The attempt stays counted, so that knowing the password does not allow endless challenges.
     const challenge = randomBytes(32).toString("base64url");
     await db.transaction(async (tx) => {
-      await lockUnchanged(tx, found);
+      await lockUnchanged(tx, found, password);
       const at = new Date();
       await tx.delete(loginChallenge).where(lt(loginChallenge.expiresAt, at));
       const expiresAt = new Date(at.getTime() + CHALLENGE_SEC * 1000);
@@ -80,17 +80,17 @@ export async function login(
     return { challenge };
   }
 
-  const tokens = await db.transaction(async (tx) => {
-    await lockUnchanged(tx, found);
-    const created = await createSession(tx, found.id, client);
+  const { tokens, current } = await db.transaction(async (tx) => {
+    const current = await lockUnchanged(tx, found, password);
+    const tokens = await createSession(tx, found.id, client);
     // On a server, there is no phone only at the very beginning, or after an administrator has removed it. Then proofs
     // count again that somebody may have collected with the password alone.
     await recordEvent(tx, "login", { ...who, isKnownDevice: who.isKnownDevice && !isOnServer() });
-    return created;
+    return { tokens, current };
   });
   await release();
-  const passwordHash = needsRehash(found.passwordHash) ? await rehash(found, password) : found.passwordHash;
-  return { tokens: { ...tokens, device: rememberDevice(devices, { ...found, passwordHash }) } };
+  const passwordHash = needsRehash(current.passwordHash) ? await rehash(current, password) : current.passwordHash;
+  return { tokens: { ...tokens, device: rememberDevice(devices, { ...current, passwordHash }) } };
 }
 
 /**
@@ -181,10 +181,15 @@ type Checked = { id: string; passwordHash: string; totpEnabledAt: Date | null };
 
 /**
  * Stops if the password or two-factor login changed while the password was being checked. Otherwise
- * the old password, or the password alone, could still open a session.
+ * the old password, or the password alone, could still open a session. A new hash alone proves no
+ * change, as another login at the same moment may have hashed the same password again.
  */
-async function lockUnchanged(tx: Transaction, { id, passwordHash, totpEnabledAt }: Checked) {
-  const current = await lockUser(tx, id);
-  const unchanged = current?.passwordHash === passwordHash && !current.totpEnabledAt === !totpEnabledAt;
+async function lockUnchanged(tx: Transaction, checked: Checked, password: string): Promise<LockedUser> {
+  const current = await lockUser(tx, checked.id);
+  const unchanged =
+    current &&
+    !current.totpEnabledAt === !checked.totpEnabledAt &&
+    (current.passwordHash === checked.passwordHash || (await verifyPassword(current.passwordHash, password)));
   if (!unchanged) throw new LoginFailedError();
+  return current;
 }

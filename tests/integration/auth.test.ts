@@ -31,6 +31,7 @@ import { login, LoginFailedError } from "@/server/auth";
 import { ConfirmationRequiredError, confirmIdentity } from "@/server/confirmation";
 import { type MemberCtx, requireMember } from "@/server/ctx";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { knownDevice } from "@/server/known-devices";
 import * as passwords from "@/server/password";
 import { RateLimitedError } from "@/server/rate-limit";
 import {
@@ -368,6 +369,17 @@ describe("login", () => {
       afterPasswordCheck(() => db.update(user).set({ totpEnabledAt: new Date() }));
       await expect(attempt(admin.email, PASSWORD)).rejects.toThrow(LoginFailedError);
       expect(await countRows("session")).toBe(0);
+    });
+
+    test("a session is opened if another login only hashed the password again", async () => {
+      await setup();
+      await db.update(user).set({ passwordHash: await hash(PASSWORD, { memoryCost: 19456, timeCost: 2 }) });
+      afterPasswordCheck(() => signIn());
+      const result = await attempt(admin.email, PASSWORD);
+      expect(await countRows("session")).toBe(2);
+      // Bound to the hash that is stored now, so that the browser stays known.
+      const [stored] = await db.select().from(user);
+      expect(knownDevice("tokens" in result ? result.tokens.device : undefined, stored)).not.toBeNull();
     });
 
     test("hashing again does not overwrite a password changed meanwhile", async () => {
