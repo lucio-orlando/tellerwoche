@@ -223,7 +223,9 @@ for (const view of VIEWS) {
     await scan.sheet.getByRole("button", { name: t.actions.save }).click();
     await expect(scan.sheet.getByLabel(t.goals.fields.fat, { exact: true })).toBeFocused();
     await look("sheet-own-food", "[role=dialog]");
-    await page.goto("/einstellungen/produkte", { waitUntil: "commit" });
+    await page.goto("/einstellungen/produkte");
+    // Before the scripts are there, a tap opens nothing.
+    await page.waitForLoadState("networkidle");
     await expect(page.getByRole("button", { name: foodIn(t, "Broccoli") })).toBeVisible();
     await look("products", "main");
     await page.getByRole("button", { name: foodIn(t, "Broccoli") }).click();
